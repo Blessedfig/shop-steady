@@ -332,7 +332,11 @@
       return h(
         'p',
         { class: 'small', role: 'status' },
-        "✓ Today's numbers passed on. The owner and the next shift see them on Today." +
+        (A.offline && A.offline.notSent('handoff', x.sharedId) // pass 3 (p05): not sent yet is said so
+          ? "Today's numbers are saved on " +
+            A.offline.where() +
+            '. The owner and the next shift see them once they send.'
+          : "✓ Today's numbers passed on. The owner and the next shift see them on Today.") +
           (seen.length ? ' Seen by ' + seen.join(', ') + '.' : ' Not seen yet.'),
       );
     }
@@ -386,6 +390,7 @@
               if (!n) return toast("Couldn't pass them on. Try again, or write them in Note for next shift.");
               live.shared = new Date().toISOString();
               live.sharedId = n.id;
+              if (A.offline) A.offline.label("Today's numbers");
               if (A.runWeek && A.runWeek.tickJob) A.runWeek.tickJob('wnum');
               A.save();
             }
@@ -2164,7 +2169,7 @@
         ? null
         : h(
             'details',
-            { class: 'card tillout-fold' },
+            { class: 'card tillout-fold', 'aria-label': 'End of shift: count out' }, // fixp3 (p06): the fold has a name
             h(
               'summary',
               {
@@ -2172,7 +2177,7 @@
                   if (!outFold.open) setTimeout(() => outFold.scrollIntoView({ block: 'start' }), 60);
                 },
               },
-              h('b', null, 'End of shift: count out ›'),
+              h('b', null, 'End of shift: count out', h('span', { 'aria-hidden': 'true' }, ' ›')),
             ),
             outCard,
           );
@@ -3105,9 +3110,7 @@
         h(
           'ol',
           { class: 'grid' },
-          LESSONS.map(([t, b]) =>
-            h('li', null, h('b', { role: 'heading', 'aria-level': '2' }, t), h('p', { class: 'small' }, b)),
-          ), // fixp2 (p06): each topic is a heading
+          LESSONS.map(([t, b]) => h('li', null, h('h2', { class: 'hb' }, t), h('p', { class: 'small' }, b))), // fixp2 (p06): each topic is a heading (fixp3: a real one)
         ),
       ),
     );
@@ -3843,6 +3846,7 @@
         'Every shift: counted in, counted out, over or short, and who counted.',
       ),
     );
+    v.lastChild.querySelector('p').classList.add('teach'); // fixp3 (p07): Expert opens it with the title's ?
     if (!MGR.includes(S().tier)) {
       v.append(A.needLevel('manager', 'Drawer counts'));
       return;

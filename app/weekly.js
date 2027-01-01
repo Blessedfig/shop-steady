@@ -327,8 +327,8 @@
     // Wave 7 (zv313 #3, zv310 #2): returns and tips from the typed days, on their own (never taken off twice)
     // Anchor 10 (a08): how people paid, from the cash and card typed on Today's sales (tips are in them)
     // Dec 27 (a06): cash + card is more than Sales; say what is in it (sales tax, refunds, tips) on those days
-    const cc = (a.s && a.s.cc) || {}, ccIn = [cc.tax > 0 && money(cc.tax)+' sales tax', cc.refunds + cc.returned > 0 && money(cc.refunds + cc.returned)+' refunds', cc.tips > 0 && money(cc.tips)+' tips'].filter(Boolean);
-    if (a.s && a.s.ccDays) out.push('How people paid this week: cash '+money(a.s.typedCash)+' · card '+money(a.s.typedCard)+(a.s.ccDays < a.s.typedDays || a.s.shopLines ? ' ('+a.s.ccDays+(a.s.ccDays === 1 ? ' day' : ' days')+' with cash and card typed)' : '')+'.'
+    const cc = (a.s && a.s.cc) || {}, ccIn = [cc.tax > 0 && money(cc.tax)+' sales tax', cc.refunds + cc.returned > 0 && money(cc.refunds + cc.returned)+' refunds', cc.tips > 0 && money(cc.tips)+' tips', cc.gcSold > 0 && money(cc.gcSold)+' gift cards sold (not sales)'].filter(Boolean);
+    if (a.s && a.s.ccDays) out.push('How people paid this week: cash '+money(a.s.typedCash)+' · card '+money(a.s.typedCard)+(a.s.typedGc ? ' · gift cards '+money(a.s.typedGc) : '')+(a.s.ccDays < a.s.typedDays || a.s.shopLines ? ' ('+a.s.ccDays+(a.s.ccDays === 1 ? ' day' : ' days')+' with cash and card typed)' : '')+'.'
       +(ccIn.length ? ' Customers paid '+money(a.s.typedCash + a.s.typedCard)+' (includes '+ccIn.join(', ').replace(/, ([^,]*)$/, ' and $1')+').' : ''));
     if (a.s && a.s.typedRet) out.push('Refunds and returns on the typed days: '+money(a.s.typedRet)+'. They are already taken out of the sales above.');
     // Anchor 8 (a04): tips are pay too: the total to hand out and report (the split per person waits on the owner)

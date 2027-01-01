@@ -43,11 +43,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/group "Did they buy it here\?"/.test(s) && /button "Yes" \[pressed\]/.test(s), '1. refund question: the group is named by its question, the picked answer is pressed');
   await go('staff', '#/ringup');
   s = await snap('main [role=group][aria-labelledby=ringpayq]');
-  ok(/group "2\. How are they paying\?"/.test(s) && /button "💵 Cash" \[pressed\]/.test(s) && /button "💳\+💳 Two cards"/.test(s), '1. Ring up: Cash / Card / Both / Two cards are one named group, the picked one pressed');
+  ok(/group "2\. How are they paying\?"/.test(s) && /button "Cash" \[pressed\]/.test(s) && /button "Two cards"/.test(s), '1. Ring up: Cash / Card / Both / Two cards are one named group, the picked one pressed');
   await shot('a11y-p2-ringup');
 
   // 2. emoji: still on screen, not in the names
-  ok(/💵/.test(await page.locator('main [role=group] button').first().innerText()), '2. buttons keep their emoji and names ("💵 Cash": other screens and tests find them by name)');
+  ok(/💵/.test(await page.locator('main [role=group] button').first().innerText()), '2. buttons still show their emoji ("💵 Cash"); fixp3: it is not in the name');
   const h2 = await page.locator('main h2', { hasText: 'Paying cash' }).first().ariaSnapshot();
   ok(/heading "Paying cash"/.test(h2), '2. the "💵 Paying cash" heading is read as "Paying cash" (' + h2.trim() + ')');
   await go('staff', '#/home'); await page.click('#menuBtn'); await page.waitForTimeout(300);
@@ -60,7 +60,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // 3 + 4. the title's "?" is named; the help box takes the focus on its heading
   await go('staff', '#/checklists');
-  ok((await page.locator('main .helpq').getAttribute('aria-label')) === 'Explain this screen', '3. the title\'s "?" is named "Explain this screen"');
+  ok(/button "Help for this screen"/.test(await page.locator('main .helpq').ariaSnapshot()), '3. the title\'s "?" is named "Help for this screen" (fixp3: words inside it)');
   await page.click('main .helpq'); await page.waitForTimeout(200);
   const foc = await page.evaluate(() => { const a = document.activeElement; return a && a.matches('.helpbox h2') ? a.textContent : ''; });
   ok(foc === 'About Checklists', '4. opening "?" moves the focus to the help box heading (' + foc + ')');
@@ -78,7 +78,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   s = await snap('main section.myclock');
   ok(/heading "You are clocked out" \[level=2\]/.test(s), '8. the clock card has a heading (' + (s.match(/heading "[^"]*"/) || [''])[0] + ')');
   await go('staff', '#/cashtrain');
-  const topics = await page.locator('main ol.grid > li > b[role=heading]').count();
+  const topics = await page.locator('main ol.grid > li > h2').count();
   ok(topics >= 4, '8. each cash training topic is a heading (' + topics + ')');
 
   // 9. quiz: one message, not one per question
@@ -119,8 +119,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     { id: 'p2b', site: S.site, status: 'new', text: 'Moon Atlas', name: 'Rey Cho', contact: '555-0102', at: new Date().toISOString() }]); SSApp.save(true); });
   await go('staff', '#/pickup');
   s = await snap('main');
-  ok(/button "Add deposit: The Night Garden, Pat Lee"/.test(s) && /button "Add deposit: Moon Atlas, Rey Cho"/.test(s), '6. Add deposit names its item and customer');
-  ok(/button "It'?'s here: picked up: Moon Atlas, Rey Cho"/.test(s) && /button "Mistake or saved twice\? Remove: The Night Garden, Pat Lee"/.test(s), '6. Picked up and Remove name theirs too');
+  ok(/button "Add deposit ?: The Night Garden, for Pat Lee"/.test(s) && /button "Add deposit ?: Moon Atlas, for Rey Cho"/.test(s), '6. Add deposit names its item and customer');
+  ok(/button "It'?'s here: picked up ?: Moon Atlas, for Rey Cho"/.test(s) && /button "Mistake or saved twice\? Remove ?: The Night Garden, for Pat Lee"/.test(s), '6. Picked up and Remove name theirs too');
   ok(/heading "On hold behind the counter"/.test(s) && /heading "The Night Garden"/.test(s), '8. "On hold behind the counter" and each hold\'s title are headings');
 
   // 7. hold box: the tick box has its own label (source check: the box opens deep in the jot flow)

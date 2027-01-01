@@ -289,7 +289,7 @@ body.stafflogin .switch:has(#tierSel){display:none}
 @media (min-width:720px){.bigtiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tile.big{min-height:132px;place-content:center;justify-items:center;text-align:center;padding:1.1rem .8rem}
 .tile.big .ic{font-size:2.2rem}
-.tile.big b{font-size:1.12rem;line-height:1.25}
+.tile.big b,.tile.big h2.hb{font-size:1.12rem;line-height:1.25}
 .backhome{margin-bottom:.8rem}
 /* product fixer */
 .fixgroup{border-top:1px solid var(--line);padding-top:.8rem;margin-top:.9rem;display:grid;gap:.5rem}
@@ -749,7 +749,12 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .myclock.on{border-left-color:var(--calm);background:var(--calm-soft)}
 .myclock-top{display:flex;gap:.75rem;align-items:center}
 .myclock-top .ic{font-size:1.8rem;line-height:1}
-.myclock-top b{font:800 1.15rem/1.2 var(--display)}
+.myclock-top b,.myclock-top h2.myclock-st{font:800 1.15rem/1.2 var(--display)}
+.myclock-top h2.myclock-st{margin:0;color:inherit;letter-spacing:normal} /* fixp3: a real heading, same look */
+/* fixp3 (p06): real headings that look like the bold line they replaced */
+.hb{font-family:inherit;font-size:inherit;font-weight:700;line-height:inherit;text-wrap:wrap}
+.hb.inl{display:inline}
+.seg > h3.segq{font-family:inherit;font-weight:400;line-height:inherit;align-self:center;text-wrap:wrap}
 .myclock-btns .btn{flex:1 1 9rem}
 .myclock .btn.big{min-height:64px;font-size:1.2rem}
 .myclock .linkbtn{justify-self:start}
@@ -1167,6 +1172,14 @@ a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;alig
 .gp-unsure{background:var(--amber-soft);border-radius:10px;padding:.5rem .7rem}
 .gp-bar{height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:.5rem 0}
 .gp-bar span{display:block;height:100%;background:var(--calm)}
+/* Opening a bookstore (openshop.js) */
+.os-steps{list-style:none;margin:.4rem 0;padding:0;display:grid;gap:.5rem}
+.os-step .row{flex-wrap:nowrap;align-items:flex-start;gap:.5rem}
+.os-step input[type=checkbox]{flex:none;width:1.3rem;height:1.3rem;margin-top:.15rem}
+.os-step p{margin:.15rem 0 0 1.9rem}
+.os-step.done a,.os-step.done b{color:var(--muted)}
+.os-not{border-left:3px solid var(--line-strong);padding-left:.6rem}
+.os-budlines{display:grid;gap:.4rem}
 .gp-stage{margin-top:1.4rem}
 .chip.gp-federal{background:#e8eef8;color:#2b4a7a}
 .chip.gp-state{background:var(--calm-soft);color:var(--calm)}

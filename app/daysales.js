@@ -35,8 +35,9 @@
     return c;
   };
   const daysOf = site => ((S().cashflow || {})[site] || {}).days || {};
+  // fixp3 (p08): gift cards sold are money owed to customers, not income: out of "for the books" (gcSold)
   const net = e => {
-    const n = r2((+e.total || 0) - (+e.refunds || 0) - (+e.tax || 0));
+    const n = r2((+e.total || 0) - (+e.refunds || 0) - (+e.tax || 0) - (+e.gcSold || 0));
     return e.rung ? n : Math.max(0, n); // a day of only returns, rung up here, takes away from the month
   };
   const rungOf = site => (A.registerDays ? A.registerDays(site) : {});
@@ -148,11 +149,12 @@
       // anchor 10 (a08): how people paid on the typed days that have cash and card
       typedCash: r2(t.reduce((a, x) => a + (+x.cash || 0), 0)),
       typedCard: r2(t.reduce((a, x) => a + (+x.card || 0), 0)),
+      typedGc: r2(t.reduce((a, x) => a + (+x.gcPaid || 0), 0)), // fixp3 (p08): paid with gift card or store credit
       ccDays: t.filter(x => x.cash != null || x.card != null).length,
       // Dec 27 (a03, a06): sales tax on the typed days (the Weekly set-aside), and what the cash and card days hold
       typedTax: r2(t.reduce((a, x) => a + (+x.tax || 0), 0)),
       taxAsk: t.some(x => x.taxAsk),
-      cc: ['tax', 'refunds', 'returned', 'tips'].reduce(
+      cc: ['tax', 'refunds', 'returned', 'tips', 'gcSold'].reduce(
         (o, k) => (
           (o[k] = r2(t.filter(x => x.cash != null || x.card != null).reduce((a, x) => a + (+x[k] || 0), 0))),
           o
@@ -5596,6 +5598,9 @@
     ['tips', 'Tips ($)', 'Optional. Passed to staff. Not sales: kept out of "for the books". No sales tax on them.'],
     ['cash', 'Cash ($)', '', 'How it was paid (tips included)'],
     ['card', 'Card ($)', ''],
+    // fixp3 (p08): gift cards. Both are part of the total; filled in from the gift card list for that day.
+    ['gcPaid', 'Paid with gift card or store credit ($)', 'Part of the total, not cash or card.'],
+    ['gcSold', 'Gift cards sold, not income ($)', 'Part of the total. Not in "for the books", no sales tax on it.'],
     ['refunds', 'Refunds ($)', 'Money given back that day.', 'More from the report'],
     // Wave 9 (zv324 #5, zv330 #5): labor or classes with no sales tax; the sales tax estimate leaves this part out.
     ['untaxed', 'Part not taxed ($)', 'Optional. Like labor or classes your state does not tax.'],
@@ -5637,6 +5642,11 @@
       ? 'Unsaved sales will be lost.'
       : '',
   );
+  // fixp3 (p08): the gift card list's numbers for one day ({sold, used}; gift.js)
+  const giftDay = d => {
+    const c = ((S().gift || {})[S().site] || {}).cards;
+    return window.SSGift && SSGift.dayAct && c ? SSGift.dayAct(c, d) : { sold: 0, used: 0 };
+  };
   // Kept when a day is saved again on the form: the other register's returns, and that its total has them out already.
   const KEEP = ['returned', 'netIn'];
   const isNetDay = e => !!e && (e.netIn || e.returned != null);
@@ -5646,12 +5656,12 @@
     // fixw35 (a04, a06): the total typed in Tips by mistake
     if (x.tips > 0 && !(x.total > x.tips)) return 'Tips are more than the total. Did the total go in the Tips box?';
     if (x.cash == null || x.card == null || !(x.total >= 0)) return '';
-    const cc = r2(x.cash + x.card),
+    const cc = r2(x.cash + x.card + (x.gcPaid || 0)),
       want = r2(x.total + (x.tips || 0)),
       gap = r2(cc - want);
     if (Math.abs(gap) <= 0.01 || (x.tips && Math.abs(cc - x.total) <= 0.01)) return '';
     return (
-      'Cash + card is ' +
+      (x.gcPaid ? 'Cash + card + gift cards is ' : 'Cash + card is ') +
       money(Math.abs(gap)) +
       (gap < 0 ? ' less' : ' more') +
       ' than ' +
@@ -5845,20 +5855,62 @@
       rung = rungOf(S().site)[d],
       dk = S().site + '|' + d,
       dr = drafts[dk];
+    // fixp3 (p08): what the gift card list says for this day. A day not saved yet starts with it (change it if wrong).
+    const ga = giftDay(d),
+      gl = { gcSold: ga.sold, gcPaid: ga.used },
+      gcOn = (A.viewOn && A.viewOn('gift')) || !!(e && (e.gcSold || e.gcPaid)) || ga.sold > 0 || ga.used > 0;
     const inp = (k, label, help) =>
       h(
         'label',
-        { class: 'f' },
+        { class: 'f', style: !gcOn && gl[k] != null ? 'display:none' : null },
         label,
         h('input', {
           type: 'text', // Dec 27 (a02): takes "1,250" and "$1,250"
           name: k,
           inputmode: 'decimal',
           // an estimated sales tax is worked out again from the total, so it is shown as the suggestion, not typed
-          value: dr ? dr[k] || '' : e && e[k] != null && !(k === 'tax' && e.taxEst) ? String(e[k]) : '',
+          value: dr
+            ? dr[k] || ''
+            : e && e[k] != null && !(k === 'tax' && e.taxEst)
+              ? String(e[k])
+              : !e && gl[k] > 0
+                ? String(gl[k])
+                : '',
         }),
         help ? h('span', { class: 'small muted' }, help) : null,
       );
+    // One line under the gift card boxes: the list's numbers, and "Use these" when the boxes say something else
+    const gcSay = h('p', { class: 'small gcday', hidden: true });
+    const gcUpd = () => {
+      if (!(ga.sold > 0 || ga.used > 0)) return;
+      const bx = k => f.querySelector('input[name=' + k + ']'),
+        same = ['gcSold', 'gcPaid'].every(k => Math.abs((A.amt(bx(k).value) || 0) - gl[k]) < 0.005);
+      gcSay.hidden = false;
+      gcSay.replaceChildren(
+        'Gift card list for ' +
+          dayLabel(d) +
+          ': ' +
+          money(ga.sold) +
+          ' sold, ' +
+          money(ga.used) +
+          ' paid with cards' +
+          (same ? ' (in the boxes above).' : '. '),
+        same
+          ? ''
+          : h(
+              'button',
+              {
+                class: 'btn sm ghost',
+                type: 'button',
+                onclick: () => {
+                  ['gcSold', 'gcPaid'].forEach(k => (bx(k).value = gl[k] > 0 ? String(gl[k]) : ''));
+                  bx('gcSold').dispatchEvent(new Event('input', { bubbles: true }));
+                },
+              },
+              'Use these',
+            ),
+      );
+    };
     // Wave 8 (zv319 #2; council r125 A): sales tax left empty is shown as an estimate at the store's rate, labelled,
     // and saved that way unless the owner types their own or ticks "No sales tax on these". With no rate known
     // (outside Wisconsin), it says "can't tell yet" and Money asks for the rate.
@@ -5868,7 +5920,7 @@
     const ccSay = h('p', { class: 'small warnc ccoff', 'aria-live': 'polite' });
     const ccUpd = () => {
       const x = {};
-      ['total', 'cash', 'card', 'tips'].forEach(k => {
+      ['total', 'cash', 'card', 'tips', 'gcPaid'].forEach(k => {
         const v = f.querySelector('input[name=' + k + ']').value.trim();
         if (v !== '') x[k] = r2(A.amt(v));
       });
@@ -5881,6 +5933,7 @@
           total: A.amt(f.querySelector('input[name=total]').value) || 0,
           refunds: A.amt(f.querySelector('input[name=refunds]').value) || 0,
           untaxed: A.amt(f.querySelector('input[name=untaxed]').value) || 0,
+          gcSold: A.amt(f.querySelector('input[name=gcSold]').value) || 0,
         },
         pct = storeTaxPct(S().site),
         g = taxGuess(x, pct),
@@ -5898,6 +5951,7 @@
               '%, ' +
               (ts.wi || ts.picked ? ts.label : 'your state') +
               (x.untaxed > 0 ? ', leaving out the ' + money(x.untaxed) + ' not taxed' : '') +
+              (x.gcSold > 0 ? ', leaving out ' + money(x.gcSold) + ' of gift cards sold' : '') +
               '). Saved that way unless you type your own.'
             : "Sales tax: can't tell yet. Type it from your register report, or tick No sales tax. Money asks for your rate.";
     };
@@ -5928,6 +5982,12 @@
             return toast(split ? 'Type the services and the products taken in.' : 'Type the total taken in.');
           if (x.untaxed > x.total) return toast('The part not taxed is more than the total. Check the numbers.');
           if (!(x.untaxed > 0)) delete x.untaxed;
+          // fixp3 (p08): gift cards are parts of the total
+          if (r2((x.gcSold || 0) + (x.untaxed || 0)) > x.total)
+            return toast('Gift cards sold are more than the total. The total has them in it: check the numbers.');
+          if (x.gcPaid > r2(x.total + (x.tips || 0)))
+            return toast('Paid with gift cards is more than the total. Check the numbers.');
+          ['gcSold', 'gcPaid'].forEach(k => !(x[k] > 0) && delete x[k]);
           if (fd.get('noTax')) {
             delete x.tax;
             x.noTax = true;
@@ -6037,7 +6097,7 @@
           // zv313 #4: card and cash from the register have tips in them; the total doesn't. Wave 8 (zv321): cash and
           // card that add up to the total without tips are fine too: say back how it was read. The total never changes.
           const both = x.cash != null && x.card != null,
-            cc = both ? r2(x.cash + x.card) : 0,
+            cc = both ? r2(x.cash + x.card + (x.gcPaid || 0)) : 0,
             apart = both && x.tips && Math.abs(cc - x.total) <= 0.01,
             off = ccOff(x);
           toast(
@@ -6167,7 +6227,9 @@
               ? [inp(k, l, hp), taxBox]
               : k === 'untaxed'
                 ? untaxedBox(inp, l, hp)
-                : inp(k, l, hp),
+                : k === 'gcSold'
+                  ? [inp(k, l, hp), gcSay]
+                  : inp(k, l, hp),
       ]),
       ccSay,
       ask,
@@ -6179,9 +6241,9 @@
             'Saved for ' +
               A.fmtDate(d) +
               ': ' +
-              ['total', 'tips', 'cash', 'card']
+              ['total', 'tips', 'cash', 'card', 'gcPaid', 'gcSold']
                 .filter(k => e[k] != null)
-                .map(k => k + ' ' + money(e[k]))
+                .map(k => (({ gcPaid: 'gift cards used', gcSold: 'gift cards sold' })[k] || k) + ' ' + money(e[k]))
                 .join(' · ') +
               '.',
           )
@@ -6198,7 +6260,9 @@
       h(
         'p',
         { class: 'small muted' },
-        'For the books = total - refunds - sales tax. One line per day: saving the same day again changes it.',
+        'For the books = total - refunds - sales tax' +
+          (gcOn ? ' - gift cards sold' : '') +
+          '. One line per day: saving the same day again changes it.',
       ),
       h(
         'div',
@@ -6242,6 +6306,7 @@
     );
     f.addEventListener('input', taxUpd);
     f.addEventListener('input', ccUpd);
+    f.addEventListener('input', gcUpd);
     // keep what is typed with this day (not the Day box itself: changing it opens the other day)
     f.addEventListener('input', ev => {
       if (ev.target.name === 'd') {
@@ -6256,6 +6321,7 @@
     });
     taxUpd();
     ccUpd();
+    gcUpd();
     return f;
   }
   function list() {
@@ -6519,7 +6585,9 @@
   // A day's sales tax at the store's rate, when the box was left empty (null: no rate to work it out).
   // Wave 9: the part not taxed (labor, classes) is left out.
   const taxGuess = (x, pct) =>
-    pct == null ? null : r2((Math.max(0, (x.total || 0) - (x.refunds || 0) - (x.untaxed || 0)) * pct) / (100 + pct));
+    pct == null
+      ? null
+      : r2((Math.max(0, (x.total || 0) - (x.refunds || 0) - (x.untaxed || 0) - (x.gcSold || 0)) * pct) / (100 + pct));
   // Wave 8 (zv319 #2): days saved with no sales tax and no rate get it worked out once a rate is typed.
   function fillAsked(site, pct) {
     Object.values(daysOf(site)).forEach(x => {
@@ -6858,7 +6926,11 @@
         t:
           'Sales so far today: ' +
           (takenIn(l) - sum(l) >= 0.5
-            ? money(takenIn(l)) + ' taken in (' + money(sum(l)) + ' yours after sales tax)'
+            ? money(takenIn(l)) +
+              ' taken in (' +
+              money(sum(l)) +
+              ' yours after sales tax' +
+              (l.some(x => x.gcSold > 0) ? ' and gift cards sold)' : ')')
             : money(sum(l))) +
           (ringsHere() ? ', rung up here.' : ', typed.'),
         typed: true,

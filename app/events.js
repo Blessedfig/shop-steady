@@ -580,15 +580,27 @@
       const c = contactOf(s.id) || {},
         t = remindText(x, s.n, store, day),
         ph = String(c.ph || '').replace(/[^\d+]/g, '');
+      // fixp3 (p08): a "Reminded ✓" tick per person, ticked by Text or Email and by hand, kept with the sign-up
+      const tick = h('input', {
+        type: 'checkbox',
+        checked: s.remAt ? '' : null,
+        onchange: () => {
+          if (tick.checked) s.remAt = new Date().toISOString();
+          else delete s.remAt;
+          A.save(true);
+        },
+      });
       const mark = () => {
         s.remAt = new Date().toISOString();
+        tick.checked = true;
         A.save(true);
       };
       return h(
         'li',
         { class: 'evrow' },
         h('b', null, s.n),
-        s.remAt ? h('span', { class: 'chip green' }, 'Reminded') : null,
+        ' ',
+        h('label', { class: 'small evreminded' }, tick, ' Reminded ✓'),
         ' ',
         ph.replace(/\D/g, '').length >= 7
           ? h(
@@ -617,7 +629,10 @@
         !ph && !c.em ? h('span', { class: 'small muted' }, 'No phone or email.') : null,
       );
     });
-    const sample = remindText(x, '', store, day);
+    const sample = remindText(x, '', store, day),
+      cs = x.signups.map(s => contactOf(s.id) || {}),
+      phones = [...new Set(cs.map(c => String(c.ph || '').trim()).filter(p => p.replace(/\D/g, '').length >= 7))],
+      emails = [...new Set(cs.map(c => String(c.em || '').trim()).filter(Boolean))];
     return h(
       'details',
       { class: 'card evremind', open: x.date <= A.addDays(today(), 2) },
@@ -630,9 +645,28 @@
       h('pre', { class: 'out', tabindex: '0' }, sample),
       h('ul', { class: 'evlist' }, rows),
       h(
-        'button',
-        { class: 'btn ghost sm', type: 'button', onclick: e => A.copy(sample, e.target) },
-        'Copy the message',
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          { class: 'btn ghost sm', type: 'button', onclick: e => A.copy(sample, e.target) },
+          'Copy the message',
+        ),
+        // fixp3 (p08): to send one group text or email from your own app. Phone numbers: managers and the owner only.
+        isMgr() && phones.length
+          ? h(
+              'button',
+              { class: 'btn ghost sm', type: 'button', onclick: e => A.copy(phones.join(', '), e.target) },
+              'Copy all numbers (' + phones.length + ')',
+            )
+          : null,
+        emails.length
+          ? h(
+              'button',
+              { class: 'btn ghost sm', type: 'button', onclick: e => A.copy(emails.join(', '), e.target) },
+              'Copy all emails (' + emails.length + ')',
+            )
+          : null,
       ),
     );
   }
@@ -1229,9 +1263,12 @@
     tiers: ['staff', 'lead', 'manager', 'owner'],
     views: { signups: { t: 'Event sign-ups', ic: '🎟️', render: signupsView, hidden: true, area: 'grow' } },
   });
-  // Front desk: a tile only while an event is coming up in the next two weeks, with the next one on it.
-  const soon = () => (A.modOn('events') ? upcoming().filter(x => x.date <= A.addDays(today(), 14)) : []);
+  // Front desk: a tile only while an event is coming up, with the next one on it.
+  // fixp3 (p08): the next 60 days (a book club a month away couldn't be signed up for at the counter). The front desk
+  // Menu has it whenever any event is planned (shell.js menuGate).
+  const soon = () => (A.modOn('events') ? upcoming().filter(x => x.date <= A.addDays(today(), 60)) : []);
   A.tileGate.signups = () => soon().length > 0;
+  if (A.menuGate) A.menuGate.signups = () => A.modOn('events') && upcoming().length > 0;
   A.badges.signups = () => {
     const x = soon()[0];
     if (!x) return null;

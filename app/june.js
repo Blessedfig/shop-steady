@@ -126,7 +126,8 @@
     // p2 (p07): "expert mode" found Store mode. Expert, less help, beginner, more help: the help level, with one tap to switch.
     if (A.setHelpLevel && /\bexpert( mode)?\b|\b(less|fewer|more) (help|tips|hand-?holding)\b|\bbeginner( mode)?\b|\bi know my way\b|\bshow me around\b|\bhelp level\b/.test(s) && !/\b(tax|taxes|account\w*|lawyer|hire|hiring|pricing|appraisal)\b/.test(s)){
       const ex = A.expertOn ? A.expertOn() : A.helpLevel() === 'expert', to = ex ? ['new', 'Show me around'] : ['expert', 'Expert (less help)'];
-      return {t:'Help level now: '+(ex ? 'I know my way (Expert: less help)' : 'Show me around')+'.\nExpert tucks tips and how-to lines behind a small "?", lets you pin tiles to Today, and adds keys on a computer (press ? to see them).\nShow me around gives a tip the first time each screen opens.\nChange it any time: Help, in the menu at the top.',
+      const unset = A.helpChosen && !A.helpChosen(); // fixp3 (p07): the same words as the Help menu
+      return {t:'Help level now: '+(ex ? 'I know my way (Expert: less help)' : unset ? 'Not chosen yet (showing everything)' : 'Show me around')+'.\nExpert tucks tips and how-to lines behind a small "?", lets you pin tiles to Today, and adds keys on a computer (press ? to see them).\nShow me around gives a tip the first time each screen opens.\nChange it any time: Help, in the menu at the top.',
         acts:[['Switch to '+to[1], () => { A.setHelpLevel(to[0]); toast('Help: '+to[1]+'.'); }]]}; }
     // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
     const words = s.split(/\s+/).filter(Boolean).length;

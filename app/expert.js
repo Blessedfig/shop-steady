@@ -6,7 +6,8 @@
 //      the title's "?" instead. Intros are marked one by one: many carry facts (an event's time and place).
 //      Warnings, numbers, errors and due dates are never marked.
 //   2. Pin to Today: a small Pin on each tile puts it in "Your shortcuts" on Today (per person, ramp.pins).
-//   3. Keys on a computer: g t Today, g p People, g s Stock, g m Money, / Ask, ? the list. Never while typing in a box,
+//   3. Keys on a computer: g t Today, g p People, g s Stock, g m Money, g g Grow, g l Learn, r Receiving, n a new shift
+//      (on Schedule), / Ask, ? the list. Never while typing in a box,
 //      and never on a shared tablet.
 (function(){
   const A = window.SSApp; if (!A) return;
@@ -65,7 +66,11 @@
 
   // ---------- 3. keys on a computer ----------
   const fine = () => { try { return matchMedia('(pointer: fine)').matches; } catch(e){ return false; } };
-  const GO = {t:['#/home','Today'], p:['#/people','People'], s:['#/stock','Stock'], m:['#/money','Money']};
+  const GO = {t:['#/home','Today'], p:['#/people','People'], s:['#/stock','Stock'], m:['#/money','Money'], g:['#/grow','Grow'], l:['#/learn','Learn']};
+  const can = id => A.VIEWS[id] && (!A.viewOn || A.viewOn(id));
+  // fixp3 (p07): n opens Add a shift on the first day still to come (Schedule only)
+  const newShift = () => { const b = document.querySelector('#main .addonday'); if (b){ b.click(); return; }
+    const f = document.querySelector('#main input[name=start]'); if (f){ f.closest('form').scrollIntoView({block:'start'}); f.focus(); } };
   let gAt = 0, panel = null;
   const closeKeys = () => { if (panel){ panel.remove(); panel = null; } };
   function showKeys(){
@@ -73,6 +78,7 @@
     const v = document.querySelector('#main .view'); if (!v) return;
     panel = h('section',{class:'card keyhelp',role:'note','aria-label':'Keys'}, h('h2',null,'Keys (Expert)'),
       h('ul',{class:'small'}, Object.keys(GO).map(k => h('li',null, h('kbd',null,'g'), ' ', h('kbd',null,k), ' ' + GO[k][1])),
+        can('receiving') ? h('li',null, h('kbd',null,'r'), ' Receiving') : null, can('schedule') ? h('li',null, h('kbd',null,'n'), ' New shift (on Schedule)') : null,
         h('li',null, h('kbd',null,'/'), ' Ask the app'), h('li',null, h('kbd',null,'?'), ' Show or hide this list')),
       h('p',{class:'small muted'},'Keys never fire while you type in a box.'),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeKeys},'Close'));
@@ -86,6 +92,8 @@
     const k = e.key;
     if (gAt && Date.now() - gAt < 1500 && GO[k]){ gAt = 0; e.preventDefault(); location.hash = GO[k][0]; return; }
     gAt = k === 'g' ? Date.now() : 0; if (gAt) return;
+    if (k === 'r' && can('receiving')){ e.preventDefault(); location.hash = '#/receiving'; return; }
+    if (k === 'n' && /^#\/schedule\b/.test(location.hash)){ e.preventDefault(); newShift(); return; }
     if (k === '/'){ e.preventDefault(); const i = document.querySelector('#main .askline input'); if (i) i.focus(); else if (window.SSJune && SSJune.openSheet) SSJune.openSheet(null); return; }
     if (k === '?'){ e.preventDefault(); showKeys(); return; }
     if (k === 'Escape' && panel) closeKeys();

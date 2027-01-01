@@ -198,7 +198,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       const a = one('checkin'), a2 = one('checkin'), b2 = one('pickup'); SSApp.demo = was; return [a, a2, b2]; });
     ok(r[0] && /This screen also times how long the task takes/.test(r[0][0]) && !r[0][1], '8. the first timed screen shows the whole line');
     ok(r[1] && !r[1][1], '8. a redraw of that same screen keeps it (so it can be read)');
-    ok(r[2] && r[2][1] && r[2][0].trim() === '⏱' && r[2][2] === '#/timingwhy', '8. the next screen: a small ⏱ link to Why (' + JSON.stringify(r[2]) + ')');
+    ok(r[2] && r[2][1] && /^⏱(Why this screen is timed)?$/.test(r[2][0].trim()) && r[2][2] === '#/timingwhy', '8. the next screen: a small ⏱ link to Why (' + JSON.stringify(r[2]) + ')');
   });
 
   // ---------- 9. Clock out now (PIN) on the tablet's checklist; Recount wording ----------

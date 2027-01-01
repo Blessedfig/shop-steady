@@ -120,7 +120,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     let m = await main();
     ok(/7 received \(not on an order\)/.test(m) && !/of 0 received/.test(m), '5. "7 received (not on an order)"');
     const row = page.locator('main .tablewrap tr', { hasText: '9780000000097' }).first();
-    ok(/ISBN 9780000000097 \(no title yet: type it\)/.test(await row.innerText()) && !/Unknown item/.test(m), '7. "ISBN … (no title yet: type it)", never Unknown item');
+    ok(/ISBN 9780000000097 \((no title yet|not found in the book lists): type it\)/.test(await row.innerText()) && !/Unknown item/.test(m), '7. "ISBN … (no title yet: type it)", never Unknown item');
     const q = page.locator('main input[data-k="qty"][data-lid="c1"]');
     ok(/Not on the order/.test(await row.innerText()), '6. "Not on the order" before Ordered is typed');
     await q.click(); await q.fill('7'); await page.waitForTimeout(150);

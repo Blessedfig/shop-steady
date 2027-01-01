@@ -435,6 +435,7 @@
     out:'Scan or type what ran out. A manager sees it on their list.', custvoice:'Write down what a customer asked for, even if we don\'t carry it.',
     till:'Count the drawer at the start and end of your shift. The app does the math.', payroll:'Pay runs come from the time clock. Gusto or QuickBooks Payroll does the taxes.',
     books:() => 'The tax year in one place' + (!A.usesShopify || A.usesShopify() ? ', tied to Shopify sales.' : ', from the days you type.') /* w27 (a04) */, social:'Draft a post with a photo; the owner says OK; it goes out.',
+    openshop:'Every step from the idea to your first 90 days, in order. Tick each one; steps done on another screen tick themselves.',
     rewards:'Points on every sale, rewards customers use at the register.', gift:'Look up a card by number or name, use part of it, or sell a new one. The app keeps the balance.', giftlist:'Every gift card and store credit, what the store owes on them, and old unused ones.',
     events:'Plan events ahead with sign-ups and reminders, then log how it went; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
@@ -498,26 +499,33 @@
     return el;
   }
   // fixp2 (p06, VoiceOver): an emoji at the start of a title, link, fold or menu line was read out first
-  // ("package, Check in a delivery"). It stays on screen, hidden from screen readers. Buttons keep theirs (tests and
-  // other screens find them by name, like "💳 Card").
+  // ("package, Check in a delivery"). It stays on screen, hidden from screen readers.
+  // fixp3 (p06 rescore): buttons, menu items, tiles and messages too ("🎙️ Talk" is read "Talk"), also when a screen
+  // redraws part of itself or a button's words change (one watcher on the page, below).
   const EMO = /^\s*(?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D|\u20E3|\p{Emoji_Modifier}|\p{Extended_Pictographic}|\p{Regional_Indicator}|\+)*\s*)+/u;
+  const EMO_SEL = 'h1,h2,h3,h4,[role=heading],summary,a,legend,label,button,[role=button],[role=menuitem],.tile b,.toast,.toast > span';
   function emoHide(root){ if (!root || !root.querySelectorAll) return;
-    root.querySelectorAll('h1,h2,h3,h4,[role=heading],summary,a,legend,label').forEach(el => { let n = el.firstChild;
+    (root.matches && root.matches(EMO_SEL) ? [root] : []).concat([...root.querySelectorAll(EMO_SEL)]).forEach(el => { let n = el.firstChild;
       while (n && n.nodeType === 1 && /^(B|STRONG|SPAN|EM)$/.test(n.tagName) && !n.hasAttribute('aria-hidden')) n = n.firstChild;
       const m = n && n.nodeType === 3 && EMO.exec(n.data); if (!m || !n.data.slice(m[0].length).trim()) return;
       n.replaceWith(h('span',{class:'emo'}, h('span',{'aria-hidden':'true'}, m[0]), n.data.slice(m[0].length))); }); }
   A.emoHide = emoHide;
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body){ let todo = new Set();
+    new MutationObserver(ms => { const was = todo.size; ms.forEach(m => m.addedNodes.forEach(n => { const el = n.nodeType === 1 ? n : n.parentElement; if (el) todo.add(el); }));
+      if (!was && todo.size) queueMicrotask(() => { const all = todo; todo = new Set(); all.forEach(el => { if (el.isConnected) emoHide(el.nodeType === 1 && !el.matches(EMO_SEL) && el.closest(EMO_SEL) || el); }); });
+    }).observe(document.body, {childList:true, subtree:true}); }
   // Called by shell.js on every screen it draws: the "?" on the title, and (guided) the tip for this screen.
   function decorate(view, id){
     try { noteUse(hereKey()); } catch(e){}
     queueMicrotask(() => { emoHide(view); emoHide(document.getElementById('topMore')); }); // after the screen and Menu are drawn
     const h1 = view.querySelector('.head h1, .simplehead h1, h1');
     if (h1 && id !== 'home'){ let open = null;
-      const q = h('button',{class:'helpq',type:'button','aria-expanded':'false','aria-label':'Explain this screen',title:'Explain this screen',onclick:() => {
+      // fixp3 (p06): named by words inside it (a driver reading the visible text heard only "?")
+      const q = h('button',{class:'helpq',type:'button','aria-expanded':'false',title:'Help for this screen',onclick:() => {
         const tops = () => view.querySelectorAll('.teachdone[data-teach="title"]'); // p2 (p07): Expert's tucked intro lines open with it
         if (open){ open.remove(); open = null; q.setAttribute('aria-expanded','false'); tops().forEach(x => { x.hidden = true; }); return; }
         open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true'); tops().forEach(x => { x.hidden = false; });
-        const hd = open.querySelector('.helphead'); if (hd) hd.focus({preventScroll:true}); }}, '?'); // fixp2 (p06): a screen reader goes to it
+        const hd = open.querySelector('.helphead'); if (hd) hd.focus({preventScroll:true}); }}, h('span',{'aria-hidden':'true'},'?'), h('span',{class:'sr'},'Help for this screen')); // fixp2 (p06): a screen reader goes to it
       h1.append(' ', q); }
     const hs = document.getElementById('helpSel'); if (hs){
       // Until someone picks, the menu says so instead of showing a choice they never made.
@@ -600,6 +608,7 @@
 
   // p2 (p07): Expert's own changes (tucked help, Pin to Today, keys) only once the person picked it, never for "not chosen yet"
   A.expertOn = () => chosen() && mode() === 'expert';
+  A.helpChosen = chosen; // fixp3 (p07): Ask says "Not chosen yet" like the Help menu
   // Pinned tiles ("Your shortcuts" on Today), kept with the help choice: ramp.pins[<the same person keys>] = [screen ids]
   A.myPins = () => { const all = (S().ramp || {}).pins || {}, k = whoKeys().find(x => x && Array.isArray(all[x])); return k ? all[k].slice() : []; };
   A.setPins = list => { const s = S(); s.ramp = s.ramp || {}; const all = (s.ramp.pins = s.ramp.pins || {}); whoKeys().forEach(k => { if (k) all[k] = list.slice(0, 12); }); A.save(); };

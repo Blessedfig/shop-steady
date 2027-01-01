@@ -39,6 +39,8 @@
       p.open && p.open.length ? list(p.open) : null,
       p.open && p.open.length ? h('p',{class:'small muted'},'Rules shown are Wisconsin\'s; other states are coming.') : null,
       t.gov ? h('p',null, h('a',{class:'btn ghost sm',href:'#/govpath'},'Every government step, in order')) : null)));
+    // feature 5: someone not open yet gets the whole path, in order (openshop.js, owner only)
+    if (A.viewOn('openshop') && A.openShop && A.openShop.notSelling()) v.append(h('p',{class:'card'}, 'Opening one? ', h('a',{href:'#/openshop'}, (A.VIEWS.openshop || {}).t || 'Opening a bookstore'), ': every step from the idea to your first 90 days, in order.'));
     if (p.money && p.money.length){
       const rows = p.money.map(([what, num, src, url, str]) => { const s = STRENGTH[str] || STRENGTH.rough;
         return h('tr',null, h('th',{scope:'row'}, what), h('td',null, num, h('div',{class:'small muted'}, url ? h('a',{href:url,target:'_blank',rel:'noopener'}, src) : src, ' · ', h('span',{title:s[1]}, s[0])))); });
@@ -73,7 +75,7 @@
   const planCard = v => { const id = ST().planning, t = id && T()[id]; if (!t || !A.viewOn('whatittakes')) return;
     v.append(h('div',{class:'card'}, h('h2',null, (t.ic || '') + ' Planning: ' + t.name),
       h('p',null,'A normal day, what it takes to open, the money and what trips new owners, on one page.'),
-      h('div',{class:'row'}, h('a',{class:'btn',href:'#/whatittakes/' + id},'See what it takes'),
+      h('div',{class:'row'}, h('a',{class:'btn',href:'#/whatittakes/' + id},'See what it takes'), A.viewOn('openshop') ? h('a',{class:'btn ghost',href:'#/openshop'},'Every step to open') : null,
         h('button',{class:'linkbtn',type:'button',onclick:() => { delete ST().planning; A.save(); A.route(); }},'Not planning this anymore')))); };
   const start0 = A.ownerStart;
   A.ownerStart = v => { planCard(v); return start0 ? start0(v) : false; };

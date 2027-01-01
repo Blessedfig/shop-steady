@@ -191,6 +191,7 @@
     'independence.js',
     'firststock-data.js',
     'firststock.js',
+    'openshop.js',
     'changeline-data.js',
     'changeline.js',
     'trial.js',
@@ -201,6 +202,7 @@
     'lib/bringin-read.js',
     'bringin.js',
     'expert.js',
+    'series.js',
   ];
   // fixp1 (website demo, slow phone): Today waited for every file (about 19 s on a slow phone). Now the files load in
   // parts, each part asked for once the one before is in, so the first ones don't share the line with the rest. Today

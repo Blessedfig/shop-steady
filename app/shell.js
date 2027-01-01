@@ -460,7 +460,7 @@
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
   const badges = {};
   // A tile can also wait for a module's own yes: SSApp.tileGate.socialhub = () => onTheTeam. No yes, no tile.
-  const tileGate = {};
+  const tileGate = {}, menuGate = {}; // fixp3 (p08): menuGate[k] shows a front desk Menu entry its Home tile hides
   const badgeOf = k => { try { const b = badges[k] && badges[k](); return b && b.t ? b : null; } catch(e){ console.error(e); return null; } };
   const WEEKDAY = {weekday:'long', month:'long', day:'numeric'};
   // The person's first name for "Good morning, Christian". The sign-in name falls back to the email when nobody typed a
@@ -501,7 +501,7 @@
       h('button',{class:'linkbtn',type:'button',onclick:() => { n.later(); gone(); }},'Not now'));
   }
   const homeTile = (k, ic, t, href, cls) => { const b = badgeOf(k);
-    return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
+    return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), k === 'checklists' ? h('h2',{class:'hb'},t) : h('b',null,t), // fixp3 (p06): a heading to jump to
       b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
   // Anchor 5 (a11): the store-mode "Hi, Sam" screen shows the main Home buttons too, the same tiles in Home's order
   const homeTiles = ks => { const els = SIMPLE.filter(([k,,,,vk = k]) => ks.includes(k) && VIEWS[vk] && viewOn(vk) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()))
@@ -600,7 +600,7 @@
   // (the same list as the tabs). On a locked store tablet: Home only.
   function menuLinks(nav){ const tm = $('topMore'); if (!tm) return; let box = $('menuLinks');
     if (!box){ box = h('nav',{class:'menulinks',id:'menuLinks','aria-label':'Screens'}); tm.prepend(box); }
-    const locked = kioskDev() && !whoNow(), gate = k => !tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })();
+    const locked = kioskDev() && !whoNow(), gate = k => { const g = menuGate[k] || tileGate[k]; return !g || (() => { try { return g(); } catch(e){ return false; } })(); };
     // front desk: the same buttons as Home (not every screen)
     const L = locked ? [] : simple() ? SIMPLE.filter(([k,,,,vk = k]) => VIEWS[vk] && viewOn(vk) && gate(k)).map(([k,ic,t,href]) => h('a',{class:'topbtn',href:href || '#/'+k}, ic+' '+t))
       : [...nav.querySelectorAll('a[href^="#/"]')].filter(a => a.getAttribute('href') !== '#/home').map(a => h('a',{class:'topbtn',href:a.getAttribute('href')}, a.textContent.trim()));
@@ -1290,7 +1290,7 @@
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
@@ -1440,19 +1440,36 @@
     if (!session){
       mfaStep(false);
       // The sign-in ran out while there was no internet (or the server was down): it renews by itself, so keep everything.
-      if (here && keptSignIn()){ if (!user) gate('Can\'t reach the server right now, so your sign-in could not be renewed. The app opens by itself once you\'re back online. Everything on this device is kept.'); return; }
+      if (here && keptSignIn()){ if (!user){ gate('Can\'t reach the server right now, so your sign-in could not be renewed. The app opens by itself once you\'re back online. Everything on this device is kept.'); renewing(true); } return; }
       // Signed out: here, by the 12-hour limit, or from another phone ("Sign out other devices"). The copy comes off;
       // changes that were never sent are kept aside for the same person (sync.js wipe).
       let bye = false; try { bye = sessionStorage.getItem('ss-signed-out') === '1'; sessionStorage.removeItem('ss-signed-out'); } catch(e){}
-      user = null; gate(offMsg || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!offMsg);
+      user = null; renewing(false); gate(offMsg || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!offMsg);
       if (here && sy && sy.wipe){ if (window.SSApp.pushStop) await window.SSApp.pushStop(); try { await sy.wipe(); } catch(e){ console.error(e); } }
       return; }
-    if (user && user.id === session.user.id) return;
+    if (user && user.id === session.user.id){ if (sy && sy.failing && sy.failing()) sy.push(); return; } // pass 3 (p05): renewed: send what waited
     // Supabase says "signed in" twice at every start. Opening twice side by side mixed up unsent changes being put back.
     if (opening === session.user.id) return; opening = session.user.id;
     try { await openFor(session, sy, here); } finally { opening = null; }
   }
   let opening = null;
+  // pass 3 (p05): "opens by itself" didn't: after a failed renewal the sign-in library waits a minute before it tries again.
+  // Back online, every 10 s while this waits, and on "Try again now": renew with the same kept sign-in and open the app.
+  // No new session rule: nothing opens without the server renewing the sign-in.
+  let renewT = null;
+  async function renewSignIn(){
+    if (sb.auth.lastRefreshFailure){ // the library's one-minute wait after a failed try: skipped only once the server answers
+      try { await fetch(cfg.supabaseUrl + '/auth/v1/health', {headers:{apikey:cfg.supabaseKey}, cache:'no-store'}); } catch(e){ return false; }
+      sb.auth.lastRefreshFailure = null; }
+    let s = null; try { s = (await sb.auth.getSession()).data.session; } catch(e){}
+    if (s && !user) onSession(s);
+    return !!s; }
+  window.SSApp.renewSignIn = renewSignIn;
+  function renewing(on){ clearInterval(renewT); renewT = on ? setInterval(() => { if (user) renewing(false); else if (navigator.onLine !== false) renewSignIn(); }, 10000) : null;
+    let b = $('renewBtn'); if (on && !b) $('gateMsg').after(b = h('button',{id:'renewBtn',class:'btn',type:'button',onclick:async () => { b.disabled = true;
+      if (!await renewSignIn()) gate('Still can\'t reach the server. Check the wifi; the app keeps trying by itself every 10 seconds.', true); b.disabled = false; }},'Try again now'));
+    if (b) b.hidden = !on; }
+  window.addEventListener('online', () => { if (renewT || user) renewSignIn(); });
   async function openFor(session, sy, here){
     let r; try { r = await sb.rpc('is_desk_member'); } catch(e){ r = {error:e}; }
     const mine = !!here && !!sy && !!sy.tag && here === sy.tag(session.user.email);
@@ -1469,7 +1486,7 @@
     // Two-step sign-in: a login with an authenticator app set up types its code before the app opens.
     try { const {data:al} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}
-    mfaStep(false);
+    mfaStep(false); renewing(false);
     user = session.user;
     if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search+'#/home');
     window.SSApp.myEmail = (user.email || '').toLowerCase();
