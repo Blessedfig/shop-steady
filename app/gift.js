@@ -1019,13 +1019,61 @@
     // fixp10 (security read v453): only a phone match is pre-ticked as this customer's; the same amount alone is asked
     // ("waiting for someone else: is it this customer?"). An ask already answered is offered for closing too, and one
     // answered as given (or yes) refuses the credit unless "This is a different return" is ticked (A.creditWaiting).
+    // fixp10 (p21): every matching ask is listed (two $42.50 asks, two lines; with a phone match, only phone matches),
+    // and a manager or the owner sees whose it is (the name typed, or the note); ticking one unticks the others.
     const findWait = () => {
       const L = why.value === 'return' && A.creditWaiting ? A.creditWaiting(A.amt(amt.value), ph.value) : [];
       wait = L[0] || null;
-      tick = wait ? h('input', { type: 'checkbox', checked: !!(wait.ph && !wait.gave) }) : null;
-      const $ = wait ? money(+wait.amt) : '',
-        sent = wait ? ' (sent ' + hm(wait.sent) + ')' : '',
-        said = wait && wait.said ? wait.who + ' answered: "' + String(wait.said).slice(0, 160) + '" ' : '';
+      // two asks for this phone: neither is pre-ticked, so the right one is picked by hand
+      const one = L.filter(x => x.ph && !x.gave).length === 1;
+      tick = wait ? h('input', { type: 'checkbox', checked: !!(wait.ph && (wait.gave ? false : one)) }) : null;
+      const $ = x => money(+x.amt),
+        sent = x =>
+          ' (sent ' +
+          hm(x.sent) +
+          (isMgr() && (x.cust || x.note) ? ', ' + String(x.cust || x.note).slice(0, 60) : '') +
+          ')',
+        saidOf = x => (x.said ? x.who + ' answered: "' + String(x.said).slice(0, 160) + '" ' : '');
+      const row = (x, box) =>
+        h(
+          'label',
+          { class: 'msg warn gcwaitline' + (x.ph ? '' : ' gcwaitother') },
+          box,
+          h(
+            'span',
+            null,
+            h(
+              'b',
+              null,
+              x.ph
+                ? 'A ' +
+                    $(x) +
+                    ' refund for this customer ' +
+                    (x.said ? 'was answered' : 'is waiting for the owner') +
+                    sent(x) +
+                    '. '
+                : 'A refund of ' +
+                    $(x) +
+                    (x.said ? ' was answered for someone else' : ' is waiting for someone else') +
+                    sent(x) +
+                    ': is it this customer? ',
+            ),
+            saidOf(x),
+            x.ph
+              ? 'Give it as this store credit instead. That closes the refund request, so it is not given twice.'
+              : 'Tick only if it is. That closes that refund request, so it is not given twice.',
+          ),
+        );
+      const more = wait && !wait.gave ? L.filter(x => !x.gave && (x.ph || !wait.ph)) : []; // a phone match: only those
+      const boxes = more.map((x, i) => (i ? h('input', { type: 'checkbox' }) : tick));
+      boxes.forEach((b, i) =>
+        b.addEventListener('change', () => {
+          if (!b.checked) return;
+          boxes.forEach(o => o !== b && (o.checked = false));
+          wait = more[i];
+          tick = b;
+        }),
+      );
       waitBox.replaceChildren(
         !wait
           ? ''
@@ -1036,49 +1084,23 @@
                 h(
                   'b',
                   null,
-                  (wait.ph ? 'A ' + $ + ' refund for this customer' : 'A refund of ' + $ + ' for someone else') +
+                  (wait.ph
+                    ? 'A ' + $(wait) + ' refund for this customer'
+                    : 'A refund of ' + $(wait) + ' for someone else') +
                     ' was already answered' +
-                    sent +
+                    sent(wait) +
                     '. ',
                 ),
-                said,
+                saidOf(wait),
                 'The refund may be given already, so no store credit on top of it. ',
                 h(
                   'label',
                   { class: 'gcwaitline gcdiff' },
                   tick,
-                  h('span', null, 'This is a different return (not that ' + $ + ' refund)'),
+                  h('span', null, 'This is a different return (not that ' + $(wait) + ' refund)'),
                 ),
               )
-            : h(
-                'label',
-                { class: 'msg warn gcwaitline' + (wait.ph ? '' : ' gcwaitother') },
-                tick,
-                h(
-                  'span',
-                  null,
-                  h(
-                    'b',
-                    null,
-                    wait.ph
-                      ? 'A ' +
-                          $ +
-                          ' refund for this customer ' +
-                          (wait.said ? 'was answered' : 'is waiting for the owner') +
-                          sent +
-                          '. '
-                      : 'A refund of ' +
-                          $ +
-                          (wait.said ? ' was answered for someone else' : ' is waiting for someone else') +
-                          sent +
-                          ': is it this customer? ',
-                  ),
-                  said,
-                  wait.ph
-                    ? 'Give it as this store credit instead. That closes the refund request, so it is not given twice.'
-                    : 'Tick only if it is. That closes that refund request, so it is not given twice.',
-                ),
-              ),
+            : h('div', null, ...more.map((x, i) => row(x, boxes[i]))),
       );
     };
     [amt, ph].forEach(x => x.addEventListener('input', findWait));
@@ -1160,7 +1182,8 @@
           // over the limit (or no limit set): the return flow's path, nothing given
           if (guard() && isRet && (!L || a > L)) {
             const phone = ph.value.trim(),
-              e = A.creditLog({ amt: a, ok: false, lim: L, note: nt, phone, sent: at }),
+              cust = who.value.trim().slice(0, 80), // fixp10 (p21): the typed name goes to the owner too
+              e = A.creditLog({ amt: a, ok: false, lim: L, note: nt, phone, cust, sent: at }),
               q =
                 'A customer wants a refund or return: ' +
                 money(a) +
@@ -1168,7 +1191,7 @@
                 money(L) +
                 ' limit. Not given yet.' +
                 (nt ? ' Note: ' + nt : '') +
-                (phone ? ' Customer: ' + phone : '') +
+                (cust || phone ? ' Customer: ' + [cust, phone].filter(Boolean).join(', ') : '') +
                 (w ? ' (Instead of the ' + money(+w.amt) + ' refund sent at ' + hm(w.sent) + '.)' : '');
             if (A.ownerAsk) {
               A.ownerAsk(q, true, false, { quiet: true });

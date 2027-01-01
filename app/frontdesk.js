@@ -1116,7 +1116,8 @@
     const chg = since => { const d = since || isoDay(new Date()), sf = S().site, mny = A.money || (n => '$'+(+n || 0).toFixed(2)), nm = b => A.samePerson(b, A.me()) ? '' : ' ('+String(b).replace(' (sample)', '').split(/[ @]/)[0]+')';
       return [...(A.todayChanges ? A.todayChanges(since) : []), ...(A.awayDecided ? A.awayDecided(d) : []),
         ...(A.giftCreditSince ? A.giftCreditSince(d) : []).filter(c => !/^rt-/.test(c.id || '')).map(c => 'Store credit given: '+mny(+c.amt)+(c.no ? ' ('+c.no+')' : '')+(c.from ? ', '+String(c.from).toLowerCase() : '')),
-        ...(S().exp || []).filter(x => x.by && x.site === sf && String(x.at || x.date) && isoDay(new Date(x.at || x.date+'T12:00:00')) >= d).map(x => 'Expense: '+mny(+x.amt)+' '+(x.payee || x.cat)+nm(x.by))]; };
+        ...(S().exp || []).filter(x => x.by && x.site === sf && String(x.at || x.date) && isoDay(new Date(x.at || x.date+'T12:00:00')) >= d).map(x => 'Expense: '+mny(+x.amt)+' '+(x.payee || x.cat)+nm(x.by)),
+        ...(A.evPlannedSince ? A.evPlannedSince(d) : [])]; }; // fixp10 (p21): events planned today too
     // w24 (a08, a09): the first tap looked like nothing. The button says "Adding…" at once (and waits for the schedule
     // to finish loading), then the grouped lines go in the box.
     const addBtn = (since, label) => h('button',{class:'btn ghost sm addchg'+(since ? ' addsince' : ''),type:'button',onclick:e => { const b = e.currentTarget, t0 = Date.now(); b.disabled = true; b.textContent = 'Adding…';
@@ -1172,7 +1173,7 @@
     // fixp7 (p18): your own waiting question, sorted out without the owner: one tap closes it (Undo for 10 minutes).
     // Not a time fix, stop time or day off: those wait for the owner's OK.
     const solvedBtn = a => a.done || a.fyi || a.off || /^(?:TODAY: )?TIME FIX:|I stopped at \d/.test(a.q || '') ? null
-      : h('button',{class:'btn quiet sm solvedme',type:'button','aria-label':'Solved it myself: '+String(a.q || '').replace(/^TODAY: /, '').slice(0, 80) /* fixp9 (p21): which question */,onclick:() => { Object.assign(a, {done:'reply', reply:SOLVED, repliedBy:String(A.me() || '').replace(' (sample)', ''), repliedAt:new Date().toISOString()}); A.save(); toast('Closed: the owner sees you solved it. Undo is next to it.'); A.route(); }},'Solved it myself');
+      : h('button',{class:'btn quiet sm solvedme',type:'button','aria-label':'Solved it myself: '+String(a.q || '').replace(/^TODAY: /, '').slice(0, 80) /* fixp9 (p21): which question */,onclick:() => { Object.assign(a, {done:'reply', reply:SOLVED, repliedBy:String(A.me() || '').replace(' (sample)', ''), repliedAt:new Date().toISOString()}); A.save(); toast('Closed: the owner sees you solved it. Undo is next to it.'); A.route(); }},'Solved it myself', h('span',{class:'sr'}, ': '+String(a.q || '').replace(/^TODAY: /, '').slice(0, 80))); // fixp10 (p21): the text names it too
     // fixp6 (p13): a refund ask replaced by a store credit ask folds under the new one
     const mine0 = A.knowMine ? A.knowMine().slice(0, 10) : [], rpBy = new Map();
     if (A.awayAskReplaced) mine0.forEach(a => { const n = A.awayAskReplaced(a.id); if (n && mine0.some(b => b.id === n)) rpBy.set(a.id, n); });

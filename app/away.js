@@ -252,7 +252,8 @@
       when:{in:'in the last '+days+' days', old:'longer ago or not sure'}, rec:{yes:'receipt or found', gift:'gift receipt', no:'no receipt'}, paid:{cash:'paid cash', card:'paid by card', gift:'paid by gift card or store credit'}};
     // The pin: one result line, with the amount once it is typed below. Anchor 4 (a11): it leads with what you can do
     // ("You can do this" or "Over your limit: send it to the owner") and one next step; the rest is under Why? below.
-    const pinSay = () => { const how = st.v, amt = st.amt ? st.credit(st.amt.value) : 0;
+    // fixp10 (p21): quiet (after Check or Send): A.srSay reads the one verdict, so this live line says nothing then
+    const pinSay = quiet => { const how = st.v, amt = st.amt ? st.credit(st.amt.value) : 0; if (quiet === true){ pin.setAttribute('aria-live','off'); setTimeout(() => pin.removeAttribute('aria-live'), 1500); }
       // fixw35 (anchor 23, a11): the rule's answer, in one big line above Check, as soon as the answers decide it. The
       // line keeps its space while empty, so Check doesn't move under a finger.
       rule.replaceChildren(h('b',null,'The rule says: '+(how ? retRes(how, q.paid) : '…'))); rule.style.visibility = how ? '' : 'hidden';
@@ -410,7 +411,8 @@
       // "Send to the owner" vanished. The result is drawn from the saved entry, every time, until it's sent or undone.
       // fixp4 (p10): a line of customers: once a return is done, one tap empties the form for the next one
       const nextRet = hide => key !== 'refund' ? null : h('button',{class:'btn sm retnext',type:'button',hidden:hide || null,onclick:() => { retKeep = null; retDrop(); delete lastRes[id]; delete amtDrafts[id]; delete phoneDrafts['sit:'+id];
-        box.querySelectorAll('input').forEach(i => { i.value = ''; }); A.route(); setTimeout(() => window.scrollTo(0, 0), 30); }}, 'Next return');
+        // fixp10 (p21): the refund card stays open, blank, with focus on its first question (it jumped to the top)
+        box.querySelectorAll('input').forEach(i => { i.value = ''; }); pick = id; A.route(); setTimeout(() => { const b = document.querySelector('main .away-ans .seg button'); if (b){ b.scrollIntoView({block:'center'}); b.focus({preventScroll:true}); } }, 60); }}, 'Next return');
       // fixp9 (p21): the verdict is read out in short words (a status box drawn new was not read), and over the limit it
       // says it is not sent yet (Send to the owner › only opens the phone box)
       const verdictSay = entry => { const b = A.srSay && out.querySelector('.msg b'); if (b) A.srSay(b.textContent.trim()+(entry.ok || entry.sent || noRef(entry.how) ? '' : ' Not sent yet. Add their phone if they\'ll leave it, then tap Send.')); };
@@ -424,7 +426,7 @@
           // fixw34 (anchor 22, a11): this is the one box after a yes. It says where to do the return ("Orders" read as
           // part of this app), and a cash refund that waits for a manager while nobody is here gets a way to reach the owner.
           const rs = key === 'refund' && entry.how !== 'ask' && !(A.giftMadeFor && A.giftMadeFor(entry)) ? retNow(entry) : null /* fixp3 (p06): store credit made: no register steps */, alone = key === 'refund' ? cashAlone(entry) : null;
-          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res && !heldCash(entry) ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', key === 'refund' ? heldLine(entry, showRes) || '' : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, rs, alone, key === 'refund' && entry.how === 'credit' && A.giftRefundBtn ? A.giftRefundBtn(entry) : null, nextRet(entry.how === 'credit' && appCr() && +entry.amt > 0 && !A.giftMadeFor(entry)), undo)); } // feature 3: Make the store credit (gift.js)
+          return out.replaceChildren(h('div',{class:'msg'}, h('b',null,yes), entry.res && !heldCash(entry) ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', key === 'refund' ? heldLine(entry, showRes) || '' : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, rs, alone, key === 'refund' && entry.how === 'credit' && A.giftRefundBtn ? A.giftRefundBtn(entry) : null, nextRet(entry.how === 'credit' && appCr() && +entry.amt > 0 && !A.giftMadeFor(entry)), undo)); } // feature 3: Make the store credit (gift.js)
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         // Anchor 4 (a11): after the send, say when it went and where the owner's answer will show (right here)
         // fixp2 (p06): not read out again: the pop-up after Send says it once
@@ -441,11 +443,11 @@
               const askd = e2.how === 'ask' ? (e2.stop ? ' asked. The store rule says '+e2.stop+'.' : ' asked. The store rule doesn\'t decide this one.') : ' asked, over the '+fmtLim(key, L)+' limit.';
               const q = t+': '+fmtLim(key, v)+askd+' Not given yet.'+(e2.ans ? ' ('+e2.ans+')' : '')+(n2 ? ' Note: '+n2 : '')+(e2.phone ? ' Customer: '+e2.phone : '');
               A.ownerAsk(q, true); const k = A.knowMine && A.knowMine().find(a => a.q === ('TODAY: '+q).slice(0, 1200)); if (k) e2.askId = k.id;
-              A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(); touched = false; chkSet(); if (A.srSay) A.srSay('Sent to the owner.');
+              A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(true); touched = false; chkSet(); if (A.srSay) A.srSay('Sent to the owner.');
               toast('Sent to the owner at '+hm(e2.sent)+(e2.phone ? ', customer phone '+e2.phone : '')+'.'); }}, awayNow() ? 'Send to the owner' : 'Send to the owner (needed today)')); })(); // anchor 10 (a08): a sign it went
         // Dec 27 anchor 12 (a11): replaceChildren writes a null as the word "null", so empty parts are left out
         // fixw38 (anchor 26, a08): a refund over the limit opens with what to do, not "not given"
-        out.replaceChildren(...[h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? (entry.stop ? 'Ask the owner: your store\'s rule says '+entry.stop+'. Not given yet. ' : 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ') : key === 'refund' ? 'Over your '+fmtLim(key, L)+' limit: send it to the owner. '+(taxOver(v, L) || v - L < 1 ? overSay(v, L)+'. ' : '') : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, awayNow() && boss() === ownerLc() ? '' : escal)), // fixp5: asking the away owner: the line below says it
+        out.replaceChildren(...[h('div',{class:'msg err'}, h('b',null, entry.how === 'ask' ? (entry.stop ? 'Ask the owner: your store\'s rule says '+entry.stop+'. Not given yet. ' : 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ') : key === 'refund' ? 'Over your '+fmtLim(key, L)+' limit: send it to the owner. '+(taxOver(v, L) || v - L < 1 ? overSay(v, L)+'. ' : '') : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, awayNow() && boss() === ownerLc() ? '' : escal)), // fixp5: asking the away owner: the line below says it
           // Anchor 11 (a08): "On the owner's list" and "Next: send it" read as sent and not sent. One status line.
           awaySay(), // fixp5 (p13): the owner is away: when to expect an answer, not "needed today"
           entry.sent ? null : h('p',{class:'small sentok'}, 'Not sent to the owner yet (written down at '+hm(entry.at)+'). Add the customer\'s phone if they\'ll leave it, then tap Send:'), sendBox, entry.sent ? nextRet() : null, h('p',{class:'small undofar',style:'margin-top:1.5rem'}, (undo.tagName === 'BUTTON' && (undo.className = 'linkbtn small'), undo))].filter(Boolean)); }; // fixp8 (p18): Undo a smaller link, set apart from Send
@@ -490,7 +492,7 @@
           const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)))
             // Wave 12 (a11): the same amount and answer sent under a minute ago (by anyone, any note) is asked about too
             || HB().awayLog.find(x => x.sit === id && !x.undone && x.amt === v && (x.how || null) === (rh.v || null) && Date.now() - Date.parse(x.at) < 6e4);
-          const rec = again => { delete amtDrafts[id]; if (key === 'refund') retDrop(); const entry = log(Object.assign({amt:v, note:nt}, !last && v !== raw ? {sticker:raw} : {}, {ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v === 'full' && rh.paid === 'cash' && v <= L && A.cashRefundBlock && A.cashRefundBlock() ? {wait:A.cashRefundBlock()} : {}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || '', stop:rh.stop || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay(); verdictSay(entry);
+          const rec = again => { delete amtDrafts[id]; if (key === 'refund') retDrop(); const entry = log(Object.assign({amt:v, note:nt}, !last && v !== raw ? {sticker:raw} : {}, {ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v === 'full' && rh.paid === 'cash' && v <= L && A.cashRefundBlock && A.cashRefundBlock() ? {wait:A.cashRefundBlock()} : {}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || '', stop:rh.stop || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay(true); verdictSay(entry);
             // anchor 17 (a08): over the limit, Send sat below the screen. The Send button comes into view with the verdict.
             setTimeout(() => { const sb = out.querySelector('.sendown'); out.scrollIntoView({block:'nearest'}); if (sb) sb.scrollIntoView({block:'nearest'}); out.focus({preventScroll:true}); }, 30); }; // anchor 4 (a08): the amount stays, so the answer above still matches it (a second tap is caught below)
           if (prev){ lastRes[id] = prev.id; showRes(prev);
@@ -738,7 +740,7 @@
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
       h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok === false && x.how !== 'ask' ? askedLine(x) : (x.ok ? '✓ ' : x.how === 'ask' ? '⚠ not given, ask the owner · ' : '⚠ over limit · ')+(x.res ? A.retLine(x) : fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)))+' · ' : '')+(x.note || '')),
       x.ans ? h('p',{class:'small muted retans'}, 'Their answers: '+x.ans) : null,
-      x.phone && isOwner() ? h('p',{class:'small retphone'}, 'Customer phone: '+x.phone) : null, // Dec 27 (a11)
+      (x.phone || x.cust) && isOwner() ? h('p',{class:'small retphone'}, x.cust ? 'Customer: '+x.cust+(x.phone ? ', '+x.phone : '') : 'Customer phone: '+x.phone) : null, // Dec 27 (a11); fixp10 (p21): and the name
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
       nOpen > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.concat(ex).forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : '',
       isOwner() ? h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.') : ''); // w27 (a08): the owner's tip
@@ -839,8 +841,9 @@
   A.awayAskReplaced = id => { const x = id && HB().awayLog.find(z => z.askId === id), y = x && replaced().get(x.id); return y ? y.askId : ''; };
   A.awayDecided = d => { const rp = replaced(), by = new Map([...rp].map(([k, y]) => [y.id, k]));
     return HB().awayLog.filter(x => !x.undone && !x.gc && !rp.has(x.id) && +x.amt > 0 && x.at && isoDay(new Date(x.at)) >= d && !(x.sit === 'refund' && noRef(x.how))).reverse().map(x => {
-    const st = R.SITUATIONS.find(s => s[0] === x.sit) || [], who = A.samePerson(x.by, A.me()) ? '' : ' ('+String(x.by).replace(' (sample)', '').split(/[ @]/)[0]+')', n = x.note ? ' · '+String(x.note).slice(0, 80) : '';
-    const what = x.sit === 'refund' ? (x.ok ? 'Refund given: '+A.retLine(x) : (x.how === 'credit' ? 'Store credit ' : 'Refund ')+money(+x.amt)+(x.sent ? ' sent to you'+(ownerSaid(x) ? ' (answered)' : ' (waiting)') : ' over the limit, not sent')+(by.has(x.id) ? ', instead of the refund' : ''))
+    // fixp10 (p21): a store credit reads as one ("Store credit given: $18.00 (SC-…)"), with the customer's name when typed
+    const st = R.SITUATIONS.find(s => s[0] === x.sit) || [], who = A.samePerson(x.by, A.me()) ? '' : ' ('+String(x.by).replace(' (sample)', '').split(/[ @]/)[0]+')', nt = String(x.note || '').replace(/^Given on Gift cards:? ?/, ''), n = (x.cust ? ' · '+x.cust : '')+(nt ? ' · '+nt.slice(0, 80) : '');
+    const what = x.sit === 'refund' ? (x.ok ? (x.how === 'credit' ? 'Store credit given: '+money(+x.amt)+(x.card ? ' ('+x.card+')' : '') : 'Refund given: '+A.retLine(x)) : (x.how === 'credit' ? 'Store credit ' : 'Refund ')+money(+x.amt)+(x.sent ? ' sent to you'+(ownerSaid(x) ? ' (answered)' : ' (waiting)') : ' over the limit, not sent')+(by.has(x.id) ? ', instead of the refund' : ''))
       : (x.sit === 'comp' ? 'Made it right' : st[2] || x.sit)+': '+fmtLim(st[4], x.amt)+(x.ok ? '' : x.sent ? ' (over the limit, sent to you)' : ' (over the limit, not given)');
     return what+who+n; }); };
   // fixw40 (r06): while the owner is away, the card leads Today for everyone (areas.js), not folded under More

@@ -198,9 +198,10 @@
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager && (A.demo || !A.myRole || A.RANK[A.myRole] >= A.RANK.manager);
   const runsIt = x => !!(x.run && A.samePerson && A.samePerson(x.run, A.me()));
   // Phones and emails live in the private customer area. Only a manager or owner login can keep them (staff logins
-  // never send or receive that area), and only managers, the owner and the person running the event see them.
+  // never send or receive that area), and only managers and the owner see them.
   const canKeep = () => A.demo || !A.sb || (A.RANK[A.loginRole || A.myRole] || 0) >= A.RANK.manager;
-  const seeContacts = x => canKeep() && (isMgr() || runsIt(x));
+  // fixp10 (p21): below manager (View as, a shared device) never shows a number, only "phone on file"
+  const seeContacts = () => canKeep() && isMgr();
   // fixp8 (p20): a Front desk login: the server keeps its walk-ins and takes its log only for the event it runs
   const deskLogin = () => !A.demo && !!A.sb && (A.RANK[A.loginRole || A.myRole] || 1) < A.RANK.lead;
   const logOk = x => can(LEAD) || (runsIt(x) && (!deskLogin() || A.samePerson(x.run, A.myName || '')));
@@ -586,6 +587,8 @@
   }
 
   // ---------- sign-ups ----------
+  // fixp10 (p21): hidden words inside a control, so its text names the person too (not only aria-label)
+  const sr = t => h('span', { class: 'sr' }, t);
   const PAID = { yes: 'Paid', no: 'Not paid yet', door: 'Pays at the door' };
   // A manager (or whoever runs it) adds a phone or email to someone the front desk signed up.
   function addContact(s) {
@@ -607,7 +610,7 @@
     return h(
       'details',
       { class: 'evaddc small' },
-      h('summary', { 'aria-label': 'Add phone or email for ' + s.n }, 'Add phone or email'), // fixp9 (p21): named per person
+      h('summary', { 'aria-label': 'Add phone or email for ' + s.n }, 'Add phone or email', sr(' for ' + s.n)), // fixp9 (p21): named per person
       h('div', { class: 'row' }, i, h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Save')),
     );
   }
@@ -652,6 +655,9 @@
               { class: 'evrow' },
               h('b', null, s.n + (qtyOf(s) > 1 ? ' ×' + qtyOf(s) : '')),
               c && (c.ph || c.em) ? h('span', { class: 'small muted' }, ' · ' + (c.ph || c.em)) : null,
+              !see && canKeep() && contactOf(s.id)
+                ? h('span', { class: 'small muted' }, contactOf(s.id).em ? ' · email on file' : ' · phone on file')
+                : null,
               see && !(c && (c.ph || c.em)) ? addContact(s) : null,
               h(
                 'div',
@@ -673,6 +679,7 @@
                         },
                       }),
                       'Here',
+                      sr(': ' + s.n),
                     )
                   : null,
                 paidOn
@@ -704,8 +711,10 @@
                           s.got = e.target.checked;
                           A.save();
                           A.route();
+                          if (A.srSay) A.srSay(s.n + (s.got ? ' has the book.' : ': book not picked up yet.')); // fixp10 (p21)
                         },
                       }),
+                      sr(s.n + ': '),
                       'Has the book',
                     )
                   : null,
@@ -763,6 +772,7 @@
                         },
                       },
                       'Remove',
+                      sr(' ' + s.n),
                     )
                   : null,
               ),
@@ -773,7 +783,7 @@
     else card.append(h('p', { class: 'muted small' }, 'Nobody yet. Add each person as they sign up.'));
     if (list.length && !isMgr())
       card.append(h('p', { class: 'small muted' }, 'Added someone by mistake? A manager can take them off.'));
-    const keep = canKeep();
+    const keep = seeContacts();
     const f = h(
       'form',
       { class: 'grid g2 evadd' },
@@ -2304,6 +2314,21 @@
           .map(x => x.title + (x.start ? ' ' + tShort(x.start) : ''))
           .join(' · ')
       : '';
+  // fixp10 (p21): "Add today's changes" (frontdesk.js) names the events planned since that day
+  A.evPlannedSince = d =>
+    A.modOn('events')
+      ? plans()
+          .filter(x => x.at && isoDay(new Date(x.at)) >= d)
+          .map(
+            x =>
+              'Event planned: ' +
+              x.title +
+              ', ' +
+              dayName(x.date) +
+              (x.start ? ' ' + tShort(x.start) : '') +
+              (x.by && !A.samePerson(x.by, A.me()) ? ' (' + String(x.by).split(/[ @]/)[0] + ')' : ''),
+          )
+      : [];
   // fixp9 (p20): on event day, today's events for the Today header link and the front desk's counter row (frontdesk.js)
   A.evToday = () =>
     A.modOn('events')

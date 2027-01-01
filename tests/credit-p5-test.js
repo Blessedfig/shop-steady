@@ -148,8 +148,11 @@ const done = () => {
     });
     await go('#/gift', 'manager');
     const f = await credit('15', 'return', 'For the wait', '(608) 555-0142');
-    const w = f.locator('.gcwaitline');
-    ok((await w.count()) === 1 && /A \$64\.19 refund for this customer is waiting for the owner \(sent 10:0\d AM\)/.test(flat(await w.innerText())), 'B. the waiting refund is offered (same phone)');
+    // pass 10 (p21): every ask for this phone is listed (step A's store credit ask too); with two, none is pre-ticked
+    const w = f.locator('.gcwaitline', { hasText: '$64.19 refund for this customer' }).filter({ hasNotText: '3-book set' });
+    ok((await w.count()) === 1 && /A \$64\.19 refund for this customer is waiting for the owner \(sent 10:0\d AM/.test(flat(await w.innerText())), 'B. the waiting refund is offered (same phone)');
+    ok((await f.locator('.gcwaitline').count()) === 2 && !(await f.locator('.gcwaitline input:checked').count()), 'B. two asks for this phone: both listed, none pre-ticked');
+    await w.locator('input[type=checkbox]').check();
     ok(await w.locator('input[type=checkbox]').isChecked(), 'B. ticked to close it');
     await shot('credit-p5-2-wait');
     await f.getByRole('button', { name: 'Give store credit' }).click();
@@ -170,7 +173,7 @@ const done = () => {
     ok(!pend.gc && a && !a.done && c2.hist.some(x => x.void) && e.undone, 'B. Undo: credit at $0, its list line undone, the refund waits again');
     // an amount the same as a refund sent today also matches (no phone)
     const f2 = await credit('64.19', 'return', '');
-    ok((await f2.locator('.gcwaitline').count()) === 1, 'B. same amount sent today: offered too');
+    ok((await f2.locator('.gcwaitline').count()) === 2, 'B. same amount sent today: offered too (pass 10: both $64.19 asks listed)');
     await f2.getByLabel('Why').selectOption('lot');
     await page.waitForTimeout(100);
     ok(!(await f2.locator('.gcwaitline').count()), 'B. not a return: not offered');
