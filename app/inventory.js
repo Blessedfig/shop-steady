@@ -157,6 +157,9 @@
   const ownerNow = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const byOthers = () => { const s = S(), hb = ((s.handbook || {})[s.site] || {}).away || {}, R = window.SSReferee, lim = +((hb.lim || {}).supplies != null ? hb.lim.supplies : R && R.LIMIT_DEFAULTS ? R.LIMIT_DEFAULTS.supplies : 40) || 0;
     return {lim, L:ownerNow() ? (s.exp || []).filter(x => x.by && !x.seen && x.site === s.site && (+x.amt || 0) > lim) : []}; };
+  // fixp9 (p19): a likely copy: same store, same amount, same payee (or note) within 7 days. saved: x is in the list.
+  const twinOf = (x, saved) => { const k = y => String(y.payee || y.note || '').trim().toLowerCase(), t = Date.parse(x.date);
+    return k(x) ? (S().exp || []).find(y => y !== x && (saved || y.id !== x.id) && !y.notStore && y.site === x.site && +y.amt === +x.amt && k(y) === k(x) && Math.abs(Date.parse(y.date) - t) <= 7 * 864e5) || null : null; };
   const expWho = x => String(x.by).replace(' (sample)', '').split(/[ @]/)[0];
   function lookOver(r){ const seen = L => { const at = new Date().toISOString(); L.forEach(x => { x.seen = at; }); A.save(); A.route(); };
     return h('div',{class:'card soft explook'}, h('h2',null,'Logged by others: look over ('+r.L.length+')'), h('p',{class:'small muted'},'Over your '+money(r.lim)+' supplies limit. Nothing is blocked; this is so you know.'),
@@ -268,7 +271,8 @@
     let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense
     form.addEventListener('submit', async e => { e.preventDefault(); if (saving) return; const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
-      if (!ownerNow()){ x.by = (A.me && A.me()) || S().tier; x.at = new Date().toISOString(); } // fixp5 (p13): who logged it, for the owner
+      x.at = new Date().toISOString(); // fixp9 (p19): when it was typed, the owner's too (Money this week)
+      if (!ownerNow()) x.by = (A.me && A.me()) || S().tier; // fixp5 (p13): who logged it, for the owner
       if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
       if (COVER.includes(x.cat) && f.get('covers') && f.get('covers') !== String(x.date).slice(0, 7)) x.covers = String(f.get('covers'));
       // Slips during a rush (playtest Dec 9: $0 and $99,999,999 saved silently; a 2019 date vanished from the list).
@@ -289,6 +293,14 @@
       const odd = x.amt >= 20000 ? 'That\'s '+money(x.amt)+'.' : x.date < addDaysIso(-366) ? 'That date is more than a year ago ('+A.fmtDate(x.date)+').' : '';
       if (odd && form.dataset.sure !== sig){ form.dataset.sure = sig; return toast(odd+' If it\'s right, tap Add expense again.'); }
       delete form.dataset.sure;
+      // fixp9 (p19): the same amount and payee (or note) within 7 days at this store asks in the page first
+      const tsig = sig+'|'+(x.payee || x.note), tw = form.dataset.twinOk !== tsig && twinOf(x);
+      if (tw){ form.querySelectorAll('.twinask').forEach(n => n.remove());
+        const ask = h('div',{class:'msg warn small twinask',role:'alert'}, h('p',null, 'Looks like the same as '+money(+tw.amt)+' '+(tw.payee || tw.note)+' on '+A.fmtDate(tw.date).replace(/, \d{4}$/, '')+'. Save anyway?'),
+          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { form.dataset.twinOk = tsig; ask.remove(); form.requestSubmit(); }},'Save anyway'),
+            h('button',{class:'btn ghost sm',type:'button',onclick:() => ask.remove()},'Don\'t save')));
+        form.querySelector('button[type=submit]').before(ask); ask.scrollIntoView({block:'center'}); return; }
+      delete form.dataset.twinOk;
       // w36 (a07): a date in a closed month asks in the page first (Save anyway / Cancel), and the change is kept on the close
       const cAsk = form.dataset.closedOk !== sig && A.closedAsk && A.closedAsk(x.date, () => { form.dataset.closedOk = sig; form.requestSubmit(); });
       if (cAsk){ form.querySelectorAll('.closedask').forEach(n => n.remove()); form.querySelector('button[type=submit]').before(cAsk); cAsk.scrollIntoView({block:'center'}); return; }
@@ -334,10 +346,14 @@
         h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:view},'See receipt') : null, fi,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>fi.click()}, x.receipt ? 'Replace receipt photo' : 'Add receipt photo'),
           h('button',{class:'linkbtn small',type:'button','aria-expanded':'false','aria-label':'Edit the '+money(x.amt)+' '+x.cat+' expense',onclick:e=>editExp(x, e.currentTarget)},'Edit'),
-          h('button',{class:'linkbtn small',type:'button','aria-label':'Remove the '+money(x.amt)+' '+x.cat+' expense',onclick:()=>{
-            const i = ex.indexOf(x); if (i < 0) return; if (A.closedChange) A.closedChange(x.date, -(+x.amt || 0), 'expense removed'); ex.splice(i, 1); A.save(); A.route();
-            A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); }},'Remove')),
+          h('button',{class:'linkbtn small',type:'button','aria-label':'Remove the '+money(x.amt)+' '+x.cat+' expense',onclick:() => removeExp(x)},'Remove')),
+        copyOf(x) ? h('div',{class:'small expcopy'}, h('span',{class:'chip amber'},'Maybe typed twice'), ' Same amount and '+(x.payee ? 'payee' : 'note')+' as '+A.fmtDate(copyOf(x).date).replace(/, \d{4}$/, '')+'. ',
+          h('button',{class:'btn ghost sm',type:'button',onclick:() => removeExp(x)},'Remove the copy')) : null,
         logOf(x)); };
+    const removeExp = x => { const i = ex.indexOf(x); if (i < 0) return; if (A.closedChange) A.closedChange(x.date, -(+x.amt || 0), 'expense removed'); ex.splice(i, 1); A.save(); A.route();
+      A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); };
+    // fixp9 (p19): the later of two likely copies is flagged (the earlier one stays as it is)
+    const copyOf = x => { const y = twinOf(x, true); return y && ex.indexOf(y) < ex.indexOf(x) ? y : null; };
     // Wave 11 (zv344 #3): fix a slip after saving. The receipt stays with the row; each change keeps the old and new values.
     const FIELDS = [['amt','amount'],['date','date'],['cat','category'],['covers','covers'],['payee','paid to'],['note','note']];
     const shown = (k, v) => k === 'amt' ? money(v) : k === 'date' ? A.fmtDate(v) : k === 'covers' ? (v ? new Date(v+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}) : 'the month paid') : (v || '(blank)');

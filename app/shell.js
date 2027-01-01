@@ -323,10 +323,12 @@
     const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), md = d => fmtDate(d).replace(/, \d{4}$/, '');
     const list = h('div',{class:'straylist',hidden:true}, h('p',{class:'small muted'}, 'Pick one for each, then Save. "Not the store\'s" keeps it on record, out of every store\'s totals.'),
       // fixp8 (p19): who typed each one, and a likely copy (same amount and payee or note within 7 days) is flagged
-      h('ul',{class:'setuplist'}, st.map(x => h('li',null, h('span',null, md(x.date)+' · '+(x.payee || x.note || x.cat || 'Expense')+(x.payee && x.note ? ' ('+x.note+')' : '')+' · '+money(+x.amt || 0)+(x.by ? ' · by '+String(x.by).replace(/ \(sample\)$/, '') : '')),
+      h('ul',{class:'setuplist'}, st.map(x => h('li',null, h('span',null, md(x.date)+' · '+(x.payee || x.note || x.cat || 'Expense')+(x.payee && x.note ? ' ('+x.note+')' : '')+' · '+money(+x.amt || 0)+' · '+(x.by ? 'by '+String(x.by).replace(/ \(sample\)$/, '') : /\(sample\)/.test(x.note || '') ? 'sample' : 'who typed it was not kept')),
         expTwin(x) ? h('span',{class:'small warn straytwin',style:'display:block'}, 'Maybe typed twice: same amount and payee on '+md(expTwin(x).date)+'.') : null,
         h('div',{class:'row',role:'radiogroup','aria-label':'Whose is it?'}, h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'here'}), ' This store'), ' ',
-          h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'not'}), ' Not the store\'s (personal or another business)'))))),
+          h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'not'}), ' Not the store\'s (personal or another business)'), ' ',
+          h('button',{class:'linkbtn small straydel',type:'button',onclick:() => { const i = S.exp.indexOf(x); if (i < 0) return; S.exp.splice(i, 1); save(); route(); // fixp9 (p22): a copy or mistake goes
+            undoToast('Removed '+money(+x.amt || 0)+' · '+(x.payee || x.note || x.cat || 'Expense')+'.', () => { S.exp.splice(Math.min(i, S.exp.length), 0, x); save(); route(); }); }},'Remove'))))),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => sortStray(st, list)},'Save')));
     // fixw37 (a05): the list closed by itself when Money drew again (the tax adding up). It stays open (strayOpen, this page)
     const sk = 'stray' + (ym || ''); list.dataset.keepopen = sk; if (strayOpen[sk]) list.hidden = false;

@@ -80,12 +80,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1b, 2. Today: away line and From your team ----------
   await go('#/home'); t = await main();
   ok(/Changes while you were away: [1-9]/.test(t), 'Today: "Changes while you were away: N" after 3 days away');
-  ok(/From your team: 1 private note from Max/.test(t), 'Today: "From your team: 1 private note from Max"');
+  ok(/Waiting on you: 1 private note from Max/.test(t), 'Today: "Waiting on you: 1 private note from Max" (fixp9: one line)');
   await shot('owner-w7-today');
   await page.evaluate(() => { const S = SSApp.state(); S.staffnotes.forEach(n => { if (n.kind === 'owner') n.seen = { at: new Date().toISOString() }; });
     (S.knowhow.asks || []).forEach(a => { a.done = 'closed'; }); sessionStorage.setItem('ss-away-from', ''); SSApp.save(true); });
   await go('#/home'); t = await main();
-  ok(/From your team: nothing new/.test(t), 'nothing waiting: "From your team: nothing new"');
+  ok(!/private note/.test(t) && !/From your team/.test(t), 'nothing waiting: no private-note count (fixp9: zero counts left out)');
   ok(!/Changes while you were away/.test(t), 'not away: no away line on top');
   ok(await page.locator('main .todaymore a[href="#/changes"]').count() > 0, 'not away: Changes sits under More on Today');
 
