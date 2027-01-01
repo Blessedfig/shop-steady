@@ -161,7 +161,7 @@
   // Anchor 5 (a01): "the limit the owner set" only once the owner saved the limits; before that it is the app's starter
   const limWho = () => AW().limAt ? 'the limit the owner set' : 'starter limit; the owner can change it';
   const ownRet = () => A.storeRule ? A.storeRule('returns') : A.storeRules && A.storeRules().find(x => x.sid === 'returns');
-  let pick = null, jump = false, retKeep = null, retPre = null;
+  let pick = null, jump = false, retKeep = null, retPre = null, retIds = 0;
   // Wave 6 (zv298 #3, council r124 B13): Ask answers "no receipt return" with the short rule here, and its button opens
   // the return questions with "No receipt" already picked. The limit is the owner's number, never a guess.
   A.noReceipt = () => { const mine = ownRet(), lim = AW().lim.refund;
@@ -297,7 +297,8 @@
       h('li',null,'Type the total on the receipt and tap Check my limit. Over your limit: stop, it goes to the owner first.'),
       h('li',null,'Check says yes? Then do the return on '+(A.regSay ? A.regSay() : 'the register')+'. That takes the sale off and puts the item back in stock. A cash refund is counted at the drawer count-out by itself: don\'t also log it as a Paid out.'));
     const card = h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Your store\'s rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start), order,
-      ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
+      // fixp3 (p06): each question is a real heading and names its answers' group
+      ...Q.map(([k, t, opts], qi, all, qid = 'retq'+(++retIds)+'-'+k) => h('div',{class:'seg',role:'group','aria-label':t,'aria-labelledby':qid}, h('h3',{class:'small segq',id:qid}, t),
         opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now(); retSave(); if (st.changed) st.changed();
           e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say();
           if (!was && !pin.hidden) setTimeout(() => { pin.scrollIntoView({block:'nearest', behavior:'smooth'}); out.focus({preventScroll:true}); }, 30); }}, lab)))));

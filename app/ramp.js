@@ -498,26 +498,33 @@
     return el;
   }
   // fixp2 (p06, VoiceOver): an emoji at the start of a title, link, fold or menu line was read out first
-  // ("package, Check in a delivery"). It stays on screen, hidden from screen readers. Buttons keep theirs (tests and
-  // other screens find them by name, like "💳 Card").
+  // ("package, Check in a delivery"). It stays on screen, hidden from screen readers.
+  // fixp3 (p06 rescore): buttons, menu items, tiles and messages too ("🎙️ Talk" is read "Talk"), also when a screen
+  // redraws part of itself or a button's words change (one watcher on the page, below).
   const EMO = /^\s*(?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D|\u20E3|\p{Emoji_Modifier}|\p{Extended_Pictographic}|\p{Regional_Indicator}|\+)*\s*)+/u;
+  const EMO_SEL = 'h1,h2,h3,h4,[role=heading],summary,a,legend,label,button,[role=button],[role=menuitem],.tile b,.toast,.toast > span';
   function emoHide(root){ if (!root || !root.querySelectorAll) return;
-    root.querySelectorAll('h1,h2,h3,h4,[role=heading],summary,a,legend,label').forEach(el => { let n = el.firstChild;
+    (root.matches && root.matches(EMO_SEL) ? [root] : []).concat([...root.querySelectorAll(EMO_SEL)]).forEach(el => { let n = el.firstChild;
       while (n && n.nodeType === 1 && /^(B|STRONG|SPAN|EM)$/.test(n.tagName) && !n.hasAttribute('aria-hidden')) n = n.firstChild;
       const m = n && n.nodeType === 3 && EMO.exec(n.data); if (!m || !n.data.slice(m[0].length).trim()) return;
       n.replaceWith(h('span',{class:'emo'}, h('span',{'aria-hidden':'true'}, m[0]), n.data.slice(m[0].length))); }); }
   A.emoHide = emoHide;
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body){ let todo = new Set();
+    new MutationObserver(ms => { const was = todo.size; ms.forEach(m => m.addedNodes.forEach(n => { const el = n.nodeType === 1 ? n : n.parentElement; if (el) todo.add(el); }));
+      if (!was && todo.size) queueMicrotask(() => { const all = todo; todo = new Set(); all.forEach(el => { if (el.isConnected) emoHide(el.nodeType === 1 && !el.matches(EMO_SEL) && el.closest(EMO_SEL) || el); }); });
+    }).observe(document.body, {childList:true, subtree:true}); }
   // Called by shell.js on every screen it draws: the "?" on the title, and (guided) the tip for this screen.
   function decorate(view, id){
     try { noteUse(hereKey()); } catch(e){}
     queueMicrotask(() => { emoHide(view); emoHide(document.getElementById('topMore')); }); // after the screen and Menu are drawn
     const h1 = view.querySelector('.head h1, .simplehead h1, h1');
     if (h1 && id !== 'home'){ let open = null;
-      const q = h('button',{class:'helpq',type:'button','aria-expanded':'false','aria-label':'Explain this screen',title:'Explain this screen',onclick:() => {
+      // fixp3 (p06): named by words inside it (a driver reading the visible text heard only "?")
+      const q = h('button',{class:'helpq',type:'button','aria-expanded':'false',title:'Help for this screen',onclick:() => {
         const tops = () => view.querySelectorAll('.teachdone[data-teach="title"]'); // p2 (p07): Expert's tucked intro lines open with it
         if (open){ open.remove(); open = null; q.setAttribute('aria-expanded','false'); tops().forEach(x => { x.hidden = true; }); return; }
         open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true'); tops().forEach(x => { x.hidden = false; });
-        const hd = open.querySelector('.helphead'); if (hd) hd.focus({preventScroll:true}); }}, '?'); // fixp2 (p06): a screen reader goes to it
+        const hd = open.querySelector('.helphead'); if (hd) hd.focus({preventScroll:true}); }}, h('span',{'aria-hidden':'true'},'?'), h('span',{class:'sr'},'Help for this screen')); // fixp2 (p06): a screen reader goes to it
       h1.append(' ', q); }
     const hs = document.getElementById('helpSel'); if (hs){
       // Until someone picks, the menu says so instead of showing a choice they never made.
