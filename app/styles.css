@@ -541,6 +541,19 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .gpath-step{background:#FBF3E4;color:var(--pine);font:600 .82rem/1.2 var(--body);padding:.4rem .6rem;border-radius:8px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
 .gpath-step.last{background:var(--mustard)}
 .gpath-arrow{color:var(--mustard);font-weight:700}
+.shopform h3{margin:.8rem 0 .4rem}
+.shopway{border:1px solid var(--line);border-radius:12px;padding:.2rem .8rem;margin:.4rem 0}
+.shopway summary{min-height:2.75rem;display:flex;align-items:center;cursor:pointer}
+.shopway summary::before{content:'▸';margin-right:.5rem}
+.shopway[open] summary::before{content:'▾'}
+.shopbar{display:grid;gap:.25rem;margin:.5rem 0;padding:.7rem;border-radius:12px;background:var(--pine);color:#FBF3E4}
+.shopbar-head{font:700 .8rem/1.2 var(--body)}
+.shopbar-url{background:#fff;color:#333;font:500 .88rem/1.5 var(--body);border-radius:14px;padding:.35rem .6rem;overflow-wrap:anywhere}
+.shopbar-url mark{background:var(--mustard);color:var(--pine);font-weight:700;border-radius:5px;padding:.1rem .25rem;display:inline-block}
+.shopbar-tip{font:600 .8rem/1.2 var(--body)}
+.shopsaid:empty{display:none}
+.shopsaid.ok{color:var(--pine)}
+.shopsaid.no{color:var(--brandy)}
 .gform{border:2px solid var(--pine);border-radius:12px;overflow:hidden;margin:.4rem 0;background:#FBF3E4;max-width:34rem}
 .gform-title{background:var(--pine);color:#FBF3E4;font:700 .85rem/1 var(--body);padding:.55rem .7rem}
 .gform-row{display:grid;grid-template-columns:minmax(7rem,38%) 1fr;gap:.5rem;align-items:center;padding:.4rem .7rem;border-top:1px solid var(--line);font-size:.85rem}

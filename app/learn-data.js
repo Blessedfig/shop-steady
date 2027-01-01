@@ -65,7 +65,7 @@ window.SSLearnData = (function(){
 
     'guide:faire': {
       exec:['Faire is one wholesale website with thousands of small brands. You buy from many makers with one checkout.',
-        'You need a real store, your seller\'s permit number (Faire calls it a resale tax ID) and a store photo.',
+        'You need a real store, your seller\'s permit number (Faire calls it a resale tax ID). Faire may ask for proof of your store.',
         'Each brand sets its own minimum. Faire offers terms (up to Net 60) to stores it approves.',
         'The Faire app in Shopify brings products in. Check costs with the Product fixer afterward.'],
       simple:[

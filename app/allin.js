@@ -27,7 +27,7 @@
   // Receiving (damage reports) keeps the vendor rules in A.claimRule(name). The vendor's own database values
   // (vendors.claim_days, claim_from, claim_how: supabase/arrivals.sql) win when the owner has set them.
   const FALLBACK = [[/penguin|random house|\bprh\b/i, 10, 'Retail terms said 10 days from receipt; PRH order confirmations (Dec 2026) say 30. The app reminds you at the shorter one.'],
-    [/faire/i, 14, ''], [/amazon/i, 30, ''],
+    [/faire/i, 14, ''], [/\blunar\b/i, 1, 'Lunar: 24 hours from delivery, in its Shortage, Damage and Overage Reports.'], [/amazon/i, 30, ''],
     [/ebay/i, 30, 'eBay Money Back Guarantee: open a request in Purchases within 30 days of the latest estimated delivery date.'],
     [/abebooks/i, 30, 'Contact the bookseller from My Purchases on AbeBooks first; ask AbeBooks Customer Support if they do not answer. Check the seller\'s terms on the order.']];
   A.vendorClaims = A.vendorClaims || {};

@@ -87,9 +87,10 @@
   }
   function shopKeysBody(){
     return h('div',null, h('p',{class:'small'},'Your store\'s own private Shopify app. The keys go in Supabase only, never in the app or a chat.'),
-      ol([h('span',null,'Open the Shopify Dev Dashboard (same Shopify login), open Downtown Stube under Apps, or Create app with that name. ', ext('https://dev.shopify.com/dashboard','Open Dev Dashboard')),
-          h('span',null,'Under Versions, the App URL and Redirect URL must both be ', h('code',{style:'word-break:break-all'}, (cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),' ', copyBtn((cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),'.'),
-          'On the app\'s Overview, copy the Client ID and the Client secret.',
+      ol([h('span',null,'Open the Shopify Dev Dashboard (same Shopify login; or in Shopify, Settings > Apps > Develop apps), open Downtown Stube under Apps, or Create app with that name. ', ext('https://dev.shopify.com/dashboard','Open Dev Dashboard')),
+          h('span',null,'Under Versions, "Allowed redirection URL(s)" must include this (on a new app, put it in App URL too): ', h('code',{style:'word-break:break-all'}, (cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),' ', copyBtn((cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),'.'),
+          'Open the app\'s Settings. Under Credentials, copy the Client ID and the Client secret.',
+          'New app only: a new version also needs the list of Scopes (the Shopify how-to guide has it to copy). Then in Settings > Access requests, next to Protected customer data access, click Manage and request the customer data the app uses. Shopify says yes right away.',
           h('span',null,'In Supabase secrets, add ', h('code',null,'SHOPIFY_CLIENT_ID'),' and ', h('code',null,'SHOPIFY_CLIENT_SECRET'),', then Save. ', ext(A.SUPA.secrets(),'Open Supabase secrets'))]));
   }
   function aiBody(){

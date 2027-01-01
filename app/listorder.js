@@ -198,7 +198,7 @@
       open: true,
       sheet: 'paste',
       site: q => 'https://www.penguinrandomhouse.com/search/site?q=' + encodeURIComponent(q),
-      note: 'PRH Self-Service: Order > Upload, paste the file. Discount from your PRH invoice.',
+      note: 'PRH Self-Service: My Cart > Add ISBNs/UPCs, paste the file. Discount from your PRH invoice.',
     },
     faire: {
       t: 'Faire',

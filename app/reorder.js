@@ -557,7 +557,7 @@
                 h(
                   'li',
                   null,
-                  "Apply as a developer in Amazon Business's Solution Provider Portal and ask for the AmazonBusinessOrderPlacement role. Amazon reviews each request and doesn't publish how long it takes.",
+                  "Apply as a developer in Amazon Business's Solution Provider Portal and ask for the AmazonBusinessOrderPlacement role. Amazon reviews each request, then says setup with its team takes four to six weeks.",
                 ),
                 h(
                   'li',

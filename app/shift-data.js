@@ -27,7 +27,7 @@
       'Special order? Put it on the hold shelf with the customer\'s name.',
       'Tap Done checking in. A lead finishes the shipment and the claim.'],
     numbers:[['Faire','14 days after delivery to report a missing or damaged item, with a photo'],
-      ['Penguin Random House','10 days'],['Other vendors','Check their terms; report it the day you find it']],
+      ['Penguin Random House','10 days'],['Lunar','24 hours'],['Other vendors','Check their terms; report it the day you find it']],
     roles:{staff:'Scan, mark damage, tap Done. You never see costs here.',
       lead:'Finish the shipment the same day and start any claim from Report damage.',
       manager:'Look at Orders all in? weekly so no box sits unchecked.',

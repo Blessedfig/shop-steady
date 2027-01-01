@@ -174,7 +174,44 @@ const types = {
   if (!(await p.evaluate(() => document.querySelector('main').innerText)).includes('Resale moved'))
     errs.push('looks-different note not listed for the owner');
   if (!(await p.evaluate(() => SSApp.guideLink('stripe') && !SSApp.guideLink('nope')))) errs.push('guideLink');
+  // a guide that was only partly read says so
+  await p.evaluate(() => {
+    location.hash = '#/guide/acd';
+  });
+  await p.waitForTimeout(200);
+  if (!/Parts of it were checked again/.test(await p.evaluate(() => document.querySelector('main').innerText)))
+    errs.push('acd: no partly-checked line');
+  // the permissions the Shopify guide tells owners to paste are the ones the server asks for
+  const scopes = f => (fs.readFileSync(path.join(ROOT, f), 'utf8').match(/SCOPES\s*=\s*['"]([^'"]+)['"]/) || [])[1];
+  if (
+    !scopes('app/guides-data.js') ||
+    scopes('app/guides-data.js') !== scopes('supabase/functions/shopify-auth/index.ts')
+  )
+    errs.push('shopify guide: scopes differ from shopify-auth');
+  // connect form: the shop's name is shown in a picture, and the form says back what it understood
+  // (stand in for a signed-in owner who has not connected yet)
+  await p.evaluate(() => {
+    SSApp.myRole = 'owner';
+    SSApp.demo = false;
+    SSApp.sb = { rpc: async () => ({ data: { connected: false } }), from: () => ({}) };
+    location.hash = '#/shopify';
+  });
+  const nameBox = p.locator('.shopform input').first();
+  const said = async v => {
+    await nameBox.fill(v);
+    return p.locator('.shopsaid').first().innerText();
+  };
+  if (!(await p.locator('.shopway[open] .shopbar mark').first().isVisible()))
+    errs.push('connect form: no picture of the name');
+  for (const v of ['https://admin.shopify.com/store/blessed-fig/orders', 'blessed-fig.myshopify.com', 'blessed-fig'])
+    if (!/name is blessed-fig\./.test(await said(v))) errs.push('connect form: did not understand ' + v);
+  await p
+    .locator('.shopform')
+    .first()
+    .screenshot({ path: OUT + '/connect-form.png' });
+  if (!/won't work here/.test(await said('www.myshop.com'))) errs.push('connect form: took a web address');
   console.log(ids.length + ' guides x 4 roles checked');
   console.log(errs.length ? errs.join('\n') : 'no errors');
+  if (errs.length) process.exitCode = 1;
   await b.close();
 })();

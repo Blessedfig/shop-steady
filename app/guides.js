@@ -44,7 +44,8 @@
         form.replaceWith(h('span',{class:'small'},'✓ Noted. Thank you.')); }}, 'Send');
       const form = h('div',{class:'row'}, inp, send); btn.replaceWith(form); inp.focus(); }}, 'This looks different now');
     return h('div',{class:'gfresh small'+(old ? ' old' : '')},
-      h('span',null, old ? '⚠️ Last checked '+fmtChecked(g.checked)+'. Sites change often, so a button may have moved.' : '✓ Checked '+fmtChecked(g.checked)+' against their live site.'),
+      h('span',null, (old ? '⚠️ Last checked '+fmtChecked(g.checked)+'. Sites change often, so a button may have moved.' : '✓ Checked '+fmtChecked(g.checked)+' against their live site.')
+        + (g.part ? ' Parts of it were checked again '+fmtChecked(g.part)+'; the rest is under "Couldn\'t confirm".' : '')),
       open ? h('span',{class:'muted'}, ' '+open+' note'+(open > 1 ? 's' : '')+' waiting.') : null, ' ', btn);
   }
   const ext = (url, t, cls) => h('a',{href:url, target:'_blank', rel:'noopener', class:cls || ''}, t || url.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''));
