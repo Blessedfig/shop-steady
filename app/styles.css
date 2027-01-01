@@ -1573,6 +1573,16 @@ button.pcchip{cursor:pointer}
 .pctable tfoot th,.pctable tfoot td{font-weight:800;border-bottom:0}
 .pccan{border:0;border-top:1px solid var(--line);padding:.5rem 0;margin:0;display:flex;flex-wrap:wrap;gap:0 1.2rem}
 .pccan legend{font-weight:700;float:left;width:100%}
+/* fixp17 (p40): Last holiday season bars and busiest days; (p38) saved stock counts */
+.pcseason td{vertical-align:middle;font-variant-numeric:tabular-nums}
+.pcsbar{display:block;height:.35rem;margin-top:.2rem;border-radius:3px;background:var(--pine,#2f6f5e);max-width:100%}
+.pcbest{padding-left:1.4rem}
+.pcbest li{margin:.25rem 0}
+.cntcmp{margin:.4rem 0}
+.cntcmp summary{cursor:pointer}
+.pcflag{display:block;color:var(--brandy);font-weight:700;font-size:.7rem;line-height:1.1}
+.pcday h3 .pcflag{display:inline-block;color:inherit;font-size:.75rem}
+.pcjump input{max-width:10.5rem;margin-left:.3rem}
 @media (max-width:1100px){.pcgrid .pcchip{padding:.3rem;font-size:.74rem}.pcrow{grid-template-columns:96px repeat(7,minmax(0,1fr))}}
 @media (max-width:760px){
   .pcsheet .g3{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}

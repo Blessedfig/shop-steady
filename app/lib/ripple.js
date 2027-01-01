@@ -113,6 +113,35 @@
   // Wave 12 (a02): Wisconsin figures only for a Wisconsin store (the store's state: SSApp.taxState, facts.js). Any other
   // state reads "your state", and its income tax and unemployment rates stay blank (counted as 0) until the owner types them.
   const ST = () => (window.SSApp && SSApp.taxState ? SSApp.taxState() : { wi: true, label: 'Wisconsin' });
+  // fixp17 (p40 #8): Shopify named only for a store whose register is Shopify
+  const shopOn = () => !!(window.SSApp && SSApp.usesShopify && SSApp.usesShopify());
+  // fixp17 (p40 #4): what a seasonal hire adds, in four lines
+  function seasonList(o) {
+    const wi = ST().wi,
+      n = o && o.people > 0 ? o.people : 0,
+      teen = window.SSApp && SSApp.teenRule ? SSApp.teenRule().t : "Check your state's rules for 14 to 17 year olds.";
+    return (
+      'Seasonal hire checklist: 1. Put the end date in the offer ("through December 31"). 2. When the job ends, they may ' +
+      'claim unemployment, and ' +
+      (wi
+        ? 'Wisconsin can charge it to your account (it raises your rate later)'
+        : 'your state can charge it to your account') +
+      '. 3. High-school help: ' +
+      teen +
+      " 4. Workers' comp: " +
+      (wi
+        ? n >= 3
+          ? 'you already have ' + n + ' paid people on Team, so you need it now.'
+          : n
+            ? 'Team has ' +
+              n +
+              ' paid ' +
+              (n === 1 ? 'person' : 'people') +
+              '; with this hire, count again: 3 or more means you need it.'
+            : 'needed once you have 3 or more employees, or pay $500+ in a quarter.'
+        : 'check when your state requires it; many states need it from the first employee.')
+    );
+  }
   // fixw40 (r01): the store's state tax department (facts.js), where its forms are; null when not known
   const deptLink = () => {
     const t = ST(),
@@ -157,6 +186,23 @@
   }
   const PER = { week: 52, month: 12, year: 1 };
   const PER_T = { week: 'a week', month: 'a month', year: 'a year' };
+  // fixp17 (p40 #3): a 7-week holiday hire showed "$60.99 a week", the year total spread over 52 weeks. A job or an
+  // hours change of under 40 weeks is seasonal: amounts are per working week or month, and the year is "for the season".
+  const seasonal = v => +v.weeks > 0 && +v.weeks < 40;
+  const perD = (per, v) => (seasonal(v) ? { week: +v.weeks, month: +v.weeks / (52 / 12), year: 1 }[per] : PER[per]);
+  const perT = (per, v) =>
+    seasonal(v) ? { week: 'a working week', month: 'a working month', year: 'for the season' }[per] : PER_T[per];
+  const totalSay = (y, v) =>
+    seasonal(v)
+      ? $$(y.total / v.weeks) +
+        ' a working week for ' +
+        v.weeks +
+        ' weeks, ' +
+        $$(y.total, false) +
+        ' for the season. (Spread over a whole year it would read ' +
+        $$(y.total / 52) +
+        ' a week: too low to plan cash by.)'
+      : $$(y.total / 52) + ' a week, ' + $$(y.total / 12) + ' a month, ' + $$(y.total, false) + ' a year.';
 
   // ---------- payroll math (per year) ----------
   function payYear(rate, hours, weeks) {
@@ -233,6 +279,10 @@
       periodic: true,
       intro:
         'A new person costs more than their wage. See the full cost, the write-off, and how much more the store has to sell to carry them.',
+      presets: [
+        { t: 'Year-round', v: { weeks: 50 } },
+        { t: 'Seasonal / temporary (7 weeks)', v: { weeks: 7 } },
+      ],
       sliders: [
         [
           'rate',
@@ -271,7 +321,8 @@
       calc(v, s, o) {
         const p = payYear(v.rate, v.hours, v.weeks),
           one = employerCost(0, p.year + v.rate * v.train, s);
-        const service = (o.firstHire ? RATES.payrollBase : 0) * 12 + RATES.payrollPer * 12;
+        const mo = seasonal(v) ? Math.min(12, Math.ceil(v.weeks / (52 / 12))) : 12; // a payroll service bills the months it runs
+        const service = (o.firstHire ? RATES.payrollBase : 0) * mo + RATES.payrollPer * mo;
         const y = { wages: one.wages, fica: one.fica, futa: one.futa, suta: one.suta, wc: one.wc, service };
         y.total = one.total + service;
         return { y, p, one, service };
@@ -628,7 +679,9 @@
       };
     },
     hire(v, s, r, per, o) {
-      const d = PER[per],
+      const d = perD(per, v),
+        sea = seasonal(v),
+        PT = perT(per, v),
         y = r.y,
         tr = taxRate(s),
         saved = y.total * tr.all,
@@ -643,13 +696,14 @@
         ' hours a week costs about ' +
         $$(y.total / d) +
         ' ' +
-        PER_T[per] +
-        ' in the first year. After the write-off it is about ' +
+        PT +
+        (sea ? ' (' + v.weeks + ' weeks)' : ' in the first year') +
+        '. After the write-off it is about ' +
         $$(real / d) +
         ', and the store needs about ' +
         $$(sales / d) +
         ' more in sales ' +
-        PER_T[per] +
+        PT +
         ' to carry it.';
       return {
         say,
@@ -673,7 +727,7 @@
             '🎓',
             'Paid training',
             $$((v.rate * v.train) / d),
-            v.train + ' hours once, spread over the year here.',
+            v.train + ' hours once, spread over the ' + (sea ? 'season' : 'year') + ' here.',
             'cost',
             1,
           ),
@@ -692,6 +746,15 @@
             (ST().wi
               ? 'Required in Wisconsin once you have 3 or more employees (or pay $500+ in a quarter).'
               : 'Your state sets when it is required; many states need it from the first employee.') +
+              (o.people > 0
+                ? ' Team has ' +
+                  o.people +
+                  ' paid ' +
+                  (o.people === 1 ? 'person' : 'people') +
+                  ' now, ' +
+                  (o.people + 1) +
+                  ' with this hire.'
+                : '') +
               ' About $' +
               s.wc.toFixed(2) +
               ' per $100 of pay.',
@@ -715,14 +778,7 @@
             'cost',
             3,
           ),
-          step(
-            '🧾',
-            'Total cost to the store',
-            $$(y.total / d),
-            $$(y.total / 52) + ' a week, ' + $$(y.total / 12) + ' a month, ' + $$(y.total, false) + ' a year.',
-            'cost total',
-            4,
-          ),
+          step('🧾', 'Total cost to the store', $$(y.total / d), totalSay(y, v), 'cost total', 4),
           step(
             '✂️',
             'Tax write-off',
@@ -752,8 +808,10 @@
               ' more ' +
               $$(s.avgSale, false) +
               ' sales ' +
-              PER_T[per] +
-              (o.avgDay ? ', or ' + pct(sales / 52 / (o.avgDay * 7), 1) + ' more than your average week' : '') +
+              PT +
+              (o.avgDay
+                ? ', or ' + pct(sales / (sea ? v.weeks : 52) / (o.avgDay * 7), 1) + ' more than your average week'
+                : '') +
               '.',
             'good',
             6,
@@ -762,7 +820,7 @@
             ? step(
                 '⏳',
                 'Your time back',
-                num((v.your * v.weeks) / PER[per]) + ' hrs',
+                num((v.your * v.weeks) / d) + ' hrs',
                 'If those hours bring in sales (buying, events, marketing, special orders), each hour needs about ' +
                   $$(sales / Math.max(1, v.your * v.weeks), true) +
                   ' in sales to pay for the hire.',
@@ -800,7 +858,7 @@
             (ST().wi ? '$14,000 (Wisconsin)' : "your state's limit") +
             ' for the year.',
           'A payroll service handles withholding, deposits and filings. It is a write-off too.',
-        ],
+        ].concat(sea ? [seasonList(o)] : []),
       };
     },
     order(v, s, r) {
@@ -1392,7 +1450,8 @@
           : (m / 12).toFixed(1) + ' years';
   Object.assign(RENDER, {
     hours(v, s, r, per) {
-      const d = PER[per],
+      const d = perD(per, v),
+        PT = perT(per, v),
         y = r.y,
         saved = y.total * r.tr.all;
       const say =
@@ -1400,7 +1459,7 @@
         ' more hours a week costs ' +
         $$(y.total / d) +
         ' ' +
-        PER_T[per] +
+        PT +
         ' in pay, taxes and insurance. Each extra hour needs about ' +
         $$(r.beHour) +
         ' in sales to break even; at ' +
@@ -1408,7 +1467,7 @@
         ' an hour you ' +
         (r.net >= 0 ? 'come out ' + $$(r.net / d) + ' ahead' : 'lose ' + $$(-r.net / d)) +
         ' ' +
-        PER_T[per] +
+        PT +
         ' before tax.';
       return {
         say,
@@ -1435,14 +1494,7 @@
             'tax',
             1,
           ),
-          step(
-            '🧾',
-            'Total cost',
-            $$(y.total / d),
-            $$(y.total / 52) + ' a week, ' + $$(y.total / 12) + ' a month, ' + $$(y.total, false) + ' a year.',
-            'cost total',
-            2,
-          ),
+          step('🧾', 'Total cost', $$(y.total / d), totalSay(y, v), 'cost total', 2),
           step(
             '🛍️',
             'Sales in those hours',
@@ -1481,7 +1533,8 @@
           ]),
         ],
         learn: [
-          'Try it for a set time (for example 6 weekends) and compare sales hour by hour in Shopify.',
+          'Try it for a set time (for example 6 weekends) and compare sales hour by hour in ' +
+            (shopOn() ? 'Shopify.' : "your register's sales-by-hour report."),
           "Evening and Sunday hours often bring people who can't come otherwise; first weeks are slow while word spreads.",
           'Opening longer also adds utilities and your own time.',
         ],
@@ -2560,7 +2613,11 @@
     ],
     hours: [
       ['The schedule and time clock for those hours', 'Prove the wages you deduct.'],
-      ['Shopify sales by hour', 'Not for taxes: it tells you whether the hours worked.'],
+      [
+        // fixp17 (p40 #8): not every store is on Shopify
+        () => (shopOn() ? 'Shopify sales by hour' : "Your register's sales-by-hour report"),
+        'Not for taxes: it tells you whether the hours worked.',
+      ],
     ],
     purchase: [
       ['Receipt or invoice', 'Proves the cost you deduct or depreciate.'],
@@ -2663,8 +2720,12 @@
     ['New-hire report to Wisconsin within 20 days', 'New-hire report to your state (most give you 20 days)'],
     ['; $600 for Wisconsin)', '; your state may differ)'],
   ];
-  const fitProof = it =>
-    ST().wi ? it : it.map(t => (typeof t === 'string' ? PROOF_OTHER.reduce((x, [a, b]) => x.split(a).join(b), t) : t));
+  const fitProof = it0 => {
+    const it = it0.map(t => (typeof t === 'function' ? t() : t));
+    return ST().wi
+      ? it
+      : it.map(t => (typeof t === 'string' ? PROOF_OTHER.reduce((x, [a, b]) => x.split(a).join(b), t) : t));
+  };
   function proofBox(kind, v, r, s, optKey) {
     const ok = optKey || (r.best && r.best.k),
       opt = kind === 'leftover' ? r.opts.find(o => o.k === ok) || r.best : null;
@@ -2966,7 +3027,7 @@
       const K = KINDS[kind],
         v = vals[kind],
         r = K.calc(v, s, { firstHire });
-      const o = RENDER[kind](v, s, r, per, { avgDay: st.avgDay, firstHire });
+      const o = RENDER[kind](v, s, r, per, { avgDay: st.avgDay, firstHire, people: st.people });
       last = { kind, v, r };
       out.textContent = '';
       const pw = h('div');

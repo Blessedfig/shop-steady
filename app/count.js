@@ -172,6 +172,7 @@
       sc = SC();
     if (shared() && (c.round || '') !== (sc.round || '')) {
       c.raw = {};
+      c.sec = {};
       c.merged = [];
       c.last = null;
       c.done = [];
@@ -187,6 +188,7 @@
       who: A.me(),
       area: c.area || '',
       raw: Object.assign({}, c.raw),
+      sec: JSON.parse(JSON.stringify(c.sec || {})),
       done: (c.done || []).slice(),
       at: new Date().toISOString(),
     };
@@ -283,6 +285,39 @@
     });
   }
 
+  // fixp17 (p38): each scan also lands under the section being scanned (c.sec = {section: {code: n}}), so a saved
+  // count can be compared section by section two weeks later.
+  function secAdd(c, code, n, area) {
+    const a = String(area != null ? area : c.area || '').trim();
+    c.sec = c.sec || {};
+    const m = (c.sec[a] = c.sec[a] || {});
+    m[code] = (m[code] || 0) + n;
+    if (m[code] <= 0) delete m[code];
+    if (!Object.keys(m).length) delete c.sec[a];
+  }
+  // {section: {code: n}} for one device's tally; scans from before sections were kept go under its section name
+  function secsOf(d, out) {
+    out = out || {};
+    const left = Object.assign({}, d.raw || {}),
+      bump = (a, code, n) => {
+        a = Object.keys(out).find(x => x.toLowerCase() === a.toLowerCase()) || a; // "Manga" and "manga" are one section
+        const m = (out[a] = out[a] || {});
+        m[code] = (m[code] || 0) + n;
+      };
+    Object.entries(d.sec || {}).forEach(([a, m]) =>
+      Object.entries(m || {}).forEach(([code, n]) => {
+        const k = Math.min(+n || 0, left[code] || 0);
+        if (k <= 0) return;
+        bump(a, code, k);
+        left[code] -= k;
+      }),
+    );
+    Object.entries(left).forEach(([code, n]) => n > 0 && bump(String(d.area || '').trim(), code, n));
+    return out;
+  }
+  // every device's scans in this count, by section
+  const allSecs = () => (shared() ? Object.values(SC().devices).reduce((o, d) => secsOf(d, o), {}) : secsOf(C()));
+
   // ---------- scanning ----------
   let ctx; // short beep and buzz so counters can keep their eyes on the shelf
   function feedback(ok) {
@@ -306,7 +341,8 @@
     if (!code) return;
     const c = C();
     c.raw[code] = (c.raw[code] || 0) + 1;
-    c.last = { code, at: Date.now() };
+    secAdd(c, code, 1);
+    c.last = { code, at: Date.now(), area: c.area || '' };
     c.n = (c.n || 0) + 1;
     publish();
     A.timing && A.timing.unit(1);
@@ -320,7 +356,8 @@
     const c = C(),
       code = 'KEY:' + key;
     c.raw[code] = (c.raw[code] || 0) + 1;
-    c.last = { code, at: Date.now() };
+    secAdd(c, code, 1);
+    c.last = { code, at: Date.now(), area: c.area || '' };
     publish();
     A.timing && A.timing.unit(1);
     A.save();
@@ -384,6 +421,7 @@
       const v = parseInt(k, 10);
       if (code && v > 0) {
         c.raw[code] = (c.raw[code] || 0) + v;
+        secAdd(c, code, v, (m[2] || '').split(' · ')[1] || '');
         n += v;
       }
     });
@@ -472,6 +510,347 @@
       [hdr, ...out].map(r => r.map(esc).join(',')).join('\r\n') + '\r\n',
     );
   }
+
+  // ---------- saved counts (fixp17, p38) ----------
+  // "Start a new count" used to wipe the scans, so a recount two weeks later had nothing to compare with. Each count is
+  // kept first in the shared count area (S().scans.hist, the last 12): when, who, and per section the copies of each
+  // code and title. Only what people scanned here: not a stock system, and no costs.
+  const titleOf = code => {
+    const k = code.startsWith('KEY:') ? code.slice(4) : CAT && CAT.codes[code],
+      it = k && CAT && CAT.items[k];
+    return it ? it.t : '';
+  };
+  const secName = a => String(a || '').trim() || 'No section';
+  const secKey = a => secName(a).toLowerCase();
+  const hist = () => (Array.isArray(SC().hist) ? SC().hist : (SC().hist = []));
+  const sigOf = secs => {
+    let x = 5381;
+    const t = JSON.stringify(
+      Object.keys(secs)
+        .sort()
+        .map(a => [a, Object.entries(secs[a]).sort()]),
+    );
+    for (let i = 0; i < t.length; i++) x = ((x * 33) ^ t.charCodeAt(i)) >>> 0;
+    return x.toString(36);
+  };
+  function snapshot() {
+    const secs = allSecs(),
+      names = shared() ? Object.values(SC().devices) : [{ who: A.me(), area: C().area }],
+      big = Object.values(secs).reduce((a, m) => a + Object.keys(m).length, 0) > 2000;
+    const out = Object.entries(secs)
+      .filter(([, m]) => Object.keys(m).length)
+      .map(([a, m]) => ({
+        n: secName(a),
+        who: [
+          ...new Set(
+            names
+              .filter(d => !shared() || Object.keys(secsOf(d)).some(x => secKey(x) === secKey(a)))
+              .map(d => d.who || ''),
+          ),
+        ]
+          .filter(Boolean)
+          .join(', '),
+        rows: Object.entries(m)
+          .filter(([, q]) => q > 0)
+          .map(([code, q]) => [code, titleOf(code).slice(0, big ? 40 : 90), q]),
+      }));
+    if (!out.length) return null;
+    return {
+      id: Math.random().toString(36).slice(2, 10),
+      at: new Date().toISOString(),
+      by: A.me(),
+      sig: sigOf(secs),
+      n: out.reduce((a, x) => a + x.rows.reduce((b, r) => b + r[2], 0), 0),
+      secs: out,
+    };
+  }
+  // saves the count now (nothing cleared); the same scans twice are kept once
+  function saveCount() {
+    const x = snapshot();
+    if (!x) return null;
+    const L = hist();
+    if (L.length && L[L.length - 1].sig === x.sig) return L[L.length - 1];
+    L.push(x);
+    while (L.length > 12 || (L.length > 1 && JSON.stringify(L).length > 1500000)) L.shift();
+    A.save();
+    return x;
+  }
+  const snapSec = (x, a) => (x.secs || []).find(y => secKey(y.n) === secKey(a));
+  const rowsMap = sec => Object.fromEntries((sec ? sec.rows : []).map(r => [r[0], r]));
+  // a section now against the newest saved count that has it (or the newest saved count against the one before)
+  function compareSec(nowRows, thenSec) {
+    const now = rowsMap({ rows: nowRows }),
+      then = rowsMap(thenSec),
+      out = [];
+    new Set(Object.keys(now).concat(Object.keys(then))).forEach(code => {
+      const a = then[code] ? then[code][2] : 0,
+        b = now[code] ? now[code][2] : 0;
+      if (a !== b) out.push({ code, t: (now[code] || then[code])[1] || titleOf(code), then: a, now: b, d: b - a });
+    });
+    return out.sort((x, y) => x.d - y.d || String(x.t).localeCompare(String(y.t)));
+  }
+  const codeSay = code => (code.startsWith('KEY:') ? '' : code);
+  function scansCsv(secs) {
+    const rows = [['Section', 'Barcode or code', 'Title', 'Copies']];
+    secs.forEach(x => x.rows.forEach(r => rows.push([x.n, codeSay(r[0]), r[1] || '', r[2]])));
+    return toCsv(rows);
+  }
+  const nowSecs = () =>
+    Object.entries(allSecs())
+      .filter(([, m]) => Object.keys(m).length)
+      .map(([a, m]) => ({
+        n: secName(a),
+        rows: Object.entries(m)
+          .filter(([, q]) => q > 0)
+          .map(([code, q]) => [code, titleOf(code), q]),
+      }));
+  function savedCard(v, isMgr) {
+    const L = hist().slice().reverse(),
+      cur = nowSecs(),
+      nd = shared() ? Object.keys(SC().devices).length : 1;
+    const card = h(
+      'div',
+      { class: 'card cnthist' },
+      h('h2', null, 'Saved counts'),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Each count is kept here before a new one starts (the last 12), with who counted and each section. Count the same section again later and compare.',
+      ),
+    );
+    const dl = h(
+      'button',
+      {
+        class: 'btn ghost sm',
+        type: 'button',
+        disabled: !cur.length,
+        onclick: () => download('my-scans-' + isoDay(new Date()) + '.csv', 'text/csv', scansCsv(cur)),
+      },
+      shared() && nd > 1 ? "Download everyone's scans (CSV)" : 'Download my scans (CSV)',
+    );
+    card.append(
+      h(
+        'div',
+        { class: 'row' },
+        dl,
+        isMgr && cur.length
+          ? h(
+              'button',
+              {
+                class: 'btn ghost sm',
+                type: 'button',
+                onclick: () => {
+                  const x = saveCount();
+                  toast(
+                    x ? 'Count saved: ' + x.n.toLocaleString() + ' copies ✓ The scans stay.' : 'Nothing scanned yet',
+                  );
+                  A.route();
+                },
+              },
+              'Save this count now',
+            )
+          : null,
+        !cur.length ? h('span', { class: 'small muted' }, 'No scans in this count yet.') : null,
+      ),
+    );
+    // compare: every section scanned now against its last saved count; with nothing scanned now, the last two counts
+    const pairs = [];
+    if (cur.length)
+      cur.forEach(sec => {
+        const then = L.find(x => snapSec(x, sec.n));
+        if (then) pairs.push({ n: sec.n, rows: sec.rows, then, thenSec: snapSec(then, sec.n), nowSay: 'now' });
+      });
+    else if (L.length > 1)
+      L[0].secs.forEach(sec => {
+        const then = L.slice(1).find(x => snapSec(x, sec.n));
+        if (then)
+          pairs.push({ n: sec.n, rows: sec.rows, then, thenSec: snapSec(then, sec.n), nowSay: A.fmtDate(L[0].at) });
+      });
+    if (L.length)
+      card.append(
+        h('h3', null, 'Compare with last count'),
+        pairs.length
+          ? h(
+              'div',
+              null,
+              pairs.map(p => {
+                const diff = compareSec(p.rows, p.thenSec),
+                  down = diff.filter(x => x.d < 0).reduce((a, x) => a - x.d, 0),
+                  up = diff.filter(x => x.d > 0).reduce((a, x) => a + x.d, 0),
+                  was = p.thenSec.rows.reduce((a, r) => a + r[2], 0),
+                  is = p.rows.reduce((a, r) => a + r[2], 0);
+                return h(
+                  'details',
+                  { class: 'cntcmp' },
+                  h(
+                    'summary',
+                    null,
+                    h('b', null, p.n),
+                    ': ' +
+                      was.toLocaleString() +
+                      ' on ' +
+                      A.fmtDate(p.then.at) +
+                      ', ' +
+                      is.toLocaleString() +
+                      ' ' +
+                      p.nowSay +
+                      (diff.length
+                        ? ' · ' + [down ? down + ' fewer' : '', up ? up + ' more' : ''].filter(Boolean).join(', ')
+                        : ' · no change'),
+                  ),
+                  diff.length
+                    ? h(
+                        'div',
+                        { class: 'tablewrap', tabindex: '0', role: 'region', 'aria-label': 'Changes in ' + p.n },
+                        h(
+                          'table',
+                          { class: 't' },
+                          h(
+                            'thead',
+                            null,
+                            h(
+                              'tr',
+                              null,
+                              h('th', null, 'Title or code'),
+                              h('th', null, 'Then'),
+                              h('th', null, p.nowSay === 'now' ? 'Now' : 'Later'),
+                              h('th', null, '±'),
+                            ),
+                          ),
+                          h(
+                            'tbody',
+                            null,
+                            diff
+                              .slice(0, 100)
+                              .map(x =>
+                                h(
+                                  'tr',
+                                  null,
+                                  h('td', null, x.t || codeSay(x.code) || 'No title'),
+                                  h('td', null, String(x.then)),
+                                  h('td', null, String(x.now)),
+                                  h(
+                                    'td',
+                                    null,
+                                    h(
+                                      'span',
+                                      { class: 'chip ' + (x.d > 0 ? 'calm' : 'amber') },
+                                      (x.d > 0 ? '↑ +' : '↓ ') + x.d,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ),
+                        ),
+                      )
+                    : null,
+                  h(
+                    'p',
+                    { class: 'small muted' },
+                    'Fewer can mean sold, moved, miscounted or missing. Check what sold in between before you decide anything went missing.',
+                  ),
+                );
+              }),
+            )
+          : h(
+              'p',
+              { class: 'small muted' },
+              cur.length
+                ? 'None of the sections scanned now were in a saved count. Use the same section name as last time.'
+                : 'Scan a section again to compare it with the saved count.',
+            ),
+      );
+    if (L.length)
+      card.append(
+        h(
+          'details',
+          null,
+          h('summary', null, 'All saved counts (' + L.length + ')'),
+          h(
+            'ul',
+            { class: 'small' },
+            L.map(x =>
+              h(
+                'li',
+                null,
+                A.fmtDate(x.at) +
+                  ' · ' +
+                  (x.by || 'Someone') +
+                  ' · ' +
+                  x.secs.map(y => y.n).join(', ') +
+                  ' · ' +
+                  (x.n || 0).toLocaleString() +
+                  ' copies ',
+                h(
+                  'button',
+                  {
+                    class: 'btn quiet sm',
+                    type: 'button',
+                    onclick: () =>
+                      download('count-' + String(x.at).slice(0, 10) + '.csv', 'text/csv', scansCsv(x.secs)),
+                  },
+                  'Download (CSV)',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    v.append(card);
+  }
+
+  // Without Shopify's files the app can't tell missing from miscounted: say what would, and who has it (p38).
+  A.stockNeedCard = () => {
+    const owner = S().tier === 'owner',
+      shop = !A.usesShopify || A.usesShopify(),
+      ask =
+        !owner && A.needOwnerDraft && A.viewOn('needowner')
+          ? h(
+              'button',
+              {
+                class: 'btn ghost sm',
+                type: 'button',
+                onclick: () =>
+                  A.needOwnerDraft(
+                    'Can you send me ' +
+                      (shop
+                        ? "Shopify's inventory export (Products > Inventory > Export)"
+                        : "the register's stock list") +
+                      ' and a sales-by-item report for the last month? I want to check if stock is missing or just miscounted.',
+                  ),
+              },
+              'Ask the owner for these',
+            )
+          : null;
+    return h(
+      'div',
+      { class: 'card stockneed' },
+      h('h2', null, 'What you need to answer "is stock missing?"'),
+      h(
+        'ol',
+        { class: 'small' },
+        h(
+          'li',
+          null,
+          shop
+            ? "The owner's Shopify inventory file (what the register thinks is on the shelf), or Shopify connected."
+            : "The register's stock list: what it thinks is on the shelf.",
+        ),
+        h('li', null, 'A sales-by-item report from the register for the same days: what sold.'),
+        h('li', null, 'Your own count of the section (scan it here). Count it again later and compare.'),
+      ),
+      h('p', { class: 'small muted' }, 'Shelf count + what sold − what the register expects = what is really missing.'),
+      h(
+        'div',
+        { class: 'row' },
+        ask,
+        owner && shop && A.viewOn('shopify')
+          ? h('a', { class: 'btn ghost sm', href: '#/shopify' }, 'Connect Shopify')
+          : null,
+        A.VIEWS.lesson ? h('a', { class: 'btn quiet sm', href: '#/lesson/shrink' }, 'Shrink: the lesson') : null,
+      ),
+    );
+  };
 
   // Camera scanning lives in scan.js (A.scanner), shared with every screen.
 
@@ -677,6 +1056,7 @@
                 if (!l || !c.raw[l.code]) return toast('Nothing to undo');
                 c.raw[l.code]--;
                 if (c.raw[l.code] <= 0) delete c.raw[l.code];
+                secAdd(c, l.code, -1, l.area);
                 c.last = null;
                 publish();
                 A.save();
@@ -750,6 +1130,7 @@
                         if (!c.raw[kk]) return;
                         c.raw[kk]--;
                         if (!c.raw[kk]) delete c.raw[kk];
+                        secAdd(c, kk, -1);
                         publish();
                         A.save();
                         lab.textContent = n() ? n() + ' counted here' : '';
@@ -890,6 +1271,9 @@
           : null,
       ),
     );
+    // fixp17 (p38): counts kept and compared, and the scans as a file, with or without Shopify's files
+    savedCard(v, isMgr);
+    if (!CAT.inv) v.append(A.stockNeedCard());
     // step 3: review and export
     const { counts, unknown } = resolve(),
       counted = Object.keys(counts).length;
@@ -1025,15 +1409,19 @@
               class: 'btn quiet sm',
               type: 'button',
               onclick: () => {
+                const has = nowSecs().length;
                 if (
                   !confirm(
-                    shared()
+                    (shared()
                       ? "Start a new count for everyone? All phones' scans for this count are cleared."
-                      : 'Clear all scans on this device, including added phones?',
+                      : 'Clear all scans on this device, including added phones?') +
+                      (has ? ' This count is saved first, under Saved counts.' : ''),
                   )
                 )
                   return;
+                const kept = has ? saveCount() : null;
                 c.raw = {};
+                c.sec = {};
                 c.merged = [];
                 c.last = null;
                 c.n = 0;
@@ -1045,11 +1433,11 @@
                   c.round = sc.round;
                 }
                 A.save();
-                toast('Count cleared');
+                toast(kept ? 'Count saved (' + kept.n.toLocaleString() + ' copies) and cleared' : 'Count cleared');
                 A.route();
               },
             },
-            'Start a new count (clears scans)',
+            'Start a new count (saves this one)',
           ),
         ),
       );

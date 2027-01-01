@@ -110,16 +110,68 @@
       if (x <= t0) x = (y + 1)+x.slice(4); return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x) ? x : null; }
     return null;
   }
+  // fixp17 (p38 #5): a store manager's own reminder ("recount manga in two weeks"). Kept in the manager-only area
+  // 'checkup' (the database lets only managers and the owner read or save it: private_doc), S().checkup.remind[site],
+  // and shown only to the person who set it, on their Today from that day until Done.
+  const RM = () => { const s = S(); s.checkup = s.checkup && typeof s.checkup === 'object' ? s.checkup : {a:{}};
+    const r = s.checkup.remind = s.checkup.remind && typeof s.checkup.remind === 'object' ? s.checkup.remind : {};
+    return (r[S().site] = Array.isArray(r[S().site]) ? r[S().site] : []); };
+  const rmMe = () => (window.SSShifts && SSShifts.meName && SSShifts.meName()) || A.me();
+  const rmPid = () => { const n = rmMe(), p = ((((S().shifts || {}).team || {})[S().site]) || []).find(x => x.n === n); return p ? p.id : ''; };
+  const rmMine = x => x.pid && rmPid() ? x.pid === rmPid() : A.samePerson(x.by, rmMe());
+  const rmCan = () => S().tier === 'manager' && A.RANK[S().tier] >= A.RANK.manager;
+  function rmAdd(t, due){ t = String(t || '').trim().slice(0, 140); if (!t || !due) return null;
+    const x = {id:A.uid(), t, due, by:rmMe(), pid:rmPid(), created:A.isoDay(new Date()), done:''}; RM().push(x); A.save(); return x; }
+  A.mgrRemind = {add:rmAdd, mine:() => RM().filter(rmMine), can:rmCan};
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!rmCan()) return []; const t0 = A.isoDay(new Date());
+    return RM().filter(x => rmMine(x) && !x.done && x.due <= t0).slice(0, 3).map(x => ({t:'⏰ Your reminder'+(x.due < t0 ? ' (from '+A.fmtDate(x.due)+')' : '')+': '+x.t, href:'#/myremind', dueOn:x.due, hiddenOk:true, area:'home'})); });
+  function remindView(v){
+    v.append(A.head('Today', 'My reminders', 'Your own reminders. Each shows on your Today from its day until you tap Done.'));
+    if (!rmCan()){ v.append(h('p',{class:'msg'}, S().tier === 'owner' ? 'Your reminders are under Owner duties › My to-dos.' : 'Reminders here are for store managers.'), S().tier === 'owner' ? h('a',{class:'btn',href:'#/duties'},'Owner duties') : ''); return; }
+    const inp = h('input',{type:'text',maxlength:'140',placeholder:'e.g. Recount the manga shelf','aria-label':'Remind me to',autocomplete:'off'}),
+      dt = h('input',{type:'date','aria-label':'On',value:A.addDays(A.isoDay(new Date()), 14)});
+    const f = h('form',{class:'card'}, h('label',{class:'f'},'Remind me to', inp), h('label',{class:'f'},'On', dt), h('button',{class:'btn',type:'submit'},'Add reminder'),
+      h('p',{class:'small muted'},'Only you see it on Today. Staff and shift leads can\'t read it. It is kept with the store\'s manager records.'));
+    f.addEventListener('submit', e => { e.preventDefault(); if (!dt.value) return toast('Pick a day'); const x = rmAdd(inp.value, dt.value); if (!x) return toast('Type what to remind you of');
+      toast('Reminder set for '+A.fmtDate(x.due)+' ✓'); A.route(); });
+    v.append(f);
+    const L = RM().filter(rmMine).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || a.due.localeCompare(b.due));
+    v.append(h('div',{class:'card'}, h('h2',null,'Yours'), L.length ? h('ul',{class:'gllist'}, L.map(x => h('li',{class:'dtrow'+(x.done ? ' did' : '')},
+      h('div',{class:'dttext'}, h('b',null,(x.done ? '✓ ' : '')+x.t), h('span',{class:'small muted'}, x.done ? 'Done '+A.fmtDate(x.done) : 'On '+A.fmtDate(x.due))),
+      h('div',{class:'row dtacts'}, x.done ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { x.done = ''; A.save(); A.route(); }},'Undo')
+        : h('button',{class:'btn sm',type:'button',onclick:() => { x.done = A.isoDay(new Date()); A.save(); toast('Done: '+x.t); A.route(); }},'Done'),
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (!confirm('Remove "'+x.t+'"?')) return; const l = RM(), i = l.indexOf(x); if (i >= 0) l.splice(i, 1); A.save(); A.route(); }},'Remove'))))) : h('p',{class:'small muted'},'None yet.')));
+  }
+  A.register({id:'myremind', name:'My reminders', what:'A store manager\'s own dated reminders, shown on their Today from that day until done.', tiers:['manager','owner'],
+    views:{myremind:{t:'My reminders', ic:'⏰', render:remindView, hidden:true, min:'manager', area:'home'}}});
+  Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('myremind')) t.modules.push('myremind'); });
   function remindReply(q, s){
-    if (S().tier !== 'owner' || !window.SSDuties || !SSDuties.addTodo || !A.viewOn('duties'))
-      return {t:'Private reminders are the owner\'s (Owner duties). For something the team should see, put it on the Store calendar.', acts:A.viewOn('calendar') ? [['Store calendar', '#/calendar/list']] : []};
     const due = remindWhen(s), what = (q.match(/\bto (.{3,140})$/i) || [])[1];
     const t = String(what || q.replace(/^\s*(please |can you |could you )?(remind me|set (a |me a )?reminder)\s*/i, '')).replace(/\s*\b(in \S+ (days?|weeks?|months?)|tomorrow|on \w+\.? \d{1,2})\b\s*/ig, ' ').replace(/[?.!]+$/, '').trim();
-    if (!due) return {t:'⏰ When? Say it like: "remind me in 60 days to check spring sales" or "remind me on March 2 to call the rep".', acts:[['Owner duties', '#/duties']]};
     const text = (t || 'Reminder').charAt(0).toUpperCase() + (t || 'Reminder').slice(1);
+    if (rmCan() && A.viewOn('myremind')){
+      if (!due) return {t:'⏰ When? Say it like: "remind me in two weeks to recount the manga shelf".', acts:[['My reminders', '#/myremind']]};
+      return {t:'⏰ Remind you on '+A.fmtDate(due)+': "'+text+'"?\nIt shows on your Today that day. Staff and shift leads can\'t see it.',
+        acts:[['Yes, remind me on '+A.fmtDate(due), () => { rmAdd(text, due); toast('Reminder set for '+A.fmtDate(due)+' ✓'); }], ['My reminders', '#/myremind']]}; }
+    if (S().tier !== 'owner' || !window.SSDuties || !SSDuties.addTodo || !A.viewOn('duties'))
+      return {t:'Private reminders are for the owner and store managers. For something the team should see, put it on the Store calendar.', acts:A.viewOn('calendar') ? [['Store calendar', '#/calendar/list']] : []};
+    if (!due) return {t:'⏰ When? Say it like: "remind me in 60 days to check spring sales" or "remind me on March 2 to call the rep".', acts:[['Owner duties', '#/duties']]};
     return {t:'⏰ Remind you on '+A.fmtDate(due)+': "'+text+'"?\nOnly you see it. It shows on your Today that day, and under Owner duties › My to-dos.',
       acts:[['Yes, remind me on '+A.fmtDate(due), () => { SSDuties.addTodo(text, due, 'From Ask the app'); toast('Reminder set for '+A.fmtDate(due)+' ✓ Only you see it.'); }], ['Owner duties', '#/duties']]};
   }
+  // fixp17 (p38 #3): "the manga shelf looks thin, are books going missing?" got "Not sure". Missing stock, shrink and a
+  // thin shelf go to the Shrink lesson, Stock count and (managers) Drawer counts, never to blaming anyone.
+  const SHRINK = /\b(shrink\w*|(going|gone|go|goes|went) missing|(books?|stock|copies|items?|titles?|manga|inventory|products?|merch\w*) (are |is |keep |keeps |have been |has been )?(missing|disappear\w*|vanish\w*|walking off|walk(ing)? out)|disappear\w* (books?|stock|copies|items?)|missing (books?|stock|copies|items?|titles?|inventory|manga)|thin (shelf|shelves|section)|(shelf|shelves|section) (looks? |is |are |seems? )?(thin|bare|emptier))\b/;
+  function shrinkReply(){
+    const mgr = A.RANK[S().tier] >= A.RANK.manager, cnt = A.viewOn('count'), L = window.SSBasicsData && SSBasicsData.lessons;
+    const acts = (L && L.shrink && A.VIEWS.lesson ? [['Shrink: where stock disappears', '#/lesson/shrink']] : []).concat(cnt ? [['Stock count', '#/count']] : [],
+      mgr && A.viewOn('drawerlog') ? [['Drawer counts', '#/drawerlog']] : [], A.viewOn('security') ? [['Cameras and security', '#/security']] : []);
+    if (mgr) return {t:'🧮 Missing or miscounted? Find out before you suspect anyone:\n1. Count the section on Stock count. It is saved; count it again in 2 weeks and tap Compare with last count.\n2. Get what sold in between (the register\'s sales-by-item report, or Shopify once it is connected).\n3. Check Drawer counts for worked days nobody counted.\n4. Fix the process first: paperwork and vendor mistakes cause over a quarter of losses. Never accuse: watch what people do, not who they are.', acts};
+    return {t:'🧮 A shelf that looks thin is worth checking, calmly:\n1. '+(cnt ? 'Count the section on Stock count and tell your manager the number.' : 'Tell your manager which shelf and what looks short.')+'\n2. Don\'t guess who: books get sold, moved and miscounted too.\nSeeing someone take something right now? Stay safe and tell the person in charge.',
+      acts:acts.concat(A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Note to the owner', Object.assign(() => A.needOwnerDraft('A shelf looks thin. Can we count it and check what sold?'), {href:'#/needowner'})]] : [])};
+  }
+  // fixp17 (p40 #1): "what were my busiest days last November and December" goes to Last holiday season (plancal.js)
+  const SEASON = q => (/\b(busiest|slowest|busy|rush|crazy|peak)\b/.test(q) && /\b(nov\w*|dec\w*|holidays?|christmas|season|black friday|thanksgiving|small business saturday)\b/.test(q)) || /\b(last|past) (holiday|christmas) season\b|\bholiday season (sales|staff\w*|busy|last year)\b/.test(q);
   // fixp16 (p36 #7): best and worst sellers, by section: honest about where that comes from
   const SELLERS = /\b(best|worst|top|bottom|slowest|fastest)[- ]?(sell\w*|sections?|categor\w*|departments?|genres?)\b|\bsold (the )?(most|least|best|worst)\b|\b(books?|stock|titles?) that (sat|didn'?t sell|don'?t sell|won'?t sell)\b|\bsales by (section|category|genre)\b/;
   function sellersReply(){
@@ -235,6 +287,8 @@
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     { const u = A.fairAsk && A.fairAsk(q); if (u) return u; } // fixp16 (p35): a book fair or other off-site sale, before buying books
     if (/^\s*(please |can you |could you )?(remind me|set (a |me a )?reminder)\b/.test(s)) return remindReply(q, s); // fixp16 (p36 #6)
+    if (SHRINK.test(s)) return shrinkReply(); // fixp17 (p38 #3)
+    if (SEASON(s) && A.VIEWS.season && A.viewOn('season')) return {t:'📅 Last holiday season (Nov 15 to Dec 31): sales by week and weekday, the 10 busiest days, the same weeks the year before, and who was on the clock by hour.', acts:[['Last holiday season', '#/season']]}; // fixp17 (p40 #1)
     if (SELLERS.test(s) && A.VIEWS.buybudget) return sellersReply(); // fixp16 (p36 #7)
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
     // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.

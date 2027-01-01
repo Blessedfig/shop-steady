@@ -59,6 +59,8 @@
           : 'Add the products you sell, with what each costs you.' + (cnt ? ' Or count a shelf and add what you find.' : '')),
         shop ? null : addForm(),
         h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : A.VIEWS.bringin && S().tier === 'owner' ? h('a',{class:'btn',href:'#/bringin'},'Bring in a list from another system') : null, cnt ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
+      // fixp17 (p38): "are books going missing?" needs files the owner has: say which (count.js)
+      if (cnt && A.stockNeedCard) v.append(A.stockNeedCard());
       return;
     }
     const low = list.filter(it => it.have <= it.min && it.src !== 'used');
