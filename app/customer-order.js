@@ -1157,7 +1157,9 @@
       it => !['done', 'closed'].includes(it.stage) && sameBuyer(it, d.n, String(d.contact || '')),
     );
     return open.length
-      ? (d.items || []).flatMap((x, line) => open.filter(it => sameBook(x, it)).map(it => ({ it, line })))
+      ? (d.items || []).flatMap((x, line) =>
+          x.shelf ? [] : open.filter(it => sameBook(x, it)).map(it => ({ it, line })),
+        ) // a copy they take home today is not a second order
       : [];
   }
   function whereItIs(it) {
@@ -1175,6 +1177,38 @@
             : it.stage === 'here'
               ? 'here' + (it.hereOn ? ' since ' + nice(it.hereOn) : '') + ', and they have not been told yet'
               : 'here, waiting for them to pick it up') + (cents(it.paid) ? '. ' + usd(it.paid) + ' paid' : '')
+    );
+  }
+
+  // The question itself. dup: from already(); total: how many lines the order has; yes(): add it anyway;
+  // off(lines): take those lines off the order and redraw. When that is all of them, nothing is left to save.
+  function askTwice(dup, total, yes, off) {
+    const its = [...new Set(dup.map(x => x.it))],
+      bad = [...new Set(dup.map(x => x.line))],
+      all = bad.length >= total;
+    return h(
+      'div',
+      { class: 'card warn grid', tabindex: '-1' },
+      h('h2', null, (its[0].who || 'This customer') + ' already has ' + (bad.length > 1 ? 'these' : 'this one')),
+      h(
+        'ul',
+        null,
+        its.map(it => h('li', null, h('b', null, what({ item: it.what })), ': ' + whereItIs(it) + '.')),
+      ),
+      h('p', null, 'Do they want another copy as well?'),
+      h(
+        'div',
+        { class: 'row' },
+        btn(bad.length > 1 ? 'Yes, add more copies' : 'Yes, add another copy', yes, 'sm'),
+        btn(all ? 'No, don’t save it' : bad.length > 1 ? 'No, take those off' : 'No, take that one off', () => {
+          if (all) {
+            toast('Nothing saved. Their first order is on this list.');
+            return A.go('trace');
+          }
+          off(bad);
+          toast('Taken off. Check the rest, then save.');
+        }),
+      ),
     );
   }
 
@@ -1542,44 +1576,21 @@
         });
       twice.replaceChildren();
       if (!dup.length) return false;
-      const its = [...new Set(dup.map(x => x.it))],
-        bad = [...new Set(dup.map(x => x.line))],
-        all = bad.length === xs.length;
       twice.append(
-        h(
-          'div',
-          { class: 'card warn grid', tabindex: '-1' },
-          h('h2', null, (its[0].who || val('n')) + ' already has ' + (bad.length > 1 ? 'these' : 'this one')),
-          h(
-            'ul',
-            null,
-            its.map(it => h('li', null, h('b', null, what({ item: it.what })), ': ' + whereItIs(it) + '.')),
-          ),
-          h('p', null, 'Do they want another copy as well?'),
-          h(
-            'div',
-            { class: 'row' },
-            btn(
-              bad.length > 1 ? 'Yes, add more copies' : 'Yes, add another copy',
-              () => {
-                meant = true;
-                f.requestSubmit();
-                meant = false;
-              },
-              'sm',
-            ),
-            btn(all ? 'No, don’t save it' : bad.length > 1 ? 'No, take those off' : 'No, take that one off', () => {
-              if (all) {
-                toast('Nothing saved. Their first order is on this list.');
-                return A.go('trace');
-              }
-              const r = filled();
-              bad.forEach(i => r[i].remove());
-              twice.replaceChildren();
-              draw();
-              toast('Taken off. Check the rest, then save.');
-            }),
-          ),
+        askTwice(
+          dup,
+          xs.length,
+          () => {
+            meant = true;
+            f.requestSubmit();
+            meant = false;
+          },
+          bad => {
+            const r = filled();
+            bad.forEach(i => r[i].remove());
+            twice.replaceChildren();
+            draw();
+          },
         ),
       );
       return true;
@@ -1636,6 +1647,7 @@
     start,
     save,
     already,
+    askTwice,
     orderedForm,
     swapForm,
     tell,
