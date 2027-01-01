@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const World = require('./world.js'), see = require('../playtest/look.js'), PEOPLE = require('./people.js');
 const id = process.argv[2], P = PEOPLE[id]; if (!P){ console.error('unknown: ' + id + '; one of ' + Object.keys(PEOPLE).join(', ')); process.exit(1); }
 const OUT = path.join(__dirname, 'out', id); fs.mkdirSync(OUT, {recursive:true});
-const SIZES = {phone:{viewport:{width:390, height:844}, hasTouch:true, isMobile:true}, tablet:{viewport:{width:820, height:1180}, hasTouch:true, isMobile:true}, laptop:{viewport:{width:1366, height:800}}};
+const SIZES = {phone:{viewport:{width:390, height:844}, hasTouch:true, isMobile:true, userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'}, tablet:{viewport:{width:820, height:1180}, hasTouch:true, isMobile:true}, laptop:{viewport:{width:1366, height:800}}};
 let W, br, cur = '', shots = 0, n = 0, errs = []; const devs = {}, page = () => devs[cur].page;
 const look = full => see(page(), full), settle = () => page().waitForTimeout(700), DAY = 86400000;
 const plain = h => h.replace(/<a [^>]*>([^<]*)<\/a>/g, '[$1]').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '').trim();

@@ -618,6 +618,28 @@
       if (String(e.email || e.wasEmail || '').toLowerCase() === em){ p.loginOff = d;
         // Wave 3 (zv272): Team still said "Clocks in on own phone" after the login was removed here.
         if (String(e.email || '').toLowerCase() === em){ e.wasEmail = e.email; delete e.email; } } })); A.save(); } catch(e){} }
+  // Who became what, and who lost their login (ozzie, bea: one owner made the other a manager with one pick, no word to either).
+  // Kept in pay.setLog: only the owner can change it on the server, a manager can read it, and the owner's Changes shows it.
+  const ownLog = e => { const s = A.state(); s.pay = s.pay || {}; const L = Array.isArray(s.pay.setLog) ? s.pay.setLog : [], top = L.filter(x => x && x.hireSite), rest = L.filter(x => !(x && x.hireSite));
+    s.pay.setLog = top.concat(rest.slice(-40), [Object.assign({at:new Date().toISOString(), by:(A.me && A.me()) || A.myEmail || ''}, e)]).sort((a, b) => String(a.at).localeCompare(String(b.at))); A.save(); };
+  A.ownLog = ownLog;
+  const OWNLOSE = 'the owner\'s money screens, payroll setup, Team logins and the owner\'s settings';
+  const isMe = email => String(email || '').toLowerCase() === String(A.myEmail || '').toLowerCase();
+  const levelSay = (m, to) => { const n = m.name || m.email, T = NAMES()[to] || to;
+    return isMe(m.email) ? 'You are an owner. Change yourself to '+T+'?\n\nYou lose '+OWNLOSE+'. You can\'t change this back yourself: another owner has to.'
+      : n+' is an owner. Change them to '+T+'?\n\nThey lose '+OWNLOSE+', and can no longer make you or anyone else an owner.\n\n'+n+' sees a note about it on Today, and it is kept under Changes. If you own the store together, talk first.'; };
+  const removeSay = m => m.role === 'owner' ? (m.name || m.email)+' is an owner. Remove '+m.email+'?\n\nThey lose everything here: they can\'t sign in at all, so the app can\'t show them a note. Tell them yourself. It is kept under Changes. If you own the store together, talk first.'
+    : 'Remove '+m.email+'? They will not be able to sign in, and the tablet PIN on their Team card ends too, if the card has this email.';
+  // The other side: someone who was an owner sees it on Today until they tap Got it. This device remembers they were an
+  // owner; a manager's new device reads it from the record.
+  const WASOWN = () => 'stube-was-owner:'+((window.STUBE && window.STUBE.code) || '')+':'+String(A.myEmail || '').toLowerCase(), lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
+  A.roleNote = () => { if (A.demo || !A.myEmail || !A.myRole || (A.whoNow && A.whoNow())) return null; const k = WASOWN();
+    if (A.myRole === 'owner'){ if (lsGet(k) !== 'owner') lsSet(k, 'owner'); return null; }
+    const e = ((((A.state() || {}).pay || {}).setLog) || []).filter(x => x && x.was === 'owner' && isMe(x.login) && x.now !== 'owner').pop(), seen = lsGet(k);
+    if (seen !== 'owner' && !(e && seen !== e.at)) return null;
+    return h('div',{class:'card soft rolenote',role:'note'}, h('h2',null,'You are now '+(NAMES()[A.myRole] || A.myRole)+' here, not an owner'),
+      h('p',null, (e && e.by ? e.by+' changed it on '+day(e.at)+'.' : 'Another owner changed it.')+' You no longer see '+OWNLOSE+'. If you didn\'t expect this, talk to '+(e && e.by ? 'them' : 'the other owner')+': only an owner can change it back.'),
+      h('button',{class:'btn sm',type:'button',onclick:() => { lsSet(k, e ? e.at : 'seen'); A.route(); }},'Got it')); };
   // fixw38 (a01): a Front desk login already made for the store tablet (named like "Store tablet"), for Store mode's
   // first step. Owner only (list_members checks); null when it can't tell.
   A.deskLogin = async () => { if (!sb) return null; try { const {data, error} = await sb.rpc('list_members'); if (error) return null;
@@ -636,7 +658,8 @@
     const me = em === String(A.myEmail || '').toLowerCase();
     return h('div',{class:'small loginfacts'},
       m.role === 'staff' && !onTeam && /tablet|front ?desk|counter|kiosk/i.test(m.name || '') ? h('p',{class:'muted tabletown'},'The store tablet\'s own login. Keep it while the tablet is in use.') :
-      m.role !== 'owner' && !onTeam ? h('p',null, h('span',{class:'chip amber nomatch'},'Not on Team'), ' This login matches nobody on Team. If nobody uses it, remove it. If someone does, link it to them on Team.') : null,
+      m.role !== 'owner' && !onTeam ? h('p',null, h('span',{class:'chip amber nomatch'},'Not on Team'), ' This login matches nobody on Team. If nobody uses it, remove it. If someone does, link it to them on Team.') :
+      m.role === 'owner' && !onTeam && !me && A.viewOn('team') ? h('p',null, 'Not on Team yet, so they can\'t be put on the schedule or use the tablet. ', h('button',{class:'btn ghost sm addtoteam',type:'button',onclick:() => { A.teamPrefill({n:m.name, em:m.email, tier:m.role, from:'logins'}); location.hash = '#/team'; }},'Put them on Team')) : null,
       h('p',{class:'muted'}, (a ? 'Added by '+String(a.by).replace(' (sample)','')+' on '+day(a.at) : 'Added before the app kept track')+' · '+
         (me ? 'That is you, signed in now' : last ? 'Last clock-in from their phone: '+day(last) : 'No clock-in from their phone yet')));
   }
@@ -669,15 +692,19 @@
       if (error) return list.replaceChildren(h('p',{class:'msg err'}, error.message));
       list.replaceChildren(...(data || []).map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
         loginFacts(m),
-        h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
+        h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const to = e.target.value, sel = e.target;
+            if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1){ sel.value = m.role; return toast('The store always needs an owner. Make someone else the owner first.'); }
+            if (m.role === 'owner' && !confirm(levelSay(m, to))){ sel.value = m.role; return toast('Nothing changed.'); }
+            const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:to, p_name:m.name}); if (!error) ownLog({href:'#/logins', login:m.email, was:m.role, now:to, t:(m.name || m.email)+'\'s sign-in: '+(NAMES()[m.role] || m.role)+' → '+(NAMES()[to] || to)});
+            toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
-            if (!confirm('Remove '+m.email+'? They will not be able to sign in, and the tablet PIN on their Team card ends too, if the card has this email.\n\nDoor and alarm codes don\'t change by themselves. If this person may know any, change those too, on Door codes.')) return;
+            if (!confirm(removeSay(m)+'\n\nDoor and alarm codes don\'t change by themselves. If this person may know any, change those too, on Door codes.')) return;
             // Wave 3 (zv272): the removal is saved on the server before "Removed" shows; until then the button says so.
             const b = e.currentTarget; b.disabled = true; b.textContent = 'Removing…';
             let error; try { ({error} = await sb.rpc('remove_member', {p_email:m.email})); } catch(x){ error = {message:'Could not reach the server. Check the internet and try again.'}; }
             if (error){ b.disabled = false; b.textContent = 'Remove'; return toast('Not removed: '+error.message); }
-            loginOff(m.email); A.route();
+            ownLog({href:'#/logins', login:m.email, was:m.role, now:'', t:'Removed the sign-in of '+(m.name ? m.name+' ('+m.email+')' : m.email)+', who was '+(NAMES()[m.role] || m.role)}); loginOff(m.email); A.route();
             A.undoToast('Removed: '+m.email+' can no longer sign in. Their tablet PIN ends too, if their Team card has this email. Did they leave the store? Mark it on Team (This person left), and change any door or alarm code they may know (Door codes).', () => { location.hash = '#/team'; }, 15000, 'Open Team'); }},'Remove')))));
     });
   }

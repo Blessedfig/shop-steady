@@ -1569,7 +1569,7 @@
       head(
         'Money',
         'Your store money',
-        'What you have to order with this month, and the cash you look after. The owner sees the rest.',
+        'What you have to order with this month, and the cash you look after. Sales, costs, profit and staff pay have their own screens under Money and People. Only the owner sees the bank accounts.',
       ),
       stockCard(),
     );

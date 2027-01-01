@@ -2717,7 +2717,7 @@
                       A.fmtDate(r.end) +
                       ' · ' +
                       r.rows.length +
-                      ' people · ' +
+                      (r.rows.length === 1 ? ' person · ' : ' people · ') +
                       money(r.paid ? r.paid.gross : r.rows.reduce((a, x) => a + x.gross, 0)),
                   ),
                   h(
@@ -2804,7 +2804,7 @@
               { class: 'small muted' },
               (known && !rows.some(e => e.pre)
                 ? 'By quarter (what Form 941 and the ' +
-                  (A.taxState().wi ? 'Wisconsin UCT-101' : 'state unemployment report') +
+                  (A.taxState().wi ? 'Wisconsin UCT-101' : 'state unemployment') +
                   ' report): '
                 : 'By quarter, pay runs in this app only (Form 941 and ' +
                   (A.taxState().wi ? 'UCT-101' : 'the state report') +

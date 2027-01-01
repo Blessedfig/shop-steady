@@ -126,7 +126,9 @@
     // Anchor 9 (a05, a09): on Sunday "0 hours this week" hid last week's real hours
     const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+last+' hours. This week so far: 0 h'+os+'.' : hrs+' hours worked this week so far'+os+'.';
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
-    if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
+    // ozzie: "0 people on the team yet" right after "You're on the team"
+    const own = ((x.team && x.team[site()]) || []).filter(p => p.tier === 'owner' && !p.left).length;
+    if (!people) return {n:String(own), label:!own ? 'people on the team yet' : isOwner() && own === 1 ? 'person on the team: you' : own === 1 ? 'person on the team: the owner' : 'owners on the team, nobody else yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     const offs = A.askedOpen ? A.askedOpen().filter(a => a.off).length : 0; // anchor 11 (a09): time off asks, one tap away
     // w24 (a06): "0 on the clock" while Timesheets showed Sam still clocked in since yesterday: say so, with the fix one tap away
     const SH = window.SSShifts, old = !on && isMgr() && SH && SH.staleOpen ? ((x.punches && x.punches[site()]) || []).filter(p => !p.out && SH.staleOpen(p)) : [];
@@ -264,7 +266,7 @@
     // Wave 7 (zv306 #1, zv314 #3): the owner's "From your team" line and, back after 2+ days, "Changes while you were away"
     // fixp8 (p19): the owner's inbox counts in one line (glance.js A.inboxLine); fixp9: From your team folded into it
     const tops = () => { if (isOwner()){ add(A.inboxLine && A.inboxLine()); add(A.changesLine && A.changesLine()); }
-      if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); // Dec 27 (a09): a schedule change told in the app
+      if (A.roleNote) add(A.roleNote()); if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); // Dec 27 (a09): a schedule change told in the app
       if (isOwner() && A.drawerTop && (drawerUp = A.drawerTop())) add(drawerUp); }; // w28 (a05): 2+ worked days with no drawer count (till.js)
     let drawerUp = null;
     add(seeAs()); // fixp1: the demo's first card (in place of Connect Shopify)

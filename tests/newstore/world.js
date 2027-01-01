@@ -60,8 +60,8 @@ async function make({id, code, name, owner, out, pay = true, ai = false}){
   function newCode(email, type, to){ const c = {email, type, token:String(crypto.randomInt(100000, 999999)), hash:crypto.randomBytes(14).toString('hex'), at:Date.now()}; codes.push(c);
     c.link = `https://${ref}.supabase.co/auth/v1/verify?token=${c.hash}&type=${type}&redirect_to=${encodeURIComponent(okRedirect(to))}`; return c; }
   function post(to, subject, html){ W.mail.push({to, subject, html, at:new Date().toISOString(), links:[...html.matchAll(/<a href="([^"]+)"[^>]*>([^<]*)/g)].map(m => ({url:m[1].replace(/&amp;/g, '&'), text:m[2]}))}); }
-  const fill = (t, c) => t.replace(/\{\{ \.Token \}\}/g, c.token).replace(/\{\{ \.ConfirmationURL \}\}/g, c.link);
-  function invite(email, to){ const c = newCode(email.toLowerCase(), 'invite', to); post(email, auth.mailer_subjects_invite || 'You have been invited', fill(auth.mailer_templates_invite_content || '<a href="{{ .ConfirmationURL }}">Accept the invite</a>', c)); }
+  const fill = (t, c) => t.replace(/\{\{ if \.Data\.invited_by \}\}(.*?)\{\{ else \}\}(.*?)\{\{ end \}\}/g, (m, a, b) => c.by ? a : b).replace(/\{\{ \.Data\.invited_by \}\}/g, () => c.by).replace(/\{\{ \.Token \}\}/g, c.token).replace(/\{\{ \.ConfirmationURL \}\}/g, c.link);
+  function invite(email, to, by){ const c = Object.assign(newCode(email.toLowerCase(), 'invite', to), {by}); post(email, auth.mailer_subjects_invite || 'You have been invited', fill(auth.mailer_templates_invite_content || '<a href="{{ .ConfirmationURL }}">Accept the invite</a>', c)); }
   const session = email => B.session(email);
   async function authCall(route){
     const req = route.request(), u = new URL(req.url()), p = u.pathname.replace('/auth/v1', ''), m = req.method();
@@ -79,7 +79,7 @@ async function make({id, code, name, owner, out, pay = true, ai = false}){
     if (p === '/verify'){ const c = codes.filter(x => x.email === String(b.email || '').toLowerCase() && !x.used && Date.now() - x.at < 3600000).pop(); if (!c || c.token !== b.token) return j({code:403, error_code:'otp_expired', msg:'Token has expired or is invalid'}, 403); c.used = true; been.add(c.email); return j(session(c.email)); }
     if (p === '/token' && u.searchParams.get('grant_type') === 'password'){ const e = String(b.email || '').toLowerCase(); return await userFor(e) && pass[e] && pass[e] === b.password ? j(session(e)) : j({code:400, error_code:'invalid_credentials', msg:'Invalid login credentials'}, 400); }
     if (p === '/user' && m === 'PUT' && b.password){ let e = null; try { e = JSON.parse(Buffer.from(req.headers().authorization.split('.')[1], 'base64url')).email; } catch(x){} if (!e) return j({msg:'no'}, 401); pass[e] = b.password; }
-    if (p === '/invite'){ if (been.has(b.email.toLowerCase())) return j({code:422, error_code:'email_exists', msg:'A user with this email address has already been registered'}, 422); await userFor(b.email, true); invite(b.email, u.searchParams.get('redirect_to')); return j({id:B.USERS[b.email.toLowerCase()], email:b.email}); }
+    if (p === '/invite'){ if (been.has(b.email.toLowerCase())) return j({code:422, error_code:'email_exists', msg:'A user with this email address has already been registered'}, 422); await userFor(b.email, true); invite(b.email, u.searchParams.get('redirect_to'), (b.data || {}).invited_by); return j({id:B.USERS[b.email.toLowerCase()], email:b.email}); }
     return B.handle(route);
   }
 

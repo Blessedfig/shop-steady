@@ -5,6 +5,8 @@
   const T = window.STUBE;
   if (!T || T.hold || T.demo) return;
   const ASKED = 'ss-link-asked',
+    LAST = 'ss-link-last',
+    NO = 'ss-link-no',
     OK = 'ss-link-ok',
     DAY = 864e5;
   const get = (st, k) => {
@@ -30,6 +32,19 @@
       try {
         localStorage.setItem(ASKED, JSON.stringify({ e: low(email), at: Date.now() }));
       } catch (e) {}
+    },
+    // The address in the last link opened here, for a day: a link works once, so the sign-in screen can offer a new one.
+    last() {
+      const x = json(get(localStorage, LAST));
+      return x && x.e && Date.now() - x.at < DAY ? x.e : '';
+    },
+    // They tapped No a moment ago: whose link it was, once.
+    saidNo() {
+      const e = get(sessionStorage, NO) || '';
+      try {
+        sessionStorage.removeItem(NO);
+      } catch (x) {}
+      return e;
     },
   };
 
@@ -72,6 +87,9 @@
 
   // Ask. Nothing else on this page starts until they answer (hold), then it opens again.
   T.hold = true;
+  try {
+    localStorage.setItem(LAST, JSON.stringify({ e: email, at: Date.now() }));
+  } catch (e) {}
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     e.className = cls;
@@ -93,6 +111,9 @@
     location.reload();
   });
   no.addEventListener('click', () => {
+    try {
+      sessionStorage.setItem(NO, email);
+    } catch (e) {}
     clean();
     location.reload();
   });
@@ -109,6 +130,7 @@
         : 'This link signs this device in.',
     ),
     el('p', '', 'Say yes only if this is your own email and you were expecting the link.'),
+    el('p', 'small', 'This link works once. If you say no or close this page, we can email a new one.'),
     row,
   );
   box.append(card);

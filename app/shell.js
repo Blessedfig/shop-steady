@@ -557,6 +557,7 @@
     const add = el => { if (el) v.append(el); };
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
     add(A.homeClockOut ? A.homeClockOut() : null); // Dec 27 anchor 11 (a11): on the clock? Clock out at the top (shifts.js)
+    add(A.roleNote ? A.roleNote() : null); // no longer an owner (sync.js)
     add(A.handoffCard ? A.handoffCard() : null);
     add(A.tellCard ? A.tellCard() : null); // Dec 27 (a09): a schedule change the manager told them about (shifts.js)
     // Wave 3 (zv275, council r121): a new clerk's three first steps, short and dismissible, at the top (ramp.js)
@@ -1396,12 +1397,18 @@
   // screen with no word about it, so people tapped the same link again. Read before the sign-in part clears the address.
   const deadLink = (() => { const q = new URLSearchParams(location.hash.replace(/^#\/?/, '')); if (!q.get('error_code') && !q.get('error_description')) return '';
     try { history.replaceState(null, '', location.pathname+location.search); } catch(e){}
-    return 'That link was used already or ran out (each one works once, for a short time). You don\'t need a new invitation: type your email below and tap "Email me a sign-in code".'; })();
+    return 'That link was used already or ran out (each one works once, for a short time). You don\'t need a new invitation: '+(window.SSLink && SSLink.last && SSLink.last() ? 'check your email below' : 'type your email below')+' and tap "Email me a sign-in code".'; })();
   // The sign-in part did not download: say so. (It used to open as the demo, over this device's real copy.)
   if (!window.supabase){ gate('The app didn\'t finish loading. Check the internet and reload this page. Nothing on this device was lost.', true);
     document.querySelectorAll('#gate form, #gate .card.soft').forEach(x => { x.hidden = true; }); const fl = $('firstload'); if (fl) fl.remove(); return; }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
+  // An invite link works once: after "No", or on a second tap of a used one, a new sign-in email is one tap away.
+  const linkNo = window.SSLink && SSLink.saidNo ? SSLink.saidNo() : '', linkMail = linkNo || (deadLink && window.SSLink && SSLink.last ? SSLink.last() : '');
+  if (linkMail && !$('email').value) $('email').value = linkMail;
+  if (linkNo) sb.auth.getSession().then(({data}) => { if (!data || !data.session) return gate('Nobody was signed in. That link is used up now (each one works once). Want in as '+linkNo+'? Tap "Email me a sign-in code" and we send a new one.');
+    setTimeout(() => undoToast('Nothing changed. That link for '+linkNo+' is used up now (each one works once).', async () => { const {error} = await sb.auth.signInWithOtp({email:linkNo, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
+      toast(error ? 'The email did not go out. Ask them to open the store\'s link, type '+linkNo+' and tap "Email me a sign-in code".' : 'Sent. '+linkNo+' has a new sign-in email. Open it on their own phone.'); }, 20000, 'Email them a new one'), 1500); }, () => {});
   // Name this device's own store, never the app's built-in first store (zv301, council r124 A9). Sign-out wipes the
   // store copy, so the last name the owner gave is kept on its own; no name known: no name shown.
   const gs = $('gateStore'), T = window.STUBE, NAMEKEY = 'shop-steady-store-name';
