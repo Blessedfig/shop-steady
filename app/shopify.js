@@ -194,7 +194,7 @@
     return c;
   }
   function proposeForm(){
-    const q = h('input',{type:'search',placeholder:'Title, ISBN, barcode or SKU','aria-label':'Find an item'}), out = h('div',{class:'list'});
+    const q = h('input',{type:'search',placeholder:A.words().isBook ? 'Title, ISBN, barcode or SKU' : 'Name, barcode or SKU','aria-label':'Find an item'}), out = h('div',{class:'list'});
     let t = null;
     q.oninput = () => { clearTimeout(t); t = setTimeout(find, 300); };
     async function find(){
@@ -275,7 +275,7 @@
       c.append(h('details',null, h('summary',null,'Rules'),
         lab(f.enabled,'Rules on (off: the app only shows what it would do)'), lab(f.auto,'Run on its own after each product sync'),
         h('label',{class:'row small'}, 'Show online when at least ', f.min_available, ' available (the last copy stays on the shelf)'),
-        lab(f.need_photo,'Needs a photo'), lab(f.need_isbn,'Books need an ISBN or barcode'),
+        lab(f.need_photo,'Needs a photo'), lab(f.need_isbn, A.words().isBook ? 'Books need an ISBN or barcode' : 'Needs a barcode'),
         area(f.skip_vendors,'Never online from these vendors (food, candy)'), area(f.skip_types,'Never online: these product types'),
         area(f.skip_tags,'Never online: products with these tags'), area(f.skip_categories,'Never online: categories starting with'),
         h('div',{class:'row'}, save)));

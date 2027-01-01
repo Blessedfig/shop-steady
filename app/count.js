@@ -9,6 +9,7 @@
   const A = window.SSApp;
   if (!A) return;
   const { h, head, toast, download, toCsv, isoDay } = A;
+  const say = s => (A.stockWords ? A.stockWords(s) : s); // k11: items, not books and copies, outside a bookstore
   const S = () => A.state();
   const MGR = ['lead', 'manager', 'owner'];
 
@@ -554,7 +555,7 @@
     // step 2: scan
     // a paired scanner counts here even when the box doesn't have focus; the camera button uses scan.js
     const scanF = A.scanner.field(code => doScan(code), {
-        placeholder: 'Scan or type a barcode, ISBN or SKU, then Enter',
+        placeholder: say('Scan or type a barcode, ISBN or SKU, then Enter'),
         inputmode: 'text',
       }),
       inp = scanF.input,
@@ -606,7 +607,7 @@
       type: 'text',
       maxlength: '40',
       value: c.area || '',
-      placeholder: 'e.g. Manga wall, back room shelf 3',
+      placeholder: 'e.g. ' + (A.words().isBook ? 'Manga wall' : kindSections()[0][0]) + ', back room shelf 3',
       'aria-label': 'Section you are scanning',
       onchange: e => {
         c.area = e.target.value.trim();
@@ -621,7 +622,9 @@
         h(
           'p',
           { class: 'small muted' },
-          'Fastest: a Bluetooth or USB barcode scanner (about $30 to $60) types into this box by itself. Scan every copy once. The count saves as you go.',
+          say(
+            'Fastest: a Bluetooth or USB barcode scanner (about $30 to $60) types into this box by itself. Scan every copy once. The count saves as you go.',
+          ),
         ),
         h('label', { class: 'f' }, 'Section you are scanning (optional)', area),
         inp,
@@ -849,7 +852,9 @@
           ? h(
               'ul',
               { class: 'small' },
-              c.merged.map(x => h('li', null, x.who + ' · ' + x.n.toLocaleString() + ' copies · ' + A.fmtTime(x.at))),
+              c.merged.map(x =>
+                h('li', null, x.who + ' · ' + x.n.toLocaleString() + say(' copies · ') + A.fmtTime(x.at)),
+              ),
             )
           : null,
       ),
@@ -1077,10 +1082,55 @@
       'Only books with a used sticker. Unstickered used books are not in Shopify yet: leave them.',
     ],
   ];
+  // k09, k11 (Jan 1 2027): a game shop and a café were told to count Manga and Fiction. Each kind starts with its own.
+  const HOLDS = [
+    'Back stock and holds',
+    'Extra stock and customer holds. Holds get counted too: they are still ours until picked up.',
+  ];
+  const SECTIONS = {
+    games: [
+      ['Board games', 'Count sealed boxes only. Demo copies have their own section.'],
+      ['Sealed cards', 'Booster boxes, packs and decks. Count packs as packs and boxes as boxes.'],
+      ['Singles case', 'Count by binder or tray. Two people together is best: small and costly.'],
+      ['Miniatures and paints', 'By brand, then line. Gaps in the paint rack are the reorder list.'],
+      ['Role-playing books and dice', 'By game system. Notice which systems have the starter set in stock.'],
+      ['Accessories', 'Sleeves, deck boxes, playmats. They sell with everything else.'],
+      ['Demo library', 'Open games people play here. Not for sale, so keep them out of the count to sell.'],
+      HOLDS,
+    ],
+    food: [
+      ['Dry goods', 'Coffee, flour, sugar, syrups. Oldest in front. Count part bags as part bags.'],
+      ['Fridge', 'Milk and food. Check each date label while you count.'],
+      ['Freezer', 'Count with the door shut between shelves, so it stays cold.'],
+      ['Cups, lids and paper goods', 'Count full sleeves. Notice which size runs out first.'],
+      ['Cleaning supplies', 'Keep them away from food. Note what is low.'],
+      ['Things we sell off the shelf', 'Bags of beans, mugs, bottled drinks.'],
+    ],
+    retail: [
+      ['Front tables and window', 'What we feature and why. Notice what has the most on hand: those are the bets.'],
+      ['Main shelves', 'Left to right, top to bottom. Gaps are the reorder list.'],
+      ['By the register', 'Small things people add at the end.'],
+      ['Locked case', 'Small and costly: count with a second person.'],
+      HOLDS,
+    ],
+    services: [
+      ['Supplies we use', 'What the work uses up. Note what is low.'],
+      ['Products we sell', 'Anything with a price on it.'],
+      ['Back stock', 'Unopened boxes.'],
+    ],
+  };
+  const kindSections = () => {
+    const w = A.words();
+    return w.isBook ? DEFAULT_SECTIONS : SECTIONS[A.site().type] || SECTIONS[w.kind] || SECTIONS.retail;
+  };
+  const namesOf = L => L.map(x => (Array.isArray(x) ? x[0] : x.n)).join('|');
   function plan() {
-    const sc = SC();
-    if (!sc.plan || !Array.isArray(sc.plan.sections))
-      sc.plan = { sections: DEFAULT_SECTIONS.map(([n, tip]) => ({ n, tip })) };
+    const sc = SC(),
+      fill = () => (sc.plan = { sections: kindSections().map(([n, tip]) => ({ n, tip })) });
+    if (!sc.plan || !Array.isArray(sc.plan.sections)) return fill();
+    // The bookstore list saved before the kind was picked, never edited: this kind's list takes its place.
+    if (!A.words().isBook && namesOf(sc.plan.sections) === namesOf(DEFAULT_SECTIONS) && !Object.keys(doneMap()).length)
+      return fill();
     return sc.plan;
   }
   function doneMap() {
@@ -1120,14 +1170,18 @@
       h(
         'p',
         { class: 'small muted' },
-        'New on the team? Counting the store is how you learn it. Take the next section, read the note, scan every copy shelf by shelf, then tell us one thing you noticed. By the end you will know where everything lives.',
+        say(
+          'New on the team? Counting the store is how you learn it. Take the next section, read the note, scan every copy shelf by shelf, then tell us one thing you noticed. By the end you will know where everything lives.',
+        ),
       ),
     );
     if (cur && !done[cur.n]) {
       const note = h('textarea', {
         rows: '2',
         maxlength: '300',
-        placeholder: 'e.g. Volume 3 of Spy x Family is missing; three cookbooks were in fiction',
+        placeholder: A.words().isBook
+          ? 'e.g. Volume 3 of Spy x Family is missing; three cookbooks were in fiction'
+          : 'e.g. two were on the wrong shelf; one box was open',
         'aria-label': 'One thing you noticed',
       });
       const n = startN() - (c.secStart || 0);

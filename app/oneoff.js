@@ -144,7 +144,10 @@
   const hint = t => newMode() ? h('p',{class:'small muted'}, t) : '';
   const live = () => !A.demo && !!A.sb;
   const U = () => window.SSUsed; // stickers + barcodes (usedin.js)
-  function M(){ const s = S(); s.oneoff = s.oneoff || {}; const m = s.oneoff[s.site] = s.oneoff[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); if (!Array.isArray(m.set.cats) || !m.set.cats.length) m.set.cats = DEF_SET.cats.slice(); m.lines = m.lines || []; return m; }
+  // k09 (Jan 1 2027): a game shop's kinds were Antique and Vintage. Its own list until the owner changes it.
+  const KIND_CATS = {games:['New game', 'Used game', 'Cards', 'Miniatures', 'Accessory', 'Collectible', 'Other'], food:['Gift', 'Mug', 'Local maker', 'Bagged coffee', 'Other'], retail:null, services:['Product', 'Gift', 'Other']};
+  const catsNow = () => { const w = A.words ? A.words() : {isBook:true}; return (!w.isBook && (KIND_CATS[A.site().type] || KIND_CATS[w.kind])) || DEF_SET.cats; };
+  function M(){ const s = S(); s.oneoff = s.oneoff || {}; const m = s.oneoff[s.site] = s.oneoff[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); if (Array.isArray(m.set.cats) && m.set.cats.join() === DEF_SET.cats.join()) m.set.cats = catsNow().slice(); if (!Array.isArray(m.set.cats) || !m.set.cats.length) m.set.cats = DEF_SET.cats.slice(); m.lines = m.lines || []; return m; }
   const photoKey = id => 'oneoff:' + id;
   const store = () => A.site().name;
   let draft = null;
@@ -383,7 +386,7 @@
     weight.addEventListener('input', () => { d.weight = weight.value; });
     const online = h('input',{type:'checkbox', checked:d.online}); online.addEventListener('change', () => { d.online = online.checked; });
     const more = h('details',{class:'small', open:d.cost !== '' || d.details || d.weight !== '' ? '' : null}, h('summary',null,'More (what we paid, details, weight, sell online)'),
-      h('div',{class:'grid small'}, h('label',null,'We paid $ ', cost, ' ', mg), h('label',null,'Details ', details), h('label',null,'Weight (lb) ', weight)),
+      h('div',{class:'grid small'}, h('label',null,'We paid, each $ ', cost, ' ', mg), h('label',null,'Details ', details), h('label',null,'Weight (lb) ', weight)),
       h('label',{style:'display:block;margin-top:.4rem'}, online, ' Also sell it on the website (best with a photo)'));
     const enterAdds = e => { if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA'){ e.preventDefault(); add(true); } };
     [what, price, qty].forEach(x => x.addEventListener('keydown', enterAdds));
@@ -455,6 +458,7 @@
   A.register({id:'oneoff', name:'Add a one-off item', what:'Antiques, used goods and single gifts into Shopify in seconds: photo, a few words, price, how many. Prints a barcode price tag, a paper batch list, or a blank intake sheet.', tiers:['staff','lead','manager','owner'],
     views:{oneoff:{t:'Add a one-off item', ic:'🏺', render:view, area:'stock', group:'Shelves'}}});
   if (A.addScreenTips) A.addScreenTips({oneoff:'Photo, a few words, price, kind. Add and print tag. A manager\'s press also puts it into Shopify.'});
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = M().lines.filter(l => l.status !== 'sent').length;
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr() || (A.registerPicked && A.registerPicked() && !A.usesShopify())) return []; // k09: nothing to send with no Shopify
+    const n = M().lines.filter(l => l.status !== 'sent').length;
     return n ? [{t:n + ' one-off item' + (n === 1 ? '' : 's') + ' not in Shopify yet', href:'#/oneoff', area:'stock'}] : []; });
 })();

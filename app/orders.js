@@ -52,7 +52,7 @@
 
   // Anyone at the counter: "where is my book?" Search by customer, title, ISBN or order number.
   function lookupCard(){
-    const inp = h('input',{type:'search', placeholder:'Customer name, title, ISBN or order number', 'aria-label':'Find a customer order', autocomplete:'off'});
+    const inp = h('input',{type:'search', placeholder:A.words().isBook ? 'Customer name, title, ISBN or order number' : 'Customer name, item or order number', 'aria-label':'Find a customer order', autocomplete:'off'});
     const out = h('div');
     const f = h('form',{class:'card'}, h('h2',null,'Find a customer’s order'), h('div',{class:'row'}, inp, h('button',{class:'btn', type:'submit'}, 'Find')), out);
     f.addEventListener('submit', async e => {
@@ -203,8 +203,10 @@
     return card;
   }
 
+  // k02 (Jan 1 2027): a café's Orders said "manga" and sent people to Title search, which is off for it.
+  const isBk = () => A.words().isBook, say = s => A.stockWords ? A.stockWords(s) : s, titlesOn = () => !!A.VIEWS.titles && A.viewOn('titles');
   async function ordersView(v){
-    v.append(head('Buying · ' + A.site().name, 'Orders', 'One order per vendor. Add titles from Title search, check stock, then send it the way that vendor takes orders.'));
+    v.append(head('Buying · ' + A.site().name, 'Orders', titlesOn() ? 'One order per vendor. Add titles from Title search, check stock, then send it the way that vendor takes orders.' : 'One order per vendor. Add what you need, check it, then send it the way that vendor takes orders.'));
     if (!live()){ v.append(h('div',{class:'card'}, h('p',null,'Orders use the shared database. Sign in to the live app after the owner runs supabase/catalog.sql.'))); return; }
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); v.append(box);
     let orders;
@@ -214,7 +216,8 @@
     const warn = isMgr() && window.SSKeep ? SSKeep.partialBanner() : null; if (warn) box.prepend(warn);
     if (isMgr()) box.append(pasteCard(), restockCard());
     syncReceiving(orders);
-    if (!orders.length) box.append(h('div',{class:'card'}, h('p',null,'No orders yet. Find a title in '), h('a',{href:'#/titles'},'Title search'), h('p',{class:'small muted'},' and press Add to order next to the vendor you want.')));
+    if (!orders.length) box.append(!titlesOn() ? h('div',{class:'card'}, h('p',null,'No orders yet. '), A.VIEWS.inventory && A.viewOn('inventory') ? h('p',{class:'small'}, h('a',{href:'#/inventory'},'Inventory'), ' suggests an order for each vendor from what sells.') : null)
+      : h('div',{class:'card'}, h('p',null,'No orders yet. Find a title in '), h('a',{href:'#/titles'},'Title search'), h('p',{class:'small muted'},' and press Add to order next to the vendor you want.')));
     if (isMgr()) box.append(await reorderCard());
     const drafts = orders.filter(o => o.status === 'draft'), rest = orders.filter(o => o.status !== 'draft' && o.lines.length);
     if (drafts.length) box.append(h('h2',null,'Open orders'), ...drafts.map(orderCard));
@@ -227,12 +230,12 @@
   function restockCard(){
     const today = new Date(), ago = d => isoDay(new Date(today.getTime() - d * 864e5));
     const from = h('input',{type:'date', value:ago(28), 'aria-label':'Sold from'}), to = h('input',{type:'date', value:isoDay(today), 'aria-label':'Sold to'});
-    const q = h('input',{type:'search', placeholder:'manga, a publisher, a series… (blank = everything)', value:'manga', 'aria-label':'Which items'});
+    const q = h('input',{type:'search', placeholder:isBk() ? 'manga, a publisher, a series… (blank = everything)' : 'an item or a brand (blank = everything)', value:isBk() ? 'manga' : '', 'aria-label':'Which items'});
     const cover = h('select',{'aria-label':'How much to restock'}, [['1','Bring back to what sold'],['1.5','What sold plus half'],['2','Double what sold'],['0.5','Half of what sold']].map(([v,t]) => h('option',{value:v}, t)));
     const out = h('div',{class:'grid'});
     const f = h('form',{class:'row'}, from, to, q, cover, h('button',{class:'btn', type:'submit'}, 'Show what sold'));
     const card = h('details',{class:'card', open:true}, h('summary',null, h('b',null,'Restock what sold')),
-      h('p',{class:'small muted'},'Everything that sold in these dates: how many sold, how many are on the shelf now, how many are already on order, and how many to order. Each title goes to the best vendor (an active account first, then stock, then cost). You can move a title to another vendor. Building the drafts sends nothing: you review and send each order below.'), f, out);
+      h('p',{class:'small muted'},'Everything that sold in these dates: how many sold, how many are on the shelf now, how many are already on order, and how many to order. Each '+(isBk() ? 'title' : 'item')+' goes to the best vendor (an active account first, then stock, then cost). You can move '+(isBk() ? 'a title' : 'an item')+' to another vendor. Building the drafts sends nothing: you review and send each order below.'), f, out);
     async function run(){
       out.replaceChildren(h('p',{class:'muted'},'Loading…'));
       let groups;
@@ -244,7 +247,7 @@
       const lines = groups.flatMap(g => g.items);
       const need = lines.filter(i => i.suggest > 0), units = need.reduce((a,i) => a + i.suggest, 0);
       const est = need.reduce((a,i) => a + (i.cost != null ? i.cost * i.suggest : 0), 0);
-      const sum = h('p',null, lines.length + ' titles sold · ' + lines.reduce((a,i) => a + i.sold, 0) + ' copies · ' + need.length + ' titles to restock (' + units + ' copies' + (est ? ', about ' + fmt(est) + ' at cost' : '') + ')');
+      const sum = h('p',null, lines.length + say(' titles') + ' sold · ' + lines.reduce((a,i) => a + i.sold, 0) + (isBk() ? ' copies · ' : ' in all · ') + need.length + say(' titles') + ' to restock (' + units + (isBk() ? ' copies' : '') + (est ? ', about ' + fmt(est) + ' at cost' : '') + ')');
       out.replaceChildren(sum);
       const warn = window.SSKeep ? SSKeep.partialBanner() : null; if (warn) out.append(warn);
       groups.forEach(g => {
@@ -254,7 +257,7 @@
           const G = window.SSKeep ? SSKeep.guard({code:it.item_key, title:it.title, want:it.suggest, shelf:it.available, po:it.on_order || 0}) : null;
           const qty = h('input',{type:'number', min:'0', max:'9999', value:String(G ? G.suggest : it.suggest), style:'width:5em', 'aria-label':'Quantity for ' + it.title});
           const opts = (it.alts || []).map(a => h('option',{value:a.vendor_id, selected:a.vendor_id === g.vendor_id}, a.vendor + (a.status !== 'Active' ? ' (' + a.status + ')' : '') + (a.cost != null ? ' · ' + fmt(+a.cost) : '') + (a.availability && a.availability !== 'unknown' ? ' · ' + (AV[a.availability] || [a.availability])[0] : '')));
-          const sel = opts.length ? h('select',{'aria-label':'Vendor for ' + it.title}, opts) : h('span',{class:'small muted'},'Link its Shopify vendor (' + (it.shopify_vendor || 'blank') + ') under Catalog imports');
+          const sel = opts.length ? h('select',{'aria-label':'Vendor for ' + it.title}, opts) : h('span',{class:'small muted'},'Link its Shopify vendor (' + (it.shopify_vendor || 'blank') + ') under ' + (A.viewOn('catalogs') ? 'Catalog imports' : 'Vendors'));
           rows.push({it, qty, sel});
           sec.append(h('div',{class:'item'}, h('b',null, it.title),
             h('span',{class:'small muted'}, [it.item_key.replace(/^sku:/,'SKU '), 'sold ' + it.sold, it.available + ' on shelf', it.on_order ? it.on_order + ' on order' : '', it.cost != null ? fmt(+it.cost) + ' cost' : '', it.price != null ? fmt(+it.price) + ' shelf' : ''].filter(Boolean).join(' · ')),
@@ -269,12 +272,12 @@
         const send = rows.filter(r => r.sel.tagName === 'SELECT' && +r.qty.value > 0).map(r => ({vendor_id:r.sel.value, item_key:r.it.item_key, qty:Math.min(9999, Math.round(+r.qty.value))}));
         if (!send.length) return toast('Nothing to order: set a quantity above 0');
         build.disabled = true;
-        try { const res = await rpc('restock_to_orders', {p:send}); toast(res.lines + ' titles added to ' + res.orders + ' draft order' + (res.orders === 1 ? '' : 's')); A.route(); }
+        try { const res = await rpc('restock_to_orders', {p:send}); toast(res.lines + say(' titles') + ' added to ' + res.orders + ' draft order' + (res.orders === 1 ? '' : 's')); A.route(); }
         catch(e){ build.disabled = false; toast('Could not build the drafts: ' + e.message); }
       }}, 'Build draft orders');
       out.append(h('div',{class:'row'}, build, h('button',{class:'btn quiet', type:'button', onclick:() => download('restock-' + isoDay(today) + '.csv', 'text/csv', toCsv([['Vendor','ISBN/SKU','Title','Sold','On shelf','On order','Order','Cost each','Shelf price'],
         ...rows.map(r => [r.sel.tagName === 'SELECT' ? r.sel.selectedOptions[0].textContent.split(' · ')[0] : 'No vendor', r.it.item_key.replace(/^sku:/,''), r.it.title, r.it.sold, r.it.available, r.it.on_order, r.qty.value, r.it.cost ?? '', r.it.price ?? ''])]))}, 'Download (.csv)')),
-        h('p',{class:'small muted'},'Titles at a vendor whose account is still pending are added to that vendor’s draft too, so the order is ready the day the account opens. Move them to an active vendor if you need them now.'));
+        h('p',{class:'small muted'},(isBk() ? 'Titles' : 'Items')+' at a vendor whose account is still pending are added to that vendor’s draft too, so the order is ready the day the account opens. Move them to an active vendor if you need them now.'));
     }
     f.addEventListener('submit', e => { e.preventDefault(); run(); });
     return card;

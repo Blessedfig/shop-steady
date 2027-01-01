@@ -213,7 +213,19 @@
 
   // ---------- Incident and trespass log ----------
   const KINDS = {minor:'Under 18 in the 18+ area', smoke:'Smoking or drugs inside', unruly:'Unruly or threatening', theft:'Theft or suspected theft',
-    trespass:'Came back after being told not to', pushback:'Harassment, vandalism or threats against the store', other:'Something else'};
+    trespass:'Came back after being told not to', pushback:'Harassment, vandalism or threats against the store',
+    broke:'Something broke in a client\'s home', sick:'Customer got sick', temp:'Equipment or temperature problem', other:'Something else'};
+  // k03, k06 (Jan 1 2027): a café and a cleaning company had no kind that fit, and "Under 18 in the 18+ area" was picked
+  // for everyone. Each business sees its own kinds first, nothing is picked, and the new ones say what to do now.
+  const KIND_FOR = {minor:{only:['bookstore']}, broke:{only:['nocounter']}, sick:{only:['cafe']}, temp:{only:['cafe']}};
+  const kindsHere = () => { const L = Object.keys(KINDS).filter(k => A.suits(KIND_FOR[k]));
+    return L.filter(k => KIND_FOR[k] && k !== 'minor').concat(L.filter(k => !KIND_FOR[k] || k === 'minor')); };
+  // The local health department: dhs.wisconsin.gov/foodborne (report suspected food poisoning to it). Cold food 41°F or
+  // colder: FDA Food Code, already on the café's What it takes page.
+  const KIND_NOW = {
+    broke:['Stop and take a photo before you clean it up.', 'Tell the manager now, today at the latest.', 'The manager calls the client the same day. Don\'t promise to pay or replace it yourself.', 'Keep the pieces until the manager says.'],
+    sick:['Be kind. Don\'t guess the cause and don\'t argue.', 'Write down what they ate or drank, the day and time, and a phone number if they offer it.', 'Set the same food aside, marked "Do not use". Don\'t throw it out yet.', 'Tell the manager now. The manager calls the local health department for what to do next.'],
+    temp:['Take the temperature and write it down with the time.', 'Move cold food to a fridge that reads 41°F or colder.', 'Not sure how long it was warm? Don\'t serve it. Set it aside and ask the manager.', 'Put a note on the machine so nobody uses it, and tell the manager now.']};
 
   function incView(v){
     const x = X();
@@ -226,9 +238,13 @@
       h('p',{class:'small muted'}, 'Don\'t confront them. Be polite, and get a manager or call.')));
 
     // quick report (anyone)
+    const now = h('div',{class:'card soft incnow',role:'status',hidden:true});
+    const kindSel = h('select',{name:'kind', required:true, onchange:e => { const L = KIND_NOW[e.target.value]; now.hidden = !L;
+      now.replaceChildren(...(L ? [h('b',null,'Do this now'), h('ol',null, L.map(t => h('li',null,t)))] : [])); }},
+    h('option',{value:''}, 'Pick one'), kindsHere().map(k => h('option',{value:k}, KINDS[k])));
     const rf = h('form',{class:'card grid'}, h('h2',null, isMgr() ? 'Add to the log' : 'Tell a manager what happened'),
-      h('label',{class:'f'}, 'What kind', h('select',{name:'kind'}, Object.entries(KINDS).map(([k, t]) => h('option',{value:k}, t)))),
-      h('label',{class:'f'}, 'What happened', h('textarea',{name:'what', rows:'3', maxlength:'800', required:true, placeholder:'What they did, what you said, what happened next.'})),
+      h('label',{class:'f'}, 'What kind', kindSel), now,
+      h('label',{class:'f'}, 'What happened', h('textarea',{name:'what', rows:'3', maxlength:'800', required:true, placeholder:A.noCounter() ? 'What happened, which room, what you did next.' : 'What they did, what you said, what happened next.'})),
       isMgr() ? h('label',{class:'f'}, 'What they look like (for the "get a manager" list)', h('input',{type:'text', name:'desc', maxlength:'120', placeholder:'e.g. tall man, gray beard, red Packers jacket'})) : null,
       isMgr() ? h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'toldLeave'}), 'Told them not to come back (adds them to the list above)') : null,
       isMgr() ? h('label',{class:'f'}, 'Police report number (if called)', h('input',{type:'text', name:'report', maxlength:'40'})) : null,

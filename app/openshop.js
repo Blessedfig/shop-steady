@@ -154,7 +154,7 @@
   const s = (id, t, how, href, auto, x) => Object.assign({ id, t, how, href: href || '', auto }, x || {});
   function stages() {
     const w = W(),
-      book = !!w.isBook,
+      book = !!w.isBook && picked(),
       kind = ((S().setup || {})[site()] || {}).type || 'bookstore';
     const list = [
       {
@@ -350,9 +350,15 @@
               )
             : s(
                 'wholesale',
-                'Open your first wholesale account',
-                'Each guide says where to click and what they ask for.',
-                '#/guides',
+                A.suits({ only: ['games'] })
+                  ? 'Open your first distributor account'
+                  : 'Open your first wholesale account',
+                A.suits({ only: ['games'] })
+                  ? 'One game distributor to start (Universal, ACD or PHD): many publishers on one order. Ask about minimums and allocations.'
+                  : A.suits({ only: ['cafe'] })
+                    ? 'A roaster, a dairy or grocery supplier, and one foodservice distributor for cups and dry goods.'
+                    : 'Each guide says where to click and what they ask for.',
+                A.suits({ only: ['games', 'cafe'] }) ? '#/vendors' : '#/guides',
               ),
           book
             ? s(
@@ -363,13 +369,14 @@
                 guide('prh'),
               )
             : null,
-          s(
-            'faire',
-            'Open a Faire account for gifts',
-            'Small makers, small first orders, terms at checkout.',
-            '#/guide/faire',
-            guide('faire'),
-          ),
+          A.suits({ not: ['cafe', 'nocounter'] }) &&
+            s(
+              'faire',
+              'Open a Faire account for gifts',
+              'Small makers, small first orders, terms at checkout.',
+              '#/guide/faire',
+              guide('faire'),
+            ),
           book
             ? s(
                 'usedsrc',
@@ -530,7 +537,9 @@
   const notOpen = () => !!(A.books && A.books.notOpenYet && A.books.notOpenYet());
   const notSelling = () => notOpen() || !anySales();
   const opening = () => isOwner() && A.viewOn('openshop') && !peek().hide && notSelling();
-  const title = () => (W().isBook ? 'Opening a bookstore' : 'Opening your store');
+  // k09 (Jan 1 2027): a new account read "Opening a bookstore" before it said what it is. Neutral until a kind is picked.
+  const picked = () => A.demo || !!((S().setup || {})[site()] || {}).type;
+  const title = () => (W().isBook && picked() ? 'Opening a bookstore' : 'Opening your store');
   A.openShopCard = first => {
     if (!opening()) return null;
     const p = where();
@@ -958,7 +967,7 @@
 
   A.register({
     id: 'openshop',
-    name: 'Opening a bookstore',
+    name: 'Opening your store',
     what: 'Owner only. Every step from the idea to the first 90 days, in order, with a startup budget.',
     tiers: ['owner'],
     views: {

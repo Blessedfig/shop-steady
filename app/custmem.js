@@ -311,10 +311,12 @@
   // The mailing list: only people who said yes, as CSV for whatever newsletter tool the store uses.
   function mailList(){ return custs().filter(c => { const k = peek(c.id); return k.mail && k.mail.ok; }).map(c => { const k = peek(c.id);
     return [c.n, c.email || '', c.phone || '', k.mail.how || 'email', k.mail.ok].map(x => /^\+?[\d ().-]+$/.test(x) ? x : A.csvCell(x)).join(','); }); } // csvCell: nothing typed in a name can run as a formula; a phone number stays as it is
+  const bk = () => !A.words || A.words().isBook;
   function profileCard(c, k){
-    const p = prof(k), box = h('div',{class:'card'}, h('h2',null,'Reading profile'));
+    const p = prof(k), box = h('div',{class:'card'}, h('h2',null, bk() ? 'Reading profile' : 'What to remember'));
+    const coll = bk() || A.suits({only:['retail']}) || p.collects.length > 0; // k07 (Jan 1 2027): nobody collects a cleaning or a latte
     if (!p.ok){
-      box.append(h('p',{class:'small'}, 'Ask first: "Want me to remember what you collect and what you already have, so I can order ahead for you?"'),
+      box.append(h('p',{class:'small'}, coll ? 'Ask first: "Want me to remember what you collect and what you already have, so I can order ahead for you?"' : 'Ask first: "Want me to remember what you like, so we get it right next time?"'),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{ p.ok = today(); p.okBy = A.me(); A.save(); toast('Saved: they said OK'); A.route(); }}, 'They said yes'),
           h('span',{class:'small muted'}, 'Until they do, only their orders and contact are kept.')));
       return box;
@@ -322,19 +324,19 @@
     const add = (f, t, extra) => { const r = profileAdd(c.id, {[f]: [extra ? Object.assign({}, extra) : t]}); if (!r.ok){ toast(r.why === 'sensitive' ? SENS_MSG : 'Not saved'); return false; }
       A.route(); toast('Added to '+({collects:'Collects', fmt:'Prefers', no:'Not for them', gifts:'Buys for'})[f]+': '+clean(extra ? extra.s || extra.who : t)); return true; }; // fixp12 (p26)
     const row = (label, list, show, del, input) => h('div',null, h('p',{class:'small'}, h('b',null,label+': '), list.length ? list.map(x => h('span',{class:'chip'}, show(x), ' ', h('button',{class:'linkbtn small',type:'button','aria-label':'Remove '+show(x),onclick:()=>{ del(x); A.save(); A.route(); }},'×'))) : h('span',{class:'muted'},'nothing yet')), input);
-    const sIn = h('input',{type:'text',maxlength:'80','aria-label':'Series they collect',placeholder:'Series, e.g. JoJo Phantom Blood'}), hIn = h('input',{type:'text',maxlength:'40','aria-label':'Volumes they have',placeholder:'They have, e.g. 1-3, 5'});
-    const fIn = h('input',{type:'text',maxlength:'60','aria-label':'Format they prefer',placeholder:'e.g. hardcover, color, omnibus'});
-    const nIn = h('input',{type:'text',maxlength:'60','aria-label':'Not for them',placeholder:'e.g. horror, used copies'});
+    const sIn = h('input',{type:'text',maxlength:'80','aria-label':'Series they collect',placeholder:bk() ? 'Series, e.g. JoJo Phantom Blood' : 'What they collect'}), hIn = h('input',{type:'text',maxlength:'40','aria-label':'Volumes they have',placeholder:bk() ? 'They have, e.g. 1-3, 5' : 'What they have'});
+    const fIn = h('input',{type:'text',maxlength:'60','aria-label':'Format they prefer',placeholder:bk() ? 'e.g. hardcover, color, omnibus' : A.noCounter() ? 'e.g. mornings, no scented products' : A.words().kind === 'food' ? 'e.g. oat milk, extra hot' : 'e.g. boxed sets, gift wrap'});
+    const nIn = h('input',{type:'text',maxlength:'60','aria-label':'Not for them',placeholder:bk() ? 'e.g. horror, used copies' : 'e.g. what to leave out'});
     const gIn = h('input',{type:'text',maxlength:'60','aria-label':'Who they buy for',placeholder:'Who, e.g. grandson'}), ghIn = h('input',{type:'text',maxlength:'80','aria-label':'What that person has',placeholder:'What that person has'});
     const btn = fn => h('button',{class:'btn sm',type:'button',onclick:fn},'Add');
     box.append(
-      h('p',{class:'small muted'}, 'They said OK on '+A.fmtDate(p.ok)+(p.okBy ? ' ('+p.okBy+')' : '')+'. What they read, what they own, who they buy for: nothing else.'),
-      row('Collects', p.collects, x => x.s+(x.have ? ' (has '+x.have+')' : ''), x => p.collects = p.collects.filter(y => y !== x), h('div',{class:'quickjot'}, sIn, hIn, btn(()=>{ if (!sIn.value.trim()) return sIn.focus(); add('collects', null, {s:sIn.value, have:hIn.value}); }))),
-      holdLine(c, p),
+      h('p',{class:'small muted'}, 'They said OK on '+A.fmtDate(p.ok)+(p.okBy ? ' ('+p.okBy+')' : '')+'. '+(bk() ? 'What they read, what they own, who they buy for: nothing else.' : 'What they like and who they buy for: nothing else.')),
+      !coll ? '' : row('Collects', p.collects, x => x.s+(x.have ? ' (has '+x.have+')' : ''), x => p.collects = p.collects.filter(y => y !== x), h('div',{class:'quickjot'}, sIn, hIn, btn(()=>{ if (!sIn.value.trim()) return sIn.focus(); add('collects', null, {s:sIn.value, have:hIn.value}); }))),
+      A.viewOn('series') ? holdLine(c, p) : '',
       row('Prefers', p.fmt, x => x, x => p.fmt = p.fmt.filter(y => y !== x), h('div',{class:'quickjot'}, fIn, btn(()=>{ if (!fIn.value.trim()) return fIn.focus(); add('fmt', fIn.value); }))),
       row('Not for them', p.no, x => x, x => p.no = p.no.filter(y => y !== x), h('div',{class:'quickjot'}, nIn, btn(()=>{ if (!nIn.value.trim()) return nIn.focus(); add('no', nIn.value); }))),
-      row('Buys for', p.gifts, x => x.who+(x.has ? ' (has '+x.has+')' : ''), x => p.gifts = p.gifts.filter(y => y !== x), h('div',{class:'quickjot'}, gIn, ghIn, btn(()=>{ if (!gIn.value.trim()) return gIn.focus(); add('gifts', null, {who:gIn.value, has:ghIn.value}); }))),
-      h('p',{class:'small muted'}, 'Gift buyer not sure what they have? Ask for a photo of the shelf next time.'));
+      A.noCounter() ? '' : row('Buys for', p.gifts, x => x.who+(x.has ? ' (has '+x.has+')' : ''), x => p.gifts = p.gifts.filter(y => y !== x), h('div',{class:'quickjot'}, gIn, ghIn, btn(()=>{ if (!gIn.value.trim()) return gIn.focus(); add('gifts', null, {who:gIn.value, has:ghIn.value}); }))),
+      coll ? h('p',{class:'small muted'}, 'Gift buyer not sure what they have? Ask for a photo of the shelf next time.') : '');
     // what we remember + forget
     const t = profText(c), sms = c.phone ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null;
     box.append(h('details',null, h('summary',null,'What we remember about them'), h('pre',{class:'small',style:'white-space:pre-wrap'}, t),
@@ -385,7 +387,7 @@
   // ---------- one search box ----------
   function searchBox(opts){
     opts = opts || {};
-    const inp = h('input',{type:'search',class:'whois-q',autocomplete:'off',maxlength:'80','aria-label':'Find a customer',placeholder:'Name, nickname, phone, a book they wanted, "talks a lot"…'});
+    const inp = h('input',{type:'search',class:'whois-q',autocomplete:'off',maxlength:'80','aria-label':'Find a customer',placeholder:bk() ? 'Name, nickname, phone, a book they wanted, "talks a lot"…' : 'Name, nickname, phone, something they wanted, "talks a lot"…'});
     const out = h('div',{class:'list whois-out','aria-live':'polite'});
     const show = () => {
       out.replaceChildren(); const q = inp.value.trim(); if (!q) return;
@@ -393,7 +395,7 @@
       r.forEach(({c, why}) => out.append(h('a',{class:'item whois-hit',href:'#/regular/'+encodeURIComponent(c.id)},
         h('b',null, c.n), h('span',{class:'small'}, summary(c) || 'No notes yet'),
         h('span',{class:'small muted'}, why.slice(0, 3).map(x => LABEL[x.f]+': '+(x.t.length > 60 ? x.t.slice(0, 57)+'…' : x.t)).join(' · ')))));
-      if (!r.length) out.append(h('p',{class:'muted'},'No one matches "'+q+'". Try part of a name, a book, or something about them.'));
+      if (!r.length) out.append(h('p',{class:'muted'},'No one matches "'+q+'". Try part of a name, '+(bk() ? 'a book, ' : '')+'or something about them.'));
       if (!opts.noAdd) out.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{ const c = addCustomer(q); if (c) A.go('regular/'+encodeURIComponent(c.id)); }},'+ Add "'+q+'" as a new customer'));
     };
     inp.addEventListener('input', show);
@@ -409,7 +411,7 @@
 
   // ---------- notes: type or talk ----------
   function noteBox(c){
-    const ta = h('textarea',{rows:'2',maxlength:'500','aria-label':'Add a note about '+c.n,placeholder:'e.g. Reading Black Butler, wants vol 4 next. Prefers a text.'});
+    const ta = h('textarea',{rows:'2',maxlength:'500','aria-label':'Add a note about '+c.n,placeholder:bk() ? 'e.g. Reading Black Butler, wants vol 4 next. Prefers a text.' : 'e.g. Back from a trip on the 12th. Prefers a text.'});
     const save = () => { const t = ta.value.trim(); if (!t) return ta.focus();
       if (sensitive(t)){ toast(SENS_MSG); ta.focus(); return; }
       card(c.id).notes.unshift({id:uid(), at:new Date().toISOString(), by:A.me(), t}); ta.value = ''; A.save(); toast('Noted'); A.route(); };
@@ -524,19 +526,19 @@
       h('div',{class:'quickjot'}, oIn, h('button',{class:'btn sm',type:'button',onclick:addO},'Add'))));
     }
     // notify me
-    const wIn = h('input',{type:'text',maxlength:'120','aria-label':'Tell them when this comes in',placeholder:'e.g. Black Butler 4, or anything new by Junji Ito'});
+    const wIn = h('input',{type:'text',maxlength:'120','aria-label':'Tell them when this comes in',placeholder:bk() ? 'e.g. Black Butler 4, or anything new by Junji Ito' : 'e.g. the name of the item, or a brand'});
     const addW = () => { const t = wIn.value.trim(); if (!t) return wIn.focus(); k.watch.unshift({id:uid(), t, at:today(), status:'waiting', by:A.me()}); A.save(); toast('We\'ll remind you when it\'s in'); A.route(); };
     wIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addW(); } });
     const inv = ((S().inv || {})[site()]) || [];
-    v.append(h('div',{class:'card'}, h('h2',null,'Tell them when it\'s in'),
+    if (!A.noCounter() || k.watch.length) v.append(h('div',{class:'card'}, h('h2',null,'Tell them when it\'s in'),
       holdList(c),
       h('div',{class:'list'}, k.watch.filter(w => ['waiting','in','told'].includes(w.status)).map(w => watchRow(c, w, inv))),
       h('div',{class:'quickjot'}, wIn, h('button',{class:'btn sm',type:'button',onclick:addW},'Add')),
       k.watch.some(w => w.status === 'picked' || (w.status === 'done' && w.log)) ? h('details',{class:'small'}, h('summary',null,'Done ('+k.watch.filter(w => w.status === 'picked' || (w.status === 'done' && w.log)).length+')'),
         h('p',{class:'small muted'}, k.watch.filter(w => w.status === 'picked' || (w.status === 'done' && w.log)).map(w => w.t+': '+(w.log || []).map(x => (STEP[x.s] || x.s)+' '+A.fmtDate(x.at)+(x.by ? ' ('+x.by+')' : '')).join(', ')).join(' · '))) : null,
-      h('p',{class:'small muted'},'When a box with it is checked in, Done checking in shows who it\'s for. A series hold goes on the order list from Series on the shelf. You text them; the app never sends anything on its own.')));
+      h('p',{class:'small muted'},'When a box with it is checked in, Done checking in shows who it\'s for. '+(A.viewOn('series') ? 'A series hold goes on the order list from Series on the shelf. ' : '')+'You text them; the app never sends anything on its own.')));
     // likes
-    const lIn = h('input',{type:'text',maxlength:'80','aria-label':'Something they like',placeholder:'A series, author, genre or format'});
+    const lIn = h('input',{type:'text',maxlength:'80','aria-label':'Something they like',placeholder:bk() ? 'A series, author, genre or format' : 'Something they like'});
     const addL = () => { const t = lIn.value.trim(); if (!t) return lIn.focus(); if (sensitive(t)){ toast(SENS_MSG); return; } k.likes.push({id:uid(), t}); A.save(); A.route(); };
     lIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addL(); } });
     v.append(h('div',{class:'card'}, h('h2',null,'What they like'),

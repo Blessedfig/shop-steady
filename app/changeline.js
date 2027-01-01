@@ -44,9 +44,9 @@
       if (need && hn) lines.push('To pay you '+usd(need)+' a month at '+hn+' hours a week, the new line has to earn you about '+usd(need / (hn * 4.33))+' an hour after costs.');
       out.append(h('p',{class:'card soft'}, lines.join(' '), ' ', h('span',{class:'small muted'},'Time is part of the price. Count it the way you count money.'))); };
     const box = h('div',{class:'grid'},
-      field('Moving away from', 'from', {placeholder:isBook() ? 'Used and rare books' : 'What takes the most time for the least money'}, lede),
-      field('Moving toward', 'to', {placeholder:isBook() ? 'New books and manga' : 'What people keep asking for'}, lede),
-      field('The number that means it is working', 'number', {placeholder:isBook() ? 'New books are half of sales' : 'The new line is half of sales'}),
+      field('Moving away from', 'from', {placeholder:A.words().isBook ? 'Used and rare books' : 'What you sell less of now'}, lede),
+      field('Moving toward', 'to', {placeholder:A.words().isBook ? 'New books and manga' : 'What you want to sell more of'}, lede),
+      field('The number that means it is working', 'number', {placeholder:A.words().isBook ? 'New books are half of sales' : 'The new line is a third of sales'}),
       field('Check it on', 'checkOn', {type:'date'}),
       field('Hours a week the old line takes you', 'hoursOld', {type:'number', min:'0', step:'1', inputmode:'numeric'}, sums),
       field('Hours a week the new line will take', 'hoursNew', {type:'number', min:'0', step:'1', inputmode:'numeric'}, sums),
@@ -73,7 +73,7 @@
     const dates = () => { out.textContent = ''; const start = c.start || ''; if (!/^\d{4}-\d\d-\d\d$/.test(start)) return;
       const L = [[0,'Stop buying the old line. Sort a shelf a week.'],[30,'First markdown on what is left (about 25% off) on a few signed tables, not the whole store.'],[60,'Second markdown (about 50% off). Rare pieces go online or to collectors.'],[90,'Free rack, donation pickup, recycling for the rest. Archive what is gone.']];
       out.append(h('ol',{class:'cl-ladder'}, L.map(([d, t]) => h('li',null, h('b',null, A.fmtDate(addDays(start, d))), ' · ', t))));
-      out.append(h('p',{class:'small muted'},isBook() ? 'A plan, not a rule: books hold value longer than fashion, so stretch the dates if things still sell.' : 'A plan, not a rule: stretch the dates if things still sell.')); };
+      out.append(h('p',{class:'small muted'},A.words().isBook ? 'A plan, not a rule: books hold value longer than fashion, so stretch the dates if things still sell.' : 'A plan, not a rule: stretch the dates if things still sell.')); };
     const box = h('div',{class:'grid'}, field('Start the phase-out on', 'start', {type:'date'}, dates), out);
     dates();
     return box; }
@@ -81,17 +81,18 @@
   const EXTRA = {decide:planBox, vendors:vendorTable, phaseout:ladder};
   let keep = null; // the step being worked on stays open when the screen redraws after a tick or an edit
 
-  // kinds: a bookstore's own story, and studies about books, stay with bookstores; the steps are the same for everyone
-  const isBook = () => !A.words || A.words().isBook;
-  const fit = t => { if (isBook() || typeof t !== 'string') return t; const w = A.words();
-    return A.ownWords(t.replace(' (books here: 50% on customer orders)', '').replace(/ \(for example: new books are half of sales by June\)/, ' (for example: the new line is half of sales by June)')
-      .replace(/Order a book/g, w.order || 'Order for a customer').replace(/In Wisconsin, books, magazines and most gifts are taxable when you sell them\./, 'Most goods are taxed when you sell them; your state has the list.').replace(/bookstore/g, 'store')); };
-  const evFit = st => isBook() ? st.ev : st.ev.filter(([f, who]) => !/\bbook/i.test(f + ' ' + who));
-  function stepCard(st, i, openId){ const EVS = evFit(st); const c = CL(), t = c.ticks[st.id] = c.ticks[st.id] || {}, n = done(st);
-    const ev = h('details',{class:'cl-ev'}, h('summary',null, h('b',null,'What the research says'), h('span',{class:'small muted'},' · '+EVS.length+' source'+(EVS.length > 1 ? 's' : ''))),
-      h('ul',null, EVS.map(([f, who, url, s]) => h('li',null, f, ' ', h('span',{class:'small muted'}, '(', h('a',{href:url, target:'_blank', rel:'noopener'}, who), ')'), ' ', h('span',{class:'chip '+STR[s][1]}, STR[s][0])))),
-      h('p',{class:'small muted'}, h('b',null,'What we\'re unsure of: '), st.unsure.map(fit).join(' ')));
-    const own = !isBook() ? null : h('details',{class:'cl-owner'}, h('summary',null, h('b',null,'From an owner who did this'), h('span',{class:'chip grey'},'Owner evidence')),
+  // k01-k12 (Jan 1 2027): the book lines (used-book research, one bookstore owner's story, Order a book) show in a
+  // bookstore only; every other kind gets the general ones, in its words.
+  const BOOKY = /\bbooks?\b|bookstore|bookselling|booksellers/i, bk = () => A.words().isBook, say = t => bk() || typeof t !== 'string' ? t : A.ownWords(t.replace('In Wisconsin, books, magazines and most gifts are taxable when you sell them.', 'Most goods are taxed when you sell them; your state has the list.'));
+  const okLink = href => { const k = String(href || '').replace(/^#\//, '').split('/')[0]; return !A.VIEWS[k] || A.viewOn(k); };
+  function forKind(st){ if (bk()) return st; const ev = st.ev.filter(e => !BOOKY.test(e[0]));
+    return Object.assign({}, st, {now:say(st.now), why:say(st.why), ev, owner:[], unsure:st.unsure.filter(t => !/bookstore/.test(t)), links:st.links.filter(l => okLink(l[1])),
+      items:st.items.map(x => { const o = Object.assign({}, x, {t:say(x.t.replace(/ \((?:for example: new books|books here:)[^)]*\)/, '').replace('Take every ask with Order a book:', 'Take every ask in writing:'))}); if (o.href && !okLink(o.href)) delete o.href; return o; })}); }
+  function stepCard(st, i, openId){ st = forKind(st); const c = CL(), t = c.ticks[st.id] = c.ticks[st.id] || {}, n = done(st);
+    const ev = !st.ev.length ? null : h('details',{class:'cl-ev'}, h('summary',null, h('b',null,'What the research says'), h('span',{class:'small muted'},' · '+st.ev.length+' source'+(st.ev.length > 1 ? 's' : ''))),
+      h('ul',null, st.ev.map(([f, who, url, s]) => h('li',null, f, ' ', h('span',{class:'small muted'}, '(', h('a',{href:url, target:'_blank', rel:'noopener'}, who), ')'), ' ', h('span',{class:'chip '+STR[s][1]}, STR[s][0])))),
+      st.unsure.length ? h('p',{class:'small muted'}, h('b',null,'What we\'re unsure of: '), st.unsure.join(' ')) : null);
+    const own = !st.owner.length ? null : h('details',{class:'cl-owner'}, h('summary',null, h('b',null,'From an owner who did this'), h('span',{class:'chip grey'},'Owner evidence')),
       h('p',{class:'small muted'},'A Wisconsin bookstore owner who moved from used and rare books, a kitchen and local crafts to new books, manga and gifts. One store\'s experience, shown next to the research, not instead of it.'),
       h('ul',null, st.owner.map(x => h('li',null, x))));
     const ta = h('textarea',{rows:'2', maxlength:'2000', placeholder:'What you decided and why'}, c.notes[st.id] || ''), on = keepNow(ta, v => { c.notes[st.id] = v; });
@@ -100,12 +101,12 @@
     return h('details',{class:'card cl-step', id:'cl-'+st.id, open:(keep ? st.id === keep : st.id === openId) || null,
       ontoggle:e => { if (e.target === e.currentTarget && e.target.open) keep = st.id; }},
       h('summary',null, h('span',{class:'cl-num','aria-hidden':'true'}, n === st.items.length ? '✓' : String(i + 1)), h('b',null, st.ic+' '+st.t), h('span',{class:'chip '+(n === st.items.length ? 'calm' : n ? 'amber' : 'grey')}, n+' of '+st.items.length)),
-      h('p',null, fit(st.now)),
-      h('p',{class:'cl-why'}, h('b',null,'Why this helps you: '), fit(st.why)),
+      h('p',null, st.now),
+      h('p',{class:'cl-why'}, h('b',null,'Why this helps you: '), st.why),
       EXTRA[st.id] ? EXTRA[st.id]() : null,
       h('div',{class:'cl-steps'}, st.items.map(it => h('label',{class:'checkrow'},
         h('input',{type:'checkbox', checked:!!t[it.id], onchange:e => { if (e.target.checked) t[it.id] = 1; else delete t[it.id]; save(); A.route(); }}),
-        h('span',null, fit(it.t), it.href ? [' · ', h('a',{href:it.href, onclick:e => e.stopPropagation()}, fit(it.link) || 'Open')] : null)))),
+        h('span',null, it.t, it.href ? [' · ', h('a',{href:it.href, onclick:e => e.stopPropagation()}, it.link || 'Open')] : null)))),
       ev, own, notes,
       st.links.length ? h('p',{class:'small'}, 'Also: ', st.links.map(([l, href], k) => [k ? ' · ' : '', h('a',{href}, l)])) : null);
   }
