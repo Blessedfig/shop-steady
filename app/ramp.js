@@ -282,7 +282,7 @@
     // 3b. Nobody can open alone until the owner writes where the key is and how the alarm works (round 5: every bot
     // stalled at the door). Managers and the owner see this until it's filled in.
     if (isMgr() && window.SSShifts && SSShifts.openNoteMissing && A.viewOn('checklists')){ try { if (SSShifts.openNoteMissing())
-      return {kind:'gap', kicker:'Before anyone opens alone', t:'Fill in the Opening alone card', why:'Where the key is, the alarm panel and how many seconds, how staff get the code, who to text. Two minutes, and nobody stands at a locked door.', href:'#/checklists'}; } catch(e){} }
+      return {kind:'gap', kicker:'Before anyone opens alone', t:'Fill in the Opening alone card', why:'Where the key is, the alarm panel and how many seconds, how staff get the code, who to text. Two minutes, and nobody stands at a locked door.', href:'#/checklists/open'}; } catch(e){} }
     // 4. Today's part of the weekly rhythm.
     const r = rhythmToday(); if (r.length) return {kind:'rhythm', kicker:'Today\'s job', t:r[0].t, href:r[0].href || '', rhythm:r[0], more:r.length - 1};
     return {kind:'clear', kicker:'All caught up', t:'Nothing waiting right now.', why:'Help a customer, face a shelf, or read how this store runs.', href:'#/handbook'};
@@ -474,10 +474,15 @@
   const whoLocal = () => { try { return JSON.parse(localStorage.getItem(WHOKEY) || '{}') || {}; } catch(e){ return {}; } };
   const myMode = () => { const all = (S().ramp || {}).modes || {}, k = whoKeys().find(x => x && all[x] && all[x].m); if (k) return all[k].m;
     const lo = whoLocal(), j = whoKeys().find(x => x && lo[x]); return j ? lo[j] : null; };
+  // Jan 2027: the owner picked Show me around, then tapped their PIN on their own laptop (the drawer, the clock), and the
+  // menu said "Not chosen yet": a tap reads under other keys. On a device of one's own the sign-in's pick still counts.
+  const loginMode = () => { if (!A.whoNow() || (A.clockShared && A.clockShared())) return null; const all = (S().ramp || {}).modes || {}, lo = whoLocal(),
+      k = [A.myPay && A.myPay.id ? 'p' + A.myPay.id : '', A.myEmail ? fp(String(A.myEmail).trim().toLowerCase()) : ''].find(x => x && ((all[x] && all[x].m) || lo[x]));
+    return k ? (all[k] && all[k].m) || lo[k] : devMode(); };
   const shared = () => !!(A.clockShared && A.clockShared()) || !!A.whoNow();
   const localMode = () => shared() ? null : devMode();
-  const chosen = () => !!(myMode() || myPlan() || localMode());
-  function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }
+  const chosen = () => !!(myMode() || myPlan() || localMode() || loginMode());
+  function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || loginMode() || (p ? 'new' : 'expert'); }
   function setMode(m){ const p = myPlan(); if (p) p.mode = m; const at = new Date().toISOString(); whoKeys().forEach(k => { if (k) modes()[k] = {m, at}; }); A.save();
     try { const lo = whoLocal(); whoKeys().forEach(k => { if (k) lo[k] = m; }); localStorage.setItem(WHOKEY, JSON.stringify(lo)); } catch(e){}
     if (!shared()) try { localStorage.setItem(MODEKEY, m); } catch(e){} A.route(); }
