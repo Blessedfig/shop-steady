@@ -66,6 +66,15 @@
   const typedT = code =>
     (code && A.scanner && A.scanner.typedTitle ? A.scanner.typedTitle(code) : '') || seen.get(norm(code)) || '';
   const noTitle = code => (isbnLike(code) ? 'ISBN ' : 'Item ') + code + ' (no title yet)';
+  // fixp3 (p07): why a looked-up ISBN has no title: the book lists couldn't be reached, or they don't know it
+  const noTitleWhy = code => {
+    const c = norm(code),
+      BL = window.SSBookLookup;
+    if (!missed.has(c)) return 'no title yet: type it';
+    return BL && BL.isbnDown && BL.isbnDown(c)
+      ? "couldn't look it up: no internet to the book list. Type it."
+      : 'not found in the book lists: type it';
+  };
   const nameOf = (t, code) => (t && t !== code ? t : '') || typedT(code) || (code ? noTitle(code) : t || 'this item');
   // a title typed for a line: kept on it, and on every open line with that code once the box is left
   function titleIn(x, l, after) {
@@ -370,7 +379,7 @@
                     { class: 'small muted' },
                     A.shipSay(x) +
                       ' · ' +
-                      x.lines.length +
+                      x.lines.filter(l => l.got || l.qty || l.bad).length + // fixp3: a 0-copy mistyped line isn't one
                       ' lines · ' +
                       A.fmtDate(x.at) +
                       (x.eta && x.status === 'ordered' ? ' · expected ' + A.fmtDate(x.eta) : '') +
@@ -747,7 +756,7 @@
                   (l.code
                     ? [
                         h('b', null, (isbnLike(l.code) ? 'ISBN ' : 'Item ') + l.code),
-                        looking.has(norm(l.code)) ? ' (looking up the title…)' : ' (no title yet: type it)',
+                        looking.has(norm(l.code)) ? ' (looking up the title…)' : ' (' + noTitleWhy(l.code) + ')',
                       ]
                     : h('i', null, 'No title or code yet')),
               ),
@@ -906,7 +915,7 @@
           h('h2', null, 'Update Shopify'),
           h(
             'p',
-            { class: 'small muted' },
+            { class: 'small muted teach' }, // fixp3: Expert tucks the how-to behind its ?
             'Download a file that adds the good copies to your Shopify counts. It uses the inventory export loaded under Stock count, so load a fresh one first if it is old.',
           ),
           h(
@@ -1285,6 +1294,7 @@
     A.save();
   };
   function finish(x, toExp) {
+    x.lines = x.lines.filter(l => l.got || l.qty || l.bad || l.cost > 0); // fixp3 (p07): 0-copy lines not on the order go
     x.status = 'done';
     x.doneAt = new Date().toISOString();
     x.doneBy = A.me();

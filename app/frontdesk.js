@@ -22,6 +22,8 @@
   // fixp2 (p06): repeated buttons say which item they are for, for screen readers ("Picked up: Dune, Ana Diaz")
   const named = (el, t) => { el.setAttribute('aria-label', t); return el; };
   const tip = t => h('p',{class:'small muted teach'}, t); // p2: Expert tucks it behind a "?" (expert.js)
+  // fixp3 (p07): a manager or owner checking in a box is not at the front desk: the heading and slip line say so
+  const bossTier = () => ['manager','owner'].includes(S().tier), deskWord = () => bossTier() ? 'Receiving' : 'Front desk';
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : (A.scanner && A.scanner.typedTitle ? A.scanner.typedTitle(c) : ''); }; // fixp2: or a title typed on an earlier delivery
 
   // ---------- customer pickup ----------
@@ -104,7 +106,7 @@
         toast(open.length + exp.length === 1 ? 'Not on that slip. Open the delivery and scan it there.' : 'That item is not on any expected delivery. Pick the shipment below.'); };
       const carried = A.scanner.take(); if (carried){ const c = norm(carried), hit = open.find(x => x.lines.some(l => norm(l.code) === c)); if (hit){ A.scanner.open('checkin/'+hit.id, carried); return; }
         const e = exp.find(y => y.lines.some(l => norm(l.code) === c)); if (e){ A.scanner.open('checkin/'+startExp(e), carried); return; } }
-      v.append(head('Front desk', 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip), or scan any item from the box.'));
+      v.append(head(deskWord(), 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip), or scan any item from the box.'));
       v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
       A.scanner.listen(v, findShip);
       const lead = LEAD.includes(S().tier);
@@ -124,7 +126,8 @@
       // A visible label, not placeholder-only (round 9: 4 of 6 typed the sender twice; council check: WCAG 3.3.2, NN/g).
       // Dec 27 anchor 9 (a12): the sender typed, then Start, came out "not written yet". What is typed is kept here, so a
       // redraw of this screen puts it back, and Start reads it even if the box was redrawn under the tap.
-      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off',value:fromDraft,oninput:e => { fromDraft = e.target.value; if (fromDraft.trim()) fromMsg.hidden = true; }});
+      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off',value:fromDraft,oninput:e => { fromDraft = e.target.value; if (fromDraft.trim()) fromMsg.hidden = true; },
+        onkeydown:e => { if (e.key === 'Enter'){ e.preventDefault(); surprise(); } }}); // fixp3 (p07): Enter starts it
       // Dec 27 anchor 13 (a12): read the box on the screen too (a redraw under the tap), and with no name yet stay here
       // with the box shown; a box with no label at all can still start.
       // w29 (a12): once a name is typed, "No name on it? Start anyway" read wrong. That line goes; Start checking it in stays.
@@ -156,7 +159,7 @@
         delete x.partial; A.save(); } }
     // fixp2 (p07): a lead, manager or owner is the one who finishes it: no "a manager finishes it", and Receiving one tap away
     const isLead = LEAD.includes(S().tier);
-    const ciHead = head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap Mark 1 damaged on its line.'+(isLead ? '' : ' A manager matches it to an order.') : 'Scan each item. If it is damaged, tap Mark 1 damaged on its line.');
+    const ciHead = head(deskWord(), x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap Mark 1 damaged on its line.'+(isLead ? '' : ' A manager matches it to an order.') : 'Scan each item. If it is damaged, tap Mark 1 damaged on its line.');
     v.append(ciHead, isLead ? h('p',{class:'small cireceiving'}, h('a',{href:'#/shipment/'+x.id},'Open in Receiving (type counts and costs) ›')) : '');
     { const hp = ciHead.querySelector('p'); if (hp) hp.classList.add('teach'); } // p2: Expert opens it with the title's "?" (expert.js)
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
@@ -202,7 +205,7 @@
         if ((l.got||0) !== g) L.push(A.shipFix.add(x, l, 'got', g, l.got||0, x.claimBy));
         if ((l.bad||0) !== b) L.push(A.shipFix.add(x, l, 'bad', b, l.bad||0, x.claimBy)); });
       if (L.length){ A.save(); A.shipFix.toast(x, L, () => draw()); } };
-    const tap = (l, fn) => { fresh(); const was = counts(), ln = lineOf(l); fn(ln); logFix(was); A.save(); draw(); return ln; };
+    const tap = (l, fn) => { fresh(); pend = null; const was = counts(), ln = lineOf(l); fn(ln); logFix(was); A.save(); draw(); return ln; };
     // Dec 27 anchor 12 (a12): a title saved only on change, and that redraw replaced the next box being tapped, so the
     // second title went nowhere. Now each key saves it (no redraw), Done saves every open box, and the line says saved ✓.
     const titleText = t => h('span',{class:'cititle',style:'display:flex;align-items:center;min-height:48px;padding:0 .85rem;border:1px solid transparent;font-weight:600'}, t);
@@ -249,6 +252,10 @@
           h('button',{class:'btn quiet cibad',type:'button',style:tb.replace('.8rem .9rem;font-size:1.05rem', '.8rem .6rem;font-size:1rem'),'aria-label':'One copy of '+nm+' is damaged',onclick:()=>{ const ln = tap(l, ln => { if ((ln.bad||0) >= (ln.got||0)){ ln.got = (ln.got||0) + 1; boxAdd(1); } ln.bad = Math.min((ln.bad||0) + 1, ln.got); });
             toast(plain(ln)+'. Set the damaged one aside for the manager.'); }},'Mark 1 damaged'), // anchor 18 (a12): "+ damaged" read as adding a copy
           // the far end, quieter, and there (hidden) even at 0 so the buttons never move under a finger
+          // fixp3 (p07): a line not on the slip at 0 copies (a mistyped barcode) says Remove in that same place
+          !(l.got||0) && !(l.qty||0) ? h('button',{class:'linkbtn ciremove',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation',
+            'aria-label':'Remove '+nm+' from this delivery',onclick:()=>{ fresh(); pend = null; const ln = lineOf(l), i = x.lines.indexOf(ln); if (i < 0) return;
+              x.lines.splice(i, 1); if (titleAsk && titleAsk.id === ln.id){ askSlot.replaceChildren(); titleAsk = null; } A.save(); draw(); toast('Removed '+(ln.t || 'barcode '+ln.code)+'.'); scan.focus(); }},'Remove') :
           h('button',{class:'linkbtn ciminus',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation'+((l.got||0) > 0 ? '' : ';visibility:hidden'),'aria-hidden':(l.got||0) > 0 ? null : 'true',tabindex:(l.got||0) > 0 ? null : '-1',
             'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { if ((ln.got||0) > 0) boxAdd(-1); ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
         !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:e=>damagePhoto(l, e.currentTarget)},'📸 Photo of damage')) : null,
@@ -272,14 +279,14 @@
     const doneTap = go => async e => { const b = e && e.currentTarget; if (!photoWait) return go();
       if (b){ b.disabled = true; b.textContent = 'Saving…'; } await photoWait; go(); };
     // fixp2 (p07): the title question comes only when no list knows the book (the store's lists, then the book lists)
-    const askFor = ln0 => { const rowBox = document.activeElement && document.activeElement.matches && document.activeElement.matches('main input[data-lk]');
+    const askFor = (ln0, down) => { const rowBox = document.activeElement && document.activeElement.matches && document.activeElement.matches('main input[data-lk]');
       if (rowBox || x.skipT) return askSlot.replaceChildren();
       const more = x.lines.some(y => y !== ln0 && !y.t), inp = h('input',{type:'text',placeholder:'Type the title','aria-label':'Title from the cover',autocomplete:'off'});
       const close = () => { askSlot.replaceChildren(); titleAsk = null; };
       const keep = () => { const t = inp.value.trim(); if (!t){ inp.focus(); return toast('Type the title, or tap Skip.'); }
         if (codeLike(t)){ close(); checkIn(t); return scan.focus(); } fresh(); const ln = lineOf(ln0); ln.t = t; A.save(); close(); last.firstChild.textContent = '✓ '+t+' · '+(ln.got || 1); draw(); scan.focus(); };
       inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); keep(); } });
-      const ask = h('div',{class:'titleask',style:'margin-top:.5rem'}, h('label',{class:'f small'}, 'Title from the cover?', inp),
+      const ask = h('div',{class:'titleask',style:'margin-top:.5rem'}, h('label',{class:'f small'}, (down ? 'Couldn\'t look it up: no internet to the book list. ' : /^97[89]/.test(ln0.code || '') ? 'Not found in the book lists. ' : '')+'Title from the cover?', inp),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:keep},'Save title'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { close(); draw(); scan.focus(); }},'Skip'),
           more ? h('button',{class:'btn quiet sm skipall',type:'button',onclick:() => { fresh(); x.skipT = true; A.save(); close(); draw(); scan.focus(); toast('No more title questions for this box. The barcodes are kept.'); }},'Skip titles for this box') : null));
       askSlot.replaceChildren(ask); titleAsk = {id:ln0.id, el:ask}; draw(); };
@@ -290,7 +297,7 @@
         if (ln.t || (r && r.title)){ if (!ln.t){ ln.t = r.title; if (!ln.a && r.author) ln.a = r.author; A.save();
             if (last.firstChild && lastAdd && lastAdd.id === lid) last.firstChild.textContent = last.firstChild.textContent.replace(code, r.title); draw(); }
           if (!(titleAsk && titleAsk.el.isConnected)) askSlot.replaceChildren(); return; }
-        askFor(ln); }); };
+        askFor(ln, r && r.down); }); };
     function checkIn(raw, how){ const back = () => { if (how !== 'camera') scan.focus(); };
       // "×30" (or x30, *30) right after a scan: that scan was 30 copies
       const mul = /^[X×*]\s*(\d{1,3})$/.exec(String(raw || '').trim().toUpperCase());
@@ -299,7 +306,7 @@
         const was = counts(), k = want - lastAdd.n; ln.got = Math.max(0, (ln.got||0) + k); if ((ln.bad||0) > ln.got) ln.bad = ln.got; boxAdd(k); lastAdd.n = want; logFix(was); A.save();
         last.replaceChildren(document.createTextNode('✓ '+(ln.t || ln.code)+' · '+ln.got+(ln.qty ? ' of '+ln.qty : '')));
         draw(); return back(); }
-      const code = norm(raw); if (!code) return; const n = qtyNow(); qty.value = '1'; fresh(); editing = true; const was = counts();
+      const code = norm(raw); if (!code) return; const n = qtyNow(); qty.value = '1'; fresh(); editing = true; pend = null; const was = counts();
       let l = x.lines.find(y => norm(y.code) === code), isNew = false;
       if (!l){ isNew = true; l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l); }
       // In a box with no slip, the one just scanned goes to the top, next to its + damaged (it used to sit at the bottom).
@@ -322,11 +329,15 @@
     // fixw37 (anchor 25, a12): on a phone Done checking in was two screens down. It rides along at the bottom (stickybar),
     // with Next box beside it while boxes are left.
     const doneBox = h('div',{class:'cidone stickybar'});
-    function finish(){ fresh(); if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; editing = false; A.save();
+    // fixp3 (p07): "Done anyway" took 3 taps. A title lookup finishing (or any redraw) drew the plain bar over the
+    // question, so the tap after it asked again. The open question stays through redraws until a tap answers it.
+    let pend = null;
+    // fixp3 (p07): lines at 0 copies that are not on the slip (a mistyped barcode) go when it is done
+    function finish(){ fresh(); pend = null; x.lines = x.lines.filter(l => l.got || l.qty || l.bad); if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; editing = false; A.save();
       const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0);
       // w28 (a12): a box nobody expected says who it was from and what to do with the slip
       const c = totals().c, from = x.surprise && x.ven && x.ven !== 'Box with no order yet' ? ' from '+x.ven : '';
-      toast(x.surprise ? 'Checked in '+c+' item'+(c === 1 ? '' : 's')+from+'. '+(bad ? bad+' damaged, set aside. ' : '')+'Set the packing slip aside for the owner.'
+      toast(x.surprise ? 'Checked in '+c+' item'+(c === 1 ? '' : 's')+from+'. '+(bad ? bad+' damaged, set aside. ' : '')+(bossTier() ? 'Keep the packing slip with the invoice.' : 'Set the packing slip aside for the owner.')
         : 'Thanks! Checked in: '+cp(c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+(isLead ? 'Finish it below.' : 'A manager will finish it.'));
       if (isLead){ draw(); return doneBox.scrollIntoView({block:'nearest'}); }
       location.hash = '#/checkin'; }
@@ -336,15 +347,21 @@
     // fixp2 (p07): a lead, manager or owner finishes it here (the same as Receiving's Check in shipment)
     const finishCard = () => { if (x.status === 'done') return h('p',{class:'small'}, '✓ Finished. ', h('a',{href:'#/shipment/'+x.id},'See it in Receiving ›'));
       const mgr = ['manager','owner'].includes(S().tier), costs = x.lines.some(l => l.cost > 0), toExp = h('input',{type:'checkbox',checked:true});
-      return h('div',{class:'card cifinish'}, h('h2',null,'Finish it'), h('p',{class:'small'}, 'This sets the claim date for anything short or damaged, and makes the Shopify file. To type what was ordered or the costs first, open it in Receiving (link at the top).'),
+      return h('div',{class:'card cifinish'}, h('h2',null,'Finish it'), h('p',{class:'small teach'}, 'This sets the claim date for anything short or damaged, and makes the Shopify file. To type what was ordered or the costs first, open it in Receiving (link at the top).'),
         mgr && costs ? h('label',{class:'checkrow'}, toExp, 'Add this invoice to Expenses (Inventory purchases)') : null,
         h('div',{class:'row'}, big('Finish this delivery', () => { fresh(); if (!A.shipFinish) return toast('Still loading. Try again in a moment.'); A.shipFinish(x, mgr && costs && toExp.checked); toast('Finished'); location.hash = '#/shipment/'+x.id; }))); };
     // Dec 27 (a12): a long list has Done checking in at the top too
     const topDone = h('div',{class:'cidonetop'});
-    function drawDone(ask){ const t = totals();
+    function drawDone(ask){ const t = totals(); if (ask === undefined) ask = pend;
+      if ((x.desk && !editing) || (ask === 'boxes' && !boxesLeft()) || (ask === true && t.c)) ask = null; pend = ask || null;
       topDone.replaceChildren(!ask && !(x.desk && !editing) && x.lines.length >= 6 ? h('div',{class:'row'}, big('Done checking in', doneTap(() => { doneGo(); if (doneBox.querySelector('[role=alert]')) doneBox.scrollIntoView({block:'nearest'}); }), 'ghost')) : '');
-      if (ask) return doneBox.replaceChildren(h('div',{class:'card soft',role:'alert'}, h('p',null, h('b',null, ask === 'boxes' ? boxesLeft()+' of '+(+x.boxes)+' boxes not scanned. Done anyway?' : 'No copies counted yet. Finish anyway?')),
-        h('div',{class:'row'}, big(ask === 'boxes' ? 'Done anyway' : 'Finish', ask === 'boxes' ? finish : () => boxesLeft() ? drawDone('boxes') : finish()), big(ask === 'boxes' ? 'Keep scanning' : 'Keep counting', () => { drawDone(); scan.focus(); }, 'quiet'))));
+      const askSay = ask === 'boxes' ? boxesLeft()+' of '+(+x.boxes)+' boxes not scanned. Done anyway?' : 'No copies counted yet. Finish anyway?';
+      // the same question already showing: only its words change, so a finger on its button still lands
+      const shown = ask && doneBox.dataset.ask === String(ask) && doneBox.querySelector('[role=alert] p b');
+      if (shown){ shown.textContent = askSay; return; }
+      doneBox.dataset.ask = ask ? String(ask) : '';
+      if (ask) return doneBox.replaceChildren(h('div',{class:'card soft',role:'alert'}, h('p',null, h('b',null, askSay)),
+        h('div',{class:'row'}, big(ask === 'boxes' ? 'Done anyway' : 'Finish', ask === 'boxes' ? finish : () => boxesLeft() ? drawDone('boxes') : finish()), big(ask === 'boxes' ? 'Keep scanning' : 'Keep counting', () => { pend = null; drawDone(); scan.focus(); }, 'quiet'))));
       if (x.desk && !editing) return doneBox.replaceChildren(h('div',{class:'card soft'}, h('p',null, h('b',null,'Checked in: '+cp(t.c)+'.'), ' To change it, tap Edit count.'),
         h('div',{class:'row'}, big('Edit count', () => { editing = true; draw(); }, 'quiet'))), isLead ? finishCard() : '');
       const nb = x.surprise && (+x.boxes || 0) > 1 && Math.min(+x.boxOn || 1, +x.boxes) < +x.boxes;
@@ -373,8 +390,12 @@
       const inp = h('input',{type:'number',min:'1',max:'99',inputmode:'numeric',value:n || '',style:'width:5rem','aria-label':'How many boxes?',onchange:() => { fresh(); x.boxes = Math.max(0, Math.min(99, Math.round(+inp.value || 0))); if ((+x.boxOn || 1) > x.boxes) x.boxOn = x.boxes || 1; A.save(); drawBoxes(); }});
       const inBox = ((x.boxGot || {})[String(on)] || 0), all = x.lines.reduce((a, l) => a + (l.got||0), 0);
       boxing = true;
-      boxLine.replaceChildren(h('label',{class:'f small'}, 'How many boxes?', inp), n > 1 ? h('p',{class:'small boxon'}, h('b',null,'Box '+on+' of '+n+'. '), h('span',{class:'boxtally'}, 'Box '+on+': '+inBox+' · total '+all+'. '), on < n ? 'Empty? Tap Next box. ' : 'Last box: tap Done checking in when it is empty. ',
-        on < n ? h('button',{class:'btn quiet sm nextbox',type:'button',onclick:() => { fresh(); x.boxOn = on + 1; A.save(); drawBoxes(); toast('Box '+x.boxOn+' of '+n+': scan each item in it.'); scan.focus(); }},'Next box') : null) : '');
+      // fixp3 (p07): typing the box count added this line and pushed the Barcode box down under the next scan. Its place
+      // is kept from the start (the same words, hidden), so nothing below it moves.
+      const ghost = n < 2, n1 = ghost ? 2 : n, last1 = !ghost && on >= n;
+      boxLine.replaceChildren(h('label',{class:'f small'}, 'How many boxes?', inp), h('p',{class:'small boxon',style:ghost ? 'visibility:hidden' : null,'aria-hidden':ghost ? 'true' : null},
+        h('b',null,'Box '+on+' of '+n1+'. '), h('span',{class:'boxtally'}, 'Box '+on+': '+inBox+' · total '+all+'. '), last1 ? 'Last box: tap Done checking in when it is empty. ' : 'Empty? Tap Next box. ',
+        h('button',{class:'btn quiet sm nextbox',type:'button',style:ghost || last1 ? 'visibility:hidden' : null,tabindex:ghost || last1 ? '-1' : null,'aria-hidden':last1 ? 'true' : null,onclick:() => { if (ghost || last1) return; fresh(); x.boxOn = on + 1; A.save(); drawBoxes(); toast('Box '+x.boxOn+' of '+n+': scan each item in it.'); scan.focus(); }},'Next box')));
       boxing = false;
       if (!doneBox.querySelector('[role=alert]')) drawDone(); };
     drawBoxes(); boxRedraw = drawBoxes;

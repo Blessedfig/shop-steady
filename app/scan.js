@@ -445,7 +445,9 @@
             8000,
           )
         : null;
-    return b && b.title ? { code: clean(raw), isbn: i, title: b.title, author: b.author || '', from: 'books' } : r;
+    if (b && b.title) return { code: clean(raw), isbn: i, title: b.title, author: b.author || '', from: 'books' };
+    // fixp3 (p07): down = the book lists gave no answer (no internet to them), not "they don't know it"
+    return Object.assign({}, r, { down: !!(i && BL && BL.isbnDown && BL.isbnDown(i)) });
   }
   async function lookup(raw) {
     const code = clean(raw),

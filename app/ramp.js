@@ -600,6 +600,7 @@
 
   // p2 (p07): Expert's own changes (tucked help, Pin to Today, keys) only once the person picked it, never for "not chosen yet"
   A.expertOn = () => chosen() && mode() === 'expert';
+  A.helpChosen = chosen; // fixp3 (p07): Ask says "Not chosen yet" like the Help menu
   // Pinned tiles ("Your shortcuts" on Today), kept with the help choice: ramp.pins[<the same person keys>] = [screen ids]
   A.myPins = () => { const all = (S().ramp || {}).pins || {}, k = whoKeys().find(x => x && Array.isArray(all[x])); return k ? all[k].slice() : []; };
   A.setPins = list => { const s = S(); s.ramp = s.ramp || {}; const all = (s.ramp.pins = s.ramp.pins || {}); whoKeys().forEach(k => { if (k) all[k] = list.slice(0, 12); }); A.save(); };

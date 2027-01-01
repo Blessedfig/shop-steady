@@ -71,7 +71,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const l = (await ship('w42s')).lines.find(x => x.code === '9780000000998') || {};
     ok(l.got === 1 && !l.t, '2. not found: the line keeps the ISBN with no made-up title');
     // fixp2 (b04): never a bare "Unknown item": the ISBN, "no title yet", and a box to type it
-    ok(/ISBN 9780000000998 \(no title yet: type it\)/.test(await row('9780000000998').innerText()) && await row('9780000000998').locator('input.rcvtitle').count() === 1, '2. not found: "ISBN … (no title yet: type it)" with a title box');
+    ok(/ISBN 9780000000998 \((no title yet|not found in the book lists): type it\)/.test(await row('9780000000998').innerText()) && await row('9780000000998').locator('input.rcvtitle').count() === 1, '2. not found: "ISBN … (no title yet: type it)" with a title box');
     await page.evaluate(() => { const x = SSApp.state().receiving.find(s => s.id === 'w42s'); x.lines = x.lines.filter(l => l.code !== '9780000000998'); SSApp.save(true); });
   });
 
