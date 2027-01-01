@@ -504,14 +504,22 @@
     const b = onBreak(open);
     if (b){ b.e = new Date().toISOString(); A.save(); return brkMin(b) >= 30 ? 'Welcome back. '+brkMin(b)+'-minute unpaid break recorded.' : 'Welcome back. That break was under 30 minutes, so it stays paid.'; }
     (open.breaks = open.breaks || []).push({s:new Date().toISOString(), e:null}); A.save();
-    return 'Break started. Tap End break when you are back. 30 minutes or more is unpaid only if you do no work (in Wisconsin, you must also be free to leave the store); shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.';
+    return 'Break started. Tap End break when you are back.';
   }
+  // fixp15 (p32 #7): the rules were a wall of text over the On break card; they fold under it now.
+  const brkRules = () => h('details',{class:'small brkrules'}, h('summary',null,'Break rules ›'), h('p',null,'30 minutes or more is unpaid only if you do no work (in Wisconsin, you must also be free to leave the store); shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.'));
+  // fixp15 (p32 #1): the database never drops a running break (secure.sql breaks_keep), so Undo ends it at its own start:
+  // 0 minutes, marked undo, never shown or counted. "Taken off" only once the save is back.
+  const brkSeen = p => (p.breaks||[]).filter(b => !b.undo);
   // fixp14 (p32): a tap meant for something else started a meal break, and only a line far down said so. The message
   // at the top has Undo (1 minute): the break is taken off as if never started.
   function breakTap(per){ const o = openPunch(per), was = o && onBreak(o), msg = breakToggle(per), b = !was && o && onBreak(o);
     if (!b) return toast(msg);
     const t = A.undoToast(msg+' Tapped by mistake?', () => { if (sharedDevice() && !(A.whoNow() && A.whoNow().id === per.id)) return toast('The tablet is locked. Tap your name and PIN, then End break.'); const o2 = openPunch(per), L = (o2 && o2.breaks) || [], i = L.findIndex(x => x.s === b.s && !x.e);
-      if (i < 0) return toast('That break has already ended.'); L.splice(i, 1); A.save(); A.route(); toast('Break taken off. You are on the clock.'); }, 60000, 'Undo the break', {strict:true});
+      if (i < 0) return toast('That break has already ended.'); Object.assign(L[i], {e:L[i].s, undo:true}); A.save(); A.route();
+      if (!liveSave()) return toast('Break taken off. You are on the clock.');
+      toast('Taking the break off… saving.'); A.sync.flush().then(w => { const o3 = openPunch(per); A.route();
+        toast(o3 && onBreak(o3) ? 'The break could NOT be taken off. Tap End break now: under 30 minutes stays paid.' : w ? 'Break taken off on this device. It sends by itself when you are back online.' : 'Break taken off. Saved. You are on the clock.'); }, () => toast('Not saved yet. Check your break on the clock card.')); }, 60000, 'Undo the break', {strict:true});
     document.addEventListener('ss-lock', () => { if (t) t.remove(); }, {once:true}); } // never an Undo on the lock screen
 
   // ---------- your own phone: one tap, no PIN ----------
@@ -628,7 +636,7 @@
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, saving || sent ? '⏳' : open ? (br ? '☕' : '🟢') : '⏱️'),
         h('div',null, h('h2',{class:'myclock-st'}, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+(exampleShift() ? ' · an example person' : ' · signed in as you')))),
       // fixp5 (p14): a turned-down clock-in says so at the top of the card, above Clock in (it was below, off screen)
-      refusedBox(per), btns, open && !old && closesNow(per) ? stillOn(per.n) : null, sent ? stopSend(per, 'card') : null, open ? null : leftBox(per));
+      refusedBox(per), btns, br ? brkRules() : null, open && !old && closesNow(per) ? stillOn(per.n) : null, sent ? stopSend(per, 'card') : null, open ? null : leftBox(per));
     // On your own phone the way out is Sign out (the next person signs in as themselves).
     const signOut = document.getElementById('signOut');
     if (!open && big) btns.after(notYou(per, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { if (signOut && A.sb && !A.demo) signOut.click(); else toast('Sign out (in the menu), then sign in as yourself. No login of your own? Ask a manager.'); }},'Sign out')));
@@ -986,7 +994,9 @@
       fx.length ? h('p',{class:'timefixpay'}, h('span',{class:'chip amber'}, fx.length === 1 ? '1 time fix waiting' : fx.length+' time fixes waiting'), ' ',
           fx[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : '',
       (() => { if (!cur) return ''; const td = punches().filter(pu => mine(pu, me) && dayOf(pu.in) === today());
-        return td.length ? h('p',{class:'small'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })(),
+        // fixp15 (p32 #1): breaks show too, so staff can check a break (or an Undo) counted right
+        const bk = pu => brkSeen(pu).map(b => ', break '+clockT(b.s)+(b.e ? ' to '+clockT(b.e)+' ('+brkMin(b, pu)+' min'+(brkMin(b, pu) >= 30 ? ', unpaid' : ', paid')+')' : ' (on break now)')).join('');
+        return td.length ? h('p',{class:'small mytoday'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+bk(pu)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })(),
       // fixw37 (a06): a manager or the owner said these hours look right
       (() => { const o = hrsOkOf(wk, addDays(wk, 6)); const sd = d => A.fmtDate(d).replace(/, \d{4}$/,'');
         return o ? h('p',{class:'small hrsokline'}, '✓ '+hrsOkSay(o, me)+(o.from === wk && o.to === addDays(wk, 6) ? '' : ' (hours for '+sd(o.from)+' to '+sd(o.to)+')')) : ''; })()];
@@ -3142,7 +3152,7 @@
         // only asks.
         open && !staleOpen(open) ? h('div',{class:'row kioskbreak'}, h('button',{class:'btn ghost',type:'button',onclick:()=>{
           if (!onBreak(open) && Date.now() - Date.parse(open.in) < 5000) return toast('You just clocked in. Tap Start meal break again in a moment if you really want a break.');
-          breakTap(p); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break')) : null);
+          breakTap(p); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break')) : null, open && onBreak(open) ? brkRules() : null);
       v.append(card);
       // Dec 27 anchor 10 (a11): the first-week card and "How much help?" were only on ← Home, not here after the PIN
       const fw = !once && sharedDevice() && window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null;
@@ -3635,7 +3645,7 @@
           h('button',{class:'btn ghost sm',type:'submit'},'Not a real shift (remove from pay, keep the record)'));
         f.addEventListener('submit', e => { e.preventDefault(); const w = why.value.trim(); if (!w){ why.focus(); return toast('Type why first. It\'s kept with the record.'); } mark(true, w); });
         return h('details',{class:'notreal'}, h('summary',null,'Not a real shift?'), f); };
-      const brkText = p => { const u = unpaidMin(p), n = (p.breaks||[]).length + (p.brk ? 1 : 0); return n ? ' · '+(u ? u+' min unpaid break' : 'paid break only') : ''; };
+      const brkText = p => { const u = unpaidMin(p), n = brkSeen(p).length + (p.brk ? 1 : 0); return n ? ' · '+(u ? u+' min unpaid break' : 'paid break only') : ''; };
       const VIA = {phone:'📱 own phone', tablet:'🔢 tablet PIN', added:'✍️ added on Timesheets'};
       // w31 (a06, a09): the badge says how this punch was recorded; if that person has no PIN now, it says so.
       const gone = p => (p.via === 'tablet' || p.outVia === 'tablet') && (VIA[p.via] || (p.out && VIA[p.outVia])) ? pinSlot(team().find(t => mine(p, t)), 'gone') : null;

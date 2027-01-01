@@ -90,7 +90,7 @@
     'business.county':['compare','heading','opps'],
     'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.downtown':['opps','bizplan'],
-    'delivery.area':['facts','guide','guides'], 'delivery.fee':['facts','guide','guides'], 'delivery.who':['facts','guide','guides'],
+    'delivery.area':['facts','guide'], 'delivery.fee':['facts','guide'], 'delivery.who':['facts','guide'],
     'business.street':['okay','bizinfo','govpath','website'], 'business.zip':['okay','bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
     'business.store_type':['bizinfo','aichats','bizplan','website','firststock'], 'business.year_started':['bizinfo','bizplan','books','sales'],
     'building.ownership':['opps','building'],
@@ -122,5 +122,7 @@
   const WHEN = [['open','Opening'],['close','Closing'],['daily','During the day'],['weekly','Every week'],['monthly','Every month'],['as_needed','When needed'],['season','Once a season']];
   const DAYS = [['mon','Monday'],['tue','Tuesday'],['wed','Wednesday'],['thu','Thursday'],['fri','Friday'],['sat','Saturday'],['sun','Sunday']];
   const STORED = Object.keys(FACTS).filter(k => !FACTS[k].linked && !(FACTS[k].calc && (FACTS[k].kind === 'map')));
-  window.SSFactsData = {GROUPS, FACTS, USED, SPACE_KINDS, SPACE_USES, TAX_USES, WHEN, DAYS, STORED};
+  // fixp15 (p31 #1): a screen that needs a page of its own ("#/guide" alone is "That guide was not found")
+  const ONLINE = {guide:['#/guide/online', 'Online orders guide']}, USEAT = {'delivery.area':ONLINE, 'delivery.fee':ONLINE, 'delivery.who':ONLINE};
+  window.SSFactsData = {GROUPS, FACTS, USED, USEAT, SPACE_KINDS, SPACE_USES, TAX_USES, WHEN, DAYS, STORED};
 })();

@@ -192,6 +192,10 @@ do $$ declare b1 jsonb := jsonb_build_object('s', public.t_ago(5), 'e', public.t
   perform public.t_is(public.t_brk('[]', o) -> 'breaks' @> jsonb_build_array(b1), true, 'an unpaid break wiped at clock out');
   reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{punches,main,0}', jsonb_build_object('id','br','pid','p2','who','Lee','in',public.t_ago(9),'out',null,'breaks',jsonb_build_array(b2))) where key = 'shifts'; perform public.t_be('lee');
   perform public.t_is(public.t_brk(null, o) #>> '{breaks,0,e}', o, 'clocked out with a break still running');
+  -- fixp15 (p32): Undo the break. Dropping a running break is put back (the bug); ending it at its own start is kept.
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{punches,main,0}', jsonb_build_object('id','br','pid','p2','who','Lee','in',public.t_ago(9),'out',null,'breaks',jsonb_build_array(b2))) where key = 'shifts'; perform public.t_be('lee');
+  perform public.t_is(public.t_brk('[]', null) #>> '{breaks,0,e}', null, 'a running break dropped by a clerk comes back');
+  perform public.t_is(public.t_brk(jsonb_build_array(b2 || jsonb_build_object('e', b2 ->> 's', 'undo', true)), null) -> 'breaks', jsonb_build_array(b2 || jsonb_build_object('e', b2 ->> 's', 'undo', true)), 'Undo the break: ended at its start, kept');
   -- an old open punch with no id, clocked out by the store tablet
   reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{punches,main}', jsonb_build_array(jsonb_build_object('pid','p2','who','Lee','in',public.t_ago(9),'out',null))) where key = 'shifts'; perform public.t_be('desk');
   perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{punches,main,0,out}', to_jsonb(o)));

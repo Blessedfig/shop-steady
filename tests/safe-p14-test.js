@@ -272,7 +272,7 @@ const done = () => {
     await go('#/kiosk', 'staff');
     await page.locator('main .kioskbreak button', { hasText: 'Start meal break' }).click();
     await page.waitForTimeout(300);
-    const brk = () => page.evaluate(() => (SSApp.state().shifts.punches[SSApp.state().site].find(p => p.id === 'p14g').breaks || []).length);
+    const brk = () => page.evaluate(() => (SSApp.state().shifts.punches[SSApp.state().site].find(p => p.id === 'p14g').breaks || []).filter(b => !b.undo).length); // fixp15: Undo ends it at its start, marked undo
     const undo = page.locator('#toasttray button', { hasText: 'Undo the break' });
     ok((await brk()) === 1 && (await undo.count()) === 1, 'G. Start meal break: the message has "Undo the break"');
     await undo.click();

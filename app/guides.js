@@ -17,11 +17,13 @@
   // Expert = the short checklist and where each answer is; the full walkthrough stays one tap away.
   // The setting itself lives with each person's first-days plan (ramp.js: A.helpLevel / A.setHelpLevel); 'new' until it loads.
   // A guide you have opened often enough fades to the short version by itself (ramp.js A.helpFaded).
-  const level = () => A.helpLevel && A.helpLevel() === 'expert' ? 'expert' : A.helpFaded && A.helpFaded() && /^#\/guide\//.test(location.hash) ? 'expert' : 'new';
+  // fixp15 (p31 #6): "Not chosen yet" opens the beginner steps (ramp.js mode() says expert when nothing is chosen)
+  let picked = false; // tapped here, even where the choice can't be kept for a person (a shared device)
+  const level = () => A.helpLevel && A.helpLevel() === 'expert' && (picked || !A.helpChosen || A.helpChosen()) ? 'expert' : A.helpFaded && A.helpFaded() && /^#\/guide\//.test(location.hash) ? 'expert' : 'new';
   function levelSwitch(onChange){
     if (!A.setHelpLevel) return null;
     const mk = (l, t) => h('button',{type:'button', class:'gseg'+(level() === l ? ' on' : ''), 'aria-pressed':String(level() === l),
-      onclick:e => { e.preventDefault(); if (l === 'new' && A.helpFaded && A.helpFaded()) return A.keepHelp(null, true); A.setHelpLevel(l); onChange && onChange(); }}, t);
+      onclick:e => { e.preventDefault(); if (l === 'new' && A.helpFaded && A.helpFaded()) return A.keepHelp(null, true); picked = true; A.setHelpLevel(l); onChange && onChange(); }}, t);
     const seg = h('div',{class:'gsegs', role:'group', 'aria-label':'How much help'}, mk('new','🌱 New to this'), mk('expert','⚡ I know this'));
     return A.helpFaded && A.helpFaded() && A.helpLevel() !== 'expert' && /^#\/guide\//.test(location.hash) ? h('div',null, seg, A.fadeNote()) : seg;
   }
