@@ -258,6 +258,8 @@
         // Wave 11 (zv342): the sales tax rate typed in step 1, said back (or where to type it)
         h('p',{class:'qstax'}, h('b',null,'Sales tax: '), A.storeTax(here.id) != null ? A.storeTax(here.id)+'%'+(A.taxState().picked ? ' ('+A.taxState().label+')' : '')+'. ' : 'no rate yet. ',
           h('button',{class:'linkbtn',type:'button',onclick:() => go(0)}, A.storeTax(here.id) != null ? 'Change' : 'Type it')),
+        // Another register picked: its files were only ever offered under Settings. Not for a Shopify store (bringin.js).
+        A.VIEWS.bringin && A.usesShopify && !A.usesShopify() ? h('p',{class:'qsbring'}, h('b',null,'Coming from another system? '), 'Bring in your items, customers, team and past sales from the files it gives you (Square, Homebase or a spreadsheet). ', h('a',{class:'btn ghost sm',href:'#/bringin'},'Bring it in'), ' It stays under Settings for later.') : '',
         A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(A.aKind ? A.aKind(here.type) : 'your '+A.word('place'))+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),

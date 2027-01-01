@@ -121,6 +121,8 @@
     if (!counter()){ if (ow) bits.push('not paid: '+ow); if (ck) bits.push('old unpaid to check: '+ck); }
     if (k.pref) bits.push(PREF[k.pref] || k.pref);
     (k.traits||[]).slice(0, 2).forEach(t => bits.push(((TRAITS[t]||{}).t || t).toLowerCase()));
+    // only a note on the card: that note, not "Nothing to remember yet" right above it
+    const note = !bits.length && ((k.notes||[])[0] || {}).t; if (note) bits.push(note.length > 80 ? note.slice(0, 80)+'…' : note);
     return bits.join(' · ');
   }
 
@@ -553,6 +555,7 @@
       h('p',null,'Only the manager and owner can see these cards. Payment notes never show on the shared counter tablet. A customer who asks can see what we keep about them, and we take it off if they want. A reading profile (what they collect and own) starts only after they say OK, and news or offers only go to people who said yes to those, from a person, never automatically.')));
     if (!isMgr()){ v.append(h('div',{class:'card'}, 'Customer memory is for the store manager and the owner, so customers\' notes stay private. To find a special order, use ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
     const sb = searchBox(); v.append(h('div',{class:'card'}, sb.el));
+    { const bl = A.bringLink && !M().imports.length && A.bringLink('Customers in another system or a spreadsheet?', 'Bring in the file', true); if (bl) v.append(bl); }
     { const q = (location.hash.split('?')[1] || ''); if (q){ sb.inp.value = decodeURIComponent(q); sb.show(); } }
     setTimeout(() => sb.inp.focus(), 0);
     const owed = custs().flatMap(c => (peek(c.id).owes||[]).filter(x => !DONE.includes(x.status)).map(x => ({c, x})));
