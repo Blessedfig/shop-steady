@@ -820,6 +820,18 @@
       ]
     },
     {
+      "id": "sitcom-guide-online",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "sam"
+      ],
+      "where": "How-to guide \"online\" (The wrong drawer)",
+      "prompt": "Sam crouches behind the front counter with a desk drawer pulled out, peering inside it and holding a stapler up in one hand, puzzled. June stands on the customer side of the counter holding a tablet in both hands, tilting it toward Sam, a patient amused grin. Placement, left to right: June, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
+      "storyboard": true
+    },
+    {
       "id": "sitcom-guide-ein",
       "size": "1536x1024",
       "setting": "roscoe",
