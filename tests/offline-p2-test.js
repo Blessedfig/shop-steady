@@ -84,6 +84,21 @@ const TEAM = { main: [{ id: 'o1', n: 'Olive', tier: 'owner' }, { id: 'k1', n: 'K
   T.ok(/\d:\d\d [AP]M Clock-in/.test(b) && /Note for the next shift/.test(b) && /Hold/.test(b) && /Try now/.test(b), '2. See them lists what waits, with times: ' + b.replace(/\n/g, ' / ').slice(0, 220));
   T.ok(!/Shelf B|Pat/.test(b), '2. the list says what kind of thing, never what was typed');
 
+  // a full phone keeps nothing: never "saved"
+  const full = await p.evaluate(() => {
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => {
+      throw new Error('full');
+    };
+    SSApp.save(true);
+    SSApp.netbar(document.getElementById('netbar'));
+    const out = { toast: SSApp.savedWord('Sent to the owner ✓'), bar: document.getElementById('netbar').innerText };
+    Storage.prototype.setItem = put;
+    SSApp.save(true);
+    return Object.assign(out, { after: SSApp.savedWord('Sent to the owner ✓') });
+  });
+  T.ok(/^NOT saved yet: this phone is full/.test(full.toast) && /not saved yet/.test(full.bar) && !/everything is saved/.test(full.bar) && /^Saved on this phone/.test(full.after), '2. storage full: it says not saved, and to keep the app open: ' + full.toast);
+
   // 3. Clock out has the line
   await go('#/home');
   const warn = await p.evaluate(() => [...document.querySelectorAll('main .offwait.warn')].map(x => x.textContent).join(' | '));

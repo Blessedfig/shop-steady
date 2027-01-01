@@ -178,6 +178,17 @@ language sql stable security definer set search_path = public as $$
   select coalesce(ceil(extract(epoch from max(locked_until) - now())), 0)::int from public.desk_pin_fails where who = any(p_who) and locked_until > now() $$;
 revoke all on function public.pin_wait(text[]) from public, anon, authenticated;
 
+-- A manager's or the owner's PIN just matched on this login: remember when, so the save guard can tell a real OK (secure.sql pin_okd).
+create or replace function public.pin_noted(p_site text, p_person text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me text := lower(coalesce(auth.jwt() ->> 'email', ''));
+begin
+  if coalesce(public.person_level(p_site, p_person), '') not in ('manager','owner') then return; end if;
+  delete from public.desk_pin_oks where login = me and at < now() - interval '40 days';
+  insert into public.desk_pin_oks (login, site, person_id) values (me, p_site, p_person);
+end $$;
+revoke all on function public.pin_noted(text, text) from public, anon, authenticated;
+
 -- A PIN with no name tapped: which person has it? {id} on a match, {id:null} on a miss, {locked:seconds} when locked.
 -- Nobody can say whose misses these are, so 5 of them make every PIN with no name on this login wait. Names tapped first
 -- don't wait on them (Dec 28 2026: a passer-by's 5 wrong PINs under "Someone else" locked the closer's own name out).
@@ -199,6 +210,7 @@ begin
       where site = hit.site and person_id = hit.person_id;
     end if;
     if not hit.weak and public.pin_weak(p_pin) then update public.desk_pins set weak = true where site = hit.site and person_id = hit.person_id; end if;
+    perform public.pin_noted(p_site, hit.person_id);
     return jsonb_build_object('id', hit.person_id);
   end if;
   w := public.pin_miss(me, null, 5);
@@ -230,6 +242,7 @@ begin
     -- their own PIN can wipe only the misses on their own name, which were no guesses at anyone.
     delete from public.desk_pin_fails where who = mine and since > now() - interval '24 hours' returning fails into n;
     update public.desk_pin_fails set fails = greatest(0, fails - coalesce(n, 0)) where who = whole;
+    perform public.pin_noted(p_site, d.person_id);
     return jsonb_build_object('id', d.person_id);
   end if;
   w := public.pin_miss(mine, me, 5); w2 := public.pin_miss(whole, me, 15);

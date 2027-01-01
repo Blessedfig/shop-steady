@@ -604,7 +604,7 @@
                 class: 'btn ghost sm',
                 href:
                   'mailto:' +
-                  c.em +
+                  encodeURIComponent(c.em).replace(/%40/g, '@') +
                   '?subject=' +
                   encodeURIComponent(x.title + ', ' + day) +
                   '&body=' +

@@ -7,7 +7,10 @@
 // whole list and the totals (#/giftlist, Money > Cash). PRIVACY: store credit (any source) keeps its holder's name and
 // phone out of 'gift': they go in the 'custmem' area (custmem[site].gcc[card id] = {n, ph}), which only manager and
 // owner logins receive, like event sign-ups (used-book sellers' names were manager-only before). The front desk finds
-// store credit by number only. A gift card buyer's name may stay in 'gift' (c.who).
+// every card by number only. A gift card buyer's name is in 'gift' (c.who); the database leaves names out of what a login
+// below manager gets (supabase/secure.sql gift_mask), and it keeps every card and line as it was first saved (gift_keep).
+// What it couldn't match (no manager's PIN, no return or visit behind it, more used than was left) it marks with chk: a
+// manager sees those under "Worth a look". What only a manager's own login can save is not shown on the store tablet.
 // Fed by: used-book buys paid in store credit (usedin.js finish), Return or refund "Make the store credit" (away.js),
 // paper cards typed in by a manager. A front desk use over $50 or a new card over $200 needs a manager's or the owner's
 // PIN (A.pinAsk); the owner can change both numbers.
@@ -39,11 +42,17 @@
     const open = cards.filter(c => bal(c) > 0);
     return { n: open.length, sum: r2(open.reduce((a, c) => a + bal(c), 0)) };
   };
-  // A number the app makes: GC-4821 for a gift card, SC-4821 for store credit, never one already on the list.
+  const rand = () =>
+    typeof crypto !== 'undefined' && crypto.getRandomValues
+      ? crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296
+      : Math.random();
+  // A number the app makes: GC-4821-7305 for a gift card, SC-4821-7305 for store credit, never one already on the list.
   const makeNo = (kind, cards, rnd) => {
     const have = new Set(cards.map(c => norm(c.no)));
     for (let i = 0; i < 200; i++) {
-      const no = (kind === 'credit' ? 'SC-' : 'GC-') + String(1000 + Math.floor((rnd || Math.random)() * 9000));
+      // Eight digits (GC-4821-7305): with four, a guess could be somebody's card
+      const four = () => String(1000 + Math.floor((rnd || rand)() * 9000)),
+        no = (kind === 'credit' ? 'SC-' : 'GC-') + four() + '-' + four();
       if (!have.has(norm(no))) return no;
     }
     return (kind === 'credit' ? 'SC-' : 'GC-') + Date.now().toString().slice(-6);
@@ -81,6 +90,8 @@
   const RANK = { staff: 1, lead: 2, manager: 3, owner: 4 };
   const isMgr = () => (RANK[S().tier] || 0) >= 3;
   const isOwner = () => S().tier === 'owner';
+  // The database keeps names, paper cards, free cards and balance fixes to a manager's own login, whoever typed a PIN here
+  const canBoss = () => isMgr() && !(A.lowLogin && A.lowLogin());
   const today = () => A.isoDay(new Date());
   const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
   const hint = t => (newMode() ? h('p', { class: 'small muted' }, t) : '');
@@ -118,8 +129,8 @@
   };
   const privOf = id => (((S().custmem || {})[S().site] || {}).gcc || {})[id] || {};
   const phoneOf = id => privOf(id).ph || '';
-  // The name to show: a gift card's from the list; store credit's from the private area, managers and the owner only.
-  const nameOf = c => (c.kind === 'credit' ? (isMgr() ? privOf(c.id).n || '' : '') : c.who || '');
+  // The name to show, managers and the owner only: a gift card's from the list, store credit's from the private area.
+  const nameOf = c => (c.kind === 'credit' ? (isMgr() ? privOf(c.id).n || '' : '') : isMgr() ? c.who || '' : '');
   // Keeps a store credit holder's name (and phone) in the private area. A login that can't keep it drops it: a used-book
   // seller's name is still on the visit (under cost), and a manager's device copies it over (fromOld).
   const keepPriv = (id, o) => {
@@ -331,6 +342,14 @@
     return box;
   };
 
+  // The return was taken back (away.js Undo): what is left on its store credit comes off too. Returns what to say.
+  A.giftTakeBack = entry => {
+    const c = cards().find(x => x.id === 'rt-' + entry.id);
+    if (!c || !(bal(c) > 0)) return '';
+    voidCard(c);
+    return ' Store credit ' + c.no + ' is $0 now.';
+  };
+
   // ---------- the counter: #/gift and #/gift/<id> ----------
   const needPin = () => (RANK[S().tier] || 1) < RANK.manager;
   // A front desk step over the limit waits for a manager's or the owner's PIN, under the button.
@@ -364,8 +383,8 @@
     const q = h('input', {
       type: 'search',
       autocomplete: 'off',
-      'aria-label': 'Card number or name',
-      placeholder: 'GC-4821 or a name',
+      'aria-label': isMgr() ? 'Card number or name' : 'Card number',
+      placeholder: isMgr() ? 'GC-4821-7305 or a name' : 'GC-4821-7305',
       value: d.q,
       oninput: () => {
         d.q = q.value;
@@ -397,8 +416,12 @@
               h(
                 'p',
                 { class: 'small muted' },
-                'No card with that number or name. ' +
-                  (/[a-z]/i.test(d.q) && norm(d.q).length < 3 ? 'Type 3 letters or more of the name. ' : '') +
+                (isMgr()
+                  ? 'No card with that number or name. '
+                  : 'No card with that number. No number on it? A manager can look it up by name. ') +
+                  (isMgr() && /[a-z]/i.test(d.q) && norm(d.q).length < 3
+                    ? 'Type 3 letters or more of the name. '
+                    : '') +
                   'A paper card? ' +
                   (isMgr() ? 'Type it in below.' : 'A manager types it in first.'),
               ),
@@ -416,7 +439,7 @@
         h(
           'label',
           { class: 'f' },
-          'Card number or name',
+          isMgr() ? 'Card number or name' : 'Card number',
           h('div', { class: 'row' }, q, h('button', { class: 'btn', type: 'button', onclick: show }, 'Find')),
         ),
         res,
@@ -424,15 +447,15 @@
     );
     if (d.q) show();
     v.append(sellBox(sellOpen || d.sell));
-    if (isMgr()) v.append(paperBox());
+    if (canBoss()) v.append(paperBox());
+    else if (isMgr()) v.append(A.ownPhone('Type in an old paper card, a free card or a name'));
     if (isMgr())
       v.append(
         h('p', { class: 'small' }, h('a', { href: '#/giftlist' }, 'Every card and what the store owes on them ›')),
       );
   }
   function sellBox(open) {
-    const L = lim(),
-      mgr = isMgr();
+    const L = lim();
     const amt = h('input', { inputmode: 'decimal', autocomplete: 'off', placeholder: '25.00' });
     const no = h('input', { autocomplete: 'off', placeholder: 'Empty: the app makes one' });
     const who = h('input', { autocomplete: 'off', placeholder: 'Optional' });
@@ -451,7 +474,7 @@
       if (typed && cards().some(c => norm(c.no) === norm(typed)))
         return toast('That number is already on the list. Look it up above.', { mood: 'thinking' });
       okFirst(btn.parentNode, a > L.add, 'Over ' + money(L.add) + ': a manager OKs a new card this big.', ok => {
-        const c = make({ kind: 'gift', amt: a, no: typed, who: who.value, from: mgr ? from.value : 'sold', ok });
+        const c = make({ kind: 'gift', amt: a, no: typed, who: who.value, from: canBoss() ? from.value : 'sold', ok });
         A.save();
         D().sell = false;
         amt.value = no.value = who.value = '';
@@ -496,7 +519,10 @@
       h('label', { class: 'f' }, 'Amount ($)', amt),
       h('label', { class: 'f' }, 'Card number (printed on it)', no),
       h('label', { class: 'f' }, 'Name (optional)', who),
-      mgr ? h('label', { class: 'f' }, 'How did they get it?', from) : '',
+      isMgr()
+        ? ''
+        : h('p', { class: 'small muted' }, 'Managers and the owner see the name. Write the number on the card.'),
+      canBoss() ? h('label', { class: 'f' }, 'How did they get it?', from) : '',
       h('div', { class: 'row' }, btn),
       hint(
         'Over ' +
@@ -566,6 +592,84 @@
       ),
     );
   }
+  // Two devices can use the same card. Get the newest balance first (4 seconds at most), and send the use right away.
+  const live = () => !!(A.sb && !A.demo && A.sync && A.sync.pull);
+  const unsure = () => live() && !!(A.offline && A.offline.queued());
+  const newest = () =>
+    !live() || unsure()
+      ? Promise.resolve()
+      : Promise.race([Promise.resolve(A.sync.pull()).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+  const sendNow = () => {
+    if (live())
+      Promise.resolve(A.sync.push())
+        .catch(() => {})
+        .then(() => /^#\/gift\//.test(location.hash) && A.route());
+  };
+  // Why the database marked a card or a line (supabase/secure.sql gift_keep), for a manager or the owner
+  const CHK = {
+    ok: "Over the limit, and no manager's PIN was typed on that login.",
+    over: 'More was used than was left. It may have been used on two devices at the same time.',
+    kind: 'A paper or free card that did not come from a manager.',
+    return: 'Store credit with no refund decision for that amount behind it, or over the refund limit.',
+    visit: 'Store credit with no used-book visit for that amount behind it.',
+    twice: 'Another card already has this number.',
+    undo: 'An older use was put back on the card.',
+    void: 'An older card was taken back to $0.',
+  };
+  function lookBox(list) {
+    const L = [];
+    list.forEach(c =>
+      [c].concat(c.hist || []).forEach(x => {
+        if (x.chk && !x.seen) L.push({ c, x });
+      }),
+    );
+    if (!L.length) return null;
+    return h(
+      'div',
+      { class: 'card gclookat' },
+      h('h2', null, 'Worth a look (' + L.length + ')'),
+      L.slice(0, 50).map(({ c, x }) =>
+        h(
+          'div',
+          { class: 'item' },
+          h('a', { href: '#/gift/' + c.id }, h('b', null, c.no + ' · ' + money(Math.abs(+x.amt || 0)))),
+          h(
+            'span',
+            { class: 'small' },
+            ' ' +
+              [A.fmtDate(x.day || c.day), x.by, x.lg && x.lg !== x.by ? 'from the login "' + x.lg + '"' : '']
+                .filter(Boolean)
+                .join(' · '),
+          ),
+          h(
+            'p',
+            { class: 'small' },
+            CHK[x.chk] || 'Check this one.',
+            x.late
+              ? ' It reached the store later, at ' + hm(x.late) + ' on ' + A.fmtDate(A.isoDay(new Date(x.late))) + '.'
+              : '',
+          ),
+          !isOwner() && x.lg && x.lg === A.myName
+            ? h('p', { class: 'small muted' }, 'It came from your login, so someone else looks at it.')
+            : canBoss()
+              ? h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => {
+                      x.seen = A.me();
+                      A.save();
+                      A.route();
+                    },
+                  },
+                  'I looked at it',
+                )
+              : '',
+        ),
+      ),
+    );
+  }
   function cardView(v, c) {
     const b = bal(c),
       L = lim(),
@@ -589,6 +693,25 @@
             money(d.done.use) +
             ' as the gift card payment' +
             (d.done.more > 0 ? ' and ' + money(d.done.more) + ' in cash or card.' : '.'),
+        ),
+      );
+    if (b < 0)
+      v.append(
+        h(
+          'p',
+          { class: 'card msg warn gcover' },
+          h('b', null, 'More was used than this card had: ' + money(-b) + ' too much. '),
+          'It was used somewhere else too. Is the customer still here? Collect ' +
+            money(-b) +
+            ' in cash or card. If not, tell a manager.',
+        ),
+      );
+    else if (b > 0 && unsure())
+      v.append(
+        h(
+          'p',
+          { class: 'small gcoffline' },
+          'No signal: this is what this device last saw. It can’t check if the card was used somewhere else since.',
         ),
       );
     if (b <= 0)
@@ -628,17 +751,34 @@
       };
       total.oninput = redo;
       note.oninput = redo;
+      let busy = false; // a second tap while the newest balance is on its way
       btn.onclick = () => {
-        const u = useSay(bal(c), A.amt(total.value));
-        if (!(u.use > 0)) return;
-        okFirst(btn.parentNode, u.use > L.use, 'Over ' + money(L.use) + ': a manager OKs a use this big.', ok => {
+        const u = useSay(bal(c), A.amt(total.value)),
+          said = note.value.trim();
+        if (!(u.use > 0) || busy) return;
+        okFirst(btn.parentNode, u.use > L.use, 'Over ' + money(L.use) + ': a manager OKs a use this big.', async ok => {
+          if (busy) return;
+          busy = true;
+          await newest();
+          busy = false;
           const c2 = byId(c.id) || c,
-            u2 = useSay(bal(c2), u.use + u.more),
-            ln = line(-u2.use, note.value.trim(), ok ? { ok } : null);
+            u2 = useSay(bal(c2), u.use + u.more);
+          // used on another device since this page was drawn: say so before anything is written down
+          if (u2.use < u.use) {
+            toast(
+              'This card was just used somewhere else. ' +
+                money(Math.max(0, bal(c2))) +
+                ' is left. Check it and tap Use again.',
+              { mood: 'thinking' },
+            );
+            return A.route();
+          }
+          const ln = line(-u2.use, said, ok ? { ok } : null);
           c2.hist.push(ln);
           A.save();
           d.total = d.note = '';
           d.done = { id: c2.id, use: u2.use, more: u2.more, at: ln.at };
+          sendNow();
           A.undoToast(
             'Used ' + money(u2.use) + ' on ' + c2.no + '. Left: ' + money(bal(c2)) + '.',
             () => {
@@ -676,7 +816,9 @@
       );
       redo();
     }
-    if (isMgr()) v.append(mgrBox(c));
+    if (canBoss()) v.append(mgrBox(c));
+    else if (isMgr()) v.append(A.ownPhone('Change the name or fix the balance'));
+    if (isMgr()) v.append(lookBox([c]) || '');
     v.append(
       h(
         'div',
@@ -707,6 +849,7 @@
                 (+x.amt < 0 ? '−' + money(-x.amt) : x.amt > 0 ? '+' + money(x.amt) : '') +
                 ' · ' +
                 x.by +
+                (isMgr() && x.lg && x.lg !== x.by ? ' (login: ' + x.lg + ')' : '') +
                 (x.ok ? ' (OK: ' + x.ok + ')' : '') +
                 (x.note ? ' · ' + x.note : ''),
             ),
@@ -831,6 +974,10 @@
           : h('p', { class: 'muted small' }, 'Nothing owed. New cards show here.'),
       ),
     );
+    {
+      const lb = lookBox(all);
+      if (lb) v.append(lb);
+    }
     if (old.length)
       v.append(
         h(

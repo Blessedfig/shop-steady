@@ -318,6 +318,7 @@
   // Reply), and the customer's phone waits in this person's drafts for the next send (a5: it came back empty).
   const takeBack = x => { x.undone = new Date().toISOString(); const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null;
     if (a){ a.back = x.undone; if (!a.done) a.done = 'back'; }
+    const gc = A.giftTakeBack ? A.giftTakeBack(x) : ''; if (gc) toast('Undone.' + gc); // its store credit, if one was made
     if (x.phone) phoneDrafts['sit:'+x.sit] = x.phone; A.save(); };
   // Dec 27 (a11): a refund this person sent as needed today, still without the owner's answer (shifts.js says so at clock-out)
   A.refundWaiting = name => HB().awayLog.find(x => x.sit === 'refund' && x.sent && !x.undone && !ownerSaid(x) && new Date(x.sent).toDateString() === new Date().toDateString() && A.samePerson(x.by, name)) || null;

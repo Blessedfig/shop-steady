@@ -31,8 +31,8 @@
   // The areas shared since Dec 8 wait for supabase/photos.sql (it makes compare/checkup manager-and-owner only and
   // lets the database take the new names); until it has run they stay on this device, as before.
   const LATE = ['guideDone','guideReports','trends','compare','checkup']; let lateOk = false;
-  let gateOk = false, oppsOk = false, hmOk = false, cmOk = false, stOk = false, hhOk = false, planOk = false; // Business plan, Your building, Get loan-ready wait for household.sql of Dec 20 // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql, 'custmem' (customer memory) for supabase/secure.sql of Dec 4
-  const shareable = k => k === 'household' ? hhOk && ownerGateOk : PLANS.includes(k) ? planOk && ownerGateOk : k === 'duties' ? dutiesOk : LATE.includes(k) ? lateOk : k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : k === 'stays' ? stOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
+  let gateOk = false, oppsOk = false, hmOk = false, cmOk = false, stOk = false, hhOk = false, planOk = false, giftOk = false; // 'gift' waits for supabase/secure.sql of Jan 1, which keeps its history and leaves names out. // Business plan, Your building, Get loan-ready wait for household.sql of Dec 20 // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql, 'custmem' (customer memory) for supabase/secure.sql of Dec 4
+  const shareable = k => k === 'household' ? hhOk && ownerGateOk : PLANS.includes(k) ? planOk && ownerGateOk : k === 'duties' ? dutiesOk : LATE.includes(k) ? lateOk : k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : k === 'stays' ? stOk : k === 'gift' ? giftOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const REFUSED = /\b(big-removal|punch-changed|punch-removed|punch-time)\b/; // saves the database turns down for staff (secure.sql)
   const VKEY = 'shop-steady-sync';
@@ -421,7 +421,7 @@
     // Moved to a lower level since last time: also what this level reads without costs or other people's hours (it loads
     // again, masked), unless a change of their own is still waiting in it; and the facts, sales and photos kept here.
     if ((RANK[before] || 0) > (RANK[role] || 1)){
-      if (role === 'staff') ['shifts','inv','receiving','usedin','oneoff','intake'].forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
+      if (role !== 'manager') ['gift','usedin'].concat(role === 'staff' ? ['shifts','inv','receiving','oneoff','intake'] : []).forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
       if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); }
     }
     // Receipts someone below manager logged before they had a way out (taxlog.js handIn): in the shared tax area a manager checks them
@@ -439,14 +439,14 @@
       yes('private_doc', 'opps'), yes('private_doc', 'handmoney'), yes('private_doc', 'custmem'), yes('private_doc', 'compare'),
       both(yes('owner_doc', 'household'), yes('private_doc', 'household')),
       both(yes('owner_doc', 'loanready'), yes('private_doc', 'loanready')),
-      yes('private_doc', 'stays')]); // rental money waits for supabase/rentals.sql
+      yes('private_doc', 'stays'), yes('masked_doc', 'gift')]); // rental money waits for supabase/rentals.sql
     gates.catch(() => {}); // a lost connection is thrown where the answers are used, below
     [A.myName, A.mfa, A.myPay] = await Promise.all([answer('my_name'), answer('mfa_status'), answer('my_pay')]); // my_pay: this person's own pay rate, if a manager linked their sign-in on the Team screen
     try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role, id:(A.myPay || {}).id, name:A.myName || undefined})); } catch(e){} // pass 2 (p05): for opening offline
     // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
     if (A.mfa && A.mfa.required && !A.mfa.done && (A.mfa.listed_role === 'owner' || A.mfa.listed_role === 'manager'))
       A.fixToast({msg:'Your '+A.tierName(A.mfa.listed_role)+' screens are locked until you turn on two-step sign-in for this login. It takes about 2 minutes.', fix:'#/safety', fixText:'Set it up'});
-    [gateOk, ownerGateOk, dutiesOk, oppsOk, hmOk, cmOk, lateOk, hhOk, planOk, stOk] = await gates;
+    [gateOk, ownerGateOk, dutiesOk, oppsOk, hmOk, cmOk, lateOk, hhOk, planOk, stOk, giftOk] = await gates;
     A.custmemShared = cmOk; A.plansShared = planOk && ownerGateOk;
     A.staysShared = stOk;
     applyRole(); ready = true;

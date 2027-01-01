@@ -4,10 +4,11 @@
 //   A. rules: balance from the lines, what the card pays and what to collect, lookup by number or name, app-made numbers
 //   B. the owner sells a $25 card: the register reminder (custom item "Gift card", tax off) and the entry
 //   C. front desk: the tile, lookup by number, a partial use, "Collect $X more", Undo adds a line (nothing erased);
-//      no whole list, no totals; a 2-letter name finds nothing; a use over $50 and a new card over $200 ask a manager's PIN
+//      no whole list, no totals; by number only, no names; a use over $50 and a new card over $200 ask a manager's PIN
 //   D. used-book buys: old store credit (the simple owed list) joins the list once; store credit names and phones stay
 //      in custmem (a name already written in 'gift' moves there); front desk finds store credit by number only, no name
 //   E. Return or refund: "Make the store credit" makes one entry, a second tap doesn't make another
+//   G. a return taken back zeroes its store credit; used twice; what the database marked (supabase/secure.sql gift_keep)
 //   F. a manager types in a paper card; the owner's list: owed total, oldest first, not used in 12 months
 const fs = require('fs'),
   path = require('path');
@@ -37,8 +38,8 @@ const ok = (c, m) => {
   ok(G.find(L, 'gc 4821').length === 1 && G.find(L, '123456').length === 0 && G.find(L, '000123456').length === 1, 'A. number lookup ignores dashes and spaces');
   ok(G.find(L, 'pat').length === 2 && G.find(L, 'pat ex').length === 1 && G.find(L, 'pa').length === 0, 'A. name lookup: 3 letters or more, every word');
   const no = G.makeNo('credit', L, () => 0.5);
-  ok(/^SC-\d{4}$/.test(no) && no !== 'SC-1002', 'A. app-made number ' + no);
-  ok(G.makeNo('gift', [{ no: 'GC-5500' }], (() => { let i = 0; return () => (i++ ? 0.1 : 0.5); })()) === 'GC-1900', 'A. a number already on the list is skipped');
+  ok(/^SC-\d{4}-\d{4}$/.test(no), 'A. app-made number ' + no);
+  ok(G.makeNo('gift', [{ no: 'GC-5500-5500' }], (() => { let i = 0; return () => (i++ > 1 ? 0.1 : 0.5); })()) === 'GC-1900-1900', 'A. a number already on the list is skipped');
   ok(G.idle({ amt: 5, day: '2025-11-30', hist: [] }, '2026-12-31') && !G.idle({ amt: 5, day: '2025-11-30', hist: [{ amt: -1, day: '2026-06-01' }] }, '2026-12-31'), 'A. unused 12+ months counts from the last use');
   ok(!G.idle({ amt: 5, day: '2025-01-01', hist: [{ amt: -5, day: '2025-02-01' }] }, '2026-12-31'), 'A. a used-up card is not "unused"');
   const o = G.owed([{ amt: 10, hist: [] }, { amt: 5, hist: [{ amt: -5 }] }, { amt: 7.25, hist: [] }]);
@@ -131,10 +132,10 @@ const ok = (c, m) => {
     await go('#/gift', 'staff');
     let t = await txt();
     ok(!/Every card and what the store owes|Type in an old paper card|Owed on/.test(t), 'C. front desk: no whole list, no totals, no paper cards');
-    const q = page.getByLabel('Card number or name');
-    await q.fill('pa');
+    const q = page.locator('main .gclook input');
+    await q.fill('pat example');
     await page.getByRole('button', { name: 'Find' }).click();
-    ok(/Type 3 letters or more/.test(await txt()) && !/GC-7001/.test(await txt()), 'C. 2 letters of a name find nothing');
+    ok(/A manager can look it up by name/.test(await txt()) && !/GC-7001/.test(await txt()), 'C. a name finds nothing at the counter: managers look up by name');
     await q.fill('gc 7001');
     await page.getByRole('button', { name: 'Find' }).click();
     await page.waitForTimeout(200);
@@ -146,6 +147,7 @@ const ok = (c, m) => {
     await tot.fill('10');
     t = await txt();
     ok(/\$15\.00 stays on the card/.test(t), 'C. a smaller sale: what stays on the card');
+    ok(!/Pat Example/.test(t), 'C. the front desk sees no name on a card');
     await page.getByRole('button', { name: 'Use $10.00' }).click();
     await page.waitForTimeout(500);
     let g = (await gift()).find(x => x.id === id);
@@ -207,11 +209,11 @@ const ok = (c, m) => {
       return Object.values(gc).map(x => x.n).filter(Boolean).filter(n => pub.includes(n)).concat((S.gift[S.site].cards || []).filter(c => c.kind === 'credit' && c.who).map(c => c.who)); });
     ok(!credNames.length && !/Lee Sample|Kit Demo|Dale Sample/.test(priv.pub), 'D. no store credit name anywhere in S().gift ' + credNames.join(', '));
     await go('#/gift', 'staff');
-    const q = page.getByLabel('Card number or name');
+    const q = page.locator('main .gclook input');
     await q.fill('Lee Sample');
     await page.getByRole('button', { name: 'Find' }).click();
     await page.waitForTimeout(200);
-    ok(!/SC-\d{4}/.test(await txt()), 'D. front desk: store credit is not found by name');
+    ok(!/SC-\d{4}-/.test(await txt()), 'D. front desk: store credit is not found by name');
     const no = await page.evaluate(() => { const S = SSApp.state(); return S.gift[S.site].cards.find(c => c.link === 'old1').no; });
     await q.fill(no);
     await page.getByRole('button', { name: 'Find' }).click();
@@ -236,7 +238,33 @@ const ok = (c, m) => {
     });
     const g = (await gift()).filter(x => x.link === 'wtest1');
     ok(g.length === 1 && g[0].kind === 'credit' && g[0].from === 'return' && g[0].amt === 12.5, 'E. "Make the store credit" makes one store credit entry');
-    ok(/Store credit SC-\d{4}: \$12\.50/.test(made.said) && /Store credit SC-\d{4}/.test(made.again), 'E. a second look shows the one already made');
+    ok(/Store credit SC-\d{4}-\d{4}: \$12\.50/.test(made.said) && /Store credit SC-\d{4}-\d{4}/.test(made.again), 'E. a second look shows the one already made');
+  });
+
+  await step('G', async () => {
+    await go('#/gift', 'staff');
+    const back = await page.evaluate(() => {
+      const S = SSApp.state(), card = S.gift[S.site].cards.find(c => c.link === 'wtest1');
+      card.id = 'rt-wtest1';
+      const said = SSApp.giftTakeBack({ id: 'wtest1' });
+      return { said, left: SSGift.bal(card), again: SSApp.giftTakeBack({ id: 'wtest1' }) };
+    });
+    ok(back.left === 0 && /is \$0 now/.test(back.said) && back.again === '', 'G. a return taken back takes its store credit back too');
+    await page.evaluate(() => {
+      const S = SSApp.state(), at = new Date().toISOString();
+      S.gift[S.site].cards.push({ id: 'gmark', no: 'GC-7777', kind: 'gift', amt: 300, day: '2026-12-31', from: 'sold', by: 'Sam', lg: 'Front desk', chk: 'ok', at, hist: [{ id: 'gm1', at, day: '2026-12-31', amt: -200, by: 'Sam' }, { id: 'gm2', at, day: '2026-12-31', amt: -120, by: 'Kit', chk: 'over' }] });
+      SSApp.save(true);
+    });
+    await go('#/gift/gmark', 'staff');
+    let t = await txt();
+    ok(/More was used than this card had: \$20\.00 too much/.test(t) && !/Worth a look/.test(t), 'G. used twice: what to collect; the front desk sees no marks');
+    await go('#/giftlist', 'manager');
+    t = await txt();
+    ok(/Worth a look \(2\)/.test(t) && /no manager's PIN was typed on that login/.test(t) && /from the login "Front desk"/.test(t), 'G. a manager sees what the database marked, and the login');
+    await page.getByRole('button', { name: 'I looked at it' }).first().click();
+    await page.waitForTimeout(300);
+    ok(/Worth a look \(1\)/.test(await txt()), 'G. looked at: off the list');
+    await page.evaluate(() => { const S = SSApp.state(); S.gift[S.site].cards = S.gift[S.site].cards.filter(c => c.id !== 'gmark'); SSApp.save(true); });
   });
 
   await step('F', async () => {
@@ -249,7 +277,7 @@ const ok = (c, m) => {
     await f.getByRole('button', { name: 'Save the paper card' }).click();
     await page.waitForTimeout(400);
     const p = (await gift()).find(x => x.from === 'paper');
-    ok(p && p.amt === 15 && p.day === '2025-10-01' && /^GC-\d{4}$/.test(p.no), 'F. paper card typed in with an app-made number');
+    ok(p && p.amt === 15 && p.day === '2025-10-01' && /^GC-\d{4}-\d{4}$/.test(p.no), 'F. paper card typed in with an app-made number');
     await go('#/giftlist', 'owner');
     const t = await txt();
     const all = await gift(),

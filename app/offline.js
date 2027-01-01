@@ -15,7 +15,12 @@
   const on = () => !!(A.sb && !A.demo && A.sync);
   const queued = () => on() && (navigator.onLine === false || A.sync.failing());
   const dev = () => (A.sharedTablet && A.sharedTablet() ? 'tablet' : 'phone');
-  const WORD = () => 'Saved on this ' + dev() + '. Sends when the signal is back.';
+  // Storage full (shell.js save): what is typed is only on the screen, and closing the app loses it. Never say "saved" then.
+  const full = () => !!(A.storageFull && A.storageFull());
+  const WORD = () =>
+    full()
+      ? 'NOT saved yet: this ' + dev() + ' is full. Keep the app open until the signal is back.'
+      : 'Saved on this ' + dev() + '. Sends when the signal is back.';
 
   // ---------- the toast words ----------
   const CLAIM = /^✓?\s*(?:Sent|Passed on|Saved|Test sent)\b.*?(?:[.!]|\s*✓)(?=\s|$)\s*/;
@@ -161,7 +166,9 @@
     bar.hidden = false;
     bar.className = 'netbar';
     const back = !off && Date.now() - backAt < 20000;
-    const lead = off
+    const lead = full()
+      ? 'This ' + dev() + ' is full and can’t reach the server, so the newest changes are not saved yet. Keep the app open until the signal is back.'
+      : off
       ? "You're offline. Keep working: everything is saved on this " + dev() + '.'
       : back
         ? 'Back online. Sending now…'

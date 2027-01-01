@@ -5098,6 +5098,148 @@ begin
   return n;
 end $$;
 
+-- Gift cards, store credit and used-book visits (Jan 1 2027) ----------------------------------------------------------
+-- A manager's or the owner's PIN typed on a login, so the save guard can tell a real OK from a typed name (pins.sql adds them).
+create table if not exists public.desk_pin_oks (
+  login     text not null,
+  site      text not null,
+  person_id text not null,
+  at        timestamptz not null default now()
+);
+create index if not exists desk_pin_oks_login on public.desk_pin_oks (login, at);
+alter table public.desk_pin_oks enable row level security;
+revoke all on public.desk_pin_oks from public, anon, authenticated;
+-- was a manager's PIN typed on this login around then (or just now, for a device whose clock is off)?
+create or replace function public.pin_okd(p_site text, p_at timestamptz) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.desk_pin_oks where login = lower(coalesce(auth.jwt() ->> 'email', '')) and site = p_site
+    and (at between p_at - interval '15 minutes' and p_at + interval '5 minutes' or at > now() - interval '15 minutes')) $$;
+revoke all on function public.pin_okd(text, timestamptz) from public, anon, authenticated;
+
+-- an amount of money, or null when it isn't a plain number of a sensible size
+create or replace function public.money_of(j jsonb) returns numeric language sql immutable as $$
+  select case when jsonb_typeof(j) = 'number' and abs((j #>> '{}')::numeric) <= 100000 then round((j #>> '{}')::numeric, 2) end $$;
+create or replace function public.list_of(j jsonb) returns jsonb language sql immutable as $$ select case when jsonb_typeof(j) = 'array' then j else '[]'::jsonb end $$;
+-- what is left on a card: the starting amount and every line
+create or replace function public.gift_left(c jsonb) returns numeric language sql immutable as $$
+  select coalesce(public.money_of(c -> 'amt'), 0) + coalesce((select sum(public.money_of(x.value -> 'amt')) from jsonb_array_elements(public.list_of(c -> 'hist')) x), 0) $$;
+-- what the database itself writes on a card, a line or a visit: the login it came from (lg), when it got here if that was later (late),
+-- why a manager should look (chk), and who looked (seen). Only managers and the owner get these.
+create or replace function public.gift_stamp(x jsonb, who text, why text) returns jsonb language sql stable as $$
+  select (x - array['lg','late','chk','seen']) || jsonb_build_object('lg', who)
+    || case when public.clock_ts(x ->> 'at') is null or public.clock_ts(x ->> 'at') > now() + interval '5 minutes' then jsonb_build_object('at', public.clock_text(now())) else '{}'::jsonb end
+    || case when public.clock_ts(x ->> 'at') < now() - interval '30 minutes' then jsonb_build_object('late', public.clock_text(now())) else '{}'::jsonb end
+    || case when why is null then '{}'::jsonb else jsonb_build_object('chk', why) end $$;
+
+-- The lines a save adds to one card. c: the card as it is, without them; q: the card as it was sent. A line once there is never
+-- changed or taken out. Below store manager a line takes money off, or puts back one use, whole and once (Undo). Two devices that
+-- both used the last of a card both did it, so both lines stay and the card shows less than nothing: chk says over.
+create or replace function public.gift_lines(c jsonb, q jsonb, r int, who text, s text, top numeric) returns jsonb language plpgsql stable as $$
+declare h jsonb := public.list_of(c -> 'hist'); had int := jsonb_array_length(public.list_of(c -> 'hist')); left_now numeric; x jsonb; t jsonb; a numeric; ti timestamptz; why text;
+begin
+  if not exists (select 1 from jsonb_array_elements(public.list_of(q -> 'hist')) y where not exists (select 1 from jsonb_array_elements(h) z where z.value ->> 'id' = y.value ->> 'id')) then return c; end if;
+  left_now := public.gift_left(c);
+  for x in select value from jsonb_array_elements(public.list_of(q -> 'hist')) with ordinality e(value, i) order by i loop
+    if jsonb_typeof(x) is distinct from 'object' then continue; end if;
+    if coalesce(x ->> 'id', '') = '' then x := x || jsonb_build_object('id', 'g' || gen_random_uuid()); end if;
+    if exists (select 1 from jsonb_array_elements(h) z where z.value ->> 'id' = x ->> 'id') then continue; end if;
+    a := public.money_of(x -> 'amt'); ti := coalesce(public.clock_ts(x ->> 'at'), now()); why := null;
+    if a is null then continue; end if;
+    if r < 3 then
+      x := x - 'fix';
+      if a = 0 then continue;
+      elsif a > 0 then
+        select z.value into t from jsonb_array_elements(h) z where z.value ->> 'id' = x ->> 'undo';
+        if t is null or public.money_of(t -> 'amt') is distinct from -a or t ? 'void' or t ? 'fix'
+           or exists (select 1 from jsonb_array_elements(h) z where z.value ->> 'undo' = x ->> 'undo') then continue; end if;
+        if ti > coalesce(public.clock_ts(t ->> 'at'), ti) + interval '10 minutes' then why := 'undo'; end if;
+      elsif x ? 'void' then
+        if ti > coalesce(public.clock_ts(c ->> 'at'), ti) + interval '10 minutes' then why := 'void'; end if;
+      elsif -a > top and not public.pin_okd(s, ti) then why := 'ok'; end if;
+    end if;
+    if a < 0 and left_now + a < 0 then why := 'over'; end if;
+    left_now := left_now + a;
+    h := h || jsonb_build_array(public.gift_stamp(x || jsonb_build_object('amt', a), who, why) || case when x ? 'note' then jsonb_build_object('note', left(x ->> 'note', 200)) else '{}'::jsonb end);
+  end loop;
+  return c || jsonb_build_object('hist', h);
+end $$;
+
+-- One location of 'gift' after a save below owner. The limits (set) are the owner's. A card stays as it was made, and none goes away;
+-- a manager can change the name on it, and tick off one that was marked for a look (not their own).
+-- A new card is money the store owes. Nothing here can tell if the customer paid, so what doesn't match is kept and marked (chk):
+--   ok: over the limit for a new one and no manager's PIN. kind: an old paper card or a free one, which managers make. twice: a number already in use.
+--   visit, return: store credit with no used-book visit or no refund decision of that amount, inside the limit, behind it.
+create or replace function public.gift_keep(o jsonb, n jsonb, r int, who text, s text, visits jsonb, decided jsonb, refund numeric) returns jsonb language plpgsql stable as $$
+declare out jsonb[] := '{}'; e record; p jsonb; q jsonb; c jsonb; a numeric; why text; use_top numeric; new_top numeric; num text;
+begin
+  if jsonb_typeof(o) is distinct from 'object' then o := '{}'::jsonb; end if; if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
+  use_top := coalesce(nullif(greatest(public.money_of(o #> '{set,useMax}'), 0), 0), 50); new_top := coalesce(nullif(greatest(public.money_of(o #> '{set,newMax}'), 0), 0), 200);
+  for e in
+    with a as (select distinct on (k) * from (select value v, i, value ->> 'id' k from jsonb_array_elements(public.list_of(o -> 'cards')) with ordinality x(value, i) where coalesce(value ->> 'id', '') <> '') z order by k, i),
+         b as (select distinct on (k) * from (select value v, i, value ->> 'id' k from jsonb_array_elements(public.list_of(n -> 'cards')) with ordinality x(value, i) where jsonb_typeof(value) = 'object' and coalesce(value ->> 'id', '') <> '') z order by k, i)
+    select a.v p, b.v q from a full join b using (k) order by a.i nulls last, b.i
+  loop
+    p := e.p; q := e.q;
+    if p is not null then
+      if q is null or q = p then out := out || p; continue; end if;
+      c := p;
+      if r = 3 then
+        if p ->> 'kind' is distinct from 'credit' or not q ? 'who' then c := (c - 'who') || case when q ? 'who' then jsonb_build_object('who', left(q ->> 'who', 80)) else '{}'::jsonb end; end if;
+        if p ? 'chk' and not p ? 'seen' and q ? 'seen' and p ->> 'lg' is distinct from who then c := c || jsonb_build_object('seen', who); end if;
+        -- a name written in an old line moves to the private area; a marked line is ticked off
+        c := c || jsonb_build_object('hist', (select coalesce(jsonb_agg(h.value
+            || case when h.value ->> 'note' like 'Name: %' and y.v ->> 'note' = 'Name changed' then '{"note":"Name changed"}'::jsonb else '{}'::jsonb end
+            || case when h.value ? 'chk' and not h.value ? 'seen' and y.v ? 'seen' and h.value ->> 'lg' is distinct from who then jsonb_build_object('seen', who) else '{}'::jsonb end order by h.i), '[]'::jsonb)
+          from jsonb_array_elements(public.list_of(p -> 'hist')) with ordinality h(value, i) left join lateral (select z.value v from jsonb_array_elements(public.list_of(q -> 'hist')) z where z.value ->> 'id' = h.value ->> 'id' limit 1) y on true));
+      end if;
+      out := out || public.gift_lines(c, q, r, who, s, use_top); continue;
+    end if;
+    a := public.money_of(q -> 'amt'); why := null; if a is null or a <= 0 then continue; end if;
+    if r < 3 then
+      if q ->> 'from' = 'usedbuy' and not exists (select 1 from jsonb_array_elements(visits) v where 'uv-' || (v.value ->> 'id') = q ->> 'id' and v.value ->> 'status' = 'done' and public.money_of(v.value #> '{cost,credit}') = a) then why := 'visit';
+      elsif q ->> 'from' = 'return' and (a > refund or not exists (select 1 from jsonb_array_elements(decided) d where 'rt-' || (d.value ->> 'id') = q ->> 'id' and d.value ->> 'how' = 'credit' and d.value ->> 'ok' = 'true' and coalesce(d.value ->> 'undone', '') = '' and public.money_of(d.value -> 'amt') = a)) then why := 'return';
+      elsif coalesce(q ->> 'from', '') not in ('sold','usedbuy','return') then why := 'kind'; end if;
+      if why is null and a > new_top and not public.pin_okd(s, coalesce(public.clock_ts(q ->> 'at'), now())) then why := 'ok'; end if;
+      num := upper(regexp_replace(coalesce(q ->> 'no', ''), '[^A-Za-z0-9]', '', 'g'));
+      if why is null and exists (select 1 from unnest(out) y where upper(regexp_replace(coalesce(y ->> 'no', ''), '[^A-Za-z0-9]', '', 'g')) = num) then why := 'twice'; end if;
+    end if;
+    c := public.gift_stamp(q - 'hist', who, why) || jsonb_build_object('amt', a, 'hist', '[]'::jsonb);
+    if c ->> 'kind' = 'credit' then c := c - 'who'; end if;
+    out := out || public.gift_lines(c, q, r, who, s, use_top);
+  end loop;
+  return (o || n - 'set') || case when o ? 'set' then jsonb_build_object('set', o -> 'set') else '{}'::jsonb end || jsonb_build_object('cards', to_jsonb(out));
+end $$;
+
+-- One location of 'usedin' after a save below owner: what may be offered and paid in cash is the owner's to set. A buying visit stays
+-- as it was written (seller, books, money, who), and none goes away; a cash buy over the limit waits for the owner's OK.
+create or replace function public.usedin_keep(o jsonb, n jsonb, r int, who text) returns jsonb language plpgsql stable as $$
+declare top numeric; mine constant text[] := array['buyMax','buyAt','offerCash','offerCredit','offerAt']; v jsonb;
+begin
+  if jsonb_typeof(o) is distinct from 'object' then o := '{}'::jsonb; end if; if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
+  if jsonb_typeof(n -> 'set') = 'object' or o #> '{set}' ?| mine then
+    n := n || jsonb_build_object('set', ((case when jsonb_typeof(n -> 'set') = 'object' then n -> 'set' else '{}'::jsonb end) - mine) || (select coalesce(jsonb_object_agg(f, o #> array['set', f]), '{}'::jsonb) from unnest(mine) f where (o -> 'set') ? f)); end if;
+  if not o ? 'visits' and not n ? 'visits' then return n; end if;
+  top := coalesce(public.money_of(o #> '{set,buyMax}'), 20);
+  with a as (select distinct on (k) * from (select value v, i, value ->> 'id' k from jsonb_array_elements(public.list_of(o -> 'visits')) with ordinality x(value, i)) z order by k, i),
+       b as (select distinct on (k) * from (select value v, i, value ->> 'id' k from jsonb_array_elements(public.list_of(n -> 'visits')) with ordinality x(value, i) where jsonb_typeof(value) = 'object' and coalesce(value ->> 'id', '') <> '') z order by k, i)
+  select coalesce(jsonb_agg(case
+      when a.v is not null then a.v || case when r = 3 and b.v ->> 'exp' is not null and not a.v ? 'exp' then jsonb_build_object('exp', b.v -> 'exp') else '{}'::jsonb end
+      else public.gift_stamp(b.v - array['okBy','okAt','noAt'] - case when r = 3 then '' else 'exp' end, who, null)
+        || case when coalesce(public.money_of(b.v #> '{cost,cash}'), case when b.v #>> '{cost,cash}' is null then 0 else 100000 end) > top then '{"status":"ask"}'::jsonb when b.v ->> 'status' in ('ask','done') then '{}'::jsonb else '{"status":"ask"}'::jsonb end end
+      order by coalesce(b.i::numeric, a.i - 0.5)), '[]'::jsonb) into v from a full join b using (k);
+  return n || jsonb_build_object('visits', v);
+end $$;
+
+-- what someone below manager gets of these two: no names on cards, none of the marks above; no seller or money on a visit
+create or replace function public.gift_mask(d jsonb) returns jsonb language sql immutable as $$
+  select coalesce(jsonb_object_agg(s.key, case when jsonb_typeof(s.value -> 'cards') = 'array' then s.value || jsonb_build_object('cards',
+    (select coalesce(jsonb_agg(case when jsonb_typeof(c.value -> 'hist') = 'array' then (c.value - array['who','lg','late','chk','seen']) || jsonb_build_object('hist',
+        (select coalesce(jsonb_agg((h.value - array['lg','late','chk','seen']) || case when h.value ->> 'note' like 'Name: %' then '{"note":"Name changed"}'::jsonb else '{}'::jsonb end order by h.i), '[]'::jsonb) from jsonb_array_elements(c.value -> 'hist') with ordinality h(value, i)))
+      else c.value - array['who','lg','late','chk','seen'] end order by c.i), '[]'::jsonb) from jsonb_array_elements(s.value -> 'cards') with ordinality c(value, i) where jsonb_typeof(c.value) = 'object')) else s.value end), '{}'::jsonb) from jsonb_each(d) s $$;
+create or replace function public.visit_mask(d jsonb) returns jsonb language sql immutable as $$
+  select coalesce(jsonb_object_agg(s.key, case when jsonb_typeof(s.value -> 'visits') = 'array' then s.value || jsonb_build_object('visits',
+    (select coalesce(jsonb_agg(v.value - array['cost','lg','late'] order by v.i), '[]'::jsonb) from jsonb_array_elements(s.value -> 'visits') with ordinality v(value, i) where jsonb_typeof(v.value) = 'object')) else s.value end), '{}'::jsonb) from jsonb_each(d) s $$;
+revoke all on function public.gift_keep(jsonb, jsonb, int, text, text, jsonb, jsonb, numeric), public.gift_lines(jsonb, jsonb, int, text, text, numeric) from public, anon, authenticated;
+
 -- "While you were away" (handbook.<location>.awayLog) after a save below store manager. What someone decided at the counter
 -- stays: who, when, what, the amount, the limit and whether the owner looked at it. They can still send it to the owner, add
 -- a note or the customer's phone, and take it back. The newest 200 are kept, and every one the owner hasn't looked at yet;
@@ -5267,6 +5409,15 @@ begin
       new.data := new.data || jsonb_build_object('sites', nt);
     end if;
   end if;
+  if new.key in ('gift','usedin') then
+    if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
+    me := coalesce(nullif(public.my_name(), ''), lower(auth.jwt() ->> 'email'));
+    for s in select z.k from (select jsonb_object_keys(was) k union select jsonb_object_keys(new.data)) z loop
+      new.data := new.data || jsonb_build_object(s, case when new.key = 'usedin' then public.usedin_keep(was -> s, new.data -> s, r, me) else public.gift_keep(was -> s, new.data -> s, r, me, s,
+        public.list_of((select d.data #> array[s, 'visits'] from public.app_docs d where d.key = 'usedin')), public.list_of((select d.data #> array[s, 'awayLog'] from public.app_docs d where d.key = 'handbook')),
+        coalesce(public.money_of((select d.data #> array[s, 'away', 'lim', 'refund'] from public.app_docs d where d.key = 'handbook')), 25)) end);
+    end loop;
+  end if;
   if new.key = 'social' and r < 3 then
     if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
     new.data := public.social_keep(was, new.data, array[lower(coalesce(auth.jwt() ->> 'email', ''))] || public.my_names(false));
@@ -5347,6 +5498,8 @@ grant execute on function public.security_status() to authenticated;
 --   till       : other people's finished drawer counts are gone. The last one, and today's, stay without the money details,
 --                because the next count-in needs what was left in the drawer.
 --   intake     : not the owner's private notes on a book.
+--   usedin     : the books whole for a shift lead, but not who sold them to us or what that visit cost (Jan 1 2027).
+--   gift       : gift cards and store credit by number, with what is left; no names (Jan 1 2027).
 -- "They wrote" goes by name, so the login must be linked to a person on Team, and a name two people share hides it.
 -- Apart from that, shift leads, managers and the owner see everything as before. The app reads through read_docs(), which does the
 -- hiding; Front desk logins can't read those three areas straight from the table any more.
@@ -5361,7 +5514,7 @@ do $$ begin
 end $$;
 -- the lowest level that gets an area whole (null: everyone who may read it does)
 create or replace function public.mask_rank(k text) returns int language sql immutable as $$
-  select case when k in ('voice','staysafe','till','intake') then 3 when k in ('inv','receiving','shifts','usedin','oneoff') then 2 end $$;
+  select case when k in ('voice','staysafe','till','intake','gift','usedin') then 3 when k in ('inv','receiving','shifts','oneoff') then 2 end $$;
 grant execute on function public.mask_rank(text) to authenticated;
 create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
   select public.mask_rank(k) is not null $$;
@@ -5481,6 +5634,8 @@ begin
   if r >= coalesce(public.mask_rank(k), 0) or d is null then return d; end if;
   if public.mask_keys(k, r) <> '{}' then return public.strip_keys(d, public.mask_keys(k, r)); end if;
   if jsonb_typeof(d) <> 'object' then return d; end if;
+  if k = 'gift' then return public.gift_mask(d); end if;
+  if k = 'usedin' then return public.visit_mask(d); end if;
   if k = 'voice' then
     names := public.my_names(true); out := d;
     if d ? 'staff' then out := out || jsonb_build_object('staff', public.rows_by(d -> 'staff', names)); end if;
@@ -8183,7 +8338,7 @@ create or replace function public.takeout_tables() returns jsonb language sql im
     "vendor_aliases":[], "vendor_before":[], "vendor_discounts":[], "vendor_docs":[], "vendor_mail":[], "vendor_offers":[], "vendors":[]
   }'::jsonb $$;
 create or replace function public.takeout_left_out() returns text[] language sql immutable as $$
-  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets','desk_gone','store_doors',
+  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets','desk_pin_oks','desk_gone','store_doors',
     'project_home','security_settings','setup_applied','backup_runs','app_docs_history','book_lookup_cache','product_lookups',
     'store_fact_keys','shopify_stock_seen','shopify_sync_log','ai_spend','ai_usage','ask_usage','page_assist_cap',
     'page_assist_uses','ok_seen','records_ai','rewards_join_log'] $$;
@@ -8410,6 +8565,17 @@ language sql stable security definer set search_path = public as $$
   select coalesce(ceil(extract(epoch from max(locked_until) - now())), 0)::int from public.desk_pin_fails where who = any(p_who) and locked_until > now() $$;
 revoke all on function public.pin_wait(text[]) from public, anon, authenticated;
 
+-- A manager's or the owner's PIN just matched on this login: remember when, so the save guard can tell a real OK (secure.sql pin_okd).
+create or replace function public.pin_noted(p_site text, p_person text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me text := lower(coalesce(auth.jwt() ->> 'email', ''));
+begin
+  if coalesce(public.person_level(p_site, p_person), '') not in ('manager','owner') then return; end if;
+  delete from public.desk_pin_oks where login = me and at < now() - interval '40 days';
+  insert into public.desk_pin_oks (login, site, person_id) values (me, p_site, p_person);
+end $$;
+revoke all on function public.pin_noted(text, text) from public, anon, authenticated;
+
 -- A PIN with no name tapped: which person has it? {id} on a match, {id:null} on a miss, {locked:seconds} when locked.
 -- Nobody can say whose misses these are, so 5 of them make every PIN with no name on this login wait. Names tapped first
 -- don't wait on them (Dec 28 2026: a passer-by's 5 wrong PINs under "Someone else" locked the closer's own name out).
@@ -8431,6 +8597,7 @@ begin
       where site = hit.site and person_id = hit.person_id;
     end if;
     if not hit.weak and public.pin_weak(p_pin) then update public.desk_pins set weak = true where site = hit.site and person_id = hit.person_id; end if;
+    perform public.pin_noted(p_site, hit.person_id);
     return jsonb_build_object('id', hit.person_id);
   end if;
   w := public.pin_miss(me, null, 5);
@@ -8462,6 +8629,7 @@ begin
     -- their own PIN can wipe only the misses on their own name, which were no guesses at anyone.
     delete from public.desk_pin_fails where who = mine and since > now() - interval '24 hours' returning fails into n;
     update public.desk_pin_fails set fails = greatest(0, fails - coalesce(n, 0)) where who = whole;
+    perform public.pin_noted(p_site, d.person_id);
     return jsonb_build_object('id', d.person_id);
   end if;
   w := public.pin_miss(mine, me, 5); w2 := public.pin_miss(whole, me, 15);
