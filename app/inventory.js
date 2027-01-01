@@ -106,7 +106,8 @@
   const mealOf = x => MEALS.find(m => m.k === x.meal) || null;
   // What proof an expense still needs: shown on each line so it can be fixed on the spot.
   // Anchor 6 (a03, a04, a07): rent, payroll and utilities are paid by bank transfer or lease, so no receipt is asked for
-  const NO_RCPT = ['Rent or mortgage', 'Utilities', 'Payroll', 'Payroll taxes'];
+  // fixp12 (p28 #6): an owner draw is a transfer to yourself: the bank statement is its record, no receipt
+  const NO_RCPT = ['Rent or mortgage', 'Utilities', 'Payroll', 'Payroll taxes', 'Owner draw or personal'];
   const noRcptOk = x => NO_RCPT.includes(x.cat);
   const missing = x => { const out = []; if (!x.receipt && !noRcptOk(x) && (+x.amt || 0) >= 0) out.push('receipt photo');
     if (x.cat === 'Meals (business)'){ if (!x.meal) out.push('who the meal was for'); else if (mealOf(x).share > 0){ if (!x.who) out.push('who was there'); if (!x.why) out.push('business reason'); } }

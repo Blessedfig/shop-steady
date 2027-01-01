@@ -3663,7 +3663,18 @@
     const df = h(
       'form',
       { class: 'row' },
-      h('label', { class: 'f' }, 'Date', h('input', { type: 'date', name: 'd', value: today(), required: true })),
+      // fixp12 (p28 #6): viewing a past year, the date starts on that year's Dec 31, not today
+      h(
+        'label',
+        { class: 'f' },
+        'Date',
+        h('input', {
+          type: 'date',
+          name: 'd',
+          value: ys < today().slice(0, 4) ? ys + '-12-31' : today(),
+          required: true,
+        }),
+      ),
       h(
         'label',
         { class: 'f' },
@@ -4198,6 +4209,19 @@
     ytd,
     byWeekCsv,
     totalsCsv,
+    // fixp12 (p28 #2): the Paid tab's year file and its paid runs, for Year-end for your accountant
+    payWho: () => (S().payroll && picked() ? pvNow() : ''),
+    PROVIDERS,
+    yearRuns: y =>
+      P().runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y) && r.status === 'paid').length,
+    yearFile: y =>
+      yearCsv(
+        y,
+        P()
+          .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
+          .sort((a, b) => b.payday.localeCompare(a.payday)),
+        staff().concat(salaryMode() ? owners() : []),
+      ),
     RATES,
   };
 })();

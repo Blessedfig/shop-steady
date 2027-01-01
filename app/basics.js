@@ -229,8 +229,13 @@
         other === 'neutral' ? 'Show the plain version' : 'Show the ' + R.REGIONS[other].name.split(':')[0] + ' version')));
   }
 
+  // fixp12 (p28 #7): a store that doesn't ring up in Shopify isn't told to use Shopify's sales tax report
+  const SHOPW = [[/Shopify's sales tax report/g, 'your register\'s sales tax report'], [/Shopify sales tax reports/g, 'Your register\'s sales tax reports'], [/Shopify collects the tax at the register/g, 'Your register collects the tax']];
+  const noShop = l => { if (!l || (((S().setup || {})[S().site] || {}).pos !== 'none' && (!A.usesShopify || A.usesShopify()))) return l; // daysales.js demoShop's rule
+    const fix = x => typeof x === 'string' ? SHOPW.reduce((t, [re, w]) => t.replace(re, w), x) : Array.isArray(x) ? x.map(fix) : x && typeof x === 'object' && typeof x.t === 'string' ? Object.assign({}, x, {t:fix(x.t)}) : x;
+    return Object.assign({}, l, {short:fix(l.short), steps:fix(l.steps), proof:fix(l.proof)}); };
   function lessonView(v){
-    const l = A.resaleLesson ? A.resaleLesson(L[A.param()]) : L[A.param()]; // fixp5 (p11): not Wisconsin: own state's forms
+    const l = noShop(A.resaleLesson ? A.resaleLesson(L[A.param()]) : L[A.param()]); // fixp5 (p11): not Wisconsin: own state's forms
     v.append(h('a',{class:'small', href:'#/basics'},'← How business works'));
     if (!l){ v.append(h('div',{class:'card'},'That lesson was not found.')); return; }
     seen(l.id);

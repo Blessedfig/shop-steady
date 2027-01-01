@@ -371,8 +371,11 @@
       h('option',{value:'last', selected:mwSt.wk === 'last' || null}, 'Last week ('+A.fmtDate(lw).replace(/, \d{4}$/, '')+' to '+A.fmtDate(addDays(w0, -1)).replace(/, \d{4}$/, '')+')'),
       h('option',{value:'month', selected:mwSt.wk === 'month' || null}, 'Whole month: '+mName));
     const whoSel = h('select',{'aria-label':'Who', onchange:e => { mwSt.who = e.target.value; A.route(); }}, h('option',{value:''}, 'Everyone'), people.map(p => h('option',{value:p, selected:(mwSt.who && same(p, mwSt.who)) || null}, p)));
-    const left = () => rows.filter(x => !revd()[x.id]).length, sum = h('p',{class:'small mwsum', 'aria-live':'polite'});
-    const say = () => { sum.textContent = rows.length ? rows.length+' money move'+(rows.length === 1 ? '' : 's')+' · '+(left() ? left()+' not reviewed yet' : 'all reviewed ✓') : ''; };
+    // fixp12 (p28 #8): "to look over" counts as Everything at a glance does (not reviewed, not your own), plus the other week's
+    const todo = x => !revd()[x.id] && !isMine(x), left = () => rows.filter(todo).length, sum = h('p',{class:'small mwsum', 'aria-live':'polite'});
+    const other = () => mwSt.wk === 'month' ? 0 : all.filter(x => x.day >= lw && !inWk(x) && (!mwSt.who || same(x.who, mwSt.who)) && todo(x)).length;
+    const say = () => { const o = other(); sum.textContent = (rows.length ? rows.length+' money move'+(rows.length === 1 ? '' : 's')+' · '+(left() ? left()+' to look over' : 'nothing new to look over ✓') : '')
+      +(o ? (rows.length ? ' · ' : '')+o+' more to look over '+(mwSt.wk === 'this' ? 'last week' : 'this week') : ''); };
     const stray = A.strayLine ? A.strayLine('(in no store\'s totals until moved)') : null;
     if (stray) v.append(h('div',{class:'card warn mwstray'}, h('h2',null,'Expenses that need a store'), stray));
     const list = h('ul',{class:'list mwlist'}, rows.map(x => { const tick = h('input',{type:'checkbox', checked:!!r[x.id] || null, 'aria-label':'Reviewed: '+x.what});

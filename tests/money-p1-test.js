@@ -156,19 +156,21 @@ const flat = x =>
     const wk1 = await all('main .weektax'),
       inc = t => (t.match(/\$([\d,.]+) income tax/) || [])[1];
     ok(inc(wk0) && inc(wk1) === inc(wk0), '1. the Weekly summary\'s income tax stays $' + inc(wk0) + ' (now $' + inc(wk1) + ')');
-    ok(/before your owner draw/.test(wk1), '1. the Weekly summary says it is before the draw');
+    // fixp12 (p28 #1): the draw has its own row on the Weekly summary, not in Left over
+    ok(/Owner draws \(not a cost\) \$1,500\.00/.test(await text()), '1. the Weekly summary shows the draw on its own row');
     await go('#/week/2026-12-27', 'manager', 5000);
     ok(!/1,500/.test(await text()), '1. the manager\'s Weekly summary has no draw in it');
     await go('#/money', 'owner', 5000);
     const after = await howTax(),
       how = await all('main .headhow');
     ok(before > 0 && after === before, '1. income tax on Money stays ' + before + ' after a $1,500 draw (now ' + after + ')');
-    ok(/before your owner draws \(\$1,500\)/.test(how), '1. "How we got this" says the tax is on Left before the draw');
+    ok(!/owner draw/.test(how), '1. "How we got this" has no draw in it (Left never had it: fixp12)');
+    ok(/Owner draws this month: \$1,500\.00\. Cash you took out, not a cost/.test(await text()), '1. the month card says the draw under cash');
     await shot('p1-money-how', 'main .headhow');
     const m = await page.evaluate(() =>
       SSApp.daySales.thisMonth(false).then(m => ({ spent: m.spent, draws: m.draws })),
     );
-    ok(m.draws === 1500, '1. the owner sees the draw in Spent (cash out): draws ' + m.draws);
+    ok(m.draws === 1500 && m.spent === mgr0, '1. the draw is kept apart, not in Spent (fixp12): draws ' + m.draws + ', spent ' + m.spent);
     await page.evaluate(() => (SSApp.state().tier = 'manager'));
     const mg = await page.evaluate(() => SSApp.daySales.thisMonth(false).then(m => ({ spent: m.spent, draws: m.draws })));
     ok(mg.spent === mgr0 && !mg.draws, '1. a manager\'s Spent leaves the draw out: ' + mg.spent + ' (was ' + mgr0 + ')');

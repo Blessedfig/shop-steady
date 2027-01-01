@@ -136,7 +136,7 @@ const done = () => {
     const first = flat(await page.locator('main .mwrow b').first().innerText());
     ok(/Made it right/.test(first), 'A. newest first (' + first + ')');
     // fixp9: the demo's own sample expenses dated this week are listed too (every expense, not only others')
-    ok(/10 money moves · 10 not reviewed yet/.test(t), 'A. count line (' + (t.match(/\d+ money moves?[^.]*?yet|all reviewed/) || [''])[0] + ')');
+    ok(/10 money moves · 10 to look over/.test(t), 'A. count line (' + (t.match(/\d+ money moves?[^.]*?over|nothing new[^.]*/) || [''])[0] + ')'); // fixp12 (p28 #8): counted as Everything at a glance counts
     await shot('review-p8-moneyweek');
     // last week
     await page.locator('main select[aria-label="Which week"]').selectOption('last');
@@ -159,7 +159,7 @@ const done = () => {
     const r = await page.evaluate(() => ({ rev: (SSApp.state().duties[SSApp.state().site] || {}).reviewed, tax: JSON.stringify(SSApp.state().tax || {}), n: SSApp.moneyWeekNew() }));
     ok(r.rev && Object.keys(r.rev).length === 1 && r.n === n0 - 1, 'A. Reviewed saves in duties[site].reviewed and the count drops (' + n0 + ' → ' + r.n + ')');
     ok(!/reviewed/.test(r.tax), 'A. nothing saved in the shared tax area');
-    ok(/10 money moves · 9 not reviewed yet/.test(await main()), 'A. the count line updates in place');
+    ok(/10 money moves · 9 to look over/.test(await main()), 'A. the count line updates in place');
   });
 
   // ---------- B. expenses with no store ----------

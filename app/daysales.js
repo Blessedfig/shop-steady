@@ -272,7 +272,8 @@
       moved = (S().exp || []).filter(
         x => mine(x) && covK(x) !== x.date.slice(0, 7) && (covK(x) === mk || x.date.slice(0, 7) === mk),
       );
-    let spent = r2(ex.reduce((a, x) => a + (+x.amt || 0), 0)),
+    // fixp12 (p28 #1): an owner draw is cash out, not a cost: never in Spent or Left (Tax year leaves it out too)
+    let spent = r2(ex.filter(x => x.cat !== DRAW).reduce((a, x) => a + (+x.amt || 0), 0)),
       grid = 0,
       costs = 0;
     const payExp = ex.some(x => x.cat === 'Payroll'),
@@ -327,7 +328,7 @@
             .catch(() => null)
         : null;
     const left = r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0)),
-      // fixp1 (p03): an owner draw is in Spent (cash out), not a cost: income tax is on Left before it, as on Tax year
+      // owner draws this month: said under cash only (drawLine), not in Spent or Left
       draws = r2(ex.filter(x => x.cat === DRAW).reduce((a, x) => a + (+x.amt || 0), 0));
     // fixw36 (a02 PAYING-BLOCKER): "$20,290 left" was sales less $0 spending. Rent, payroll or stock not logged yet this
     // month, while earlier months (or last year's) had them: said next to the figure, with what they usually come to.
@@ -347,7 +348,7 @@
     // w23 (a03, a04): a short month says why in the headline: the biggest one payee this month (not rent or pay),
     // and this week's Left over from the Weekly summary
     const byPayee = {};
-    ex.filter(x => x.payee && !['Rent or mortgage', 'Payroll'].includes(x.cat)).forEach(x => {
+    ex.filter(x => x.payee && !['Rent or mortgage', 'Payroll', DRAW].includes(x.cat)).forEach(x => {
       const k = x.payee.trim().toLowerCase();
       byPayee[k] = {
         t: (byPayee[k] || {}).t || x.payee.trim(),
@@ -1003,6 +1004,18 @@
               )
             : '',
           usedLine(back),
+          // fixp12 (p28 #1): a draw is cash out, not a cost: said here, never taken off Spent or Left
+          m.draws > 0
+            ? h(
+                'p',
+                { class: 'small drawline' },
+                'Owner draws ' +
+                  (back ? 'in ' + name : 'this month') +
+                  ': ' +
+                  money(m.draws) +
+                  '. Cash you took out, not a cost: not in Spent or Left.',
+              )
+            : '',
           h(
             'p',
             { class: 'small' },
@@ -1604,7 +1617,7 @@
       esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
       cats = {};
     (S().exp || [])
-      .filter(x => x.site === site && String(x.date).slice(0, 7) === k && (isOwner() || x.cat !== DRAW))
+      .filter(x => x.site === site && String(x.date).slice(0, 7) === k && x.cat !== DRAW)
       .forEach(x => (cats[x.cat || 'Other'] = r2((cats[x.cat || 'Other'] || 0) + (+x.amt || 0))));
     const row = (t, v, cls) =>
       '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(t) + '</td><td class="r">' + esc(v) + '</td></tr>';
@@ -1634,6 +1647,7 @@
         (m.grid || m.costs ? row('Typed for the month on Tax year', money(r2(m.grid + m.costs)), 'sub') : '') +
         row('Pay (with employer taxes)', money(m.pay)) +
         row((m.left >= 0 ? 'Left' : 'Short') + (m.cogsEst ? ' (estimate)' : ''), money(Math.abs(m.left)), 'sum') +
+        (m.draws > 0 ? row('Owner draws (cash you took out, not a cost)', money(m.draws)) : '') +
         '</table><p class="small">From the app on ' +
         esc(A.fmtDate(today())) +
         '. Estimates for the accountant, not tax advice. The .csv download has every line.</p></body></html>',
@@ -2181,7 +2195,7 @@
     const t = lastTax && lastTax.site === S().site && lastTax.rate > 0 ? lastTax : null,
       sg = v => (v < 0 ? '−' : '') + whole(Math.abs(v)),
       pc = t ? Math.round(t.rate * 1000) / 10 : 0,
-      cut = t ? r2(Math.max(0, (m.left + (m.draws || 0)) * t.rate)) : 0,
+      cut = t ? r2(Math.max(0, m.left * t.rate)) : 0,
       nx = t && t.o && t.o.d && t.o.d.amount > 0 && t.o.d.date ? t.o.d : null,
       tax = back
         ? t
@@ -2286,10 +2300,7 @@
           // fixw39 (a05): one rule, this month's share (never the next payment)
           (t && a.tax < r2(taxBase(x) * t.rate) - 0.005
             ? 'all of ' + t.y + "'s income tax; " + pct + '% of Left would be more'
-            : pct +
-              '% of Left' +
-              (m.draws > 0 ? ' before your owner draws (' + whole(m.draws) + ')' : '') +
-              ', your Tax year rate') +
+            : pct + '% of Left, your Tax year rate') +
           ') = ' +
           sg(a.v) +
           ': the top figure.',
@@ -3967,13 +3978,17 @@
               class: 'btn sm ghost',
               type: 'button',
               onclick: () => {
+                // fixp12 (p28 #3): the quick path keeps each period's collected amount (col: not typed); the day,
+                // filed day and confirmation go on the row ("Add details")
                 const d = dutyD(),
-                  add = l.map(stRec);
+                  add = l.map(p =>
+                    Object.assign(stRec(p), p.tax.amt > 0 && !p.tax.unknown ? { amt: p.tax.amt, col: true } : {}),
+                  );
                 d.stPaid = (d.stPaid || []).concat(add);
                 A.save();
                 redo();
                 A.undoToast(
-                  'Marked ' + add.length + ' sales tax periods of ' + y + ' paid (no amounts entered).',
+                  'Marked ' + add.length + ' sales tax periods of ' + y + ' paid at the amounts collected.',
                   () => {
                     const ids = add.map(x => x.id),
                       e = dutyD();
@@ -4048,6 +4063,119 @@
       gaps = ps.filter(p => p.due < t && noSales(p)).length,
       lateOf = () => ps.filter(p => p.due < t && !p.paid && p.tax.amt > 0 && !ask.includes(p.from));
     if (!ps.length || stNone()) return '';
+    // "I paid Q3 2026" (or "Add details" on a saved one, old): paid day and amount, filed day and confirmation (optional)
+    const payForm = (p, btn, old) => {
+      // w18 (a02): an old period starts on its due day, not today
+      const day = h('input', {
+          type: 'date',
+          'aria-label': 'Day you paid',
+          max: t,
+          value: old && old.d ? old.d : p.due < t ? p.due : t,
+        }),
+        amt = h('input', {
+          type: 'number',
+          step: '0.01',
+          min: '0.01',
+          inputmode: 'decimal',
+          'aria-label': 'Amount paid ($)',
+          value: old && old.amt != null ? String(old.amt) : p.tax.amt > 0 ? String(p.tax.amt) : '',
+          style: 'width:6rem',
+        }),
+        // fixp12 (p28 #3): what an auditor asks for: the day the return was filed and the confirmation number
+        filed = h('input', {
+          type: 'date',
+          'aria-label': 'Day you filed (optional)',
+          max: t,
+          value: (old && old.filed) || '',
+        }),
+        conf = h('input', {
+          type: 'text',
+          'aria-label': 'Confirmation number (optional)',
+          placeholder: 'Confirmation # (optional)',
+          value: (old && old.conf) || '',
+          style: 'width:10rem',
+        });
+      const save = h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const v = r2(+amt.value);
+            if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
+            if (!(v > 0)) return toast('Type the amount you paid.');
+            const keep = owe => {
+              const d = dutyD();
+              if (old) d.stPaid = (d.stPaid || []).filter(x => x !== old);
+              (d.stPaid = d.stPaid || []).push(
+                Object.assign(
+                  {
+                    id: A.uid(),
+                    from: p.from,
+                    to: p.to,
+                    d: day.value,
+                    amt: v,
+                    by: A.me ? A.me() : '',
+                    at: new Date().toISOString(), // when it was marked, for Recent changes (anchor 3, a05)
+                  },
+                  /^\d{4}-\d\d-\d\d$/.test(filed.value) ? { filed: filed.value } : {},
+                  conf.value.trim() ? { conf: conf.value.trim().slice(0, 40) } : {},
+                  old && old.before ? { before: true } : {},
+                  owe > 0 ? { owe } : owe === 0 ? { disc: true } : {},
+                ),
+              );
+              A.save();
+              toast(
+                'Saved: ' +
+                  money(v) +
+                  ' sales tax for ' +
+                  p.name +
+                  (owe > 0 ? '. ' + money(owe) + ' still owed.' : '.'),
+              );
+              redo();
+            };
+            // fixw36 (a07): less than collected saved with no word. Ask once: a discount the state lets you
+            // keep (Wisconsin's retailer's discount), or still owed (it stays in the set-aside)
+            const less = p.tax.unknown ? 0 : r2(p.tax.amt - v);
+            if (!(less >= 0.01)) return keep();
+            save.replaceWith(
+              h(
+                'span',
+                { class: 'stless', role: 'status' },
+                money(less) + " less than collected: retailer's discount? ",
+                h('button', { class: 'linkbtn small', type: 'button', onclick: () => keep(0) }, 'Yes'),
+                ' · ',
+                h(
+                  'button',
+                  { class: 'linkbtn small', type: 'button', onclick: () => keep(less) },
+                  'No, I still owe it',
+                ),
+              ),
+            );
+          },
+        },
+        'Save',
+      );
+      const lab = (tx, el) => h('label', { class: 'small' }, tx + ' ', el);
+      btn.replaceWith(
+        h(
+          'span',
+          { class: 'row small stpayform' },
+          lab('Paid on', day),
+          ' ',
+          lab('Amount', amt),
+          ' ',
+          lab('Filed on', filed),
+          ' ',
+          conf,
+          ' ',
+          save,
+        ),
+      );
+      // Dec 27 (a07): it opened below the screen; bring it up and put the cursor in it
+      day.scrollIntoView({ block: 'nearest' });
+      day.focus();
+    };
     const row = p => {
       const over = p.to <= t,
         cell = h('td', null);
@@ -4058,7 +4186,8 @@
         );
       else if (p.paid && p.paid.settled)
         cell.append(h('span', { class: 'muted' }, 'Settled with ' + p.y + ' (you said so)'));
-      else if (p.paid)
+      else if (p.paid) {
+        const own = !p.paid.with && !p.paid.prevFiled && !p.paid.parts;
         cell.append(
           // anchor 17 (a05): a bulk answer saved no amount and no day, and says so
           '✓ ' +
@@ -4070,12 +4199,16 @@
                   ? 'Marked paid (amount not entered)'
                   : 'Paid ' +
                     money(p.paid.amt) +
+                    (p.paid.col ? ' (the amount collected)' : '') +
                     // anchor 16 (a07): "before the app" only for a period over before the store's first day in the app
                     (p.paid.d
                       ? ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '')
                       : p.to <= appFirst()
                         ? ' (before the app)'
                         : ' (day not given)')) +
+            // fixp12 (p28 #3): filed day and confirmation, when given
+            (p.paid.filed ? ' · filed ' + A.fmtDate(p.paid.filed).replace(/, \d{4}$/, '') : '') +
+            (p.paid.conf ? ' · confirmation ' + p.paid.conf : '') +
             // fixw36 (a07): paid less and still owed: in the set-aside (taxOwed) until it is paid
             (p.paid.owe > 0 ? ' · ' + money(p.paid.owe) + ' still owed' : '') +
             ' ',
@@ -4095,8 +4228,17 @@
             },
             'Undo',
           ),
+          // fixp12 (p28 #3): one saved payment of its own: add or change the day, amount, filed day and confirmation
+          own ? ' · ' : '',
+          own
+            ? h(
+                'button',
+                { class: 'linkbtn small stdetails', type: 'button', onclick: e => payForm(p, e.target, p.paid) },
+                p.paid.d && p.paid.filed ? 'Change' : 'Add details',
+              )
+            : '',
         );
-      else if (!over) cell.append(h('span', { class: 'muted' }, 'Not due yet'));
+      } else if (!over) cell.append(h('span', { class: 'muted' }, 'Not due yet'));
       else if (noSales(p))
         cell.append(
           h(
@@ -4135,80 +4277,7 @@
           { class: 'linkbtn small stpaybtn', type: 'button', 'data-from': p.from },
           'I paid ' + p.name,
         );
-        btn.onclick = () => {
-          // w18 (a02): an old period starts on its due day, not today
-          const day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: p.due < t ? p.due : t }),
-            amt = h('input', {
-              type: 'number',
-              step: '0.01',
-              min: '0.01',
-              inputmode: 'decimal',
-              'aria-label': 'Amount paid ($)',
-              value: p.tax.amt > 0 ? String(p.tax.amt) : '',
-              style: 'width:6rem',
-            });
-          const save = h(
-            'button',
-            {
-              class: 'btn sm',
-              type: 'button',
-              onclick: () => {
-                const v = r2(+amt.value);
-                if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
-                if (!(v > 0)) return toast('Type the amount you paid.');
-                const keep = owe => {
-                  const d = dutyD();
-                  (d.stPaid = d.stPaid || []).push(
-                    Object.assign(
-                      {
-                        id: A.uid(),
-                        from: p.from,
-                        to: p.to,
-                        d: day.value,
-                        amt: v,
-                        by: A.me ? A.me() : '',
-                        at: new Date().toISOString(), // when it was marked, for Recent changes (anchor 3, a05)
-                      },
-                      owe > 0 ? { owe } : owe === 0 ? { disc: true } : {},
-                    ),
-                  );
-                  A.save();
-                  toast(
-                    'Saved: ' +
-                      money(v) +
-                      ' sales tax for ' +
-                      p.name +
-                      (owe > 0 ? '. ' + money(owe) + ' still owed.' : '.'),
-                  );
-                  redo();
-                };
-                // fixw36 (a07): less than collected saved with no word. Ask once: a discount the state lets you
-                // keep (Wisconsin's retailer's discount), or still owed (it stays in the set-aside)
-                const less = p.tax.unknown ? 0 : r2(p.tax.amt - v);
-                if (!(less >= 0.01)) return keep();
-                save.replaceWith(
-                  h(
-                    'span',
-                    { class: 'stless', role: 'status' },
-                    money(less) + " less than collected: retailer's discount? ",
-                    h('button', { class: 'linkbtn small', type: 'button', onclick: () => keep(0) }, 'Yes'),
-                    ' · ',
-                    h(
-                      'button',
-                      { class: 'linkbtn small', type: 'button', onclick: () => keep(less) },
-                      'No, I still owe it',
-                    ),
-                  ),
-                );
-              },
-            },
-            'Save',
-          );
-          btn.replaceWith(h('span', { class: 'row small' }, day, ' ', amt, ' ', save));
-          // Dec 27 (a07): it opened below the screen; bring it up and put the cursor in it
-          day.scrollIntoView({ block: 'nearest' });
-          day.focus();
-        };
+        btn.onclick = () => payForm(p, btn);
         cell.append(btn);
       }
       return h(
@@ -4584,8 +4653,8 @@
     taxOwed()
       .then(incCap)
       .catch(() => null);
-  // fixp1 (p03): the profit the income tax is on: Left before owner draws ($1,500 drawn cut the set-aside by $420)
-  const taxBase = x => r2(x.left + ((x.m && x.m.draws) || 0));
+  // fixp1 (p03): the profit the income tax is on. fixp12 (p28): Left never has owner draws in it now
+  const taxBase = x => r2(x.left);
   // {tax, v: left after bills and that tax}, or null: Money's headline and Today's Money tile use this one sum
   function headTax(x) {
     const t = lastTax && lastTax.site === S().site ? lastTax : null;

@@ -205,7 +205,7 @@ const done = () => {
     await page.waitForTimeout(1500);
     const t = await main();
     ok(/2026's income tax comes to from these numbers/.test(t) && !/moves before Dec 31 really pay off/.test(t), 'G. a closed year: no "moves before Dec 31"');
-    ok(/Tax the write-offs save \(about 28% of Other write-offs; stock bought is not in it\)/.test(t), 'G. the write-offs line says what it counts');
+    ok(/Tax the write-offs save \(about 28% of Other write-offs \(with wages\); stock bought is not in it\)/.test(t), 'G. the write-offs line says what it counts');
   });
 
   await step('H', async () => {
