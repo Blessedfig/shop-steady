@@ -606,7 +606,20 @@ do $$ declare d jsonb; begin
   perform public.t_be('mgr'); d := public.t_read('shifts');
   perform public.t_save('shifts', jsonb_set(d, '{offClock,main}', (d #> '{offClock,main}') || jsonb_build_array((d #> '{offGone,main,0}') - 'no'))); d := public.t_doc('shifts');
   perform public.t_is(jsonb_array_length(d #> '{offClock,main}') || ' ' || coalesce(jsonb_array_length(d #> '{offGone,main}'), 0), '3 0', 'a manager''s Undo');
+  -- only a real time with a person goes on the list, and only the fields it needs
+  perform public.t_be('desk'); d := public.t_read('shifts');
+  perform public.t_save('shifts', jsonb_set(d, '{offClock,main}', (d #> '{offClock,main}') || jsonb_build_array(
+    '{"id":"g1","pid":"p1","n":"Kay","kind":"in","at":"garbage"}'::jsonb, jsonb_build_object('pid','p1','n','Kay','kind','in','at',public.t_ago(1)), jsonb_build_object('id','g2','pid','p1','n','Kay','kind','x','at',public.t_ago(1)),
+    jsonb_build_object('id','g3','pid','p1','n',repeat('x',81),'kind','in','at',public.t_ago(1)), jsonb_build_object('id','g4','pid','p1','n','Kay','kind','in','at',public.t_ago(1),'extra','y')))); d := public.t_doc('shifts');
+  perform public.t_is((select string_agg(value ->> 'id', ' ' order by value ->> 'id') from jsonb_array_elements(d #> '{offClock,main}')), 'g4 o2 o3 o4', 'something that is not a time went on the list');
+  perform public.t_is(d #> '{offClock,main}' @> '[{"extra":"y"}]', false, 'an extra field was kept');
 end $$;
+-- an old entry with no id waits without leaving a new trace at every save
+reset role; select set_config('request.jwt.claims', '', true);
+update public.app_docs set data = (data - 'offGone') || jsonb_build_object('offClock', jsonb_build_object('main', jsonb_build_array(jsonb_build_object('pid','p2','n','Lee','kind','in','at',public.t_ago(3))))) where key = 'shifts';
+do $$ begin perform public.t_be('desk');
+  for i in 1..2 loop perform public.t_is(public.t_save('shifts', public.t_read('shifts') || jsonb_build_object('tick', i)), 'ok', 'a save'); end loop;
+  perform public.t_is(public.t_doc('shifts') ? 'offGone', false, 'an entry with no id left a trace'); end $$;
 -- my_pay(): a raise that starts later is left out until its day (Dec 28 security read)
 reset role; update public.app_docs set data = jsonb_set(data, '{people,p1}', '{"rate":19,"email":"kay@test.local","hist":[{"rate":15,"from":""},{"rate":19,"from":"2999-01-01"}]}') where key = 'pay';
 select public.t_be('kay');

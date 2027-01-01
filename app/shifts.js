@@ -3014,9 +3014,10 @@
   // clock in here. Now the time is written down with the name picked, marked "PIN not checked". It is not a clock-in and
   // counts nowhere until the person types their PIN here with the internet back, or a manager OKs it (the owner, for a
   // manager's own). {id, pid, n, kind:'in'|'out', at}; it comes off the list once it is settled.
-  const offClock = () => { const o = X().offClock; return (o && o[S().site]) || []; };
+  const offReal = w => !!(w && w.id && w.pid && ['in','out'].includes(w.kind) && !isNaN(Date.parse(w.at))); // anything else is not a time
+  const offClock = () => { const o = X().offClock, L = o && o[S().site]; return Array.isArray(L) ? L.filter(offReal) : []; };
   // turned down, or taken off: kept with who and when, because these are wage records {…, no:{by, at}}
-  const offGone = () => { const o = X().offGone; return (o && o[S().site]) || []; };
+  const offGone = () => { const o = X().offGone, L = o && o[S().site]; return Array.isArray(L) ? L.filter(offReal) : []; };
   const offDrop = ids => { const x = X(); x.offClock = Object.assign({}, x.offClock, {[S().site]:offClock().filter(w => !ids.includes(w.id))}); };
   const offFirst = n => String(n || '').replace(' (sample)','').split(' ')[0];
   function offWrite(p, kind){
@@ -3788,7 +3789,7 @@
       const wk7 = new Date(Date.now() - 7*864e5).toISOString(), oks = okList().filter(o => !o.done || o.doneAt > wk7);
       const offs = offRows(); if (offs.length) top.append(h('div',{class:'card okcard offokcard'}, h('h2',null,'Written down with no internet'), h('p',{class:'small muted'},'The store tablet could not check a PIN then. These count only after an OK, or once the person types their PIN.'), h('ul',{class:'asklist'}, offs)));
       const gones = offGone().slice().sort((a, b) => a.at < b.at ? 1 : -1);
-      if (gones.length) top.append(h('details',{class:'small offgone'}, h('summary',null,'Written-down times that were not counted ('+gones.length+')'), h('ul',null, gones.map(w => h('li',null, (team().find(x => x.id === w.pid) || w).n.replace(' (sample)','')+': '+(w.kind === 'in' ? 'started ' : 'stopped ')+A.fmtTime(w.at)+'. Taken off by '+((w.no || {}).by || 'someone')+', '+A.fmtTime((w.no || {}).at || w.at)+'.')))));
+      if (gones.length) top.append(h('details',{class:'small offgone'}, h('summary',null,'Written-down times that were not counted ('+gones.length+')'), h('ul',null, gones.map(w => h('li',null, String((team().find(x => x.id === w.pid) || w).n || 'Someone').replace(' (sample)','')+': '+(w.kind === 'in' ? 'started ' : 'stopped ')+A.fmtTime(w.at)+'. Taken off by '+((w.no || {}).by || 'someone')+', '+A.fmtTime((w.no || {}).at || w.at)+'.')))));
       if (oks.length) top.append(h('div',{class:'card okcard'}, h('h2',null,(oks.some(o => o.late) ? 'Waiting for an OK (' : 'Waiting for the owner\'s OK (')+okWaiting().length+')'),
         h('p',{class:'small muted'},'These count in pay only after an OK. A manager\'s own time needs the owner. A late or doubled time from someone\'s device can be OK\'d by the owner or a manager: ask them first if it looks off.'), h('ul',{class:'asklist'}, oks.map(okRow))));
       const recRow = p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), notOff(p) ? null : flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, wroteDown(p) ? h('span',{class:'chip'},'Written down with no internet') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p), gone(p)),

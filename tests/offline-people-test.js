@@ -117,6 +117,8 @@ const db = {
   ok(!c.ok && /filed under Sam Reed/.test(c.t) && c.left === 1, 'a name that is not the person it is filed under: no OK, and it says so');
   c = await trial([], [sam('w7', 'in', 4, { pid: 'zz', n: 'Kay Poe' })]);
   ok(!c.ok && /not on the Team list/.test(c.t), 'someone not on the team: no OK');
+  c = await trial([], [sam('w8', 'in', 4), sam('w9', 'in', 3, { at: 'garbage' }), { at: at(2) }]);
+  ok(!/NaN|undefined/.test(c.t) && c.ok && c.n.length === 1 && c.n[0].id === 'w-w8', 'an entry that is not a real time is never shown or added');
   await p.evaluate(() => { SSApp.state().shifts.offClock = { main: [] }; SSApp.save(); });
 
   // the screens that can't work offline say so; online first, so there is something seen last
@@ -176,8 +178,9 @@ const db = {
   await p.waitForTimeout(600);
   ok((await notes()) === 0, 'bad wifi: Accept puts nothing in');
   await off(false);
-  await until(() => tap('Accept')); // the list may be drawing itself again just then
-  ok(await until(async () => (await notes()) === 1) && answered === 1, 'Accept again: it goes in once');
+  await until(async () => answered || (await tap('Accept'), await p.waitForTimeout(400), answered)); // the list may be drawing itself again just then
+  await p.waitForTimeout(600);
+  ok((await until(async () => (await notes()) === 1)) && answered === 1, 'Accept again: it goes in once');
 
   // Talk: a browser that never answers lets go by itself
   await off(true);

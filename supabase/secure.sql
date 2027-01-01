@@ -1029,15 +1029,20 @@ revoke all on function public.callout_keep(jsonb, jsonb, int, text[], text[], te
 -- Returns {wait, gone}.
 create or replace function public.wrote_keep(ow jsonb, nw jsonb, og jsonb, ng jsonb, pun jsonb, ok jsonb, r int, who text) returns jsonb language sql volatile as $$
   with o as (select value v from jsonb_array_elements(public.list_of(ow)) where jsonb_typeof(value) = 'object'),
-       n as (select value v, i from jsonb_array_elements(public.list_of(nw)) with ordinality x(value, i) where jsonb_typeof(value) = 'object'),
+       -- a new one needs an id, a person, in or out, and a real time, and keeps only those
+       n as (select coalesce(o.v, jsonb_build_object('id', x.value -> 'id', 'pid', x.value -> 'pid', 'n', x.value -> 'n', 'kind', x.value -> 'kind', 'at', x.value -> 'at')) v, x.i
+               from jsonb_array_elements(public.list_of(nw)) with ordinality x(value, i) left join lateral (select o.v from o where o.v ->> 'id' = x.value ->> 'id' limit 1) o on true
+              where jsonb_typeof(x.value) = 'object' and (o.v is not null or (
+                (select bool_and(jsonb_typeof(x.value -> f) is not distinct from 'string' and length(trim(x.value ->> f)) between 1 and 80) from unnest(array['id','pid','n','kind','at']) f)
+                and x.value ->> 'kind' in ('in', 'out') and public.clock_ts(x.value ->> 'at') is not null))),
        g as (select value v from jsonb_array_elements(public.list_of(og)) where jsonb_typeof(value) = 'object'),
        had as (select value v from jsonb_array_elements(public.list_of(pun) || public.list_of(ok)) where jsonb_typeof(value) = 'object'),
-       lost as (select o.v from o where not exists (select 1 from n where n.v ->> 'id' = o.v ->> 'id')
+       lost as (select o.v from o where coalesce(o.v ->> 'id', '') <> '' and public.clock_ts(o.v ->> 'at') is not null and not exists (select 1 from n where n.v ->> 'id' = o.v ->> 'id')
          and not exists (select 1 from g where g.v ->> 'id' = o.v ->> 'id')
          and not exists (select 1 from had h where h.v ->> 'pid' = o.v ->> 'pid' and public.ts_of(h.v ->> 'in') <= public.ts_of(o.v ->> 'at')
            and (h.v ->> 'out' is null and o.v ->> 'kind' = 'in' or public.ts_of(h.v ->> 'out') >= public.ts_of(o.v ->> 'at'))))
   select jsonb_build_object(
-    'wait', coalesce((select jsonb_agg(coalesce((select o.v from o where o.v ->> 'id' = n.v ->> 'id' limit 1), n.v) order by n.i) from n), '[]'::jsonb),
+    'wait', coalesce((select jsonb_agg(n.v order by n.i) from n), '[]'::jsonb),
     -- a manager's Undo puts it back on the list and takes it off this one
     'gone', coalesce((select jsonb_agg(g.v) from g where not (r = 3 and exists (select 1 from n where n.v ->> 'id' = g.v ->> 'id'))), '[]'::jsonb)
       || coalesce((select jsonb_agg(l.v || jsonb_build_object('no', jsonb_build_object('by', coalesce(nullif(who, ''), 'this tablet'), 'at', public.clock_text(now())))) from lost l), '[]'::jsonb)) $$;
