@@ -3747,6 +3747,13 @@ Object.assign(module.exports, {
   p40: {port:48276, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p40', clock:'20:15', group:'book',
     who:'Hank, 58, owner planning next November and December: extra hours, a seasonal hire, longer store hours, and what it will cost.',
     week:['See last holiday season\'s busiest days and hours.','Plan longer store hours and who covers them.','Decide whether to hire a seasonal clerk.','See the labor cost against expected sales.','Set reminders for when to start.']},
+  // Jan 1 pass 18 angles: p41 a 16-year-old's first week, p42 manager with a damaged, short shipment.
+  p41: {port:48277, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p41', clock:'15:45', group:'book',
+    who:'Mia, 16, first job, after school; needs to know her hours limits, what she may and may not do, and how to ask for time off for a school trip.',
+    week:['Clock in and know her shift.','Learn what a 16-year-old may and may not do at work.','Ask for a day off for a school trip.','Check her hours and pay.','Know who to ask when unsure.']},
+  p42: {port:48278, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p42', clock:'10:20', group:'book',
+    who:'Ruth, 44, store manager; a publisher box arrived crushed, 4 books damaged and 3 missing, with two of them for customer orders.',
+    week:['Check in the box and record what came, damaged and missing.','File the damage and shortage claim with the vendor.','Tell the customers whose books are affected.','Make sure the store is not billed for what never came.','Close it out when the credit arrives.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
