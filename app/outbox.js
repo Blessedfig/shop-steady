@@ -168,14 +168,15 @@
     });
   };
   // A screen can ask for ten things: after one got no answer the rest use the kept copy for a while, not 12 seconds each.
-  // With a kept copy to show, a read gets 6 seconds; with none, the full 12.
+  // With a kept copy to show, a read gets 4 seconds; with none it always asks: 12 seconds, or 4 when another just got no answer. Asking again by hand
+  // (Try again, Look again) or the internet coming back always asks.
   let downAt = 0;
   async function seen(key, read) {
     const k = who() + '|' + key,
       had = live() ? await store('readonly', s => s.get(k)).catch(() => null) : null;
-    if (!live() || (!isOff() && Date.now() - downAt > 8000)) {
+    if (!live() || (!isOff() && (!had || Date.now() - downAt > 8000))) {
       try {
-        const data = await (live() ? inTime(read(), had ? 4000 : 0) : read());
+        const data = await (live() ? inTime(read(), had || Date.now() - downAt < 30000 ? 4000 : 0) : read());
         if (live()) store('readwrite', s => s.put({ at: Date.now(), data }, k)).catch(() => {});
         return { data, at: Date.now(), old: false };
       } catch (e) {
@@ -188,6 +189,10 @@
     e.offline = true;
     throw e;
   }
+  const again = go => {
+    downAt = 0;
+    go();
+  };
   const clearSeen = () => store('readwrite', s => s.clear()).catch(() => {});
   const dev = () => (A.offline ? A.offline.where() : 'this device');
   function when(at) {
@@ -196,7 +201,7 @@
     return A.isoDay(d) === A.isoDay(new Date()) ? t : A.fmtDate(A.isoDay(d)) + ', ' + t;
   }
   const asOf = r =>
-    r && r.old ? h('p', { class: 'small warn offasof', role: 'status' }, 'No connection: showing what ' + dev() + ' last saw (' + when(r.at) + '). It may have changed since.') : null;
+    r && r.old ? h('p', { class: 'small warn offasof', role: 'status' }, 'No connection: showing what ' + dev() + ' last saw (' + when(r.at) + '). It may have changed since. ', h('button', { class: 'linkbtn', type: 'button', onclick: () => again(A.route) }, 'Look again')) : null;
 
   // ---------- the one card for what can't work offline ----------
   // what: 'Live stock from Shopify' · by: one sentence on the by-hand way · hand: [['Open the count sheet', '#/count'], ['Copy the list', fn]]
@@ -209,10 +214,11 @@
       { class: 'card warn offcard', role: 'status' },
       h('p', null, h('b', null, o.what + ' ' + (o.many ? 'need' : 'needs') + ' the internet. '), isOff() ? "You're offline right now." : "The app can't reach it right now."),
       o.by ? h('p', null, 'By hand: ' + o.by) : null,
-      h('div', { class: 'row' }, acts, h('button', { class: 'btn sm', type: 'button', onclick: () => { downAt = 0; if (o.retry) o.retry(); else A.route(); } }, 'Try again')),
+      h('div', { class: 'row' }, acts, h('button', { class: 'btn sm', type: 'button', onclick: () => again(o.retry || A.route) }, 'Try again')),
     );
   }
   // back online: a screen that shows this card draws itself again, unless someone is typing on it
+  window.addEventListener('online', () => (downAt = 0));
   window.addEventListener('online', () =>
     setTimeout(() => {
       downAt = 0;

@@ -469,7 +469,8 @@
         w.wait = ms => {
           clearTimeout(w.t);
           w.t = setTimeout(() => {
-            say((navigator.onLine === false ? 'Talking needs the internet here. ' : 'Talking is not working right now. ') + typeIt);
+            // gone to another screen meanwhile: nothing to say there
+            if (location.hash === w.page) say((navigator.onLine === false ? 'Talking needs the internet here. ' : 'Talking is not working right now. ') + typeIt);
             w.ended = false;
             try {
               r.abort();
@@ -496,6 +497,7 @@
           clearTimeout(w.t);
         });
       }
+      r.ssWatch.page = location.hash;
       const out = start.apply(r, arguments);
       r.ssWatch.wait(navigator.onLine === false ? 6000 : 20000); // online: time to read and allow the microphone question
       return out;
