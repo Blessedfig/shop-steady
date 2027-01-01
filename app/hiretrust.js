@@ -935,7 +935,7 @@
                 ? ' This is well under that. Raise it, or check that all the hours were clocked.'
                 : '',
             )
-          : null,
+          : '',
         h(
           'p',
           { class: 'small muted' },
