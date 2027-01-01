@@ -20,14 +20,14 @@
     now:'A box counted the day it comes catches a missing or damaged book while the vendor still pays for it. A box shelved without counting makes the shortage the store\'s.',
     tip:'Scan each item as it comes out of the box. A line that says short, extra or "not on the slip" is the one to show a lead.',
     short:['The packing slip says what should be in the box. Scanning each item tells you what really is. The screen does the comparing; you just scan.',
-      'If a book is damaged, tap + damaged and take a photo, then set it aside. If a scanned book is a special order, the screen says whose, so it goes on the hold shelf instead of the shelf.'],
+      'If a book is damaged, tap Mark 1 damaged and take a photo, then set it aside. If a scanned book is a special order, the screen says whose, so it goes on the hold shelf instead of the shelf.'],
     steps:['Pick the delivery that matches the packing slip, or scan any item to find it.',
       'Scan every item as you take it out. Watch the big line for ✓, Extra or Not on the slip.',
-      'Damaged? Tap + damaged on its line, take a photo, and put it in the back.',
+      'Damaged? Tap Mark 1 damaged on its line, take a photo, and put it in the back.',
       'Special order? Put it on the hold shelf with the customer\'s name.',
       'Tap Done checking in. A lead finishes the shipment and the claim.'],
     numbers:[['Faire','14 days after delivery to report a missing or damaged item, with a photo'],
-      ['Penguin Random House','10 days'],['Most other vendors','5 days']],
+      ['Penguin Random House','10 days'],['Other vendors','Check their terms; report it the day you find it']],
     roles:{staff:'Scan, mark damage, tap Done. You never see costs here.',
       lead:'Finish the shipment the same day and start any claim from Report damage.',
       manager:'Look at Orders all in? weekly so no box sits unchecked.',
@@ -45,7 +45,7 @@
     now:'An empty spot you notice is a sale the store can still make next time. Said out loud and not written down, it\'s forgotten by closing.',
     tip:'The moment you see a gap or a customer asks for something we\'re out of, scan it or type it here. Tick "A customer asked" if one did.',
     short:['Nearly half of empty shelves come from ordering, not from the warehouse: nobody told the person who orders. This screen is how you tell them, in two taps.',
-      'Managers see the list on Home and when they order, with the customer-asked ones marked, because those sell first.'],
+      'Managers see the list on Today and when they order, with the customer-asked ones marked, because those sell first.'],
     steps:['Scan the item, or a neighbor of the gap, or type the title.',
       'Tick "A customer asked for it" if one did.',
       'Tap Out, or Running low if one or two are left.',
@@ -66,18 +66,18 @@
     unsure:['The study covers grocery and household goods; bookstores weren\'t measured, but the same "nobody told the buyer" cause applies.']},
 
   clockin: {ch:'shift', ic:'⏱️', t:'Clocking in: the record is your paycheck', min:2, who:'staff',
-    now:'Your pay is figured from the clock, not from memory. A shift you forgot to clock is a shift someone has to fix by hand, and a fix is a guess.',
+    now:'Your pay is figured from the clock, so a missed punch can make your check wrong. You must still be paid for every hour you worked: tell a manager and they fix it. A shift you forgot to clock is a shift someone has to fix by hand, and a fix is a guess.',
     tip:'Clock in before you start any work, even "just helping" a customer at the door, and clock out when you stop.',
     short:['The law asks the store to keep the hours you work each day and each week, accurately. The time clock is how it does that, and it\'s also your proof of every hour you worked.',
       'On your own phone it\'s one tap. On the store tablet you tap your PIN. Breaks are timed too: in Wisconsin a break under 30 minutes is paid.'],
     steps:['Open Clock in (or tap your PIN on the store tablet) the moment you arrive.',
       'Start work after you see "Clocked in".',
-      'Taking a meal break of 30 minutes or more? Start the break, and end it when you\'re back.',
+      'Taking a meal break of 30 minutes or more? Start the break, and end it when you\'re back. Under 18 in Wisconsin, you must get one if you work more than 6 hours in a row. Some states require breaks for adults too.',
       'Clock out when you stop working, not when you leave the parking lot.',
       'Forgot? Tell a manager the same day. Only they can fix a punch.'],
     numbers:[['Hours the store must record','each day and each workweek'],
-      ['Overtime','1.5x pay after 40 hours in a workweek'],
-      ['Time cards kept','2 years (payroll records 3)']],
+      ['Overtime','1.5x pay after 40 hours in a workweek (some states, like California, also after 8 hours in a day)'],
+      ['Time cards kept','at least 3 years in Wisconsin (New York: 6; check your state)']],
     roles:{staff:'Clock in before work, out after. Tell a manager the same day if you missed one.',
       manager:'Fix missed punches the same day, while everyone remembers, and note why.',
       owner:'Accurate punches are what protect you in a wage claim. Never ask anyone to work off the clock.'},
@@ -156,8 +156,8 @@
 
   // Simple steps + executive summary (learnkit.js; merged into SSLearnData by learn-data.js)
   window.SSShiftLearn = {
-    'lesson:checkin': {exec:['Scan every item as it comes out.','Short, extra or not on the slip: show a lead.','Damaged: + damaged, photo, set aside.','Special orders go on the hold shelf.','Tap Done checking in.'],
-      simple:[{t:'Find the packing slip in the box.'},{t:'Pick the delivery that matches it.'},{t:'Take out one book. Scan it.'},{t:'Do the same for every book.'},{t:'If a book is damaged, tap + damaged. Take a photo.'},{t:'If the screen says special order, put it on the hold shelf.'},{t:'Tap Done checking in.'}]},
+    'lesson:checkin': {exec:['Scan every item as it comes out.','Short, extra or not on the slip: show a lead.','Damaged: Mark 1 damaged, photo, set aside.','Special orders go on the hold shelf.','Tap Done checking in.'],
+      simple:[{t:'Find the packing slip in the box.'},{t:'Pick the delivery that matches it.'},{t:'Take out one book. Scan it.'},{t:'Do the same for every book.'},{t:'If a book is damaged, tap Mark 1 damaged. Take a photo.'},{t:'If the screen says special order, put it on the hold shelf.'},{t:'Tap Done checking in.'}]},
     'lesson:outlist': {exec:['Write down every gap and every ask.','Tick "A customer asked" when one did.','Out = none; Running low = one or two left.','Managers order from this list.'],
       simple:[{t:'Scan the book, or type its name.'},{t:'If a customer asked for it, tick the box.'},{t:'Tap Out, or Running low.'},{t:'Tell the customer we can order it.'}]},
     'lesson:clockin': {exec:['Clock in before any work.','Time meal breaks of 30 minutes or more.','Clock out when you stop working.','Tell a manager the same day about a missed punch.'],
@@ -237,7 +237,7 @@
           rows:[['good','Fewer bad handoffs after a standard handoff',52],['bad','Givers unhappy with their own handoff',21]],
           note:'Joint Commission project with 10 hospitals. A shop is lower stakes; the cause is the same.',
           src:[['Healthcare IT News: Joint Commission hand-off project','https://www.healthcareitnews.com/news/joint-commission-confronts-deadly-miscommunications']]},
-        learn:'Margot\'s rule: a promise goes in the note before you leave, because the next shift can\'t keep a promise it never heard.', step:2}
+        learn:'Veronica\'s rule: a promise goes in the note before you leave, because the next shift can\'t keep a promise it never heard.', step:2}
     ]}
   });
 
@@ -270,8 +270,8 @@
     now:'A problem everyone mentions to each other and nobody tells the owner stays broken for months. Here it reaches the person who can fix it.',
     tip:'When something gets in the way of your job, write one line here: what happened and, if you have one, an idea.',
     short:['Team voice is for the things you notice every shift: a sticking door, a confusing step, a customer request that keeps coming up.',
-      'The owner reads it and answers. You can see what was done about each one.'],
-    steps:['Open Team voice.','Write what happened in one or two lines.','Add an idea if you have one.','Check back: each one gets an answer.'],
+      'The store manager and the owner read it and answer. You can leave your name off, or send it to the owner only.'],
+    steps:['Open Team voice.','Say what happened, out loud or typed. Swearing is fine.','Add what would fix it, if you know.','Check what the app heard, then send it, or don\'t.','Check back: each one gets an answer with a reason. Say so if it doesn\'t settle it.'],
     numbers:[['Link between feeling safe to speak up and job performance (136 studies)','ρ = .43']],
     roles:{staff:'One line when something gets in your way.', manager:'Answer every one within a week, even if the answer is "not now, because...".', owner:'An answered idea is the cheapest raise you can give.'},
     deep:[{t:'Why answer even the no\'s', p:['People stop speaking up when ideas vanish. A clear "not now, because..." keeps them talking.']}],
@@ -373,7 +373,7 @@
           rows:[['good','Extra share of spending by program members (average)',5.3],['good','In a crowded market, a new program',1.7]],
           note:'Leenheer et al. 2002, Dutch supermarkets. Light and occasional buyers gained most (Liu 2007). Bookstores weren\'t measured.',
           src:[['Leenheer et al., Tilburg CentER (PDF)','https://core.ac.uk/download/420778285.pdf']]},
-        learn:'Margot\'s rule: ask every customer at checkout. Rewards help occasional customers come back most, and Store rewards counts the visit.', step:1}
+        learn:'Veronica\'s rule: ask every customer at checkout. Rewards help occasional customers come back most, and Store rewards counts the visit.', step:1}
     ]},
     'lesson:teamvoice': {ep:'The Sticky Door', trope:'Everybody knew but the boss', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-teamvoice-1',
@@ -403,15 +403,15 @@
           rows:[['good','Would stay longer if the company invested in their learning',94]],
           note:'LinkedIn Workplace Learning Report, 2019.',
           src:[['CNBC: 94% of employees would stay','https://www.cnbc.com/amp/2019/02/27/94percent-of-employees-would-stay-at-a-company-for-this-one-reason.html']]},
-        learn:'Margot\'s rule: one skill at a time, signed off by a lead, because a skill you did once with help isn\'t yet one you can do alone.', step:3}
+        learn:'Veronica\'s rule: one skill at a time, signed off by a lead, because a skill you did once with help isn\'t yet one you can do alone.', step:3}
     ]}
   });
   Object.assign(B.learnAt, {social:['reviews'], compare:['compare','pivot'],
     rewards:['rewards','regulars'], teamvoice:['teamvoice'], events:['events'], calendar:['events'], impact:['events'],
-    skills:['skills'], training:['skills','checklist'], quests:['skills']});
+    skills:['skills'], training:['skills','checklist'], quests:['skills'], myday:['skills']});
   // More existing lessons on their screens (coverage audit, second pass)
   Object.entries({mileage:['writeoffs','records'], buyhistory:['orderonce'], orders:['takeorder','allin'], customers:['regulars'], titles:['listorder'],
-    pricing:['listorder'], vendors:['contracts','papers'], catalogs:['keepmin'], hr:['hiring','records'], safety:['disaster'], logins:['disaster'],
+    pricing:['listorder'], vendors:['contracts','papers'], catalogs:['keepmin'], hr:['hiring','records'], safety:['disaster'], backups:['disaster','records'], logins:['disaster'],
     phone:['takeorder'], notes:['takeorder','findout'], inventory:['shrink','keepmin'], checkout:['drawer','shrink'], voicesum:['trends','outlist'],
     shipment:['checkin','damage'], hirecand:['hiring'], hrfile:['hiring','records'], purchases:['orderonce','writeoffs'], payrollpaid:['ownerpay','hiring'],
     kiosk:['clockin'], decision:['cash'], opp:['help']})
@@ -422,7 +422,7 @@
   // had a one-time tip). The folded Learn this card replaces the tip there, so the same lesson never shows twice.
   const ONSCREEN = {loans:['loans','cash'], expenses:['writeoffs','records'], books:['writeoffs','records'], equipment:['writeoffs'],
     taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], household:['ownerpay','incometax'], payroll:['hiring'],
-    payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], safe:['cash','drawer'],
+    payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], moneymap:['cash','bills'], safe:['cash','drawer'],
     bizinfo:['structure','licenses'], records:['records'], importrec:['records'], vendorsetup:['contracts'], opps:['help'], decide:['cash'],
     taxsum:['salestax','incometax']};
   Object.entries(ONSCREEN).forEach(([view, ids]) => { if (!B.learnAt[view]) B.learnAt[view] = ids; if (B.tipAt) delete B.tipAt[view]; });

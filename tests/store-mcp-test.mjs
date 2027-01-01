@@ -10,7 +10,7 @@ fs.writeFileSync(path.join(dir, 'tools.ts'), fs.readFileSync(path.join(here, '..
 fs.writeFileSync(path.join(dir, 'index.ts'), fs.readFileSync(path.join(here, '../supabase/functions/store-mcp/index.ts'), 'utf8')
   .replace(/^import \{ createClient \} from "npm:@supabase\/supabase-js@2";/m, 'const createClient = (globalThis as any).__createClient;'));
 
-globalThis.Deno = { env: { get: k => ({ SUPABASE_URL: 'https://ref.supabase.co', SUPABASE_ANON_KEY: 'anon', STORE_TZ: 'America/Chicago' })[k] } };
+globalThis.Deno = { env: { get: k => ({ SUPABASE_URL: 'https://ref.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc', STORE_TZ: 'America/Chicago' })[k] } };
 const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 // ---- the fake store ----
@@ -31,7 +31,10 @@ const R = { staff: 1, lead: 2, manager: 3, owner: 4 };
 const S = { on: true, cap: 'owner', suggest: true };
 const LOG = [], DRAFTS = [];
 const PRIVATE = ['exp', 'custmem'];
-globalThis.__createClient = (_u, _k, opts) => {
+let PASS = 'p'.repeat(48);
+globalThis.__createClient = (_u, k, opts) => {
+  if (k === 'svc') { const o = { select: () => o, eq: () => o, maybeSingle: async () => ({ data: PASS ? { pass: PASS } : null }) }; return { from: t => (assert.equal(t, 'ai_pass'), o) }; }
+  const through = !!PASS && opts.global.headers['x-store-pass'] === PASS;
   const tok = opts.global.headers.Authorization.replace('Bearer ', '');
   const [email, role] = USERS[tok] || [];
   const rank = role ? Math.min(R[role], R[S.cap]) : 0;
@@ -40,6 +43,7 @@ globalThis.__createClient = (_u, _k, opts) => {
     auth: { getUser: async () => (email ? { data: { user: { email } }, error: null } : { data: { user: null }, error: { message: 'bad jwt' } }) },
     from: (t) => q(t === 'shopify_sales_day' ? [{ day: TODAY, orders: 9, net: 210.5 }] : [{ title: 'Sample Manga 1', qty30: 14, net30: 160, available: 1, vendor: 'VIZ' }]),
     rpc: async (fn, a) => {
+      assert.ok(through, 'store-mcp must send its pass with every database call: ' + fn);
       if (fn === 'ai_check') return { data: !role ? { ok: false, why: 'not-member' } : !S.on ? { ok: false, why: 'off' } : { ok: true, rank, role: Object.keys(R)[rank - 1], listed_role: role, name: email, suggest: S.suggest } };
       if (fn === 'read_docs') return { data: a.p_keys.filter(k => DOCS[k] && (!PRIVATE.includes(k) || R[role] >= 3)).map(k => ({ key: k, data: JSON.parse(JSON.stringify(DOCS[k])) })) };
       if (fn === 'ai_log') { LOG.push([email, a.p_tool, a.p_ok]); return { data: null }; }
@@ -80,6 +84,11 @@ assert.equal(res.status, 401); assert.match(res.headers.get('www-authenticate'),
 pass('bad token: 401 invalid_token (Claude refreshes or signs in again)');
 assert.equal((await handle(new Request(URL0, { method: 'GET', headers: { Authorization: 'Bearer tok-owner' } }))).status, 405);
 pass('GET (no stream) answers 405');
+
+PASS = '';
+assert.equal((await post('tok-owner', { jsonrpc: '2.0', id: 1, method: 'tools/list' })).status, 503);
+PASS = 'p'.repeat(48);
+pass('no pass set up yet: 503, nothing read');
 
 // MCP handshake
 let init = await rpc('tok-owner', 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude' } });

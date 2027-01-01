@@ -43,6 +43,7 @@
               ]
             ],
             "note": "The LLC wall only holds if the business has its own bank account and its own records, and its annual report is filed.",
+            "wi": true,
             "src": [
               [
                 "The Hartford small-business claims study, Dec 2025",
@@ -221,6 +222,7 @@
               ]
             ],
             "note": "Example using Wisconsin's 5% state rate plus a 0.5% county tax. Interest and the collection fee are from the Wisconsin DOR.",
+            "wi": true,
             "src": [
               [
                 "Wisconsin DOR: interest and fees on late tax",
@@ -319,12 +321,12 @@
             [
               "augustus",
               "I bought my first building in 1962. Best and worst thing I ever did.",
-              30
+              70
             ],
             [
               "walt",
               "Should I buy mine, or keep renting?",
-              70
+              30
             ]
           ],
           "learn": "Put the lease end date, or the property tax due dates, in the calendar six months ahead.",
@@ -349,12 +351,12 @@
             [
               "june",
               "That habit just paid the rent. Let's make it automatic.",
-              72
+              50
             ],
             [
               "sam",
               "What habit? Can I have one?",
-              50
+              75
             ]
           ],
           "numbers": {
@@ -460,12 +462,12 @@
             [
               "augustus",
               "My best loan, I almost refused. My worst, I said yes to in a minute.",
-              30
+              70
             ],
             [
               "walt",
               "How do you tell them apart?",
-              70
+              30
             ]
           ],
           "learn": "Before you take an advance, ask the SBDC or WWBIC (both free). A microloan may cost far less.",
@@ -513,6 +515,7 @@
               ]
             ],
             "note": "Example for a single-member LLC owner: 22% federal income tax, about 5.3% Wisconsin and the 15.3% self-employment tax. Your rates may differ.",
+            "wi": true,
             "src": [
               [
                 "IRS: self-employment tax",
@@ -584,7 +587,7 @@
             ]
           ],
           "numbers": {
-            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $450.",
+            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $650.",
             "rows": [
               [
                 "plain",
@@ -594,7 +597,7 @@
               [
                 "bad",
                 "Underpayment penalty if it is all paid in April",
-                450
+                650
               ]
             ],
             "note": "Example. The IRS charges interest-style penalties on late estimated tax, about 7% a year in recent years.",
@@ -701,12 +704,12 @@
             [
               "augustus",
               "The store will eat everything you feed it, Walt.",
-              35
+              70
             ],
             [
               "walt",
               "So how much do I take? And when?",
-              70
+              30
             ]
           ],
           "learn": "Open an IRA or SEP-IRA and set a small monthly contribution.",
@@ -828,7 +831,7 @@
             "src": [
               [
                 "NRF National Retail Security Survey 2017",
-                "https://cdn.nrf.com/sites/default/files/2018-10/NRSS-Industry-Research-Survey-2017.pdf"
+                "https://nrf.com/research/national-retail-security-survey-2017"
               ]
             ]
           },
@@ -843,12 +846,12 @@
             [
               "sam",
               "Hi! Welcome in!",
-              30
+              74
             ],
             [
               "june",
               "One hello at the door stops a lot of shoplifting. Want to know why?",
-              62
+              50
             ]
           ],
           "learn": "Keep the counter where you can see the door and greet everyone who comes in. Count one section a week.",
@@ -947,7 +950,7 @@
             ]
           ],
           "numbers": {
-            "head": "Miss the cancel date on a $89-a-month lease and it can cost you four extra years.",
+            "head": "Miss the cancel date on an $89-a-month lease and it can cost you four extra years.",
             "rows": [
               [
                 "good",
@@ -1154,6 +1157,7 @@
               ]
             ],
             "note": "Example: 7.65% Social Security and Medicare, federal and Wisconsin unemployment tax, and workers' comp at about $1 per $100 of pay.",
+            "wi": true,
             "src": [
               [
                 "National Safety Council: workers' comp costs",
@@ -1220,6 +1224,7 @@
               ]
             ],
             "note": "Example consultant rate. The Wisconsin Small Business Development Center offers no-cost one-on-one advising.",
+            "wi": true,
             "src": [
               [
                 "Wisconsin SBDC",

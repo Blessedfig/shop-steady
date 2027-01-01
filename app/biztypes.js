@@ -23,6 +23,9 @@
         return h('a',{class:'qstype',href:'#/whatittakes/' + id}, h('span',{class:'ic','aria-hidden':'true'}, t.ic || '🏪'), t.name,
           h('span',{class:'small muted'}, t.depth === 'full' ? ((t.plan || {}).line || '') : 'Starter version')); })));
     });
+    // Wave 8 (zv318): one line on what "Starter version" means
+    // w30 (a01, a02, a03): say what is unfinished, not "money numbers" (money works the same for every store)
+    v.append(h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'checklists and guides made for that kind of business are coming. Money and tax numbers work the same for every store.'));
   }
 
   function page(v, id){
@@ -30,7 +33,7 @@
     v.append(h('p',{class:'small'}, h('a',{href:'#/whatittakes'},'‹ All kinds of business')),
       A.head('What it takes', (t.ic ? t.ic + ' ' : '') + t.name, p.line || ''));
     if (t.depth !== 'full') v.append(h('div',{class:'card soft'}, h('b',null,'Starter version. '),
-      'The words, checklists and tools are set for this kind of business. The numbers, the full list of licenses and the deeper guides are still being written and checked, so this page only says what we\'re sure of.'));
+      'Checklists, guides and startup numbers made for this kind of business are coming, so this page only says what we\'re sure of. Money and tax numbers in the app work the same for every store.'));
     if (p.day && p.day.length) v.append(sect('A normal day', list(p.day), fold));
     if (p.open && p.open.length || t.gov) v.append(sect('To open one', h('div',null,
       p.open && p.open.length ? list(p.open) : null,
@@ -43,6 +46,7 @@
         h('p',{class:'small muted'},'Averages from the sources named. Your town, rent and prices will differ, so use them to check a plan, not to make one. Checked ' + (p.checked || (D.BIZ || {}).CHECKED || '') + '.'))));
     }
     if (p.vendors && p.vendors.length) v.append(sect('Where you buy', list(p.vendors.map(([who, what]) => h('span',null, h('b',null, who), ': ' + what))), fold));
+    if (!(t.hide || []).includes('firststock') && A.viewOn('firststock')) v.append(h('p',{class:'card'}, 'Not sure what to stock first? ', h('a',{href:'#/firststock'},'Choosing what to sell')));
     const tiers = t.tiers || {};
     v.append(sect('Who you\'d hire', h('div',null, p.hire ? h('p',null, p.hire) : null,
       h('p',{class:'small'}, 'The app\'s levels for this kind: ' + ['staff','lead','manager','owner'].map(k => tiers[k]).filter(Boolean).join(', ') + '. You can rename them.')), fold));

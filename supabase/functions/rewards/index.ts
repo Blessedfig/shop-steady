@@ -1,7 +1,8 @@
 // Supabase Edge Function "rewards": the two customer steps that need the server (supabase/rewards.sql has the rest).
 //   POST {action:"join", email}   no sign-in yet: makes the customer's sign-in if it does not exist, so the page can
-//                                 email them a code. Open sign-ups in Supabase can stay off. Slowed down per email
-//                                 and per hour (rewards_join_log).
+//                                 email them a code. Open sign-ups in Supabase can stay off. Slowed down per email,
+//                                 per network address and per hour (rewards_join_log). Members already in the rewards
+//                                 program skip the hourly limit, so a flood of made-up sign-ups can't lock them out.
 //   POST {action:"redeem", reward_id}   signed-in customer: takes the points and makes a single-use Shopify discount
 //                                 code (needs the write_discounts scope: reconnect Shopify once in the app). If Shopify
 //                                 says no, the points go straight back.
@@ -25,6 +26,19 @@ const newCode = () => {
   return "FIG-" + [...b].map(x => ALPHA[x % ALPHA.length]).join("");
 };
 
+// Where the request came from, scrambled with the server's own key so the log never holds a real address. Cloudflare's
+// header first: a caller can't write that one. No address: only the other limits count.
+async function fromWhere(req: Request, key: string): Promise<string> {
+  const h = (k: string) => (req.headers.get(k) ?? "").split(",")[0].trim();
+  const ip = h("cf-connecting-ip") || h("x-real-ip") || h("x-forwarded-for");
+  if (!/^[0-9a-f.:]{3,45}$/i.test(ip)) return "";
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode("rewards-join " + ip.toLowerCase())));
+  return "ip:" + [...sig.slice(0, 12)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+const PER_ADDRESS = 40; // an hour. The store's own Wi-Fi is one address, so this leaves room for a busy counter.
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -45,12 +59,26 @@ Deno.serve(async req => {
       .toLowerCase();
     if (!EMAIL_RE.test(email)) return json({ error: "Check the email address" }, 400);
     const hourAgo = new Date(Date.now() - 3600e3).toISOString();
-    const [{ count: all }, { count: mine }] = await Promise.all([
-      admin.from("rewards_join_log").select("id", { count: "exact", head: true }).gte("at", hourAgo),
-      admin.from("rewards_join_log").select("id", { count: "exact", head: true }).gte("at", hourAgo).eq("email", email),
+    const from = await fromWhere(req, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // the log keeps two kinds of row in "email": the email itself, and the scrambled address ("ip:...")
+    const since = () => admin.from("rewards_join_log").select("id", { count: "exact", head: true }).gte("at", hourAgo);
+    const [{ count: all }, { count: mine }, { count: here }, { data: member }] = await Promise.all([
+      since().like("email", "%@%"),
+      since().eq("email", email),
+      from ? since().eq("email", from) : Promise.resolve({ count: 0 }),
+      admin.from("rewards_members").select("user_id").eq("email", email).limit(1).maybeSingle(),
     ]);
-    if ((all ?? 0) > 120 || (mine ?? 0) >= 4) return json({ error: "Too many tries. Wait a bit and try again." }, 429);
-    await admin.from("rewards_join_log").insert({ email });
+    if ((mine ?? 0) >= 4 || (here ?? 0) >= PER_ADDRESS || (!member && (all ?? 0) > 120))
+      return json({ error: "Too many tries. Wait a bit and try again." }, 429);
+    await admin.from("rewards_join_log").insert(from ? [{ email }, { email: from }] : [{ email }]);
+    // addresses are only needed for the hour
+    if (from)
+      await admin
+        .from("rewards_join_log")
+        .delete()
+        .like("email", "ip:%")
+        .lt("at", new Date(Date.now() - 864e5).toISOString());
+    if (member) return json({ ok: true }); // the sign-in is already there
     const { error } = await admin.auth.admin.createUser({ email, email_confirm: true });
     // "already registered" is fine: a returning customer (or a staff member) just signs in
     if (error && !/already|exists|registered/i.test(error.message))

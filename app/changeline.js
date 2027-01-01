@@ -149,7 +149,9 @@
 
   function checkView(v){
     const c = CL();
-    v.append(head('Stock', 'Price and tax check', 'Finds the leftovers of old systems: tax switched off, prices below cost or at $0, two products on one barcode, and new books priced far from list.'));
+    // fixw22 (a03): book words only in a bookstore; the book-price check is left out for service kinds
+    const w = A.words ? A.words() : {isBook:true}, svc = w.kind === 'services';
+    v.append(head('Stock', 'Price and tax check', 'Finds the leftovers of old systems: tax switched off, prices below cost or at $0' + (w.isBook ? ', two products on one barcode, and new books priced far from list.' : ', and two products on one barcode.')));
     if (!isMgr()){ v.append(A.needLevel('manager','The price and tax check')); return; }
     const taxBox = h('input',{type:'checkbox', checked:c.taxBooks !== false, onchange:e => { c.taxBooks = e.target.checked; save(); }});
     const file = h('input',{type:'file', accept:'.csv,text/csv', multiple:true, 'aria-label':'Shopify product export'});
@@ -164,15 +166,16 @@
       h('p',null,'In Shopify admin: Products, then Export, "All products", "CSV for Excel, Numbers, or other spreadsheet programs". Big stores get two or three files; pick them all.'),
       h('h2',null,'2. Check them here'),
       h('p',{class:'small muted'},'The file is read on this device only. Nothing is uploaded and nothing in Shopify changes.'),
-      file, h('label',{class:'checkrow'}, taxBox, 'Books and gifts are taxable where my store is (true in Wisconsin)'), go));
+      A.usesShopify && !A.usesShopify() ? h('p',{class:'small muted'},'This reads a Shopify product export. No Shopify? Check your prices in Inventory.') : null,
+      file, h('label',{class:'checkrow'}, taxBox, w.isBook ? 'Books and gifts are taxable where my store is' + (A.taxState && A.taxState().wi ? ' (true in Wisconsin)' : '') : 'The products I sell are taxable where my store is'), go));
     if (!last && c.check) v.append(h('p',{class:'card small muted'}, 'Last check '+A.fmtDate(c.check.at)+': '+c.check.rows.toLocaleString()+' rows, '+Object.values(c.check.counts).reduce((s, n) => s + n, 0).toLocaleString()+' items to look at. Pick the export again to see the list.'));
     if (!last) return;
     v.append(h('p',{class:'card'}, h('b',null, last.items.toLocaleString()+' rows read'), ', '+last.live.toLocaleString()+' active and in stock.'));
-    D.CHECKS.forEach(ck => { const list = last.R[ck.id];
+    D.CHECKS.filter(ck => !(svc && ck.id === 'far')).forEach(ck => { const list = last.R[ck.id];
       const dl = () => A.download('price-check-'+ck.id+'.csv', 'text/csv', A.toCsv([['Handle','Title','Vendor','On hand','Price','Cost','Barcode','Why']].concat(list.map(([x, why]) => [x.handle, x.title, x.vendor, x.qty, x.price, x.cost, x.code, why]))));
       v.append(h('details',{class:'card', open:list.length && list.length <= 12 || null},
         h('summary',null, h('b',null, ck.ic+' '+ck.t), h('span',{class:'chip '+(list.length ? 'amber' : 'calm')}, list.length ? list.length.toLocaleString() : 'None')),
-        h('p',{class:'small'}, ck.fit),
+        h('p',{class:'small'}, svc && ck.id === 'tax' ? 'Turn "Charge tax" on for products. A service your state does not tax (like a haircut in many states) can stay off. Gift cards are left out.' : ck.fit),
         list.length ? h('ul',{class:'small'}, list.slice(0, 25).map(([x, why]) => h('li',null, h('b',null, x.title || x.handle), ' · '+(x.vendor || '')+' · '+why))) : null,
         list.length > 25 ? h('p',{class:'small muted'}, 'and '+(list.length - 25).toLocaleString()+' more in the download.') : null,
         list.length ? h('button',{class:'btn sm ghost', type:'button', onclick:dl}, 'Download this list') : null));

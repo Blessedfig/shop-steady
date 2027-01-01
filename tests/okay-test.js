@@ -1,5 +1,5 @@
 // Run: node tests/okay-test.js [screenshot folder]. Demo-mode check of Waiting for your OK (okay.js): a shift lead
-// sees only the box that has likely arrived; a manager sees the reorder draft and the expense too; changing a count
+// sees only the box that has likely arrived; a manager sees the reorder draft, the expense, an email to answer and an ad idea too; changing a count
 // before OK is logged as a fix; an expense OK lands in Expenses and Undo takes it out again; No sets one aside; the
 // owner gets the monthly cap and the nightly switches; Front desk can't open it; the lesson and the guide exist.
 const { chromium } = require('playwright');
@@ -54,6 +54,33 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     // No
     await click('Not yet'); await p.waitForTimeout(300);
     if ((await p.evaluate(() => SSApp.state().okDemo.items.find(i => i.job === 'arrivals').status)) !== 'no') bad(label + ' No did not set it aside'); else ok(label + ': No sets it aside');
+
+    // an email to answer: ready words, what to attach, a real mailto link; OK is logged; Undo brings it back
+    const card = w => `[...document.querySelectorAll('main .item')].find(x => x.textContent.includes('${w}'))`;
+    let e = await p.evaluate(c => { const x = eval(c), a = [...x.querySelectorAll('a')].find(y => y.textContent === 'Open in my email'); return {ta:x.querySelector('textarea').value, href:a && a.href, t:x.textContent}; }, card('Answer Dana Reed'));
+    if (!/^Hi Dana,/.test(e.ta) || !/resale certificate is attached/.test(e.ta) || !/^mailto:dana@example\.com\?subject=Re%3A/.test(e.href) || !/Attach your resale/.test(e.t)) bad(label + ' email answer wrong ' + JSON.stringify(e)); else ok(label + ': an email gets a ready answer that opens in your own email');
+    await p.evaluate(c => { const x = eval(c), ta = x.querySelector('textarea'); ta.value += ' PS'; ta.dispatchEvent(new Event('input')); const a = [...x.querySelectorAll('a')].find(y => y.textContent === 'Open in my email'); window.__h = a.href; a.addEventListener('click', v => v.preventDefault()); a.click(); }, card('Answer Dana Reed'));
+    await p.waitForTimeout(400);
+    e = await p.evaluate(() => ({h:window.__h, st:SSApp.state().okDemo.items.find(i => i.id === 4).status, a:SSApp.state().okDemo.log[0].action}));
+    if (!/PS$/.test(e.h) || e.st !== 'ok' || e.a !== 'fix') bad(label + ' email OK wrong ' + JSON.stringify(e)); else ok(label + ': your changes go along, and it is logged');
+
+    // paste any email: works by hand; a money request gets a warning instead of an answer
+    const paste = async txt => { await p.evaluate(t => { const d = [...document.querySelectorAll('main details')].find(x => x.textContent.includes('Paste it')); d.open = true; const ta = d.querySelector('textarea'); ta.value = t; [...d.querySelectorAll('button')].find(b => b.textContent === 'Write my answer').click(); }, txt); await p.waitForTimeout(200);
+      return p.evaluate(() => { const o = [...document.querySelectorAll('main details')].find(x => x.textContent.includes('Paste it')).querySelector('[role=status]'); return {t:o.textContent, ta:(o.querySelector('textarea') || {}).value || '', a:!!o.querySelector('a[href^=mailto]')}; }); };
+    const p1 = await paste('From: Lee Park <lee@example.com>\nSubject: Your order\n\nCan you send photos of the damage?'), p2 = await paste('Our bank details have changed. Can you send payment to the new account?');
+    if (!/^Hi Lee,/.test(p1.ta) || !p1.a || p2.a || !/Don't answer it/.test(p2.t)) bad(label + ' paste wrong ' + JSON.stringify([p1, p2])); else ok(label + ': a pasted email gets an answer; a money request gets a warning');
+
+    // something to tell people about: budget math, OK makes a post draft (never posted), Undo removes it
+    let g = await p.evaluate(c => { const x = eval(c), u = x.querySelector('input[type=number]'), one = x.textContent; u.value = '90'; u.dispatchEvent(new Event('input')); const two = x.textContent; u.value = '20'; u.dispatchEvent(new Event('input')); return {one, two}; }, card('Tell people about The Night'));
+    if (!/bring 3 extra sales/.test(g.one) || !/you only have 8/.test(g.two)) bad(label + ' ad math wrong ' + JSON.stringify(g)); else ok(label + ': the ad says how many extra sales it needs, and warns when it can\'t pay');
+    await click('OK, make it a post'); await p.waitForTimeout(600);
+    g = await p.evaluate(() => { const i = SSApp.state().okDemo.items.find(x => x.id === 5), q = SSApp.state().social.posts.find(x => x.id === (i.result || {}).post_id); return {st:i.status, q, hash:location.hash, cap:(document.querySelector('main textarea[name=caption]') || {}).value}; });
+    if (g.st !== 'ok' || !g.q || g.q.status !== 'waiting' || g.q.boost.need !== 3 || !g.hash.startsWith('#/post/edit=') || !/Night Circus/.test(g.cap || '')) bad(label + ' ad OK wrong ' + JSON.stringify(g)); else ok(label + ': OK opens the draft post to add a photo; nothing went out');
+    await go('#/social'); if (!/Ad idea: \$20/.test(await main())) bad(label + ' ad idea missing on Social posts');
+    await go('#/okay'); await click('Show the last 7 days (to undo one)'); await p.waitForTimeout(300);
+    await p.evaluate(c => { const x = eval(c); [...x.querySelectorAll('button')].find(b => b.textContent === 'Undo').click(); }, card('Tell people about The Night')); await p.waitForTimeout(400);
+    g = await p.evaluate(() => ({st:SSApp.state().okDemo.items.find(x => x.id === 5).status, n:SSApp.state().social.posts.filter(x => /Night Circus/.test(x.item)).length}));
+    if (g.st !== 'waiting' || g.n) bad(label + ' ad undo wrong ' + JSON.stringify(g)); else ok(label + ': Undo takes the draft post away again');
 
     // owner: cap and switches
     await setTier('owner'); await go('#/home'); await go('#/okay'); t = await main();

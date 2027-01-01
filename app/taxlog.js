@@ -48,6 +48,8 @@
 
   // The rate for a year comes from one place (books.js A.mileRate: the IRS table, or the owner's own rate for that year).
   const rateOf = y => (A.mileRate ? A.mileRate(y) : T().rate);
+  const rateSays = y => (A.mileRateText ? A.mileRateText(y) : rateTxt(rateOf(y)));
+  const worth = (trips, y) => (A.mileValue ? A.mileValue(trips) : trips.reduce((a, x) => a + x.mi, 0) * rateOf(y));
   // 72.5 cents shows as "72.5¢", not a rounded "$0.73" (an accountant checks the rate against the IRS notice).
   const rateTxt = r => +(r * 100).toFixed(1) + '¢';
   function T() {
@@ -64,6 +66,7 @@
     };
     const t = s.tax;
     ['trips', 'writeoffs', 'notes', 'places'].forEach(k => (t[k] = t[k] || []));
+    t.office = t.office || { sqft: 0, method: 'simplified' }; // wave 9: a saved opening day alone made tax {opened}
     s.writeoffs = s.writeoffs || [];
     if (t.writeoffs.length) {
       s.writeoffs.push(...t.writeoffs);
@@ -92,10 +95,7 @@
   const actorTier = () => {
     const k = S().kioskWho;
     if (!k) return S().tier;
-    const sh = S().shifts || {},
-      team = (sh.team && sh.team[S().site]) || [];
-    const p = team.find(x => x.n === k.n);
-    return p ? p.tier : 'staff';
+    return A.levelOf(k);
   };
   const status = () => (MGR.includes(actorTier()) ? 'ok' : 'pending');
 
@@ -277,7 +277,9 @@
         h(
           'p',
           { class: 'small muted' },
-          'Driving for the business: bank, post office, picking up stock, a book fair. Not your commute from home to the store.',
+          'Driving for the business: bank, post office, picking up stock, ' +
+            (A.words().isBook ? 'a book fair' : 'a trade show') +
+            '. Not your commute from home to the store.',
         ),
         h(
           'div',
@@ -388,7 +390,10 @@
         h(
           'p',
           { class: 'small muted' },
-          'Take the photo first: the app reads it and fills in the rest for you to check.',
+          // Dec 27 (a04): promise the reading only when it is on (the same test as receiptread.js)
+          A.demo || !A.ai || A.ai.ready()
+            ? 'Take the photo first: the app reads it and fills in the rest for you to check.'
+            : 'The photo is kept as proof. Type the rest below.',
         ),
         h(
           'label',
@@ -715,18 +720,21 @@
     box.append(bar, body);
     return box;
   }
-  // Store mode (shifts.js) shows this under the checklist.
+  // Store mode (shifts.js) shows this under the checklist. Wave 9 (zv327 #5): not for Front desk, where it read as
+  // money work a new clerk might break at close (null: nothing to show).
   A.quickLog = () =>
-    h(
-      'details',
-      { class: 'card' },
-      h(
-        'summary',
-        null,
-        h('b', null, canWriteOff() ? 'Log a trip, receipt or write-off' : 'Log a receipt or note for the books'),
-      ),
-      forms(() => A.route()),
-    );
+    !['lead', 'manager', 'owner'].includes(actorTier())
+      ? null
+      : h(
+          'details',
+          { class: 'card' },
+          h(
+            'summary',
+            null,
+            h('b', null, canWriteOff() ? 'Log a trip, receipt or write-off' : 'Log a receipt or note for the books'),
+          ),
+          forms(() => A.route()),
+        );
 
   // ---------- screens ----------
   function logView(v) {
@@ -837,19 +845,19 @@
           'p',
           null,
           'At ' +
-            rateTxt(rateOf(y)) +
+            rateSays(y) +
             ' a mile (' +
             (A.mileRateSays ? A.mileRateSays(y) : 'your rate') +
             ') that is about ' +
-            money(miles * rateOf(y)) +
+            money(worth(trips, y)) +
             '.',
         ),
         h(
           'p',
           { class: 'small muted' },
-          'The standard rate changes every January. Check the IRS rate for ' +
+          'The standard rate usually changes each January, and sometimes mid-year: in 2026 it is 72.5¢ through June 30 and 76¢ from July 1. Each trip here uses the rate for its date. Type a rate below only if you want your own for all of ' +
             y +
-            " and update it below. If you deduct mileage this way, you usually can't also deduct gas and repairs for that vehicle.",
+            ". If you deduct mileage this way, you usually can't also deduct gas and repairs for that vehicle.",
         ),
         isMgr()
           ? h(
@@ -859,9 +867,12 @@
                 onsubmit: e => {
                   e.preventDefault();
                   const d = new FormData(e.target);
-                  t.rate = +d.get('rate') || t.rate;
                   t.vehicle = String(d.get('veh') || '');
-                  t.rateYear = +y;
+                  // Left empty = the IRS rate for each trip's date
+                  if (+d.get('rate') > 0) {
+                    t.rate = +d.get('rate');
+                    t.rateYear = +y;
+                  } else if (+t.rateYear === +y) t.rateYear = 0;
                   A.save();
                   toast('Saved');
                   A.route();
@@ -870,8 +881,14 @@
               h(
                 'label',
                 { class: 'f' },
-                'Rate per mile ($)',
-                h('input', { type: 'number', name: 'rate', step: '0.005', min: '0', value: String(rateOf(y)) }),
+                'Your own rate per mile ($), or leave empty for the IRS rate',
+                h('input', {
+                  type: 'number',
+                  name: 'rate',
+                  step: '0.005',
+                  min: '0',
+                  value: A.mileOwn && A.mileOwn(y) ? String(A.mileOwn(y)) : '',
+                }),
               ),
               h(
                 'label',
@@ -943,7 +960,7 @@
       inY = x => x.date && x.date.startsWith(y) && x.status !== 'pending' && x.status !== 'no';
     v.append(
       head(
-        'Tax records · all locations',
+        'Tax records · ' + (A.liveSites && A.liveSites().length < 2 ? A.site().name : 'all locations'),
         'Year-end summary',
         'Everything logged for the year, in one place for your accountant. Record keeping only, not tax advice.',
       ),
@@ -952,6 +969,17 @@
     if (A.books && A.books.taxHeadFor)
       v.append(
         h('div', { class: 'card' }, h('h2', null, 'Income tax: what you owe and when'), A.books.taxHeadFor(null)),
+      );
+    // w31 (a07): payroll taxes too (federal deposit, 941, state unemployment), from the saved pay runs
+    const pt = A.payroll && A.payroll.taxSay && A.payroll.taxSay();
+    if (pt)
+      v.append(
+        h(
+          'div',
+          { class: 'card paytaxsum' },
+          h('h2', null, 'Payroll taxes: what you owe and when'),
+          h('p', { class: 'small' }, pt),
+        ),
       );
     if (A.VIEWS.books)
       v.append(
@@ -985,7 +1013,8 @@
         ),
       ),
     );
-    const ex = S().exp.filter(inY),
+    // Dec 27 (a05): only stores the owner made; expenses with no store are named below, with Move
+    const ex = S().exp.filter(x => inY(x) && !x.notStore && !(A.siteGone && A.siteGone(x.site))),
       byCat = {};
     ex.forEach(x => (byCat[x.cat] = (byCat[x.cat] || 0) + x.amt));
     const trips = S().trips.filter(inY),
@@ -1007,7 +1036,8 @@
     const noLetter = wo.filter(x => (REASONS[x.why] || {}).g === 'charity' && !x.c501).length;
     const notes = t.notes.filter(inY),
       owed = ex.filter(x => /own money/.test(x.pay || ''));
-    const noReceipt = ex.filter(x => x.amt >= 75 && !x.receipt).length;
+    // rent, payroll and utilities need no receipt photo (inventory.js)
+    const noReceipt = ex.filter(x => x.amt >= 75 && !x.receipt && !(A.noRcptOk && A.noRcptOk(x))).length;
     const sq = +(t.office.sqft || 0),
       office = Math.min(sq, 300) * 5;
     v.append(
@@ -1030,6 +1060,7 @@
                 ),
             )
           : h('p', { class: 'muted' }, 'No expenses for ' + y + '.'),
+        A.strayLine ? A.strayLine('') : null,
         noReceipt
           ? h('p', { class: 'small' }, '⚠ ' + noReceipt + ' expenses of $75 or more have no receipt photo.')
           : null,
@@ -1052,9 +1083,9 @@
           null,
           miles.toLocaleString(undefined, { maximumFractionDigits: 1 }) +
             ' business miles · about ' +
-            money(miles * rateOf(y)) +
+            money(worth(trips, y)) +
             ' at ' +
-            rateTxt(rateOf(y)) +
+            rateSays(y) +
             ' a mile',
         ),
         h('a', { href: '#/mileage' }, 'Open the mileage log'),
@@ -1242,7 +1273,7 @@
             'Mileage',
             x.date,
             x.to,
-            (x.mi * rateOf(x.date.slice(0, 4))).toFixed(2),
+            (x.mi * rateOf(x.date)).toFixed(2),
             x.mi + ' mi · ' + x.why,
             x.by,
           ]),
@@ -1295,7 +1326,7 @@
     what: 'Mileage log (managers and owner), receipt photos, stock write-offs and notes for the books, logged during shifts. Year-end summary and QuickBooks-ready export.',
     tiers: ['lead', 'manager', 'owner'],
     views: {
-      taxlog: { t: 'Log it for the books', ic: '🗂️', render: logView },
+      taxlog: { t: 'Tax records', ic: '🗂️', render: logView },
       mileage: { t: 'Mileage log', ic: '🚗', render: mileage, min: 'manager' },
       taxsum: { t: 'Tax summary', ic: '📒', render: summary, min: 'owner' },
     },

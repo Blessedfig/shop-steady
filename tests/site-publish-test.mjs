@@ -22,15 +22,16 @@ const content = Buffer.from(JSON.stringify(cur)).toString('base64');
 const get = () => reply(200, { sha: 'abc', content }); get.m = 'GET';
 let l = await P.load(fake([[/contents\/site\.json\?ref=main$/, get]]), cfg);
 assert.strictEqual(l.sha, 'abc'); assert.deepStrictEqual(l.json, cur);
-const put = (u, o) => { const b = JSON.parse(o.body); assert.strictEqual(b.sha, 'abc'); assert.strictEqual(b.branch, 'main'); assert(/store app \(sam@x.com\)/.test(b.message));
+const put = (u, o) => { const b = JSON.parse(o.body); assert.strictEqual(b.sha, 'abc'); assert.strictEqual(b.branch, 'main'); assert.strictEqual(b.message, 'Home page settings from the store app', 'no name or email in public history');
   assert.deepStrictEqual(JSON.parse(Buffer.from(b.content, 'base64').toString()), r); assert.strictEqual(o.headers.Authorization, 'Bearer ' + cfg.token); return reply(200, { commit: { html_url: 'https://github.com/c/1' } }); };
 put.m = 'PUT';
-assert.deepStrictEqual(await P.save(fake([[/contents\/site\.json$/, put]]), cfg, 'abc', r, 'sam@x.com'), { ok: true, url: 'https://github.com/c/1' });
+assert.deepStrictEqual(await P.save(fake([[/contents\/site\.json$/, put]]), cfg, 'abc', r), { ok: true, url: 'https://github.com/c/1' });
 const bad = () => reply(409, { message: 'sha does not match' }); bad.m = 'PUT';
-assert.deepStrictEqual(await P.save(fake([[/contents/, bad]]), cfg, 'old', r, 'x'), { ok: false, error: 'sha does not match' });
+assert.deepStrictEqual(await P.save(fake([[/contents/, bad]]), cfg, 'old', r), { ok: false, error: 'sha does not match' });
 calls.forEach(c => assert(!c.url.includes('SECRET'), 'token never in a URL'));
 assert.strictEqual(P.check({ site: 'Main!' }).error, 'bad-site');
 assert(P.allowed('owner', null) && !P.allowed('manager', null) && P.allowed('staff', { active: true, can_site: true }) && !P.allowed('staff', { active: true, can_site: false }), 'who may publish');
+assert(!P.allowed(null, { active: true, can_site: true }) && !P.allowed('', { active: true, can_site: true }), 'someone who left, still on the social team list: no');
 
 // "Is it up?" look (council r113): server side, saved address only, never "down" unless it didn't answer twice
 assert.strictEqual(P.safeUrl('https://Shop.Example.com/'), 'https://shop.example.com');

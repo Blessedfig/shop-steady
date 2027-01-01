@@ -113,7 +113,7 @@ language sql stable security definer set search_path = public as $$
 create or replace function public.ai_connect_set(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
-  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  if public.my_role() is distinct from 'owner' or public.ai_app() then raise exception 'owner-only'; end if; -- a person, never an AI app
   if p ? 'cap' and coalesce(p ->> 'cap', '') not in ('staff','lead','manager','owner') then raise exception 'bad-cap'; end if;
   update public.ai_connect_settings set
     on_ = coalesce((p ->> 'on')::boolean, on_),
@@ -184,6 +184,7 @@ create or replace function public.ai_draft_decide(p_id bigint, p_accept boolean)
 language plpgsql security definer set search_path = public as $$
 declare d public.ai_drafts; r int := public.role_rank(public.my_role());
 begin
+  if public.ai_app() then raise exception 'people-only'; end if; -- an AI app may suggest, never accept
   if not public.is_desk_member() or r < 2 then raise exception 'lead-only'; end if;
   select * into d from public.ai_drafts where id = p_id for update;
   if d.id is null then raise exception 'not-found'; end if;

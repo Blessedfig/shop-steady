@@ -8,7 +8,21 @@
   if (!A) return;
   const { h, head, toast } = A;
   const S = () => A.state();
-  const chat = []; // {role, content}
+  let chat = []; // {role, content}
+  // On the store tablet the conversation belongs to the person tapped in: the next person starts empty (an owner's
+  // question about money, and its answer, stayed on the screen for whoever tapped in after them).
+  let chatFor = null;
+  const freshFor = () => {
+    const kw = A.sharedTablet && A.sharedTablet() && A.whoNow(),
+      k = kw ? kw.id : '';
+    if (k === chatFor) return;
+    if (chatFor !== null) {
+      chat = [];
+      draft = '';
+      left = null;
+    }
+    chatFor = k;
+  };
   let left = null;
   const EXAMPLES = [
     'Who is working this Saturday?',
@@ -58,7 +72,7 @@
       [/\bgift[- ]?(wrap\w*|receipt)|\bwrap (it|this|them|a gift)\b/i, 'giftwrap'],
       [/\b(film|filming|video|tiktok|youtube|vlog|photo ?shoot|take (photos|pictures))\b/i, 'filming'],
       [/\b(raffle|sponsor\w*|fundraiser|silent auction)\b|\bdonat\w*\b(?!.*\bbooks?\b)/i, 'donation'],
-    ].map(([re, id]) => ({ re, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
+    ].map(([re, id]) => ({ re, sit: id, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
     ...[
       [
         /\b(lost|missing|can'?t find)\b.*\b(child|kid|son|daughter|boy|girl|toddler)\b|\b(child|kid)\b.*\b(lost|missing)\b/i,
@@ -87,10 +101,25 @@
       ],
     ].map(([re, id]) => ({
       re,
+      sit: id,
       href: '#/away/' + id,
       t: 'Need a decision?',
       say: () => ruleSay(id),
     })),
+    // Dec 27 (a09): "Sam forgot to clock out yesterday" got "Not sure" and Clock in. Managers fix it on Timesheets.
+    {
+      re: /\b(forg[oe]t\w*|didn'?t|did not|never|missed?)\b[^?.!]{0,30}\bclock(ed|ing)?[- ]?out\b|\bmissed (a |the )?(clock[- ]?outs?|punch(es)?)\b|\bno clock[- ]?out\b/i,
+      get href() {
+        return A.RANK[S().tier] >= A.RANK.manager ? '#/timesheets' : '#/clock';
+      },
+      get t() {
+        return A.RANK[S().tier] >= A.RANK.manager ? 'Timesheets' : 'Clock in or out';
+      },
+      say: () =>
+        A.RANK[S().tier] >= A.RANK.manager
+          ? '1. Open Timesheets. 2. Under "Check these", tap Fix times on that clock-in. 3. Type when they really stopped, and why. 4. Tap Save the fix. The first time stays in the record.'
+          : 'Tell the owner or a manager the time you stopped. They fix it on Timesheets, and the first time stays in the record.',
+    },
     // Round 13 (Dec 19): "how do I ring up the deposit" got general cash steps.
     {
       re: /\b(ring|take|taking|charge|collect|register|pay|rest|balance)\b.*\bdeposit\b|\bdeposit\b.*\b(register|ring|pick ?up|balance|rest|left)\b/i,
@@ -153,6 +182,22 @@
       say: () =>
         'Your PIN is for clocking in on a shared tablet. The owner or a manager sets it on the Team screen, under your name: ask them now. Forgot it? They can set a new one. Until then, ask them to clock you in, or tell them the time you started. Your own phone, linked to your name, needs no PIN.',
     },
+    // Wave 7 (zv310 #2): "where do I put tips" got a buying-budget tip. Tips are staff money, not sales.
+    {
+      re: /\bgratuit\w*|\b(where|how)\b[^?]*\b(put|log|type|record|enter|count|do)\b[^?]*\btips?\b(?!\s+(for|on|about|to)\b)|\b(card |cash )?tips\b(?!\s+(for|on|about|to)\b)[^?]*\b(tax\w*|books|income|sales|staff|split|pass\w*|paycheck|payroll|go)\b/i,
+      href: '#/sales',
+      t: "Today's sales",
+      say: () =>
+        'Tips are not sales. 1. On Today\'s sales, type the total without the tips. 2. Type the tips in "Tips (passed to staff)". 3. Give them to staff the way the owner says. Tips stay out of "for the books" and out of the sales tax.',
+    },
+    // Wave 6 (zv295): "what is my pay this week" got the owner's "Can I pay my bills?" guide.
+    {
+      re: /\bmy (pay|paycheck|pay ?check|wages?|hours)\b|\bhow (much|many hours) (have|did|do) i (work|worked|earn|earned|make|made)\b/i,
+      href: '#/myhours',
+      t: 'My hours and pay',
+      say: () =>
+        'Open My hours and pay: it shows only your own shifts, hours and pay. On the store tablet, tap your name and PIN first (or tap My hours and pay on your Hi card). Hours look wrong? Use "Forgot to clock in?" on the clock card to ask for a fix.',
+    },
     // Round 32 (zv162): selling a gift card (not using one or checking a balance: that is the Gift card balance rule).
     {
       re: /^(?!.*\b(balance|left on|redeem|use|using|pay with|paying with|spend)\b).*(\b(sell|selling|sold|buy|buying|ring|purchase|get|wants?|make)\b.*\bgift ?(card|certificate)s?\b|\bgift ?(card|certificate)s?\b.*\b(for \$|\$\d|sell|buy|ring)\b)/i,
@@ -202,14 +247,33 @@
       href: '#/away',
       t: 'Need a decision?',
       say: () =>
-        "Count it again slowly, bill by bill. Still off? Don't add or take money to fix it: write what happened in the note on Cash drawer, and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
+        "Count it again slowly, bill by bill. Still off? Don't add or take money to fix it: write what happened in " +
+        (A.drawerOn() ? 'the note on Cash drawer' : 'the Note for next shift') +
+        ", and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
     },
     {
-      re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
+      re: /\b(alarm|door code|(front|back|safe|gate|building) code|forgot (the|a|my) code|keys?|lock(ed)? out|can'?t get in)\b/i,
+      href: '#/doors',
+      t: 'Door codes',
+      say: () =>
+        "Open Door codes and tap Show code: it works on your own phone, or with your PIN on the store tablet. Can't get in, or a lost key or an alarm? The steps and who to call are on the same screen, under If you're stuck. Where the key and the alarm panel are is in Opening alone, on Today's checklist (Opening).",
+    },
+    // Anchor 9 (a09): "leave a note for the owner" got "Not sure" and a note-taking lesson.
+    {
+      re: /\b(leave|send|write|give|get|pass)\b[^?.!]{0,20}\b(note|message|msg|word|fyi)\b[^?.!]{0,20}\b(owner|boss)\b|\b(tell|message|text|reach|contact|let)\b (the )?(owner|boss)\b/i,
       href: '#/needowner',
       t: 'I need the owner',
+      toOwner: true,
       say: () =>
-        "Open Today's checklist (Opening): the Opening alone box says where the key is, where the alarm panel is, how you get the code and who to text. The code itself is never in the app. Nothing written there yet? Don't open alone: text the owner and tap I need the owner.",
+        '1. Open I need the owner. 2. Type your message. 3. Tap Send to the owner. It waits under Asked of you for them. Managers: tick Just so you know when no answer is needed.',
+    },
+    // w25 (a06): "leave a note for Max for tomorrow morning" went to Notes, which the next shift never sees.
+    {
+      re: /\b(note|message|tell)\b[^?.!]{0,30}\b(next|morning|evening|closing|opening) (shift|person|crew)\b|\bshift (log|note)s?\b|\bhand ?off note\b|\b(leave|write|pass)\b[^?.!]{0,20}\b(note|message)\b[^?.!]{0,30}\b(tomorrow|tonight|opener|closer|after me)\b/i,
+      href: '#/handoff',
+      t: 'Note for next shift',
+      say: () =>
+        '1. Open Note for next shift. 2. Write what they need to know. 3. Tap Pass it on. It shows at the top of Today for the next person until they tap Got it.',
     },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).
@@ -241,8 +305,9 @@
     /\b(?:can|may|could|is it ok(?:ay)?|are (?:we|they) allowed to|should (?:we|i))\b[^?.!]{0,50}?\b(?:leave|put up|post|hang|bring|eat|drink|smoke|vape|film|record|park|borrow|lend|advertise|sell (?:their|his|her|my)|trade|donate|plug|sleep|nurse|sit)(?:s|ing)?\b|\bdo (?:we|you|they) (?:buy|trade|sell|carry|allow|let|do consign|consign|take donations)\b|\b(?:are|is) (?:customers?|people|kids|they|someone|anyone) allowed to\b|\b(?:what'?s|what is) (?:our|the|the store'?s) (?:policy|rule)\b|\bpolicy (?:on|about|for)\b/i;
   const howto = q => {
     const l = word(q) || HOWTO.find(x => x.re.test(q));
-    // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe
-    return l && POLICY.test(q) && !/^#\/away\//.test(l.href || '') ? Object.assign({}, l, { maybe: true }) : l;
+    // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe.
+    // Wave 5: the refund answer is not a rule about the asked thing ("do we buy used comics… store credit?").
+    return l && POLICY.test(q) && !l.sit && !l.toOwner ? Object.assign({}, l, { maybe: true }) : l;
   };
   // Wave 4 (zv282, council r122): "how do I do a return" got the rule (can I?) before the steps (how do I?). A "how"
   // question about a register job links Guide me in Shopify POS first and the owner's rule second.
@@ -282,15 +347,30 @@
   async function send(q) {
     q = String(q || '').trim();
     if (!q) return;
+    freshFor();
     // Wave 3 (zv275): a typed question must never vanish. While one is on its way, the new one stays in the box.
     if (busy) return toast('One question at a time. Yours stays in the box: tap Ask again when this answer is in.');
-    chat.push({ role: 'user', content: q });
+    const mine = chat; // an answer that comes in after someone else tapped in stays with the person who asked
+    mine.push({ role: 'user', content: q });
     draft = '';
     if (live && live.input) live.input.value = '';
+    // Someone hurt, a fire, a threat, or a known scam: that answer comes first, AI or not (stress test, Dec 24).
+    const urgent = A.emergency && A.emergency(q);
+    if (urgent) {
+      const [a, b] = urgent.acts;
+      mine.push({
+        role: 'assistant',
+        content: urgent.t,
+        link: a ? { t: a[0], href: a[1] } : null,
+        link2: b ? { t: b[0], href: b[1] } : null,
+      });
+      draw();
+      return;
+    }
     const local = howto(q);
     if (local && !local.maybe) {
       const g = guideFor(q, local);
-      chat.push(
+      mine.push(
         g
           ? {
               role: 'assistant',
@@ -317,7 +397,7 @@
       // Every way it can go wrong ends here: the question goes on the owner's list, with a line for a waiting customer.
       // council r83: already waiting from you? Say so instead of a second copy
       const added = A.knowAsk ? A.knowAsk(q) !== false : true;
-      chat.push({
+      mine.push({
         role: 'assistant',
         content:
           (added
@@ -335,7 +415,7 @@
     let timer;
     try {
       if (A.demo || !A.sb) {
-        chat.push({
+        mine.push({
           role: 'assistant',
           content: "Ask answers from your store's real data once you sign in. In the demo it can't look anything up.",
           say: q,
@@ -368,7 +448,7 @@
         const guides = A.helpSearch ? A.helpSearch(q) : [],
           hits = (/^\s*how\b/i.test(q) ? cash.concat(guides, sits) : sits.concat(cash, guides)).slice(0, 3);
         if (!hits.length)
-          return chat.push({
+          return mine.push({
             role: 'assistant',
             content:
               why +
@@ -380,7 +460,7 @@
           body = String(top.body || '')
             .split('\n')[0]
             .slice(0, 400);
-        chat.push({
+        mine.push({
           role: 'assistant',
           content:
             'From your guides and rules: ' +
@@ -429,7 +509,7 @@
         if (j.error === 'ai-off') return fromGuides('This store runs without AI');
         if (navigator.onLine === false && A.helpSearch) return fromGuides("You're offline");
         if (j.error === 'limit')
-          return chat.push({
+          return mine.push({
             role: 'assistant',
             content:
               "You've used today's " + j.limit + ' questions. It resets tomorrow; the owner can raise the limit.',
@@ -449,11 +529,11 @@
             : "You look offline, so I can't look that up.",
         );
       }
-      chat.push({ role: 'assistant', content: data.answer });
+      mine.push({ role: 'assistant', content: data.answer });
       // The assistant says GAP when the store has no written rule for this. The owner gets it on Teach your store.
       if (data.gap && A.knowAsk) {
         A.knowAsk(q);
-        chat.push({
+        mine.push({
           role: 'assistant',
           content: "This one isn't written down for your store yet, so I added it to the owner's list.",
           link: { href: '#/away', t: 'Need a decision?' },
@@ -585,6 +665,7 @@
     if (box.lastChild) box.lastChild.scrollIntoView({ block: 'end' });
   }
   function view(v) {
+    freshFor();
     v.append(
       head(
         'Assistant',
@@ -654,7 +735,9 @@
           : h(
               'div',
               { class: 'row' },
-              EXAMPLES.map(x => h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x) }, x)),
+              EXAMPLES.filter(x => A.drawerOn() || !/drawer/.test(x)).map(x =>
+                h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x) }, x),
+              ),
             ),
         h(
           'div',
@@ -677,10 +760,16 @@
         ),
       ),
     );
-    if (S().tier === 'owner') v.append(limitCard());
+    // Wave 6 (zv295, council r124 A3): only the owner changes the AI limit; everyone else sees one read-only line.
+    if (S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner')) v.append(limitCard());
+    else
+      v.append(
+        h('p', { class: 'small muted asklimit' }, 'Questions per person: ' + perDay() + ' a day. The owner sets this.'),
+      );
   }
+  const perDay = () => (S().setup && S().setup.ask && S().setup.ask.perDay) || 30;
   function limitCard() {
-    const cur = (S().setup && S().setup.ask && S().setup.ask.perDay) || 30;
+    const cur = perDay();
     const inp = h('input', {
       type: 'number',
       min: '0',
@@ -697,7 +786,7 @@
       h(
         'p',
         { class: 'small muted' },
-        'How many questions each person can ask per day. You always get at least 100. It runs on Claude Haiku, the low-cost model: a typical question costs well under a cent. You can also set a monthly spending cap in the Anthropic console.',
+        'How many questions each person on the team can ask per day. You, the owner, always get at least 100, whatever this says. A typical question costs well under a cent. You can also set a monthly spending cap in the Anthropic console (where the AI key was made).',
       ),
       h(
         'div',
@@ -709,6 +798,7 @@
             class: 'btn quiet sm',
             type: 'button',
             onclick: () => {
+              if (S().tier !== 'owner') return toast('Only the owner changes this.');
               const n = Math.max(0, Math.min(500, parseInt(inp.value, 10) || 0));
               S().setup.ask = { perDay: n };
               A.save();

@@ -24,8 +24,26 @@
     ['coming', 'Coming in', 'Two boxes from the distributor tomorrow morning'],
     ['odd', 'Anything odd', 'The card reader dropped twice; the back door sticks'],
     ['numbers', "Today's numbers", 'Cash sales $212.40 (14 sales); drawer balanced'],
+    // w25 (a06): a "Shift log update" saved in Notes (notes.js), shown to the next shift too. No box of its own here.
+    ['log', 'From the shift log', '', true],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
+  // Wave 6 (zv302 #1, council r124 B12): a manager covering for the owner needs a private line up. "Owner only" saves the
+  // note in 'staffnotes', which the database keeps from staff phones (sync.js PRIVATE), and the app shows it only to
+  // the owner and the person who wrote it: on this page, at the top of the owner's Today and in the owner's Inbox.
+  const isOwner = () => S().tier === 'owner';
+  const canPrivate = () => S().tier === 'manager' && (A.demo || ['manager', 'owner'].includes(A.myRole));
+  const SN = () => {
+    const s = S();
+    if (!Array.isArray(s.staffnotes)) s.staffnotes = [];
+    return s.staffnotes;
+  };
+  const toOwner = () => SN().filter(x => x.kind === 'owner' && x.site === S().site && (isOwner() || x.by === who()));
+  const ownerUnseen = () => (isOwner() ? toOwner().find(x => !x.seen) || null : null);
+  const textOf = n =>
+    FIELDS.filter(([k]) => n[k])
+      .map(([k, t]) => t + ': ' + n[k])
+      .join(' · ');
 
   function noteBody(n) {
     return h(
@@ -57,7 +75,35 @@
       ? '✓ Seen by ' + by.map(x => x + ' (' + A.fmtTime(n.seen[x]) + ')').join(', ')
       : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
   }
+  function ownerCard(x) {
+    return h(
+      'div',
+      { class: 'card handoff ownernote', role: 'note' },
+      h('h2', null, '🔒 Note to you from ' + x.by),
+      h('p', { class: 'small muted' }, A.fmtTime(x.at) + ' · Only you and ' + x.by + ' can see this.'),
+      noteBody(x),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              x.seen = { at: new Date().toISOString(), by: who() };
+              A.save();
+              A.route();
+            },
+          },
+          'Got it',
+        ),
+      ),
+    );
+  }
   function card() {
+    const o = ownerUnseen();
+    if (o) return ownerCard(o);
     const n = unseen();
     if (!n) {
       const m = mine();
@@ -136,21 +182,29 @@
     const f = h('form', { class: 'card grid' }, h('p', { class: 'small muted' }, why));
     // Wave 4 (zv284): the first box typed came back empty after a redraw. What is typed is kept on this device until
     // Pass it on, and put back when the page draws again.
-    const dk = 'ss-handoff-draft:' + S().site;
+    // Dec 24: one draft per person. On the store tablet the next person saw the last one's half note. With nobody tapped in
+    // there is no telling whose it is, so nothing is kept.
+    const old = 'ss-handoff-draft:' + S().site,
+      dk = A.sharedTablet() && !A.whoNow() ? null : old + ':' + who();
     let draft = {};
     try {
-      draft = JSON.parse(localStorage.getItem(dk) || '{}') || {};
+      localStorage.removeItem(old); // from before, when everyone shared one
+      draft = (dk && JSON.parse(localStorage.getItem(dk) || '{}')) || {};
     } catch (e) {}
     if (!(Date.now() - (draft._at || 0) < 12 * 36e5)) draft = {}; // a half note from an earlier day is not put back
     const keep = () => {
+      if (!dk) return;
       const d = {};
       f.querySelectorAll('textarea').forEach(t => t.value.trim() && (d[t.name] = t.value));
+      // Dec 27 anchor 9 (a08): "Owner only" is kept too, so a redraw never turns a private note into one for everyone
+      const to = f.querySelector('input[name=to]:checked');
+      if (to && to.value === 'owner') d._to = 'owner';
       try {
         if (Object.keys(d).length) localStorage.setItem(dk, JSON.stringify(Object.assign(d, { _at: Date.now() })));
         else localStorage.removeItem(dk);
       } catch (e) {}
     };
-    FIELDS.forEach(([k, t, ex]) =>
+    FIELDS.filter(x => !x[3]).forEach(([k, t, ex]) =>
       f.append(
         h(
           'label',
@@ -164,6 +218,36 @@
         ),
       ),
     );
+    const priv = canPrivate()
+      ? h(
+          'fieldset',
+          { class: 'f whosees' },
+          h('legend', null, 'Who sees this'),
+          h(
+            'label',
+            { class: 'checkrow' },
+            h('input', { type: 'radio', name: 'to', value: 'shift', checked: draft._to !== 'owner', onchange: keep }),
+            h('span', null, 'Next shift (everyone who opens Today)'),
+          ),
+          h(
+            'label',
+            { class: 'checkrow' },
+            h('input', { type: 'radio', name: 'to', value: 'owner', checked: draft._to === 'owner', onchange: keep }),
+            h('span', null, 'Owner only (the owner and you)'),
+          ),
+        )
+      : null;
+    if (priv) f.append(priv);
+    else if (!isOwner())
+      f.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          'Just for the owner? Use ',
+          h('a', { href: '#/needowner' }, 'I need the owner'),
+          '.',
+        ),
+      );
     f.append(h('button', { class: 'btn', type: 'submit' }, 'Pass it on'));
     f.addEventListener('submit', e => {
       e.preventDefault();
@@ -174,6 +258,22 @@
         if (x) n[k] = x.slice(0, 400);
       });
       if (!FIELDS.some(([k]) => n[k])) return toast('Write at least one thing, or skip it today');
+      if (priv && d.get('to') === 'owner') {
+        const x = Object.assign({}, n, { kind: 'owner', text: textOf(n), when: n.at.slice(0, 10) });
+        delete x.seen;
+        SN().unshift(x);
+        A.save();
+        try {
+          localStorage.removeItem(dk);
+        } catch (e) {}
+        // fixw38 (anchor 26, a08): the confirmation comes first, before anything the next page shows
+        toast(
+          "Sent to the owner ✓ Only the owner sees it, not the next shift. It shows on the owner's Today until they tap Got it.",
+          { first: true },
+        );
+        A.go('home');
+        return;
+      }
       n.seen[who()] = n.at;
       L().unshift(n);
       L().splice(60);
@@ -182,38 +282,104 @@
         localStorage.removeItem(dk);
       } catch (e) {}
       toast(
-        'Passed on. It shows at the top of Today for the next person until they tap Got it. Your Today shows when it is seen.',
+        'Passed on ✓ It shows at the top of Today for the next person until they tap Got it. Your Today shows when it is seen.',
+        { first: true },
       );
       A.go('home');
     });
     v.append(f);
-    const past = here().slice(0, 10);
-    if (past.length)
+    // Wave 9 (zv329 #4): the sender reads an "Owner only" note again under Recent notes, as "Sent to the owner".
+    // Nobody else sees it. The owner keeps the card below.
+    const mineUp = isOwner() ? toOwner().slice(0, 10) : [],
+      sent = isOwner() ? [] : toOwner();
+    if (mineUp.length)
       v.append(
         h(
           'div',
-          { class: 'card' },
-          h('h2', null, 'Recent notes'),
-          past.map(n =>
+          { class: 'card ownernotes' },
+          h('h2', null, '🔒 Notes to the owner'),
+          h(
+            'p',
+            { class: 'small muted' },
+            isOwner() ? 'Only you and the person who wrote each one see these.' : 'Only you and the owner see these.',
+          ),
+          mineUp.map(x =>
             h(
               'div',
               { class: 'item' },
               h(
                 'span',
                 { class: 'small muted' },
-                n.by +
+                x.by +
                   ' · ' +
-                  A.fmtTime(n.at) +
+                  A.fmtTime(x.at) +
                   ' · ' +
-                  (seenBy(n).length ? 'seen by ' + seenBy(n).join(', ') : 'waiting for the next shift'),
+                  (x.seen ? 'seen by the owner ' + A.fmtTime(x.seen.at) : 'the owner has not seen it yet'),
               ),
-              noteBody(n),
+              noteBody(x),
             ),
           ),
         ),
       );
+    const past = here()
+      .concat(sent)
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+      .slice(0, 10);
+    // Wave 5 (zv290): with no notes the section was missing, so "no note" looked the same as "can't find it"
+    if (!past.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card handrecent' },
+          h('h2', null, 'Recent notes'),
+          h('p', { class: 'muted handnone' }, 'No notes yet.'),
+        ),
+      );
+    else
+      v.append(
+        h(
+          'div',
+          { class: 'card handrecent' },
+          h('h2', null, 'Recent notes'),
+          past.map(n =>
+            n.kind === 'owner'
+              ? h(
+                  'div',
+                  { class: 'item senttoowner' },
+                  h(
+                    'span',
+                    { class: 'small muted' },
+                    '🔒 Sent to the owner · ' +
+                      A.fmtTime(n.at) +
+                      ' · ' +
+                      (n.seen ? 'seen by the owner ' + A.fmtTime(n.seen.at) : 'the owner has not seen it yet') +
+                      '. Only you and the owner see it.',
+                  ),
+                  noteBody(n),
+                )
+              : h(
+                  'div',
+                  { class: 'item' },
+                  h(
+                    'span',
+                    { class: 'small muted' },
+                    n.by +
+                      ' · ' +
+                      A.fmtTime(n.at) +
+                      ' · ' +
+                      (seenBy(n).length ? 'seen by ' + seenBy(n).join(', ') : 'waiting for the next shift'),
+                  ),
+                  noteBody(n),
+                ),
+          ),
+        ),
+      );
+    // Dec 27 anchor 11 (a12): the opening step "Check messages" opens here to read: the last notes first, the form under them
+    const rc = v.querySelector('.handrecent');
+    if (A.param && A.param() === 'read' && rc) f.before(rc);
   }
   A.handoffCard = card;
+  A.handoffNotes = here; // wave 5: the ? box answers "did anyone leave me a note?" from the same list
   // Round 20 (council r31): Cash drawer's count-out passes the day's numbers on in one tap.
   A.handoffAdd = fields => {
     const n = { id: A.uid(), site: S().site, at: new Date().toISOString(), by: who(), seen: {} };
@@ -237,7 +403,7 @@
     if (t.modules && !t.modules.includes('handoff')) t.modules.push('handoff');
   });
   A.badges.handoff = () => {
-    const n = unseen();
+    const n = ownerUnseen() || unseen();
     return n ? { t: 'New note', hot: true } : null;
   };
 })();

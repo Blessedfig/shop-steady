@@ -6,6 +6,10 @@
   if (window.STUBE && window.STUBE.hold) return; // leaving for another store's page (stores.js): touch nothing
   const D = window.APP_DATA;
   const $ = id => document.getElementById(id);
+  // Dec 27 (a02, a04, a06, a11): signed out or on a new device, show this device's last store name (name only, kept by
+  // the sign-in code below) or nothing, never the app's built-in store name, which read as someone else's store.
+  try { const nm = localStorage.getItem('shop-steady-store-name'), fl = document.querySelector('#firstload b');
+    if (nm){ if (fl) fl.textContent = 'Opening '+nm+'…'; document.title = nm; } } catch(e){}
 
   // ---------- tiny element builder (never sets innerHTML from user text) ----------
   // Only web, mail, phone, in-app (#) and relative links, plus image data: a vendor website saved as "javascript:..." is dropped.
@@ -43,10 +47,32 @@
   const pad = n => String(n).padStart(2,'0');
   const isoDay = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   function addDays(s, n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return isoDay(d); }
-  const fmtDate = s => { if(!s) return ''; const d = new Date(s.length === 10 ? s+'T12:00:00' : s); return isNaN(d) ? s : d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); };
-  const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); };
+  // Dec 31 (r04): n months on, kept on day `day` (default: s's own day) or the month's last day when it is shorter.
+  // Jan 31 -> Feb 28 -> Mar 31, never Jan 31 -> Mar 3 (setMonth rolls over and skips February).
+  function addMonths(s, n, day){ const [y, m, d0] = String(s).slice(0,10).split('-').map(Number), last = new Date(y, m-1+n+1, 0, 12).getDate();
+    return isoDay(new Date(y, m-1+n, Math.min(day || d0, last), 12)); }
+  // Kept, not made anew for every date and price: building one of these is the slow part, and a busy screen asks hundreds of times.
+  const DAY_FMT = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',year:'numeric'});
+  // Dec 27 (a05): one clock. Every time on screen is this device's time, through these two (the backup panel and Recent
+  // changes too, A.storeTime): a backup said "1:07 PM CST" while the drawer said "7:07 PM" on a device set to UTC.
+  // Today, the schedule and the time clock all go by the device's clock, so the times shown do too.
+  const TIME_FMT = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const CLOCK_FMT = new Intl.DateTimeFormat(undefined, {hour:'numeric',minute:'2-digit'});
+  const MONEY_FMT = new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const fmtDate = s => { if(!s) return ''; const d = new Date(s.length === 10 ? s+'T12:00:00' : s); return isNaN(d) ? s : DAY_FMT.format(d); };
+  // Dec 27 (a07, a09): the big days many stores close, by name (Schedule, Weekly, the Close card). One helper for all.
+  const holidayName = d => { const x = new Date(String(d).slice(0, 10)+'T12:00:00'), m = x.getMonth() + 1, n = x.getDate(), w = x.getDay();
+    return m === 1 && n === 1 ? 'New Year\'s Day' : m === 7 && n === 4 ? 'Fourth of July' : m === 12 && n === 25 ? 'Christmas'
+      : m === 11 && w === 4 && n > 21 ? 'Thanksgiving' : m === 5 && w === 1 && n > 24 ? 'Memorial Day' : m === 9 && w === 1 && n <= 7 ? 'Labor Day' : ''; };
+  const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : TIME_FMT.format(d); };
+  // "7:07 PM": the time of day alone (see TIME_FMT). Use this, not toLocaleTimeString.
+  const clockAt = s => { const d = new Date(s); return isNaN(d) ? '' : CLOCK_FMT.format(d); };
+  // Anchor 7 (a05, a07, a09): hours next to pay, to the minute, so hours x rate checks by hand ("9 h 58 min", not "10 h")
+  // Dec 27 (a02): a money box takes "31,200" or "$642.80". '' is null; anything else not a number is NaN.
+  const amt = v => { const s = String(v == null ? '' : v).replace(/[$,\s]/g, ''); return s === '' ? null : /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? +s : NaN; };
+  const fmtHrs = m => { m = Math.round(+m || 0); const H = Math.floor(m/60), M = m % 60; return M ? (H ? H+' h '+M+' min' : M+' min') : H+' h'; };
   // $1,800.00 with thousands commas, the same way on every screen (en-US, whatever the device's language).
-  const money = n => (n < 0 ? '-$' : '$') + Math.abs(+n || 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const money = n => (n < 0 ? '-$' : '$') + MONEY_FMT.format(Math.abs(+n || 0));
   const uid = () => Math.random().toString(36).slice(2,9);
   // Demo only: believable daily sales for a small-town bookstore, the same numbers every time for a given day, so the
   // demo's Money, weekly summary and tax year look like a real store instead of $0. Never used once signed in.
@@ -70,6 +96,7 @@
     [/\bbig-removal\b/, 'That would remove most of a shared list, so it was not saved. A store manager can make big clean-ups.'],
     [/\bpunch-(changed|removed)\b/, 'Finished clock times can only be fixed by a store manager (Timesheets). Nothing was changed.'],
     [/\bpunch-time-device\b/, 'Your clock-in or clock-out did not save: this device\'s clock looks wrong. Set its date and time to automatic, then clock in again. Your other changes (checklist ticks and the rest) were kept.'],
+    [/\bpunch-wait\b/, 'Saved. One clock time from this device was old or ran into another one, so it waits for the owner or a manager to OK it. Nothing is lost.'],
     [/\bpunch-time\b/, 'Clock times have to be for right now. Ask a store manager to fix an earlier time on Timesheets.'],
     [/\bmfa-first\b/, 'Turn on two-step sign-in for your own login first (Sign-in safety), then sign in again with your code.'],
     [/could not find the function|schema cache|(function|relation) .* does not exist/i, 'This part isn\'t set up in the database yet. The owner runs the setup file for it once in Supabase.'],
@@ -87,40 +114,96 @@
       onerror:e => { if (!/faces\//.test(e.target.src)) e.target.src = 'art/faces/'+who+'.webp'; }});
   }
   // toast(msg) or toast(msg, {who, mood}). A face shows only when the caller names a cast member (no unexplained character, Dec 9).
-  function toast(msg, o){ const text = plain(msg);
+  // Wave 11 (zv344 #8): offline, signed in, a plain "Saved" says where it is saved
+  const offSaved = t => { const a = window.SSApp; if (navigator.onLine !== false || !a || a.demo || !a.sb) return t;
+    if (!/^Saved\b/.test(t) || /on this device|kept here/.test(t)) return t;
+    const up = 'It goes up when you\'re online.', m = /^Saved([.!:]|$)\s*/.exec(t); // w29: "Saved: Sysco $612.40 on …" too
+    return m ? 'Saved on this device. ' + up + ' ' + t.slice(m[0].length) : t.replace(/^Saved\b/, 'Saved on this device').replace(/[.!]?$/, '. ' + up); };
+  function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
-    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); tray(t);
+    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); itemOf(t, o);
+    t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); if (o && o.first) t.dataset.keep = '1'; tray(t); notSaved(text, o && o.ask); // fixw36 (a08): closes on a page change like an Undo
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
+  // fixw30 (anchor 18: a01, a07, a08): a Save that saved nothing was easy to miss in a passing message. A Save-type tap
+  // that saved nothing and got a message says it by the button too: "Not saved: …" (gone on the next tap or typing).
+  let saves = 0, saveTap = null, lastSave = 0;
+  const SAVEWORD = /^(Save|Add|Send|Next|I paid|Finish|Fix|Done|Use)/i, WENT = /^(Saved|Added|Sent|Logged|Done|Changed|Updated|Fixed|Marked|Recorded|Moved|Removed|Copied|Thanks|You're|Undone)|✓/i;
+  document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('main button, main input[type=submit]');
+    if (!b || !(b.type === 'submit' || SAVEWORD.test((b.textContent || b.value || '').trim()))) return;
+    document.querySelectorAll('main .notsaved').forEach(x => x.remove()); saveTap = {b, at:Date.now(), n:saves}; }, true);
+  // ask: a calm "one more step" (anchor 19, a12: a count within the limit asks for a recount), not a failure
+  function notSaved(text, ask){ const t = saveTap; if (!t || Date.now() - t.at > 1500 || saves !== t.n || !t.b.isConnected || WENT.test(text)) return; saveTap = null;
+    const host = t.b.parentNode && t.b.parentNode.classList.contains('row') ? t.b.parentNode : t.b;
+    const m = ask ? h('p',{class:'msg small notsaved',role:'status'}, ask) : h('p',{class:'msg err small notsaved',role:'alert'}, 'Not saved: '+text); host.after(m);
+    const box = t.b.closest('form') || t.b.closest('.card'); if (box) box.addEventListener('input', () => m.remove(), {once:true}); }
   // Owner message boxes (round 11: text was cut at about 120 characters with no warning). Any box marked data-count
   // shows "N characters left" under it, only in the last 100 characters.
   document.addEventListener('input', e => { const t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-count') || !(t.maxLength > 0)) return;
     const left = t.maxLength - t.value.length, host = t.parentNode && t.parentNode.classList.contains('row') ? t.parentNode : t;
     let c = host.nextElementSibling; if (!c || !c.classList.contains('charleft')){ c = h('p',{class:'small muted charleft'}); host.after(c); }
     c.hidden = left > 100; c.textContent = left+' character'+(left === 1 ? '' : 's')+' left'; });
+  // Wave 11 (zv346 #4; roadmap step 1, no silent taps): a form button with an empty or wrong box did nothing that some
+  // people could see. Say which box, by the box (and in a message). A box can say its own line with data-need; a form
+  // with its own words for this says data-ownmsg.
+  let needSaid = false;
+  document.addEventListener('invalid', e => { const el = e.target, f = el && el.form;
+    if (!f || f.hasAttribute('data-ownmsg') || needSaid) return; needSaid = true; setTimeout(() => { needSaid = false; });
+    const lab = el.closest('label'), own = lab ? [...lab.childNodes].filter(n => n.nodeType === 3 || (n.tagName === 'SPAN' && !n.classList.contains('small'))).map(n => n.textContent).join(' ') : '';
+    const name = (own.trim() || el.getAttribute('aria-label') || el.placeholder || 'this box').split(/ \(|: |\. /)[0].trim().slice(0, 50), v = el.validity;
+    const t = el.dataset.need || (v.valueMissing ? (el.type === 'checkbox' ? 'Tick "' + name + '" first.' : 'Fill in "' + name + '" first.')
+      : v.rangeUnderflow || v.rangeOverflow ? 'Check "' + name + '": ' + (el.min !== '' && el.max !== '' ? 'from ' + el.min + ' to ' + el.max : el.min !== '' ? 'at least ' + el.min : 'at most ' + el.max) + '.'
+      : 'Check "' + name + '".');
+    // Anchor 20 (a06): one message, by the box: inside its label when the form is a grid (it landed in another
+    // column), no "Not saved" copy by the button, and a message only when the box can't be seen (a closed fold).
+    const inside = !!(lab && lab.parentNode && lab.parentNode.classList && lab.parentNode.classList.contains('grid')), host = lab || el;
+    let m = inside ? lab.querySelector('.needmsg') : host.nextElementSibling;
+    if (!m || !m.classList.contains('needmsg')){ m = h('p',{class:'msg err small needmsg',role:'alert'}); if (inside) lab.append(m); else host.after(m); }
+    m.textContent = t; el.addEventListener('input', () => m.remove(), {once:true}); saveTap = null;
+    if (el.offsetParent === null) toast(t); else if (el.focus) el.focus(); }, true);
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
   // Wave 2 (zv270, zv266; council r120): two saves showed two messages in one stack, each with an Undo, and a tap on
   // the top Undo took back the older save. One message with an Undo at a time: a new one closes the older messages
   // (o.keep: a second note about the same item, such as "check that phone", stays beside it).
   function undoToast(text, fn, ms, label, o){
-    if (!(o && o.keep)) document.querySelectorAll('#toasttray .toast').forEach(x => x.remove());
+    if (!(o && o.keep)) document.querySelectorAll('#toasttray .toast:not([data-keep])').forEach(x => x.remove());
     const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
     // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
-    t.dataset.page = pageOf(); t.dataset.at = String(Date.now());
-    t.dataset.undo = '1'; tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
+    // w28 (a08): "Message cleared. Put it back", then Today at once: it followed them for 20 seconds. o.strict: any page change closes it.
+    t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); if (o && o.strict) t.dataset.strict = '1';
+    t.dataset.undo = '1'; itemOf(t, o); tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
   }
+  // Anchor 20 (a09, a10): old messages stayed after their item changed again ("Unticked: … Undo" after the re-tick,
+  // "isn't told until you tap Tell" after Tell). o.item names what a message is about: a newer message about the same
+  // item closes it, and toastDone(item) closes it when the thing is redone.
+  function itemOf(t, o){ if (!(o && o.item)) return; toastDone(o.item); t.dataset.item = String(o.item); }
+  function toastDone(item){ document.querySelectorAll('#toasttray .toast[data-item]').forEach(x => { if (x.dataset.item === String(item)) x.remove(); }); }
   // Round 34 (zv167, zv168; council r73): every message was drawn at the same spot, so two or three sat on top of each
   // other. They stack in one column above the bottom bar, newest last. Wave 2 (zv266): old messages stuck to new ones,
   // so a new plain message closes the older plain ones (a message with an Undo is never closed by a plain one).
   function tray(t){
     let c = document.getElementById('toasttray');
     if (!c){ c = h('div',{id:'toasttray'}); document.body.append(c); }
+    // fixw36 (anchor 24, a08): a refund showed the same words in four stacked messages. The same words never show twice.
+    const said = x => { const s = x.querySelector(':scope > span'); return (s ? s.textContent : x.firstChild ? x.firstChild.textContent : '').trim(); };
+    // a plain message never takes an Undo away: with the same words already there with an Undo, it is left out
+    if (!t.dataset.undo && [...c.children].some(x => x.dataset.undo && said(x) === said(t))) return;
+    [...c.children].forEach(x => { if (x !== t && said(x) === said(t)) x.remove(); });
     c.append(t);
-    if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && x !== t) x.remove(); });
+    // fixw38 (anchor 26, a08): o.first ("Sent to the owner ✓") stays first, over messages the next page shows
+    if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && !x.dataset.keep && x !== t) x.remove(); });
+    t.dataset.shown = String(Date.now());
   }
+  // fixw33 (anchor 21, a12): a message never sits over the button someone scrolls to. A finger or wheel scroll closes
+  // the plain messages shown for 2 s or more (an Undo stays its 10 s).
+  const scrollAway = () => document.querySelectorAll('#toasttray .toast:not([data-undo])').forEach(x => { if (Date.now() - +x.dataset.shown > 2000) x.remove(); });
+  ['touchmove', 'wheel'].forEach(t => window.addEventListener(t, scrollAway, {passive:true}));
+  // Every name kept in this browser for this store. Object.keys(localStorage) only works in the home store: in any other
+  // store the storage is a wrapper (stores.js) and its keys are method names, so clean-ups quietly did nothing.
+  const storeKeys = st => { st = st || localStorage; const out = []; for (let i = 0; i < st.length; i++) out.push(st.key(i)); return out; };
   const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
   window.addEventListener('hashchange', () => { const pg = pageOf();
-    document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && Date.now() - +t.dataset.at > 1500) t.remove(); }); });
+    document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && (t.dataset.strict || Date.now() - +t.dataset.at > (t.dataset.keep ? 4000 : 1500))) t.remove(); }); });
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
     try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
@@ -169,7 +252,8 @@
   function save(localOnly){
     try { localStorage.setItem(KEY, JSON.stringify(S)); full = false; }
     catch(e){ full = true; if (Date.now() - fullSaid > 60000){ fullSaid = Date.now(); try { window.SSApp.toast('This device\'s storage is full, so changes can\'t be kept on it. Stay online so they reach the shared copy, and free up space (Settings > Storage).'); } catch(_){} } }
-    if (!localOnly && window.SSApp && window.SSApp.onSave) window.SSApp.onSave();
+    if (window.SSApp && window.SSApp.onSaveName) window.SSApp.onSaveName();
+    if (!localOnly){ saves++; if (acted && Date.now() - acted.at < 3000) lastSave = Date.now(); if (window.SSApp && window.SSApp.onSave) window.SSApp.onSave(); }
     return !full;
   }
   // Setup per location: the owner's name for it, its business type and any renamed tiers.
@@ -181,6 +265,49 @@
     // A saved kind the app no longer knows reads as a plain shop, never as a bookstore (Store-type words, Dec 24).
     return {id:base.id, name:o.name || (named ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : o.type ? 'retail' : base.type) || 'retail', tiers:o.tiers || {}}; };
   const site = () => setupOf(S.site);
+  // Dec 27 (a01, a02, a05): the places the owner made: the named ones and the one you are in. Store pickers, "All
+  // stores" lines and all-store sums use these, so a second place nobody made never shows or counts.
+  const liveSites = () => D.SITES.filter(s => s.id === S.site || setupOf(s.id).named);
+  const siteLive = id => liveSites().some(s => s.id === id);
+  // a place the app knows that nobody made (all-store sums leave its records out; records with no store still count)
+  const siteGone = id => D.SITES.some(s => s.id === id) && !siteLive(id);
+  // Expenses saved for no store, or for a place nobody made: one line says so, with a list to sort them.
+  // w32 (a07): x.notStore marks one the owner said is not the store's (personal or another business): kept, never in
+  // any store's totals (books.js counted(), taxlog), and not asked about again.
+  const strayExp = () => (S.exp || []).filter(x => !siteLive(x.site) && !x.notStore);
+  // anchor 19 (a05): say whether they count. note: the screen's own words ('' = none); Money and Expenses leave them out
+  // w32 (a07 PAYING-BLOCKER): one tap moved all of them (rental towels and cleaning) and changed past weeks silently.
+  // Now a list: each one "This store" / "Not the store's", a Save, Undo, and what it changed in the week's left over.
+  // fixw36 (a07): ym ('2026-12') lists only that month's, so December's never show under November's spending
+  const strayOpen = {};
+  function strayLine(note, ym){ const st = strayExp().filter(x => !ym || String(x.date).startsWith(ym)); if (!st.length || S.tier !== 'owner') return null;
+    const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), md = d => fmtDate(d).replace(/, \d{4}$/, '');
+    const list = h('div',{class:'straylist',hidden:true}, h('p',{class:'small muted'}, 'Pick one for each, then Save. "Not the store\'s" keeps it on record, out of every store\'s totals.'),
+      h('ul',{class:'setuplist'}, st.map(x => h('li',null, h('span',null, md(x.date)+' · '+(x.payee || x.note || x.cat || 'Expense')+(x.payee && x.note ? ' ('+x.note+')' : '')+' · '+money(+x.amt || 0)),
+        h('div',{class:'row',role:'radiogroup','aria-label':'Whose is it?'}, h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'here'}), ' This store'), ' ',
+          h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'not'}), ' Not the store\'s (personal or another business)'))))),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => sortStray(st, list)},'Save')));
+    // fixw37 (a05): the list closed by itself when Money drew again (the tax adding up). It stays open (strayOpen, this page)
+    const sk = 'stray' + (ym || ''); list.dataset.keepopen = sk; if (strayOpen[sk]) list.hidden = false;
+    const b = h('button',{class:'linkbtn',type:'button','aria-expanded':String(!list.hidden),onclick:() => { list.hidden = !list.hidden; strayOpen[sk] = !list.hidden; b.setAttribute('aria-expanded', String(!list.hidden)); }},'See them and choose ›');
+    return h('div',{class:'small stray-exp'}, h('p',{class:'small'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store'+(note == null ? ' (not in Spent until moved)' : note ? ' '+note : '')+': ', b), list); }
+  async function sortStray(st, list){
+    const pick = st.map(x => [x, (list.querySelector('input[name="stray-'+x.id+'"]:checked') || {}).value]).filter(p => p[1]);
+    if (!pick.length) return toast('Pick This store or Not the store\'s for at least one.');
+    // the weeks of the ones that move here: their left over before and after (weekly.js), so nothing changes silently
+    const W = window.SSApp || {}, wkOf = W.weekOf, left = W.weekLeftAt, wks = wkOf && left ? [...new Set(pick.filter(p => p[1] === 'here').map(p => wkOf(p[0].date)))].sort().reverse().slice(0, 2) : [];
+    const was = await Promise.all(wks.map(w => left(w).catch(() => null)));
+    const old = pick.map(([x]) => [x, x.site, x.notStore]), here = site();
+    pick.forEach(([x, v]) => { if (v === 'here') x.site = S.site; else { x.notStore = true; x.site = ''; } }); // '' : no place ever counts it
+    save();
+    const now = await Promise.all(wks.map(w => left(w).catch(() => null)));
+    const cur = wkOf ? wkOf(isoDay(new Date())) : '', wkName = w => w === cur ? 'This week\'s' : wkOf && w === wkOf(addDays(isoDay(new Date()), -7)) ? 'Last week\'s' : 'Week of '+fmtDate(w).replace(/, \d{4}$/, '')+':';
+    const whole = v => (v < 0 ? '−' : '')+money(Math.abs(Math.round(v))).replace(/\.00$/, '');
+    const chg = wks.map((w, i) => was[i] != null && now[i] != null && Math.round(was[i]) !== Math.round(now[i]) ? wkName(w)+' left over: '+whole(was[i])+' → '+whole(now[i]) : '').filter(Boolean);
+    const nH = pick.filter(p => p[1] === 'here').length, nN = pick.length - nH;
+    route();
+    undoToast('Saved: '+[nH && nH+' moved to '+here.name, nN && nN+' marked not the store\'s'].filter(Boolean).join(', ')+'.'+(chg.length ? ' '+chg.join('. ')+'.' : ''),
+      () => { old.forEach(([x, s0, n0]) => { x.site = s0; if (n0) x.notStore = n0; else delete x.notStore; }); save(); route(); toast('Put back as they were.'); }, 15000); }
   const btype = () => D.BUSINESS_TYPES[site().type] || D.BUSINESS_TYPES.retail || Object.values(D.BUSINESS_TYPES)[0];
   const tierName = id => (site().tiers[id] || (btype().tiers||{})[id] || (D.TIERS.find(t => t.id === id)||{}).name || id);
   const tier = () => { const t = D.TIERS.find(t => t.id === S.tier) || D.TIERS[0]; return {id:t.id, name:tierName(t.id)}; };
@@ -202,7 +329,10 @@
   }
   // A module starts on when the location's business type lists it (or lists no modules at all); the owner can change it.
   // A kind's `hide` list (biztypes-data.js) starts those tools off, e.g. ISBN search for a café; the owner can still turn them on.
-  const modState = m => ((S.mods[S.site]||{})[m]) || {on:(!btype().modules || btype().modules.includes(m)) && !(btype().hide || []).includes(m), tiers:(D.MODULES[m]||{}).tiers || D.TIERS.map(t=>t.id)};
+  // Wave 8: a rental tool hidden for the kind stays on once this location has a unit or a stay in (D.BIZ.NO_RENT).
+  const hasRent = () => { const u = (S.upkeep || {})[S.site] || {}, st = (S.stays || {})[S.site] || {}; return !!((u.units || []).length || (st.inc || []).length); };
+  const kindHides = m => (btype().hide || []).includes(m) && !(D.BIZ && (D.BIZ.NO_RENT || []).includes(m) && hasRent());
+  const modState = m => ((S.mods[S.site]||{})[m]) || {on:(!btype().modules || btype().modules.includes(m)) && !kindHides(m), tiers:(D.MODULES[m]||{}).tiers || D.TIERS.map(t=>t.id)};
   // The kind's words: word('things') is "books" in a bookstore and "cleanings" for a cleaning business.
   const WORDS = {thing:'item', things:'items', place:'store', ready:'your order is ready', job:'order'};
   const word = k => (btype().words || {})[k] || WORDS[k] || k;
@@ -224,13 +354,21 @@
     const t = btype(), b0 = t.base || (t.usesIsbn ? 'bookstore' : ''), b = b0 === 'cafe' ? 'food' : KW[b0] ? b0 : 'retail', k = KW[b], tw = t.words || {};
     // retail and food say the kind's own thing (game, dish); services sell products at the counter, so "item"
     const thing = b === 'bookstore' ? 'book' : b !== 'services' && tw.thing ? tw.thing : 'item', things = b === 'bookstore' ? 'books' : b !== 'services' && tw.things ? tw.things : 'items';
-    return Object.assign({name:'item name', dontHave:'Something we don\'t have'}, k, {kind:b, isBook:b === 'bookstore', thing, things, a:(/^[aeiou]/.test(thing) ? 'an ' : 'a ')+thing, type:t.name || ''});
+    // Wave 5 (zv287): a salon says clients and services. who/whos and service/services default to customer and item.
+    const who = tw.who || 'customer', out = {};
+    Object.entries(k).forEach(([x, v]) => { out[x] = who === 'customer' ? v : v.replace(/\bcustomer/g, who); });
+    return Object.assign({name:'item name', dontHave:'Something we don\'t have'}, out, {kind:b, isBook:b === 'bookstore', thing, things, a:(/^[aeiou]/.test(thing) ? 'an ' : 'a ')+thing, type:t.name || '',
+      who, whos:tw.whos || who + 's', Who:who.charAt(0).toUpperCase() + who.slice(1), service:tw.service || thing, services:tw.services || things});
   }
   // Book words in a shared lesson line, swapped for this store's words (a bookstore gets the line untouched).
   const ownWords = s => { const w = words(); if (w.isBook || typeof s !== 'string') return s;
+    if (w.kind === 'services') s = s.replace(/\bevery shelf\b/g, 'every room'); // w37 (a03): a salon's backup tip
+    if (w.who !== 'customer') s = s.replace(/\bcustomers\b/g, w.whos).replace(/\bcustomer\b/g, w.who).replace(/\bCustomers\b/g, w.Who + 's').replace(/\bCustomer\b/g, w.Who);
     return s.replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name); };
   // Screen names in the kind's words (titles in biztypes-data.js); the screen's own name comes back for other kinds.
-  const retitle = () => { const t = btype().titles || {}; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0; } };
+  // Wave 8 (zv316): a book icon (Inventory, Keep in stock) reads as a box for any other kind.
+  const retitle = () => { const t = btype().titles || {}, book = words().isBook; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0;
+    if (x.ic0 == null) x.ic0 = x.ic; x.ic = !book && x.ic0 === '📚' ? '📦' : x.ic0; } };
   // Painted icons (critique Dec 6) in the comic style, art/icons/<id>.webp, keyed by view or area id
   // (list: art/icons/icons.json). Used on the tabs, the area doors and the Front desk buttons, where a whole row
   // can be painted; screen grids keep emoji so one row never mixes the two. Anything without one keeps its emoji.
@@ -240,19 +378,48 @@
     : h('span',{class:'ic','aria-hidden':'true'}, emoji);
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   // Signed in, "View as" offers only your own level and below (the database says which level you have).
-  const myRank = () => window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4;
-  const clampTier = () => { if ((RANK[S.tier] || 1) > myRank()){ S.tier = window.SSApp.myRole; save(true); } };
-  const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if ((btype().hideViews || []).includes(v) && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
+  // Wave 6 (zv296, council r124 A1): on the shared tablet the person tapped in with their PIN acts with their own level,
+  // never the login's (a manager tapped in on the owner's login could make themselves Owner and saw the owner's to-dos).
+  // Nobody tapped in there is Front desk: anyone at the counter may be standing at it, whoever's login it is signed in with.
+  const tapTier = () => sharedTablet() ? levelOf(whoNow()) : null;
+  // The level of the person who typed their PIN. The Team list says it, but that list is a shared record a Front desk
+  // login can write to, so when the database can say too (kw.lvl, from check_pin_level) it is never more than that.
+  // Asked and the database knows of no level for them: manager and owner screens stay shut. Never asked (an older
+  // database, the demo): the Team list alone, as before.
+  const levelOf = kw => { const p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => kw.id ? x.id === kw.id : x.n === kw.n), t = p && RANK[p.tier] ? p.tier : 'staff';
+    if (!kw || kw.lvl === undefined) return t;
+    return rankTier(Math.min(RANK[t], RANK[kw.lvl] || RANK.lead)); };
+  let loginRole; // the login's level from the database (sync.js); SSApp.myRole reads lower while someone lower is tapped in
+  const roleNow = () => { const t = tapTier(); return t && loginRole && (RANK[t] || 1) < (RANK[loginRole] || 1) ? t : loginRole; };
+  const myRank = () => { const t = tapTier(), r = window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4; return t ? Math.min(r, RANK[t] || 1) : r; };
+  const rankTier = n => Object.keys(RANK).find(k => RANK[k] === n) || 'staff';
+  // Tapped in: the screens use that person's level; after Switch or the auto-lock they read as Front desk ('-'). The
+  // login's own level comes back when the device is no longer the store tablet.
+  function tapSync(){ const kw = sharedTablet() && whoNow(), id = kw ? kw.id : sharedTablet() ? '-' : '';
+    if (id === (S.tapId || '')) return;
+    if (id){ if (!S.tapId) S.ownTier = S.tier; S.tapId = id; S.tier = rankTier(myRank()); }
+    else { if (S.ownTier) S.tier = S.ownTier; delete S.tapId; delete S.ownTier; }
+    save(true); try { if (rendered) window.SSApp.fillSwitchers(); } catch(e){ /* not drawn yet */ } }
+  const clampTier = () => { tapSync(); if ((RANK[S.tier] || 1) > myRank()){ S.tier = rankTier(myRank()); save(true); } };
+  // Counting a cash drawer is the store's choice (Christian, Dec 24: his store doesn't). Off hides the count screens, steps
+  // and reminders; nothing counted before is erased, and sales, refunds, the Safe log and the money pages never read it.
+  const DRAWER_VIEWS = ['till', 'drawerlog', 'cashtrain'];
+  const drawerOn = () => modState('till').on && !(((S.mods[S.site] || {}).nodrawer || {}).on);
+  const setDrawer = on => { const m = S.mods[S.site] = S.mods[S.site] || {}, st = modState('till'); m.nodrawer = {on:!on}; if (on && !st.on) m.till = Object.assign({}, st, {on:true}); save(); renderNav(current); };
+  const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if (DRAWER_VIEWS.includes(v) && !drawerOn()) return false; if ((btype().hideViews || []).includes(v) && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
     const st = modState(m); return st.on && st.tiers.includes(S.tier); };
-  const listed = v => viewOn(v) && !VIEWS[v].hidden;
+  const listed = v => viewOn(v) && !!VIEWS[v] && !VIEWS[v].hidden;
 
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
   // Six daily buttons; the rest wait under "More" (critique Dec 6: 17 tiles was too many for the counter).
   // "Customer wants…" is one door for books to order, quick notes, sold-out items and customer comments.
   // Round 15 (council r11): Ring up a sale moved up from More (zv92, zv94 hunted for it with a customer waiting).
-  const SIMPLE = [['checklists','✅','Today\'s checklist'],['ringup','🧾','Ring up a sale'],['sell','🧾','Ring up a sale'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
-                  ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay'],['needowner','✋','I need the owner'],['away','🧭','Need a decision?']];
-  const SIMPLE_MORE = [['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['turnover','🛏️','Turnover between guests'],['handoff','🔁','Note for next shift'],['teamvoice','💬','Ideas and gripes'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
+  // Wave 5 (zv290, council r123 B13): the note for the next shift moved up from More, next to the checklist.
+  const SIMPLE = [['checklists','✅','Today\'s checklist'],['ringup','🧾','Ring up a sale'],['sell','🧾','Ring up a sale'],['handoff','🔁','Note for next shift'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
+                  ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay'],['needowner','✋','I need the owner'],['away','🧭','Need a decision?'],
+                  ['refund','↩️','Return or refund','#/away/refund','away'], // anchor 3 (a11): added last, nothing moves
+                  ['rough','😣','Rough moment with a customer?','#/away/rudeme','away']]; // anchor 14 (a11, a12): the rude-customer help, added last
+  const SIMPLE_MORE = [['doors','🔑','Door codes'],['fast','🎤','Listen for an order'],['trace','🔎','Where is it?'],['neworder','📝','Take a customer order'],['calendar','🗓️','What\'s coming up'],['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['cardcheck','📇','Check a rewards phone number'],['turnover','🛏️','Turnover between guests'],['teamvoice','💬','Let it out: rants and ideas'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
                   ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
   // Front desk tiles show what is waiting behind them ("2 on hold", "3 of 5 done"). A module adds one with
@@ -266,6 +433,10 @@
   // name, and "owner@…" read as "Hi, owner" (Christian, Dec 9): an email is never a name. Then their own row on the team list.
   function firstName(){
     const A = window.SSApp, ok = n => (n = String(n || '').replace(/ \(sample\)$/,'').trim()) && !/@/.test(n) ? n.split(/\s+/)[0] : '';
+    // Wave 6 (zv296): on the shared tablet, the person tapped in (not the login: "Good afternoon, Olive" greeted the manager).
+    const kw = sharedTablet() && whoNow(); if (kw) return ok(kw.n);
+    // fixw32 (a06): "View as" Front desk is a preview: no "Good morning, <owner>" on the clerk's screen
+    if (previewFrom()) return '';
     let n = ok(A.myName); if (n) return n;
     const em = String(A.myEmail || (/@/.test(A.myName || '') ? A.myName : '')).toLowerCase();
     const team = ((S.shifts || {}).team || {})[S.site] || [];
@@ -276,7 +447,7 @@
   const hello = () => { if (!site().named) return 'Welcome'; const hr = new Date().getHours(), n = firstName(); return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
   // No name yet (signed in as the owner): one small link to add it, right under the hello.
   function nameAsk(){
-    const A = window.SSApp; if (!site().named || firstName() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail) return null;
+    const A = window.SSApp; if (!site().named || firstName() || previewFrom() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail || kioskDev() || sharedTablet() || S.kioskWho) return null;
     const box = h('span',{class:'nameask'});
     const open = () => { const inp = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your first name'});
       const save = async e => { e.preventDefault(); const n = inp.value.trim(); if (!n) return;
@@ -288,18 +459,29 @@
   }
   // After an emailed-code sign-in with no password yet: one quiet line on Today, never a pop-up over it (Dec 10).
   function pwLine(){
-    const n = window.SSApp.pwNudge; if (!n) return null;
+    // Anchor 10 (a01): never on a store tablet or a shared device, where a PIN person could set the signed-in login's password
+    const n = window.SSApp.pwNudge; if (!n || kioskDev() || sharedTablet() || S.kioskWho) return null;
     const gone = () => { window.SSApp.pwNudge = null; route(); };
     return h('p',{class:'pwline small'}, '🔑 Choose a password, so next time you can sign in without waiting for an email. ',
       h('button',{class:'linkbtn',type:'button',onclick:() => n.open(gone)},'Choose one'), ' · ',
       h('button',{class:'linkbtn',type:'button',onclick:() => { n.later(); gone(); }},'Not now'));
   }
+  const homeTile = (k, ic, t, href, cls) => { const b = badgeOf(k);
+    return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
+      b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
+  // Anchor 5 (a11): the store-mode "Hi, Sam" screen shows the main Home buttons too, the same tiles in Home's order
+  const homeTiles = ks => { const els = SIMPLE.filter(([k,,,,vk = k]) => ks.includes(k) && VIEWS[vk] && viewOn(vk) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()))
+    .map(([k, ic, t, href]) => homeTile(k, ic, t, href)); return els.length ? h('div',{class:'bigtiles'}, els) : null; };
   function simpleHome(v){
     const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
     let line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
-    if (owner && /^No shift/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
+    if (owner && /^(No shift|Not on the schedule)/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
+    // Dec 27 anchor 13 (a12): on a phone the clock card sat ~950px down under the customer box. Clocked out: Clock in here.
+    const cs0 = window.SSApp.clockState ? window.SSApp.clockState() : null;
+    const hiIn = cs0 && !cs0.in && !cs0.shiftToday && !cs0.refused && window.SSApp.clockInNow
+      ? h('button',{class:'btn hiclockin',type:'button',onclick:() => { const err = window.SSApp.clockInNow(); if (err) toast(err); }},'Clock in') : null;
     v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, hello()),
-      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk()));
+      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk(), hiIn));
     // "What do I do right now?" one answer, by moment (Christian, Dec 9: the most intuitive first thing):
     //   starting a shift  -> a big Clock in, then this shift's checklist
     //   a job waiting     -> the one next step (checklist, plan), then the customer box
@@ -311,7 +493,9 @@
     const jot = () => A.quickJot ? A.quickJot() : null;
     const add = el => { if (el) v.append(el); };
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
+    add(A.homeClockOut ? A.homeClockOut() : null); // Dec 27 anchor 11 (a11): on the clock? Clock out at the top (shifts.js)
     add(A.handoffCard ? A.handoffCard() : null);
+    add(A.tellCard ? A.tellCard() : null); // Dec 27 (a09): a schedule change the manager told them about (shifts.js)
     // Wave 3 (zv275, council r121): a new clerk's three first steps, short and dismissible, at the top (ramp.js)
     add(window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null);
     let mc = null;
@@ -324,17 +508,15 @@
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
     if (below) v.append(below); // clock out and breaks, under the main thing
     add(pwLine());
-    const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
-      return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
-        b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
+    const tile = homeTile;
     // One thing at a time: the end-of-day recap and "Do this next" (ramp.js) sit above the buttons.
     if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); }
     const rf = window.SSTraining && SSTraining.refreshCard ? SSTraining.refreshCard() : null; if (rf) v.append(rf); // spaced quick-check refresher (training.js)
     // On a new person's first days, buttons their plan hasn't reached yet wait under "More" (never locked).
     const later = window.SSRamp && SSRamp.simpleLater ? SSRamp.simpleLater() : null;
-    const keys = SIMPLE.filter(([k]) => VIEWS[k] && viewOn(k) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })())), moreKeys = SIMPLE_MORE.filter(([k]) => VIEWS[k] && viewOn(k) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()));
-    const tiles = keys.filter(([k]) => !later || !later.has(k)).map(([k,ic,t]) => tile(k, ic, t));
-    const waiting = later ? [...keys, ...moreKeys].filter(([k]) => later.has(k)).map(([k,ic,t]) => tile(k, ic, t)) : [];
+    const keys = SIMPLE.filter(([k,,,,vk = k]) => VIEWS[vk] && viewOn(vk) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })())), moreKeys = SIMPLE_MORE.filter(([k]) => VIEWS[k] && viewOn(k) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()));
+    const tiles = keys.filter(([k,,,,vk = k]) => !later || !later.has(vk)).map(([k,ic,t,href]) => tile(k, ic, t, href));
+    const waiting = later ? [...keys, ...moreKeys].filter(([k,,,,vk = k]) => later.has(vk)).map(([k,ic,t,href]) => tile(k, ic, t, href)) : [];
     const more = moreKeys.filter(([k]) => !later || !later.has(k)).map(([k,ic,t]) => tile(k, ic, t));
     // Clock in right here on a tablet; phones keep the store tablet as the time clock.
     const tablet = Math.min(screen.width, screen.height) >= 600 && (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matches);
@@ -343,7 +525,7 @@
     v.append(h('div',{class:'bigtiles'}, tiles));
     if (A.brokeCard) v.append(A.brokeCard()); // wave 3 (zv274): something broke goes to the owner as a repair (shifts.js)
     const sl = !mc && A.sharedClockLine ? A.sharedClockLine() : null; if (sl) v.append(sl); // PINs on: the time fix stays one tap from Home
-    if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: notes, training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
+    if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
     if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
       h('div',{class:'bigtiles'}, waiting), h('button',{class:'linkbtn small',type:'button',onclick:()=>window.SSRamp.showAll()},'Show them all now')));
     const hint = clock && !tablet && !mc && window.SSApp.clockHint ? window.SSApp.clockHint() : null;
@@ -375,21 +557,49 @@
 
   function renderNav(view){
     const nav = $('nav'); nav.textContent = '';
-    if (window.SSAreas && !simple()) return window.SSAreas.nav(nav, view);
+    if (window.SSAreas && !simple()){ window.SSAreas.nav(nav, view); return menuLinks(nav); }
     Object.keys(VIEWS).filter(listed).filter(k => k !== 'modules' || S.tier === 'owner')
       .forEach(k => nav.append(h('a',{href:'#/'+k,'aria-current':k===view?'page':null}, icon(k, VIEWS[k].ic), VIEWS[k].t)));
+    menuLinks(nav);
   }
+  // fixw37 (anchor 25, a12): ☰ Menu had settings only. It starts with Home and the screens this person can open
+  // (the same list as the tabs). On a locked store tablet: Home only.
+  function menuLinks(nav){ const tm = $('topMore'); if (!tm) return; let box = $('menuLinks');
+    if (!box){ box = h('nav',{class:'menulinks',id:'menuLinks','aria-label':'Screens'}); tm.prepend(box); }
+    const locked = kioskDev() && !whoNow(), gate = k => !tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })();
+    // front desk: the same buttons as Home (not every screen)
+    const L = locked ? [] : simple() ? SIMPLE.filter(([k,,,,vk = k]) => VIEWS[vk] && viewOn(vk) && gate(k)).map(([k,ic,t,href]) => h('a',{class:'topbtn',href:href || '#/'+k}, ic+' '+t))
+      : [...nav.querySelectorAll('a[href^="#/"]')].filter(a => a.getAttribute('href') !== '#/home').map(a => h('a',{class:'topbtn',href:a.getAttribute('href')}, a.textContent.trim()));
+    box.replaceChildren(h('a',{class:'topbtn menuhome',href:locked ? '#/kiosk' : '#/home'},'🏠 Home'), ...L); }
+  // w33 (a01): the owner's or manager's Menu has the counter tablet setup; not shown on the store tablet itself
+  function kioskLink(){ const who = document.querySelector('header .who'); let kl = $('kioskLink');
+    if (who && !kl){ kl = h('a',{class:'topbtn',id:'kioskLink',href:'#/kiosk'},'Store tablet (Store mode)'); who.insertBefore(kl, $('safetyLink')); }
+    let shared = false; try { shared = !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){}
+    if (kl) kl.style.display = (RANK[S.tier] || 1) >= RANK.manager && VIEWS.kiosk && viewOn('kiosk') && !shared ? '' : 'none'; }
   function fillSwitchers(){ retitle();
     // The header names the store you're in, with the app's name small (bot playtests: "Downtown Stube" up top and
     // "Pine Street Books" on every page read as two different places).
-    // Not named yet: just the app's name, so nothing reads as the store's name (zv255).
+    // Not named yet: just the app's name, so nothing reads as the store's name (zv255). Wave 8 (zv316, zv318): under
+    // the store's name it says "app", so owners don't read it as someone else's store.
+    // fixw22 (12 of 12 bots still read it as another business): a named store shows only its own name, here and in
+    // the browser tab. The product name stays where no store is named yet.
     const br = document.querySelector('header .brand'), sn = site() && site().named && site().name;
-    if (br && !sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), 'Downtown Stube');
-    if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn), h('span',{class:'brand-app'}, 'Downtown Stube')));
+    // Dec 27 (a01, a06, a12): not named yet, the header and the tab say "Your store", never the app's sample name
+    if (br && !sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), 'Your store');
+    if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn)));
+    document.title = sn || 'Your store';
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
     clampTier();
-    D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier,hidden:RANK[t.id] > myRank(),disabled:RANK[t.id] > myRank()},tierName(t.id))));
-    D.SITES.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
+    // Anchor 10 (a09, a08): a level above yours is left out of the list, not only hidden (still refused below if picked)
+    D.TIERS.forEach(t => { if (RANK[t.id] <= myRank()) ts.append(h('option',{value:t.id,selected:t.id===S.tier},tierName(t.id))); });
+    // Dec 27 (a01): the store picker listed a "Second location" nobody made. It lists the places that have a name (and
+    // the one you are in), shows only when there are two, and never to the front desk.
+    // w31 (a03): "Add a second location" sat in the top bar and one tap made a location. It is on Setup now, with a question
+    // first and a way to remove one (setup.js).
+    kioskLink();
+    const live = liveSites(), sw = ss.closest('label');
+    live.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
+    if (sw) sw.hidden = live.length < 2 || S.tier === 'staff';
   }
   // Wave 4 (zv286; council r122 #20): picking a lower level in "View as" is a preview. Signed in, your login says so;
   // in the demo this device remembers the level you came from (this tab only), so "Back to Owner" knows the way.
@@ -397,9 +607,11 @@
   const previewFrom = () => { const A = window.SSApp;
     if (A.myRole) return (RANK[A.myRole] || 1) > (RANK[S.tier] || 1) ? A.myRole : null;
     let f = null; try { f = sessionStorage.getItem(PREVKEY); } catch(e){}
-    return f && (RANK[f] || 0) > (RANK[S.tier] || 1) ? f : null; };
+    return f && (RANK[f] || 0) > (RANK[S.tier] || 1) && (RANK[f] || 0) <= myRank() ? f : null; };
   const sharedTablet = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
-  $('tierSel').addEventListener('change', e => { const was = S.tier; S.tier = e.target.value; clampTier();
+  // Wave 7 (zv311 #4): a level above yours (Owner for a tapped-in manager) is hidden; if it is picked anyway, say why.
+  $('tierSel').addEventListener('change', e => { const was = S.tier, want = e.target.value; S.tier = want; clampTier();
+    if (S.tier !== want) toast('You can view the app as '+tierName(S.tier)+' or below. That is your level here.');
     try { if ((RANK[S.tier] || 1) < (RANK[was] || 1)){ if (!sessionStorage.getItem(PREVKEY) || (RANK[sessionStorage.getItem(PREVKEY)] || 0) < (RANK[was] || 1)) sessionStorage.setItem(PREVKEY, was); }
       else if ((RANK[S.tier] || 1) >= (RANK[sessionStorage.getItem(PREVKEY)] || 0)) sessionStorage.removeItem(PREVKEY); } catch(err){}
     save(true); fillSwitchers(); go('home'); });
@@ -416,30 +628,143 @@
     S.mods._basic2 = true; save();
   }
   const kioskDev = () => { try { return !!localStorage.getItem('shop-steady-kiosk'); } catch(e){ return false; } };
-  // Store mode: the manager or owner who tapped in with their PIN, while it is still open (2 minutes since the last tap).
-  function storeOpenFor(){ const kw = S.kioskWho; if (!kw || Date.now() - kw.at >= 120000) return null;
+  // Wave 6 (zv293, Christian picked "Build it next"): on a shared device (store mode, or marked shared) the person who
+  // tapped their name and PIN on "Who's working?" is the one using the app until Switch or the auto-lock. The lock
+  // time is the owner's setting (minutes, default 5). Elsewhere a PIN tap still lasts 2 minutes.
+  // Dec 27 anchor 16 (a10): 2 minutes by default (it was 5); the owner's own pick stays.
+  const lockMs = () => { const o = (S.shifts && S.shifts.opts && S.shifts.opts[S.site]) || {}; return Math.max(1, +o.lockMin || 2) * 60000; };
+  const whoMs = () => sharedTablet() ? lockMs() : 120000;
+  // Dec 27 anchor 14 (a10): real time on this device (Date.now, never an app clock offset). A tap-in stamped in the
+  // future (the device clock was set back) no longer stays open for good: it counts as timed out.
+  const whoNow = () => { const kw = S.kioskWho, d = kw && Date.now() - kw.at; return kw && kw.n && d > -60000 && d < whoMs() ? kw : null; };
+  // Store mode: the manager or owner who tapped in with their PIN, while it is still open (no lock since the last tap).
+  function storeOpenFor(){ const kw = whoNow(); if (!kw) return null;
     const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
-    return p && (p.tier === 'manager' || p.tier === 'owner') ? p : null; }
+    return p && RANK[levelOf(kw)] >= RANK.manager ? p : null; }
+  // May the person here change the login this device is signed in with (its password, its two-step code)? On the store
+  // tablet only someone tapped in at the login's own level or above: a clerk, or a manager on the owner's login, may not.
+  function loginIsMine(){ if (!sharedTablet()) return true; const A = window.SSApp, kw = whoNow(); if (!kw || !storeOpenFor()) return false;
+    return RANK[levelOf(kw)] >= (RANK[(A.mfa && A.mfa.listed_role) || loginRole] || 1); }
+  // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the store tablet after closing and opening the app
+  // again (inside the lock time). A fresh open starts at "Who's working?" when a manager or the owner was tapped in, or
+  // someone the team list doesn't know. Anchor 5 (a01): a reload too (a closed app on a tablet often comes back as a
+  // reload), so Money never opens again without the PIN. fixw33 (anchor 21, a10): a clerk too ("reload kept me signed
+  // in"): every fresh open of a shared device starts at "Who's working?". What they typed waits for their own PIN.
+  try { if (S.kioskWho && sharedTablet()){ S.kioskWho = null; save(true); sessionStorage.removeItem('ss-tellq'); } } catch(e){}
+  // The level of the person at this device. On a shared tablet the login may be the owner's while a clerk is tapped in, so
+  // a screen everyone can open, but that shows more to a manager, asks this and not the login. Nobody tapped in = staff.
+  function tierHere(){ if (!sharedTablet()) return S.tier;
+    const kw = whoNow(), t = kw ? levelOf(kw) : 'staff';
+    return (RANK[t] || 1) < (RANK[S.tier] || 1) ? t : S.tier; }
+  const highLogin = () => (RANK[S.ownTier] || 1) > 1; // the tablet is signed in above Front desk
+  // Wave 7 (zv305 #4): screens a manager's PIN never opens (Settings, Team logins) say "Only the owner".
+  function ownerOnly(v){ const a = window.SSAreas && SSAreas.AREAS.find(x => x.id === v); if (a) return !!a.owner;
+    if (!VIEWS[v]) return false; const t = S.tier; let ok; S.tier = 'manager'; try { ok = viewOn(v); } finally { S.tier = t; } return !ok; }
   function storeLocked(v){
-    if (!kioskDev() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
+    if (!sharedTablet() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
     if (storeOpenFor()) return false;
     // Wave 4 (zv279, zv283): Today and the area pages carry the owner's cards (tax due, money left, labor, missed drawer
     // counts) when the tablet is signed in above Front desk. They wait for a manager's or the owner's PIN too.
-    if ((v === 'home' || (window.SSAreas && SSAreas.AREAS.some(a => a.id === v))) && S.tier !== 'staff') return true;
+    if ((v === 'home' || (window.SSAreas && SSAreas.AREAS.some(a => a.id === v))) && (S.tier !== 'staff' || (!whoNow() && highLogin()))) return true;
     const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
     // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
-    return !(ok && v !== 'money');
+    // Sign-in safety and Connect your AI are open to every level on your own phone, but on the shared tablet they act on
+    // whoever's login it is signed in with, so they wait for a manager's or the owner's PIN too.
+    return !(ok && !['money', 'safety', 'connectai'].includes(v));
   }
-  // Wave 4 (zv283): an unlock stayed open until someone found Done. Each tap keeps it open; 2 minutes with no tap, a new
-  // PIN, Done or "Lock now" closes it, and the screen redraws locked.
-  let wasOpen = null, bumped = 0;
-  const bump = () => { const kw = S.kioskWho; if (!kioskDev() || !kw || Date.now() - kw.at >= 120000 || Date.now() - bumped < 5000) return;
-    bumped = Date.now(); kw.at = bumped; save(true); };
+  // Wave 4 (zv283): an unlock stayed open until someone found Done. Each tap keeps it open; the lock time with no tap,
+  // a new PIN, Done or Switch closes it, and the screen goes back to "Who's working?".
+  let wasOpen = null, bumped = 0, lastAct = 0;
+  const bump = e => { lastAct = Date.now(); const kw = whoNow(); if (!sharedTablet() || !kw) return; if (!(e && warnEl && warnEl.contains(e.target))) hideWarn();
+    if (Date.now() - bumped < 5000) return; bumped = Date.now(); kw.at = bumped; save(true); };
   ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, bump, true));
-  setInterval(() => { if (!rendered || !kioskDev() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
-  function lockNow(){ S.kioskWho = null; save(true); location.hash = '#/kiosk'; route(); }
+  // Wave 6: typed text on the screen is kept as a draft for the same person before the auto-lock, and put back when
+  // they come back to that screen (8 hours at most).
+  const LOCKDRAFT = 'ss-lockdraft';
+  function lockCheck(){
+    if (!rendered || !sharedTablet() || !S.kioskWho || whoNow()) return;
+    autoLock(); }
+  function autoLock(){ hideWarn(); payAt = 0; keepFor(S.kioskWho);
+    S.kioskWho = null; save(true); dropUndo(); lockEvent(); location.hash = '#/kiosk'; route(); // v396: the auto-lock clears held drafts too
+  }
+  // The typed text and the screen, kept for the same person's next PIN (the auto-lock, and a reload or close: fixw33)
+  function keepFor(kw){ if (!kw) return; const main = $('main'), pay = payShown();
+    const typed = main && [...main.querySelectorAll(TYPED)].some(el => el.value.trim() && el.value !== dflt(el));
+    // Private words stay off the device's storage: those two screens look after their own drafts.
+    try { if (typed && !/^#\/(teamvoice|meetings)/.test(location.hash)) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
+    // Dec 27 anchor 10 (a10): after the PIN, the same person goes back to the screen they were on (not anyone else)
+    // Anchor 16 (a10): never back to a screen with pay showing
+    try { if (!pay && !/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
+  }
+  window.addEventListener('pagehide', () => { if (rendered && sharedTablet() && whoNow()) keepFor(whoNow()); });
+  // Dec 27 anchor 16 (a10): a clerk checked their pay and walked away. With pay showing it locks after 30 s with no tap,
+  // and leaving that screen locks at once if they are not clocked in and it showed for 30 s. Before any idle lock a
+  // "Still here?" bar gives 10 s and an "I'm here" button (a drawer count keeps its typed numbers for the same person).
+  const PAY_MS = 30e3, WARN_MS = 10e3;
+  let payAt = 0, warnEl = null;
+  const payShown = () => !!document.querySelector('main details.mypay[open]');
+  function hideWarn(){ if (warnEl){ warnEl.remove(); warnEl = null; } }
+  function showWarn(left){ const s = Math.max(1, Math.ceil(left / 1000));
+    if (!warnEl){ const till = /^#\/till/.test(location.hash);
+      warnEl = h('div',{class:'lockwarn',role:'alert'}, h('span',{class:'sr'}, 'Still here? The tablet locks in 10 seconds.'+(till ? ' Your typed counts stay for you.' : '')),
+        h('span',{'aria-hidden':'true'}, 'Still here? Locking in ', h('b',{class:'lw-s'}), ' s'+(till ? '. Your typed counts stay for you.' : '')),
+        h('button',{class:'btn sm',type:'button',onclick:() => { bump(); hideWarn(); }}, 'I\'m here'));
+      document.body.append(warnEl); }
+    warnEl.querySelector('.lw-s').textContent = s; }
+  function idleTick(){ if (!rendered) return; lockCheck();
+    const kw = sharedTablet() && whoNow(); if (!kw){ hideWarn(); return; }
+    const now = Date.now(), pay = payShown();
+    // a tap inside the 5 s save gap still counts
+    if (lastAct > kw.at + 1000 && now - kw.at > whoMs() - WARN_MS - 2000){ kw.at = lastAct; save(true); }
+    if (pay && !payAt) payAt = now; else if (!pay && !/^#\/myhours/.test(location.hash)) payAt = 0;
+    // fixw33 (anchor 21, a10): tapped in again after clocking out to check something and walked off: "Hi, Kayla" and
+    // Clock in stayed for anyone. Someone not working now (not on the clock, no start time sent) locks after 30 s too.
+    // Front desk and shift leads only (a manager or the owner doing paperwork keeps the owner's lock time), and not on the
+    // drawer screen: counting a stack of bills can take longer than 30 s without a tap.
+    const off = (RANK[levelOf(kw)] || 1) < RANK.manager && !!(window.SSShifts && SSShifts.workingId) && !SSShifts.workingId(kw.id) && !/^#\/(till|cashtrain)/.test(location.hash);
+    const left = Math.max(kw.at, lastAct) + (pay || off ? Math.min(PAY_MS, whoMs()) : whoMs()) - now;
+    if (left <= 0) autoLock(); else if (left <= WARN_MS) showWarn(left); else hideWarn(); }
+  setInterval(idleTick, 1000);
+  document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.mypay') && e.target.open && !payAt) payAt = Date.now(); }, true);
+  window.addEventListener('hashchange', e => { const was = payAt, kw = sharedTablet() && whoNow(); payAt = 0;
+    if (!was || !kw || !/#\/myhours/.test(e.oldURL || '') || /#\/myhours/.test(location.hash) || Date.now() - was < PAY_MS) return;
+    if (window.SSShifts && SSShifts.inNow && SSShifts.inNow(kw.id)) return;
+    autoLock(); });
+  const LOCKBACK = 'ss-lockback';
+  // The screen to go back to for this person (30 minutes at most), or ''. Read once: any tap-in clears it.
+  function lockBack(id){ let d = null; try { d = JSON.parse(localStorage.getItem(LOCKBACK) || 'null'); localStorage.removeItem(LOCKBACK); } catch(e){}
+    return d && d.id === id && Date.now() - d.at < 30 * 60e3 ? d.hash : ''; }
+  // Wave 9 (zv327 #8): an Undo belongs to the person who did it, so a lock takes it away.
+  // Anchor 4 (a10): so does any other message or tip ("You are $2.00 over…" stayed on Who's working?).
+  const dropUndo = () => document.querySelectorAll('#toasttray .toast, .lk-tip').forEach(x => x.remove());
+  function lockDraft(main){ let d = null; try { d = JSON.parse(localStorage.getItem(LOCKDRAFT) || 'null'); } catch(e){}
+    const kw = whoNow(); if (!d || !kw) return;
+    if (Date.now() - d.at > 8 * 3600e3){ try { localStorage.removeItem(LOCKDRAFT); } catch(e){} return; }
+    if (d.id !== kw.id || d.hash !== location.hash) return;
+    try { localStorage.removeItem(LOCKDRAFT); } catch(e){}
+    putTyped(main, d.vals || {}); toast('The app locked while you typed. Your text is back.'); }
+  setInterval(() => { if (!rendered) return; if (!sharedTablet() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
+  const LOCKED_OPEN = ['kiosk', 'clock', 'jot', 'needowner', 'doors']; // Door codes asks for a PIN itself (doors.js)
+  // Dec 27 anchor 11 (a10): Lock / switch person keeps the screen too, like the auto-lock (the same person's PIN only).
+  // Clock out and Done lock without it: the next tap-in starts on the Hi card.
+  function lockSwitch(){ const kw = whoNow();
+    try { if (kw && !/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
+    lockNow(); }
+  function lockNow(){ S.kioskWho = null; save(true); dropUndo(); lockEvent(); location.hash = '#/kiosk'; route(); }
+  // Screens drop what they hold for the person (Tell queue, expense draft and photo) on 'ss-lock'.
+  function lockEvent(){ try { sessionStorage.removeItem('ss-tellq'); document.dispatchEvent(new Event('ss-lock')); } catch(e){} }
   let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
+  let pressed = false, afterTap = null; // a finger (or mouse button) is down: a box's redraw waits for the tap (Dec 27, a03)
+  let press = 0; const tapDone = n => { if (n !== press || !pressed) return; pressed = false; const f = afterTap; afterTap = null; if (f) f(); };
+  document.addEventListener('pointerdown', () => { pressed = true; press++; }, true);
+  document.addEventListener('click', () => { const n = press; if (pressed) setTimeout(() => tapDone(n), 0); }, true);
+  ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { const n = press; setTimeout(() => tapDone(n), 400); }, true));
+  let lastWho = '', lastTier = ''; // the tapped-in person's id and the level at the last draw
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
+  // fixw30 (a06, a07): Today's "Fix it" opens #/timesheets/fix.<id>, which tidies its address to #/timesheets. That is
+  // still the same screen: the next redraw keeps the open form and what was typed in it.
+  { const rs = history.replaceState.bind(history);
+    history.replaceState = (st, t, url) => { const was = location.hash; rs(st, t, url); if (rendered && lastHash === was) lastHash = location.hash; }; }
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
   // screen's place and open sections, if it is the same screen and under an hour old (Christian, Dec 9).
   const PLACE = 'ss-place';
@@ -448,13 +773,16 @@
     try { localStorage.setItem(PLACE, JSON.stringify({hash:location.hash, y:window.scrollY, open:[...openParts($('main'))], at:Date.now()})); } catch(e){} }
   function takePlace(){ let p = null;
     try { p = JSON.parse(localStorage.getItem(PLACE) || 'null'); localStorage.removeItem(PLACE); } catch(e){}
-    return p && p.hash === location.hash && Date.now() - p.at < 60 * 60e3 && p.y > 0 ? p : null; }
+    // Dec 27 (a02): Business details opens at the top after a reload (it landed mid-form, so a save looked lost)
+    return p && p.hash === location.hash && !/^#\/bizinfo/.test(p.hash) && Date.now() - p.at < 60 * 60e3 && p.y > 0 ? p : null; }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePlace(); });
   window.addEventListener('pagehide', savePlace);
   function route(){
     if (pendingPlace === undefined) pendingPlace = takePlace();
     const back = pendingPlace && pendingPlace.hash === location.hash ? pendingPlace : null;
-    const same = (rendered && location.hash === lastHash) || !!back, y = back ? back.y : window.scrollY;
+    // Dec 27 (read of v398): another person tapped in is not a redraw: nothing typed is carried over to them
+    const wk = (whoNow() || {}).id || '', same = (rendered && location.hash === lastHash && wk === lastWho && S.tier === lastTier) || !!back, y = back ? back.y : window.scrollY;
+    if (rendered && lastWho && wk && wk !== lastWho) lockEvent(); // w29 (security): one person to the next, no lock between: drafts go too
     clampTier();
     basicTier();
     retitle();
@@ -468,14 +796,28 @@
     const blocked = m && VIEWS[m[1]] && !viewOn(m[1]) ? m[1] : null;
     current = m && VIEWS[m[1]] && viewOn(m[1]) ? m[1] : 'home';
     param = m && m[2] ? decodeURIComponent(m[2]) : '';
-    renderNav(current); netbar();
+    // Dec 27 (a10): Lock means locked. On the store tablet with nobody tapped in, Back opened Checklists and the drawer
+    // with no name on them. Then only "Who's working?", the time clock, the customer note, I need the owner and the
+    // "A manager opens this one" card show; anything else goes to "Who's working?".
+    if (kioskDev() && !whoNow() && !LOCKED_OPEN.includes(blocked || current) && !storeLocked(blocked || current)){ location.replace('#/kiosk'); return; }
+    renderNav(current); netbar(); kioskLink();
     const main = $('main');
     // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
     // so the page doesn't jump back up while they read (Christian, Dec 9: a lesson jumped to the top).
+    // fixw30 (a05, a01): a redraw waits for a short pause in typing (up to 2 s), so a number half typed ("612.")
+    // is not cut short by the box being drawn again
+    { const a = document.activeElement, now = Date.now();
+      if (same && !back && !inCarry && a && main.contains(a) && a.matches(CARRY) && now - keyAt < 300 && (!heldAt || now - heldAt < 2000)){
+        heldAt = heldAt || now; const bgWas = window.SSApp.keepTyped; clearTimeout(routeLater);
+        routeLater = setTimeout(() => { window.SSApp.keepTyped = window.SSApp.keepTyped || bgWas; route(); }, 300); return; }
+      heldAt = 0; }
     const keep = back ? new Set(back.open || []) : same ? openParts(main) : null;
     // A sync redraw (sync.js) keeps what someone typed but hadn't saved yet (round 3: a box's sender, typed then
     // the button tapped, came out as "Box with no order yet").
-    const typed = same && window.SSApp.keepTyped ? typedNow(main) : null; window.SSApp.keepTyped = false;
+    // fixw30 (anchor 18: a01, a05-a08): every redraw of the same screen for the same person keeps what they changed since
+    // it drew (text, picks, and on a background redraw ticks too), except the boxes a Save or other tap just used.
+    const bg = !!window.SSApp.keepTyped; window.SSApp.keepTyped = false;
+    const typed = same ? keptNow(main, bg) : null;
     // Round 28 (zv145, council r56): a background sync redraw closed the open "A hold?" box under a big-font phone user,
     // so Save as a hold seemed to do nothing. Boxes marked data-keepopen stay open across a redraw of the same screen.
     const openBoxes = same ? [...main.querySelectorAll('[data-keepopen]')].filter(b => !b.hidden).map(b => b.dataset.keepopen) : [];
@@ -488,16 +830,27 @@
     const ev = window.event;
     // Emptying the screen can make the box being typed in fire its own "change" as it goes: that save runs, its redraw waits.
     if (clearing){ clearTimeout(routeLater); routeLater = setTimeout(() => { inCarry = true; try { route(); } finally { inCarry = false; } }, 0); return; }
+    // Dec 27 (a03, a10): the press of a tap takes focus from the box, so the box saves and redraws before the finger lifts,
+    // and the tap lands on a button that is gone ("the first tap did nothing"). That redraw waits until the tap is done.
     if (same && !back && ev && ev.type === 'change' && ev.target && ev.target.matches && ev.target.matches(TYPED) && !inCarry){
-      changedEl = ev.target; clearTimeout(routeLater); routeLater = setTimeout(() => { inCarry = true; try { route(); } finally { inCarry = false; changedEl = null; } }, 0); return; }
-    const carry = same ? typingNow(main) : null;
+      const carryNow = () => { inCarry = true; try { route(); } finally { inCarry = false; changedEl = null; } };
+      changedEl = ev.target; clearTimeout(routeLater); routeLater = setTimeout(() => { if (pressed) afterTap = carryNow; else carryNow(); }, 0); return; }
+    // fixw30 (a06): any redraw of this screen waits while a finger is down, so the tap lands on the button it pressed
+    const tapEv = window.event && /^(click|submit|pointerup|mouseup|touchend|keydown|keyup|change|input)$/.test(window.event.type); // the tap's own redraw goes at once
+    if (same && !back && pressed && !inCarry && !tapEv){ clearTimeout(routeLater); afterTap = () => { inCarry = true; try { route(); } finally { inCarry = false; } }; return; }
+    const carry = same ? typingNow(main) : null; waitKeys = carry;
     if (back) main.style.minHeight = (back.y + innerHeight) + 'px';
     else if (same) main.style.minHeight = main.offsetHeight + 'px';
     clearing = true; try { main.textContent = ''; } finally { clearing = false; }
     document.body.classList.toggle('simple', simple());
     document.body.classList.toggle('stafflogin', window.SSApp.myRole === 'staff');
     const view = h('div',{class:'view'});
-    if (simple() && current !== 'home') view.append(h('a',{class:'btn ghost sm backhome',href:'#/home'},'← Home'));
+    // w28 (a11): in store mode the person started on the "Hi, Sam" screen; ← Home goes back there, not to another Home
+    const homeAt = sharedTablet() && whoNow() && VIEWS.kiosk && viewOn('kiosk') ? '#/kiosk' : '#/home';
+    // fixw39 (anchor 27, a11): the locked PIN screen IS the tablet's home; "← Home" there went nowhere, so it has none
+    const lockedHome = current === 'kiosk' && sharedTablet() && !whoNow();
+    if (lockedHome) { /* no back link on the lock screen */ }
+    else if (simple() && current !== 'home' && !(current === 'kiosk' && homeAt === '#/kiosk')) view.append(h('a',{class:'btn ghost sm backhome',href:homeAt},'← Home'));
     else if (window.SSAreas) window.SSAreas.crumb(view, current);
     // Viewing below your own level ("View as")? Say so on every screen, with the way back.
     const A = window.SSApp;
@@ -509,15 +862,22 @@
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ S.tier = pf; try { sessionStorage.removeItem(PREVKEY); } catch(e){} save(true); A.fillSwitchers(); route(); }},'Back to '+tierName(pf)+' view')));
     // Store mode (the shared counter tablet): screens above Front desk wait for a manager's PIN (playtest Dec 9: one tap
     // on a menu opened Money and pay on the counter tablet).
-    wasOpen = kioskDev() ? !!storeOpenFor() : null;
-    // Store mode, Today while nobody with a manager's PIN is tapped in: the PIN pad instead.
-    if (!blocked && current === 'home' && storeLocked('home') && VIEWS.kiosk){ location.replace('#/kiosk'); return; }
-    const so = kioskDev() && storeOpenFor();
-    if (so) view.append(h('div',{class:'viewbar storeopen',role:'status'}, h('span',null,'Unlocked for '+String(so.n).replace(' (sample)','').split(' ')[0]+'.'),
-      h('button',{class:'linkbtn',type:'button',onclick:lockNow},'Lock now')));
-    if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
-        h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
-        h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
+    wasOpen = sharedTablet() ? !!storeOpenFor() : null;
+    // Store mode, Today while nobody is tapped in (or the owner's Today for someone without a manager's PIN):
+    // "Who's working?" instead (wave 6).
+    const wn = sharedTablet() && whoNow();
+    if (!blocked && current === 'home' && (storeLocked('home') || (sharedTablet() && !wn && viewOn('kiosk'))) && VIEWS.kiosk){ location.replace('#/kiosk'); return; }
+    // Wave 6: who is using the app, on every screen, with Switch (back to "Who's working?").
+    if (wn) view.append(h('div',{class:'viewbar storeopen whobar',role:'status'}, h('b',null, String(wn.n).replace(' (sample)','')), h('span',{'aria-hidden':'true'},' · '),
+      // Wave 9 (zv327 #7): "Switch" read as "switch people", and a teen leaving looked for Lock. Same button, clearer words.
+      h('button',{class:'linkbtn whoswitch',type:'button',onclick:lockSwitch},'Lock / switch person')));
+    // Wave 6: a clerk tapped in gets the lock card (with the way to a manager's PIN), not "not on for your level".
+    if (blocked ? (wn || highLogin()) && storeLocked(blocked) : storeLocked(current)){ const own = ownerOnly(blocked || current); // wave 7 (zv305 #4)
+      view.append(h('div',{class:'card soft',role:'note'}, h('h2',null, own ? '🔒 Only the owner opens this one' : '🔒 A manager opens this one'),
+        h('p',null, own ? 'This tablet is the store tablet. This screen opens only after the owner taps in with their PIN. A manager\'s PIN does not open it.' : current === 'safety' || current === 'connectai' ? 'This tablet is the store tablet, so screens about its sign-in open only after a manager or the owner taps in with their PIN. For your own login, use your own phone.' : 'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
+        h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'),
+        // Marked as shared by mistake (not store mode): the way out stays here, behind a manager's PIN (shifts.js pinOff)
+        current === 'safety' && !kioskDev() && A.pinOff ? h('button',{class:'btn ghost sm sharedoff',type:'button',onclick:() => A.pinOff()}, 'Stop asking for a PIN on this device') : null)); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
     let drawn = null; if (blocked) cantOpen(view, blocked); else drawn = (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
@@ -530,14 +890,15 @@
     // quiet per-task timing for Time back (timing.js): no names, owner sees totals only
     if (A.timing) A.timing.decorate(view, blocked ? '' : current);
     main.append(view);
-    lastHash = location.hash;
+    lastHash = location.hash; lastWho = wk; lastTier = S.tier; // fixw30: another level (View as) is not the same screen
     const restore = () => {
       if (!view.isConnected) return;
       if (keep) reopen(main, keep);
-      if (typed) putTyped(main, typed);
+      if (typed) putLate(main, typed, view, 0);
       openBoxes.forEach(k => { const b = main.querySelector('[data-keepopen="'+k+'"]'); if (b && b.hidden){ if (b.reopen) b.reopen(); else b.hidden = false; } });
       if (focusWas) putFocus(main, focusWas);
       if (carry) putTyping(main, carry, view);
+      if (wn) lockDraft(main);
       window.scrollTo(0, same ? y : 0); };
     // Round 55 (zv251, zv253, zv254, council r112): Get loan-ready and Household money draw after reading their numbers
     // first, so open sections, typed text and focus were put back before there was anything to put them into (sections
@@ -549,13 +910,14 @@
     if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';
   }
   // The box someone is typing in, across a redraw of the same screen (council r110): its place, text and cursor.
-  function typingNow(main){ const el = document.activeElement; if (!el || !main.contains(el) || !el.matches(TYPED)) return null;
-    const seen = {}; let k = null; main.querySelectorAll(TYPED+',select').forEach(x => { const kk = fieldKey(x, seen); if (x === el) k = kk; });
+  function typingNow(main){ const el = document.activeElement; if (!el || !main.contains(el) || !el.matches(CARRY)) return null;
+    const seen = {}; let k = null; main.querySelectorAll(CARRY+',select').forEach(x => { const kk = fieldKey(x, seen); if (x === el) k = kk; });
     let a = null, b = null; try { a = el.selectionStart; b = el.selectionEnd; } catch(e){}
     return {k, v:el.value, a, b, mine:el !== changedEl}; }
-  function putTyping(main, c, view, n){ const seen = {}; let el = null; main.querySelectorAll(TYPED+',select').forEach(x => { if (fieldKey(x, seen) === c.k) el = x; });
+  function putTyping(main, c, view, n){ const seen = {}; let el = null; main.querySelectorAll(CARRY+',select').forEach(x => { if (fieldKey(x, seen) === c.k) el = x; });
     // Some screens draw after a short wait (Household money reads its numbers first): try again for up to a second.
-    if (!el){ if ((n || 0) < 20 && view && view.isConnected) setTimeout(() => putTyping(main, c, view, (n || 0) + 1), 50); return; }
+    if (!el){ if ((n || 0) < 20 && view && view.isConnected) setTimeout(() => putTyping(main, c, view, (n || 0) + 1), 50); else if (waitKeys === c) waitKeys = null; return; }
+    if (waitKeys === c) waitKeys = null;
     if (el.tagName === 'SELECT') return;
     if (document.activeElement && document.activeElement !== document.body && document.activeElement !== el && main.contains(document.activeElement)) return; // they moved on
     // The box showed up late and they are already typing in it: the older text must not go over the new.
@@ -564,12 +926,19 @@
     if (c.mine && el.value !== c.v){ el.value = c.v; el.dataset.typing = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); }
     try { el.focus({preventScroll:true}); if (c.a != null) el.setSelectionRange(c.a, c.b);
       else if (el.type === 'number'){ const L = el.value.length; el.type = 'text'; el.setSelectionRange(L, L); el.type = 'number'; } } catch(e){} } // number boxes have no cursor API: put it at the end
+  // fixw30 (a05): keys typed while the box is being drawn again go into it once it is back ("1700" came out "170")
+  let waitKeys = null, keyAt = 0, heldAt = 0;
+  document.addEventListener('keydown', e => { if (e.isTrusted && e.target && e.target.matches && e.target.matches(CARRY) && (e.key.length === 1 || /^(Backspace|Delete)$/.test(e.key))) keyAt = Date.now(); }, true);
+  document.addEventListener('keydown', e => { const c = waitKeys, a = document.activeElement; if (!c || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (a && a !== document.body) return; // only while no box or button has the keys
+    if (e.key.length === 1) c.v += e.key; else if (e.key === 'Backspace') c.v = c.v.slice(0, -1); else return;
+    c.mine = true; if (typeof c.a === 'number') c.a = c.b = c.v.length; e.preventDefault(); }, true);
   // Typed but not yet saved: it saves after a short pause, when leaving a refilled box, and when the app is hidden or closed
   // (an owner reloaded mid-answer and lost it, every time). Only boxes someone really edited.
   const flushTyping = el => { if (el && el.dataset && el.dataset.typing && el.isConnected){ delete el.dataset.typing; el.dispatchEvent(new Event('change', {bubbles:true})); } };
   let idleSave = 0;
   document.addEventListener('input', e => { const el = e.target; if (!el.matches || !el.matches(TYPED) || !e.isTrusted && !el.dataset.typing) return;
-    el.dataset.typing = '1'; clearTimeout(idleSave); if (el.type !== 'date') idleSave = setTimeout(() => { if (document.activeElement === el) flushTyping(el); }, 2000); }, true);
+    el.dataset.typing = '1'; clearTimeout(idleSave); if (!/^(date|time|datetime-local|month)$/.test(el.type)) idleSave = setTimeout(() => { if (document.activeElement === el) flushTyping(el); }, 2000); }, true);
   document.addEventListener('change', e => { if (e.target && e.target.dataset) delete e.target.dataset.typing; }, true);
   document.addEventListener('focusout', e => flushTyping(e.target), true);
   const flushActive = () => { clearTimeout(idleSave); flushTyping(document.activeElement); };
@@ -589,15 +958,50 @@
     const same = all.filter(x => focusKey(x) === f.k), el = same[Math.min(f.nth, same.length - 1)] || all[Math.min(f.idx, all.length - 1)];
     const hd = !el && main.querySelector('h1, h2'); if (hd && !hd.hasAttribute('tabindex')) hd.setAttribute('tabindex', '-1');
     try { (el || hd) && (el || hd).focus({preventScroll:true}); } catch(e){} }
-  const TYPED = 'input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=number],input[type=date],textarea';
+  // fixw30 (a06, a07): time and date-and-time boxes count too (a missed clock-out's time was not kept across a redraw)
+  const TYPED = 'input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=number],input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=url],textarea';
+  // fixw30 (a01): the box being typed in can be a PIN box too (kept in memory only, never in a draft): a PIN typed as a
+  // redraw landed came out short ("Use 4 to 6 digits")
+  const CARRY = TYPED+',input[type=password]';
   const fieldKey = (el, seen) => { const t = el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
   // Selects count too (a bot's "Question" pick on Team voice came back as "Idea" after a sync redraw).
   const dflt = el => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0] || {}).value : el.defaultValue;
   function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== dflt(el)) out[k] = el.value; }); return out; }
-  function putTyped(main, vals){ const seen = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
-    if (vals[k] != null && (el.value === '' || el.value === dflt(el))){ el.value = vals[k]; if (el.tagName !== 'SELECT') el.dispatchEvent(new Event('input', {bubbles:true})); } /* no change event: some selects act on change */ }); }
+  // Dec 27 anchor 14 (a10): a box the person already typed in since this screen drew is never written over.
+  const TICKS = 'input[type=checkbox],input[type=radio]';
+  const touched = new WeakSet(), typedAt = new WeakMap();
+  ['input', 'keydown', 'change'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && e.target && e.target.matches && e.target.matches(TYPED+',select,'+TICKS)){ touched.add(e.target); typedAt.set(e.target, Date.now()); } }, true));
+  // fixw30: the part of the screen a tap or Enter just acted on (its form or card). A redraw right after it is that
+  // action's own (a Save clears its form), so those boxes are not put back. A background redraw (a sync) keeps them.
+  let acted = null; const actOn = el => { const m = $('main'); if (!el || !el.closest || !m || !m.contains(el)) return;
+    acted = {el:el.closest('form') || el.closest('.card') || m, at:Date.now()}; };
+  document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('button,[role=button],input[type=submit],a'); if (b) actOn(b); }, true);
+  document.addEventListener('submit', e => actOn(e.target), true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.isTrusted) actOn(e.target); }, true);
+  const tickKey = (el, seen) => { const l = el.closest('label'), t = el.getAttribute('aria-label') || el.name || (l ? l.textContent.trim().slice(0, 60) : '') || el.value; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
+  // What to put back after a redraw: on a background redraw every changed box (as before) and every changed tick;
+  // otherwise only boxes the person changed since the last save, outside the part they just acted on.
+  function keptNow(main, bg){ const used = !bg && acted && Date.now() - acted.at < 10e3 && acted.el.isConnected ? acted.el : null;
+    const seen = {}, vals = {}, ticks = {}, tseen = {}, at = {};
+    main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
+      if (el.value === '' || el.value === dflt(el)) return;
+      // a save made by a tap since it was typed used it (a later redraw must not bring an order or a form back)
+      const t = typedAt.get(el) || 0;
+      if (bg || (touched.has(el) && t > lastSave && !(used && used.contains(el) && t < acted.at))){ vals[k] = el.value; at[k] = t; } });
+    if (bg) main.querySelectorAll(TICKS).forEach(el => { const k = tickKey(el, tseen); if (touched.has(el) && el.checked !== el.defaultChecked) ticks[k] = el.checked; });
+    return {vals, ticks, at}; }
+  // fixw30 (a07): a part drawn a moment later (Payroll's take-home boxes) gets its typing back too: try for a second
+  function putLate(main, t, view, n){ const left = putTyped(main, t.vals, t.ticks, t.at);
+    if (left && n < 20 && view.isConnected) setTimeout(() => putLate(main, {vals:left, at:t.at}, view, n + 1), 50); }
+  function putTyped(main, vals, ticks, at){ const seen = {}, left = Object.assign({}, vals); main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
+    if (vals[k] != null) delete left[k];
+    if (vals[k] != null && !touched.has(el) && (el.value === '' || el.value === dflt(el))){ el.value = vals[k]; touched.add(el); if (at && at[k]) typedAt.set(el, at[k]); if (el.tagName !== 'SELECT') el.dispatchEvent(new Event('input', {bubbles:true})); } /* no change event: some selects act on change */ });
+    // a tick changed and not yet saved goes back as it was (no change event: a tick's own handler already ran)
+    if (ticks){ const ts = {}; main.querySelectorAll(TICKS).forEach(el => { const k = tickKey(el, ts);
+      if (ticks[k] != null && !touched.has(el) && !el.disabled && el.checked === el.defaultChecked && el.checked !== ticks[k]){ el.checked = ticks[k]; touched.add(el); } }); }
+    return Object.keys(left).length ? left : null; }
   // Open <details> sections, named by their summary text (and which one of that name), so a redraw can open them again.
-  const partKey = (d, seen) => { const t = ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
+  const partKey = (d, seen) => { const t = d.dataset.part || ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
     seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
   function openParts(main){ const seen = {}, out = new Set();
     main.querySelectorAll('details').forEach(d => { const k = partKey(d, seen); if (d.open) out.add(k); }); return out; }
@@ -621,7 +1025,7 @@
     const bar = $('netbar'); if (!bar) return;
     const sy = window.SSApp && window.SSApp.sync, off = navigator.onLine === false, failing = !!(sy && sy.failing && sy.failing());
     if (!off && !failing){ bar.hidden = true; return; }
-    const w = sy && sy.waiting ? sy.waiting() : 0, stuck = !off && w > 0;
+    const w = sy && sy.changes ? sy.changes() : sy && sy.waiting ? sy.waiting() : 0, stuck = !off && w > 0;
     bar.hidden = !(off || stuck);
     if (bar.hidden) return;
     bar.textContent = (off ? 'You\'re offline. Keep working: everything is saved on this device' : 'Can\'t reach the server right now. Your work is saved on this device')
@@ -659,7 +1063,7 @@
     });
     L.push('END:VCALENDAR'); return L.map(icsFold).join('\r\n')+'\r\n';
   }
-  const csvCell = s => { s = String(s==null?'':s); if (/^[=+\-@]/.test(s)) s = "'"+s; return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const csvCell = s => { s = String(s==null?'':s); if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'"+s; /* plain numbers like -12.00 stay numbers */ return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
   const toCsv = rows => rows.map(r => r.map(csvCell).join(',')).join('\r\n')+'\r\n';
   function download(name, type, text){
     const a = h('a',{href:URL.createObjectURL(new Blob([text],{type})), download:name});
@@ -678,8 +1082,13 @@
   const SUPA = {sql:() => supaDash()+'/sql/new', secrets:() => supaDash()+'/functions/secrets', functions:() => supaDash()+'/functions', users:() => supaDash()+'/auth/users'};
   const who = min => min === 'owner' ? 'the '+tierName('owner') : 'a '+tierName(min)+(min === 'manager' ? ' or the '+tierName('owner') : ' and up');
   const ext = (href, text, cls) => h('a',{class:cls || 'btn ghost sm',href,target:'_blank',rel:'noopener'}, text);
+  // A store we set up (stores.js): the database, server and AI accounts are ours, so its owner is never sent to them.
+  const OURS = 'This part is ours to switch on, not yours. Everything else keeps working.';
+  const oursOnly = () => !!(window.STUBE && window.STUBE.other);
+  const ourSite = href => /^https:\/\/([a-z.]*supabase\.com|github\.com|console\.anthropic\.com|platform\.claude\.com)\b/.test(String(href || ''));
   // The fix for "I'm the owner but the app says I'm not": one line for Supabase's SQL Editor, for this login only.
   function ownerFix(){
+    if (oursOnly()) return h('p',{class:'small'},'Is this your store? Then your login was set up at the wrong level. Tell whoever set the store up for you; it is their fix, not yours.');
     const email = String((window.SSApp && window.SSApp.myEmail) || 'you@example.com').replace(/'/g, "''");
     const sql = "update public.desk_members set role = 'owner' where email = '"+email+"';";
     const b = h('button',{class:'btn sm',type:'button',onclick:()=>copy(sql, b)},'Copy the fix');
@@ -699,7 +1108,8 @@
       box.append(h('p',null, (o.inline ? what+' is for '+who(min)+'. ' : '')+'You are viewing the app as '+tier().name+' ("View as" at the top). '), h('div',{class:'row'}, sw));
     } else if (signed){
       box.append(h('p',null, (o.inline ? what+' is for '+who(min)+'. ' : '')+'Your login'+(A.myEmail ? ' ('+A.myEmail+')' : '')+' is set as '+tierName(A.myRole)+' in the database.'));
-      if (min === 'owner') box.append(h('details',{open:o.open || null}, h('summary',{class:'small'},'I\'m the owner of this store'), ownerFix()));
+      // anchor 24 (a08): no database line or "I'm the owner" button for a login below owner; they ask the owner
+      if (min === 'owner') box.append(h('p',{class:'small muted'},'Ask the owner to do this. If you are the owner, your login was set up at the wrong level: ask whoever set up your app to fix it.'));
       else box.append(h('p',{class:'small muted'},'The owner can raise your level under Team logins.'));
     } else box.append(h('p',null,'Pick '+tierName(min)+' in "View as" at the top.'));
     return box;
@@ -707,6 +1117,7 @@
   // "Run supabase/x.sql": Finish setup (automatic updates), or the SQL Editor and the file itself, one tap each (the owner's job; others are told to ask).
   const REPO = 'https://github.com/blessedfig/shop-steady/blob/main/supabase/';
   function sqlLinks(file){
+    if (oursOnly()) return h('span',{class:'small'},' ' + OURS);
     if (window.SSApp.myRole && window.SSApp.myRole !== 'owner') return h('span',{class:'small'},' Ask the owner to do this.');
     // Since Dec 6 GitHub applies every database file by itself (Finish setup turns that on), so lead with that;
     // the SQL Editor stays as the by-hand fallback.
@@ -716,6 +1127,7 @@
   // whyCard('The AI key is not set', 'Add ANTHROPIC_API_KEY ...', [['Open Supabase secrets', SUPA.secrets()]])
   function whyCard(title, text, links, o){
     o = o || {};
+    if (oursOnly() && (links || []).some(l => ourSite(l[1]))){ text = OURS; links = links.filter(l => !ourSite(l[1])); o = Object.assign({}, o, {staff:OURS}); }
     const owner = !window.SSApp.myRole || window.SSApp.myRole === 'owner';
     const box = h('div',{class:o.inline ? 'why small' : 'card warn why', role:'note'}, o.inline ? null : h('h2',null,title),
       h('p',null, o.inline ? title+'. ' : '', owner ? text : (o.staff || 'Ask the owner to set this up.')));
@@ -723,9 +1135,9 @@
     return box;
   }
   // What a Supabase function's error means, in words: not deployed, a missing secret, or the person's level.
-  const SECRET = {ask:'ANTHROPIC_API_KEY', 'doc-import':'ANTHROPIC_API_KEY', 'note-polish':'ANTHROPIC_API_KEY', 'records-import':'ANTHROPIC_API_KEY', 'page-assist':'ANTHROPIC_API_KEY',
+  const SECRET = {ask:'ANTHROPIC_API_KEY', 'doc-import':'ANTHROPIC_API_KEY', 'note-polish':'ANTHROPIC_API_KEY', 'meeting-notes':'ANTHROPIC_API_KEY', 'order-listen':'ANTHROPIC_API_KEY', hear:'OPENAI_API_KEY', 'records-import':'ANTHROPIC_API_KEY', 'page-assist':'ANTHROPIC_API_KEY',
     'phone-line':'ANTHROPIC_API_KEY (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)', mailbox:'ANTHROPIC_API_KEY', 'send-order':'RESEND_API_KEY and ORDER_FROM', 'amazon-business-order':'AMAZON_LWA_CLIENT_ID, AMAZON_LWA_CLIENT_SECRET, AMAZON_REFRESH_TOKEN, AMAZON_GROUP_ID and AMAZON_BUYER_EMAIL (after Amazon approves the app)', 'shopify-auth':'SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET'};
-  const FEATURE = {ask:'Full answers to questions', 'doc-import':'Reading photos and papers', 'note-polish':'Tidying up notes', 'records-import':'Sorting business records', 'page-assist':'The page helper',
+  const FEATURE = {ask:'Full answers to questions', 'doc-import':'Reading photos and papers', 'note-polish':'Tidying up notes', 'meeting-notes':'Sorting meeting notes', 'order-listen':'Listening for an order', hear:'Better hearing', 'records-import':'Sorting business records', 'page-assist':'The page helper',
     'phone-line':'The phone order line', mailbox:'Reading the store email', 'send-order':'Sending orders by email', 'amazon-business-order':'Ordering from Amazon Business', 'shopify-auth':'Connecting Shopify'};
   async function fnErr(fn, error, data){
     let code = data && data.error, status = 0;
@@ -746,6 +1158,8 @@
     else if (code === 'owner-only') msg = 'Only the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
     else if (code === 'manager-only') msg = 'Only a '+tierName('manager')+' or the '+tierName('owner')+' can do this. Your login is set as '+tierName(A.myRole || S.tier)+'.';
     else if (status === 404 || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message))) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.functions(); }
+    // In a store we set up, a missing key or an update behind is our job: say so, and give no link to our accounts.
+    if (oursOnly() && fix && (ourSite(fix) || code === 'not-set-up')){ msg = feat+' isn\'t switched on yet. That is ours to fix, not yours.'+soon; fix = null; }
     // The owner (who sets the app up) gets the exact key name on the link, not in the message.
     const fixText = owner && fix && /secrets$/.test(fix) && SECRET[name] ? 'Set it up: Supabase secret '+SECRET[name] : null;
     return {code, msg, fix: owner ? fix : null, fixText};
@@ -769,9 +1183,17 @@
     v.append(head('Can\'t open this here', x.t, null));
     // Store-type words (Dec 24): a book tool that starts off for this kind says so, and the owner can still turn it on.
     const bookOff = (btype().hideViews || []).includes(id) && !((S.mods[S.site] || {})['view:'+id] || {}).on;
-    const forBooks = bookOff || (st && !st.on && ((D.BIZ && D.BIZ.BOOKISH) || []).includes(x.mod) && (btype().hide || []).includes(x.mod) && !words().isBook);
-    const why = forBooks ? h('p',null, h('b',null,'Why it\'s off: '), 'it\'s made for bookstores (titles, ISBNs, publishers). This store is set up as '+(/^[aeiou]/i.test(btype().name || '') ? 'an ' : 'a ')+(btype().name || 'shop').toLowerCase()+', so it starts off.') : null;
+    const forBooks = (bookOff && (!D.BIZ || !D.BIZ.BOOK_VIEWS || D.BIZ.BOOK_VIEWS.includes(id))) || (st && !st.on && ((D.BIZ && D.BIZ.BOOKISH) || []).includes(x.mod) && (btype().hide || []).includes(x.mod) && !words().isBook);
+    const asA = (/^[aeiou]/i.test(btype().name || '') ? 'an ' : 'a ')+(btype().name || 'shop').toLowerCase();
+    const why = forBooks ? h('p',null, h('b',null,'Why it\'s off: '), 'it\'s made for bookstores (titles, ISBNs, publishers). This store is set up as '+asA+', so it starts off.')
+      : bookOff ? h('p',null, h('b',null,'Why it\'s off: '), 'this store is set up as '+asA+', which doesn\'t usually need it, so it starts off.') : null;
     if (x.min && (RANK[S.tier]||1) < RANK[x.min]) v.append(needLevel(x.min, x.t));
+    else if (DRAWER_VIEWS.includes(id) && !drawerOn()){
+      const card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null,'This store doesn\'t count a cash drawer'), h('p',null,'Cash sales and refunds still show on the money pages. Only the counting is switched off.'));
+      if (S.tier === 'owner') card.append(h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { setDrawer(true); toast('Drawer counts are on'); route(); }},'Start counting a drawer')));
+      else card.append(h('p',null,'Ask the owner to turn this on.'));
+      v.append(card);
+    }
     else if (bookOff){
       const card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, x.t+' is switched off for this store'), why);
       if (S.tier === 'owner') card.append(h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{
@@ -818,13 +1240,62 @@
   // A page without later.js (all scripts listed in the HTML) is complete once it has loaded.
   window.addEventListener('load', () => { if (!window.SSLater) laterDone(); });
   // The person doing something: who tapped in on the store tablet, else the signed-in person's name, else the level.
-  const me = () => (S.kioskWho && Date.now() - S.kioskWho.at < 120000 && S.kioskWho.n) || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeLink, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+  // On the store tablet with nobody tapped in (after Switch or the auto-lock) it is the tablet itself, never the name on the
+  // login: work done at the counter was written down as the owner's (Dec 24 stress test).
+  const me = () => (whoNow() || {}).n || (sharedTablet() ? 'Store tablet' : '') || (window.SSApp && window.SSApp.myName) || tier().name;
+  // w29 (security): the "I need the owner" draft on this device is kept by person id (the tapped-in person, or this login's
+  // team id), not by first name, so two people with one name never see each other's draft. No id known: the name, as before.
+  const needOwnerKey = () => { const w = whoNow(), A = window.SSApp || {}, id = w ? w.id : !sharedTablet() && A.myPay && A.myPay.id;
+    return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
+  // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
+  const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
+    storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+
+  // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
+  // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.
+  Object.defineProperty(window.SSApp, 'myRole', {get:roleNow, set:v => { loginRole = v; }, enumerable:true, configurable:true});
+  // Wave 9 (zv324 #6, zv325 #4): one employer-tax share wherever labor includes it (Social Security, Medicare,
+  // unemployment: about 11% for a small shop), said in words: "$198.50 pay + about $21.84 employer taxes".
+  // Anchor 9 (a07): once a pay run this year is marked paid, the estimate uses its real share (employer taxes / wages),
+  // so Money's estimate and Payroll's real run agree. Before that, or when the share looks wrong: the usual 11%.
+  window.SSApp.PAYROLL_TAX_STD = 0.11;
+  // Dec 27 (a07): with no paid run yet, the newest saved pay run this year (its figured employer taxes / wages), so
+  // Timesheets doesn't say 11% while the pay run says 8.9%. null: no run to go by.
+  const runTax = () => { try {
+    const A = window.SSApp, S = A.state(), y = isoDay(new Date()).slice(0, 4), runs = ((S.payroll || {}).runs) || [];
+    const r = runs.filter(x => x.site === S.site && x.status === 'paid' && x.paid && +x.paid.gross > 0 && String(x.paid.on || x.payday || '').slice(0, 4) === y)
+      .sort((a, b) => String(a.paid.on || a.payday).localeCompare(String(b.paid.on || b.payday))).pop();
+    let k = r ? +r.paid.tax / +r.paid.gross : 0;
+    const u = !r && A.payroll && A.payroll.employerCost && runs.filter(x => x.site === S.site && x.status !== 'paid' && String(x.payday || '').slice(0, 4) === y && (x.rows || []).length)
+      .sort((a, b) => String(a.payday).localeCompare(String(b.payday))).pop();
+    if (u){ const g = u.rows.reduce((t, x) => t + (+x.gross || 0), 0); if (g > 0) k = A.payroll.employerCost(u.rows, y, u).total / g; }
+    return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : null;
+  } catch(e){ return null; } };
+  Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => runTax() || 0.11});
+  // Dec 28 (a09): a pay rate has a start day, so a raise never reprices weeks already worked. pay.people[id].hist =
+  // [{rate, from}] oldest first (from '' = always); rate stays the newest one. No hist: the one rate, every day.
+  // A signed-in staff phone can't read the pay area: it uses its own my_pay answer (with hist when the server sends it).
+  window.SSApp.rateOn = (p, day) => {
+    const A = window.SSApp, S = A.state(), id = p && typeof p === 'object' ? p.id : p, pp = (S.pay || {}).people || {}, my = A.myPay;
+    const e = pp[id] || (my && id && my.id === id ? my : {}), L = Array.isArray(e.hist) && e.hist.length ? e.hist : null;
+    if (!L) return +(e.rate != null ? e.rate : (p && p.rate) || 0) || 0;
+    day = day || isoDay(new Date()); let r = L[0];
+    L.forEach(x => { if (!x.from || x.from <= day) r = x; });
+    return +r.rate || 0;
+  };
+  // Timesheets: "Employer taxes add about 8.9% on top (from your last pay run: ...)", or the usual 11% with why it varies
+  window.SSApp.payTaxSay = () => { const k = runTax();
+    return 'Employer taxes add about ' + (k ? Math.round(k * 1000) / 10 + '% on top (from your last pay run: Social Security, Medicare, unemployment).'
+      : '11% on top (Social Security, Medicare, unemployment; less once someone passes the yearly wage caps).'); };
+  window.SSApp.payTax = cost => { const pay = Math.round(cost / (1 + window.SSApp.PAYROLL_TAX) * 100) / 100; return money(pay) + ' pay + about ' + money(Math.round((cost - pay) * 100) / 100) + ' employer taxes'; };
+  Object.defineProperty(window.SSApp, 'loginRole', {get:() => loginRole, enumerable:true, configurable:true});
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
-  function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
+  function gate(msg, err){ $('app').hidden = true; if (!user) $('main').textContent = ''; // the last screen doesn't stay behind the sign-in
+    $('gate').hidden = false; let nm = ''; try { nm = localStorage.getItem('shop-steady-store-name') || ''; } catch(e){}
+    document.title = nm ? nm+': sign in' : 'Sign in'; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
   // The second step of two-step sign-in: only the code form shows until it is done (see safety.js).
   function mfaStep(on){ ['pwForm','codeForm'].forEach(id => { if ($(id)) $(id).hidden = on || (id === 'codeForm'); });
     const soft = $('sendBtn') && $('sendBtn').closest('.card'); if (soft) soft.hidden = on;
@@ -840,8 +1311,15 @@
   }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
-  const gs = $('gateStore'), T = window.STUBE;
-  if (gs && T) gs.append(T.other ? 'Store code: '+T.code+'. ' : 'This sign-in is for '+D.SITES[0].name+'. ', h('a',{href:'store.html'},'Not your store?'));
+  // Name this device's own store, never the app's built-in first store (zv301, council r124 A9). Sign-out wipes the
+  // store copy, so the last name the owner gave is kept on its own; no name known: no name shown.
+  const gs = $('gateStore'), T = window.STUBE, NAMEKEY = 'shop-steady-store-name';
+  const known = () => { const s = site(); if (s.named) try { localStorage.setItem(NAMEKEY, s.name); } catch(e){}
+    try { return localStorage.getItem(NAMEKEY) || ''; } catch(e){ return ''; } };
+  window.SSApp.onSaveName = known;
+  const nm = known();
+  const gEye = document.querySelector('#gate .eyebrow'); if (gEye && nm) gEye.textContent = nm; // fixw22: the store's own name once known
+  if (gs && T) gs.append(nm ? 'This sign-in is for '+nm+'. ' : '', T.other ? 'Store code: '+T.code+'. ' : '', h('a',{href:'store.html'},'Not your store?'));
   let user = null, how = '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
@@ -871,35 +1349,76 @@
     } catch(err){ gate(/invalid|expired|code/i.test(err.message||'') ? 'That code did not match. Codes change every 30 seconds: type the one showing now.' : 'Could not check the code. Try again in a moment.', true); $('mfaCode').select(); }
   });
   $('mfaCancel').addEventListener('click', () => { mfaStep(false); sb.auth.signOut(); });
-  // Sign out: send anything not saved yet, then wipe this device's copy of the store (sync.js forget) so the next
-  // person on this phone or tablet, or whoever finds a lost one, can't read it. If changes can't be sent (offline),
-  // ask first: keeping the copy means they go out at the next sign-in.
-  $('signOut').addEventListener('click', async () => {
+  // Sign out: send anything not saved yet, then take this device's copy of the store off (sync.js wipe) so the next
+  // person on this phone or tablet can't read it. If changes can't be sent (offline), ask first: only those changes are
+  // kept aside, and they go out when the same person signs in here again. One way out for every sign-out button.
+  async function signOutHere(){
+    // Dec 27 (a03): a form half filled (Today's sales) asks first. Screens add a check to SSApp.unsaved.
+    const un = (window.SSApp.unsaved || []).map(f => { try { return f(); } catch(e){ return ''; } }).filter(Boolean);
+    if (un.length && !confirm('Sign out? '+un.join(' '))) return false;
+    // Anchor 22 (a08): on a shared or store tablet one stray tap signed everyone out. Ask first there.
+    else if (!un.length && sharedTablet() && !confirm('Sign out of this tablet? Everyone will need the store\'s sign-in email and password to use it again.')) return false;
     const sy = window.SSApp.sync;
     if (sy && sy.flush){
       const left = await sy.flush();
-      if (left && !confirm(left+' change'+(left === 1 ? ' has' : 's have')+' not reached the shared copy yet (no connection?).\n\nOK: sign out and keep them on this device until you sign in again.\nCancel: stay signed in and try again when you\'re online.')) return;
-      if (!left){ try { await sy.forget(); sy.clearWho(); } catch(e){} }
+      if (left && !confirm(left+' change'+(left === 1 ? ' has' : 's have')+' not reached the shared copy yet (no connection?).\n\nOK: sign out and keep them on this device until you sign in again.\nCancel: stay signed in and try again when you\'re online.')) return false;
     }
-    // council r93: half-typed customer requests (names, phones) don't stay on a shared device after sign-out
-    try { Object.keys(localStorage).filter(k => k.startsWith('ss-jot-page-')).forEach(k => localStorage.removeItem(k)); } catch(e){}
-    sb.auth.signOut();
-  });
-  $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
+    if (window.SSApp.pushStop) await window.SSApp.pushStop(); // no more phone alerts on this device (notify.js)
+    if (sy && sy.wipe) try { await sy.wipe(); } catch(e){ console.error(e); }
+    try { sessionStorage.setItem('ss-signed-out', '1'); } catch(e){} // wave 7 (zv314 #7): say so on the sign-in screen
+    await dropSignIn(); return true;
+  }
+  // With no internet Supabase keeps the sign-in and only reports an error: take it off this device ourselves.
+  async function dropSignIn(){
+    try { await sb.auth.signOut(); } catch(e){}
+    if (keptSignIn()){ try { await sb.auth.signOut({scope:'local'}); } catch(e){}
+      if (keptSignIn()){ storeKeys().filter(k => SIGNIN.test(k)).forEach(k => localStorage.removeItem(k)); location.reload(); } }
+  }
+  // The sign-in Supabase keeps in this browser. Still there with no session to use = it ran out and only needs the
+  // internet to renew, so the person is still signed in here as far as this device knows.
+  const SIGNIN = /^sb-.+-auth-token$/;
+  const keptSignIn = () => { try { return storeKeys().some(k => SIGNIN.test(k) && /refresh_token/.test(localStorage.getItem(k) || '')); } catch(e){ return true; } };
+  window.SSApp.signOutHere = signOutHere;
+  $('signOut').addEventListener('click', signOutHere);
+  // The server said this person is off the team (sync.js removedNow): the copy comes off, unsent changes with it.
+  const OFF_TEAM = 'This login is no longer on the store\'s team, so the store\'s records were taken off this device. Think that\'s a mistake? Ask the owner.';
+  let offMsg = '';
+  window.SSApp.removed = async () => { offMsg = OFF_TEAM; user = null;
+    if (window.SSApp.pushStop) await window.SSApp.pushStop();
+    try { await window.SSApp.sync.wipe({drop:true}); } catch(e){ console.error(e); }
+    gate(offMsg, true); await dropSignIn(); };
+  $('pwChange').addEventListener('click', () => { if (!loginIsMine()) return toast('This is the store tablet. Change your own password on your own phone.'); if (window.SSPw && user) SSPw.change(sb, user); });
   async function onSession(session){
+    const sy = window.SSApp.sync, here = localStorage.getItem('shop-steady-who');
     if (!session){
-      // signed out some other way (timed out, or 'sign out other devices' from another phone): wipe the copy if nothing is waiting to send
-      const sy = window.SSApp.sync;
-      if (user && sy && sy.waiting && !sy.waiting()) try { await sy.forget(); sy.clearWho(); } catch(e){}
-      user = null; mfaStep(false); gate(''); return; }
+      mfaStep(false);
+      // The sign-in ran out while there was no internet (or the server was down): it renews by itself, so keep everything.
+      if (here && keptSignIn()){ if (!user) gate('Can\'t reach the server right now, so your sign-in could not be renewed. The app opens by itself once you\'re back online. Everything on this device is kept.'); return; }
+      // Signed out: here, by the 12-hour limit, or from another phone ("Sign out other devices"). The copy comes off;
+      // changes that were never sent are kept aside for the same person (sync.js wipe).
+      let bye = false; try { bye = sessionStorage.getItem('ss-signed-out') === '1'; sessionStorage.removeItem('ss-signed-out'); } catch(e){}
+      user = null; gate(offMsg || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!offMsg);
+      if (here && sy && sy.wipe){ if (window.SSApp.pushStop) await window.SSApp.pushStop(); try { await sy.wipe(); } catch(e){ console.error(e); } }
+      return; }
     if (user && user.id === session.user.id) return;
-    const r = await sb.rpc('is_desk_member');
-    // No connection (a reload on bad wifi): the same person who used this device last opens their copy and works
-    // offline; it syncs once the connection is back. Signing them out here used to lock them out until the wifi came back.
-    const net = r.error && (navigator.onLine === false || /fetch|network|load failed|timed? ?out/i.test(r.error.message || ''));
-    const sy = window.SSApp.sync, mine = sy && sy.tag && localStorage.getItem('shop-steady-who') === sy.tag(session.user.email);
-    if (net && !mine){ gate('No connection right now. Sign-in needs the internet the first time on this device; try again when you\'re back online.', true); return; }
-    if (!net && (r.error || !r.data)){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
+    // Supabase says "signed in" twice at every start. Opening twice side by side mixed up unsent changes being put back.
+    if (opening === session.user.id) return; opening = session.user.id;
+    try { await openFor(session, sy, here); } finally { opening = null; }
+  }
+  let opening = null;
+  async function openFor(session, sy, here){
+    let r; try { r = await sb.rpc('is_desk_member'); } catch(e){ r = {error:e}; }
+    const mine = !!here && !!sy && !!sy.tag && here === sy.tag(session.user.email);
+    // Off the team: only a clear "no" counts. What this person left on this device goes with them.
+    if (!r.error && r.data === false){
+      if (mine) return window.SSApp.removed();
+      if (sy && sy.dropAside) sy.dropAside(session.user.email);
+      offMsg = 'This email is not on the staff list yet. Ask the owner to add you.'; gate(offMsg, true); await sb.auth.signOut(); return; }
+    // No connection (a reload on bad wifi) or a server problem: the same person who used this device last opens their copy
+    // and works offline; it syncs once the connection is back. Signing them out here used to lock them out until then.
+    if ((r.error || !r.data) && !mine){
+      const net = navigator.onLine === false || (r.error && /fetch|network|load failed|timed? ?out/i.test(r.error.message || ''));
+      gate(net ? 'No connection right now. Sign-in needs the internet the first time on this device; try again when you\'re back online.' : 'Could not check access. Try reloading in a minute.', true); return; }
     // Two-step sign-in: a login with an authenticator app set up types its code before the app opens.
     try { const {data:al} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}
@@ -908,7 +1427,9 @@
     if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search+'#/home');
     window.SSApp.myEmail = (user.email || '').toLowerCase();
     $('whoEmail').textContent = user.email || ''; $('gate').hidden = true; $('app').hidden = false;
+    offMsg = '';
     if (window.SSApp.sync) try { await window.SSApp.sync.start(sb); } catch(e){ console.error(e); }
+    if (!user) return; // taken off the team while loading
     fillSwitchers(); route();
     // No pop-up over the first screen: the password ask waits as one quiet line on Today (A.pwLine).
     if (window.SSPw) SSPw.afterSignIn(sb, user, how, {nudge:(open, later) => { window.SSApp.pwNudge = {open, later}; if (!location.hash || /^#\/home\b/.test(location.hash)) route(); }});

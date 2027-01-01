@@ -9,7 +9,7 @@ import fs from 'node:fs'; import path from 'node:path';
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), KEY = process.env.SUPABASE_SERVICE_KEY || '';
 const OUT = process.env.OUT || 'db-backup';
 if (!URL_ || !KEY){ console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_KEY (repo secrets).'); process.exit(1); }
-const SKIP = new Set(['shopify_conn','social_accounts','phone_settings','desk_pin_fails','ai_usage','ask_usage','page_assist_uses','page_assist_cap','backup_runs']);
+const SKIP = new Set(['ai_pass','shopify_conn','social_accounts','phone_settings','desk_pin_fails','store_doors','ai_usage','ask_usage','page_assist_uses','page_assist_cap','backup_runs']);
 const H = {apikey:KEY, Authorization:'Bearer '+KEY};
 fs.mkdirSync(OUT, {recursive:true});
 const problems = [];
@@ -25,13 +25,19 @@ async function record(ok, tables, rows, files){
 let total = 0, tables = [], files = 0;
 try {
   // The table list comes from the database itself (PostgREST's description of the public schema).
-  const spec = await (await fetch(URL_ + '/rest/v1/', {headers:H})).json();
+  const sr = await fetch(URL_ + '/rest/v1/', {headers:H});
+  if (!sr.ok) throw new Error('Supabase answered ' + sr.status + '. Check SUPABASE_URL and SUPABASE_SERVICE_KEY.');
+  const spec = await sr.json();
   tables = Object.keys(spec.definitions || {}).filter(t => !SKIP.has(t)).sort();
+  // A key that may not see the records must never leave an empty "good" backup behind.
+  if (!tables.includes('app_docs')) throw new Error('The key can\'t see the store\'s records. Use the service_role (secret) key.');
+  // Read in key order, so a row saved while we page through a long table isn't missed.
+  const keyOf = t => Object.entries(spec.definitions[t].properties || {}).filter(([, c]) => /<pk\/>/.test(c.description || '')).map(([n]) => n).join(',');
   const summary = {};
   for (const t of tables){
-    const rows = []; const page = 1000;
+    const rows = [], page = 1000, order = keyOf(t);
     for (let from = 0; ; from += page){
-      const r = await fetch(`${URL_}/rest/v1/${encodeURIComponent(t)}?select=*`, {headers:{...H, Range:`${from}-${from + page - 1}`, 'Range-Unit':'items'}});
+      const r = await fetch(`${URL_}/rest/v1/${encodeURIComponent(t)}?select=*${order ? '&order=' + encodeURIComponent(order) : ''}`, {headers:{...H, Range:`${from}-${from + page - 1}`, 'Range-Unit':'items'}});
       if (!r.ok){ summary[t] = 'skipped: ' + r.status; break; }
       const batch = await r.json(); rows.push(...batch);
       if (batch.length < page) break;
@@ -40,6 +46,7 @@ try {
     fs.writeFileSync(path.join(OUT, t + '.json'), JSON.stringify(rows));
     summary[t] = rows.length; total += rows.length;
   }
+  if (typeof summary.app_docs !== 'number') throw new Error('The store\'s main records could not be read: ' + summary.app_docs);
 
   // Uploaded files, bucket by bucket (Supabase Storage). Folders are listed one level at a time.
   const fileList = {};

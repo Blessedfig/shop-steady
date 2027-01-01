@@ -164,12 +164,12 @@
     const out = h('div',{class:'grid'});
     const read = () => { pasted = AD.readSummary(ta.value); out.replaceChildren();
       if (!ta.value.trim()) return;
-      if (!pasted.length){ out.append(h('p',{class:'small'}, 'No labelled lines found. Each line should start with FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST: or IDEA:.')); return; }
+      if (!pasted.length){ out.append(h('p',{class:'small'}, 'No labeled lines found. Each line should start with FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST: or IDEA:.')); return; }
       pasted.forEach(ln => out.append(lineRow(ln, null))); };
     ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(read, 400); });
     return h('details',{class:'card'}, h('summary',null, h('b',null,'Or: paste a summary from any AI chat')),
       h('div',{class:'grid'},
-        h('p',{class:'small'}, 'At the end of a useful chat, send this. The answer comes back in labelled lines the app sorts by itself, no AI on our side. It asks for only what you said or decided; the AI\'s own ideas come back marked as its suggestions.'),
+        h('p',{class:'small'}, 'At the end of a useful chat, send this. The answer comes back in labeled lines the app sorts by itself, no AI on our side. It asks for only what you said or decided; the AI\'s own ideas come back marked as its suggestions.'),
         h('pre',{class:'small aichat-prompt'}, AD.SUM_PROMPT),
         h('button',{class:'btn ghost sm', type:'button', onclick:e => A.copy ? A.copy(AD.SUM_PROMPT, e.target) : null}, 'Copy the prompt'),
         ta, out));

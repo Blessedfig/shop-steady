@@ -30,7 +30,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(!/waiting|answer for you/.test(base), 'no questions: no badge');
   await page.evaluate(() => SSApp.ownerAsk('Can I take Sunday off?'));
   tile = await home();
-  ok(/1 question waiting/.test(await tile.innerText()) && /I need the owner, 1 question waiting/.test(await tile.getAttribute('aria-label')), 'one waiting: the Home tile says so, also to screen readers');
+  ok(/1 question sent, waiting for the owner/.test(await tile.innerText()) && /I need the owner, 1 question sent, waiting for the owner/.test(await tile.getAttribute('aria-label')), 'one waiting: the Home tile says so, also to screen readers');
   const n0 = await page.evaluate(() => SSApp.knowMine().length);
   await page.evaluate(() => SSApp.ownerAsk('can I take sunday off?'));
   ok((await page.evaluate(() => SSApp.knowMine().length)) === n0 && /already waiting/.test(await page.locator('body').innerText()), 'the same question again is not added twice');

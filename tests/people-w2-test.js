@@ -195,7 +195,7 @@ const ok = (c, m) => {
     const m = document.querySelector('main details.todaymore');
     if (m) m.open = true;
   });
-  ok(/Asked of you: nothing waiting/.test(await text()), 'with nothing waiting, More on Today says where staff questions land');
+  ok(/Asked of you: 0 waiting/.test(await text()), 'with nothing waiting, Today says where staff questions land (wave 6: near the top, 0 too)');
   await go('#/needowner', 'staff');
   await page.evaluate(() => SSApp.ownerAsk('Can I give 10% off a scuffed cover?'));
   await go('#/home', 'manager');
@@ -230,6 +230,8 @@ const ok = (c, m) => {
 
   // ---------- D. timesheets, cover, messages ----------
   await go('#/timesheets', 'owner');
+  // anchor 9: before anyone clocks in this week (a Sunday in the demo), Timesheets opens on last week and says so
+  if (/; showing last week\./.test(await text())) { await page.click('main button:has-text("Back to this week")'); await page.waitForTimeout(400); }
   t = await text();
   ok(/Clock-ins this week/.test(t), 'this week: "Clock-ins this week"');
   await page.click('main button:has-text("‹ Last week")');
@@ -244,7 +246,7 @@ const ok = (c, m) => {
   await go('#/schedule/cover', 'owner');
   const coverBtns = await page.locator('#sched-cover button').allTextContents();
   ok(
-    coverBtns.length > 1 && new Set(coverBtns).size === coverBtns.length && coverBtns.every(x => /^Add \w+ to cover /.test(x)),
+    coverBtns.length > 1 && new Set(coverBtns).size === coverBtns.length && coverBtns.every(x => /^(Add \w+ to cover |\w+ is sick)/.test(x)), // wave 10: who is sick, everyone listed
     'each cover button names the person (' + coverBtns.join(' / ') + ')',
   );
   const pe = await page.evaluate(() => {

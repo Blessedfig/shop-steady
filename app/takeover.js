@@ -20,6 +20,10 @@
   const RANK = A.RANK;
   const isMgr = () => RANK[S().tier] >= RANK.manager;
   const isLead = () => RANK[S().tier] >= RANK.lead;
+  // Everyone on the team reads these pages: a code or a combination typed here is refused, like on Keys and access.
+  const hasCode = v =>
+    !!(window.SSAccess && window.SSAccess.looksSecret(v)) ||
+    /\b(alarm|safe|code|pin|combo\w*)\b[^.\n]{0,20}\b\d{4,6}\b/i.test(String(v || ''));
   const guide = (id, label) => {
     try {
       return A.guide ? A.guide(id, label) : null;
@@ -65,7 +69,11 @@
     sun: null,
   });
   // Open hours are a store fact (facts.js, 'hours.week'): typed once, read by checklists, June, the handbook and Ask.
-  const hoursOf = () => (A.facts ? A.facts.get('hours.week') : HB().hours) || null;
+  // Dec 27 (a06): a week with only regular closed days in it (no open hours typed) is not hours yet
+  const hoursOf = () => {
+    const w = (A.facts ? A.facts.get('hours.week') : HB().hours) || null;
+    return w && DAYKEY.some(k => w[k]) ? w : null;
+  };
   const t12 = t => {
     if (!t) return '';
     const [hh, mm] = t.split(':').map(Number);
@@ -91,7 +99,7 @@
   const RHYTHM_IDEAS = [
     { t: 'Deliveries usually arrive', href: '#/receiving' },
     { t: 'Place the weekly book order', href: '#/orders' },
-    { t: 'Bank deposit', href: '#/till' },
+    { t: 'Bank deposit', href: '#/safe' },
     { t: 'Post the schedule for two weeks out', href: '#/schedule' },
     { t: 'Approve timesheets and run payroll', href: '#/timesheets' },
     { t: 'Check special orders waiting for pickup', href: '#/pickup' },
@@ -643,7 +651,11 @@
 
   PAINT.hours = (v, foot) => {
     const hb = HB(),
-      hrs = hoursOf() ? JSON.parse(JSON.stringify(hoursOf())) : defaultHours();
+      hrs = hoursOf()
+        ? JSON.parse(JSON.stringify(hoursOf()))
+        : A.facts && A.facts.weekFor
+          ? A.facts.weekFor(defaultHours())
+          : defaultHours();
     const grid = h('div', { class: 'hohours' });
     DAYS.forEach(([d, name]) => {
       const x = hrs[d];
@@ -1280,6 +1292,10 @@
               'aria-label': c.role + ': name and phone',
               placeholder: 'Name and phone',
               onchange: e => {
+                if (hasCode(e.target.value))
+                  return toast(
+                    'Not saved: that looks like a code. Everyone on the team can read this page. Write who has it, not the code itself.',
+                  );
                 c.name = e.target.value.trim();
                 A.save();
               },
@@ -1354,6 +1370,10 @@
               maxlength: '1000',
               onchange: e => {
                 const a = e.target.value.trim();
+                if (hasCode(a))
+                  return toast(
+                    'Not saved: that looks like a code. Everyone on the team can read this page. Write who has it, not the code itself.',
+                  );
                 const y = hb.know.find(k => k.q === q);
                 if (y) y.a = a;
                 else hb.know.push({ id: uid(), q, a });
@@ -1493,6 +1513,7 @@
       (window.SSShifts && window.SSShifts.lists ? window.SSShifts.lists() : null) ||
       (sh.lists && sh.lists[S().site]) ||
       null;
+    const shown = t => !(window.SSShifts && SSShifts.stepOff && SSShifts.stepOff(t)); // no drawer steps where none is counted
     const P = A.peopleData && isLead() ? A.peopleData() : null;
     v.append(
       head(
@@ -1554,6 +1575,7 @@
                     ': ',
                   ),
                   r.href ? h('a', { href: r.href }, r.t) : r.t,
+                  r.who ? ' (' + r.who + ')' : '', // fixw40: an owner duty given to someone
                 ),
               ),
           ),
@@ -1576,7 +1598,7 @@
               h(
                 'ol',
                 null,
-                (lists.open || []).map(x => h('li', null, x)),
+                (lists.open || []).filter(shown).map(x => h('li', null, x)),
               ),
             ),
             h(
@@ -1586,7 +1608,7 @@
               h(
                 'ol',
                 null,
-                (lists.close || []).map(x => h('li', null, x)),
+                (lists.close || []).filter(shown).map(x => h('li', null, x)),
               ),
             ),
           ),

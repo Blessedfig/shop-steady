@@ -1,8 +1,6 @@
 // Shoplifting and a shooter: four more "Staying safe" lessons (chapter 'safe', staysafe-data.js) and their checked
 // sources (evidence topic 'emergency', round 27).
-// Christian, Dec 9 2026: kids put something in their pants; he posted a "whose kids are these?" photo, wasn't sure
-// that was the best way, and doesn't want to press charges. "Research what to do with this kind of stuff, how to
-// handle a shooter."
+// What to do when someone steals, and in an emergency (Dec 9 2026).
 //   caught      staff: the in-the-moment words when someone pockets something (offer, never chase)
 //   aftertheft  manager: the ladder after a theft (parent, report with no charges, trespass notice, civil demand,
 //               juvenile referral) and why a public photo usually backfires
@@ -83,7 +81,7 @@
       'You know the family? Call the parent yourself, calmly: what you saw, that you don\'t want charges, and what would make it right (item back or paid for, maybe an apology).',
       'You don\'t know them? Call the police non-emergency line, give them the clip, and say you want a report and the parents told, not charges.',
       {t:'Comes back and steals again, or is rude? Give a trespass notice: written, dated, for a set time. For a minor, give a copy to the parent too. Log it.', href:'#/incidents'},
-      'Not paid back? You can send a civil demand to an adult, or to a child\'s parents, for the value plus a capped penalty. No conviction is needed.',
+      'Not paid back? In Wisconsin you can send a civil demand to an adult, or to a child\'s parents, for the value plus a capped penalty. No conviction is needed. Other states set different amounts and steps, so check yours first.',
       'Already posted a photo? Take it down, and let police handle it from here.'],
     numbers:[['Civil demand, adult','Retail value (if not returned unharmed) plus up to 3x; penalty and lawyer fees capped at $500 (943.51)'],
       ['Civil demand, minor or parent','Penalty up to 2x the value; penalty and fees capped at $300 (943.51)'],
@@ -102,7 +100,7 @@
         ['5. Referral for charges','Police send it to the district attorney or, for kids, juvenile intake, which often uses a deferred prosecution agreement (paying back, community service, counseling).','Repeat thefts, threats, or a big loss.']]},
       {t:'How a no-charges report works', p:['Say what you want: a record, the parents told, the item back. Police and the district attorney make the final call on charges, but they listen to what the store wants, and for a small first theft by a child, a talk and a record is common. Ask the officer what they usually do here.']},
       {t:'Working it off', p:['Some owners let a kid make it right with an apology and an hour of shelving. Do it only with a parent\'s OK, with the parent there or the door open (never alone with a child out of sight), and never in place of pay for real work. A juvenile agreement can set up the same thing officially.']},
-      {t:'About posting photos', p:['No Wisconsin law stops a store from posting its own video. The risks are practical: a wrong guess names an innocent person (and a defamation claim needs only that the post was false and hurt them), a child gets piled on in the comments, and a family that might have paid you back gets defensive instead. If you post at all, post to ask police to call, show no face of a child, and take it down once you know who it was.']}],
+      {t:'About posting photos', p:['No Wisconsin law stops a store from posting its own video. The risks are practical: a wrong guess names an innocent person (and a defamation claim can succeed if the post was false, you were careless about checking, and it hurt them), a child gets piled on in the comments, and a family that might have paid you back gets defensive instead. If you post at all, post to ask police to call, show no face of a child, and take it down once you know who it was.']}],
     ev:[['A store can sue for the retail value plus a penalty up to 3x (2x for a minor); penalty and fees together are capped at $500 ($300 for a minor). No conviction needed.', 'Wis. Stat. 943.51', U.s94351, 'official'],
       ['Parents with custody are jointly liable with their child for retail theft damages.', 'Wis. Stat. 895.035', U.s895035, 'official'],
       ['A juvenile deferred prosecution agreement can include paying back or working for the victim; under 14, at most $250 or 40 hours.', 'Wis. Stat. 938.245', U.s938245, 'official'],
@@ -116,7 +114,7 @@
   shooter: {ch:'safe', ic:'🚨', t:'If someone starts shooting: get out, hide, or fight', min:4, who:'staff',
     now:'This is very rare, and rarer still in a small-town shop. Knowing three words ahead of time is what lets you move in the first seconds instead of freezing.',
     tip:'Gunshots, or someone threatening people with a gun: get out if you can, hide if you can\'t, fight only as a last resort. Call 911 when it\'s safe.',
-    short:['The FBI counted 24 active shooter incidents in the whole country in 2024. The chance one happens in your store is tiny; a fire is far more likely, and the same habits (know two ways out, know one room that locks) help with both.',
+    short:['The FBI counted 34 active shooter incidents in the whole country in 2025 (24 the year before). The chance one happens in your store is tiny; a fire is far more likely, and the same habits (know two ways out, know one room that locks) help with both.',
       'When they do happen, most are over within minutes, often before police arrive: in an FBI study of 160, more than 60% ended first. So the first minute is yours. The plan is three words, in order: run, hide, fight. Police trainers say the same thing as avoid, deny, defend.'],
     steps:['Run (avoid): get out by the nearest safe way, away from the sound, even if others hesitate. Leave your things. Bring customers with you if you can. Keep your hands visible.',
       'Can\'t get out? Hide (deny): get into a room that locks, lock it, block the door with heavy things, lights off, phone on silent, stay quiet and out of line with the door.',
@@ -145,7 +143,7 @@
     unsure:['Run, hide, fight is official guidance built from incident reviews, not a tested trial; nobody can run that study. Every agency teaches the same order.']},
 
   emergplan: {ch:'safe', ic:'🗺️', t:'Plan your building for a bad day', min:5, who:'owner',
-    now:'Old downtown buildings have long rooms, a basement with one stair, and people living upstairs. Walking it once with a bad day in mind takes half an hour, and the same plan covers fire, a fall, a robbery and worse.',
+    now:'Old downtown buildings have long rooms, a basement with one stair, and people living upstairs. Walking it once with a bad day in mind takes half an hour, and the same plan covers fire, a fall, a robbery and worse. Some states make this a legal duty. New York employers with 10 or more retail workers in the state need a written violence-prevention policy and staff training. California requires a written plan and training for most workplaces, including small shops with staff that are open to the public. Check your state\'s labor department.',
     tip:'Walk your store once with "where would I go?" in mind: two ways out, one room that locks, where you\'d meet outside. Write it on the safety plan and print the one page.',
     short:['Stand in each room and ask: what are my two ways out? Which room nearby has a solid door that locks from inside? Where does everyone meet outside? Then the basement: with one stair it\'s a dead end, so it\'s a hiding place, not an exit. And the people upstairs: how would you warn them?',
       'Then ask for a free set of expert eyes. Police will walk through a store, CISA sends a security advisor for a few hours at no cost, and local police can teach a free Avoid, Deny, Defend class to you and your staff.'],

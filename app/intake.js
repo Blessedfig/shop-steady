@@ -200,6 +200,7 @@
   const BUCKET = 'book-intake';
   function M(){ const s = S(); s.intake = s.intake || {}; const m = s.intake[s.site] = s.intake[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); m.books = m.books || []; return m; }
   let open = null, filter = null, filterTier = null, q = '';
+  document.addEventListener('ss-lock', () => { open = null; filter = null; q = ''; }); // w29 (security): the next person starts on the list
 
   // ---------- photos: private storage when signed in, this device otherwise ----------
   const urls = {};

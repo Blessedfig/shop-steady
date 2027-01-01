@@ -36,7 +36,10 @@
 
   function X(){ const s = S(); s.social = s.social || {}; const x = s.social; x.posts = x.posts || []; x.settings = x.settings || {}; return x; }
   const site = () => S().site;
-  const st = () => { const x = X(); return x.settings[site()] || (x.settings[site()] = {nets:{facebook:true, instagram:true, pinterest:false}, tags:'', signoff:'', link:'', checks:CHECKS.slice(), approve:'owner'}); };
+  // The feed screen (socialhub.js) may have made these settings first, without the photo checks: they are filled in here,
+  // so the privacy boxes under a post never go missing. An owner who clears the list keeps it empty.
+  const st = () => { const x = X(), s = x.settings[site()] || (x.settings[site()] = {nets:{facebook:true, instagram:true, pinterest:false}, tags:'', signoff:'', link:'', approve:'owner'});
+    if (!Array.isArray(s.checks)) s.checks = CHECKS.slice(); return s; };
   const posts = () => X().posts.filter(p => p.site === site());
   const byId = id => X().posts.find(p => p.id === id);
   const canOk = () => isOwner() || (S().tier === 'manager' && st().approve === 'manager');
@@ -128,6 +131,7 @@
       p.photo ? h('img',{src:p.photo,alt:p.item || 'Post photo',class:'postthumb'}) : null,
       h('div',null, h('b',null, p.item || KINDS[p.kind] || 'Post'), h('span',{class:'small muted'}, (o.mine ? '' : p.by+' · ')+A.fmtDate(p.at)+' · '+p.nets.map(n => NETS[n] ? NETS[n][0] : n).join(', ')),
         h('p',{class:'small postcap'}, p.caption),
+        p.boost && !o.mine ? h('p',{class:'small muted'}, '📣 Ad idea: $'+p.boost.usd+' over '+p.boost.days+' days, shown to people near the store.'+(p.boost.need ? ' It needs '+p.boost.need+' extra sale'+(p.boost.need > 1 ? 's' : '')+' to pay for itself.' : '')+' Only you can start it: once the post is up, tap Boost on it in Facebook. You see the cost there before you pay.') : null,
         h('div',{class:'row'}, h('span',{class:'chip '+c}, t), p.status === 'changes' && o.mine ? h('a',{class:'btn sm',href:'#/post/edit='+p.id},'Fix it') : null,
           ...Object.entries(p.posted || {}).filter(([, r]) => r.url).map(([n, r]) => h('a',{class:'chip calm',href:r.url,target:'_blank',rel:'noopener'}, 'See it on '+(NETS[n] ? NETS[n][0] : n)))),
         p.note && p.status !== 'posted' ? h('span',{class:'small'}, 'Note: '+p.note) : null));

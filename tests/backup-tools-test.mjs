@@ -8,6 +8,7 @@ const files = {'business-papers':{'papers/ein/1.pdf':'PDFDATA'}};
 const posted = [], uploads = [];
 const srv = http.createServer((q, s) => { let body = ''; q.on('data', c => body += c); q.on('end', () => {
   const u = new URL(q.url, 'http://x'); const send = (code, j, h = {}) => { s.writeHead(code, {'content-type':'application/json', ...h}); s.end(j === undefined ? '' : JSON.stringify(j)); };
+  if (q.headers.apikey === 'weak' && u.pathname === '/rest/v1/') return send(200, {definitions:{}});
   if (q.headers.apikey !== 'svc') return send(401, {});
   if (u.pathname === '/rest/v1/') return send(200, {definitions:Object.fromEntries(Object.keys(db).map(t => [t, {properties:{}}]))});
   const m = u.pathname.match(/^\/rest\/v1\/(\w+)$/);
@@ -37,6 +38,12 @@ try {
   ok(!fs.existsSync(path.join(out, 'shopify_conn.json')), 'connection tokens left out');
   ok(fs.readFileSync(path.join(out, 'storage', 'business-papers', 'papers', 'ein', '1.pdf'), 'utf8') === 'PDFDATA', 'uploaded files copied');
   ok(db.backup_runs.length === 1 && db.backup_runs[0].ok === true && db.backup_runs[0].files === 1, 'run recorded for the app');
+  for (const [k, why] of [['wrong', 'a wrong key'], ['weak', 'a key that sees no records']]){
+    const o2 = fs.mkdtempSync(path.join(os.tmpdir(), 'bk-'));
+    const failed = await run('backup-db.mjs', [], {OUT:o2, SUPABASE_SERVICE_KEY:k}).then(() => false, () => true);
+    ok(failed && !fs.existsSync(path.join(o2, '_summary.json')), why + ' stops the job instead of saving an empty backup');
+    fs.rmSync(o2, {recursive:true, force:true});
+  }
   posted.length = 0;
   const look = await run('restore-db.mjs', [out, '--tables', 'app_docs,store_facts,audit_log', '--files']);
   ok(posted.length === 0 && uploads.length === 0 && /Nothing changed/.test(look), 'restore without --apply changes nothing');

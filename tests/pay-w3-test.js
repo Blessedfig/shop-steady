@@ -1,10 +1,10 @@
 // Run: node tests/pay-w3-test.js [screenshot folder]
 // Wave 3 (zv273 items 3 and 4, zv263 F4; council r121 item 17), in the demo store:
-//   A. A manager with no pay schedule is asked for it once on Pay period; it is saved in 'pay' (one copy) and an older
+//   A. The owner with no pay schedule is asked for it once on Pay period (a manager is told it isn't set); it is saved in 'pay' (one copy) and an older
 //      Payroll setup moves there. Staff can't open Pay period.
 //   B. Pay period adds up both weeks of an every-two-weeks period per person, with overtime by week, a period total,
 //      out-sick days and fixes, and one "Download for payroll (.csv)" for the whole period.
-//   C. A time fix shows before and after on Timesheets: "Out 8:00 PM → 7:30 PM, by <who>, <date>: <reason>".
+//   C. A time fix shows before and after on Timesheets: "Clock-out changed: 8:00 PM → 7:30 PM, by <who>, <date>: <reason>".
 //   D. On payday, "Payday today" leads Today's list for a manager and the owner, not for staff.
 //   E. Payroll (owner) uses the same pay schedule and periods.
 const fs = require('fs');
@@ -40,6 +40,9 @@ const ok = (c, m) => {
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
+  // The shifts it makes end at 8 PM today: run at 9 PM, so the test doesn't depend on the hour it is run.
+  // w24: a fixed Tuesday: a payday on a weekend or bank holiday now moves to the business day before
+  await ctx.clock.install({ time: new Date(2026, 11, 29, 21) });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
@@ -89,7 +92,11 @@ const ok = (c, m) => {
   ok(!/First, the pay schedule/.test(await text()), 'staff do not get the Pay period screen');
   await go('#/payperiod', 'manager');
   let t = await text();
-  ok(/First, the pay schedule/.test(t), 'a manager with no pay schedule is asked for it first');
+  // Dec 27 (a09): the pay schedule is the owner's call; a manager is told it isn't set
+  ok(/The owner hasn't set the pay schedule yet/.test(t) && !/First, the pay schedule/.test(t), 'a manager with no pay schedule is told the owner sets it');
+  await go('#/payperiod', 'owner');
+  t = await text();
+  ok(/First, the pay schedule/.test(t), 'the owner with no pay schedule is asked for it first');
   await shot('w3-pay-schedule');
   await page.selectOption('main select[name=freq]', 'biweekly');
   await page.fill('main input[name=anchor]', plan.start);
@@ -158,7 +165,7 @@ const ok = (c, m) => {
   ok(/Period total: \$/.test(t), 'there is a period total');
   ok(/payday .*\(today\)/i.test(t), 'the period to pay now is shown, with payday today');
   ok(/Out sick /.test(t), 'the out-sick day shows');
-  ok(/Time fix: Out 8:00\s?PM → 3:00\s?PM, by Jordan, /.test(t) && /Forgot to clock out/.test(t), 'the fix shows before and after');
+  ok(/Time fix, [A-Z][a-z]+, shift [A-Z][a-z]{2} \d+: Clock-out changed: 8:00\s?PM → 3:00\s?PM, by Jordan, /.test(t) && /Forgot to clock out/.test(t), 'the fix shows before and after');
   ok(/People, then Pay/.test(t), "a manager is told where the owner's Payroll is");
   await shot('w3-pay-period');
   const [dl] = await Promise.all([
@@ -202,7 +209,7 @@ const ok = (c, m) => {
   await it.locator('button:has-text("Save the fix")').click();
   await page.waitForTimeout(500);
   t = await text();
-  ok(/Fixed: Out 8:00\s?PM → 7:30\s?PM, by [^,]+, [A-Z][a-z]{2} \d+: Left early/.test(t), 'Timesheets show the fix before and after');
+  ok(/Clock-out changed: 8:00\s?PM → 7:30\s?PM, by [^,]+, [A-Z][a-z]{2} \d+: Left early/.test(t), 'Timesheets show the fix before and after');
   await shot('w3-timesheet-fix');
 
   // ---------- D. payday on Today ----------

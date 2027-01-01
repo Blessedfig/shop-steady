@@ -54,13 +54,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!!(await myPunch()), 'clocked in from the clock card');
   await go('#/till');
   ok(!(await page.locator('main h2:text-is("Cash training first")').count()), 'marked trained by the owner: no training wall');
-  const inForm = page.locator('main form input.closingin');
-  ok(await inForm.count() === 1 && await inForm.isVisible(), 'at 8:46 PM with nothing counted in, the closing-count box is in the count form');
-  ok(await page.locator('main details.tillclose[open]').count() === 1 && /just above Start my drawer/.test(await page.locator('main details.tillclose').innerText()), 'the steps are open and point to the box');
+  // Dec 27 anchor 11 (a10): at 8:46 PM with nothing counted in, one button leads the count-in card
+  const cb = page.locator('main button.closeallbtn');
+  ok(await cb.count() === 1 && await cb.isVisible(), 'at 8:46 PM with nothing counted in, "Closing, and nobody counted in?" is the first button');
   await clearToasts(); await shot('drawer-w3-closing-box');
-  await inForm.check();
-  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1');
-  for (let i = 0; i < 3 && !(await sessions()).length; i++) { await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(300); }
+  await cb.click(); await page.waitForTimeout(400);
   let ss = await sessions();
   ok(ss.length === 1 && ss[0].closingIn && ss[0].who !== lead, 'closing count saved under the login name (' + (ss[0] || {}).who + '), not the clock name (' + lead + ')');
   const outF = page.locator('main form:has(button:text-is("Finish my drawer"))');
@@ -107,14 +105,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const missed = () => page.evaluate(() => SSApp.tillMissedCounts().map(x => x.d));
   ok(JSON.stringify(await missed()) === '["2026-12-22","2026-12-21"]', 'two days with no count: ' + JSON.stringify(await missed()));
   await go('#/home');
-  ok(/worked, no drawer count \(and 1 more day\)/.test(await page.locator('main').innerText()), 'Today has the alert');
+  ok(/Drawer: 2 worked days not counted/.test(await page.locator('main').innerText()), 'Today has the alert');
   await go('#/drawerlog');
   const days = page.locator('main .missedcounts .missday');
   ok(await days.count() === 2, 'Drawer counts lists each missing day (' + await days.count() + ')');
   await clearToasts(); await shot('drawer-w3-missing-days');
   const d1 = page.locator('main .missday[data-day="2026-12-22"]');
   await d1.locator('summary:text-is("Add a late count")').click();
-  await d1.locator('input[type=number]').fill('362.50'); await d1.locator('input[type=text]').first().fill('counted the deposit envelope in the safe');
+  await d1.locator('input[aria-label="Cash counted ($)"]').fill('362.50'); await d1.locator('input[type=text]').first().fill('counted the deposit envelope in the safe');
   await d1.locator('button:text-is("Add the late count")').click(); await page.waitForTimeout(300);
   const d2 = page.locator('main .missday[data-day="2026-12-21"]');
   await d2.locator('summary:text-is("Give a reason")').click();
@@ -125,19 +123,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(mf['2026-12-21'][0].kind === 'reason' && mf['2026-12-21'][0].by && mf['2026-12-21'][0].at, 'reason kept with who and when');
   ok((await missed()).length === 0, 'both days are off the alert');
   await page.reload(); await ready(); await go('#/drawerlog');
-  ok(await page.locator('main .missdone li').count() === 1 && await page.locator('main .drawerlog .lateitem').count() === 1 && !(await page.locator('main .missday').count()), 'after a reload: both shown as fixed (the late count in the list, wave 4), none missing');
+  // wave 7 (zv306 #5): a reason-only day's row holds an "Add a late count" form with its own step list, so count rows only
+  ok(await page.locator('main .missdone > li').count() === 1 && await page.locator('main .drawerlog .lateitem').count() === 1 && !(await page.locator('main .missday').count()), 'after a reload: both shown as fixed (the late count in the list, wave 4), none missing');
   await go('#/home');
   ok(!/no drawer count/.test(await page.locator('main').innerText()), 'Today alert is gone');
 
   // ---------- 9. shift-lead jobs on the closing list ----------
-  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { mats: { d: '2026-11-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} };
+  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { mats: { d: '2026-11-01', by: 'Sample' }, filter: { d: '2026-10-01', by: 'Sample' }, chemshelf: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: { chemshelf: 30 }, off: {}, left: {} }; // Dec 27 anchor 11: safety checks sit in their own box, so two other lead jobs
     (S.shifts.punches[S.site] || []).forEach(p => { if (!p.out) p.out = new Date().toISOString(); }); SSApp.save(true); });
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   const box = page.locator('main .up-notyours');
   await box.locator('summary').click(); await page.waitForTimeout(150);
   const N = await box.locator('li').count();
   const labels = await box.locator('button').evaluateAll(bs => bs.map(x => x.getAttribute('aria-label') || ''));
-  ok(N > 1 && labels.length && labels.every(l => /^(Done|Left for the owner): \S/.test(l)), 'each button names its job: ' + labels.slice(0, 2).join(' | '));
+  ok(N > 1 && labels.length && labels.every(l => /^(Done|Leave for the owner|How to do it): \S/.test(l)), 'each button names its job: ' + labels.slice(0, 2).join(' | '));
   const firstDone = box.locator('li button:text-is("Done")').first();
   const doneName = (await firstDone.getAttribute('aria-label')).replace(/^Done: /, '');
   await firstDone.click(); await page.waitForTimeout(250);
@@ -147,10 +146,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await mk.count() === 1 && await mk.locator('button').count() === 0 && /done by/.test(await mk.innerText()), 'the marked row folds to one line: ' + await mk.innerText().catch(() => ''));
   ok(await box.locator('li').count() === N, 'the done job stays on the list');
   await clearToasts(); await shot('drawer-w3-lead-jobs');
-  for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
+  for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Leave for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
   const sm = await box.locator('summary').innerText();
   // wave 4 (zv284): closing steps still open, so it says how many are left instead of "Nothing more"
-  ok(sm === 'All ' + N + ' marked ✓. Nothing more before you leave.' || /^Lead jobs all marked; \d+ closing steps? left\.$/.test(sm), 'header: ' + sm);
+  ok(/^All \d+ marked: 1 done ✓, \d+ left for the owner ↷\. Nothing more before you leave\.$/.test(sm) || /^All \d+ lead jobs marked: 1 done ✓, \d+ left for the owner ↷\. \d+ closing steps? left\.$/.test(sm), 'header: ' + sm);
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   ok((await page.locator('main .up-notyours summary').innerText()) === sm && await page.locator('main .up-notyours li').count() === N, 'after a redraw the count holds (done jobs stay counted)');
 

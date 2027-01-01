@@ -29,7 +29,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
     // A fresh owner's one "Start here" is quick start first (step 1 of 2); these scenarios begin after it.
-    if (!page.fresh0){ const t0 = await page.locator('main').innerText(); page.qsFirst = /Start here/i.test(t0) && /Connect Shopify/.test(t0) && /No Shopify\? Set up without it/.test(t0) && (t0.match(/Start here/gi) || []).length === 1 && !/Needs you|When you have a minute|Every day/.test(t0); }
+    if (!page.fresh0){ const t0 = await page.locator('main').innerText(); page.qsFirst = /Start here/i.test(t0) && /Connect Shopify/.test(t0) && /I use another register or paper/.test(t0) && (t0.match(/Start here/gi) || []).length === 1 && !/Needs you|When you have a minute|Every day/.test(t0); }
     await page.evaluate(() => { const S = window.SSApp.state(); S.setup[S.site] = S.setup[S.site] || {}; S.setup[S.site].quick = {step:5, done:true}; window.SSApp.save(true); window.SSApp.route(); });
     await page.waitForTimeout(150);
     return page;
@@ -214,7 +214,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Set the store up so anyone can run it|Get your store running/.test(await last(j)), 'E: asking "what\'s next" answers in the chat');
   await j.locator(J+' input').fill('do we need insurance'); await j.locator(J+' input').press('Enter'); await j.waitForTimeout(150);
   ok(await j.locator(J+' .junehit').count() >= 1 && /Insurance/.test(await j.locator(J+' .junehit').first().innerText()), 'E: a typed question finds the lesson');
-  ok(await j.locator(J+' .bub.mentor').count() === 1 && /Margot|Augustus|Roscoe/.test(await last(j)), 'E: a mentor chimes in with their own bubble and face');
+  ok(await j.locator(J+' .bub.mentor').count() === 1 && /Veronica|Augustus|Roscoe/.test(await last(j)), 'E: a mentor chimes in with their own bubble and face');
   await shot(j, 'e1-june-today-mentor');
   await j.locator(J+' .chat-chips button', { hasText: 'Ask a mentor' }).click(); await j.waitForTimeout(150);
   await j.locator(J+' .junelog button', { hasText: /^Roscoe/ }).last().click(); await j.waitForTimeout(150);

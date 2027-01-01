@@ -43,8 +43,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   let d = await dec();
   ok(d.all === 8450.75 && d[sites[0]] === 8450.75 && d[sites[1]] == null, 'an old typed month counts once: first store and All, not every store (' + JSON.stringify(d) + ')');
   await go('#/books');
-  ok(/Which store are you typing sales for\?/.test(await txt()) && !(await page.locator('input[aria-label="Sales typed for Dec"]').count()), 'All locations asks which store before typing');
-  await page.selectOption('main select:near(:text("Which store are you typing sales for?"))', sites[1]); await page.waitForTimeout(1000);
+  // wave 6 (zv297 #6): the boxes show for this store right away, with the store named above them
+  ok(/The boxes are for this store/.test(await txt()) && (await page.locator('input[aria-label="Sales typed for Dec"]').count()) === 1, 'All locations: boxes for this store, store named');
+  await page.selectOption('main select:near(:text("The boxes are for this store"))', sites[1]); await page.waitForTimeout(1000);
   ok(await page.evaluate(() => SSApp.state().booksSite) === sites[1], 'picking a store switches the Location');
   await page.fill('input[aria-label="Sales typed for Dec"]', '300'); await page.locator('input[aria-label="Sales typed for Dec"]').dispatchEvent('change'); await page.waitForTimeout(900);
   d = await dec();
@@ -70,22 +71,24 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.booksLocal.years[2026].salesTypedBy = { main: { '2026-12': 8450.75 } }; SSApp.save(true); });
 
   // ---------- 7. one tax line everywhere ----------
-  await page.evaluate(() => { const S = SSApp.state(); S.booksLocal.years[2026].salesTypedBy = { main: { '2026-12': 45000 } }; SSApp.save(true); });
-  const line = async () => { const m = (await txt()).match(/Pay about (\$[\d,]+) by (Jan 15, 2027) \(estimate\)/); return m ? m[1] : null; };
+  await page.evaluate(() => { const S = SSApp.state(); S.booksLocal.years[2026].salesTypedBy = { main: { '2026-12': 45000 } };
+    S.booksLocal.years[2026].stockTypedBy = { main: { '2026-12': 5000 } }; SSApp.save(true); }); // wave 7: stock bought too
+  const line = async () => { const m = (await txt()).match(/(?:Pay about|Next payment: about) (\$[\d,]+) by (Jan 15, 2027) \((partial )?estimate/); return m ? m[1] : null; };
   const due = await page.evaluate(async () => (await SSApp.books.taxDue()).text);
-  ok(/^Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\)$/.test(due), 'the shared line: ' + due);
+  ok(/^(Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\)(: \$[\d,]+ for this payment and \$[\d,]+ for earlier ones)?|Next payment: about \$[\d,]+ by Jan 15, 2027 \(estimate, if the earlier ones were paid\)|Next payment: about \$[\d,]+ by Jan 15, 2027 \(partial estimate, if the earlier ones were paid\)\. Jan to Nov 2026 aren't typed yet, so this counts December only\.|Pay about \$[\d,]+ by Jan 15, 2027 \(partial estimate\): \$[\d,]+ for this payment and \$[\d,]+ for earlier ones\. Jan to Nov 2026 aren't typed yet, so this counts December only\. 3 earlier payments have no payment saved: paying now limits the penalty\.)$/.test(due) /* fixw32: catch-up */ /* w23: only December typed */, 'the shared line: ' + due);
   const want = due.match(/\$[\d,]+/)[0], got = {};
   for (const [k, hs] of [['Tax year', '#/books'], ['Year-end plan', '#/yearend'], ['Tax summary', '#/taxsum'], ['Owner pay', '#/ownerpay']]) { await go(hs); got[k] = await line(); }
   ok(Object.values(got).every(x => x === want), 'Tax year, Year-end plan, Tax summary and Owner pay all say ' + want + ' by Jan 15 (' + JSON.stringify(got) + ')');
   await go('#/books');
   const setAside = await page.evaluate(() => { const s = [...document.querySelectorAll('main .stat')].find(x => /^Set aside for tax/.test(x.querySelector('span').textContent)); return s && s.querySelector('b').textContent; });
-  ok(Math.round(num(setAside)) === num(want), 'with nothing paid yet it equals the Tax year set-aside (' + setAside + ')');
+  const total = await page.evaluate(async () => (await SSApp.books.taxDue()).total);
+  ok(Math.round(num(setAside)) === total, 'with nothing paid yet the year so far equals the Tax year set-aside (' + setAside + ')');
   if (OUT) await page.locator('main .card', { hasText: 'at a glance' }).first().screenshot({ path: path.join(OUT, 'w3-taxyear.png') });
   await go('#/yearend');
   ok(!/pay about \$[\d,]+ by Jan 15 \(the last/.test(await txt()) || (await txt()).includes('Pay about ' + want + ' of it by Jan 15'), 'Year-end savings goal uses the same amount');
   await page.evaluate(() => localStorage.setItem('stube-quickstart-hidden', SSApp.state().site)); // a store already running
   await go('#/home'); await page.waitForTimeout(800);
-  ok(new RegExp('Pay about \\' + want + ' by Jan 15').test(await page.locator('.needs').innerText().catch(() => '')), 'Today (owner) shows the Jan 15 line in Needs you');
+  ok(new RegExp('Income tax estimate: (pay|next payment) about \\' + want + ' by Jan 15').test(await page.locator('.needs').innerText().catch(() => '')), 'Today (owner) shows the Jan 15 line in Needs you');
   await go('#/home', 'manager'); await page.waitForTimeout(500);
   ok(!/by Jan 15, 2027 \(estimate\)/.test(await txt()), 'not shown to a manager');
 
@@ -99,7 +102,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     SSApp.save(true); });
   await go('#/cashflow'); await page.waitForTimeout(800);
   t = await page.locator('main').evaluate(x => x.textContent);
-  ok(/Estimated income tax \(estimate\)/.test(t) && /Counts the estimated income tax: Pay about/.test(t), 'the Jan 15 estimated tax is in the forecast');
+  ok(/Estimated income tax \(estimate\)/.test(t) && /Counts the estimated income tax\. (Pay|Next payment:) about/.test(t), 'the Jan 15 estimated tax is in the forecast');
   ok(/City utility/.test(t), 'a Bills-screen account with a due date is a bill here');
   ok(/From last week on the time clock \(8 hours\)/.test(t), 'payroll comes from the time clock when nothing is scheduled');
   const pay = await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(q => q.tier !== 'owner'), r = ((S.pay && S.pay.people) || {})[p.id];

@@ -67,14 +67,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(new RegExp('\\$' + spentAll.toLocaleString('en-US') + '\\s*spent this month').test(mm.head) || new RegExp('\\$' + Math.floor(mm.m.spent + mm.m.pay).toLocaleString('en-US') + '\\s*spent this month').test(mm.head), 'the headline is the same spent figure as the card (' + mm.head.replace(/\n/g, ' ') + ')');
   ok(/\$832\.50 expenses \+ \$[\d.,]+ staff pay/.test(mm.head) && /\$832\.50 expenses \+ \$[\d.,]+ staff pay/.test(mm.card), 'headline and card say the split: expenses + staff pay');
   ok(mm.st.every(s => s.first === 'SPAN') && mm.st[0].label === 'Sales in:' && mm.st[0].val === '$0.00', 'labels come first: "Sales in: $0.00" (' + JSON.stringify(mm.st) + ')');
-  const short = mm.st.find(s => /Short/.test(s.label));
-  ok(short && Math.abs(+short.val.replace(/[^\d.]/g, '') - (mm.m.spent + mm.m.pay)) < 0.01, 'Short shows the shortfall, not a dash (' + (short && short.val) + ')');
+  // Wave 5 (zv291, zv292, zv288): with no sales in yet, no orange "Short" that reads like missing money; it says why.
+  ok(!mm.st.some(s => /Short/.test(s.label)) && /No sales typed in yet this month/.test(mm.card), 'no sales in yet: no "Short", it says no sales are typed in yet (' + mm.card.replace(/\n/g, ' ').slice(0, 160) + ')');
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'w4-thismonth.png') });
 
   // ---------- 8. one coverage figure ----------
-  await page.evaluate(() => { const S = SSApp.state(); (S.loanready = S.loanready || {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 3200 }, pfs: { living: 30000, salary: 26800 } }; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); (S.loanready = S.loanready || {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 3200 }, pfs: { living: 30000, salary: 26800 }, amount: 25000, rate: 9.25, years: 5, purpose: 3, set: { amount: true, rate: true, years: true, purpose: true } }; SSApp.save(true); });
   await go('#/loanready'); await page.waitForTimeout(1500);
-  const lr = ((await txt()).match(/\$([\d.]+) a year for each \$1 of loan payments/) || [])[1];
+  // fixw35 (a02): with household costs the line says both ("Store: $X per $1 … household …: $Y per $1"); the lead is the lower
+  const both = [...(await txt()).matchAll(/\$([\d.]+) per \$1/g)].map(x => x[1]), lr = both.length ? both.sort((a, b) => a - b)[0] : ((await txt()).match(/you'd have \$([\d.]+) for every \$1 of payments/) || [])[1];
   await go('#/loanpack'); await page.waitForTimeout(1500);
   const lp = ((await txt()).match(/Coverage[^\n]*\t([\d.]+)x \(\$([\d.]+) for each \$1/) || [])[1];
   ok(lr && lr === lp, 'Get loan-ready and the lender package lead with the same coverage (' + lr + ' / ' + lp + ')');
@@ -88,8 +89,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Count the stock around Dec 31 and type the total/.test(t), 'it says what to do instead: type the year-end count');
   ok(/Sales tax collected 2026: \$49\.50/.test(t), 'typed sales tax collected shows on Tax year');
   const rates = await page.evaluate(async () => { const c = await SSApp.books.compute(2026); return { books: c.rate, ripple: Math.round(Ripple.taxRate(Object.assign({}, Ripple.DEFAULTS)).all * 100) / 100 }; });
-  ok(rates.books === rates.ripple && rates.books === 0.29, 'one tax rate: Tax year and the Hire calculator both use 29% (' + JSON.stringify(rates) + ')');
-  ok(/Tax figures use 29%/.test(t), 'Tax year says 29%');
+  ok(rates.books === rates.ripple && rates.books === 0.28, 'one tax rate: Tax year and the Hire calculator both use 28% (' + JSON.stringify(rates) + ')');
+  ok(/(Tax figures use|We guessed) 28%/.test(await page.locator('main').textContent()), 'Tax year says 28% (half of self-employment tax comes off before income tax)');
   await page.evaluate(async () => { const Y = await SSApp.books.DB.year(2026); Y.rate = 0.31; await SSApp.books.DB.saveYear(2026, Y); });
   await go('#/ripple/hire'); await page.waitForTimeout(1500);
   t = await txt();

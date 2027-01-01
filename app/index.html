@@ -2,11 +2,11 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://covers.openlibrary.org https://*.archive.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://openlibrary.org; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://covers.openlibrary.org https://*.archive.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://openlibrary.org https://www.googleapis.com/books/; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Downtown Stube App</title>
+<title>Opening your store…</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1B4332">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,11 +23,11 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
-<div id="firstload" class="firstload" role="status"><b>Opening Downtown Stube…</b><span>The first time on slow internet this can take up to a minute. After that it opens in about a second, even with no internet.</span></div>
+<div id="firstload" class="firstload" role="status"><b>Opening your store…</b><span>The first time on slow internet this can take up to a minute. After that it opens in about a second, even with no internet.</span></div>
 
 <div id="gate" class="gate" role="main" hidden>
   <div class="card">
-    <div class="row"><span class="mark" aria-hidden="true"></span><span class="eyebrow">Downtown Stube</span></div>
+    <div class="row"><span class="mark" aria-hidden="true"></span><span class="eyebrow">Your store</span></div>
     <h1>Sign in</h1>
     <form id="pwForm" class="grid">
       <label class="f">Email<input id="email" type="email" autocomplete="username" inputmode="email" required placeholder="you@example.com"></label>
@@ -60,13 +60,14 @@
 <div id="app" hidden>
   <header class="top">
     <div class="in">
-      <a class="brand" href="#/home"><span class="mark" aria-hidden="true"></span>Downtown Stube</a>
+      <a class="brand" href="#/home"><span class="mark" aria-hidden="true"></span>Your store</a>
+      <span class="topdock" id="topDock"></span>
       <button class="menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="topMore">☰ Menu</button>
       <div class="topmore" id="topMore">
       <label class="switch">View as<select id="tierSel" aria-label="View the app as"></select></label>
       <label class="switch">Help<select id="helpSel" aria-label="How much help"><option value="new">Show me around</option><option value="expert">I know my way</option></select></label>
       <label class="switch">Store<select id="siteSel" aria-label="Which store"></select></label>
-      <div class="who"><span id="whoEmail"></span><button class="linkbtn" id="pwChange" type="button">Password</button><a class="linkbtn" id="safetyLink" href="#/safety" aria-label="Sign-in safety">Sign-in safety</a><button class="linkbtn" id="signOut" type="button">Sign out</button></div>
+      <div class="who"><span id="whoEmail"></span><button class="topbtn" id="pwChange" type="button">Password</button><a class="topbtn" id="safetyLink" href="#/safety">Sign-in safety</a><button class="topbtn signout" id="signOut" type="button">Sign out</button></div>
       </div>
     </div>
   </header>

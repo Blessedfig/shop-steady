@@ -50,7 +50,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await shot('drafts28-note');
   await page.locator('main .notewhere button').click(); await page.waitForTimeout(600);
   const ta = page.locator('main textarea[aria-label="What do you need the owner for?"]');
-  ok((await ta.inputValue()) === 'Rep from a publisher left a card', 'Ask the owner carries the note words over');
+  ok(/^.+: Rep from a publisher left a card$/.test(await ta.inputValue()), 'Ask the owner carries the note words over, after the topic (wave 5)');
   // 3. the back line sits under Send, so the tick box stays right under the text box
   const order = await page.evaluate(() => { const c = document.querySelector('main textarea').closest('.card'); const els = [...c.querySelectorAll('textarea, .checkrow, button, p')];
     const i = x => els.indexOf(x); const send = [...c.querySelectorAll('button')].find(b => /Send to the owner/.test(b.textContent));
@@ -60,7 +60,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main button', { hasText: 'Clear it' }).click(); await page.waitForTimeout(300);
   ok((await ta.inputValue()) === '', 'Clear it clears');
   await page.locator('.toast button', { hasText: 'Put it back' }).click(); await page.waitForTimeout(300);
-  ok((await ta.inputValue()) === 'Rep from a publisher left a card', 'Put it back restores the message');
+  ok(/: Rep from a publisher left a card$/.test(await ta.inputValue()), 'Put it back restores the message');
   await shot('drafts28-needowner');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

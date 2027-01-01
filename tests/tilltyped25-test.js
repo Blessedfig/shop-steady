@@ -19,16 +19,19 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
   const page = await ctx.newPage(); const errs = [];
+  // Dec 27 anchor 8: the count-out folds until near the end of the shift (till.js); this test counts out at once, at any hour
+  await page.addInitScript(() => new MutationObserver(() => document.querySelectorAll('details.tillout-fold:not([open])').forEach(d => { d.open = true; })).observe(document, { subtree: true, childList: true }));
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => { errs.push('browser dialog: ' + d.message()); d.dismiss(); });
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
+  await page.clock.install({ time: new Date('2026-12-28T11:00:00') }); // the drawer's count-in leads before 2 PM: don't depend on the hour the suite runs
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(400);
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
-  // the register answer comes late ($0: nothing synced yet), after the person typed
-  await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; const later = () => new Promise(r => setTimeout(() => r({ data: { cash: 0, orders: 0 }, error: null }), 900));
+  // the register answer comes late ($0: no cash sale yet; wave 10: synced_to says Shopify is connected), after the person typed
+  await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; const later = () => new Promise(r => setTimeout(() => r({ data: { cash: 0, orders: 0, synced_to: new Date().toISOString() }, error: null }), 900));
     const c = { select() { return c; }, eq() { return c; }, neq() { return c; }, or() { return c; }, order() { return c; }, limit: () => Promise.resolve({ data: [], error: null }), then: f => Promise.resolve({ data: [], error: null }).then(f) };
     SSApp.sb = Object.assign({}, SSApp.sb || {}, { rpc: later, from: () => c }); SSApp.demo = false; SSApp.route(); });
   await page.waitForTimeout(100);

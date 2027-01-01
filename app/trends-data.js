@@ -72,17 +72,17 @@
     VIZ: {
       via: 'Faire (Simon & Schuster)',
       status: 'paused',
-      note: 'Faire ordering is paused until the overdue balance is paid, and a 76-item VIZ order from Nov 7 never shipped. Check it first.',
+      note: 'This vendor is marked paused. Check that your account can order before you count on it.',
     },
     'Yen Press': {
       via: 'Faire (Hachette)',
       status: 'paused',
-      note: 'Faire ordering is paused until the overdue balance is paid.',
+      note: 'This vendor is marked paused. Check that your account can order before you count on it.',
     },
     'Ize Press': {
       via: 'Faire (Hachette)',
       status: 'paused',
-      note: "Ize Press is Yen's Korean-comics imprint. Faire is paused.",
+      note: "Ize Press is Yen's Korean-comics imprint. This vendor is marked paused.",
     },
     Kodansha: { via: 'PRH direct', status: 'open' },
     'Square Enix': { via: 'PRH direct', status: 'open' },
@@ -91,7 +91,6 @@
     'Vault Comics': {
       via: 'PRH direct',
       status: 'open',
-      note: 'PRH shipped Dungeon Crawler Carl to the store in October.',
     },
     Image: { via: 'Bookazine (pending) or Amazon', status: 'pending' },
   };

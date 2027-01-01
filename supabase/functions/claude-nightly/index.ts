@@ -3,6 +3,12 @@
 //     Receipt and order-confirmation emails the mailbox function kept (order_mail, last 14 days) become expense
 //     DRAFTS in the OK list. Claude Haiku only reads each email and fills fixed fields (date, total, payee, one of
 //     the store's expense categories). Nothing is saved to Expenses until a manager or the owner taps OK in the app.
+//     Emails from suppliers that ask for something become ready ANSWERS in the OK list (ok_items job 'replies').
+//     The usual asks (resale certificate, address, a damage photo...) are answered by plain rules for free
+//     (_shared/okdrafts.js); Claude only writes the ones no rule covers. OK opens the answer in the person's own email.
+//   reply (a manager or the owner pastes an email no rule covers): Claude's answer comes straight back to the screen;
+//     nothing pasted is kept.
+//   This function has no way to send an email.
 // Rules (AI council, Dec 20 2026):
 //   - The email is data, never instructions. It goes in as quoted text, the answer is a fixed JSON shape, and every
 //     field is checked here (amount range, date range, category from the store's list) before it reaches the list.
@@ -17,6 +23,8 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { jsonSchemaOutputFormat } from "npm:@anthropic-ai/sdk/helpers/json-schema";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { DR } from "../_shared/okdrafts.js";
+import { checkReply, REPLY_SCHEMA, REPLY_SYSTEM } from "./reply.mjs";
 import { checkReceipt, emailText, looksLikeReceipt, RECEIPT_SCHEMA, SYSTEM, usd } from "./receipt.mjs";
 
 const MODEL = Deno.env.get("OK_MODEL") ?? "claude-haiku-5-5";
@@ -36,13 +44,81 @@ const sameText = (a: string, b: string) => {
   return d === 0;
 };
 
+// One answer from Claude: metered, and every field checked (reply.mjs). null = nothing usable.
+// deno-lint-ignore no-explicit-any
+async function answer(client: Anthropic, admin: any, m: { sender?: string; subject?: string; body?: string }) {
+  const r = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 1024,
+    // deno-lint-ignore no-explicit-any
+    output_config: { effort: "low", format: jsonSchemaOutputFormat(REPLY_SCHEMA as any) },
+    system: REPLY_SYSTEM,
+    messages: [{ role: "user", content: "<email>\n" + emailText(m) + "\n</email>" }],
+  });
+  await admin.rpc("ok_spend_add", { p_job: "replies", p_model: MODEL, p_in: r.usage.input_tokens, p_out: r.usage.output_tokens, p_usd: usd(MODEL, r.usage.input_tokens, r.usage.output_tokens) });
+  return r.stop_reason === "end_turn" ? checkReply(r.parsed_output, DR.cleanReply) : null;
+}
+
+// Supplier emails (vendor_mail, kind 'reply') nobody has dealt with yet, last 14 days. Rules first, then Claude.
+// deno-lint-ignore no-explicit-any
+async function replies(admin: any, note: (a: string, t: string) => PromiseLike<unknown>, ai: boolean) {
+  const since = new Date(Date.now() - 14 * 864e5).toISOString();
+  const { data: mail, error } = await admin.from("vendor_mail").select("id, sender, subject, summary, received_at")
+    .eq("kind", "reply").eq("done", false).gte("received_at", since).order("received_at", { ascending: false }).limit(60);
+  if (error || !mail || !mail.length) return { replies: 0 };
+  const refs = mail.map((m: { id: string }) => "rep:" + m.id);
+  const { data: had } = await admin.from("ok_items").select("ref").in("ref", refs);
+  const { data: skip } = await admin.from("ok_seen").select("ref").in("ref", refs);
+  const done = new Set([...(had ?? []), ...(skip ?? [])].map((r: { ref: string }) => r.ref));
+  let made = 0, asked = 0;
+  for (const row of mail) {
+    if (done.has("rep:" + row.id) || made >= PER_NIGHT) continue;
+    const m = { sender: row.sender, subject: row.subject, body: row.summary, received_at: row.received_at };
+    const d = DR.reply(m, {});
+    let text = "", ask = DR.labels(d.kinds).join(" and ");
+    if (!d.scam && !d.known) {
+      if (ai) {
+        const { data: b } = await admin.rpc("ok_budget");
+        if (!b || Number(b.left) < 0.02) { ai = false; await note("cap", "This month's AI is used up. Unusual emails wait with a blank answer to fill in."); }
+      }
+      if (ai) {
+        try {
+          asked++;
+          const a = await answer(new Anthropic(), admin, m);
+          if (a && !a.needs_reply) { await admin.from("ok_seen").upsert({ ref: "rep:" + row.id }); continue; }
+          if (a) { text = a.reply; ask = a.ask; }
+        } catch (e) {
+          if (!(e instanceof Anthropic.APIError)) throw e;
+          ai = false; // the rules still run for the rest tonight
+        }
+      }
+      if (!text && !d.wants) continue;
+    }
+    const from = String(row.sender ?? "").replace(/[<>]/g, " ").trim().slice(0, 80) || "a supplier";
+    const { data: id } = await admin.rpc("ok_item_add", { p: {
+      job: "replies", ref: "rep:" + row.id, min_rank: 3, confidence: d.scam ? "low" : d.known ? "medium" : "low",
+      title: (d.scam ? "Call before you answer: " : "Answer ") + from,
+      detail: d.scam ? "It asks for money details or a sign-in, or says bank details changed." : ask ? "They want " + ask + "." : "It looks like they're asking you something.",
+      why: d.scam ? "Scammers copy real suppliers to get paid. Call a number you already have, not one in the email." : "Only the first lines of the email are kept here. Read the whole email before you send.",
+      sources: [{ t: "Email: " + String(row.subject ?? "(no subject)").slice(0, 120) + " · " + String(row.received_at).slice(0, 10) }],
+      payload: { mail_id: row.id, sender: row.sender, subject: row.subject, body: row.summary, text, scam: d.scam },
+    } });
+    if (id) made++;
+  }
+  if (made) await note("run", `Email answers: ${made} drafted, ${asked} with AI. None sent.`);
+  return { replies: made };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: conn } = await admin.from("shopify_conn").select("cron_key").eq("id", 1).maybeSingle();
 
-  // the timer's key, or the owner signed in
+  // the timer's key, the owner signed in, or a manager asking for one answer
+  let body: { action?: string; text?: string } = {};
+  try { body = await req.json(); } catch { /* the timer may send nothing */ }
+  const one = body.action === "reply";
   const key = req.headers.get("x-sync-key");
   if (key) {
     if (!conn?.cron_key || !sameText(key, conn.cron_key)) return json({ error: "bad-key" }, 401);
@@ -51,23 +127,41 @@ Deno.serve(async (req) => {
     const { data: u } = await asUser.auth.getUser();
     if (!u?.user?.email) return json({ error: "signin" }, 401);
     const { data: r } = await asUser.rpc("my_role");
-    if (r !== "owner") return json({ error: "owner-only" }, 403);
+    if (r !== "owner" && !(one && r === "manager")) return json({ error: "owner-only" }, 403);
   }
 
   const note = (action: string, text: string) => admin.rpc("ok_note", { p_action: action, p_note: text });
-  const { data: st } = await admin.from("ok_settings").select("jobs").eq("id", 1).maybeSingle();
-  if (st && st.jobs && st.jobs.receipts === false) return json({ ok: true, read: 0, why: "The owner turned receipt drafts off." });
-
   // the store's AI switch (if it's installed): No AI or Only my own AI means nothing is sent to a model
   const { data: mode, error: modeErr } = await admin.rpc("ai_help_mode", { p_site: "main" });
-  if (!modeErr && mode != null && mode !== "built") return json({ ok: true, read: 0, why: "AI help is set to " + mode + "." });
-  if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ ok: false, why: "ANTHROPIC_API_KEY isn't set." });
+  const noAi = !modeErr && mode != null && mode !== "built" ? "AI help is set to " + mode + "." : !Deno.env.get("ANTHROPIC_API_KEY") ? "ANTHROPIC_API_KEY isn't set." : "";
+
+  if (one) {
+    const m = DR.parsePaste(body.text);
+    if (m.body.length < 10) return json({ error: "no-input" }, 400);
+    if (DR.asks(m).scam) return json({ scam: true });
+    if (noAi) return json({ error: "ai-off" }, 409);
+    const { data: b } = await admin.rpc("ok_budget");
+    if (!b || Number(b.left) < 0.02) return json({ error: "ai-cap" }, 402);
+    try {
+      const a = await answer(new Anthropic(), admin, m);
+      return json(a && a.reply ? { reply: a.reply, ask: a.ask } : { error: "no-output" }, a && a.reply ? 200 : 422);
+    } catch (e) {
+      if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);
+      throw e;
+    }
+  }
+
+  const { data: st } = await admin.from("ok_settings").select("jobs").eq("id", 1).maybeSingle();
+  const off = (k: string) => !!(st && st.jobs && st.jobs[k] === false);
+  const rep = off("replies") ? { replies: 0 } : await replies(admin, note, !noAi);
+  if (off("receipts")) return json({ ok: true, read: 0, ...rep, why: "The owner turned receipt drafts off." });
+  if (noAi) return json({ ok: mode != null && mode !== "built", read: 0, ...rep, why: noAi });
 
   // emails from the last 14 days that look like receipts and haven't been read for the list yet
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
   const { data: mail, error: mailErr } = await admin.from("order_mail").select("id, sender, subject, received_at, body")
     .gte("received_at", since).order("received_at", { ascending: false }).limit(200);
-  if (mailErr) return json({ ok: false, why: "Couldn't read the kept emails: " + mailErr.message });
+  if (mailErr) return json({ ok: false, ...rep, why: "Couldn't read the kept emails: " + mailErr.message });
   const cands = (mail ?? []).filter((m) => looksLikeReceipt(m.sender, m.subject));
   const refs = cands.map((m) => "rcp:" + m.id);
   const { data: seen } = refs.length ? await admin.from("ok_items").select("ref").in("ref", refs) : { data: [] };
@@ -118,5 +212,5 @@ Deno.serve(async (req) => {
     if (id) made++;
   }
   if (read) await note("run", `Receipts: ${read} emails read, ${made} expense drafts, $${spent.toFixed(4)} of AI.`);
-  return json({ ok: true, read, made, spent: Number(spent.toFixed(4)), waiting: Math.max(0, cands.length - done.size - read) });
+  return json({ ok: true, read, made, ...rep, spent: Number(spent.toFixed(4)), waiting: Math.max(0, cands.length - done.size - read) });
 });

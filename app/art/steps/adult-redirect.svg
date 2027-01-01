@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 290" width="600" height="290">
+<rect x="0" y="0" width="600" height="290" rx="18" fill="#E9EFE9"/>
+<rect x="24" y="24" width="540" height="94" rx="18" fill="#fff" stroke="#1B4332" stroke-width="3"/><path d="M84,116 l4,26 l26,-26 Z" fill="#fff" stroke="#1B4332" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><rect x="85" y="112" width="28" height="5" rx="0" fill="#fff"/><text x="294" y="64" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="27" font-weight="600" fill="#2A2620" text-anchor="middle">“That section's for grown-ups. What</text><text x="294" y="98" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="27" font-weight="600" fill="#2A2620" text-anchor="middle">are you looking for? I'll show you.”</text><circle cx="34" cy="30" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="34" y="40" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+<rect x="24" y="160" width="552" height="114" rx="0" fill="#EFE3C8" stroke="#1B4332" stroke-width="7"/>
+<rect x="48" y="180" width="120" height="40" rx="3" fill="#8A6238"/>
+<text x="108" y="208" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#fff" text-anchor="middle">18+</text>
+<rect x="430" y="180" width="120" height="40" rx="3" fill="#8A6238"/>
+<text x="490" y="208" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#fff" text-anchor="middle">manga</text>
+<path d="M190,238 L410,238 M392.9,248.3 L410,238 L392.9,227.7" fill="none" stroke="#A8461A" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="300" cy="238" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="300" y="248" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">2</text>
+</svg>

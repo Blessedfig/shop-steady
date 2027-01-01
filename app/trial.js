@@ -419,7 +419,8 @@
     what: 'A "Something here confusing?" link on every screen, private screen-use counts and trial targets, so real use decides what to fix, keep or cut.',
     tiers: ['staff', 'lead', 'manager', 'owner'],
     views: {
-      trial: { t: 'Store trial', ic: '🧪', render: trialView, min: 'manager', area: 'home', group: 'Start here' },
+      // fixw40 (r06): screen-use counts and trial targets are for the app's makers, not the owner's Today: Settings
+      trial: { t: 'Store trial', ic: '🧪', render: trialView, min: 'manager', area: 'settings', group: 'This store' },
     },
   });
   Object.values(A.D.BUSINESS_TYPES).forEach(t => {

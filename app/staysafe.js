@@ -39,7 +39,7 @@
   const D = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || {}; } catch(e){ return {}; } };
   const saveD = d => { try { localStorage.setItem(DKEY, JSON.stringify(d)); } catch(e){} };
   const fmtClock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const hhmm = t => new Date(t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  const hhmm = t => A.clockAt(t);
   const left = r => r.start + r.mins * 60000 - Date.now();
   const smsHref = (phone, body) => 'sms:' + String(phone || '').replace(/[^\d+]/g, '') + '?&body=' + encodeURIComponent(body);
   const storeName = () => (A.site && A.site().name) || 'the store';
@@ -202,7 +202,7 @@
       h('div',{class:'nosign-s'}, 'Firearms and other weapons are not allowed in this store.'),
       h('div',{class:'nosign-n'}, storeName()))));
     v.append(h('div',{class:'row noprint'}, h('button',{class:'btn', type:'button', onclick:() => window.print()}, '🖨️ Print'), h('a',{class:'btn ghost', href:'#/safetyplan'}, 'Back to the plan')));
-    if (helpNew()) v.append(h('p',{class:'small muted noprint'}, 'The sign prints at 5 x 7 inches; check the printed size with a ruler. It doesn\'t cover guns left in cars in your lot (Wis. Stat. 943.13).'));
+    if (helpNew()) v.append(h('p',{class:'small muted noprint'}, 'This is Wisconsin\'s sign; other states set their own wording and size. It prints at 5 x 7 inches; check the printed size with a ruler. It doesn\'t cover guns left in cars in your lot (Wis. Stat. 943.13).'));
   }
 
   // ---------- Incident and trespass log ----------

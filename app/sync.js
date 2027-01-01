@@ -10,7 +10,11 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen']; // 'catalog' is shared separately by count.js
+  // Wave 11 (zv344 #5, #7): the app's own bookkeeping (screen counts, timings, guide ticks). They still sync, but are not
+  // offered in Undo a wipe and don't count as changes waiting to send.
+  const SYSTEM = ['trial','timing','guideDone'];
+  A.SYSTEM_AREAS = SYSTEM;
   // Dec 8: guideDone/guideReports (ticks and "this step changed" reports on the how-to guides), trends (what you
   // told What will sell) and the owner's compare/checkup answers used to stay on the device they were typed on.
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
@@ -40,7 +44,8 @@
     open(){ return this.db || (this.db = new Promise((ok, no) => { try { const r = indexedDB.open('shop-steady-sync', 1); r.onupgradeneeded = () => r.result.createObjectStore('b'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch(e){ no(e); } })); },
     async all(){ const db = await this.open(); return new Promise(ok => { const out = {}, st = db.transaction('b').objectStore('b'), q = st.openCursor();
       q.onsuccess = () => { const c = q.result; if (c){ out[c.key] = c.value; c.continue(); } else ok(out); }; q.onerror = () => ok(out); }); },
-    async put(k, v){ const db = await this.open(); return new Promise(ok => { const t = db.transaction('b','readwrite'); t.objectStore('b').put(v, k); t.oncomplete = ok; t.onerror = ok; }); } };
+    async put(k, v){ const db = await this.open(); return new Promise(ok => { const t = db.transaction('b','readwrite'); t.objectStore('b').put(v, k); t.oncomplete = ok; t.onerror = ok; }); },
+    async del(ks){ try { const db = await this.open(); await new Promise(ok => { const t = db.transaction('b','readwrite'); ks.forEach(k => t.objectStore('b').delete(k)); t.oncomplete = t.onerror = t.onabort = ok; }); } catch(e){} } };
   const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // The versions say "this device's copy matches the server's version N". If the copy itself could not be written
@@ -72,6 +77,24 @@
     return clone(l === undefined ? r : l); // both changed the same thing: this device's edit wins
   }
 
+  // Dec 24 stress test (cash drawer, vendors, social posts, shipments, meetings): an open form holds the record it was drawn
+  // from. A sync used to swap in fresh copies while the redraw waited for the person to stop typing, so the form then
+  // wrote to a copy nobody kept: "Balanced" or "Saved" showed and nothing was stored. Bring the newer data INTO the
+  // records already in use, matched by id, so what a form holds stays the real record.
+  function adopt(cur, next){
+    if (cur === next) return cur;
+    if (isObj(cur) && isObj(next)){
+      Object.keys(cur).forEach(k => { if (!(k in next)) delete cur[k]; });
+      Object.keys(next).forEach(k => { cur[k] = adopt(cur[k], next[k]); });
+      return cur; }
+    if (Array.isArray(cur) && Array.isArray(next)){
+      const have = new Map(), ck = keysOf(cur.map(x => isObj(x) ? x : {id:null})), nk = keysOf(next.map(x => isObj(x) ? x : {id:null}));
+      cur.forEach((x, i) => { if (isObj(x)) have.set(ck[i], x); });
+      const out = next.map((x, i) => { const h = isObj(x) && have.get(nk[i]); if (h) have.delete(nk[i]); return h ? adopt(h, x) : x; });
+      cur.length = 0; out.forEach(x => cur.push(x)); return cur; }
+    return next;
+  }
+
   // First sync on a device: keep what is already on it (for example a Team voice post made before syncing existed)
   // by adding its records to the shared copy. Sample records from the demo are left out, and for plain settings the
   // shared copy wins.
@@ -90,11 +113,20 @@
   // Parts of the app with changes this device has not sent yet (for the offline banner).
   function mine(k){ const S = A.state();
     if (S[k] === undefined || same(S[k], base[k])) return false;
-    if ((k === 'setup' || k === 'mods') && A.myRole !== 'owner') return false;
-    if (PRIVATE.includes(k) && !(A.myRole === 'owner' || A.myRole === 'manager')) return false;
-    if (OWNER_ONLY.includes(k) && A.myRole !== 'owner') return false;
+    const role = A.loginRole || A.myRole; // the login's own level (a clerk tapped in on the owner's tablet still sends)
+    if ((k === 'setup' || k === 'mods') && role !== 'owner') return false;
+    if (PRIVATE.includes(k) && !(role === 'owner' || role === 'manager')) return false;
+    if (OWNER_ONLY.includes(k) && role !== 'owner') return false;
     return shareable(k); }
   const waiting = () => sb ? SHARED.filter(mine).length : 0;
+  // Wave 11 (zv344 #7): what the offline line counts: the records changed, not every area a save touched
+  const idsOf = (d, out = {}, at = '', depth = 0) => { if (!d || typeof d !== 'object' || depth > 5) return out;
+    if (Array.isArray(d)) d.forEach(x => isObj(x) && x.id != null ? (out[at+'#'+x.id] = JSON.stringify(x)) : idsOf(x, out, at, depth + 1));
+    else Object.keys(d).forEach(k => idsOf(d[k], out, at+'.'+k, depth + 1));
+    return out; };
+  const changedRecs = (a, b) => { const x = idsOf(a), y = idsOf(b); return new Set([...Object.keys(x), ...Object.keys(y)].filter(k => x[k] !== y[k])).size; };
+  const changes = () => { if (!sb) return 0; const S = A.state();
+    return SHARED.filter(k => !SYSTEM.includes(k) && mine(k)).reduce((n, k) => n + Math.max(1, changedRecs(base[k], S[k])), 0); };
   // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
   // Round 44 (zv210, council r91): a waiting redraw fired 300 ms after a box lost focus, which is right after a tap on
   // the form's button, and wiped the warning that tap had just shown. It now also waits 1.5 s after the last tap or key.
@@ -109,7 +141,19 @@
 
   // Reads go through read_docs() (supabase/secure.sql part 6): a Front desk login gets its areas without item costs or
   // other people's finished clock hours. Before that file has run, the plain table read is used.
-  let maskedRead = null;
+  let maskedRead = null, newRead = null;
+  // Only what changed: the server gets the version this device has of each area and leaves out the contents of the ones
+  // that are the same (read_new_docs(), supabase/secure.sql). The check every 30 seconds used to download every area again.
+  // Same rules about who may read what as read_docs(), which is used until that function is in the database.
+  async function readNew(have){
+    if (newRead !== false){
+      const r = await sb.rpc('read_new_docs', {p_have:have});
+      if (!r.error && Array.isArray(r.data)){ newRead = true; return r; }
+      if (r.error && !/could not find the function|schema cache|does not exist/i.test(r.error.message || '')) return r;
+      newRead = false;
+    }
+    return readDocs(SHARED);
+  }
   async function readDocs(keys){
     if (maskedRead !== false){
       const r = await sb.rpc('read_docs', {p_keys:keys});
@@ -122,15 +166,20 @@
   async function readOne(k){ const r = await readDocs([k]); if (r.error) return r; const row = (r.data || [])[0]; return row ? {data:row} : {error:{message:'not found'}}; }
   async function pull(first){
     await whenReady();
-    const {data, error} = await readDocs(SHARED);
+    const have = Object.fromEntries(SHARED.map(k => [k, ver[k] == null ? null : ver[k]]));
+    const mark = epoch, {data, error} = await readNew(have);
     if (error) throw error;
+    if (mark !== epoch) return false; // signed out while this was on its way: nothing goes back on the device
+    // Someone taken off the team gets an empty answer, not an error: ask, and take the copy off this device if so.
+    if (!(data || []).length && Object.keys(ver).length && await removedNow()) throw new Error('not-member');
     const S = A.state(); let changed = false; const remote = {};
     (data || []).forEach(row => remote[row.key] = row);
     for (const k of SHARED){
       const row = remote[k]; if (!row) continue;
-      if (ver[k] === row.version) continue;
+      if (have[k] === row.version) continue; // the same (its contents were left out)
+      if ((ver[k] == null ? null : ver[k]) !== have[k]) continue; // saved from here while this was on its way: this answer is older
       const merged = ver[k] == null ? mergeFirst(S[k], row.data) : merge(base[k], S[k], row.data);
-      if (!same(merged, S[k])){ S[k] = merged; changed = true; }
+      if (!same(merged, S[k])){ S[k] = adopt(S[k], merged); changed = true; }
       base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
     }
     // The demo's made-up records never stay in a real store, even if an older device synced them up (shell.js).
@@ -139,19 +188,35 @@
     if (changed && !first) refresh();
     return changed;
   }
+  // Dec 24: a clock time that is too old (a phone that was offline since yesterday) or runs into another one no longer stops
+  // the save. The database takes it out and puts it on the "waiting for an OK" list (secure.sql clock_keep). Show this device
+  // the same thing, and say so.
+  async function clockHeld(was, snap, mark){
+    const S = A.state(), {data:row, error} = await readOne('shifts'); if (error || mark !== epoch || !row.data) return;
+    const rows = (x, f) => Object.values((x && x[f]) || {}).flatMap(l => Array.isArray(l) ? l.filter(isObj) : []);
+    const old = new Set(rows(was, 'punches').map(p => JSON.stringify(p))), sent = rows(snap, 'punches').filter(p => p.id != null && !old.has(JSON.stringify(p)));
+    const known = new Set([...rows(was, 'pendOK'), ...rows(snap, 'pendOK')].map(o => o.id + '|' + o.in + '|' + o.out)), there = new Set(rows(row.data, 'punches').map(p => p.id));
+    const waits = rows(row.data, 'pendOK').some(o => !o.done && !known.has(o.id + '|' + o.in + '|' + o.out) && sent.some(p => p.id === o.pu));
+    if (!waits && !sent.some(p => !p.out && !there.has(p.id))) return; // everything went straight in
+    S.shifts = adopt(S.shifts, merge(snap, S.shifts, row.data)); base.shifts = clone(row.data); ver.shifts = row.version; IDB.put('shifts', base.shifts);
+    // Dec 27: a clock-in the card is waiting on says it there (shifts.js confirmIn), once
+    if (!(A.clockQuiet && sent.some(p => A.clockQuiet(p.id)))) toast(waits ? 'punch-wait' : 'punch-time-device'); // not there and not waiting: a start time still to come
+  }
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
     let sentAny = false, stuck = '', bad = '', release; busyDone = new Promise(r => release = r);
     clearTimeout(timer); clearTimeout(retryT);
     try {
       await whenReady();
-      const S = A.state(), punchFixed = {};
+      const S = A.state(), punchFixed = {}, mark = epoch;
       for (const k of SHARED){
+        if (mark !== epoch) return;
         if (!mine(k)) continue;
         for (let tries = 0; tries < 4; tries++){
           status('Saving…');
           const snap = clone(S[k]);
           const {data:nv, error} = await sb.rpc('save_doc', {p_key:k, p_data:snap, p_base:ver[k] || 0});
+          if (mark !== epoch) return;
           if (error && REFUSED.test(error.message || '')){
             // the database said no to this change (supabase/secure.sql): put the shared copy back on this device so it
             // doesn't keep trying, and say why in plain words
@@ -164,11 +229,12 @@
             if (pun){
               punchFixed[k] = true;
               const mineNow = clone(S[k]); mineNow.punches = clone(row.data.punches || {});
-              S[k] = merge(base[k], mineNow, row.data); S[k].punches = clone(row.data.punches || {});
+              S[k] = adopt(S[k], merge(base[k], mineNow, row.data)); S[k].punches = clone(row.data.punches || {});
               base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
-              toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
+              const quiet = A.clockQuiet && Object.values(snap.punches || {}).some(l => Array.isArray(l) && l.some(p => p && A.clockQuiet(p.id)));
+              if (!quiet) toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
             }
-            S[k] = clone(row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+            S[k] = adopt(S[k], clone(row.data)); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
             toast(error.message); sentAny = true; break;
           }
           if (error && !/fetch|network|load failed|timed? ?out|jwt|auth|not-member/i.test(error.message || '') && error.code !== 'PGRST301'){
@@ -176,54 +242,109 @@
             bad = bad || (k + ': ' + error.message); break;
           }
           if (error) throw error;
-          if (nv > 0){ ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true; break; }
+          if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true;
+            if (k === 'shifts' && !same((was || {}).punches, snap.punches)) await clockHeld(was || {}, snap, mark);
+            break; }
           // someone else saved first: get theirs, merge, try again
           const {data:row, error:e2} = await readOne(k);
           if (e2) throw e2;
-          S[k] = merge(base[k], S[k], row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+          if (mark !== epoch) return;
+          S[k] = adopt(S[k], merge(base[k], S[k], row.data)); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
           if (tries === 3) stuck = k; // four people saving this area at the same moment: keep it here and try again shortly
         }
       }
       saveVer(); A.save(true);
       if (stuck) throw new Error('busy');
       if (bad){ console.error('Not saved: ' + bad); throw new Error(bad.replace(/^\w+: /, '')); }
-      status('Saved'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
+      // Dec 27 anchor 9 (a03): not the bare word "Saved", which sat in the header above every Save button
+      status('✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
       if (A.photoQueue) A.photoQueue.pump();
     } catch(e){
-      status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : 'Not synced yet: '+A.plain(e.message||'try again in a moment')+' Trying again by itself.', true);
+      if (/\bnot-member\b/.test(e.message || '') && await removedNow()) return;
+      // Wave 10 (zv334 #4, council r127 E): a "rate limit" here is the sign-in server (Supabase Auth, per address), not
+      // a limit on saves. Nothing is refused: say the change is kept on this device and wait a minute before sending again.
+      const slow = /rate limit|too many requests|\b429\b/i.test(e.message || '');
+      status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : slow ? 'Saved on this device. The server is busy, so sending waits a minute and goes by itself.' : 'Not synced yet: '+A.plain(e.message||'try again in a moment')+' Trying again by itself.', true);
       // try again by itself: 5 s, 10 s, 20 s ... up to every 2 minutes, until it goes through
-      retryIn = Math.min(120000, retryIn ? retryIn * 2 : 5000); clearTimeout(retryT); retryT = setTimeout(() => { if (waiting()) push(); }, retryIn);
+      retryIn = Math.min(120000, Math.max(slow ? 60000 : 0, retryIn ? retryIn * 2 : 5000)); clearTimeout(retryT); retryT = setTimeout(() => { if (waiting()) push(); }, retryIn);
     }
     finally { busy = false; release(); if (again){ again = false; schedule(); } }
   }
+  let wired = false;
   let retryIn = 0, retryT = null, busyDone = Promise.resolve();
   function schedule(){ clearTimeout(timer); timer = setTimeout(push, 1200); }
 
   // roles
   function applyRole(){
-    const S = A.state(), mine = RANK[A.myRole] || 1;
-    if ((RANK[S.tier] || 1) > mine) S.tier = A.myRole;
+    const S = A.state(), mine = RANK[A.myRole] || 1, own = A.loginRole || A.myRole;
+    if ((RANK[S.tier] || 1) > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
     const ts = document.getElementById('tierSel'); if (!ts) return;
-    [...ts.options].forEach(o => { o.hidden = o.disabled = (RANK[o.value] || 1) > mine; });
+    [...ts.options].forEach(o => { if ((RANK[o.value] || 1) > mine) o.remove(); }); // anchor 10: not offered at all
   }
   const fill0 = A.fillSwitchers;
   A.fillSwitchers = function(){ fill0(); if (sb) applyRole(); };
 
   // ---------- this device's copy ----------
-  // The shared areas are kept on the device so the app works offline. When someone signs out, or a different person
-  // signs in on the same phone or tablet, that copy is wiped, so a lost phone or a shared store tablet doesn't keep
-  // the last person's records. Unsent changes are never wiped silently (see shell.js sign-out).
+  // The shared areas are kept on the device so the app works offline. That copy comes off when someone signs out, when a
+  // different person signs in here, when the app opens and nobody is signed in any more, and when the store's list says
+  // this person is off the team. It never comes off because of bad wifi, a server problem, or a sign-in that only needs
+  // renewing (see shell.js). Unsent changes are sent first, or kept aside for the same person; a removed person's are not.
   const WHO = 'shop-steady-who';
-  async function forget(){
+  let epoch = 0; // goes up each time the copy is taken off, so an answer still on its way can't put it back
+  // What stays: how this device is set up (store tablet, help level, scanner), never what the store's people typed or read.
+  const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
+    'shop-steady-dev','shop-steady-scan','shop-steady-mode','shop-steady-helpwho','shop-steady-tips','shop-steady-fullapp','shop-steady-uses','shop-steady-keephelp','shop-steady-fadeoffer','shop-steady-alerts',
+    'shop-steady-jot-first','shop-steady-learnthis-hide','shop-steady-setup-hidden','stube-store','stube-device','stube-quickstart-hidden','ss-stay-signed-in','ss-last-active',
+    'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login']);
+  // Read from Shopify or a receipt and never shared as an area, but still the store's numbers.
+  const LOCAL = ['sales','receiptReads','receiptsLocal','ownrec','booksLocal','aiDemo','okDemo','bizDemo','papersDemo','shopify'];
+  const pending = () => { try { return JSON.parse(localStorage.getItem('shop-steady-photoq') || '[]') || []; } catch(e){ return []; } };
+  // Receipt photos: the ones still waiting to send stay (unless this person was removed), the rest come off.
+  const dropPhotos = keep => clearStore('shop-steady-photos', 'p', keep);
+  // Emptied, not deleted: another part of the app may have it open, and then a delete would wait forever.
+  const clearStore = (name, store, keep) => new Promise(ok => { const t = setTimeout(ok, 3000), done = () => { clearTimeout(t); ok(); }; try {
+    const r = indexedDB.open(name, 1); r.onupgradeneeded = () => r.result.createObjectStore(store); r.onerror = done;
+    r.onsuccess = () => { const db = r.result, tx = db.transaction(store, 'readwrite'), st = tx.objectStore(store), q = st.getAllKeys();
+      q.onsuccess = () => q.result.forEach(k => { if (!keep.includes(k) && !keep.includes(String(k))) st.delete(k); });
+      tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); done(); }; }; } catch(e){ done(); } });
+  async function forget(o){
+    epoch++;
     const S = A.state();
-    [...SHARED, 'catalog', 'loanready'].forEach(k => { delete S[k]; });
+    [...SHARED, ...LOCAL, 'catalog', 'loanready', 'kioskWho', 'tapId', 'ownTier'].forEach(k => { delete S[k]; });
     Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
     ver = {}; base = {}; saveVer();
-    try { localStorage.removeItem('shop-steady-facts'); } catch(e){}
+    if (o && o.drop) try { localStorage.removeItem('shop-steady-photoq'); } catch(e){}
+    // Store facts, a talk not saved yet, half-typed requests with a customer's name and phone, notes to the owner...
+    const off = st => { for (const k of A.storeKeys(st)) if (/^(ss[-_M]|shop-steady-|stube-)/.test(k) && !STAYS.has(k) && k !== 'shop-steady-demo' && k !== 'ss-idle-signed-out') try { st.removeItem(k); } catch(e){} };
+    off(localStorage); try { off(sessionStorage); } catch(e){}
+    A.save(true);
     try { if (IDB.db) (await IDB.db).close(); } catch(e){}
     IDB.db = null;
     await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });
-    A.save(true);
+    await dropPhotos(o && o.drop ? [] : pending());
+    if (o && o.drop) await clearStore('shop-steady-count', 'kv', []); // the product list a removed person loaded
+  }
+  // Take this device's copy off. drop: this person was removed from the store, so their unsent changes go too; otherwise
+  // only what they changed and had not sent is kept aside until the same person signs in here again.
+  // Returns how many areas had unsent changes kept aside.
+  let wiping = null;
+  const wipe = o => wiping || (wiping = (async () => { try {
+    let was = null; try { was = localStorage.getItem(WHO); } catch(e){}
+    if (!sb) try { base = await IDB.all(); } catch(e){ base = {}; }
+    const keep = !was || (o && o.drop) ? {} : unsent();
+    await forget(o);
+    if (was) setAside(was, keep, !!(o && o.drop));
+    try { localStorage.removeItem(WHO); } catch(e){}
+    return Object.keys(keep).length;
+  } finally { wiping = null; } })());
+  // Off the team? Only a clear "no" from the server counts, asked with a sign-in that is still good. Any error, a bad
+  // connection or a run-out sign-in means "can't tell", and nothing is taken off.
+  let removedDone = false;
+  async function removedNow(){
+    if (removedDone) return true;
+    try { const s = await sb.auth.getSession(); if (!s || s.error || !s.data || !s.data.session) return false;
+      const r = await sb.rpc('is_desk_member'); if (!r || r.error || r.data !== false) return false; } catch(e){ return false; }
+    removedDone = true; if (A.removed) await A.removed(); return true;
   }
   // a short fingerprint of the email, so the device remembers whose copy it holds without keeping the address
   const tag = e => { let x = 5381; for (const c of String(e || '').toLowerCase()) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return 'u' + x.toString(36); };
@@ -241,30 +362,39 @@
       if (!last) toast('Could not check your access level yet. Showing staff screens until it connects.');
       applyRole(); throw r.error;
     }
+    if (r.data == null && await removedNow()) throw new Error('not-member');
     A.myRole = r.data || 'staff';
-    try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role:A.myRole})); } catch(e){}
+    const role = A.loginRole || A.myRole;
+    let before = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)) before = x.role; } catch(e){}
+    try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role})); } catch(e){}
     // nothing private stays on a staff phone (only when the database really says staff, not on a network error)
-    if (!(A.myRole === 'owner' || A.myRole === 'manager')){ const S = A.state(); PRIVATE.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
-    if (A.myRole !== 'owner'){ const S = A.state(); OWNER_ONLY.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
-    try { const n = await sb.rpc('my_name'); A.myName = n.error ? null : n.data; } catch(e){ A.myName = null; }
+    const S = A.state(), off = role === 'owner' ? [] : role === 'manager' ? OWNER_ONLY.slice() : PRIVATE.concat(OWNER_ONLY);
+    // Moved to a lower level since last time: also what this level reads without costs or other people's hours (it loads
+    // again, masked), unless a change of their own is still waiting in it; and the facts, sales and photos kept here.
+    if ((RANK[before] || 0) > (RANK[role] || 1)){
+      if (role === 'staff') ['shifts','inv','receiving','usedin','oneoff','intake'].forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
+      if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); }
+    }
+    if (off.length){ off.forEach(k => { delete S[k]; delete ver[k]; delete base[k]; }); if (!S.inv) S.inv = {}; if (!S.exp) S.exp = []; saveVer(); A.save(true); await IDB.del(off); }
+    // Asked side by side: one at a time these were some 16 waits on the server before the first screen could show.
+    // Nothing is read or sent until every answer is in (pull and push wait for `ready`).
+    const answer = async fn => { try { const r = await sb.rpc(fn); return r.error ? null : r.data; } catch(e){ return null; } };
+    const yes = async (fn, k) => { const g = await sb.rpc(fn, {k}); if (g.error && /fetch|network|load failed/i.test(g.error.message || '')) throw g.error; return !g.error && g.data === true; };
+    const both = async (...asks) => (await Promise.all(asks)).every(Boolean);
+    const gates = Promise.all([
+      both(yes('private_doc', 'hr'), yes('private_doc', 'decisions')),
+      yes('owner_doc', 'payroll'), yes('owner_doc', 'duties'),
+      yes('private_doc', 'opps'), yes('private_doc', 'handmoney'), yes('private_doc', 'custmem'), yes('private_doc', 'compare'),
+      both(yes('owner_doc', 'household'), yes('private_doc', 'household')),
+      both(yes('owner_doc', 'loanready'), yes('private_doc', 'loanready')),
+      yes('private_doc', 'stays')]); // rental money waits for supabase/rentals.sql
+    gates.catch(() => {}); // a lost connection is thrown where the answers are used, below
+    [A.myName, A.mfa, A.myPay] = await Promise.all([answer('my_name'), answer('mfa_status'), answer('my_pay')]); // my_pay: this person's own pay rate, if a manager linked their sign-in on the Team screen
     // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
-    try { const m = await sb.rpc('mfa_status'); A.mfa = m.error ? null : m.data; } catch(e){ A.mfa = null; }
     if (A.mfa && A.mfa.required && !A.mfa.done && (A.mfa.listed_role === 'owner' || A.mfa.listed_role === 'manager'))
       A.fixToast({msg:'Your '+A.tierName(A.mfa.listed_role)+' screens are locked until you turn on two-step sign-in for this login. It takes about 2 minutes.', fix:'#/safety', fixText:'Set it up'});
-    // this person's own pay rate, if a manager linked their sign-in on the Team screen
-    try { const p = await sb.rpc('my_pay'); A.myPay = p.error ? null : p.data; } catch(e){ A.myPay = null; }
-    const yes = async (fn, k) => { const g = await sb.rpc(fn, {k}); if (g.error && /fetch|network|load failed/i.test(g.error.message || '')) throw g.error; return !g.error && g.data === true; };
-    gateOk = (await yes('private_doc', 'hr')) && (await yes('private_doc', 'decisions'));
-    ownerGateOk = await yes('owner_doc', 'payroll');
-    dutiesOk = await yes('owner_doc', 'duties');
-    oppsOk = await yes('private_doc', 'opps');
-    hmOk = await yes('private_doc', 'handmoney');
-    cmOk = await yes('private_doc', 'custmem');
-    lateOk = await yes('private_doc', 'compare');
-    hhOk = (await yes('owner_doc', 'household')) && (await yes('private_doc', 'household'));
-    planOk = (await yes('owner_doc', 'loanready')) && (await yes('private_doc', 'loanready'));
+    [gateOk, ownerGateOk, dutiesOk, oppsOk, hmOk, cmOk, lateOk, hhOk, planOk, stOk] = await gates;
     A.custmemShared = cmOk; A.plansShared = planOk && ownerGateOk;
-    stOk = await yes('private_doc', 'stays'); // rental money waits for supabase/rentals.sql
     A.staysShared = stOk;
     applyRole(); ready = true;
   }
@@ -274,35 +404,53 @@
   // the same device (the store tablet), and put back when they sign in again. Never wiped.
   const PARK = 'shop-steady-parked';
   const parked = () => { try { return JSON.parse(localStorage.getItem(PARK) || '{}') || {}; } catch(e){ return {}; } };
-  function park(was){
+  // Only what is different from the server's copy is kept: not a whole area full of other people's records. Left out on
+  // both sides, a record reads as "nothing changed here", so the merge at the next sign-in takes the server's (merge()).
+  const trim = (b, l, deep) => {
+    if (same(b, l)) return [undefined, undefined];
+    if (isObj(b) && isObj(l) && !(deep && Object.values(b).concat(Object.values(l)).some(v => v === null || typeof v !== 'object'))){
+      const bb = {}, ll = {}; new Set([...Object.keys(b), ...Object.keys(l)]).forEach(k => { const [x, y] = trim(b[k], l[k], true); if (x !== undefined) bb[k] = x; if (y !== undefined) ll[k] = y; });
+      return [bb, ll]; }
+    if (Array.isArray(b) && Array.isArray(l) && b.every(isObj) && l.every(isObj)){
+      const kb = keysOf(b), kl = keysOf(l), twice = k => k.startsWith('j:') && kb.concat(kl).includes(k.replace(/#\d+$/, '#2'));
+      const inL = new Map(kl.map((k, i) => [k, l[i]])), inB = new Map(kb.map((k, i) => [k, b[i]]));
+      return [b.filter((x, i) => twice(kb[i]) || !inL.has(kb[i]) || !same(x, inL.get(kb[i]))), l.filter((x, i) => twice(kl[i]) || !inB.has(kl[i]) || !same(x, inB.get(kl[i])))]; }
+    return [b, l]; };
+  const empty = x => x == null || (typeof x === 'object' && Object.values(x).every(empty)); // a screen's empty shapes are not a change
+  function unsent(){
     const S = A.state(), keep = {};
-    SHARED.forEach(k => { if (S[k] !== undefined && !same(S[k], base[k])) keep[k] = {data:clone(S[k]), base:clone(base[k]), ver:ver[k] || 0}; });
-    if (!Object.keys(keep).length) return 0;
-    const all = parked(); all[was] = Object.assign(all[was] || {}, keep, {});
-    try { localStorage.setItem(PARK, JSON.stringify(all)); } catch(e){ return -1; }
-    return Object.keys(keep).length;
+    SHARED.forEach(k => { if (S[k] === undefined || same(S[k], base[k])) return;
+      const [b, l] = trim(base[k], S[k]); if (empty(b) && empty(l)) return;
+      keep[k] = {data:clone(l === undefined ? {} : l), base:clone(b), ver:ver[k] || 0, t:1}; });
+    return keep;
+  }
+  function setAside(was, keep, drop){
+    const all = parked(); if (drop) delete all[was]; else if (Object.keys(keep).length) all[was] = Object.assign(all[was] || {}, keep); else return true;
+    try { localStorage.setItem(PARK, JSON.stringify(all)); return true; } catch(e){ return false; }
   }
   function unpark(me){
     const all = parked(), mine = all[me]; if (!mine) return 0;
     const S = A.state(); let n = 0;
     for (const k of Object.keys(mine)){ const x = mine[k]; if (!x || !SHARED.includes(k)) continue;
-      // put it back as an unsent change made on top of the copy it was made from; the next pull merges it with today's
-      S[k] = x.data; base[k] = x.base; if (x.ver) ver[k] = x.ver; else delete ver[k]; n++; }
+      // put it back as an unsent change made on top of the copy it was made from; the next pull merges it with today's.
+      // Kept as changes only (t): -1 is never the server's version, so it always merges and never replaces the area.
+      S[k] = x.data; base[k] = x.base; if (x.ver) ver[k] = x.t ? -1 : x.ver; else delete ver[k]; n++; }
     delete all[me]; try { localStorage.setItem(PARK, JSON.stringify(all)); } catch(e){}
     Object.keys(base).forEach(k => IDB.put(k, base[k])); saveVer(); A.save(true);
     return n;
   }
 
   async function start(client){
-    sb = client;
+    sb = client; ready = false; removedDone = false;
     const me = tag(A.myEmail);
     try { base = await IDB.all(); } catch(e){ base = {}; }
     try {
       const was = localStorage.getItem(WHO);
       if (was && was !== me){
-        const n = park(was);
-        if (n < 0) toast('This device is full: the last person\'s unsent changes could not be kept aside. Ask them to sign in here first.');
-        else { await forget(); toast('This device had another person\'s copy of the store. It was cleared before loading yours'+(n ? ' (their '+n+' unsent change'+(n === 1 ? ' is' : 's are')+' kept aside for their next sign-in here).' : '.')); }
+        const keep = unsent(), n = Object.keys(keep).length;
+        await forget();
+        if (!setAside(was, keep)) toast('This device is full: the last person\'s unsent changes could not be kept aside.');
+        else { toast('This device had another person\'s copy of the store. It was cleared before loading yours'+(n ? ' (their '+n+' unsent change'+(n === 1 ? ' is' : 's are')+' kept aside for their next sign-in here).' : '.')); }
       }
       localStorage.setItem(WHO, me);
     } catch(e){}
@@ -312,13 +460,22 @@
     status('Connecting…');
     try { await init(); } catch(e){}
     applyRole();
-    try { status('Loading…'); await pull(true); await push(); }
+    // The first screen shows as soon as the records are in; sending what waited on this device goes on behind it.
+    try { status('Loading…'); await pull(true); push(); }
     catch(e){ status(/app_docs|save_doc|schema cache/.test(e.message||'') ? 'Shared saving is not set up yet' : 'Working offline for now: changes are kept here and sync later', true); }
     if (A.facts) A.facts.start(sb).catch(() => {}); // store facts have their own tables (facts.js, supabase/facts.sql)
+    if (removedDone) return;
     A.onSave = schedule; // every later save also goes to the server (see save() in shell.js)
     // Every 30 seconds: pick up other people's changes, and send anything still waiting here (a save that failed on
     // bad wifi tries again by itself; it doesn't wait for the next edit).
-    setInterval(() => { if (busy) return; if (document.visibilityState === 'visible') pull().then(() => waiting() && push()).catch(() => {}); else if (waiting()) push(); }, 30000);
+    if (wired) return; wired = true; // a second sign-in without a reload keeps the same timers
+    let roleAt = Date.now();
+    // Moved to another level while the app stays open: asked again now and then, so private areas don't stay on the device.
+    const recheck = async () => { if (busy || !ready || Date.now() - roleAt < 10 * 60e3) return; roleAt = Date.now();
+      const r = await sb.rpc('my_role'); if (r.error || (r.data || 'staff') === A.loginRole) return;
+      if (r.data == null && await removedNow()) return;
+      ready = false; await init(); await pull(); A.fillSwitchers(); refresh(); };
+    setInterval(() => { recheck().catch(() => {}); if (busy) return; if (document.visibilityState === 'visible') pull().then(() => waiting() && push()).catch(() => {}); else if (waiting()) push(); }, 30000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull().then(() => push()).catch(() => {}); else if (waiting()) push(); });
     window.addEventListener('online', () => pull().then(() => push()).catch(() => push()));
     window.addEventListener('pagehide', () => { if (waiting()) push(); });
@@ -329,7 +486,7 @@
     if (!seenCache[k] || seenCache[k].v !== ver[k]) seenCache[k] = {v:ver[k], s:JSON.stringify(b)};
     return seenCache[k].s.includes('"id":"'+id+'"'); }
   window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
-  A.sync = {waiting, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget,
+  A.sync = {waiting, changes, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
     // send what is waiting now (used before signing out); waits for a save already on its way
     flush: async () => { if (!sb) return 0; clearTimeout(timer); for (let i = 0; i < 3 && (busy || waiting()); i++){ try { await busyDone; if (waiting()) await push(); } catch(e){} if (!busy && waiting() && lastErr) break; } return waiting(); },
     clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }, tag};
@@ -338,11 +495,19 @@
   const NAMES = () => ({staff:A.tierName('staff'), lead:A.tierName('lead'), manager:A.tierName('manager'), owner:A.tierName('owner')});
   // Make a login and send the invite: used here and when People > Team gets an email (shifts.js), so a person is
   // added in one place. Returns {ok, existed} or {error, step:'login'|'invite'}. Owner only (set_member checks).
+  // Wave 7 (zv306 #2): Team logins said nothing of who added a login or when. Kept with pay (managers and the owner).
+  const loginLog = () => { const s = A.state(); s.pay = s.pay || {}; return (s.pay.logins = s.pay.logins || {}); };
+  function addedBy(email){ const L = loginLog(); if (L[email]) return; L[email] = {by:(A.me && A.me()) || A.myEmail || 'The owner', at:new Date().toISOString()}; A.save(); }
+  // Adding an email that already signs in used to change that person's level and name without a word (stress test, Dec 24).
+  async function hasLogin(email){ const {data} = await sb.rpc('list_members'); return (data || []).find(m => String(m.email).toLowerCase() === email) || null; }
+  const hadSay = m => 'Nothing changed: '+(m.name || m.email)+' already signs in as '+(NAMES()[m.role] || m.role)+'. To change their level, use the list on Team logins.';
   async function makeLogin({email, role, name}){
     email = String(email || '').trim().toLowerCase();
     if (!sb) return {error:'offline', step:'login'};
+    const had = await hasLogin(email); if (had && had.role !== (role || 'staff')) return {error:hadSay(had), step:'login'};
     const {error} = await sb.rpc('set_member', {p_email:email, p_role:role || 'staff', p_name:String(name || '')});
     if (error) return {error:error.message, step:'login'};
+    if (!had) addedBy(email);
     try { const r = await sb.functions.invoke('invite-member', {body:{email}});
       if (r.error) return {error:r.error.message || 'invite', step:'invite'};
       return {ok:true, existed:!!(r.data && r.data.existed)}; }
@@ -355,18 +520,19 @@
     +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
   function inviteTrouble(email, name, retry, onDone){
     const card = h('section',{class:'card soft invitetrouble',role:'alert','aria-label':'Invite did not go out'},
-      h('h2',null,'The invite email did not go out'),
-      h('p',null, email+' is added, but the app could not send them the email. Nothing is lost.'),
-      h('ol',{class:'small'}, h('li',null,'Tap Try again.'), h('li',null,'Still stuck? Tap "Copy a message to send them" and text or email it yourself.')),
+      // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the "For whoever set up your app" fold.
+      h('h2',null,'The invite email didn\'t go out'),
+      // w23 (a01, a06): one plain line; the server detail is under Finish setup > For whoever set up your app
+      h('p',null,'Copy this link and open it on the tablet instead, or send it to them. ', h('span',{class:'small muted'}, email+' is added. Nothing is lost.')),
       h('div',{class:'row'},
-        h('button',{class:'btn sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
-          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still did not go out. Copy the message below and send it yourself.'); }},'Try again'),
-        h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy a message to send them'),
-        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
-      h('details',{class:'small muted'}, h('summary',null,'For whoever set up the app'),
-        h('p',null,'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)));
+        h('button',{class:'btn sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy the invite link'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
+          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')));
     return card;
   }
+  (A.techNotes = A.techNotes || []).push({t:'When an invite email does not go out', body:() => h('p',{class:'small'},
+    'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)});
   async function sendInvite(email){
     try { const r = await sb.functions.invoke('invite-member', {body:{email}}); return r.error ? {error:r.error.message} : {ok:true, existed:!!(r.data && r.data.existed)}; }
     catch(e){ return {error:String(e)}; }
@@ -394,22 +560,46 @@
       if (String(e.email || e.wasEmail || '').toLowerCase() === em){ p.loginOff = d;
         // Wave 3 (zv272): Team still said "Clocks in on own phone" after the login was removed here.
         if (String(e.email || '').toLowerCase() === em){ e.wasEmail = e.email; delete e.email; } } })); A.save(); } catch(e){} }
-  A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
+  // fixw38 (a01): a Front desk login already made for the store tablet (named like "Store tablet"), for Store mode's
+  // first step. Owner only (list_members checks); null when it can't tell.
+  A.deskLogin = async () => { if (!sb) return null; try { const {data, error} = await sb.rpc('list_members'); if (error) return null;
+    return (data || []).find(m => m.role === 'staff' && /tablet|front ?desk|counter|kiosk/i.test(String(m.name || '') + ' ' + String(m.email || ''))) || false; } catch(e){ return null; } };
+  A.loginFacts = loginFacts; A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
   A.sendInvite = email => sb ? sendInvite(email) : Promise.resolve({error:'offline'});
+  // Wave 7 (zv306 #2, zv305 #3): who added each login and when, its last clock-in from a phone, and a flag on a login
+  // that matches nobody on Team (the owner's own login is not on Team, so it is never flagged).
+  const day = t => A.fmtDate(String(t).slice(0, 10)).replace(/, \d{4}$/, '');
+  function loginFacts(m){
+    const S = A.state(), em = String(m.email || '').toLowerCase(), a = loginLog()[em];
+    let last = ''; Object.values((S.shifts && S.shifts.punches) || {}).forEach(L => (L || []).forEach(q => {
+      if (String(q.by || '').toLowerCase() === em && q.in > last) last = q.in;
+      if (String(q.outBy || '').toLowerCase() === em && q.out && q.out > last) last = q.out; }));
+    const onTeam = Object.values((S.pay && S.pay.people) || {}).some(e => [e.email, e.wasEmail].some(x => String(x || '').toLowerCase() === em));
+    const me = em === String(A.myEmail || '').toLowerCase();
+    return h('div',{class:'small loginfacts'},
+      m.role !== 'owner' && !onTeam ? h('p',null, h('span',{class:'chip amber nomatch'},'Not on Team'), ' This login matches nobody on Team. If nobody uses it, remove it. If someone does, link it to them on Team.') : null,
+      h('p',{class:'muted'}, (a ? 'Added by '+String(a.by).replace(' (sample)','')+' on '+day(a.at) : 'Added before the app kept track')+' · '+
+        (me ? 'That is you, signed in now' : last ? 'Last clock-in from their phone: '+day(last) : 'No clock-in from their phone yet')));
+  }
   function logins(v){
     v.append(head('Access · all locations', 'Team logins', 'Who can sign in, and at what level. Each person sees their own level and below. PINs for store mode are set under Team.'));
     if (A.demo || !sb){ v.append(h('div',{class:'card'}, h('p',null,'In the demo there are no real logins. Once you sign in, the owner adds people here and the app emails them an invite.'))); return; }
     if (A.myRole !== 'owner'){ v.append(A.needLevel('owner','Managing logins')); return; }
     const list = h('div',{class:'list'}, h('p',{class:'muted'},'Loading…'));
-    const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
-      h('label',{class:'f'},'Name', h('input',{type:'text',name:'name',maxlength:'60'})),
+    // Sent here from Store mode: the tablet's own Front desk login (shifts.js ownLoginStep).
+    const dr = A.loginDraft || {};
+    if (dr.name) window.addEventListener('hashchange', function away(){ if (!/^#\/logins/.test(location.hash)){ A.loginDraft = null; window.removeEventListener('hashchange', away); } });
+    const f = h('form',{class:'card grid'}, h('h2',null, dr.name ? 'A login for the store tablet' : 'Add someone'),
+      dr.name ? h('p',{class:'small tabletloginhelp'},'Use an email you can open that nobody else signs in with. After you tap Add: sign out on the tablet, sign in there with this email and the code it gets, then open Store mode.') : null,
+      h('label',{class:'f'},'Name', h('input',{type:'text',name:'name',maxlength:'60',value:dr.name || null})),
       h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',required:true,maxlength:'120',autocomplete:'off'})),
       h('label',{class:'f'},'Level', h('select',{name:'role'}, Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k==='staff'},t)))),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'invite',checked:true}), 'Email them an invite now'),
       h('button',{class:'btn',type:'submit'},'Add'));
-    f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f), email = String(d.get('email')).trim().toLowerCase();
+    f.addEventListener('submit', async e => { e.preventDefault(); A.loginDraft = null; const d = new FormData(f), email = String(d.get('email')).trim().toLowerCase();
       const name = String(d.get('name')||'');
-      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(error.message); toast('Added'); return A.route(); }
+      { const had = await hasLogin(email); if (had) return toast(hadSay(had)); }
+      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(error.message); addedBy(email); toast('Added'); return A.route(); }
       const r = await makeLogin({email, role:String(d.get('role')), name});
       if (r.step === 'login') return toast(r.error);
       A.route();
@@ -419,6 +609,7 @@
     sb.rpc('list_members').then(({data, error}) => {
       if (error) return list.replaceChildren(h('p',{class:'msg err'}, error.message));
       list.replaceChildren(...(data || []).map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
+        loginFacts(m),
         h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');

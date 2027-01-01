@@ -15,13 +15,13 @@
   const SOURCES = {
     shopify: {ic:'🟢', name:'Shopify sales', what:'Every sale, what each item cost you, and how many orders.',
       act:{t:'Connect Shopify', href:'#/shopify'}, owner:true,
-      how:['On a computer, open the app as the owner (View as: Owner).', 'Money > Shopify, type your shop\'s name in Shopify (the word after /store/ in the admin link), tap Connect Shopify.',
+      how:['On a computer, open the app as the owner (View as: Owner).', 'Stock > Shopify, type your shop\'s name in Shopify (the word after /store/ in the admin link), tap Connect Shopify.',
         'Shopify asks you to approve: tap Install. You come back here and the first sync starts.', 'After that, sales come in by themselves about every 15 minutes.'],
       fix:'Item costs come from Shopify too (each product\'s "Cost per item"). Lines with no cost are left out of the margin and flagged.'},
     sales: {ic:'💵', name:'Sales', what:'What came in each day: from Shopify when it is connected, or typed or brought in from another register.',
       act:{t:'Connect Shopify', href:'#/shopify'}, alt:{t:'Type your sales instead', href:'#/sales'}, owner:true,
       how:['No Shopify? Money > Today\'s sales: type the day\'s total from your register, a minute at closing.', 'Or bring in many days at once: export sales by day from Square, Clover, Lightspeed or a spreadsheet and paste it there.',
-        'With Shopify: Money > Shopify > Connect Shopify (owner, once). Days Shopify has are never counted twice.']},
+        'With Shopify: Stock > Shopify > Connect Shopify (owner, once). Days Shopify has are never counted twice.']},
     history: {ic:'🗂️', name:'Older months from Shopify', what:'Months from before the connection, from Shopify\'s own "Sales over time" report.',
       act:{t:'Import Sales over time', href:'#/books'}, owner:true, optional:true,
       how:['In Shopify admin: Analytics > Reports > "Sales over time".', 'Set the dates to the whole year and group by month, then Export (.csv).',
@@ -51,11 +51,12 @@
       short:['Money in a store moves faster than a monthly statement. If margin slips because of a pile of discounts, or labor creeps up because of a slow month, the weekly numbers show it while you can still change the schedule or the order.',
         'Two numbers matter most here. Gross margin is what you keep from each sale after paying for the item. Labor as a % of sales is how much of every dollar goes to pay. Watch both next to the week before, not against perfection.'],
       good:[['Gross margin (books)', 'About 46.6% for a typical independent bookstore (ABACUS-18, 2018 data). This store aims for 50% on special orders.'],
-        ['Payroll as a share of sales', 'About 24% for a typical independent bookstore (same study). Running it yourself, it stays near 0%, and that is normal, not missing.'],
+        ['Payroll as a share of sales', 'About 24% for a typical independent bookstore (same study).', 'Running it yourself, it stays near 0%, and that is normal, not missing.'],
         ['Left over', 'Positive most weeks. One short week is noise; three in a row is a pattern worth a look.']],
-      // Store-type words (Dec 24, zv256): the bookstore figures above are shown only to a bookstore; other kinds see these
-      goodOther:[['Gross margin', 'Steady or rising next to your own weeks before. There is no checked figure for your kind of store here yet; the bookstore one (46.6%, ABACUS-18) is not yours.'],
-        ['Payroll as a share of sales', 'Steady next to your own weeks before. Running it yourself, it stays near 0%, and that is normal, not missing.'],
+      // Store-type words (Dec 24, zv256): the bookstore figures above are shown only to a bookstore; other kinds see these.
+      // Wave 8 (zv315 #10, zv318 #1, zv319 #8): no bookstore figure named at all. A third item shows only with no paid staff.
+      goodOther:[['Gross margin', 'Steady or rising next to your own weeks before. There is no checked figure for your kind of store here yet.'],
+        ['Payroll as a share of sales', 'Steady next to your own weeks before.', 'Running it yourself, it stays near 0%, and that is normal, not missing.'],
         ['Left over', 'Positive most weeks. One short week is noise; three in a row is a pattern worth a look.']],
       deep:['Why weekly and not monthly: a month is four chances to fix something you only see once. Weekly also matches how pay and schedules already run, Sunday to Saturday.',
         'Why gross margin before profit: profit has rent and insurance in it, which barely move. Margin moves with every discount, every vendor choice and every price, so it is the number your own decisions change.',
@@ -77,7 +78,10 @@
       tip:'The books built as you go, so tax time is a download instead of a shoebox.',
       short:['Every purchase you log lands on its tax line the day you log it, with the receipt beside it. Sales come in from Shopify. By January the accountant\'s file is mostly done.',
         'It also tells you during the year what a purchase really costs after the write-off, so you decide with the true number.'],
+      shortOther:['Every purchase you log lands on its tax line the day you log it, with the receipt beside it. Sales are the days you type or ring up. By January the accountant\'s file is mostly done.',
+        'It also tells you during the year what a purchase really costs after the write-off, so you decide with the true number.'],
       good:[['Receipts attached', 'Every purchase over a few dollars'], ['Months filled in', 'All twelve, from Shopify or the import']],
+      goodNoShop:[['Receipts attached', 'Every purchase over a few dollars'], ['Months filled in', 'All twelve, from the days you type']],
       deep:['A write-off you can\'t prove is a write-off you may lose. A record made the same day, with the receipt, is the strongest proof you can have.'],
       theme:'records'},
 
@@ -112,7 +116,8 @@
 
     payroll: {t:'Payroll', sources:[['team','People and pay rates'], ['clock','Hours worked']],
       tip:'Pay runs from the time clock, so the hours, the pay and the taxes all match.',
-      short:['When you run the store alone, this stays empty, and that is right: owners of a one-person LLC take draws, not payroll. The day you hire, it is ready.'],
+      short:['Pay from the clock hours is pay people can check. Save each run by payday, and the books and the tax lines fill themselves.'],
+      shortSolo:['When you run the store alone, this stays empty, and that is right: owners of a one-person LLC take draws, not payroll. The day you hire, it is ready.'],
       good:[['Pay runs', 'On the same day each period'], ['Payroll taxes', 'Set aside the day you pay']],
       deep:['Withheld payroll taxes are held in trust for the government, and the owner can be personally on the hook. Running pay from real hours keeps it clean.'],
       theme:'payrolltax'},

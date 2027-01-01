@@ -3,7 +3,8 @@
 // Anything a region leaves out shows the plain ("neutral") version. Regional campaigns sell one region at a time.
 //
 // Pick a region: Settings saves localStorage 'ss_region'; ?region=neutral|midwest in the address overrides it
-// (handy for a before-and-after). Default: midwest (the first region, Antigo and rural Wisconsin).
+// (handy for a before-and-after). Default: midwest (the first region, Antigo and rural Wisconsin) for a Wisconsin store,
+// plain for any other.
 //
 // Rules for writing a region (checked by node tools/scene-lint.js --region):
 //   - Everything local must come from research or from Christian. Each region lists its sources in `src`.
@@ -75,7 +76,7 @@ window.SSRegion = (function(){
 
       lessons:{
         insurance:{
-          now:'In an old downtown building, one frozen pipe in February or one fall on an icy front step can cost more than the shop clears in a year. A storefront policy runs about $160 a month, and it turns that day into a bad month instead.',
+          now:'In an old downtown building, one frozen pipe in February or one fall on an icy front step can cost more than the shop clears in a year. A business owner\'s policy for a retail store runs about $133 a month (Insureon customers\' median, read December 2026; yours depends on the building, stock and location, so get quotes), and it turns that day into a bad month instead.',
           tip:'You pay a little every month so one bad day doesn\'t take the whole store with it.',
           short:['Insurance moves a big, rare loss off your shoulders for a small, steady price. Most small shops start with a Business Owner\'s Policy (BOP): property (your stock, fixtures and computers, plus the building if you own it), general liability (a customer slips on the ice by your door, or something of theirs gets damaged) and business income (pays your bills while you are closed after a covered loss).',
             'Three words decide what you get back: the limit (the most they pay), the deductible (what you pay first) and replacement cost vs actual cash value (new-for-old, or old minus wear).'],
@@ -123,11 +124,14 @@ window.SSRegion = (function(){
     }
   };
 
-  const pick = () => {
+  // Wave 12 (a04): with no region picked, the Antigo stories show only for a Wisconsin store (A.taxState, facts.js).
+  const chosen = () => {
     let r = null;
     try { r = new URLSearchParams(location.search).get('region') || (location.hash.match(/[?&]region=(\w+)/) || [])[1] || localStorage.getItem('ss_region'); } catch (e) {}
-    return REGIONS[r] ? r : 'midwest';
+    return REGIONS[r] ? r : null;
   };
+  const inWI = () => { try { const A = window.SSApp; return !!(A && A.taxState && A.taxState().wi); } catch (e) { return false; } };
+  const pick = () => chosen() || (inWI() ? 'midwest' : 'neutral');
   const base = {lessons:{}, learn:{}, scenes:{}};
   const copy = o => JSON.parse(JSON.stringify(o));
 
@@ -157,5 +161,7 @@ window.SSRegion = (function(){
   let cur = 'neutral';
   const api = {REGIONS, current:() => cur, set:id => { try { localStorage.setItem('ss_region', id); } catch (e) {} apply(id); }, apply};
   apply(pick());
+  // the store's state can arrive after this file (or change with the store picked)
+  document.addEventListener('ss-facts', () => { if (!chosen() && pick() !== cur) apply(pick()); });
   return api;
 })();

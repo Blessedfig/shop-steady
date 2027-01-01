@@ -1,5 +1,7 @@
 # Downtown Stube art bible
 
+The MBA mentor is **Veronica Vance** (Christian, Dec 28; she was "Margot"). Only the name changed. Her id, file names and the drawing prompts in `prompts.json` still say `margot`, so the approved art stays matched; anything a reader sees says Veronica.
+
 The guides, lessons and story use one cast in one style. These rules make picture number 1,000 look like it came from the same illustrator as picture number 1.
 
 ## The kit
@@ -7,8 +9,8 @@ The guides, lessons and story use one cast in one style. These rules make pictur
 | Piece | Where | Rule |
 |---|---|---|
 | Locked style block | `style` in `app/art/guides/prompts.json` | Never retype, shorten or "improve" it inside a prompt. Change it only in the file, on purpose, with Christian's OK. |
-| Character sheets | `cast` in the same file | One exact sheet each for Walt, Sam, June, Margot, Augustus, Roscoe: face, eyes, hair, body, outfit, colors, prop. |
-| Settings | `settings` | Shop, Margot's high-rise office, Augustus's den, Roscoe's strip-mall office, plain lineup backdrop. |
+| Character sheets | `cast` in the same file | One exact sheet each for Walt, Sam, June, Veronica, Augustus, Roscoe: face, eyes, hair, body, outfit, colors, prop. |
+| Settings | `settings` | Shop, Veronica's high-rise office, Augustus's den, Roscoe's strip-mall office, plain lineup backdrop. |
 | Master reference | `app/art/guides/ref-lineup.png` | The approved six-character lineup. Attach it to every prompt. |
 | Template | `node tools/art-prompt.js <id>` | Builds the whole message. Only the scene line differs between pictures. |
 
@@ -20,12 +22,12 @@ Measured from the approved lineup (see `app/art/guides/height-chart.png`). The s
 |---|---|---|---|---|
 | Sam | 6'2", tallest | 6 | slim, shoulders 1.4 heads wide, legs 52% | slightly large, green, halfway down |
 | Augustus | 6'0" stooped (6'3" straight), head at Sam's brows | 6.5 | bony, shoulders 1.3 heads, legs 50% | smallish, pale blue, deep-set under heavy brows |
-| Margot | 6'0" in loafers | 6.5 | curvy hourglass, shoulders 1.5 heads, hips as wide as shoulders, legs 50%; always modest professional clothes and poses | medium almond, green, behind glasses |
+| Veronica | 6'0" in loafers | 6.5 | curvy hourglass, shoulders 1.5 heads, hips as wide as shoulders, legs 50%; always modest professional clothes and poses | medium almond, green, behind glasses |
 | Roscoe | 5'8" | 5.5 | wiry, shoulders 1.4 heads, legs 50% | medium hazel, a bit above halfway, mobile brows |
 | Walt | 5'3" (glasses to 5'4") | 4.5 | pear-shaped, belly wider than his 1.6-head shoulders, legs 40% | medium, light blue, close to his round nose |
 | June | 5'1" (bun and bow to 5'4") | 5 | petite, shoulders 1.4 heads, legs 47% | the largest of the cast, dark brown, long lashes |
 
-Order, shortest to tallest: June, Walt (heads about level), Roscoe, Margot and stooped Augustus (about level), Sam. Image generators hold this order reliably but not exact inches, so the QA check is the order and the rough gaps, not a ruler.
+Order, shortest to tallest: June, Walt (heads about level), Roscoe, Veronica and stooped Augustus (about level), Sam. Image generators hold this order reliably but not exact inches, so the QA check is the order and the rough gaps, not a ruler.
 
 ## Making a picture
 
@@ -64,7 +66,7 @@ when hands or bodies are wrong.
 ## Warmth in the staging (sitcom stills)
 
 Characters look at each other, with readable feelings: pride, worry, support, admiration. Show care through plain
-actions (a hand on a shoulder, a blanket over a sleeping Walt, a thumbs up). Margot and Roscoe: professional distance,
+actions (a hand on a shoulder, a blanket over a sleeping Walt, a thumbs up). Veronica and Roscoe: professional distance,
 banter, at most a near moment that gets interrupted. Nothing suggestive, no flirt poses, nothing coded. If it would look
 odd in a required staff training video, it fails QA.
 
@@ -87,7 +89,7 @@ The world is a real, planned place with rules and consequences. Christian approv
 The plans and empty sets live in `_art/sets/`:
 - `store-plan.png`: the store, Main Street at the top. Cameras **A** to the window (default), **B** to the nook, **C** at the counter, **D** the back room, **E** outside. The required labor-law posters board hangs in the center of the back-room back wall, beside the time clock and coat hooks, and never moves. So do the EXIT sign, extinguisher and first-aid kit. A narrow broom closet sits on the same back wall between the posters board and the metal shelving (added Dec 4 2026, see the continuity log).
 - `den-plan.png`: Augustus's den with every prop fixed (fieldstone fireplace, walnut shelves with the ladder on the left, the brass-ring floor globe on its three-legged stand by the lake window, two oxblood wingbacks, round walnut table with decanter and two glasses, brass bar cart by the green hall door). Cameras **A** to the fire, **B** to the lake, **C** to the door. Augustus sits in wingback R by the globe.
-- `places-plan.png`: Margot's office and Roscoe's office, one camera each.
+- `places-plan.png`: Veronica's office and Roscoe's office, one camera each.
 - `set-<place>-<camera>.webp`: the empty set picture for each camera. These are the look of record.
 
 Every picture is shot like a multi-camera sitcom:
@@ -110,7 +112,7 @@ Every person's body tells the same story as their face and their line. Each stor
 
 Baselines:
 - Augustus: high warmth and high competence. Slow and still, open palms, steady gaze, leans back only to set up a punchline.
-- Margot: competence first (upright, grounded, steeple), warmed by a head tilt and real smiles. She calls on people with an open palm, never a pointed finger or marker.
+- Veronica: competence first (upright, grounded, steeple), warmed by a head tilt and real smiles. She calls on people with an open palm, never a pointed finger or marker.
 - Roscoe: too much at once. Over-leans and talks with both hands in view, which reads as honest. When he is uneasy about a rule he distances or self-soothes, and that shows his inner conflict.
 - June: fronts whoever she teases. She teases with an eyebrow raise, a head tilt and a closed smile, not a one-sided smirk (that reads as contempt).
 - Walt: big and open, all heart. His tell is self-soothing (rubbing his neck, gripping the mug) when money scares him.
@@ -127,7 +129,7 @@ FAIL blocks drawing or shipping. WARN means look at it, and it may be fine when 
 | Source | Scene guidelines | Lint rule (before / after) |
 |---|---|---|
 | *Cues* (Van Edwards 2022), our summary above | Point at things, never at people; call on people with an open palm. Tease with an eyebrow raise and a closed smile, never a one-sided smirk. The body agrees with the face and the line. Characters look at each other. | `no-pointing`, `smirk`, `mixed-signal`, `gaze` (before); `feel`, `no_pointing`, `gaze` sign-off (after) |
-| Big Five profiles and research (`docs/SITCOM-LESSONS.md`) | Each person behaves from their scores. Margot (C 95) never improvises or gets flustered. Augustus (E 35, N 10) is slow, still and deadpan. June (A 55) pushes but never with contempt. Walt and Sam (A 85 and 90) are never cold or smug. High N shows as self-soothing under stress. | `in-character` (body words per character), `voice` (lines per character: Margot never wings it, Augustus never exclaims, Roscoe never teaches the shortcut) |
+| Big Five profiles and research (`docs/SITCOM-LESSONS.md`) | Each person behaves from their scores. Veronica (C 95) never improvises or gets flustered. Augustus (E 35, N 10) is slow, still and deadpan. June (A 55) pushes but never with contempt. Walt and Sam (A 85 and 90) are never cold or smug. High N shows as self-soothing under stress. | `in-character` (body words per character), `voice` (lines per character: Veronica never wings it, Augustus never exclaims, Roscoe never teaches the shortcut) |
 | Cast direction (`app/sitcom-data.js` header) | Walt has his mug in every store scene. Roscoe is a warm rule breaker, never a villain. Nobody talks to the reader except a marked fourth-wall lesson. | `sheet` (Walt's mug), `in-character`, `gaze` |
 | Flaw, wisdom, app (approved Dec 4) | Every episode runs one beat: a crew member's flaw causes the trouble, a mentor's wisdom (or the reason behind the rule) names the fix, and the takeaway names the app step that makes it easy. | `beat` (WARN until older episodes are rewritten; `--strict` fails it) |
 | Gag and hook rules (Dec 3) | 2 or 3 balloons, punchline last, 80 characters or fewer, nothing trails off; every line pulls toward the lesson; each scene ends on a takeaway (`learn`) tied to the real step (the WHY rule). | `gag`, `why` |
@@ -163,13 +165,13 @@ Characters (compare against the lineup)
 - [ ] Sam: tallest of the crew, shaggy blond tufts, freckles, pine hoodie, mustard lanyard, cuffed jeans, gray scanner.
 - [ ] June: brown skin, high puff bun with pine scarf bow, gold hoops, pencil behind right ear, mustard cardigan, pine trousers, tablet.
 - [ ] June's expression fits the scene: usually a closed-mouth or soft smile, not the wide open grin every time (Christian, Dec 4 2026).
-- [ ] Margot: chestnut waves, tortoiseshell glasses, pine blazer and cropped trousers, cream blouse, portfolio.
+- [ ] Veronica: chestnut waves, tortoiseshell glasses, pine blazer and cropped trousers, cream blouse, portfolio.
 - [ ] Augustus: 86, very tall, stooped, white wispy hair and short beard, round gold specs, navy double-breasted blazer, walnut cane.
 - [ ] Roscoe: wiry, toothy grin, gray temples and a stray curl, mustard/brandy houndstooth coat, pine knit tie, spilling briefcase.
-- [ ] Sizes match the proportion sheet in EVERY picture (Christian, Dec 3: "we want consistent sizes"): order June, Walt, Roscoe, Margot and Augustus, Sam, with the gaps visible (Roscoe a clear 4 inches under Margot, Sam the tallest). Drift fails.
+- [ ] Sizes match the proportion sheet in EVERY picture (Christian, Dec 3: "we want consistent sizes"): order June, Walt, Roscoe, Veronica and Augustus, Sam, with the gaps visible (Roscoe a clear 4 inches under Veronica, Sam the tallest). Drift fails.
 - [ ] Styles match the lineup ("and styles"): hairstyles (June's HIGH PUFF BUN with the bow on top, not loose curls; Walt bald on top with gray sides), outfits, colors and the art style itself. Drift fails; nobody gained or lost an accessory.
 - [ ] Count hands and arms: every person has exactly two arms and two hands (and five fingers on each visible hand); no extra or floating hands.
-- [ ] Margot: curvy figure but modest, professional clothes and framing.
+- [ ] Veronica: curvy figure but modest, professional clothes and framing.
 
 AI errors (zoom in to 100% and check every object, not just faces; Christian caught a hollow book, Dec 3)
 - [ ] Solid objects are solid: books closed and whole (no hollow or open-box books), mugs and glasses have a bottom and a handle that joins, chairs and stools have the right number of legs touching the floor.
@@ -191,3 +193,13 @@ Content
 ## Changing the look
 
 If the style or a character changes, update `prompts.json` first, make a new lineup, get it approved, replace `ref-lineup.png`, then redraw. Mentor pictures used by the lessons badge also carry face points (`face:[x,y]` at 720x480) in `app/basics-data.js`; update them when a mentor picture is redrawn.
+
+## Small misses the Dec 25 2026 check found
+
+Look for these on every new picture, before it is saved:
+- [ ] The store's round wall clock and the back-room time clock both have two hands. ChatGPT often leaves them off.
+- [ ] No black rounded corners, dark top line or white strip down a side. They come from saving a screenshot of ChatGPT's viewer; crop inside the picture.
+- [ ] Augustus's walnut cane has a straight shaft and a round brass knob, never a crook handle.
+- [ ] June has her yellow pencil behind her right ear.
+- [ ] The back room shows both the time clock and the broom closet when that wall is in view.
+- [ ] The storefront is the locked one (`set-shop-E.webp`): hanging wooden sign on an iron bracket, no yellow sign board.

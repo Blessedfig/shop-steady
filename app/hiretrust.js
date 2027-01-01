@@ -33,6 +33,11 @@
   // Wave 2 (zv264): in-home steps and house-cleaning costs only for service store types; shops get shop words.
   const svc = () => ((A.btype && A.btype()) || {}).base === 'services';
   const inHome = () => svc() && !!T().home;
+  // fixw40 (r01): the workers' comp note names Wisconsin only for a Wisconsin store
+  const wcSay = t =>
+    /Wisconsin/.test(t) && A.taxState && !A.taxState().wi
+      ? 'Your state sets when it is required; many states need it from the first employee. Price depends on payroll and job type.'
+      : t;
   const qsFor = () =>
     D.QUESTIONS.filter(q => q[0] !== 'home' || inHome()).map(q =>
       svc() || !/clean a kitchen/.test(q[1])
@@ -135,7 +140,7 @@
             'tbody',
             null,
             D.INSURANCE_RETAIL.map(r =>
-              h('tr', null, h('td', null, h('b', null, r[0])), h('td', null, r[1]), h('td', null, r[2])),
+              h('tr', null, h('td', null, h('b', null, r[0])), h('td', null, r[1]), h('td', null, wcSay(r[2]))),
             ),
           ),
         ),
@@ -338,7 +343,7 @@
         h(
           'p',
           { class: 'small muted' },
-          'Using a screening company? Many give you their own notice and letters; use theirs if they do. The state check through WORCS is not run by a screening company, but the Wisconsin rules below still apply.',
+          "The printed notice must stay on its own page with nothing else added: federal law says so. It is a template for learning, so check it against your screening company's form or with a lawyer first. Using a screening company? Many give you their own notice and letters; use theirs if they do. The state check through WORCS is not run by a screening company, but the Wisconsin rules below still apply.",
         ),
         h('h3', null, 'The Wisconsin test, if something comes up'),
         h(
@@ -384,7 +389,7 @@
                   h('td', null, h('b', null, r[0])),
                   h('td', null, '$' + r[1].toLocaleString()),
                   h('td', null, r[2]),
-                  h('td', null, r[3]),
+                  h('td', null, wcSay(r[3])),
                 ),
               ),
             ),
@@ -530,6 +535,8 @@
     },
   };
 
+  // The printed page holds only the notice and the permission: extra wording, even helpful wording, breaks the federal
+  // "notice alone" rule (Walker v. Fred Meyer, 9th Cir. 2020). Advice about the form belongs on the screen.
   function printNotice() {
     printPage(
       'Background check notice',
@@ -537,11 +544,10 @@
         esc(store()) +
         '</h1><h2>Notice: we may get a background report about you</h2><p>' +
         esc(store()) +
-        ' may obtain a consumer report (a background check) about you from a consumer reporting agency for employment purposes. It may include criminal record information. If we decide not to hire you based in any part on the report, we will first give you a copy of it and a summary of your rights, so you can review it and dispute anything that is wrong.</p>' +
-        '<p><small>This notice is on its own page on purpose: the law says it cannot be part of the job application.</small></p><h2>Your permission</h2><p>I have read the notice above and authorize ' +
+        ' may obtain a consumer report (a background check) about you from a consumer reporting agency for employment purposes. It may include criminal record information.</p><h2>Your permission</h2><p>I have read the notice above and authorize ' +
         esc(store()) +
         ' to obtain a consumer report about me for employment purposes.</p>' +
-        '<p>Printed name: <span class="line" style="display:inline-block;width:60%"></span></p><div class="sig"><div>Signature</div><div>Date</div></div><p style="margin-top:2rem"><small>Template for learning. Check it against your screening company\'s own form or with a lawyer before use.</small></p>',
+        '<p>Printed name: <span class="line" style="display:inline-block;width:60%"></span></p><div class="sig"><div>Signature</div><div>Date</div></div>',
     );
   }
   function printLetter(kind) {
@@ -896,7 +902,7 @@
     const t = T(),
       c = t.cands.find(x => x.id === A.param());
     if (!c) {
-      v.append(h('div', { class: 'card' }, "That candidate isn't here any more."));
+      v.append(h('div', { class: 'card' }, "That candidate isn't here anymore."));
       return;
     }
     c.scores = c.scores || {};
@@ -1027,7 +1033,14 @@
           }),
           hint ? h('span', { class: 'small muted' }, hint) : null,
         );
-    const waitOk = ck.pre ? Math.floor((Date.now() - new Date(ck.pre + 'T12:00:00')) / 864e5) : null;
+    // Full business days since the letter went out (weekends don't count).
+    const bizDays = iso => {
+      let n = 0;
+      const today = new Date().setHours(12, 0, 0, 0);
+      for (const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + 1) < today;) if (d.getDay() % 6) n++;
+      return n;
+    };
+    const waitOk = ck.pre ? bizDays(ck.pre) : null;
     v.append(
       h(
         'div',
@@ -1078,10 +1091,12 @@
               waitOk < 5
                 ? 'Sent ' +
                     waitOk +
-                    ' day' +
+                    ' business day' +
                     (waitOk === 1 ? '' : 's') +
-                    ' ago. Give them a fair chance to respond before deciding (the law sets no exact number; many employers wait at least 5 business days).'
-                : "They've had " + waitOk + ' days to respond.',
+                    ' ago. Give them a fair chance to respond: wait at least 5 business days after they receive it (skip holidays too), longer if you mailed it. Federal law sets no exact number, but California and Illinois require at least 5 business days for criminal records. Check your state.'
+                : "They've had " +
+                    waitOk +
+                    ' business days since you sent it. If you mailed it, allow extra time for it to arrive.',
             )
           : null,
         ck.type === 'cra' && ck.pre ? date('final', '3. Final notice sent (if you decided no)') : null,

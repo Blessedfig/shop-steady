@@ -15,7 +15,7 @@
 
 create extension if not exists pgcrypto with schema extensions;
 
--- ---------- 1. PINs ----------
+-- ---------- 1. PINs ---------- (pins.sql, run after this one, has the newer set_pin and clear_pin_locks; run it again if you run this again)
 create table if not exists public.desk_pins (
   site       text not null,
   person_id  text not null,

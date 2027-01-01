@@ -129,16 +129,19 @@
   // The store's numbers: the same ones Get loan-ready and the lender package use.
   async function numbers(){
     let N = {};
-    try { if (A.capital && A.capital.storeNumbers) N = await A.capital.storeNumbers(); } catch (e){ N = {}; }
-    const lr = LRM(), o = lr.over || {}, val = (k, d) => isNum(o[k]) ? +o[k] : d;
+    const lr = LRM();
+    try { if (A.capital && A.capital.storeNumbers) N = await A.capital.storeNumbers(lr.year); } catch (e){ N = {}; }
+    const o = lr.over || {}, val = (k, d) => isNum(o[k]) ? +o[k] : d;
     const sales = val('sales', N.sales), cogs = val('cogs', N.cogs), profit = val('profit', N.profit);
     let debtYear = isNum(o.debtYear) ? +o.debtYear : 0;
     if (!isNum(o.debtYear) && A.capital && A.capital.debtYear) (N.loans || []).forEach(x => { try { debtYear += A.capital.debtYear(x, lr, sales); } catch (e){} });
     debtYear += +o.otherDebtYear || 0;
-    const amount = isNum(lr.amount) ? +lr.amount : null, rate = isNum(lr.rate) ? +lr.rate : null, years = isNum(lr.years) ? +lr.years : null;
+    // only what the owner set on Get loan-ready, never the starting slider values (wave 8, zv320 #1)
+    const ak = A.capital && A.capital.asked ? A.capital.asked(lr) : lr;
+    const amount = isNum(ak.amount) ? +ak.amount : null, rate = isNum(ak.rate) ? +ak.rate : null, years = isNum(ak.years) ? +ak.years : null;
     const pay = amount && rate != null && years && A.capital && A.capital.pmt ? A.capital.pmt(amount, rate, years) : null;
     return {N, sales, cogs, profit, interest:val('interest', N.interest || 0), dep:val('dep', N.dep || 0), debtYear:r2(debtYear), amount, rate, years, pay,
-      purpose:((A.capital && A.capital.purposes) || []).find(p => p[0] === lr.purpose), typed:['sales','cogs','profit'].some(k => isNum(o[k])), src:N.src || null,
+      purpose:((A.capital && A.capital.purposes) || []).find(p => p[0] === ak.purpose), typed:['sales','cogs','profit'].some(k => isNum(o[k])), src:N.src || null,
       months:N.c ? N.c.months : null, now:N.now || null, loans:N.loans || []};
   }
   const yearsOpen = () => { const y = fact('business.year_started'); return isNum(y) ? Math.max(0, yearNow() - +y) : null; };
@@ -154,7 +157,7 @@
     }
     if (key === 'identity'){
       const nm = (A.site() || {}).name, st = fact('business.store_type'), city = fact('business.city'), state = fact('business.state'), yo = yearsOpen();
-      add([nm, st].filter(Boolean).join(': ') || 'Name the store in Store setup.', '#/facts', 'Store facts');
+      add([nm, st].filter(Boolean).join(': ') || 'Name the store in Store facts.', '#/facts', 'Store facts');
       if (city || state) add('In ' + [city, state].filter(Boolean).join(', ') + (fact('business.downtown') === 'yes' ? ', downtown' : ''), '#/facts', 'Store facts');
       add(yo != null ? 'Open ' + (yo === 0 ? 'less than a year' : yo + (yo === 1 ? ' year' : ' years')) + ' (since ' + fact('business.year_started') + ')' : 'Year you started: not filled in yet', '#/facts', 'Store facts');
     }
@@ -189,7 +192,9 @@
     }
     if (key === 'stress' && n.sales && n.profit != null){
       const ds = n.debtYear + (n.pay ? n.pay * 12 : 0), mg = n.cogs != null ? 1 - n.cogs / n.sales : 0.45, cf = n.profit + n.interest + n.dep;
-      if (ds > 0) add('If sales fell 15%, coverage would be ' + cov((cf - n.sales * 0.15 * mg) / ds) + ' (now ' + cov(cf / ds) + ').', '#/loanready', 'Get loan-ready');
+      // w23 (a02): income tax (or owner draws, when more) comes off first, as on Get loan-ready
+      const out = p => (A.capital && A.capital.cashOut ? A.capital.cashOut(n.N, p, LRM()) : 0), low = n.profit - n.sales * 0.15 * mg;
+      if (ds > 0) add('If sales fell 15%, coverage would be ' + cov((cf - n.sales * 0.15 * mg - out(low)) / ds) + ' (now ' + cov((cf - out(n.profit)) / ds) + '), after income tax.', '#/loanready', 'Get loan-ready');
     }
     return out;
   }
@@ -390,7 +395,7 @@
       h('section', null, h('h2', null, 'Contents'), h('ol', {class:'small'}, ...secs.map(s => h('li', null, s.t)), h('li', null, 'Attached papers'))),
       ...body,
       h('section', null, h('h2', null, (secs.length + 1) + '. Attached papers'), h('ul', {class:'small'}, ...att.map(([t]) => h('li', null, (paperOn(t) ? '☑ ' : '☐ ') + t)))),
-      h('p', {class:'small muted lr-foot'}, 'Made with Downtown Stube. ' + a.t + ' version.'));
+      h('p', {class:'small muted lr-foot'}, a.t + ' version.')); // Dec 27 (a02): no app name on papers for a bank
   }
 
   // ---------- #/building ----------
@@ -410,10 +415,10 @@
       const sq = factShow('building.total_sqft');
       fill(c1, h('h2', null, 'The basics'), h('label', {class:'f'}, 'Own or rent?', sel, h('span', {class:'small muted'}, 'Saved in store facts, so every screen reads the same answer.')),
         h('p', {class:'small'}, 'Size: ', sq && sq !== '—' ? sq : 'not filled in yet', ' · ', h('a', {href:'#/facts/rooms'}, factHas('building.total_sqft') ? 'Rooms' : 'Add your rooms')),
-        h('div', {class:'grid'}, inp('built', 'Year built (about)', {ph:'e.g. 1905'}), inp('floors', 'Floors, basement included', {ph:'e.g. 3'}), inp('units', 'Apartments or other tenants', {ph:'e.g. 3'}),
+        h('div', {class:'grid'}, inp('built', 'Year built (about)', {ph:'e.g. 1920'}), inp('floors', 'Floors, basement included', {ph:'e.g. 2'}), inp('units', 'Apartments or other tenants', {ph:'e.g. 2'}),
           ...(own === 'rent' ? [inp('rent', 'Rent, a month', {ph:'e.g. 1200'}), inp('leaseEnd', 'Lease ends', {type:'date'}), h('label', {class:'f'}, 'Who fixes the roof and heat?', (() => { const s = h('select', {'aria-label':'Who fixes the roof and heat'}, ...[['','Pick one'],['landlord','The landlord'],['me','I do (check the lease)'],['split','It depends (read the lease)']].map(([k, t]) => h('option', {value:k, selected:(b.fixes || '') === k}, t))); s.onchange = () => { b.fixes = s.value; save(); }; return s; })())] :
-            [inp('value', 'What it\'s worth, about', {ph:'e.g. 180000', help:'An assessment or appraisal; say which in your notes.'}), inp('owed', 'Owed on it', {ph:'e.g. 0'}), inp('mortgage', 'Mortgage payment, a month', {ph:'e.g. 0'})]),
-          inp('tax', 'Property tax, a year', {ph:'e.g. 3600'}), inp('ins', 'Building insurance, a year', {ph:'e.g. 2300'}), inp('util', 'Heat, power and water, a year', {ph:'e.g. 6500'})),
+            [inp('value', 'What it\'s worth, about', {ph:'e.g. 150000', help:'An assessment or appraisal; say which in your notes.'}), inp('owed', 'Owed on it', {ph:'e.g. 0'}), inp('mortgage', 'Mortgage payment, a month', {ph:'e.g. 0'})]),
+          inp('tax', 'Property tax, a year', {ph:'e.g. 2700'}), inp('ins', 'Building insurance, a year', {ph:'e.g. 1900'}), inp('util', 'Heat, power and water, a year', {ph:'e.g. 4800'})),
         h('label', {class:'f'}, 'Notes (assessment vs appraisal, history, quirks)', (() => { const t = h('textarea', {rows:'2', 'aria-label':'Building notes'}, b.notes || ''); t.onchange = () => { b.notes = t.value; save(); }; return t; })()),
         costLine());
     }

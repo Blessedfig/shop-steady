@@ -111,7 +111,7 @@
         numbers:{head:'A shared password stays shared: everyone who ever saw it can still sign in.', unit:'people', rows:[['bad','Who can still sign in as the owner, password shared since 2019',9],['good','Who can sign in, one account each, removed when they left',2]],
           note:'Example: a store that has had 9 people over the years, 2 working now. Shopify: the owner shouldn\'t share their login with anyone, including staff; each user gets a unique staff account with specific permissions.',
           src:[['Shopify Help Center, Account security', SH_SEC]]},
-        learn:'Margot\'s rule: one login per person, two-step on for the owner, and remove access the day someone leaves.', step:2}]},
+        learn:'Veronica\'s rule: one login per person, two-step on for the owner, and remove access the day someone leaves.', step:2}]},
     'lesson:scanner': {ep:'Beep', trope:'The new gadget', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-scanner-1',
         say:[['walt','It beeps but nothing happens. It\'s broken.', 30], ['june','It\'s typing into the tablet in the back room.', 70], ['walt','So the back room bought forty books.', 30]],
@@ -134,9 +134,10 @@
     independence:['handoff','checklist'],
     testbuys:['trends','keepmin'],
     trial:['pivot'],
-    golive:['shopifyconnect','disaster'],
+    golive:['shopifyconnect','disaster'], easysetup:['shopifyconnect'], bringin:['shopifyconnect'],
     storeway:['greet','teamvoice'],
-    glance:['allin','bills']
+    glance:['allin','bills'],
+    changes:['access']
   });
   if (B.tipAt) ['govpath','shopify','scanner','ripple','golive','storeway','glance'].forEach(k => delete B.tipAt[k]);
 

@@ -25,13 +25,13 @@ window.APP_DATA = {
   // Add a type by copying one of these. "modules" lists the module ids that start switched on for that type.
   BUSINESS_TYPES: {
     bookstore: {name:'Bookstore', tiers:{staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'},
-      items:'titles', usesIsbn:true, modules:['shifts','scanner','frontdesk','training','guides','till','register','shopify','posguide','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','listorder','wantbook','usedbooks','oneoff','bookintake','stackprice','talkorder','testbuys','notes','taxlog','receiving','allin','keepstock','trends','bookmix','buybudget','reinvest','shelfcount','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
+      items:'titles', usesIsbn:true, modules:['shifts','scanner','frontdesk','training','guides','till','register','shopify','posguide','desk','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','trace','listorder','fast','wantbook','usedbooks','oneoff','bookintake','stackprice','talkorder','testbuys','notes','taxlog','receiving','allin','keepstock','trends','bookmix','buybudget','restock','reinvest','shelfcount','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
     retail:    {name:'Retail shop', tiers:{staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'},
-      items:'products', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','register','shopify','posguide','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','oneoff','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
+      items:'products', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','register','shopify','posguide','desk','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','trace','oneoff','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
     cafe:      {name:'Café or food counter', tiers:{staff:'Barista', lead:'Shift lead', manager:'Manager', owner:'Owner'},
-      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','register','shopify','posguide','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
+      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','register','shopify','posguide','desk','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','trace','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']},
     services:  {name:'Services or rentals', tiers:{staff:'Front desk', lead:'Lead', manager:'Manager', owner:'Owner'},
-      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','register','shopify','posguide','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']}
+      items:'supplies', usesIsbn:false, modules:['shifts','scanner','frontdesk','training','guides','till','register','shopify','posguide','desk','ask','hr','hiretrust','decide','ripple','weekly','events','voice','count','people','catalog','orders','trace','notes','taxlog','receiving','allin','keepstock','trends','mailwatch','inventory','expenses','setup','logins','alerts','bizinfo','govpath','handover']}
   },
   // Paused for now (Dec 4 review): built and working, but off for new stores until real use shows they're worth the upkeep.
   // The owner can still switch any of them on under Modules.
@@ -49,6 +49,10 @@ window.APP_DATA = {
   // Modules the owner can switch on per location and per role (Modules screen). Feature files add their own with SSApp.register.
   MODULES: {},
   SEED: {
+    // Wave 10 (council r127 A): the sample store is in Wisconsin, saved like any owner would (state and its 5.5% rate).
+    // Nothing else falls back to Wisconsin: a new store starts with no state and no rate.
+    facts: {facts: {main: {'business.state': {val:'WI', source:'typed'}}, stays: {'business.state': {val:'WI', source:'typed'}}}, migrated: {}, spaces: [], routines: []},
+    people: {margin: {taxPct: 5.5}},
     inv: {
       main: [
         {isbn:'9780000000101', t:'Little Women', a:'Louisa May Alcott', cat:'Fiction', cond:'new', have:2, min:3, sold30:9, cost:10.80, price:18.00, vendor:'Penguin Random House (direct)', lead:4, src:'stock'},
@@ -77,5 +81,5 @@ window.APP_DATA = {
         {id:'si2', src:'airbnb', kind:'stay', key:'airbnb|stay|HMSAMPLE2|', code:'HMSAMPLE2', listing:'Sample loft', unit:'Unit A', guest:'Sample Guest', checkIn:'2026-11-20', checkOut:'2026-11-23', nights:3, gross:345, cleaning:45, fees:10.35, tax:18.98, taxBy:'platform', payout:334.65, paidOn:'2026-11-21'},
         {id:'si3', src:'vrbo', kind:'stay', key:'vrbo|SAMPLE-VR1|r1', code:'SAMPLE-VR1', listing:'Sample suite', unit:'Unit B', guest:'Sample Guest', checkIn:'2026-11-14', checkOut:'2026-11-16', nights:2, gross:230, cleaning:0, fees:18.40, tax:12.65, taxBy:'platform', payout:211.60, paidOn:'2026-11-15'}]}}
   },
-  EXP_CATS: ['Inventory purchases','Supplies','Shipping and postage','Rent or mortgage','Utilities','Phone and internet','Payroll','Payroll taxes','Insurance','Licenses and permits','Card processing fees','Software and subscriptions','Marketing and events','Meals (business)','Travel','Vehicle (actual costs)','Professional fees','Education and training','Repairs','Other']
+  EXP_CATS: ['Inventory purchases','Food and ingredients','Supplies','Shipping and postage','Rent or mortgage','Utilities','Phone and internet','Payroll','Payroll taxes','Insurance','Licenses and permits','Card processing fees','Software and subscriptions','Marketing and events','Meals (business)','Travel','Vehicle (actual costs)','Professional fees','Education and training','Repairs','Other']
 };

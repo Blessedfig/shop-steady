@@ -54,7 +54,7 @@
   const ALL = () => KD().STARTERS.concat(A.D.TYPE_JOBS || []);
   const starters = () => ALL().filter(s => !s[7] || s[7].includes(btypeId())).filter(s => !(KH().skip[site()] || {})[s[0]]);
   const starter = id => ALL().find(s => s[0] === id);
-  const me = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k.n : A.me(); };
+  const me = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const now = () => new Date().toISOString();
 
   // ---------- places ----------
@@ -171,6 +171,7 @@
       rec.onend = rec.onerror = () => { rec = null; b.textContent = label; b.disabled = false; box.focus(); };
       try { rec.start(); } catch(e){ rec = null; b.textContent = label; b.disabled = false; } }}, label);
     return b; }
+  A.talkButton = mic; // the same button on other screens (heard.js)
   const bar = (done, total, label) => h('div',null, h('div',{class:'trbar','aria-label':label}, h('span',{style:'width:'+Math.round(done/Math.max(1, total)*100)+'%'})), h('p',{class:'small muted'}, label));
 
   // ---------- the lesson, as staff see it ----------
@@ -459,14 +460,39 @@
   }
   // For June: every ready item, as one searchable entry (title, steps, where, why).
   A.knowCorpus = () => ready().filter(visibleTo).map(x => ({t:x.t, body:(x.steps || []).join(' ')+(placeName(x.where) ? '\nWhere: '+placeName(x.where) : '')+(x.why ? '\nWhy: '+x.why : ''), href:'#/know/'+x.id, label:'How we do it here'}));
-  A.knowMine = () => KH().asks.filter(a => a.site === site() && a.by === me()); // I need the owner: my questions
+  // Anchor 18 (a10): a note the app sent by itself (a.auto: a coworker's old open clock-in) is not one of my questions
+  A.knowMine = () => KH().asks.filter(a => a.site === site() && a.by === me() && !a.auto); // I need the owner: my questions
+  A.knowAsksAbout = f => KH().asks.filter(a => a.site === site() && f(a)); // anchor 3 (a10): asks that name a person
+  // Dec 27 (a12): a second time fix for the same person and day (a start time, then "My time is wrong today") joins the
+  // one still waiting, so the owner sees one and can't fix the time twice. The new words lead; the earlier ones stay
+  // only if the new ones leave out a start or stop time.
+  const FIX = /^(?:TODAY: )?TIME FIX: /, fixDay = x => (String(x).match(/ on ([A-Z][a-z]+, [A-Z][a-z]+ \d{1,2})\b/) || [])[1] || '';
+  const fixWho = x => (String(x).match(/^(?:TODAY: )?TIME FIX: This is (.+?)\. /) || [])[1] || '';
+  // Security read Dec 27: a store tablet's fix with no name never joins (anyone can send one there), and the earlier
+  // words always stay when any time in them differs, so a second fix can't erase someone's first.
+  const tabletDev = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
+  const fixTimes = x => (String(x).match(/\d{1,2}:\d\d\s*[AP]M/gi) || []).map(t => t.replace(/\s+/g, '').toUpperCase());
+  function fixJoin(q, more){ const day = fixDay(q), who = fixWho(q); if (!FIX.test(q) || !day || (!who && tabletDev())) return false;
+    const old = KH().asks.find(a => a.site === site() && a.by === me() && !a.done && FIX.test(a.q || '') && fixDay(a.q) === day
+      && (who ? A.samePerson(fixWho(a.q), who) : !fixWho(a.q))); if (!old) return false;
+    const body = x => x.replace(FIX, '').trim(), nowT = new Set(fixTimes(body(q)));
+    const keep = ['started at', 'stopped at'].some(w => body(old.q).includes(w) && !body(q).includes(w)) || fixTimes(body(old.q)).some(t => !nowT.has(t));
+    const pre = (/^TODAY: /.test(q) || /^TODAY: /.test(old.q) ? 'TODAY: ' : '')+'TIME FIX: ', was = keep ? ' Earlier I wrote: '+body(old.q) : '';
+    // Anchor 7 (security): words that don't fit whole start a new ask, so nothing anyone wrote is cut off
+    if ((pre+body(q)+was).length > 1200) return false;
+    old.q = pre+body(q)+was; if (more) Object.assign(old, more);
+    old.at = now(); old.joined = (old.joined || 0) + 1; KH().asks.splice(KH().asks.indexOf(old), 1); KH().asks.unshift(old); return true; }
   // Round 40 (zv192, zv191, zv181; council r83): the Ask box and I need the owner both land here, so the same question
   // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).
   const sameQ = x => String(x || '').replace(/^TODAY: /, '').replace(/[?.!\s]+$/, '').trim().toLowerCase();
-  A.knowAsk = q => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
-    const a = {id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()};
+  A.knowAsk = (q, more) => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
+    if (fixJoin(String(q), more)){ A.save(); return 'joined'; }
+    const a = Object.assign({id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()}, more || {}); // more: {off:day, pid} for a day off (shifts.js)
     if (A.askTest()) a.test = S().tier; // wave 2 (zv269): sent from "View as", under your own login: a test, and labelled so
-    KH().asks.unshift(a); KH().asks.splice(50); A.save(); };
+    KH().asks.unshift(a);
+    // Dec 24 stress test: the list was cut at 50, answered or not, so waiting questions vanished. Only answered ones go.
+    { const L = KH().asks; for (let i = L.length - 1; i >= 0 && L.length > 50; i--) if (L[i].done) L.splice(i, 1); }
+    A.save(); };
   // Signed in and viewing below your own level ("View as"): what you send goes out under your own login.
   A.askTest = () => !!(A.myRole && RANK[A.myRole] > (RANK[S().tier] || 1));
   // For Today's checklist: the how-to behind a step with the same title.
@@ -482,48 +508,86 @@
   // owner lists every open question (not their own), with Reply (the words go back under My questions) and Done.
   // An ask: {id, site, q, by, at, done?, reply?, repliedBy?, repliedAt?}; done = 'reply' | 'closed' | 'dismissed' | a how-to id.
   // A test sent from "View as" (a.test) shows too, even though it is under your own name, marked as a test.
-  const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && (a.by !== me() || a.test));
+  // fixw35 (a09): a time-off ask about your own days never waits for your own OK, a test from View as included.
+  const meId = () => { const w = A.whoNow && A.whoNow(); return w ? w.id : A.myPay && A.myPay.id; };
+  const ownOff = a => !!a.off && (a.by === me() || (!!a.pid && a.pid === meId()));
+  const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && (a.by !== me() || a.test) && !ownOff(a));
   const testChip = a => a.test ? h('span',{class:'chip amber'},'Test from View as '+A.tierName(a.test)) : null;
   A.askedOpen = () => (isMgr() ? openAsks() : []);
+  // Wave 5 (zv291 #1): once a person's time is fixed or added on Timesheets, their waiting time fix is answered, so
+  // "Waiting for the owner" goes away and the owner doesn't fix it twice. name: the person on the team list.
+  A.timeFixDone = (name, note) => { const nm = String(name || ''), bare = nm.replace(/ \(sample\)$/, '');
+    KH().asks.filter(a => a.site === site() && !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.by !== me() && (a.by === nm || a.by === bare))
+      .forEach(a => Object.assign(a, {reply:note, repliedBy:me(), repliedAt:now(), done:'reply'})); };
+  // A manager's own time fix: it waits for the owner or another manager (never their own OK). Said on their Asked of you.
+  const ownFixes = () => KH().asks.filter(a => a.site === site() && !a.done && !a.test && a.by === me() && /^(?:TODAY: )?TIME FIX:/.test(a.q || ''));
+  const ownFixLine = () => { if (S().tier === 'owner' || !ownFixes().length) return null;
+    // Wave 6 (zv302 #5): "It went to the owner and Max" when Max sent it. A login name and a team name can differ
+    // ("Max", "Max Ruiz"), so the first name is compared too.
+    const first = x => String(x || '').replace(/ \(sample\)$/, '').split(' ')[0].toLowerCase(), mine = p => A.samePerson(p.n, me()) || (A.myPay && p.id && p.id === A.myPay.id);
+    const others = (A.teamNow ? A.teamNow() : []).filter(p => p.tier === 'manager' && !mine(p)).map(p => p.n.replace(/ \(sample\)$/, ''));
+    return h('p',{class:'small ownfixline'}, h('span',{class:'chip amber'},'Your time fix'), ' It went to the owner'+(others.length ? ' and '+others.join(', ') : '')+'. A manager can\'t OK their own time fix, so it isn\'t in your list.'); };
   const urgentQ = a => /^TODAY: /.test(a.q);
+  // Dec 27 (a10): a no-PIN stop time names whoever was picked. If that person clocked out with their PIN that day, say so.
+  const pinOutLine = a => { const m = /^(?:TODAY: )?TIME FIX: This is (.+?)\. /.exec(a.q || ''), SH = window.SSShifts;
+    const at = m && (a.noPin || /I have no PIN/.test(a.q)) && SH && SH.pinOutOn ? SH.pinOutOn(m[1], a.at) : '';
+    return at ? h('p',{class:'small pinout'}, h('b',null, m[1].replace(/ \(sample\)$/, '').split(' ')[0]+' clocked out with PIN at '+new Date(at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+'.'), ' Check before you add this time.') : null; };
   function askRow(a){
     const box = h('textarea',{rows:'2',maxlength:'600','aria-label':'Your reply to '+(a.by || 'them'),placeholder:'e.g. Yes, up to 20% off a bent cover. Write it on the receipt.'});
     const form = h('form',{class:'grid askreply',hidden:true,onsubmit:e => { e.preventDefault(); const t = box.value.trim(); if (!t) return box.focus();
-      Object.assign(a, {reply:t.slice(0, 600), repliedBy:me(), repliedAt:now(), done:'reply'}); A.save(); toast('Sent. '+(a.by || 'They').replace(' (sample)','')+' sees your reply under My questions on I need the owner.'); A.route(); }},
+      Object.assign(a, {reply:t.slice(0, 600), repliedBy:me(), repliedAt:now(), done:'reply'}, a.off ? {offNo:true} : {}); A.save(); toast('Sent. '+(a.by || 'They').replace(' (sample)','')+' sees your reply under My questions on I need the owner.'); A.route(); }},
       box, h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Send reply'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { form.hidden = true; }},'Cancel')));
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
       h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
-      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
+      // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
+      a.noPin || /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
+      pinOutLine(a), // Dec 27 (a10)
+      /^(?:TODAY: )?TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
+      // Dec 27 (a09): a day off asked in the app: Approve keeps it as a day off on Schedule (shifts.js), Decline says so
+      // Anchor 11 (a09): Approve and Decline show the message first, with an optional line (shifts.js offPanel)
+      a.off && A.offPanel ? A.offPanel(a) : null,
+      // Dec 27 (a09): a manager's FYI needs no answer: Seen, not Reply
+      a.fyi ? h('div',{class:'row'}, h('button',{class:'btn sm fyiseen',type:'button',onclick:() => { Object.assign(a, {done:'seen', repliedBy:me(), repliedAt:now()}); A.save(); A.route(); }},'Seen')) :
+      h('div',{class:'row'}, a.off ? null : h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
           A.undoToast('Marked done.', () => { delete a.done; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }, 15000, 'Undo'); }},'Done'),
-        A.viewOn('teach') ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
+        A.viewOn('teach') && !a.off ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
       form);
   }
+  // fixw35 (anchor 23, a11): an ask taken back today (Undo on Need a decision?) stays in the list struck through, with no
+  // Reply or Done, so nobody acts on it
+  const backRows = () => { const L = KH().asks.filter(a => a.site === site() && a.back && a.by !== me() && Date.now() - Date.parse(a.back) < 12 * 36e5);
+    return L.length ? h('ul',{class:'asklist askbacks'}, L.map(a => h('li',{class:'askrow askback'}, h('span',{class:'small muted'}, (a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '),
+      h('s',null, '“'+a.q.replace(/^TODAY: /,'')+'”'), ' ', h('span',{class:'chip grey'},'Taken back: nothing to do')))) : null; };
   function askedCard(all){
-    const l = openAsks(); if (!l.length && !all) return null;
+    const l = openAsks(), oks = [A.okRows, A.drawerOKRows, A.teamOKRows].flatMap(f => (f ? f() : [])); if (!l.length && !oks.length && !all) return null;
     l.sort((x, y) => urgentQ(y) - urgentQ(x));
     const shown = all ? l : l.slice(0, 3);
     return h('section',{class:'card askedcard','aria-label':'Asked of you'},
-      h('h2',null, '✋ Asked of you ('+l.length+')'),
-      l.length ? h('p',{class:'small muted'}, 'Staff questions and time fixes, sent with I need the owner. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
-      h('ul',{class:'asklist'}, shown.map(askRow)),
+      h('h2',null, '✋ Asked of you ('+(l.length + oks.length)+')'),
+      // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
+      oks.length ? [h('p',{class:'small'}, h('b',null,'A clock time, a drawer or a team change, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
+      l.length ? h('p',{class:'small muted'}, 'Staff questions, time fixes and time-off asks. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions and time-off asks show here and at the top of Today.'),
+      h('ul',{class:'asklist'}, shown.map(askRow)), backRows(), ownFixLine(),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
-  A.askedCard = () => (isMgr() ? askedCard(false) : null);
-  // Wave 2 (zv265): with nothing waiting the card is gone, and a manager could not find where staff questions land.
-  A.homeHooks.push(box => { if (!isMgr() || openAsks().length) return;
-    box.append(h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: nothing waiting'),
-      h('p',{class:'small muted'},'Staff questions and time fixes land at the top of Today, for the owner and managers, with a Reply box.'),
-      h('a',{class:'small',href:'#/asked'},'Open Asked of you ›'))); });
+  // Wave 2 (zv265): with nothing waiting the card was gone, and a manager could not find where staff questions land.
+  // Wave 6 (zv302 #2, council r124 B12): the empty line was folded under More on Today, so "nothing waiting" looked the
+  // same as "looking in the wrong place". It now always sits near the top of Today, with 0 too.
+  const emptyCard = () => h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: 0 waiting'), ownFixLine(),
+    h('p',{class:'small muted'},'Staff questions, time fixes and time-off asks show here, for the owner and managers. ', h('a',{href:'#/asked'},'Open Asked of you ›')));
+  const setupFirst = () => S().tier === 'owner' && A.quickStartLeft && A.quickStartLeft(); // a brand-new store: setup leads
+  const okWaiting = () => [A.okRows, A.drawerOKRows, A.teamOKRows].some(f => f && f().length); // wave 6 roles: owner OKs
+  A.askedCard = () => (!isMgr() ? null : openAsks().length || okWaiting() ? askedCard(false) : setupFirst() ? null : emptyCard());
   function askedView(v){
-    v.append(head('Today', 'Asked of you', 'Questions the team sent with I need the owner. Reply, or mark them done.'));
+    v.append(head('Today', 'Asked of you', 'Questions and time-off asks from the team. Reply, Approve, or mark them done.'));
     if (!isMgr()){ v.append(A.needLevel('manager', 'Asked of you')); return; }
-    v.append(askedCard(true));
+    A.add(v, askedCard(true));
     const past = KH().asks.filter(a => a.site === site() && a.done).slice(0, 15);
     if (past.length) v.append(h('section',{class:'card','aria-label':'Answered'}, h('h2',null,'Answered lately'),
-      h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h('span',null, a.q.replace(/^TODAY: /,'')),
-        h('span',{class:'small'}, a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
+      h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h(a.back ? 's' : 'span',null, a.q.replace(/^TODAY: /,'')),
+        h('span',{class:'small'}, a.back ? ' · Taken back: nothing to do' : a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'seen' ? ' · Seen' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
   }
 
   // Owner's Today: one training question (staff questions are on Asked of you, above).

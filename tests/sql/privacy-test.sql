@@ -32,6 +32,14 @@ begin
   if n <> 0 then raise exception 'staff read expenses'; end if;
   select count(*) into n from public.read_docs(array['stays']);
   if n <> 0 then raise exception 'staff read rental money'; end if;
+  -- the 30-second check (read_new_docs) follows the same rules, and leaves the contents out when the version is the same
+  select data into d from public.read_new_docs('{"inv":null}');
+  if d is null or d::text like '%cost%' then raise exception 'read_new_docs: staff should get inv without costs, got %', d; end if;
+  if d is distinct from (select r.data from public.read_docs(array['inv']) r) then raise exception 'read_new_docs and read_docs differ'; end if;
+  select count(*) into n from public.read_new_docs('{"exp":null,"stays":7,"shifts":1}');
+  if n <> 1 then raise exception 'read_new_docs: staff should get shifts only, got % areas', n; end if;
+  if (select data from public.read_new_docs('{"shifts":1}')) is not null then raise exception 'read_new_docs sent an area that did not change'; end if;
+  if (select version from public.read_new_docs('{"shifts":1}')) <> 1 then raise exception 'read_new_docs: wrong version'; end if;
   select count(*) into n from public.app_docs where key in ('shifts','inv','exp');
   if n <> 0 then raise exception 'staff read masked areas straight from the table (% rows)', n; end if;
   -- saves keep what staff couldn't see
@@ -62,6 +70,26 @@ begin
   select count(*) into n from public.push_subs; if n <> 0 then raise exception 'staff saw someone else''s alert devices'; end if;
   insert into public.push_subs (endpoint, p256dh, auth) values ('https://push.test/desk', 'k', 'a');
   select count(*) into n from public.push_subs; if n <> 1 then raise exception 'staff should see only their own device, saw %', n; end if;
+end $$;
+-- Dec 25 (wave 10): a manager's save can't change the owner's Need a decision? settings, but the rest of the save stands
+reset role;
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
+insert into public.desk_members (email, role) values ('mgr@test.local','manager') on conflict (email) do update set role = excluded.role;
+delete from public.app_docs where key = 'handbook';
+insert into public.app_docs (key, data, version) values ('handbook', '{"main":{"away":{"on":false,"lim":{"refund":25}},"awayLog":[]}}', 1);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"mgr@test.local","sub":"00000000-0000-0000-0000-000000000003"}', true);
+do $$
+declare d jsonb;
+begin
+  perform public.save_doc('handbook', '{"main":{"away":{"on":true,"charge":"Mo","lim":{"refund":500}},"awayLog":[{"id":"w1"}]},"b":{"away":{"on":true}}}', 1);
+  select data into d from public.read_docs(array['handbook']);
+  if (d -> 'main' -> 'away' -> 'lim' ->> 'refund') is distinct from '25' or (d -> 'main' -> 'away' ->> 'on')::boolean then raise exception 'a manager changed the owner''s settings: %', d; end if;
+  if jsonb_array_length(d -> 'main' -> 'awayLog') is distinct from 1 then raise exception 'a manager''s decision log was lost: %', d; end if;
+  if d -> 'b' ? 'away' then raise exception 'a manager added owner settings for a new location: %', d; end if;
+  perform public.save_doc('handbook', '{"b":{"awayLog":[]}}', (select version from public.read_docs(array['handbook'])));
+  select data into d from public.read_docs(array['handbook']);
+  if (d -> 'main' -> 'away' -> 'lim' ->> 'refund') is distinct from '25' then raise exception 'a manager dropped the owner''s settings by leaving the location out: %', d; end if;
 end $$;
 -- the owner still sees everything
 set local role authenticated;

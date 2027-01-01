@@ -16,3 +16,10 @@ create table if not exists storage.buckets (id text primary key, name text, publ
 create table if not exists storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, metadata jsonb, created_at timestamptz default now());
 alter table storage.objects enable row level security;
 grant usage on schema auth, storage, extensions to anon, authenticated, service_role;
+-- Supabase gives its web roles every right on each new table, view, function and sequence in "public" (and on storage). A
+-- plain Postgres doesn't, which hid a real hole: a view anyone could write to. The files have to take back what isn't meant.
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+grant all on all tables in schema storage to anon, authenticated, service_role;

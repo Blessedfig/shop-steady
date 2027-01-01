@@ -27,7 +27,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // a fake signed-in owner whose database says when the last backup ran
   const as = (role, lastHoursAgo) => page.evaluate(([role, ago]) => {
     const A = SSApp; A.state().tier = role; A.myRole = role; A.save(true); A.fillSwitchers && A.fillSwitchers();
-    A.demo = false; A.backupNoteReset();
+    A.demo = false; A.backupNoteReset(); localStorage.removeItem('shop-steady-backup-note');
     A.sb = { rpc: async () => ({ data: { last_backup: ago == null ? null : { at: new Date(Date.now() - ago * 36e5).toISOString() } }, error: null }) };
   }, [role, lastHoursAgo]);
 
@@ -35,12 +35,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await note()) === 0, 'sample store: no note');
   await as('owner', null);
   await open('#/payroll');
-  ok((await note()) === 1 && /Early access/.test(await page.locator('main .early').innerText()), 'owner, no backup yet: Payroll says keep your own copy');
+  { const t = await page.locator('main .early').innerText();
+    ok((await note()) === 1 && /Keep your own copy/.test(t) && !/aren't running/.test(t), 'owner, no backup yet: Payroll has one line, keep your own copy (wave 9)'); }
   if (OUT) await page.screenshot({ path: path.join(OUT, 'early-access-payroll-phone.png'), fullPage: false });
+  await page.evaluate(() => localStorage.setItem('shop-steady-backup-note', new Date(Date.now() - 5 * 60e3).toISOString()));
   await open('#/payrollpaid');
-  ok((await note()) === 1, 'Paid pay runs shows it too');
+  ok((await note()) === 0, 'once a day (anchor 6, a05): Paid pay runs does not repeat it');
+  await page.evaluate(() => localStorage.removeItem('shop-steady-backup-note'));
   await open('#/timesheets');
-  ok((await note()) === 1, 'Timesheets shows it too');
+  ok((await note()) === 1, 'Timesheets shows it on a new day');
   await as('owner', 50);
   await open('#/timesheets');
   ok((await note()) === 1, 'backups stopped (last one 50 hours ago): still shown');

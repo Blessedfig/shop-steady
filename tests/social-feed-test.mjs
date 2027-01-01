@@ -80,4 +80,5 @@ assert(!F.allowed('staff', null, 'summary'), 'staff not on the team: no');
 assert(F.allowed('staff', { active: true, can_reply: false }, 'summary') && !F.allowed('staff', { active: true, can_reply: false }, 'reply'), 'team member without reply');
 assert(F.allowed('lead', { active: true, can_reply: true }, 'reply'), 'team member with reply');
 assert(!F.allowed('staff', { active: false, can_reply: true }, 'summary'), 'switched off');
+assert(!F.allowed(null, { active: true, can_reply: true }, 'reply') && !F.allowed(undefined, { active: true, can_reply: true }, 'summary'), 'someone who left, still on the social team list: no');
 console.log('social-feed: all passed');

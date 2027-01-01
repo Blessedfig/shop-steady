@@ -1,7 +1,7 @@
 // Order a customer's list (a Christmas list, a teacher's class list, a grandparent's "one book for each grandkid").
 // Christian, Dec 5 2026, after a customer's handwritten 14-kid Christmas list was sourced by hand: "We need the app
 // to do this. Without AI." So everything here is rules, lookups and the store's own data:
-//   1. Type, paste or scan the list. One line per book; "Garrett: House of Hades", an ISBN, "x2" all work.
+//   1. Type, paste or scan the list. One line per book; "Ana: House of Hades", an ISBN, "x2" all work.
 //   2. Shelf first: Shopify's count for each book (the store's synced stock, or the Shopify file from Stock count).
 //   3. Each line is Order / From shelf / Sold now / Skip. Lines on the shelf start as From shelf.
 //   4. The vendor comes from the publisher (ISBN prefix table, then the publisher name, then the person picks), by the
@@ -123,7 +123,8 @@
     ], // Dark Horse
     ['viz', ['9781974', '9781421', '978159116', '978156931']],
     ['yen', ['9781975', '978075959', '9780759']],
-    ['hachette', ['9780316', '9781538', '9780446', '9781455', '9780762', '9781549']],
+    // 9781970276 is Global Brother (The Lost Ways, The Lost Skills of Independence): Hachette sells it to stores since Oct 2026
+    ['hachette', ['9780316', '9781538', '9780446', '9781455', '9780762', '9781549', '9781970276']],
     ['scholastic', ['9781338', '9780545', '9780439', '9780590']],
     [
       'ss',
@@ -155,7 +156,7 @@
       'prh',
       /penguin|random house|knopf|vintage|del rey|ballantine|bantam|doubleday|crown|puffin|viking|putnam|dutton|grosset|kodansha|seven seas|dark horse|ten speed|clarkson|golden books|delacorte|razorbill|disney|hyperion|rick riordan presents/i,
     ],
-    ['hachette', /hachette|little,? brown|grand central|orbit|jimmy patterson/i],
+    ['hachette', /hachette|little,? brown|grand central|orbit|jimmy patterson|workman|global brother/i],
     ['scholastic', /scholastic|graphix|chicken house/i],
     [
       'ss',
@@ -481,7 +482,7 @@
   }
 
   // ---------- reading a list ----------
-  // "Garrett: House of Hades", "Garrett - Heroes of Olympus House of Hades", "9781368051712", "Red Rising by Pierce Brown",
+  // "Ana: House of Hades", "Ana - Heroes of Olympus House of Hades", "9781368051712", "Red Rising by Pierce Brown",
   // "To All the Boys x2", "JJK volume 10". A name before ":" or " - " (up to 3 words, no digits) is who it's for.
   // A pasted spreadsheet with For / ISBN / Title columns works too (the Christmas list CSV).
   function splitCsv(text) {
@@ -1184,13 +1185,17 @@
       );
     v.append(rulesCard());
   }
+  // The order behind this list was scanned in at the counter before anyone marked the book bought.
+  const cameAlready = x =>
+    !!x.fromWant &&
+    x.lines.some(l => l.do === 'order' && !l.placed) &&
+    ((S().wants || {}).list || []).some(w => w && w.id === x.fromWant && w.arrivedAt);
   function startCard() {
     const names = customers().map(c => c.n);
     const ta = h('textarea', {
       name: 'list',
       rows: '7',
-      placeholder:
-        "Garrett: House of Hades\nBrielle - Complete Tales and Poems of Edgar Allan Poe\n9780345539809\nMaddie: To All the Boys I've Loved Before\nGage: Jujutsu Kaisen 10",
+      placeholder: 'Ana: The Lake Road\nBen - Winter Birds\n9780000000019\nCora: Garden Year\nDad: Moon Harbor 3',
       'aria-label': 'The list, one book per line',
     });
     const cam = h('div', { class: 'camwrap' });
@@ -1285,6 +1290,14 @@
         'div',
         { class: 'card' },
         h('h2', null, 'The whole list'),
+        cameAlready(x)
+          ? h(
+              'p',
+              { class: 'soft' },
+              h('b', null, "This book already came in. Don't buy it again. "),
+              'Someone marked it here at the counter. You can mark this list finished.',
+            )
+          : null,
         h(
           'p',
           null,
@@ -1925,7 +1938,7 @@
     const i = h('input', {
       type: 'text',
       maxlength: '160',
-      placeholder: "Evan: Darktail's Judgment",
+      placeholder: 'Cora: Garden Year',
       'aria-label': 'Add a book',
     });
     const f = h('form', { class: 'row' }, i, h('button', { class: 'btn sm', type: 'submit' }, 'Add'));
@@ -2132,7 +2145,7 @@
   }
   function custFor(x) {
     const list = customers();
-    let c = list.find(y => norm(y.n) === norm(x.cust));
+    let c = A.custMatch(list, x.cust, x.contact);
     if (!c && A.peopleData) {
       c = {
         id: uid(),
@@ -2142,7 +2155,7 @@
         bday: '',
         likes: '',
         consent: false,
-        notes: '',
+        notes: A.custTwinNote(list, x.cust),
         orders: [],
         since: today(),
       };
@@ -2150,15 +2163,29 @@
     }
     if (c) {
       c.orders = c.orders || [];
-      // the phone and "call only" taken at the counter (Order a book) reach the card, so "Tell the customer" can use them
-      const ph = String(x.contact || '').trim();
-      if (!c.phone && /\d{3}.*\d{4}/.test(ph) && !/@/.test(ph)) c.phone = ph;
-      if (!c.email && /@/.test(ph)) c.email = ph;
+      // the phone or email from the counter request, so there is a way to tell them it's in
+      if (x.contact && !c.phone && !c.email) c[/@/.test(x.contact) ? 'email' : 'phone'] = x.contact;
+      // Dec 31 2026: "call only" from Order a book, so "Tell the customer" shows Call instead of Text
       if (x.reach) c.reach = x.reach;
     }
     return c;
   }
   const itemText = l => (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (l.forWho ? ' for ' + l.forWho : '');
+  // Money taken on the list follows its books, or pickup would charge for them again (Dec 24). The books share what the
+  // customer paid, up to each price; what is left waits for the lines not placed yet.
+  function paidOnto(x, c) {
+    if (!c || !(+x.paid > 0)) return;
+    const mine = c.orders.filter(o => String(o.fromList || '').startsWith(x.id + ':'));
+    let left = Math.round((+x.paid - mine.reduce((a, o) => a + (+o.paid || 0), 0)) * 100);
+    mine
+      .filter(o => !o.paid && !['Picked up', 'Not coming'].includes(o.status))
+      .forEach(o => {
+        const part = Math.min(left, Math.round((+o.price || 0) * 100));
+        if (part <= 0) return;
+        o.paid = part / 100;
+        left -= part;
+      });
+  }
   function placed(x, k, lines, ref, quiet) {
     if (
       !quiet &&
@@ -2192,7 +2219,8 @@
             price: mg.price || 0,
             status: 'Ordered',
             noret: false,
-            paid: 0,
+            paid: 0, // filled in below from what they paid on the list
+            needBy: x.needBy || '',
             when: { 'To order': x.at, Ordered: d },
             contacts: [],
             orderRef: ref,
@@ -2200,6 +2228,7 @@
             expect: arrival(d, leadFor(st, k, l.g), '').at,
           });
     });
+    paidOnto(x, c);
     if (quiet) return;
     // one order in the order log, so the already-ordered guard, ship emails and "Tell the customer" all see it
     if (window.SSAllIn && SSAllIn.addNotices) {
@@ -2255,6 +2284,7 @@
           fromList: x.id + ':' + l.id,
         });
     });
+    paidOnto(x, c);
     A.save();
     toast(shelf.length + ' on the hold shelf for ' + x.cust);
     A.route();
@@ -2682,7 +2712,7 @@
       if (!rows.length) return toast('No books found in that sheet');
       const have = new Set(
         Q()
-          .filter(x => !x.gone)
+          .filter(x => !x.gone && !x.placed) // already ordered is not "already here": a new sheet may want it again
           .map(x => (x.isbn || x.title) + '|' + (x.forWho || '') + '|' + (x.src || '')),
       );
       let n = 0;

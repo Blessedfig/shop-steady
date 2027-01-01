@@ -355,7 +355,7 @@
               h(
                 'p',
                 { class: 'small muted' },
-                'Nothing in the title catalog. Add it under Stock › Titles, then match it here.',
+                'Nothing in the title catalog. Add it under Stock › Title search, then match it here.',
               ),
             ]),
       );
@@ -1124,7 +1124,10 @@
       h(
         'p',
         { class: 'small muted' },
-        'Sales tax: in Wisconsin a fee charged as part of selling taxable goods is usually taxable too. Ring the fee up in Shopify with the book. Check with your accountant.',
+        (A.taxState && !A.taxState().wi
+          ? 'Sales tax: in many states a fee charged as part of selling taxable goods is taxable too.'
+          : 'Sales tax: in Wisconsin a fee charged as part of selling taxable goods is usually taxable too.') +
+          ' Ring the fee up in Shopify with the book. Check with your accountant.',
       ),
       h('h2', null, 'Ordering by itself'),
       owner ? null : A.needLevel('owner', 'Ordering by itself', { inline: true }),

@@ -30,17 +30,21 @@
   ];
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
-    home:   {'Start here':['okay','glance','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
-    money:  {'How it\'s going':['sales','week','compare','heading','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
+    home:   {'Start here':['okay','glance','changes','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','doors','handoff','checklists','kiosk','till','myday','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
+    money:  {'How it\'s going':['sales','week','compare','heading','moneymap','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payperiod','payroll','payrollpaid','payrollsetup'],
-             'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
-    stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','mailwatch'],
+             'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum','meetings']},
+    stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['trace','neworder','restock','titles','orders','catalogs','pricing','receiving','allin','fast','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','firststock','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['socialhub','website','social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space','building'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
-    settings: {'This store':['golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','ownerexit','connectai','safety','scanner'], 'About this app':['credits']}
+    settings: {'This store':['easysetup','bringin','golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','ownerexit','connectai','safety','backups','scanner'], 'About this app':['credits']}
   };
+  // Screens that live in another area but get a second tile here. Wave 5 (zv292, zv294): owners look in Settings for Store rules.
+  // Dec 27 (a05): Drawer counts (no tile of its own) sits next to the Safe log under Money > Cash.
+  // w33 (a01): Store mode (setting up the counter tablet) was only on Today, the wizard's last screen or Ask the app
+  const ALSO = {settings:{'This store':['rules','kiosk']}, money:{'Cash':['drawerlog']}}, ALSO_HIDDEN = ['drawerlog'];
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
@@ -55,6 +59,7 @@
   // A module's area is where its first placed screen sits.
   function modArea(m){ if (!m) return null; for (const k in VIEWS) if (VIEWS[k].mod === m && (VIEWS[k].area || AREA_OF[k])) return VIEWS[k].area || AREA_OF[k]; return null; }
   const isOwner = () => S().tier === 'owner';
+  const shopReg = () => !A.usesShopify || A.usesShopify();
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
 
   // Screens in an area this person can open, grouped in order.
@@ -65,6 +70,7 @@
       .filter(k => k !== 'modules' || isOwner())
       .filter(k => k !== 'posguide' || !A.tileGate || !A.tileGate.posguide || A.tileGate.posguide()) // wave 4: not for a Square store
       .sort((a,b) => order(a) - order(b)).forEach(k => (out[groupOf(k)] = out[groupOf(k)] || []).push(k));
+    for (const g in ALSO[area] || {}) ALSO[area][g].forEach(k => { if (VIEWS[k] && (A.listed(k) || (ALSO_HIDDEN.includes(k) && A.viewOn(k))) && !(out[g] = out[g] || []).includes(k)) out[g].push(k); });
     for (const g in out) if (!out[g].length) delete out[g];
     return out;
   }
@@ -80,7 +86,7 @@
     const out = [];
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
     // Wave 4 (zv286, council r122 #19): marked first (a leaver's keys and logins) goes to the top, above tax and the rest.
-    return out.filter(x => x.first).concat(out.filter(x => !x.first)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)); }); // hiddenOk: a screen with no tile (e.g. Drawer counts)
+    return out.filter(x => x.first).concat(out.filter(x => !x.first)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)) || AREAS.some(a => a.id === k); }); // hiddenOk: a screen with no tile (e.g. Drawer counts); an area page (#/money)
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
@@ -95,18 +101,38 @@
     return out;
   }
   HEAD.home = () => { const w = wins();
-    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once Shopify sales come in.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
+    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once '+(shopReg() ? 'Shopify sales come in or you type them.' : 'you type or ring them up.') : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
-  HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out).length;
-    let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; } catch(e){} // weekHours gives minutes
+  // The People numbers (on the clock, hours this week, last week's, open clock-ins from earlier days this week), for
+  // the People card and Ask the app (anchor 20, a09).
+  A.peopleNums = () => { const x = S().shifts || {}, pu = (x.punches && x.punches[site()]) || [], SH = window.SSShifts, stale = p => !!(SH && SH.staleOpen && SH.staleOpen(p));
+    const on = pu.filter(p => !p.out && !stale(p)).length; // Dec 27: a missed clock-out is not on the clock
+    let hrs = 0, last = 0, wk = ''; const sum = w => { const by = SH ? SH.weekHours(site(), w) : {}; return Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; }; // weekHours gives minutes
+    try { const d = new Date(); wk = addDays(isoDay(d), -d.getDay()); hrs = sum(wk); if (!hrs) last = sum(addDays(wk, -7)); } catch(e){}
+    const open = pu.filter(p => !p.out && stale(p) && (SH.dayOf ? SH.dayOf(p.in) : String(p.in).slice(0, 10)) >= wk).length;
+    return {on, hrs:Math.round(hrs*10)/10, last:Math.round(last*10)/10, wk, open}; };
+  // Anchor 20 (a08): "This week so far: 0 h" while Sam's clock-in from Sunday was still open. It counts 0 until fixed, and says so.
+  A.openSay = n => n ? ' + '+n+' open clock-in'+(n === 1 ? '' : 's')+' (not counted until fixed)' : '';
+  HEAD.people = () => { const x = S().shifts || {}, N = A.peopleNums(), on = N.on, hrs = N.hrs, last = N.last, wk = N.wk, os = A.openSay(N.open);
+    // Anchor 9 (a05, a09): on Sunday "0 hours this week" hid last week's real hours
+    const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+last+' hours. This week so far: 0 h'+os+'.' : hrs+' hours worked this week so far'+os+'.';
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
-    return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: Math.round(hrs*10)/10+' hours worked this week so far.'}; };
+    const offs = A.askedOpen ? A.askedOpen().filter(a => a.off).length : 0; // anchor 11 (a09): time off asks, one tap away
+    // w24 (a06): "0 on the clock" while Timesheets showed Sam still clocked in since yesterday: say so, with the fix one tap away
+    const SH = window.SSShifts, old = !on && isMgr() && SH && SH.staleOpen ? ((x.punches && x.punches[site()]) || []).filter(p => !p.out && SH.staleOpen(p)) : [];
+    // Dec 27 (a09): "2 people on the clock" names who, one tap from their times
+    const who = on && isMgr() && SH && SH.onClock ? [...new Set(SH.onClock().map(p => p.n.replace(' (sample)','')))] : [];
+    const link = !old.length && who.length ? {t:'Who: '+who.join(', ')+' ›', href:'#/timesheets', hiddenOk:true} : old.length ? {t:(old.length > 1 ? old.length+' open clock-ins from earlier days need fixing' : String(SH.whoOf(site(), old[0])).replace(' (sample)','')+'\'s open clock-in from '+new Date(old[0].in).toLocaleDateString('en-US', {weekday:'short'})+' needs fixing')+' ›', href:'#/timesheets/fix.'+old[0].id} : null;
+    // w24 (a09): a manager's Note to the owner, one tap from People
+    const note = isMgr() && !isOwner() ? {t:'Note to the owner', href:'#/needowner', hiddenOk:true} : null;
+    return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', link, sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : note, act2:offs ? note : null}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
-    if (!inv().length) return {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}};
+    if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
+      : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
     return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'}; };
   HEAD.grow = () => { const ds = (S().decisions || []).filter(x => x.site === site()), open = ds.filter(x => x.status !== 'decided' && x.status !== 'done').length;
     const asked = ((S().voice && S().voice.cust) || []).filter(x => x.site === site() && x.kind === 'asked' && x.at >= addDays(isoDay(new Date()), -30)).length;
@@ -115,7 +141,9 @@
   HEAD.learn = () => { const B = window.SSBasicsData, ids = B ? Object.keys(B.lessons || {}) : [];
     const done = ids.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
     return {n:done+' of '+ids.length, label:'lessons done', sub:'Each one is 30 seconds on top, and as deep as you want below.'}; };
-  HEAD.settings = () => ({n:A.site().name, label:'', sub:A.btype().name});
+  // w18 (a03): the sales tax rate is one line here too, with a link to the box next to the state (Business details)
+  HEAD.settings = () => { const r = A.storeTax ? A.storeTax() : null;
+    return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
 
   // ---------- things that need you (Today) ----------
   const needs = [];
@@ -125,8 +153,7 @@
   needs.push(() => { const n = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length; return n ? [{t:n+' item'+(n>1?'s':'')+' below the reorder point', href:'#/inventory', area:'stock'}] : []; });
   needs.push(() => { const n = (S().requests || []).filter(r => r.site === site() && r.status === 'open').length; return n ? [{t:n+' "we\'re out of" note'+(n>1?'s':'')+' from the counter', href:'#/out', area:'stock'}] : []; });
   needs.push(() => { const n = (S().receiving || []).filter(x => x.site === site() && x.status !== 'done').length; return n ? [{t:n+' shipment'+(n>1?'s':'')+' not checked in yet', href:'#/receiving', area:'stock'}] : []; });
-  needs.push(() => { const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
-    const n = st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > (st.allow == null ? 5 : st.allow) && !x.note).length; return n ? [{t:n+' drawer count'+(n>1?'s':'')+' over or short', href:'#/till', area:'home'}] : []; });
+  // Anchor 9 (a05): count-outs over or short now join till.js's one "Drawer: ..." line
   needs.push(() => { const today = isoDay(new Date()), n = (S().decisions || []).filter(x => x.site === site() && x.status === 'decided' && x.reviewAt && x.reviewAt <= today && !x.outcome).length;
     return n ? [{t:n+' decision'+(n>1?'s':'')+' to look back on', href:'#/decide', area:'grow'}] : []; });
   needs.push(() => { if (!isMgr()) return []; const n = ((S().voice && S().voice.staff) || []).filter(x => x.site === site() && x.status === 'open').length;
@@ -136,15 +163,20 @@
   // A headline can come back later (a Promise, e.g. sales from Shopify): the default shows until then.
   function headData(area, draw){
     let x = null; try { x = (SSAreas.heads[area] || HEAD[area])(); } catch(e){ console.error(e); }
-    if (x && typeof x.then === 'function'){ const p = x; x = SSAreas.heads[area] && HEAD[area] ? HEAD[area]() : null;
+    // fixw37 (a06): a headline may say what to show while it adds up (p.wait), so no other number shows first
+    if (x && typeof x.then === 'function'){ const p = x; x = p.wait || (SSAreas.heads[area] && HEAD[area] ? HEAD[area]() : null);
       p.then(y => { if (y) draw(y); }).catch(() => {}); }
     if (!x && SSAreas.heads[area] && HEAD[area]) try { x = HEAD[area](); } catch(e){ console.error(e); }
     return x;
   }
+  const actOk = a => { const ak = a && (a.href.match(/^#\/([a-z]+)/) || [])[1]; return a && (A.listed(ak) || (a.hiddenOk && A.viewOn(ak))) ? a : null; }; // hiddenOk: a screen with no tile
   function headEl(x){
-    const act = x.act && A.listed((x.act.href.match(/^#\/([a-z]+)/) || [])[1]) ? x.act : null;
-    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
-      act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null);
+    const act = actOk(x.act), act2 = actOk(x.act2), link = actOk(x.link);
+    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'+(x.wait ? ' adding' : '')}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
+      x.line2 ? h('span',{class:'biglabel line2',style:'display:block'}, x.line2) : null, // w32: a second line, label size
+      x.note ? x.note() : null, x.how ? x.how() : null, // fixw35: a note next to the figure, and its "How we got this ›" fold
+      link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
+      act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null, act2 ? [' ', h('a',{class:'btn ghost sm act2',href:act2.href}, act2.t)] : null);
   }
   function headline(area){
     let el = null;
@@ -152,13 +184,30 @@
     if (!x) return null;
     el = headEl(x); return el;
   }
-  const tileGrid = list => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,VIEWS[k].t))));
-  function groupTiles(sc){
-    const wrap = h('div',{class:'areagroups'});
-    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g])));
+  const tileGrid = (list, say) => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,(say && say[k]) || VIEWS[k].t))));
+  // Dec 27 (a07): two lookalike tiles under People > Pay, named by their job (the screens keep their names)
+  const TILE_SAY = {payroll:'Pay the team (Payroll)', payperiod:'Hours for this pay period'};
+  // w33 (a01): Store mode's second tile in Settings says what it sets up (the Today tile keeps its name)
+  const AREA_SAY = {settings:{kiosk:'Store tablet (Store mode)'}};
+  function groupTiles(sc, area){
+    const wrap = h('div',{class:'areagroups'}), say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
+    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
     return wrap;
   }
-  const tiles = area => groupTiles(screens(area));
+  // fixw36 (a04): Money was a wall of tiles. The four used most come first; the rest fold under "More (N)", open when a
+  // group has a line that needs you (Money > Cash: drawer days not counted).
+  const TOP = {money:['sales','expenses','week','books']};
+  function tiles(area){
+    const sc = screens(area), top = (TOP[area] || []).filter(k => Object.values(sc).some(l => l.includes(k)));
+    if (top.length < 2) return groupTiles(sc, area);
+    const rest = {}; let n = 0;
+    for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += l.length; } }
+    const say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
+    // fixw38 (a02): Get loan-ready sat under More (20); a short link under the top tiles finds it
+    const bank = area === 'money' && Object.values(sc).some(l => l.includes('loanready')) ? h('p',{class:'small banklink'}, 'Bank meeting coming? ', h('a',{href:'#/loanready'}, 'Get loan-ready ›')) : null;
+    return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Most used'}, tileGrid(top, say)), bank,
+      n ? h('details',{class:'areamore'}, h('summary',null,'More ('+n+')'), groupTiles(rest, area)) : null);
+  }
   function cards(v, area){
     const box = h('div',{class:'grid g2 glance'});
     const run = f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== area) return; try { f(box); } catch(e){ console.error(e); } };
@@ -179,38 +228,65 @@
     const add = el => { if (el) v.append(el); };
     const later = () => { if (!window.SSRamp) return; add(SSRamp.askMode && SSRamp.askMode()); add(SSRamp.recap()); };
     // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
-    const tops = () => { if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
+    // Wave 7 (zv306 #1, zv314 #3): the owner's "From your team" line and, back after 2+ days, "Changes while you were away"
+    const tops = () => { if (isOwner()){ add(A.teamLine && A.teamLine()); add(A.changesLine && A.changesLine()); }
+      if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); // Dec 27 (a09): a schedule change told in the app
+      if (isOwner() && A.drawerTop && (drawerUp = A.drawerTop())) add(drawerUp); }; // w28 (a05): 2+ worked days with no drawer count (till.js)
+    let drawerUp = null;
+    add(A.awayPin && A.awayPin()); // fixw40 (r06): the owner is away: who's in charge leads Today for everyone (away.js)
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
-    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.goliveCard) A.goliveCard(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
+    // w33 (a08): a manager saw the ask box on the first load, then not: notes and questions that arrive with the sync
+    // (and the clock card) pushed it below the fold. For a manager it sits right under those, with
+    // Need a decision? (refund and discount limits) next to it.
+    const askUp = isMgr() && !isOwner(); if (askUp){ add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.viewOn('away')) add(h('p',{class:'small decideline'}, 'A refund or a discount? ', h('a',{href:'#/away'},'Need a decision? ›'), ' says what you can OK.')); }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting) add(cs.card(true));
     const big = nx && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
     if (big) add(card());
     if (!big && !isOwner() && A.quickJot) add(A.quickJot()); // the counter: nothing waiting, so the customer box leads
-    add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
+    if (!askUp) add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
+    add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
+    add(A.salesBtn && A.salesBtn()); // w32 (a01, a04): no register sends sales in: "Type today's sales ›" (daysales.js)
     let list = needsList();
+    if (drawerUp) list = list.filter(x => !(x.top && x.href === '#/drawerlog')); // already in the top block
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
-    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    // Wave 7 (zv314 #5): "Close the store: 0 of 7" led Needs you on a day nobody clocked in; then it goes last.
+    const nobodyIn = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).punches || {})[site()] || []).some(p => p.in && isoDay(new Date(p.in)) === d); };
+    // w28 (a06): "Open the store: 0 of 7" led on a day with no shifts and nobody in (closed, but not marked closed): last too.
+    // A day marked closed (A.storeShut) never gets it (ramp.js).
+    const noShifts = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).sched || {})[site()] || []).some(x => x.date === d && x.who); };
+    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && nobodyIn() && (/^Close/.test(nx.t) || (/^Open/.test(nx.t) && noShifts())) ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
     const SHOW = 3;
     const li = x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)));
-    const shortList = () => [h('ul',{class:'needlist'}, list.slice(0, SHOW).map(li)),
-      list.length > SHOW ? h('details',{class:'needmore'}, h('summary',null, (list.length - SHOW)+' more'), h('ul',{class:'needlist'}, list.slice(SHOW).map(li))) : null];
+    // Wave 7 (zv314 #7): "5 more" says "Show fewer" while open, and stays open when you come back.
+    const moreList = () => { const sm = h('summary',null), d = h('details',{class:'needmore'}, sm, h('ul',{class:'needlist'}, list.slice(SHOW).map(li)));
+      const say = () => { sm.textContent = d.open ? 'Show fewer' : (list.length - SHOW)+' more'; };
+      try { d.open = sessionStorage.getItem(NEEDS_OPEN) === '1'; } catch(e){}
+      say(); d.addEventListener('toggle', () => { say(); try { sessionStorage.setItem(NEEDS_OPEN, d.open ? '1' : '0'); } catch(e){} }); return d; };
+    const shortList = () => [h('ul',{class:'needlist'}, list.slice(0, SHOW).map(li)), list.length > SHOW ? moreList() : null];
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
-    if ((big || isOwner()) && A.quickJot) add(A.quickJot());
     add(A.pwLine && A.pwLine()); // the password ask, as a line, never a pop-up over Today
+    // w35 (a01): a new store's first 14 days (until its setup list is done): the next 3 setup steps, then every other
+    // tool folded under "More tools (N)". Stores set up before this (no quick.doneAt) keep their Today as it was.
+    const fresh = isOwner() && !focusing && newStore(), home0 = v;
+    if (fresh){ setupCard(v, 3); v = h('div',{class:'grid'}); }
+    if (isOwner() && A.tabletCard) add(A.tabletCard()); // wave 8: until the store tablet is set up
+    if ((big || isOwner()) && A.quickJot) add(A.quickJot());
     later(); // the one-time "how much help?" choice and the end-of-day recap come after the main thing
     if (A.glanceLine) A.glanceLine(v); // managers and the owner: everything the app watches, one tap (glance.js)
     if (isOwner() && !focusing && A.goliveCard) A.goliveCard(v); // one-time setup clicks still left (golive.js)
+    if (isOwner() && A.backupLine) A.backupLine(v); // until nightly backups run, with "Download a copy now" (safety.js)
     // The "Get set up" list only for a store that isn't running yet; once it is, it lives under Settings (Dec 9).
-    if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v)) && !(A.storeRunning && A.storeRunning())) setupCard(v);
+    if (!fresh && isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v)) && !(A.storeRunning && A.storeRunning())) setupCard(v);
     // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
     if (window.SSRamp && SSRamp.focus(v)) return;
     // About six everyday buttons, the area doors with their one number each, and everything else folded under
@@ -218,8 +294,12 @@
     // every screen is still one tap away here and in its area.
     const sc = screens('home'), all = [].concat(...Object.values(sc));
     const daily = DAILY.filter(k => all.includes(k)).slice(0, 6), rest = {};
+    // Anchor 9 (a09): a manager had to dig under More for I need the owner. It is one more everyday button for them.
+    if (isMgr() && !isOwner() && all.includes('needowner')) daily.push('needowner');
+    // Anchor 10 (a08): Need a decision? (refunds and limits) sat under More. An everyday button for anyone but the owner.
+    if (!isOwner() && all.includes('away') && !daily.includes('away')) daily.push('away');
     for (const g in sc){ const l = sc[g].filter(k => !daily.includes(k)); if (l.length) rest[g] = l; }
-    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily)));
+    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily, {needowner:'Message the owner'})));
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));
     const more = h('details',{class:'card todaymore'}), box = h('div',{class:'grid g2 glance'});
     const n = Object.values(rest).reduce((t, l) => t + l.length, 0);
@@ -230,10 +310,23 @@
     try { if (sessionStorage.getItem(MORE_OPEN) === '1') more.open = true; } catch(e){}
     more.addEventListener('toggle', () => { try { sessionStorage.setItem(MORE_OPEN, more.open ? '1' : '0'); } catch(e){} });
     v.append(more);
+    if (fresh) foldNew(home0, v, n + daily.length);
+  }
+  // w35 (a01): Quick start finished in the last 14 days (quick.doneAt, start.js) and the setup list not all done
+  function newStore(){
+    const q = ((S().setup || {})[site()] || {}).quick, at = q && q.done && q.doneAt;
+    if (!at || isoDay(new Date()) > A.addDays(at, 13)) return false;
+    return setupSteps().some(x => !x.done) && !hidden();
+  }
+  function foldNew(home, inner, n){
+    const d = h('details',{class:'card todaynew'}, h('summary',null, h('b',null, 'More tools (' + n + ')'), h('span',{class:'small muted'}, ' Everything else, for when you need it.')), inner);
+    try { d.open = sessionStorage.getItem(NEW_OPEN) === '1'; } catch(e){}
+    d.addEventListener('toggle', () => { try { sessionStorage.setItem(NEW_OPEN, d.open ? '1' : '0'); } catch(e){} });
+    home.append(d);
   }
   // The everyday buttons on Today for shift leads, managers and the owner, in order; the first six that this person can open show.
   const DAILY = ['checklists','till','pickup','checkin','handoff','calendar','notes','out'];
-  const MORE_OPEN = 'shop-steady-today-more';
+  const MORE_OPEN = 'shop-steady-today-more', NEEDS_OPEN = 'shop-steady-today-needs', NEW_OPEN = 'shop-steady-today-new';
   // ---------- getting started (owner, Today) ----------
   // A short list for a new store, ticked off by itself as things get done. Hidden for good once done or dismissed.
   const HIDE = 'shop-steady-setup-hidden';
@@ -247,22 +340,26 @@
       {t:'Quick start: store, you, a helper, your register', href:'#/start', done:!!(st && st.quick && st.quick.done)},
       {t:'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
       {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
-      {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)},
+      shopReg() ? {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)} : null,
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
       {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
       {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
-      {t:'Set up the store tablet: open the app there and tap Store mode', done:!!((x.punches && x.punches[site()]) || []).length},
-      {t:'Download your first backup', href:'#/setup', done:!!S().lastExport}
-    ];
+      {t:'Set up the store tablet: open the app there and tap Store mode', href:'#/kiosk', done:!!((x.punches && x.punches[site()]) || []).length || !!(A.tabletDone && A.tabletDone())},
+      {t:'Download your first backup', href:'#/setup', done:!!(S().lastExport || (A.lastDownload && A.lastDownload()))},
+      // w37 (a02): open before this year with nothing typed for last year: straight to its month boxes
+      A.books && A.books.lastYearAsk && A.books.lastYearAsk() ? {t:'Type '+(new Date().getFullYear() - 1)+' by month (for taxes and the bank)', href:'#/books/months', done:false} : null
+    ].filter(Boolean);
   }
-  function setupCard(v){
+  function setupCard(v, only){
     if (hidden()) return;
     const card = h('div',{class:'card'});
     const draw = () => {
       const steps = setupSteps(), left = steps.filter(s => !s.done).length;
       if (!left){ card.remove(); return; }
-      card.replaceChildren(h('h2',null,'Get set up'), h('p',{class:'small muted'}, (steps.length - left)+' of '+steps.length+' done. Each one ticks itself off.'),
-        h('ul',{class:'setuplist'}, steps.map(s => h('li',null, s.done || !s.href || !A.listed(s.href.slice(2))
+      // w35 (a01): a new store sees only its next few steps (only), not the whole list
+      const shown = only ? steps.filter(s => !s.done).slice(0, only) : steps;
+      card.replaceChildren(h('h2',null, only ? 'Your next steps' : 'Get set up'), h('p',{class:'small muted'}, (steps.length - left)+' of '+steps.length+' done. Each one ticks itself off.'),
+        h('ul',{class:'setuplist'}, shown.map(s => h('li',null, s.done || !s.href || !A.listed(s.href.slice(2).split('/')[0])
           ? h('span',{class:'done'+(s.done ? '' : ' todo')}, h('span',{class:'tick','aria-hidden':'true'}, s.done ? '✓' : ''), s.t, s.done ? h('span',{class:'sr'},' (done)') : null)
           : h('a',{href:s.href}, h('span',{class:'tick','aria-hidden':'true'}), s.t)))),
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ try { localStorage.setItem(HIDE, S().site); } catch(e){} card.remove(); }},'Hide this list'));
@@ -274,7 +371,9 @@
   }
 
   function door(x){
-    const line = hd => hd ? h('span',null, h('strong',null,hd.n), ' '+hd.label) : h('span',null,x.what);
+    // anchor 18 (a06): a headline can give its tile a shorter figure (Money: left after income tax, before tax small)
+    const line = hd => hd && hd.door ? h('span',null, h('strong',null,hd.door.n), ' '+hd.door.label, hd.door.small ? [' ', h('small',{class:'muted doorsmall'},'('+hd.door.small+')')] : null)
+      : hd ? h('span',null, h('strong',null,hd.n), ' '+hd.label) : h('span',null,x.what);
     let sp = null;
     const hd = headData(x.id, y => { const n = line(y); if (sp && sp.isConnected) sp.replaceWith(n); sp = n; });
     sp = line(hd);
@@ -286,21 +385,39 @@
       const a = AREAS.find(x => x.id === id);
       v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, a.t), headline(id) || h('h1',null,a.t)));
       if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
+      if (id === 'people' && A.workingLine){ const w = A.workingLine(); if (w) v.append(w); } // w33 (a06): who is scheduled today, same line as Today
+      if (id === 'people' && A.noClockWeek){ const w = A.noClockWeek(); if (w) v.append(w); } // fixw36 (a09): on this week's schedule, can't clock in
+      if (id === 'people' && isOwner() && A.viewOn('away') && !(A.awayNow && A.awayNow())) v.append(h('p',{class:'small goinglink'}, 'Going away? ', h('a',{href:'#/away/going'},'Pick who\'s in charge ›'))); // fixw40 (r06)
+      if (id === 'people' && A.awayPin){ const p = A.awayPin(); if (p) v.append(p); } // fixw40 (r06): away now: the card, with Change or end it
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
+      // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked
+      if (id === 'stock' && isMgr() && A.viewOn('expenses')){ const g = v.querySelector('.areagroups .tiles');
+        if (g) g.append(h('a',{class:'tile buystock',href:'#/expenses',onclick:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({cat:'Inventory purchases', from:'stock'})); } catch(e){} }},
+          h('span',{class:'ic','aria-hidden':'true'},'🧾'), h('b',null,'Log stock you bought'))); }
+      // w28 (a05): Money > Cash says when worked days have no drawer count (till.js)
+      if (id === 'money' && A.drawerTop){ const c = v.querySelector('section.areagroup[aria-label="Cash"]'), l = A.drawerTop(true); if (c && l){ c.append(l); const d = c.closest('details.areamore'); if (d) d.open = true; } }
       cards(v, id);
     };
   }
   AREAS.filter(a => a.id !== 'home').forEach(a => { VIEWS[a.id] = {t:a.t, ic:a.ic, hidden:true}; R[a.id] = areaView(a.id); });
 
   function nav(el, view){
-    const cur = view === 'home' || AREAS.some(a => a.id === view) ? view : areaOf(view);
+    const cur = view === 'home' || AREAS.some(a => a.id === view) ? view : (fromArea(view) || {}).id || areaOf(view);
     visibleAreas().forEach(a => el.append(h('a',{href:'#/'+a.id,class:a.owner?'settings':null,'aria-current':a.id===cur?'page':null}, A.icon(a.id, a.ic), a.t)));
   }
+  // w25 (a05, a09): Drawer counts opened from Money said "← Today". Opened from another tab, it goes back to that tab.
+  // w27 (a09, a05): the bottom bar lit Today there too. It lights the same tab as the back link (the nav draws first).
+  let cameFrom = null;
+  const fromArea = view => { const ev = window.event, here = location.hash;
+    if (ev && ev.type === 'hashchange' && ev.oldURL){ const old = '#' + (ev.oldURL.split('#')[1] || ''), ov = (old.match(/^#\/([a-z]+)/) || [])[1] || 'home';
+      cameFrom = {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view))}; }
+    return cameFrom && cameFrom.to === here ? cameFrom.area : null; };
   function crumb(v, view){
     if (view === 'home' || AREAS.some(a => a.id === view)) return;
-    const a = AREAS.find(x => x.id === areaOf(view)); if (!a) return;
-    v.append(h('a',{class:'crumb',href:'#/'+a.id}, '← '+a.t));
+    const from = fromArea(view);
+    const a = from || AREAS.find(x => x.id === areaOf(view)); if (!a) return;
+    v.append(h('a',{class:'crumb',href:from ? cameFrom.hash : '#/'+a.id}, '← '+a.t));
   }
 
   const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};

@@ -212,6 +212,10 @@
   const wants = () => { const s = S(); s.wants = s.wants || {}; if (!Array.isArray(s.wants.list)) s.wants.list = []; return s.wants; };
   const waiting = () => { const w = wants(); w.talks = w.talks || []; return w.talks.filter(x => x.site === S().site && x.status === 'waiting'); };
   let cur = null, rec = null;
+  // w29 (security): what the customer said (name, phone) is the tapped-in person's; a lock clears it. One picked from
+  // the waiting list goes back there.
+  document.addEventListener('ss-lock', () => { if (rec){ rec.onresult = rec.onend = null; try { rec.stop(); } catch(e){} rec = null; }
+    const w = wants(); if (cur && cur.status === 'new' && (w.talks || []).includes(cur)){ cur.status = 'waiting'; A.save(); } cur = null; });
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   function fresh(){ return {id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), text:'', books:null, need:{by:'', said:''}, how:'pickup', used:false, who:{name:'', phone:'', email:''}, typed:{}, status:'new'}; }

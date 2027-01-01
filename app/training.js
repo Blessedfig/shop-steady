@@ -15,9 +15,9 @@
   const S = () => A.state();
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const TR = () => { const s = S(); const t = s.training = s.training || {}; t.edits = t.edits || {}; t.custom = t.custom || []; t.hidden = t.hidden || {}; t.done = t.done || {}; t.reasons = t.reasons || {}; return t; };
-  const tapped = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k : null; };
+  const tapped = () => A.whoNow();
   const teamHere = () => ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []);
-  const actor = () => { const k = tapped(); if (k){ const p = teamHere().find(x => x.n === k.n); return {n:k.n, tier:p ? p.tier : 'staff'}; } return {n:A.me(), tier:S().tier}; };
+  const actor = () => { const k = tapped(); if (k) return {n:k.n, tier:A.levelOf(k)}; return {n:A.me(), tier:S().tier}; };
   const touch = () => { const k = S().kioskWho; if (k){ k.at = Date.now(); A.save(true); } };
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const isMgr = () => RANK[S().tier] >= 3 && (A.demo || !A.myRole || RANK[A.myRole] >= 3);
@@ -26,13 +26,13 @@
   const BUILT = [
     {id:'frontdesk', ic:'🛎️', t:'Front desk basics', for:'staff', min:5, lessons:[
       ['Greet everyone', 'Say hello to each person within a few seconds of them coming in, even if you are busy. Eye contact and a smile are enough while you finish what you are doing.', "Someone who has been noticed is easier to help, kinder to you, and far less likely to slip something into a bag. Two seconds of hello makes the rest of your shift calmer.", "Regulars come back to the store where someone looked up. A hello is also the cheapest theft deterrent there is."],
-      ['Customer pickup', 'Open Customer pickup, type part of their name or phone number and you will see what is waiting. Hand it over, ring it up on the register, then tap Picked up.', "Tapping Picked up means nobody calls them tomorrow asking if they still want it, and nobody asks you where the book went.", "Paid-for orders leave the hold shelf, and the pickup list stays true."],
-      ['Check in a delivery', 'Open Check in a delivery, pick the shipment that matches the packing slip and scan each item. Tap + damaged for anything bent, torn or wet and set it aside. Tap Done checking in when the box is empty.', "The box only gets checked once. Whatever you catch now, the vendor credits. Whatever you miss turns into someone hunting for a book that never came.", "Vendors only credit shortages and damage reported soon after delivery. This step is real money."],
+      ['Customer pickup', 'Open Customer pickup, type part of their name or phone number and you will see what is waiting. Hand it over, ring it up on the register, then tap Picked up.', "Tapping Picked up means nobody calls them tomorrow asking if they still want it, and nobody asks you where their order went.", "Paid-for orders leave the hold shelf, and the pickup list stays true."],
+      ['Check in a delivery', 'Open Check in a delivery, pick the shipment that matches the packing slip and scan each item. Tap Mark 1 damaged for anything bent, torn or wet and set it aside. Tap Done checking in when the box is empty.', "The box only gets checked once. Whatever you catch now, the vendor credits. Whatever you miss turns into someone hunting for something that never came.", "Vendors only credit shortages and damage reported soon after delivery. This step is real money."],
       ['We\'re out of…', 'When something runs out or runs low, scan it or type it in We\'re out of… and tap Out or Running low. Tick "A customer asked" if someone wanted it. The manager sees the list.', "Five seconds now means next time a customer asks, you get to say \"it's right here\" instead of apologizing.", "Empty shelves are sales nobody sees you lose. This list is how they get seen."],
       ['When you are not sure', 'Use Ask a question in the app, or ask the shift lead. It is always fine to tell a customer "Let me find out for you."', "Nobody expects you to know everything in your first weeks. A wrong guess is what gets you in trouble; \"let me find out\" never does.", "One wrong promise costs more than one minute of a customer waiting."]],
       quiz:[
       ['A customer walks in while you are on the phone. What do you do?', ['Ignore them until the call ends','Smile or wave so they know you saw them','Hang up right away'], 1],
-      ['A box arrives with one book bent. What do you do?', ['Shelve it anyway','Tap + damaged on its line and set it aside','Throw it away'], 1],
+      ['A box arrives with one book bent. What do you do?', ['Shelve it anyway','Tap Mark 1 damaged on its line and set it aside','Throw it away'], 1],
       ['A customer asks for a title we are out of. What else do you do?', ['Nothing','Add it in We\'re out of… and tick "A customer asked"','Tell them to try online'], 1]]},
     {id:'specialorders', ic:'📚', t:'Special orders and pickups', for:'staff', min:4, types:['bookstore','retail'], lessons:[
       ['Taking an order', 'Write down the exact item (title, author or product, and the ISBN or SKU if you can find it), the customer\'s name and the best phone number. Tell them how long it usually takes and ask a shift lead to place it if you cannot.', "A wrong ISBN or a missing phone number turns into a book nobody can match to a person, and an awkward call you have to make. Thirty seconds now saves you that.", "A special order is a sale that's already made. Getting the details right is how it stays made."],
@@ -81,7 +81,7 @@
       quiz:[
       ['An item will not scan. What do you do?', ['Guess the price','Search for it by title or type the barcode','Give it away'], 1]]},
     {id:'ordering', ic:'🗂️', t:'Ordering from vendors', for:'manager', min:4, lessons:[
-      ['What to reorder', 'Check the "Out or running low" list on Home and the reorder hints on the Shopify screen. Customer requests come first.', "Customer requests first means part of every order already has a buyer waiting. That's money back fast, and a customer who tells their friends.", "Cash spent on stock that sits is cash the store can't use for anything else."],
+      ['What to reorder', 'Check the "Out or running low" list on Today and the reorder hints on the Shopify screen. Customer requests come first.', "Customer requests first means part of every order already has a buyer waiting. That's money back fast, and a customer who tells their friends.", "Cash spent on stock that sits is cash the store can't use for anything else."],
       ['Placing orders', 'Use the vendor\'s own site or rep. Add the order in Receiving so the front desk can check it in when it comes.', "If it's in Receiving, the front desk can check it in without you there. You don't become the bottleneck on your day off.", "Every expected box is tracked, so short shipments get caught."],
       ['Finishing a delivery', 'After the front desk checks a box in, open it in Receiving, review short and damaged items, and finish it so costs and stock are right.', "Your cost and stock numbers are only as good as this step. Skip it and every margin and reorder number you look at later is wrong.", "Costs feed the books and taxes; stock counts feed every reorder."]],
       quiz:[
@@ -103,10 +103,13 @@
   const hasCues = () => !!(window.SSBasicsData && window.SSBasicsData.lessons.greet);
 
   const courses = () => { const t = TR(), type = A.btype && A.btype().id;
-    return [CASH, ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...(hasKnow() ? [KNOW] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
+    return [...(A.drawerOn() ? [CASH] : []), ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...(hasKnow() ? [KNOW] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
       .filter(c => !c.types || !type || c.types.includes(type)); };
   const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner());
-  const passed = (c, n) => c.id === 'knowhow' ? (d => d.total && d.passed === d.total)(A.knowDone(n)) : c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];
+  // A pass is saved under the name used that day: the login ("Kayla Berg") on a phone, the team name ("Kayla") on the
+  // tablet. A pass on someone's own phone never showed for the manager (stress test, Dec 24), so both count as theirs.
+  const passIn = (o, n) => { if (!o) return null; if (o[n]) return o[n]; const k = Object.keys(o).find(x => o[x] && A.samePerson(x, n)); return k ? o[k] : null; };
+  const passed = (c, n) => c.id === 'knowhow' ? (d => d.total && d.passed === d.total)(A.knowDone(n)) : passIn(c.id === 'cash' ? S().till && S().till.trained : TR().done[c.id], n);
 
   // ---------- the why behind each step ----------
   // Each course's evidence theme in why-data.js (the deep layer: reasoning, research, sources).

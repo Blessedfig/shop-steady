@@ -1,6 +1,5 @@
-// Turnover between guests (#/turnover), for rental and service locations. Christian, Dec 6 2026, after texting Angelika
-// (who cleans the upstairs short-term rentals): there was no written checklist, her know-how lived in her head, and he had
-// to drag the supply list out of her over text ("We need Pledge." "And a mop."). "See how I have to ask for this? How do
+// Turnover between guests (#/turnover), for rental and service locations. Christian, Dec 6 2026, after finding
+// there was no written checklist for cleaning a rental, and the supply list came together one text at a time. "See how I have to ask for this? How do
 // we pay for and scan in the costs and what we get?" ... "Let's build it around how these situations work."
 //
 // So the app asks at the moment the work happens:
@@ -27,7 +26,7 @@
   const peek = () => { const x = ((S().upkeep || {})[S().site]) || {}; return {units:x.units || [], turns:x.turns || [], supplies:x.supplies || [], notes:x.notes || {}}; };
   const who = () => String(A.me() || '').replace(/ \(sample\)$/, '');
   const open = () => peek().turns.find(t => !t.end) || null;
-  const fmtT = iso => { try { return new Date(iso).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}); } catch(e){ return ''; } };
+  const fmtT = iso => { try { return A.clockAt(iso); } catch(e){ return ''; } };
   const fmtD = iso => { try { return new Date(iso).toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch(e){ return ''; } };
   const mins = t => t.end ? Math.round((new Date(t.end) - new Date(t.start)) / 60000) : null;
   const lesson = id => id && window.SSBasicsData && SSBasicsData.lessons[id] ? '#/lesson/' + id : null;

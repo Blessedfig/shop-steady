@@ -15,9 +15,9 @@
       [
         ['legal_name', 'Legal business name', 'As on your IRS and state papers'],
         ['dba', 'Store name (doing business as)'],
-        ['entity_type', 'Business type', 'For example: LLC (single member)'],
+        ['entity_type', 'Business type', 'As on your IRS papers. Not sure? Ask your accountant.'],
         ['store_type', 'Kind of store', 'For example: Independent bookstore'],
-        ['year_started', 'Year started', null, { inputmode: 'numeric', maxlength: '4' }],
+        ['year_started', 'Year started', 'For example: 2025, or March 2025', { maxlength: '20' }],
         ['square_feet', 'Selling space (square feet)', null, { inputmode: 'numeric' }],
         ['website', 'Website', null, { type: 'url' }],
       ],
@@ -69,6 +69,22 @@
       [['notes', 'Notes', 'Kept with your details. Shown to you, not filled into forms.', { maxlength: '600' }]],
     ],
   ];
+  // fixw35 (a02): Business type is a choice (the lender package reads "Sole" or "Single" as one owner, 100%)
+  const ENTITY = [
+    'Sole proprietor',
+    'Single-member LLC',
+    'LLC (more than one owner)',
+    'S corp',
+    'Partnership',
+    'Other',
+  ];
+  const entityBox = (v, attrs) =>
+    h(
+      'select',
+      Object.assign({ name: 'entity_type' }, attrs || {}),
+      h('option', { value: '' }, 'Pick one'),
+      ...(v && !ENTITY.includes(v) ? [v] : []).concat(ENTITY).map(x => h('option', { value: x, selected: x === v }, x)),
+    );
   const DEMO = {
     legal_name: 'Sample Books LLC',
     dba: 'Sample Books',
@@ -102,6 +118,9 @@
   // contact are the business's (shared); the store name, kind, address, phone, website, year and floor are the store's.
   const PER = ['dba'].concat(Object.keys(SHARED));
   let dirty = false;
+  // Dec 27 (a02): after Save, a redraw put back "Nothing changed yet". The last save per store, said until reload.
+  const savedAt = {};
+  const savedSay = t => '✓ Saved ' + A.clockAt(t);
   window.addEventListener('beforeunload', e => {
     if (dirty && location.hash.startsWith('#/bizinfo')) {
       e.preventDefault();
@@ -118,7 +137,63 @@
     A.save();
     if (A.fillSwitchers) A.fillSwitchers();
   }
+  // w35 (a03): "Change the sales tax rate" opens the rate box alone (#/bizinfo/rate), not the vendor-form page
+  function rateOnly(v) {
+    const sid = A.state().site,
+      ts = A.taxState ? A.taxState() : { picked: false },
+      r0 = A.storeTax(sid),
+      said = h('span', { class: 'small muted', 'aria-live': 'polite' }),
+      rate = h('input', {
+        type: 'number',
+        min: '0',
+        max: '20',
+        step: '0.001',
+        inputmode: 'decimal',
+        value: r0 == null ? '' : r0,
+        'aria-label': 'Sales tax rate (%)',
+      });
+    const keep = n => {
+      if (n != null && !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.875');
+      A.setStoreTax(n, sid);
+      rate.value = n == null ? '' : A.storeTax(sid);
+      said.textContent = n == null ? 'Cleared.' : '✓ Saved: sales tax ' + A.storeTax(sid) + '%. Money uses it too.';
+    };
+    rate.addEventListener('change', () => keep(rate.value === '' ? null : +rate.value));
+    const sug = r0 == null && A.taxSuggest ? A.taxSuggest(n => (keep(n), sug && sug.remove())) : null;
+    v.append(
+      head(
+        'Settings · owner only',
+        'Sales tax rate',
+        "One rate, state and local together. Money and Today's sales use it.",
+      ),
+      h(
+        'div',
+        { class: 'card grid', id: 'taxrate' },
+        h(
+          'p',
+          { class: 'small' },
+          'State: ' + (ts.picked ? ts.label : 'not picked yet') + '. ',
+          h('a', { href: '#/bizinfo' }, 'Change it'),
+        ),
+        h('label', { class: 'f' }, 'Sales tax rate (%)', rate),
+        A.rateLookup ? A.rateLookup() : null,
+        sug,
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => keep(rate.value === '' ? null : +rate.value) },
+            'Save rate',
+          ),
+          said,
+        ),
+      ),
+      h('p', { class: 'small' }, h('a', { href: '#/bizinfo' }, 'All business details ›')),
+    );
+  }
   async function view(v) {
+    if (A.param() === 'rate') return rateOnly(v);
     v.append(
       head(
         'Settings · owner only',
@@ -131,7 +206,7 @@
     let p,
       log = [];
     if (!live()) {
-      p = DEMO;
+      p = A.state().bizDemo || DEMO; // the demo keeps what was saved on this device (zv288)
     } else {
       const r = await A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' });
       if (r.error) {
@@ -171,34 +246,60 @@
       for (const k in SHARED) {
         const x = FX.info(SHARED[k], sid);
         if (!['missing', 'default'].includes(x.src)) p[k] = x.val;
-        else if (!first) p[k] = ''; // another store never shows the first store's address or kind
+        else if (!first)
+          p[k] = ''; // another store never shows the first store's address or kind
+        else if (k === 'state' && !live()) p[k] = ''; // wave 10: the demo's sample "WI" is not this store's state
       }
     } else if (!first) PER.forEach(k => (p = Object.assign({}, p, { [k]: '' })));
     // The store's name is one fact: the one typed in Quick start or Setup (zv255: it never reached this screen)
     p = Object.assign({}, p, { dba: here.named !== false ? here.name : '' });
     const ts = A.taxState();
+    // Wave 9 (zv323 #5): the State box shows the state picked in Quick start, and the kind example fits the store.
+    if (!p.state && ts.picked) p = Object.assign({}, p, { state: ts.wi ? 'WI' : ts.code });
+    const kind = (A.D.BUSINESS_TYPES || {})[here.type] || {},
+      kindEx =
+        here.type === 'bookstore'
+          ? 'Independent bookstore'
+          : !kind.name || /^Another kind/.test(kind.name)
+            ? 'Fabric and quilting shop'
+            : kind.name;
+    // Wave 10 (zv333): the kind picked in Quick start or on Today fills an empty "Kind of store" box (tap Save to keep it)
+    if (!p.store_type && (A.state().setup[sid] || {}).type && kind.name && !/^Another kind/.test(kind.name))
+      p = Object.assign({}, p, { store_type: kind.name });
+    // w15 (a02): the owner's name typed in Quick start fills an empty "Your name" box too (tap Save to keep it)
+    const owners = A.ownerNames ? A.ownerNames() : [];
+    if (!p.contact_name && !p.contact_first && owners.length)
+      p = Object.assign({}, p, { contact_name: owners.join(' and ') });
     const helpOf = (k, help) =>
       k === 'seller_permit' && !ts.wi
         ? "The number on the seller's permit or sales tax license your state gave you. Vendors ask for it with your state's resale certificate."
-        : help;
+        : k === 'store_type'
+          ? 'For example: ' + kindEx
+          : help;
     const f = h('form', { id: 'bizinfo', class: 'card grid', autocomplete: 'off' });
     GROUPS.forEach(([g, fields]) => {
       f.append(h('h2', null, g));
       const grid = h('div', { class: 'grid g2' });
-      fields.forEach(([k, t, help, attrs]) =>
-        grid.append(
-          h(
-            'label',
-            { class: 'f' },
-            t,
-            many && PER.includes(k) ? h('span', { class: 'chip grey small' }, 'this store') : null,
-            k === 'notes'
-              ? h('textarea', Object.assign({ name: k, rows: '3' }, attrs || {}), p[k] || '')
-              : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
-            helpOf(k, help) ? h('span', { class: 'small muted' }, helpOf(k, help)) : null,
+      // Wave 8 (zv317): the SAN is a book-trade number; other kinds see it only if one is already saved
+      const book = A.words().isBook;
+      fields
+        .filter(([k]) => k !== 'san' || book || p.san)
+        .forEach(([k, t, help, attrs]) =>
+          grid.append(
+            h(
+              'label',
+              { class: 'f' },
+              t,
+              many && PER.includes(k) ? h('span', { class: 'chip grey small' }, 'this store') : null,
+              k === 'notes'
+                ? h('textarea', Object.assign({ name: k, rows: '3' }, attrs || {}), p[k] || '')
+                : k === 'entity_type'
+                  ? entityBox(p[k] || '', attrs)
+                  : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
+              helpOf(k, help) ? h('span', { class: 'small muted' }, helpOf(k, help)) : null,
+            ),
           ),
-        ),
-      );
+        );
       f.append(grid);
       if (g === 'Address') {
         const ship = h(
@@ -232,9 +333,9 @@
         'div',
         { class: 'grid' },
         h('b', { class: 'small' }, 'Where to find these numbers'),
-        ...(ts.wi ? ['ein', 'permit', 's211', 'san'] : ['ein', 'san']).map(id =>
-          A.guide ? A.guide(id, 'Where to find it') : null,
-        ),
+        ...(ts.wi ? ['ein', 'permit', 's211', 'san'] : ['ein', 'san'])
+          .filter(id => id !== 'san' || A.words().isBook)
+          .map(id => (A.guide ? A.guide(id, 'Where to find it') : null)),
         ts.wi ? null : h('p', { class: 'small' }, "Seller's permit and resale certificate: " + ts.check),
       ),
       h(
@@ -244,7 +345,11 @@
       ),
     );
     // One Save that stays on screen while you scroll, and says plainly whether what's typed is saved (zv285)
-    const status = h('span', { class: 'small savestate', 'aria-live': 'polite' }, 'Nothing changed yet');
+    const status = h(
+      'span',
+      { class: 'small savestate', 'aria-live': 'polite' },
+      savedAt[sid] ? savedSay(savedAt[sid]) : 'Nothing changed yet',
+    );
     f.append(
       h(
         'div',
@@ -288,6 +393,92 @@
         ),
       );
     };
+    // Wave 9 (zv328 #6): the opening day sits right under Year started (the same day Tax year asks for).
+    const yearIn = f.querySelector('input[name=year_started]');
+    if (yearIn) {
+      const st = A.state(); // st.tax is made only when a day is saved: other screens read a missing one as "not set up"
+      const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      const day = h('input', {
+        type: 'date',
+        max: A.isoDay(new Date()),
+        value: (st.tax || {}).opened || '',
+        'aria-label': 'Day the store opened',
+      });
+      const said = h('span', { class: 'small muted', 'aria-live': 'polite' });
+      const keep = guess => {
+        const d = day.value;
+        if (d && d > A.isoDay(new Date())) return toast('That day has not happened yet.');
+        if (!d && !st.tax) return;
+        st.tax = st.tax || {};
+        st.tax.opened = d || undefined;
+        A.save();
+        said.textContent = !d
+          ? ''
+          : '✓ Saved: opened ' + A.fmtDate(d) + '.' + (guess ? ' Change the day if you know it.' : '');
+      };
+      day.addEventListener('change', () => keep(false));
+      day.addEventListener('input', e => e.stopPropagation()); // saves by itself, so the form's Save isn't asked for
+      yearIn.addEventListener('input', () => {
+        const m = /([a-z]{3})[a-z]*\.?\s+(\d{4})/i.exec(yearIn.value),
+          i = m ? MON.indexOf(m[1].toLowerCase()) : -1;
+        if (i < 0 || day.value) return;
+        day.value = m[2] + '-' + String(i + 1).padStart(2, '0') + '-01';
+        keep(true);
+      });
+      yearIn.closest('label').after(h('label', { class: 'f' }, 'Day the store opened (if you know it)', day, said));
+    }
+    // w18 (a03): the sales tax rate next to the state, the same one rate as Money > Your register (A.setStoreTax). It
+    // saves by itself, like the opening day.
+    const stateIn = f.querySelector('input[name=state]');
+    if (stateIn && A.setStoreTax) {
+      const r0 = A.storeTax(sid),
+        said = h('span', { class: 'small muted', 'aria-live': 'polite' }),
+        rate = h('input', {
+          type: 'number',
+          min: '0',
+          max: '20',
+          step: '0.001',
+          inputmode: 'decimal',
+          value: r0 == null ? '' : r0,
+          'aria-label': 'Sales tax rate (%)',
+        });
+      const keepRate = n => {
+        A.setStoreTax(n, sid);
+        rate.value = n == null ? '' : A.storeTax(sid);
+        said.textContent = n == null ? 'Cleared.' : '✓ Saved: sales tax ' + A.storeTax(sid) + '%. Money uses it too.';
+      };
+      rate.addEventListener('input', e => e.stopPropagation()); // saves by itself, so the form's Save isn't asked for
+      rate.addEventListener('change', () => {
+        const n = rate.value === '' ? null : +rate.value;
+        if (n != null && !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.875');
+        keepRate(n);
+      });
+      const sug = r0 == null && A.taxSuggest ? A.taxSuggest(n => (keepRate(n), sug && sug.remove())) : null;
+      stateIn
+        .closest('label')
+        .after(
+          h(
+            'div',
+            { class: 'f', id: 'taxrate' },
+            h(
+              'label',
+              { class: 'f' },
+              'Sales tax rate (%)',
+              rate,
+              h(
+                'span',
+                { class: 'small muted' },
+                ts.wi
+                  ? 'State and local together. Most Wisconsin counties: 5.5%.'
+                  : "State and local together. Your state's tax department has your total rate.",
+              ),
+            ),
+            A.rateLookup ? A.rateLookup() : null,
+            sug,
+            said,
+          ),
+        );
+    }
     if (kindIn) {
       kindIn.parentNode.append(offer);
       kindIn.addEventListener('input', kindCheck);
@@ -302,11 +493,17 @@
       out.ship_same = !!d.get('ship_same');
       if (out.ein && !/^\d{2}-?\d{7}$/.test(out.ein)) return toast('EIN: 9 digits, like 12-3456789');
       if (out.san && !/^[0-9-]{7,12}$/.test(out.san)) return toast('SAN: digits only, like 123-4567');
-      if (out.year_started && !/^\d{4}$/.test(out.year_started)) return toast('Year started: 4 digits');
+      // Wave 9 (zv328 #6): "March 2025" was cut to "Marc". Keep the year; the month goes in the opening day box.
+      if (out.year_started) {
+        const y = /\b(1[89]\d\d|20\d\d)\b/.exec(out.year_started);
+        if (!y) return toast('Year started: type the year, like 2025');
+        out.year_started = y[1];
+      }
       status.textContent = 'Saving…';
       const done = msg => {
         dirty = false;
-        status.textContent = '✓ Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        savedAt[sid] = Date.now();
+        status.textContent = savedSay(savedAt[sid]);
         toast(msg);
       };
       // this store's own facts (another store's: always; the first store's in the demo, where nothing keeps them in step)
@@ -327,6 +524,10 @@
           return toast(err.message);
         }
         saveName(out.dba, sid);
+        const keep = Object.assign({}, out);
+        if (!first) PER.forEach(k => (keep[k] = raw[k] ?? ''));
+        A.state().bizDemo = keep;
+        A.save();
         return done('Demo: saved' + (many ? ' for ' + here.name : ''));
       }
       saveName(out.dba, sid);
@@ -418,14 +619,22 @@
       body.append(kit);
     }
     body.append(
+      // w35 (a03): the install steps are for whoever set up the app, folded
       h(
-        'div',
-        { class: 'card grid' },
-        h('h2', null, 'The browser helper'),
+        'details',
+        { class: 'card grid helperfold' },
+        h('summary', null, 'For whoever set up your app: the browser helper'),
         h(
           'p',
           null,
-          'Downtown Stube Helper sits beside vendor sites (Faire, Amazon, PRH Self-Service, Macmillan, Lunar, S&S, Scholastic, Bookazine and more) in Chrome, Edge or Firefox. It shows your shelf count, sales, cost and margin, open orders and who is waiting next to each book, adds items to your open orders, reads order confirmations into the app with AI after you check them, and fills these details into vendor forms when you click.',
+          'Downtown Stube Helper sits beside vendor sites (' +
+            // wave 9 (zv328 #5): book vendors only for a bookstore
+            (A.words().isBook
+              ? 'Faire, Amazon, PRH Self-Service, Macmillan, Lunar, S&S, Scholastic, Bookazine and more'
+              : 'Faire, Amazon and more') +
+            ') in Chrome, Edge or Firefox. It shows your shelf count, sales, cost and margin, open orders and who is waiting next to each ' +
+            A.words().thing +
+            ', adds items to your open orders, reads order confirmations into the app with AI after you check them, and fills these details into vendor forms when you click.',
         ),
         h(
           'p',
@@ -466,6 +675,28 @@
       ),
     );
   }
+
+  // The saved details for this store, for papers that print them (the lender package, zv288). Null when none are saved.
+  // The address, phone and year started are this store's own (Store facts) when they are kept there.
+  A.bizDetails = async () => {
+    let p;
+    if (!live()) p = A.state().bizDemo || null;
+    else {
+      const r = await A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' });
+      p = r.error ? null : r.data || null;
+    }
+    if (!p) return null;
+    const sid = A.state().site,
+      FX = A.facts && A.facts.ready() ? A.facts : null;
+    p = Object.assign({}, p);
+    if (sid !== A.D.SITES[0].id) PER.forEach(k => (p[k] = ''));
+    if (FX)
+      for (const k in SHARED) {
+        const x = FX.info(SHARED[k], sid);
+        if (!['missing', 'default'].includes(x.src)) p[k] = x.val;
+      }
+    return p;
+  };
 
   A.register({
     id: 'bizinfo',

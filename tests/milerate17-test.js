@@ -33,6 +33,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     SSApp.save(true); });
   await page.waitForFunction(() => window.SSApp.mileRate, null, { timeout: 15000 }).catch(() => {});
   ok(await page.evaluate(() => SSApp.mileRate(2026)) === 0.725, 'default for 2026 is the IRS table rate (72.5 cents), not the old 70-cent default');
+  ok(await page.evaluate(() => SSApp.mileRate('2026-06-30') === 0.725 && SSApp.mileRate('2026-07-01') === 0.76), 'a trip uses the rate for its date: 76 cents from July 1, 2026');
+  ok(await page.evaluate(() => { const T = SSApp.state().tax, r = T.rate, y = T.rateYear; T.rate = 0.725; T.rateYear = 2026; const x = SSApp.mileValue([{ mi: 100, date: '2026-08-01' }]); T.rate = r; T.rateYear = y; return Math.abs(x - 76) < 1e-9; }), 'the IRS rate saved with the vehicle does not flatten the second half of the year');
   ok(await page.evaluate(() => SSApp.mileRate(2025)) === 0.7, '2025 keeps its own year rate');
   await page.evaluate(() => { SSApp.state().taxYear = 2026; location.hash = '#/mileage'; SSApp.route(); }); await page.waitForTimeout(600);
   let t = await text();

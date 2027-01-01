@@ -164,6 +164,7 @@ create or replace view public.shopify_sales_day with (security_invoker = true) a
   select day, count(distinct order_id) as orders, sum(qty) as units, round(sum(net), 2) as net,
          round(sum(case when cash then net else 0 end), 2) as cash_net
   from public.shopify_order_lines where not cancelled group by day;
+revoke all on public.shopify_sales_day from anon, authenticated;
 grant select on public.shopify_sales_day to authenticated;
 
 -- Connection status for the app (managers and owner): never returns the token or keys.
@@ -201,6 +202,7 @@ create or replace view public.shopify_sellers_30 with (security_invoker = true) 
   from public.shopify_order_lines l left join public.shopify_variants v on v.variant_id = l.variant_id
   where l.day >= current_date - 30 and not l.cancelled and l.variant_id is not null
   group by l.variant_id;
+revoke all on public.shopify_sellers_30 from anon, authenticated;
 grant select on public.shopify_sellers_30 to authenticated;
 
 create or replace function public.shopify_stock_summary() returns jsonb

@@ -76,13 +76,13 @@ ok(!!C, 'custmem.js loads and exposes SSCustMem');
 const plan = C.planImport(fs.readFileSync(path.join(FX, 'sheet.csv'), 'utf8'));
 ok(
   !plan.err && plan.people.length === 3,
-  'Sheet: 3 people (the repeat row merges into Justin) (' + (plan.err || plan.people.length) + ')',
+  'Sheet: 3 people (the repeat row merges into Owen) (' + (plan.err || plan.people.length) + ')',
 );
-const justin = plan.people.find(p => p.n === 'Justin Example'),
+const owen = plan.people.find(p => p.n === 'Owen Example'),
   pat = plan.people.find(p => p.n === 'Pat Sample'),
   lee = plan.people.find(p => p.n === 'Lee Test');
 ok(
-  justin.add.likes.includes('Junji Ito') && justin.add.aka.includes('Black Butler guy') && justin.add.pref === 'text',
+  owen.add.likes.includes('Junji Ito') && owen.add.aka.includes('Black Butler guy') && owen.add.pref === 'text',
   'Repeat rows merge; nickname and "Text" are understood',
 );
 ok(
@@ -103,7 +103,7 @@ ok(
   r2.added === 0 && r2.merged === 3 && state.people.customers.s1.length === 3,
   'Importing again merges, never doubles',
 );
-const J = state.people.customers.s1.find(c => c.n === 'Justin Example');
+const J = state.people.customers.s1.find(c => c.n === 'Owen Example');
 const P = state.people.customers.s1.find(c => c.n === 'Pat Sample');
 ok(
   C.M().cards[P.id].owes[0].status === 'check' && /old unpaid to check: 1/.test(C.summary(P)),
@@ -112,8 +112,8 @@ ok(
 ok(C.M().cards[J.id].notes.filter(n => /Prefers a text/.test(n.t)).length === 1, "...and doesn't repeat notes");
 C.card(J.id).watch.push({ id: 'w1', t: 'Black Butler 4', at: '2026-12-04', status: 'waiting' });
 const top = q => (C.search(q)[0] || { c: {} }).c.n;
-ok(top('justin') === 'Justin Example', 'Search by first name');
-ok(top('black butlr') === 'Justin Example', 'Search by a book, with a typo');
+ok(top('owen') === 'Owen Example', 'Search by first name');
+ok(top('black butlr') === 'Owen Example', 'Search by a book, with a typo');
 ok(top('foraging') === 'Pat Sample', 'Search by group');
 ok(top('0102') === 'Pat Sample', 'Search by the last digits of a phone number');
 ok(top('monte cristo') === 'Pat Sample', "Search by what they haven't paid for");
@@ -131,7 +131,7 @@ ok(
   'Sensitive guard: health and card numbers out, ISBNs and reading interests fine',
 );
 ok(
-  (C.whoFrom('Justin wants Black Butler 5') || {}).n === 'Justin Example' && !C.whoFrom('Someone wants a book'),
+  (C.whoFrom('Owen wants Black Butler 5') || {}).n === 'Owen Example' && !C.whoFrom('Someone wants a book'),
   'A quick note finds its customer from the first word',
 );
 ok(
@@ -152,6 +152,54 @@ ok(
   C.card(J.id).vip = false;
   J.orders = [];
   P.orders = [];
+}
+
+// Dec 24: a light reading profile only after they say OK; news only with its own yes; forget keeps what the store must hand over
+{
+  const id = J.id;
+  ok(
+    C.profileAdd(id, { collects: [{ s: 'JoJo Phantom Blood', have: '1' }] }).why === 'no-ok',
+    'No profile until they say OK',
+  );
+  C.card(id).prof = { ok: '2026-12-24' };
+  ok(
+    C.profileAdd(id, { collects: [{ s: 'JoJo Phantom Blood', have: '1' }], fmt: ['hardcover'] }).ok,
+    'After OK, what they collect is saved',
+  );
+  C.profileAdd(id, { collects: [{ s: 'jojo phantom blood', have: '1-2' }] });
+  const pr = C.card(id).prof;
+  ok(pr.collects.length === 1 && pr.collects[0].have === '1-2', 'The same series is updated, not doubled');
+  ok(
+    C.profileAdd(id, { no: ['anything about her cancer'] }).why === 'sensitive',
+    'Blocked topics are refused in a profile too',
+  );
+  const t = C.profText(J);
+  ok(
+    /You collect: JoJo Phantom Blood \(you have 1-2\)/.test(t) &&
+      /hardcover/.test(t) &&
+      /only message you about your own orders/.test(t),
+    'What we remember reads back in plain words',
+  );
+  const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+  J.orders = [{ id: 'o9', at: old, item: 'Phantom Blood 1', status: 'Picked up' }];
+  ok(C.checkins().length === 0 && C.mailList().length === 0, 'No check-ins or mailing list without a yes to news');
+  C.card(id).mail = { ok: '2026-12-24', how: 'text' };
+  ok(
+    C.checkins().length === 1 && /next JoJo Phantom Blood/.test(C.checkText(J)) && /STOP/.test(C.checkText(J)),
+    'A yes to news plus an old finished order: time to check in, with a way to say stop',
+  );
+  ok(C.mailList().length === 1, 'The mailing list holds only people who said yes');
+  J.orders.push({ id: 'o10', at: old, item: 'Phantom Blood 2', status: 'Ordered' });
+  ok(C.checkins().length === 0, 'Something still on order: no check-in');
+  C.card(id).owes = [{ id: 'w', t: '$5', status: 'open' }];
+  C.forget(J);
+  const k = C.card(id);
+  ok(
+    !k.prof && !k.mail && k.owes.length === 1 && J.orders.length === 2,
+    'Forget clears the profile and the news yes, keeps an unpaid bill and open orders',
+  );
+  J.orders = [];
+  C.M().cards[id] = {};
 }
 
 // ---------- B ----------
@@ -242,6 +290,19 @@ ok(
   await page.click('button:has-text("+ Note")');
   await page.waitForTimeout(200);
   ok(!/husband died/.test(await txt()), 'A family-loss note is refused');
+  // Dec 24: reading profile starts only after they say OK
+  ok(
+    /Ask first/.test(await txt()) && (await page.locator('input[aria-label="Series they collect"]').count()) === 0,
+    'No profile fields until they say OK',
+  );
+  await page.click('button:has-text("They said yes")');
+  await page.waitForTimeout(200);
+  await page.fill('input[aria-label="Series they collect"]', 'Spy x Family');
+  await page.fill('input[aria-label="Volumes they have"]', '1-11');
+  await page.locator('input[aria-label="Volumes they have"]').locator('xpath=following-sibling::button').click();
+  await page.waitForTimeout(200);
+  ok(/Spy x Family \(has 1-11\)/.test(await txt()), 'What they collect and own is on the card');
+  if (OUT) await page.screenshot({ path: path.join(OUT, 'custmem-4-profile-phone.png'), fullPage: true });
   // the import refuses in the sample store
   await page.evaluate(() => {
     location.hash = '#/whois';

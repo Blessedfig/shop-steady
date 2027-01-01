@@ -10,6 +10,18 @@ const fs = require('fs'),
   vm = require('vm');
 const ROOT = path.join(__dirname, '..'),
   FX = path.join(__dirname, 'fixtures', 'allin');
+// The sample emails are from December 2 to 13, 2026, and a box stops being expected 21 days after it shipped, so this
+// test runs on December 14, 2026 whatever the real date is.
+const RealDate = Date,
+  shift = Date.UTC(2026, 11, 14, 18) - Date.now();
+globalThis.Date = class extends RealDate {
+  constructor(...a) {
+    super(...(a.length ? a : [RealDate.now() + shift]));
+  }
+  static now() {
+    return RealDate.now() + shift;
+  }
+};
 let fails = 0;
 const ok = (c, m) => {
   console.log((c ? 'PASS ' : 'FAIL ') + m);
@@ -78,8 +90,8 @@ const asn = X.readNotices(fx('prh-asn-dolly.html'));
 ok(
   asn.length === 1 &&
     asn[0].kind === 'ship' &&
-    asn[0].po === '12220261411' &&
-    asn[0].tracking === '1Z2707730289044489' &&
+    asn[0].po === '12220260001' &&
+    asn[0].tracking === '1Z0000000000000002' &&
     asn[0].lines[0].code === '9780593853979' &&
     asn[0].lines[0].qty === 3 &&
     asn[0].lines[0].t === 'DOLLY ALL THE TIME',
@@ -98,17 +110,17 @@ const can = X.readNotices(fx('prh-card-cancel.txt'));
 ok(
   can.length === 1 &&
     can[0].kind === 'cancel' &&
-    can[0].order === '8669171' &&
+    can[0].order === '8000001' &&
     can[0].lines.length === 7 &&
     /credit card/i.test(can[0].why),
-  'PRH card cancellation: 7 lines on order 8669171',
+  'PRH card cancellation: 7 lines on order 8000001',
 );
 const ao = X.readNotices(fx('amazon-ordered.txt'));
 ok(
   ao.length === 1 &&
     ao[0].kind === 'order' &&
     ao[0].ven === 'Amazon' &&
-    ao[0].order === '114-3120325-9275467' &&
+    ao[0].order === '114-0000001-0000001' &&
     ao[0].lines.length === 3 &&
     ao[0].lines[0].qty === 2,
   'Amazon order: 3 titles with quantities',
@@ -122,7 +134,7 @@ ok(ac[0] && ac[0].kind === 'cancel' && ac[0].lines.length === 1, 'Amazon cancell
 const eb = X.readNotices(fx('ebay-confirmed.txt')),
   eo = X.readNotices(fx('ebay-out-for-delivery.txt'));
 ok(
-  eb[0] && eb[0].kind === 'order' && eb[0].order === '10-15399-56147' && /Diana Dors/.test(eb[0].lines[0].t),
+  eb[0] && eb[0].kind === 'order' && eb[0].order === '10-00000-00001' && /Diana Dors/.test(eb[0].lines[0].t),
   'eBay order confirmed: order number and item',
 );
 ok(
@@ -133,8 +145,8 @@ const ab = X.readNotices(fx('abebooks-tracking.txt'));
 ok(
   ab[0] &&
     ab[0].kind === 'ship' &&
-    ab[0].order === '748893951' &&
-    ab[0].tracking === '9449050206204000406779' &&
+    ab[0].order === '700000001' &&
+    ab[0].tracking === '9400000000000000000001' &&
     /Norsk Nightingale/.test(ab[0].lines[0].t),
   'AbeBooks tracking email: order, USPS tracking, title',
 );
@@ -162,7 +174,7 @@ state.people.customers.s1.push({
       item: 'Berserk Deluxe Volume 2',
       ven: 'Amazon',
       status: 'Ordered',
-      orderRef: '114-3120325-9275467',
+      orderRef: '114-0000001-0000001',
       at: iso(new Date()),
     },
   ],
@@ -198,7 +210,7 @@ ok(
   fo.length === 1 &&
     fo[0].kind === 'order' &&
     fo[0].ven === 'Faire' &&
-    fo[0].order === 'R8TBBUURDN' &&
+    fo[0].order === 'TESTORD456' &&
     fo[0].ref === 'HarperCollins' &&
     fo[0].lines.length === 3 &&
     !fo[0].lines.some(l => /Twix/.test(l.t)),
@@ -216,7 +228,7 @@ state.people.customers.s1 = [
         item: 'The Screwtape Letters Deluxe Edition',
         ven: 'Faire',
         status: 'Ordered',
-        orderRef: 'R8TBBUURDN',
+        orderRef: 'TESTORD456',
         at: iso(new Date()),
       },
     ],
@@ -230,7 +242,7 @@ X.addNotices(
     {
       kind: 'ship',
       ven: 'Faire',
-      order: 'R8TBBUURDN',
+      order: 'TESTORD456',
       ref: 'HarperCollins',
       whole: true,
       autoCounted: true,
@@ -294,7 +306,7 @@ X.addNotices(
       whole: true,
       autoCounted: true,
       lines: [],
-      tracking: '1Z2GF3460337144418',
+      tracking: '1Z0000000000000003',
       merge: true,
       date: iso(new Date()),
     },
@@ -307,7 +319,7 @@ ok(
     ex[0].partial &&
     ex[0].lines.length === 1 &&
     ex[0].size === 9 &&
-    ex[0].tracking === '1Z2GF3460337144418',
+    ex[0].tracking === '1Z0000000000000003',
   'Faire shipped email alone: the box is expected, marked as a partial list (' +
     (ex[0] && ex[0].units) +
     ' of 9 items)',
@@ -332,7 +344,7 @@ X.addNotices(
 ex = X.expected();
 const prhBox = ex.find(e => /penguin|prh/i.test(e.ven));
 ok(
-  !!prhBox && prhBox.lines[0].code === '9780593853979' && prhBox.lines[0].qty === 3 && prhBox.ref === '12220261411',
+  !!prhBox && prhBox.lines[0].code === '9780593853979' && prhBox.lines[0].qty === 3 && prhBox.ref === '12220260001',
   'PRH ship notice: the box is expected with its ISBN and quantity',
 );
 const rid = X.startCheckIn(prhBox.sh, prhBox.lines, true);

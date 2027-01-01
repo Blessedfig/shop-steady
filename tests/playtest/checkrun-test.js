@@ -23,14 +23,21 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.screenshot({ path: OUT + '/kiosk-ask.png' });
   t = await go('week');
   ok(!/A manager opens this one/.test(t), 'Money screens still open after only looking at Store mode');
-  await go('kiosk'); await page.getByText('Make this the store tablet', { exact: true }).click(); await page.waitForTimeout(800);
+  await go('kiosk'); await page.getByText('Use my login on this tablet anyway', { exact: true }).click(); await page.waitForTimeout(800);
+  // nobody has a manager PIN yet: it asks for one first
+  if (await page.locator('.mgrpin').count()){ await page.fill('.mgrpin input[name=pin]', '4821'); await page.click('.mgrpin [type=submit]'); await page.waitForTimeout(1500); }
   ok(!!(await page.evaluate(() => localStorage.getItem('shop-steady-kiosk'))), 'Make this the store tablet turns store mode on');
   await page.evaluate(() => localStorage.removeItem('shop-steady-kiosk')); await page.reload(); await page.waitForTimeout(3000);
   // 2 trends: no "null"
   t = await go('trends', 2500);
   ok(!/\nnull\n/.test('\n' + t + '\n'), 'What will sell shows no stray "null"');
   ok(!/Sales: Shopify, last 28 days/.test(t), 'What will sell no longer claims Shopify sales when none came in');
-  // 3 money door + tax year + year-end
+  // 3 money door + tax year + year-end. Wave 11: the lived store now has a year of typed sales (books-seed.js), so
+  // first check they show, then take them out on this device to check the no-sales wording.
+  t = await go('money', 2500);
+  ok(/Sales you typed or brought in: \d+ days/.test(t), 'Money shows the seeded days of sales');
+  await page.evaluate(() => { const S = SSApp.state(); (S.cashflow[S.site] || {}).days = {}; SSApp.save(true); });
+  await go('home');
   t = await go('money', 2500);
   ok(/No sales are in the app yet/.test(t) && !/Profit so far about -/.test(t), 'Money: no negative "profit" when sales are missing');
   await page.screenshot({ path: OUT + '/money.png', fullPage: true });

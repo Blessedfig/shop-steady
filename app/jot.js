@@ -281,6 +281,7 @@
       );
     }
     A.save();
+    if (kiosk()) tabSaved(W()[0].id);
     // Say back exactly what was kept, so a rushed person at the counter can trust it (bot playtest, Dec 9).
     // Round 27 (zv140, council r54): a wrong save could not be found or taken back; Undo removes it right away.
     const id = W()[0].id;
@@ -326,9 +327,8 @@
         (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
         (extra ? (extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : ' · no deposit') : '') +
         // Only requests with a name or phone are listed on Customer pickup (round 20, zv111 looked there and found nothing).
-        (s.name || s.contact
-          ? '. Find it again under Customer pickup (Saved requests).'
-          : ". No name or phone, so it goes on the owner's list.") +
+        // Dec 27 anchor 14 (a12): the toast's own end names Customer pickup, so it is said once, there.
+        (s.name || s.contact ? '.' : ". No name or phone, so it goes on the owner's list.") +
         // council r86: on a training week, say when a save doesn't count as taking an order (and what would)
         (!(extra && (extra.hold || +extra.paid > 0 || extra.needBy)) &&
         !(s.name && okContact(s.contact)) &&
@@ -353,17 +353,26 @@
     // council r98: a person's typed name keeps its own capitals ("McKay"); only an all-lowercase one gets them
     const nice = v => (v === v.toLowerCase() ? cap(v) : v);
     // council r101: every name change says "Saved for X: title." with an Undo that puts the name and title back
+    // Dec 27 anchor 9 (a11): this Undo took the name off and the request left Customer pickup, which read as deleted.
+    // It says what it does, and after it, that the request is still saved.
     const told = (x, was) =>
       A.undoToast(
-        'Saved for ' + (x.name || 'no name') + ': ' + x.text + '.',
+        'Saved for ' +
+          (x.name || 'no name') +
+          (x.contact && x.contact !== was.contact ? ' · ' + x.contact : '') +
+          ': ' +
+          x.text +
+          '.',
         () => {
-          Object.assign(x, was);
-          delete x.nameFix;
+          const y = W().find(z => z.id === id) || x;
+          Object.assign(y, was);
+          delete y.nameFix;
           A.save();
           A.route();
+          toast('Name undone. The request is still saved: ' + y.text + (y.name ? ' (for ' + y.name + ')' : '') + '.');
         },
         20000,
-        'Undo',
+        'Undo the name',
       );
     // Round 51 (zv237, council r106): an old pop-up's "Yes" overwrote a name fixed by hand since. Its buttons act only
     // while the request is exactly as saved (name, title and its edit count); otherwise they just say what is saved.
@@ -377,7 +386,7 @@
         t.remove();
         return toast('Already fixed: saved for ' + (x.name || 'no name') + ': ' + x.text + '.');
       }
-      const was = { name: x.name, text: x.text };
+      const was = { name: x.name, text: x.text, contact: x.contact };
       const adding = addMode || mode === 'no';
       if (mode === 'no') {
         // council r106: "No" is a real answer: the word stays in the title, and the name is asked for
@@ -407,8 +416,26 @@
         autocapitalize: 'words',
         value: x.name || '',
       });
+      // Dec 27 anchor 9 (a11): adding a name can take a phone too (optional), so someone can call them back
+      const ph =
+        adding && !x.contact
+          ? h('input', {
+              class: 'namefixph',
+              type: 'tel',
+              'aria-label': 'Phone (optional)',
+              placeholder: 'Phone (optional)',
+              autocomplete: 'off',
+            })
+          : null;
       const save = () => {
-        const v = inp.value.trim();
+        const v = inp.value.trim(),
+          pv = ph ? ph.value.trim() : '';
+        if (pv) x.contact = pv;
+        if (pv && (!v || v === x.name)) {
+          A.save();
+          A.route();
+          return told(x, was);
+        }
         if (!v || v === x.name)
           return toast(
             x.name
@@ -435,6 +462,17 @@
       if (q && q.insertBefore) {
         q.insertBefore(inp, q.querySelector('button'));
         q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
+        if (ph) {
+          q.insertBefore(ph, q.querySelector('button'));
+          q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
+          ph.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              q.remove();
+              save();
+            }
+          });
+        }
         q.append(
           ' ',
           h(
@@ -521,12 +559,12 @@
       };
       if (A.undoToast)
         A.undoToast(
-          'Taken back. Removed the ' + out.map(([, x]) => what(x)).join(' and ') + '.',
+          'Request deleted: the ' + out.map(([, x]) => what(x)).join(' and ') + '.',
           back,
           20000,
           'Put it back',
         );
-      else toast('Taken back. Removed the ' + what(gone) + '.');
+      else toast('Request deleted: the ' + what(gone) + '.');
     };
     // Round 33 (zv163, council r72): one save showed two messages, each with its own Undo, and after one Undo the other
     // still said "Saved". One message per saved item: a newer one replaces the older. "More room page" named a page
@@ -540,10 +578,17 @@
         x0 ? 'Undo: ' + what(x0).replace(/ \(for .*\)$/, '') : 'Undo',
       );
       // Round 38 (zv179, zv185, zv186; council r80): "Saved by you today" was named but not a link, and hard to find.
+      // Anchor 4 (a11): a request with a name or phone is listed on Customer pickup, not on Quick note: link there.
       if (t && t.dataset) {
         t.dataset.saveid = id;
+        // fixw37 (anchor 25, a11): on the store tablet the save goes back to the PIN pad, and the next tap (the link
+        // below) closed the Undo. It stays its whole time there, and the link opens this tablet's saves.
+        if (kiosk()) delete t.dataset.page;
+        const req = !kiosk() && x0 && (x0.name || x0.contact || +x0.paid > 0 || x0.hold);
         t.insertBefore(
-          h('a', { class: 'linkbtn mysavedlink', href: '#/jot/mine' }, 'Saved by you today'),
+          req
+            ? h('a', { class: 'linkbtn mysavedlink', href: '#/pickup' }, 'Customer pickup (Saved requests)')
+            : h('a', { class: 'linkbtn mysavedlink', href: '#/jot/mine' }, 'Saved by you today'),
           t.querySelector('button'),
         );
         t.insertBefore(document.createTextNode('. '), t.querySelector('button'));
@@ -942,6 +987,24 @@
   }
   A.orderFrom = orderFrom;
   // The one-line box at the top of Today (areas.js): type and Enter, or open the full screen to talk or scan.
+  // fixw37 (anchor 25, a11): the saves made on this store tablet today (ids only, on this device)
+  const TABKEY = 'ss-jot-tabsaves';
+  const tabIds = () => {
+    try {
+      const d = JSON.parse(localStorage.getItem(TABKEY) || 'null');
+      return d && d.day === new Date().toDateString() ? d.ids : [];
+    } catch (e) {
+      return [];
+    }
+  };
+  const tabSaved = id => {
+    try {
+      localStorage.setItem(
+        TABKEY,
+        JSON.stringify({ day: new Date().toDateString(), ids: tabIds().concat(id).slice(-40) }),
+      );
+    } catch (e) {}
+  };
   // what this person saved today (same rule as the list on the More room page)
   const mineNow = () =>
     here().filter(x => x.status === 'new' && x.by === A.me() && Date.now() - new Date(x.at) < 12 * 36e5);
@@ -950,15 +1013,21 @@
   const otherToday = () => {
     const day = new Date().toISOString().slice(0, 10),
       me = A.me(),
-      hb = (S().handbook || {})[S().site] || {};
+      hb = (S().handbook || {})[S().site] || {},
+      L = (hb.awayLog || []).filter(x => x.by === me && String(x.at || '').slice(0, 10) === day),
+      // Dec 27 anchor 10 (a12): a note (a rude customer, a spill) is something that happened, not a decision.
+      // A question asked there is already under asks.
+      note = x => !x.amt && x.ok == null;
     return {
-      asks: (A.knowMine ? A.knowMine() : []).filter(a => String(a.at || '').slice(0, 10) === day),
-      decs: (hb.awayLog || []).filter(x => x.by === me && String(x.at || '').slice(0, 10) === day),
+      // w28 (a12): a rough moment is sent as an ask too; it is counted once, as a thing that happened
+      asks: (A.knowMine ? A.knowMine() : []).filter(a => String(a.at || '').slice(0, 10) === day && !a.rough),
+      decs: L.filter(x => !note(x)),
+      happened: L.filter(x => note(x) && !x.asked),
     };
   };
   const otherCount = () => {
     const o = otherToday();
-    return o.asks.length + o.decs.filter(x => !x.undone).length;
+    return o.asks.length + o.decs.filter(x => !x.undone).length + o.happened.length;
   };
   // council r85: say what the number counts ("3: 1 request, 1 question, 1 decision")
   const savedLabel = () => {
@@ -966,9 +1035,20 @@
       r = mineNow().length,
       q = o.asks.length,
       d = o.decs.filter(x => !x.undone).length,
+      t = o.happened.length,
       pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's'),
-      parts = [r ? pl(r, 'request') : '', q ? pl(q, 'question') : '', d ? pl(d, 'decision') : ''].filter(Boolean);
-    return '📝 Saved by you today (' + (r + q + d) + (parts.length > 1 || q || d ? ': ' + parts.join(', ') : '') + ')';
+      parts = [
+        r ? pl(r, 'request') : '',
+        q ? pl(q, 'question') : '',
+        d ? pl(d, 'decision') : '',
+        t ? (t === 1 ? '1 thing that happened' : t + ' things that happened') : '',
+      ].filter(Boolean);
+    return (
+      '📝 Saved by you today (' +
+      (r + q + d + t) +
+      (parts.length > 1 || q || d || t ? ': ' + parts.join(', ') : '') +
+      ')'
+    );
   };
   A.quickJot = () => {
     if (!A.viewOn('jot')) return null;
@@ -1295,9 +1375,26 @@
       wd = A.wantDraft
         ? A.wantDraft()
         : (o => (o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.title || +o.paid > 0) ? o : null))(
-            JSON.parse(localStorage.getItem('ss-wantdraft') || 'null'),
+            JSON.parse(localStorage.getItem(A.personKey ? A.personKey('ss-wantdraft') : 'ss-wantdraft') || 'null'),
           );
     } catch (e) {}
+    // w29 (security): one left by someone else on the store tablet says who started it, never the customer
+    const left = (A.wantLeft ? A.wantLeft() : []).map(o => {
+      const n = String(o.byN).replace(/ \(sample\)$/, '');
+      return h(
+        'p',
+        { class: 'small wantleft' },
+        h('b', null, 'Unfinished order started by ' + (n || 'someone') + ': '),
+        (o.title || 'a book') +
+          ' · $' +
+          o.paid.toFixed(2) +
+          ' deposit taken. ' +
+          (n || 'They') +
+          ' finish' +
+          (n ? 'es' : '') +
+          ' it after tapping in.',
+      );
+    });
     const unfinished = wd
       ? h(
           'div',
@@ -1318,6 +1415,7 @@
       { class: 'card soft jotcard' },
       h('b', { class: 'jothead' }, 'A customer wants…'),
       unfinished,
+      ...left,
       hNote,
       h(
         'div',
@@ -1368,7 +1466,11 @@
         h(
           'p',
           null,
-          h('a', { class: 'btn ghost sm', href: '#/wantbook' }, '⚡ Customer still here? Price it and get it ordered'),
+          h(
+            'a',
+            { class: 'btn ghost sm', href: A.viewOn('fast') ? '#/fast' : '#/wantbook' },
+            '⚡ Customer still here? Price it and get it ordered',
+          ),
         ),
       );
     const what = h('textarea', {
@@ -1746,20 +1848,91 @@
           ),
         ),
       );
+    // fixw37 (anchor 25, a11): on the store tablet, "Saved by you today" lists this tablet's saves by the same
+    // person (or by whoever used the locked screen), each with Remove. Only what they saved: no customer name or phone.
+    if (kiosk() && A.param() === 'mine') {
+      // security (v420 read): with nobody tapped in, only the last 5 minutes, words only when the name was split out,
+      // and never Remove on a hold or anything paid
+      const ids = tabIds(),
+        open = !(A.whoNow && A.whoNow()),
+        tab = mineNow().filter(x => ids.includes(x.id) && (!open || Date.now() - new Date(x.at) < 5 * 60e3)),
+        sayOf = x => (!open || x.name ? x.text : 'Note saved at ' + A.fmtTime(x.at)),
+        keep = x => !!(x.hold || x.paid || x.amt > 0 || x.holdUntil);
+      v.append(
+        h(
+          'div',
+          { class: 'card soft mysaved tabsaved' },
+          h('h2', null, 'Saved on this tablet today (' + tab.length + ')'),
+          tab.length
+            ? h(
+                'ul',
+                { class: 'list' },
+                tab.map(x =>
+                  h(
+                    'li',
+                    null,
+                    h(
+                      'span',
+                      null,
+                      sayOf(x),
+                      x.name ? h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at)) : '',
+                    ),
+                    ' ',
+                    keep(x)
+                      ? h(
+                          'span',
+                          { class: 'small muted' },
+                          open ? ' Tap in to change it.' : ' A hold or deposit: change it on Customer pickup.',
+                        )
+                      : h(
+                          'button',
+                          {
+                            class: 'btn ghost sm',
+                            type: 'button',
+                            'aria-label': 'Remove ' + sayOf(x),
+                            onclick: () => {
+                              const L = W(),
+                                i = L.findIndex(y => y.id === x.id && y.status === 'new');
+                              if (i < 0) return toast('Someone already picked it up.');
+                              const [gone] = L.splice(i, 1);
+                              A.save();
+                              A.route();
+                              if (A.undoToast)
+                                A.undoToast(
+                                  'Removed: ' + sayOf(gone).slice(0, 40) + '.',
+                                  () => {
+                                    W().unshift(gone);
+                                    A.save();
+                                    A.route();
+                                  },
+                                  10000,
+                                  'Put it back',
+                                );
+                            },
+                          },
+                          'Remove',
+                        ),
+                  ),
+                ),
+              )
+            : h('p', { class: 'small muted' }, 'Nothing saved on this tablet today, or someone already picked it up.'),
+        ),
+      );
+    }
     // council r80: the link from Today and from the save message lands here
-    if (A.param() === 'mine' && !mineGate) {
+    if (A.param() === 'mine' && !mineGate && !kiosk()) {
       const o = otherToday();
       if (!mineToday.length)
         v.append(
           h(
             'p',
             { class: 'card soft mysaved' },
-            o.asks.length || o.decs.length
+            o.asks.length || o.decs.length || o.happened.length
               ? 'No customer requests saved by you today.'
               : 'Nothing saved by you today yet.',
           ),
         );
-      if (o.asks.length || o.decs.length)
+      if (o.asks.length || o.decs.length || o.happened.length)
         v.append(
           h(
             'div',
@@ -1797,13 +1970,20 @@
                           ? h(
                               'span',
                               { class: 'chip amber' },
-                              'Not given: over your ' +
-                                (x.lim && A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.lim) + ' ' : '') +
-                                'limit',
+                              x.how === 'ask'
+                                ? 'Not given: ask the owner'
+                                : 'Not given: over your ' +
+                                    (x.lim && A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.lim) + ' ' : '') +
+                                    'limit',
                             )
                           : '',
                         x.amt && x.ok === false ? ' ' : '',
-                        (x.amt ? (A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.amt) : '$' + (+x.amt).toFixed(2)) + ' · ' : '') +
+                        // Wave 9 (zv326 #1): a return shows its result and how they paid ("Full refund to their card: $18.99")
+                        (x.res
+                          ? (A.retLine ? A.retLine(x) : x.res + (x.amt ? ': $' + (+x.amt).toFixed(2) : '')) + ' · '
+                          : x.amt
+                            ? (A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.amt) : '$' + (+x.amt).toFixed(2)) + ' · '
+                            : '') +
                           ((A.situationInfo && (A.situationInfo(x.sit) || {}).t) || x.sit) +
                           (x.note ? ' · ' + x.note : ''),
                         h(
@@ -1811,10 +1991,31 @@
                           { class: 'small muted' },
                           ' · ' + A.fmtTime(x.at) + '' + (x.undone ? ' · taken back' : ''),
                         ),
+                        // anchor 10 (a08): a decision sent as needed today says so
+                        x.sent && !x.undone ? h('span', { class: 'chip calm decsent' }, ' Sent to the owner ✓') : '',
                       ),
                     ),
                   ),
                   h('p', { class: 'small' }, h('a', { href: '#/away' }, 'See them under Need a decision? ›')),
+                ]
+              : '',
+            o.happened.length
+              ? [
+                  h('h2', null, 'Things that happened (' + o.happened.length + ')'),
+                  h(
+                    'ul',
+                    { class: 'list happened' },
+                    o.happened.map(x =>
+                      h(
+                        'li',
+                        null,
+                        ((A.situationInfo && (A.situationInfo(x.sit) || {}).t) || x.sit) +
+                          (x.note ? ' · ' + x.note : ''),
+                        h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at)),
+                      ),
+                    ),
+                  ),
+                  h('p', { class: 'small muted' }, 'The owner sees these too.'),
                 ]
               : '',
           ),
@@ -1921,7 +2122,7 @@
     }
     const list = (P.customers[S().site] = P.customers[S().site] || []);
     const nm = (x.name || 'Walk-in (no name)').trim();
-    let c = list.find(y => y.n.toLowerCase() === nm.toLowerCase());
+    let c = A.custMatch(list, nm, x.contact);
     if (!c) {
       c = {
         id: uid(),
@@ -1931,7 +2132,7 @@
         bday: '',
         likes: '',
         consent: false,
-        notes: 'Added from a quick note',
+        notes: ['Added from a quick note', A.custTwinNote(list, nm)].filter(Boolean).join('. '),
         orders: [],
         since: isoDay(new Date()),
       };
@@ -2240,7 +2441,9 @@
             act(
               "Can't get it",
               () => {
-                x.status = 'skip';
+                A.closeWant(x, 'skip', 'we could not get it');
+                if (x.owe)
+                  toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                 x.doneBy = A.me();
                 x.doneAt = isoDay(new Date());
                 A.save();

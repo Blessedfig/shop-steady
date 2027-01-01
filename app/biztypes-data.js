@@ -37,6 +37,12 @@
   // Shelf tools a business without a shop floor doesn't need on day one.
   const NO_SHELF = ['count', 'keepstock', 'receiving'];
   const NO_COUNTER = ['till', 'register', 'shopify'];
+  // Rental tools (Rental money, Your units, Turnover between guests): off for service kinds that don't rent rooms
+  // (wave 8, zv316), until the store has a unit or a stay in; Modules can turn them on. "Another kind of service" keeps
+  // them (a second location with rentals starts as that kind).
+  const NO_RENT = ['staymoney', 'units', 'turnover'];
+  // Tools that only work with Shopify POS (live sync, the Shopify POS guide).
+  const SHOPIFY_ONLY = ['shopify', 'posguide'];
   const TOAST = 'https://pos.toasttab.com/blog/on-the-line/how-much-do-coffee-shops-make';
   const DATCP_FM = 'https://datcp.wi.gov/Pages/Programs_Services/foodmanager.aspx';
   const FDA_CODE = 'https://www.fda.gov/food/fda-food-code/food-code-2022';
@@ -51,8 +57,8 @@
     plan:{line:'New and used books, special orders and the regulars who come for both.',
       day:['Open, count the drawer, check the holds shelf.', 'Ring up sales, help people find a book, take special orders for what you don\'t have.', 'Check in publisher boxes, reshelve, note what sold out.', 'Close: count the drawer, tidy, write the note for tomorrow.'],
       open:['A space with shelving and a register (most stores use a POS like Shopify or Square).', 'Wholesale accounts: publishers direct (Penguin Random House, HarperCollins, Macmillan, Simon & Schuster, Hachette) and a wholesaler for the rest.', 'A Wisconsin seller\'s permit and a resale certificate (S-211) so you don\'t pay sales tax on books you resell.', 'An opening order: new releases, steady backlist, local interest, and a few sections that are yours.'],
-      money:[['Publisher discount on new books', 'Penguin Random House sells to the store at 50% off list', 'The Blessed Fig Tree, Antigo (Dec 2026 invoice)', '', 'owner'],
-        ['Special orders', 'aim for at least 40% margin; a 50% floor is common', 'The Blessed Fig Tree, Antigo (owner\'s own rule)', '', 'owner']],
+      money:[['Publisher discount on new books', 'often 40% to 50% off list', 'Each publisher sets its own terms: ask for yours', '', 'owner'],
+        ['Special orders', 'aim for at least 40% margin; a 50% floor is common', 'One bookstore owner\'s own rule', '', 'owner']],
       vendors:[['Publishers direct', 'best discount, minimums, returns allowed'], ['A wholesaler (e.g. Bookazine)', 'one account for many publishers, smaller orders'], ['Faire', 'gifts and some publishers on terms'], ['Used: buyback and estate sales', 'highest margin, takes sorting time']],
       hire:'Front desk people who like talking about books; one shift lead who can open and close.',
       hard:['Too much money sitting on shelves in books that don\'t move.', 'Special orders that nobody tells the customer about when they arrive.', 'Competing on price with Amazon instead of on finding the right book.'],
@@ -145,17 +151,21 @@
     plan:{line:'Baking before dawn, a case that has to sell out, and custom orders.', hard:['Early hours every day.', 'What doesn\'t sell by close.'], vendors:[['A flour and baking supply distributor', 'flour, sugar, butter by the case']]}},
   diner: {ic:'🍳', name:'Restaurant or diner', fam:'food', base:'cafe', depth:'starter', gov:'cafe', tiers:{staff:'Server', lead:'Shift lead', manager:'Manager', owner:'Owner'}, words:{thing:'dish', things:'dishes', place:'restaurant', ready:'your order is ready', job:'order'}, hide:BOOKISH, titles:{jot:'A customer order or request'},
     plan:{line:'A full kitchen, servers and the regulars who come at the same time every day.', hard:['Food and labor costs that creep up.', 'Kitchen staff turnover.'], vendors:[['A foodservice distributor', 'most of the kitchen, delivered weekly']]}},
-  salon: {ic:'💇', name:'Salon or barbershop', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Stylist', lead:'Lead stylist', manager:'Manager', owner:'Owner'}, words:{thing:'appointment', things:'appointments', place:'salon', ready:'see you at your appointment', job:'appointment'}, hide:BOOKISH.concat(NO_SHELF),
+  // Wave 5 (zv287, council r123 B16): one service kind with salon words. Book, shelf, Shopify-only and rental tools start off.
+  salon: {ic:'💇', name:'Salon, barber, spa or other service', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Stylist', lead:'Lead stylist', manager:'Manager', owner:'Owner'}, words:{thing:'appointment', things:'appointments', place:'salon', ready:'see you at your appointment', job:'appointment', who:'client', whos:'clients', service:'service', services:'services'}, hide:BOOKISH.concat(NO_SHELF, SHOPIFY_ONLY, ['staymoney', 'units', 'turnover']),
+    // zv299 #5: Today tiles a salon has no use for start hidden; opening one by a link offers the owner "Turn on".
+    // (Customer pickup stays: it is where saved client requests are found.)
+    hideViews:['downstairs', 'checkin'],
     plan:{line:'Appointments, chairs and the license every stylist needs.', hard:['No-shows and gaps in the book.', 'Chair rental vs employees.'], vendors:[['A beauty supply distributor', 'color, products to use and to sell']]}},
-  fitness: {ic:'🏋️', name:'Fitness or yoga studio', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Front desk', lead:'Instructor', manager:'Manager', owner:'Owner'}, words:{thing:'class', things:'classes', place:'studio', ready:'see you in class', job:'class'}, hide:BOOKISH.concat(NO_SHELF),
+  fitness: {ic:'🏋️', name:'Fitness or yoga studio', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Front desk', lead:'Instructor', manager:'Manager', owner:'Owner'}, words:{thing:'class', things:'classes', place:'studio', ready:'see you in class', job:'class'}, hide:BOOKISH.concat(NO_SHELF, NO_RENT),
     plan:{line:'Classes on a schedule, memberships and the instructors who keep people coming.', hard:['Members who stop coming in month three.', 'Instructors as contractors vs employees.'], vendors:[]}},
-  autorepair: {ic:'🔩', name:'Auto repair shop', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Technician', lead:'Lead tech', manager:'Service manager', owner:'Owner'}, words:{thing:'repair', things:'repairs', place:'shop', ready:'your car is ready', job:'job'}, hide:BOOKISH,
+  autorepair: {ic:'🔩', name:'Auto repair shop', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Technician', lead:'Lead tech', manager:'Service manager', owner:'Owner'}, words:{thing:'repair', things:'repairs', place:'shop', ready:'your car is ready', job:'job'}, hide:BOOKISH.concat(NO_RENT),
     plan:{line:'Cars in bays, parts ordered same day, and estimates customers trust.', hard:['Estimates that grow after the car is apart.', 'Parts markup and comebacks.'], vendors:[['Local parts stores and warehouses', 'same-day parts deliveries']]}},
-  daycare: {ic:'🧸', name:'Child care center', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Teacher', lead:'Lead teacher', manager:'Director', owner:'Owner'}, words:{thing:'child', things:'children', place:'center', ready:'see you at pickup', job:'day'}, hide:BOOKISH.concat(NO_SHELF, ['shopify']),
+  daycare: {ic:'🧸', name:'Child care center', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Teacher', lead:'Lead teacher', manager:'Director', owner:'Owner'}, words:{thing:'child', things:'children', place:'center', ready:'see you at pickup', job:'day'}, hide:BOOKISH.concat(NO_SHELF, ['shopify'], NO_RENT),
     plan:{line:'Children, ratios, a state license and parents who need you every weekday.', hard:['Staff-to-child ratios on every shift.', 'Licensing paperwork and inspections.'], vendors:[]}},
-  lawn: {ic:'🌱', name:'Lawn and landscaping', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Crew member', lead:'Crew lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done at your place', job:'job'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER), titles:{jot:'Someone wants a job done'},
+  lawn: {ic:'🌱', name:'Lawn and landscaping', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Crew member', lead:'Crew lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done at your place', job:'job'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:{jot:'Someone wants a job done'},
     plan:{line:'Seasonal crews, trucks and equipment, and a route of yards.', hard:['Winter, when the money stops (plowing fills the gap for some).', 'Equipment breakdowns mid-season.'], vendors:[['A landscape supply yard', 'mulch, stone, plants'], ['An equipment dealer', 'mowers and repairs']]}},
-  contractor: {ic:'🔨', name:'Contractor or handyman', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Helper', lead:'Lead carpenter', manager:'Project manager', owner:'Owner'}, words:{thing:'project', things:'projects', place:'business', ready:'your project is done', job:'project'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER), titles:{jot:'Someone wants a project done'},
+  contractor: {ic:'🔨', name:'Contractor or handyman', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Helper', lead:'Lead carpenter', manager:'Project manager', owner:'Owner'}, words:{thing:'project', things:'projects', place:'business', ready:'your project is done', job:'project'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:{jot:'Someone wants a project done'},
     plan:{line:'Bids, materials, permits and crews on job sites.', hard:['Bids that miss the real cost.', 'Getting paid on time.'], vendors:[['A lumber yard with a contractor account', 'materials on account, delivered']]}},
   services: {ic:'🧰', name:'Another kind of service', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Front desk', lead:'Lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done', job:'job'}, hide:BOOKISH,
     plan:{line:'Any business that sells work and time instead of goods.', hard:['Pricing your time high enough.'], vendors:[]}},
@@ -174,11 +184,11 @@
   const out = {};
   ORDER.forEach(id => { const k = K[id], b = base[k.base] || base.retail;
     out[id] = Object.assign({}, b, k, {id, name:k.name || (base[id] && base[id].name) || id, tiers:k.tiers || b.tiers,
-      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:id === 'bookstore' ? [] : BOOK_VIEWS, titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
+      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:(id === 'bookstore' ? [] : BOOK_VIEWS).concat(k.hideViews || []), titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
   Object.keys(BT).forEach(id => delete BT[id]);
   ORDER.forEach(id => { BT[id] = out[id]; });
 
   // Teach your store: each kind's own starter jobs, in the STARTERS shape (types limits them to that kind).
   D.TYPE_JOBS = ORDER.flatMap(id => (K[id].jobs || []).map(j => [j[0], j[1], j[2], j[3], j[4], j[5], j[6], [id]]));
-  D.BIZ = {FAMILIES, CHECKED, BOOKISH};
+  D.BIZ = {FAMILIES, CHECKED, BOOKISH, BOOK_VIEWS, NO_RENT};
 })();

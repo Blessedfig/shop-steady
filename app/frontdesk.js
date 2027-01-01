@@ -14,7 +14,10 @@
   const custs = () => { const p = S().people; return (p && p.customers && p.customers[S().site]) || []; };
   const ships = () => (S().receiving || []).filter(x => x.site === S().site);
   const REQ = () => { const s = S(); if (!Array.isArray(s.requests)) s.requests = []; return s.requests; };
-  const OPEN = ['To order','Ordered','Arrived, customer told'];
+  // Every status that means "not finished". 'Arrived' and 'Customer told' (set on Customers, Orders all in? and Where is
+  // it?) were missing here, so Pickup said "Not found" for a book sitting on the hold shelf (Dec 24).
+  const HERE = ['Arrived','Customer told','Arrived, customer told'], OPEN = ['To order','Ordered'].concat(HERE);
+  const TOLD = o => o.status !== 'Arrived' && HERE.includes(o.status);
   const big = (t, onclick, cls) => h('button',{class:'btn '+(cls||''),type:'button',style:'min-height:3rem;font-size:1.05rem',onclick}, t);
   const tip = t => h('p',{class:'small muted'}, t);
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : ''; };
@@ -24,10 +27,15 @@
   // would charge twice). One helper for the card, the done note and the toast, so they never disagree.
   function due(o){
     const price = Math.round((+o.price || 0) * 100), paid = Math.round((+o.paid || 0) * 100), m = c => A.money(c / 100);
+    // Prices are before tax and deposits are rung with tax off, so the tax on the whole price is still to come (a $64 part
+    // said "Collect $64.00", Dec 24). Paid in full already had its tax.
+    const pct = A.salesTax ? A.salesTax() : null, tax = Math.round(price * (pct || 0) / 100);
+    const plus = pct === 0 ? '' : ' + tax', about = left => pct ? ', about '+m(left + tax)+' with '+pct+'% tax' : '';
     if (!price) return {collect:'Price not set yet', note:paid ? 'they paid a '+m(paid)+' deposit: take it off the price' : 'no deposit'};
-    if (!paid) return {collect:'Collect '+m(price), note:'no deposit'};
+    if (!paid) return {collect:'Collect '+m(price)+plus, note:'no deposit'+about(price)};
+    if (paid === price || (tax && paid > price && paid <= price + tax + 1)) return {collect:'Collect $0.00', note:'paid in full: '+m(paid)};
     if (paid > price) return {collect:'Collect $0.00', note:'they paid '+m(paid)+' already, overpaid '+m(paid - price)+': refund '+m(paid - price)};
-    return {collect:'Collect '+m(price - paid), note:'they paid a '+m(paid)+' deposit, total '+m(price)};
+    return {collect:'Collect '+m(price - paid)+plus, note:'they paid a '+m(paid)+' deposit, total '+m(price)+about(price - paid)};
   }
   A.pickupDue = due;
   function pickup(v){
@@ -48,14 +56,15 @@
       // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
       const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
       out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
-        const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
+        const orders = (c.orders||[]).filter(o => OPEN.includes(o.status));
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
-          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(o.status === 'Arrived, customer told' ? 'calm' : 'grey')}, o.status === 'Arrived, customer told' ? 'Here, on hold' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
+          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
             o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
             o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
+            o.note ? h('div',{class:'small muted'}, 'Staff note: '+o.note) : null,
             h('div',{class:'row'},
-              o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
-              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
+              !TOLD(o) ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
+              big('Picked up', () => { o.status = 'Picked up'; (o.when = o.when || {})['Picked up'] = isoDay(new Date()); o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
                 toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
       }) : t && !reqs.length && !done ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
@@ -70,6 +79,11 @@
   }
 
   // ---------- check in a delivery ----------
+  let fromDraft = ''; // "Who is it from?" typed before Start (anchor 9)
+  const titleShown = new Set(); // lines drawn asking for a title keep that layout once it is typed (anchor 9)
+  const looked = new Set(); // slip lines whose title was looked up once (Dec 27, a12)
+  const titleTyping = new Set(), titleSaved = new Set(); // a title box being typed in stays a box; typed titles say saved ✓
+  let titleAsk = null; // fixw35 (anchor 23, a12): {id, el}: the "Title from the cover?" box open under the scan line
   function checkin(v){
     const id = A.param();
     if (!id){
@@ -90,7 +104,8 @@
       const lead = LEAD.includes(S().tier);
       const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
         return h('a',{class:'item',href:'#/checkin/'+x.id,style:'display:block;text-decoration:none;color:inherit;padding:.8rem'}, h('b',{style:'font-size:1.1rem'}, x.ven+(x.ref ? ' · '+x.ref : '')),
-          h('div',{class:'small muted'}, (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(bad ? ' · '+bad+' damaged' : '')+(x.desk ? ' · done by '+x.desk.by : ''))); };
+          // fixw40 (r10): the same words as Stock > Receiving (A.shipSay), so the two screens never disagree
+          h('div',{class:'small muted'}, A.shipSay ? A.shipSay(x)+(bad ? ' · '+bad+' damaged' : '') : (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(bad ? ' · '+bad+' damaged' : '')+(x.desk ? ' · done by '+x.desk.by : ''))); };
       const rowExp = e => h('button',{type:'button',class:'item',style:'display:block;width:100%;text-align:left;background:none;border:0;padding:.8rem;cursor:pointer;color:inherit;font:inherit',onclick:()=>{ location.hash = '#/checkin/'+startExp(e); }},
         h('b',{style:'font-size:1.1rem'}, e.ven+(e.brand ? ' · '+e.brand : '')+(e.ref ? ' · '+e.ref : '')),
         h('div',{class:'small muted'}, [e.delivered ? 'Delivered '+A.fmtDate(e.delivered) : e.eta ? 'Due '+e.eta : 'On its way',
@@ -101,14 +116,23 @@
       // A box nobody expected (zero-experience test, Dec 10: this was a dead end). Anyone can start it: name who it's
       // from, scan what's inside, and a manager matches it to an order later. Nothing is priced or sent to Shopify here.
       // A visible label, not placeholder-only (round 9: 4 of 6 typed the sender twice; council check: WCAG 3.3.2, NN/g).
-      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off'});
-      const surprise = () => { const id = uid(), ven = from.value.trim() || 'Box with no order yet';
+      // Dec 27 anchor 9 (a12): the sender typed, then Start, came out "not written yet". What is typed is kept here, so a
+      // redraw of this screen puts it back, and Start reads it even if the box was redrawn under the tap.
+      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off',value:fromDraft,oninput:e => { fromDraft = e.target.value; if (fromDraft.trim()) fromMsg.hidden = true; }});
+      // Dec 27 anchor 13 (a12): read the box on the screen too (a redraw under the tap), and with no name yet stay here
+      // with the box shown; a box with no label at all can still start.
+      // w29 (a12): once a name is typed, "No name on it? Start anyway" read wrong. That line goes; Start checking it in stays.
+      const anyway = h('button',{class:'linkbtn fromanyway',type:'button',onclick:() => surprise(true)},'No name on it? Start anyway');
+      const fromMsg = h('p',{class:'msg warn fromneed',role:'alert',hidden:true}, 'Write who it is from first (the name on the label or packing slip). ', anyway);
+      const surprise = noName => { const live = document.querySelector('main .surprisebox input'), typedFrom = (from.value || (live && live.value) || fromDraft).trim();
+        if (!typedFrom && noName !== true){ const d = from.closest('details'); if (d) d.open = true; fromMsg.hidden = false; from.focus(); return; }
+        const id = uid(), ven = typedFrom || 'Box with no order yet'; fromDraft = '';
         (S().receiving = S().receiving || []).unshift({id, site:S().site, ven, ref:'', eta:'', at:isoDay(new Date()), status:'arrived', surprise:true,
           lines:[], charges:[], by:A.me()});
         A.save(); toast('Started. Scan each item in the box.'); location.hash = '#/checkin/'+id; };
-      v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length)}, h('summary',null, h('b',null,'A box nobody expected?')),
+      v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length) || !!fromDraft.trim()}, h('summary',null, h('b',null,'A box nobody expected?')),
         h('p',{class:'small'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
-        h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), h('div',{class:'row'}, big('Start checking it in', surprise))));
+        h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), fromMsg, h('div',{class:'row'}, big('Start checking it in', surprise))));
       if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
         'Faire\'s emails name only the first 5 products. On faire.com open Orders, then View details on the order, select the whole page (Ctrl+A, or long-press and Select all on a phone), copy it, and paste it into the box on ',
         h('a',{href:'#/allin'},'Are my orders all in?'),'. Every product and quantity fills in, here too.')));
@@ -124,7 +148,7 @@
         x.lines = x.lines.filter(l => !(/^t:/i.test(l.code) && !(l.got||0)));
         full.forEach(l => { if (!have.has(norm(l.code))) x.lines.push({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''}); });
         delete x.partial; A.save(); } }
-    v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap + damaged on its line. A manager matches it to an order.' : 'Scan each item. If it is damaged, tap + damaged on its line.'));
+    v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap Mark 1 damaged on its line. A manager matches it to an order.' : 'Scan each item. If it is damaged, tap Mark 1 damaged on its line.'));
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
     const sf = A.scanner.field(code => checkIn(code), {style:'font-size:1.3rem'}), scan = sf.input;
     const box = h('div',{class:'list'});
@@ -136,6 +160,15 @@
     // kept even at 0 so nothing moves), and a running total. Damaged copies are some of the copies counted (got - bad
     // = good, as receive.js and allin.js read it); + damaged on a line with no good copy left counts a new copy.
     const cp = n => n+' cop'+(n === 1 ? 'y' : 'ies');
+    // fixw36 (anchor 24, a12): a book that came in matched a saved customer request, and nothing said so. A title word of
+    // 4+ letters in a saved request shows who asked (read only; Customer pickup opens on that word).
+    const COMMON = /^(book|books|with|from|that|this|your|their|edition|novel|volume|paperback|hardcover|guide|story|stories|series|collection|complete|world|life|about|what|when|where)$/i;
+    const reqHint = t => { const ws = [...new Set(String(t || '').match(/[A-Za-z']{4,}/g) || [])].filter(w => !COMMON.test(w)); if (!ws.length) return null;
+      const has = (x, w) => new RegExp('\\b'+w.replace(/'/g, '.?')+'\\b', 'i').test(String(x.text || ''));
+      const w = ws.find(w => savedReqs().some(x => has(x, w))); if (!w) return null;
+      const L = savedReqs().filter(x => has(x, w)), who = [...new Set(L.map(x => (x.name || 'a customer').split(' ')[0]))].join(', ');
+      return h('p',{class:'small cireq',role:'note'}, (L.length === 1 ? '1 saved request mentions' : L.length+' saved requests mention')+' "'+w+'": '+who+'. ',
+        h('a',{href:'#/pickup',onclick:() => { A.pickupFind = w; }}, 'Let '+(L.length === 1 && L[0].name ? L[0].name.split(' ')[0] : 'them')+' know it\'s here ›')); };
     const plain = l => { const got = l.got||0, bad = Math.min(l.bad||0, got), good = got - bad;
       const s = !got ? 'No copies counted yet' : cp(got)+': '+(!bad ? (got === 1 ? 'good' : good+' good') : !good ? (got === 1 ? 'damaged' : bad+' damaged') : good+' good, '+bad+' damaged');
       return s+(l.qty ? ' · the slip says '+l.qty : ''); };
@@ -145,58 +178,132 @@
     // (round 11: a +1 was lost on a fast reload).
     const fresh = () => { x = ships().find(s => s.id === id) || x; };
     const lineOf = l => x.lines.find(y => y === l) || x.lines.find(y => l.id ? y.id === l.id : norm(y.code) === norm(l.code)) || l;
-    const tap = (l, fn) => { fresh(); const ln = lineOf(l); fn(ln); A.save(); draw(); return ln; };
+    // fixw41: a count changed on a shipment already checked in keeps a record for the owner (receive.js A.shipFix)
+    const counts = () => x.status === 'done' && A.shipFix ? new Map(x.lines.map(l => [l, [l.got||0, l.bad||0]])) : null;
+    const logFix = was => { if (!was) return; const L = [];
+      x.lines.forEach(l => { const [g, b] = was.get(l) || [0, 0];
+        if ((l.got||0) !== g) L.push(A.shipFix.add(x, l, 'got', g, l.got||0, x.claimBy));
+        if ((l.bad||0) !== b) L.push(A.shipFix.add(x, l, 'bad', b, l.bad||0, x.claimBy)); });
+      if (L.length){ A.save(); A.shipFix.toast(x, L, () => draw()); } };
+    const tap = (l, fn) => { fresh(); const was = counts(), ln = lineOf(l); fn(ln); logFix(was); A.save(); draw(); return ln; };
+    // Dec 27 anchor 12 (a12): a title saved only on change, and that redraw replaced the next box being tapped, so the
+    // second title went nowhere. Now each key saves it (no redraw), Done saves every open box, and the line says saved ✓.
+    const titleText = t => h('span',{class:'cititle',style:'display:flex;align-items:center;min-height:48px;padding:0 .85rem;border:1px solid transparent;font-weight:600'}, t);
+    const keepTitle = (l, lk, inp) => { const t = inp.value.trim(); fresh(); const ln = lineOf(l); if ((ln.t || '') === t) return ln; ln.t = t; A.save();
+      if (t) titleSaved.add(lk); const lab = inp.closest('label'), cl = lab && lab.querySelector('.cilab'), ok = cl && cl.querySelector('.cisaved');
+      if (cl && t && !ok) cl.append(savedMark()); else if (ok && !t) ok.remove(); return ln; };
+    // on the label's own line, so nothing moves under a finger when it shows
+    const savedMark = () => h('span',{class:'cisaved',style:'color:var(--pine);margin-left:.4rem'},'saved ✓');
+    // fixw35 (anchor 23, a12): a barcode typed or scanned into a title box (+ Enter) is one more copy, not a title
+    const codeLike = t => /^(?:\d{8,14}|\d{9}[\dXx])$/.test(String(t || '').replace(/[\s-]/g, ''));
+    const titleBox = (l, lk) => { const inp = h('input',{type:'text',value:l.t || '',placeholder:'Type the title',autocomplete:'off','data-lk':lk,
+      oninput:() => { titleTyping.add(lk); keepTitle(l, lk, inp); },
+      onkeydown:e => { if (e.key === 'Enter'){ e.preventDefault(); if (codeLike(inp.value)){ const c = inp.value; inp.value = ''; keepTitle(l, lk, inp); titleTyping.delete(lk); return checkIn(c); } inp.blur(); } },
+      // leaving the box shows the title as text in the same place; only this box changes, so a tap elsewhere still lands
+      // (a redraw removing the box also blurs it: then it stays a box in the new screen, so the typing can go on)
+      onblur:() => { keepTitle(l, lk, inp); setTimeout(() => { const ln = lineOf(l); if (ln.t && inp.isConnected && document.activeElement !== inp){ titleTyping.delete(lk); inp.replaceWith(titleText(ln.t)); } }, 0); }});
+      return inp; };
+    const keepAllTitles = () => box.querySelectorAll('input[data-lk]').forEach(inp => { const ln = x.lines.find(y => x.id+'|'+(y.id || norm(y.code)) === inp.dataset.lk); if (ln) keepTitle(ln, inp.dataset.lk, inp); });
     const tb = 'min-height:48px;min-width:4rem;padding:.8rem .9rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation';
-    const draw = () => { fresh(); const t = totals(), locked = x.desk && !editing;
+    // Dec 27 (a12): a slip line with only a barcode shows its title when Inventory or the Shopify catalog knows the code
+    const named0 = l => { const lk = x.id+'|'+(l.id || norm(l.code)); if (l.t || !l.code || looked.has(lk) || /^t:/i.test(l.code)) return; looked.add(lk);
+      const t = titleOf(l.code); if (t){ l.t = t; return; }
+      if (A.scanner && A.scanner.lookup) A.scanner.lookup(l.code).then(r => { const ln = lineOf(l); if (r && r.title && !ln.t && (r.from === 'inventory' || r.from === 'shopify')){ ln.t = r.title; A.save(); draw(); } }).catch(() => {}); };
+    let boxRedraw = null; // set once the box line is made (below)
+    const draw = () => { fresh(); x.lines.forEach(named0); const t = totals(), locked = x.desk && !editing;
       sofar.textContent = 'So far: '+cp(t.c)+' on '+t.n+' line'+(t.n === 1 ? '' : 's')+(t.b ? ' ('+t.b+' damaged)' : '');
       box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
       // No title found (lookup down or an odd barcode): ask for the title on the cover, so the line means something to a
       // person and the + damaged next to it is clearly for that book (rounds 2 to 8: "only barcodes, which one is it?").
-      const named = l.t ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
-        h('label',{class:'f small'}, 'Title on the cover', h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ tap(l, ln => { ln.t = t; }); } }})));
-      return h('div',{class:'item'}, named, l.t && l.code ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
+      // Dec 27 anchor 9 (a12): once the title was typed the box went away and the buttons moved up, so + damaged hit the
+      // line above. A line that asked for its title keeps the same shape: the title shows as text where the box was.
+      const lk = x.id+'|'+(l.id || norm(l.code));
+      if (!l.t) titleShown.add(lk);
+      // fixw35 (anchor 23, a12): while "Title from the cover?" is open under the scan line, the row has no second title box
+      const asking = !l.t && titleAsk && titleAsk.id === l.id && titleAsk.el.isConnected;
+      const named = l.t && !titleShown.has(lk) ? h('b',null, l.t) : asking ? h('div',null, h('b',null,'Barcode '+(l.code || '?'))) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
+        // Dec 27 anchor 14 (a12): a bare barcode and "Title on the cover" read as an error. It says what this is.
+        h('label',{class:'f small'}, h('span',{class:'cilab'}, (/^97[89]/.test(l.code || '') ? 'New book' : 'New item')+': type the title from the cover (optional)', titleSaved.has(lk) && l.t ? savedMark() : null),
+          l.t && !titleTyping.has(lk) ? titleText(l.t) : titleBox(l, lk)));
+      return h('div',{class:'item'}, named, l.t && l.code && !titleShown.has(lk) ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         locked ? null : h('div',{class:'cibtns',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:.4rem'},
-          h('button',{class:'btn quiet ciplus',type:'button',style:tb,'aria-label':'One more copy of '+nm,onclick:()=>{ tap(l, ln => { ln.got = (ln.got||0) + 1; }); }},'+1'),
-          h('button',{class:'btn quiet cibad',type:'button',style:tb,'aria-label':'One copy of '+nm+' is damaged',onclick:()=>{ const ln = tap(l, ln => { if ((ln.bad||0) >= (ln.got||0)) ln.got = (ln.got||0) + 1; ln.bad = Math.min((ln.bad||0) + 1, ln.got); });
-            toast(plain(ln)+'. Set the damaged one aside for the manager.'); }},'+ damaged'),
+          h('button',{class:'btn quiet ciplus',type:'button',style:tb,'aria-label':'One more copy of '+nm,onclick:()=>{ tap(l, ln => { ln.got = (ln.got||0) + 1; boxAdd(1); }); }},'+1'),
+          h('button',{class:'btn quiet cibad',type:'button',style:tb.replace('.8rem .9rem;font-size:1.05rem', '.8rem .6rem;font-size:1rem'),'aria-label':'One copy of '+nm+' is damaged',onclick:()=>{ const ln = tap(l, ln => { if ((ln.bad||0) >= (ln.got||0)){ ln.got = (ln.got||0) + 1; boxAdd(1); } ln.bad = Math.min((ln.bad||0) + 1, ln.got); });
+            toast(plain(ln)+'. Set the damaged one aside for the manager.'); }},'Mark 1 damaged'), // anchor 18 (a12): "+ damaged" read as adding a copy
           // the far end, quieter, and there (hidden) even at 0 so the buttons never move under a finger
           h('button',{class:'linkbtn ciminus',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation'+((l.got||0) > 0 ? '' : ';visibility:hidden'),'aria-hidden':(l.got||0) > 0 ? null : 'true',tabindex:(l.got||0) > 0 ? null : '-1',
-            'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
-        !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage')) : null,
-        (l.badPhotos||[]).length ? h('p',{class:'small muted'}, '📸 '+l.badPhotos.length+' damage photo'+(l.badPhotos.length > 1 ? 's' : '')+' for the vendor claim') : null); }));
-      drawDone(); };
+            'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { if ((ln.got||0) > 0) boxAdd(-1); ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
+        !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:e=>damagePhoto(l, e.currentTarget)},'📸 Photo of damage')) : null,
+        (l.badPhotos||[]).length || (!locked && l.bad) ? h('p',{class:'small muted ciphotos'}, photoSay(l)) : null, reqHint(l.t)); }));
+      drawDone(); if (boxRedraw) boxRedraw(); };
+    // Dec 27 (a12): "Box 2: 1 · total 3", so what is in this box and the whole delivery read apart (a count only)
+    const boxAdd = k => { if (!x.surprise || (+x.boxes || 0) < 2) return; const on = String(Math.min(+x.boxOn || 1, +x.boxes)), g = x.boxGot = x.boxGot || {}; g[on] = Math.max(0, (g[on] || 0) + k); };
     // Damage photos go to this device's photo store (with the receipts), and the line keeps their ids for the vendor claim.
-    async function damagePhoto(l){ const d = await A.scanner.photo({max:1400}); if (!d) return;
-      const pid = uid(); try { if (!A.photos) throw 0; await A.photos.put(pid, d); } catch(e){ return toast('The photo could not be saved on this device'); }
-      tap(l, ln => { (ln.badPhotos = ln.badPhotos || []).push(pid); }); toast('Photo saved for the claim'); }
-    function checkIn(raw){ const code = norm(raw); if (!code) return; fresh(); editing = true;
-      let l = x.lines.find(y => norm(y.code) === code);
+    // Anchor 20 (a12): the save redrew the whole list, so the next tap (Done checking in) went nowhere and the page jumped.
+    // Now only the photo line changes (its place is kept from the start), and Done waits for a save still going ("Saving…").
+    const photoSay = l => { const n = (l.badPhotos || []).length; return n ? '📸 '+n+' damage photo'+(n > 1 ? 's' : '')+' for the vendor claim' : 'No photo yet.'; };
+    let photoWait = null;
+    async function damagePhoto(l, btn){ const d = await A.scanner.photo({max:1400}); if (!d) return;
+      const pid = uid(), run = (async () => { if (!A.photos) throw 0; await A.photos.put(pid, d); })(), mine = photoWait = run.catch(() => {});
+      try { await run; } catch(e){ return toast('The photo could not be saved on this device'); } finally { if (photoWait === mine) photoWait = null; }
+      fresh(); const ln = lineOf(l); (ln.badPhotos = ln.badPhotos || []).push(pid); A.save();
+      const row = btn && btn.closest('.row'), say = row && row.nextElementSibling;
+      if (say && say.classList.contains('ciphotos')) say.textContent = photoSay(ln); else if (btn && btn.isConnected) draw();
+      toast('Photo saved for the claim'); }
+    // Done while a photo is still saving: the button says "Saving…" and finishes once it is kept
+    const doneTap = go => async e => { const b = e && e.currentTarget; if (!photoWait) return go();
+      if (b){ b.disabled = true; b.textContent = 'Saving…'; } await photoWait; go(); };
+    function checkIn(raw){ const code = norm(raw); if (!code) return; fresh(); editing = true; const was = counts();
+      let l = x.lines.find(y => norm(y.code) === code), ask = null;
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l);
         // A barcode means nothing to a new person: find the title (bot playtest round 2, Dec 10).
-        if (!l.t && A.scanner && A.scanner.lookup) A.scanner.lookup(code).then(r => { if (r && r.title && !l.t){ l.t = r.title; A.save(); draw(); } }).catch(() => {}); }
+        if (!l.t && A.scanner && A.scanner.lookup) A.scanner.lookup(code).then(r => { if (r && r.title && !l.t){ l.t = r.title; A.save(); if (ask && ask.isConnected){ ask.remove(); last.firstChild.textContent = '✓ '+r.title+' · '+l.got; } draw(); } }).catch(() => {}); }
       // In a box with no slip, the one just scanned goes to the top, next to its + damaged (it used to sit at the bottom).
       if (x.surprise && x.lines[0] !== l){ x.lines.splice(x.lines.indexOf(l), 1); x.lines.unshift(l); }
-      l.got = (l.got||0) + 1; if (x.status === 'ordered') x.status = 'arrived'; A.save();
+      l.got = (l.got||0) + 1; boxAdd(1); if (x.status === 'ordered') x.status = 'arrived'; logFix(was); A.save();
       const hits = so(code, l.t);
       last.replaceChildren(document.createTextNode((x.surprise ? '✓ ' : !l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
       last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
+      // fixw35 (anchor 23, a12): a short flash for every count, so two quick scans show as two
+      if (last.animate) last.animate([{outline:'3px solid var(--pine)'}, {outline:'3px solid transparent'}], {duration:400});
+      // w29 (a12): an unknown barcode showed only its number. Right after its first scan: the title from the cover, or Skip.
+      // The scan box keeps the focus, so the next scan doesn't land in this box.
+      // fixw34 (anchor 22, a12): every new book asked again. From the second one, "Skip titles for this box" stops it.
+      if (!l.t && l.got === 1 && !x.skipT){ const ln0 = l, more = x.lines.some(y => y !== l && !y.t), inp = h('input',{type:'text',placeholder:'Type the title','aria-label':'Title from the cover',autocomplete:'off'});
+        const keep = () => { const t = inp.value.trim(); if (!t){ inp.focus(); return toast('Type the title, or tap Skip.'); }
+          if (codeLike(t)){ ask.remove(); checkIn(t); return scan.focus(); } fresh(); const ln = lineOf(ln0); ln.t = t; A.save(); ask.remove(); last.firstChild.textContent = '✓ '+t+' · '+(ln.got || 1); draw(); scan.focus(); };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); keep(); } });
+        ask = h('div',{class:'titleask',style:'margin-top:.5rem'}, h('label',{class:'f small'}, 'Title from the cover?', inp),
+          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:keep},'Save title'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { ask.remove(); draw(); scan.focus(); }},'Skip'),
+            more ? h('button',{class:'btn quiet sm skipall',type:'button',onclick:() => { fresh(); x.skipT = true; A.save(); ask.remove(); draw(); scan.focus(); toast('No more title questions for this box. The barcodes are kept.'); }},'Skip titles for this box') : null));
+        last.append(ask); titleAsk = {id:l.id, el:ask}; }
       if (hits.length){ const {cu, o} = hits[0];
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',
-          h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived, customer told'; o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
+          h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived'; (o.when = o.when || {}).Arrived = isoDay(new Date()); o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
       draw(); }
     // Done: a box with nothing counted asks first, in the page (round 11: Done took 0 items without a word), and after
     // Done the screen says what was saved and how to change it (it said "Checked in ✓ (tap to redo)").
-    const doneBox = h('div',{class:'cidone'});
+    // fixw37 (anchor 25, a12): on a phone Done checking in was two screens down. It rides along at the bottom (stickybar),
+    // with Next box beside it while boxes are left.
+    const doneBox = h('div',{class:'cidone stickybar'});
     function finish(){ fresh(); if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; editing = false; A.save();
       const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0);
-      toast('Thanks! Checked in: '+cp(totals().c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; }
+      // w28 (a12): a box nobody expected says who it was from and what to do with the slip
+      const c = totals().c, from = x.surprise && x.ven && x.ven !== 'Box with no order yet' ? ' from '+x.ven : '';
+      toast(x.surprise ? 'Checked in '+c+' item'+(c === 1 ? '' : 's')+from+'. '+(bad ? bad+' damaged, set aside. ' : '')+'Set the packing slip aside for the owner.'
+        : 'Thanks! Checked in: '+cp(c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; }
+    // Dec 27 (a12): a long list has Done checking in at the top too
+    const topDone = h('div',{class:'cidonetop'});
     function drawDone(ask){ const t = totals();
+      topDone.replaceChildren(!ask && !(x.desk && !editing) && x.lines.length >= 6 ? h('div',{class:'row'}, big('Done checking in', doneTap(() => { keepAllTitles(); fresh(); if (!totals().c){ drawDone(true); return doneBox.scrollIntoView({block:'nearest'}); } finish(); }), 'ghost')) : '');
       if (ask) return doneBox.replaceChildren(h('div',{class:'card soft',role:'alert'}, h('p',null, h('b',null,'No copies counted yet. Finish anyway?')),
         h('div',{class:'row'}, big('Finish', finish), big('Keep counting', () => { drawDone(); scan.focus(); }, 'quiet'))));
       if (x.desk && !editing) return doneBox.replaceChildren(h('div',{class:'card soft'}, h('p',null, h('b',null,'Checked in: '+cp(t.c)+'.'), ' To change it, tap Edit count.'),
         h('div',{class:'row'}, big('Edit count', () => { editing = true; draw(); }, 'quiet'))));
-      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', () => { fresh(); if (!totals().c) return drawDone(true); finish(); }))); }
+      const nb = x.surprise && (+x.boxes || 0) > 1 && Math.min(+x.boxOn || 1, +x.boxes) < +x.boxes;
+      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', doneTap(() => { keepAllTitles(); fresh(); if (!totals().c) return drawDone(true); finish(); })),
+        nb ? h('button',{class:'btn quiet sm nextboxbar',type:'button',onclick:() => { const b = v.querySelector('.boxcount .nextbox'); if (b) b.click(); }},'Next box') : null)); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
     // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip). Round 12
@@ -212,13 +319,27 @@
       fromBox.replaceChildren(h('p',{class:'fromsaved'}, h('b',null,'From: '), known ? x.ven : 'not written yet', ' ',
         h('button',{class:'btn quiet sm',type:'button',onclick:() => drawFrom(true)}, known ? 'Change' : 'Add who it\'s from'))); };
     drawFrom(false);
-    v.append(h('div',{class:'card'}, fromBox, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
-      x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
+    // Dec 27 anchor 14 (a12): a surprise delivery of several boxes had no way to say which box you're on. A count only:
+    // nothing is matched to an order here.
+    const boxLine = x.surprise ? h('div',{class:'boxcount'}) : null;
+    let boxing = false; // taking the box someone is typing in off the page can fire its change again, in the middle of a draw
+    const drawBoxes = () => { if (!boxLine || boxing) return; const n = +x.boxes || 0, on = Math.min(+x.boxOn || 1, n || 1);
+      const inp = h('input',{type:'number',min:'1',max:'99',inputmode:'numeric',value:n || '',style:'width:5rem','aria-label':'How many boxes?',onchange:() => { fresh(); x.boxes = Math.max(0, Math.min(99, Math.round(+inp.value || 0))); if ((+x.boxOn || 1) > x.boxes) x.boxOn = x.boxes || 1; A.save(); drawBoxes(); }});
+      const inBox = ((x.boxGot || {})[String(on)] || 0), all = x.lines.reduce((a, l) => a + (l.got||0), 0);
+      boxing = true;
+      boxLine.replaceChildren(h('label',{class:'f small'}, 'How many boxes?', inp), n > 1 ? h('p',{class:'small boxon'}, h('b',null,'Box '+on+' of '+n+'. '), h('span',{class:'boxtally'}, 'Box '+on+': '+inBox+' · total '+all+'. '), on < n ? 'Empty? Tap Next box. ' : 'Last box: tap Done checking in when it is empty. ',
+        on < n ? h('button',{class:'btn quiet sm nextbox',type:'button',onclick:() => { fresh(); x.boxOn = on + 1; A.save(); drawBoxes(); toast('Box '+x.boxOn+' of '+n+': scan each item in it.'); scan.focus(); }},'Next box') : null) : '');
+      boxing = false;
+      if (!doneBox.querySelector('[role=alert]')) drawDone(); };
+    drawBoxes(); boxRedraw = drawBoxes;
+    v.append(h('div',{class:'card'}, fromBox, boxLine, topDone, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
+      x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); const was = counts(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); logFix(was); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, sofar, box),
       doneBox,
       tip(x.surprise ? 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.'
         : 'Shelve what came in. Damaged items go in the back for the manager to send back.'));
-    setTimeout(() => scan.focus(), 50);
+    // a redraw while a title is typed puts the person back in that box (shell.js): the scan box doesn't take it away
+    setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches('main input[data-lk]'))) scan.focus(); }, 50);
   }
 
   // ---------- we're out of ----------
@@ -287,20 +408,21 @@
       return (r.data || []).sort((a, b) => exact(b) - exact(a)).map(x => ({t:x.product_title + (x.variant_title && !/default/i.test(x.variant_title) ? ' ('+x.variant_title+')' : ''), cat:x.product_type || '', price:+x.price || 0, have:+x.available || 0, live:true, at:x.updated_at || ''})); } catch(e){ return null; } };
   // "as of 2:05 PM", or the date and a warning when Shopify's numbers are more than 6 hours old
   A.haveAsOf = rows => { const at = rows.map(x => x.at).filter(Boolean).sort().pop(); if (!at) return ''; const d = new Date(at), old = Date.now() - d > 6 * 36e5;
-    return old ? ' (last updated '+A.fmtDate(at.slice(0, 10))+' '+d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+': it may be out of date)' : ' (as of '+d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+')'; };
+    return old ? ' (last updated '+A.fmtDate(at.slice(0, 10))+' '+A.clockAt(d)+': it may be out of date)' : ' (as of '+A.clockAt(d)+')'; };
   // Store-type words (Dec 24): read each time, so a store that changes its kind gets its own words
   Object.defineProperty(A, 'REG_LOOKUP', {configurable:true, get:() => A.words().isBook ? 'On the register: tap Search at the top, type the title, then tap the book: it shows how many are in stock.'
     : 'On the register: tap Search at the top, type the '+A.words().name+', then tap the '+A.words().thing+': it shows how many are in stock.'});
   A.haveLine = it => it.t+(it.a ? ' · '+it.a : '')+': '+((+it.have || 0) > 0 ? (+it.have)+' in stock' : '0 in stock on the list: check the shelf once')+(it.cat ? ' · '+it.cat : '')+(it.price ? ' · '+A.money(+it.price) : '');
   function haveBox(){
     const w = A.words(), wantOrder = w.dontHave+': order it';
-    const q = h('input',{type:'search',autocomplete:'off',placeholder:w.find,'aria-label':'Do we have it? '+w.find}), out = h('div',{role:'status'});
+    // w28 (a11): fast typing then Enter read as a scanner, which put the box back to empty. Its own Enter searches (data-scan).
+    const q = h('input',{type:'search',autocomplete:'off','data-scan':'',placeholder:w.find,'aria-label':'Do we have it? '+w.find}), out = h('div',{role:'status'});
     let seq = 0, timer = null;
     const look = async () => { const t = q.value.trim(), my = ++seq; if (!t) return out.replaceChildren();
       const live = await A.haveLive(t); if (my !== seq) return;
       const r = live && live.length ? live : A.haveIt(t), any = (live && live.length) || ((S().inv || {})[S().site] || []).length || live;
       const src = live && live.length ? 'From the register\'s stock count'+A.haveAsOf(live) : 'From the store\'s stock list';
-      out.replaceChildren(!any ? h('div',null, h('p',{class:'small'},'The app can\'t see how many we have yet (the owner can turn that on). Check on the register instead:'),
+      out.replaceChildren(!any ? h('div',null, h('p',{class:'small'},'The app can\'t see how many we have yet (the owner can turn that on). Check on '+(A.regSay ? A.regSay() : 'the register')+' instead:'),
           h('ol',{class:'small'}, h('li',null, A.REG_LOOKUP), h('li',null,'Walk to the section and check the shelf.'), h('li',null,'Not there? ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : 'Take their name and number', '.')))
         : r.length ? h('div',null, h('ul',{class:'list'}, r.map(it => h('li',null, h('b',null,it.t), h('span',{class:'small'}, A.haveLine(it).slice(it.t.length))))),
             h('p',{class:'small muted'}, src+', not a live count: it can be a few copies off. Walk to the section and check the shelf.'+(r.length > 1 ? ' More than one match: ask which edition or volume.' : '')))
@@ -452,6 +574,11 @@
     v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
     const n = savedReqs().length;
     if (n) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/cwant',onclick:e => { e.preventDefault(); const el = document.querySelector('[aria-label="Saved requests"]'); if (el) el.scrollIntoView({block:'start'}); }}, '📋 Saved requests ('+n+') ↓')));
+    // fixw39 (anchor 27, a11): "did my request save?" after a reload. Only the tapped-in (or signed-in) person's own from
+    // today, counted from the saved list (nothing held on the device); nothing while the store tablet is locked.
+    const locked = !!(A.sharedTablet && A.sharedTablet()) && !(A.whoNow && A.whoNow()), day = new Date().toDateString();
+    const mine = locked ? [] : savedReqs().filter(x => x.by && A.samePerson(x.by, A.me()) && new Date(x.at).toDateString() === day);
+    if (mine.length) v.append(h('p',{class:'small mysavedcw'}, h('a',{href:'#/pickup'}, 'Saved by you today ('+mine.length+') ›')));
     const w = A.words(), on = WANTS.filter(([k]) => A.VIEWS[k.split('/')[0]] && A.viewOn(k.split('/')[0]))
       .map(([k, ic, t, sub]) => w.isBook ? [k, ic, t, sub] : k === 'wantbook' ? [k, '📦', w.dontHave, 'See how fast it can come, take their name.'] : k === 'jot' ? [k, ic, t, 'What they asked for, to sort out later. Takes ten seconds.'] : [k, ic, t, sub]);
     v.append(haveBox());
@@ -634,6 +761,13 @@
       h('div',{class:'grid g2'}, h('label',{class:'f'}, 'Total', tot), h('label',{class:'f'}, 'They handed you', got)), out,
       h('p',{class:'small muted'}, SMALLBILLS));
   }
+  // fixw40 (r05): "tell a shift lead" when nobody senior is on the clock. Then it says to text the owner.
+  const upNow = () => { let on = []; try { on = window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []; } catch(e){}
+    const p = on.find(x => A.RANK && A.RANK[x.tier] >= A.RANK.lead && !(A.samePerson && A.samePerson(x.n, A.me())));
+    return p ? String(p.n).replace(' (sample)', '').split(' ')[0] : ''; };
+  const stuckNow = L => { const up = upNow();
+    return L.map(t => typeof t !== 'string' ? t : t.replace(/tell a shift lead\.( Shopify POS can take some payments offline; a lead knows if yours does\.)?/,
+      (m, pos) => up ? 'tell '+up+'.'+(pos ? ' Shopify POS can take some payments offline; '+up+' may know if yours does.' : '') : 'text the owner.'+(pos ? ' Shopify POS can take some payments offline; the owner knows if yours does.' : ''))); };
   function ringup(v){
     const RING = ring(), shop = shopifyReg(), regName = A.registerKind && A.registerKind() === 'square' ? 'Square' : 'your register';
     v.append(head('Front desk', 'Ring up a sale', shop ? 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.' : 'On '+regName+', step by step. This app doesn\'t take the payment; the register does.'));
@@ -641,11 +775,16 @@
     if (A.registerKind && A.registerKind() === 'none' && A.viewOn('sell')) v.append(h('p',{class:'msg'}, h('b',null,'This store rings up sales in this app. '), h('a',{href:'#/sell'},'Ring up a sale here ›')));
     // Round 34 (zv169, zv165, zv164; council r74): returns, gift cards and deposits were far down or behind "Stuck?".
     // One compact row of shortcuts; the sale itself is on the register, so leaving this page loses nothing (Back returns).
-    v.append(h('nav',{class:'row ringjump','aria-label':'Other counter jobs'},
+    // Dec 27 anchor 12 (a11): a slow reader with a customer waiting looked for their step. One small chooser on top,
+    // card reader trouble in it too (it opens Stuck?). Everything but the sale itself stays folded below.
+    v.append(h('p',{class:'small ringwhat'}, h('b',null,'What\'s happening?')));
+    v.append(h('nav',{class:'row ringjump','aria-label':'What\'s happening?'},
       h('a',{class:'btn ghost sm',href:'#/away/refund',onclick:() => { try { sessionStorage.setItem('ss-from-sale', String(Date.now())); } catch(e){} }},'↩️ Return or refund'),
       h('a',{class:'btn ghost sm',href:'#/ringup/giftcard'},'🎫 Sell a gift card'),
       h('a',{class:'btn ghost sm',href:'#/ringup/deposit'},'💰 Take a deposit'),
-      h('a',{class:'btn ghost sm',href:'#/ringup/discount'},'🏷️ Discount')));
+      h('a',{class:'btn ghost sm',href:'#/ringup/discount'},'🏷️ Discount'),
+      h('a',{class:'btn ghost sm',href:'#/ringup/stuck'},'💳 Card reader trouble'),
+      A.modOn('rewards') ? h('a',{class:'btn ghost sm',href:'#/cardcheck'},'📇 Rewards phone number') : null));
     // Round 37 (zv182, zv176; council r78): a cash sale after the drawer was counted out had no steps anywhere.
     if (A.afterCountOut && A.afterCountOut() && A.tillLateSteps) v.append(h('p',{class:'msg latesale',role:'note'}, h('b',null,'The drawer is already counted out today. '), 'Cash sale now? '+A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,A.ownWords(t)))); // Store-type words (Dec 24)
@@ -665,7 +804,10 @@
         list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),
       h('details',{class:'card ringdiscount',id:'discount',open:A.param() === 'discount' || null}, h('summary',null, h('b',null,'🏷️ Take money off (a discount)')),
         list(RING.discount), h('p',{class:'small'}, h('a',{href:'#/away/discount'},'Check your discount limit ›')), shop ? h('p',{class:'small muted'}, 'Steps checked against Shopify Help (applying discounts) on '+A.fmtDate(DISC_CHECKED)+'.') : null),
-      h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
+      h('details',{class:'card ringstuck',id:'stuck',open:A.param() === 'stuck' || null}, h('summary',null, h('b',null,'Stuck? (card reader, wrong item, no internet)')), list(stuckNow(RING.stuck)),
+        // fixw40 (r05): where the paper sale goes, and the count-out step that already reminds about it
+        h('p',{class:'small paperwhere'}, h('b',null,'Wrote a sale on paper? '), 'Keep the paper in the drawer. Ring it on the register once it works, before the drawer is counted out.',
+          A.drawerOn && A.drawerOn() ? [' ', h('a',{href:'#/till/out'},'Count the drawer out ›')] : '')),
       shop ? h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)]))
         : h('p',{class:'small muted ringany'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. These steps fit most registers. Button names differ, so the owner can add yours in Store rules.'));
@@ -673,6 +815,7 @@
     if (A.param() === 'discount') setTimeout(() => { const d = document.getElementById('discount'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'giftcard') setTimeout(() => { const d = document.getElementById('giftcard'); if (d) d.scrollIntoView({block:'start'}); }, 50);
+    if (A.param() === 'stuck') setTimeout(() => { const d = document.getElementById('stuck'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'change') setTimeout(() => { const d = document.getElementById('change'); if (d) d.scrollIntoView({block:'start'}); }, 50);
   }
   Object.defineProperty(A, 'ringSteps', {get:ring, configurable:true}); // Ask and the tests read the same steps (this store's register)
@@ -682,77 +825,174 @@
   // Round 4 bots (7 of 8): "Tell the owner" opened Team voice (gripes), which counted nowhere, and the button that did
   // count was hidden on the challenge page. Now one Home tile: it goes on the owner's Teach your store list, pings
   // managers, counts on the week challenge, and the answer comes back in How we do it here.
-  A.ownerAsk = (q, urgent, gap) => { // gap: the app had no answer for it (not counted against the person)
+  A.ownerAsk = (q, urgent, gap, more) => { // gap: the app had no answer for it (not counted against the person); more: kept on the ask
     q = String(q || '').trim(); if (!q) return false;
+    // fixw37 (a12): more.quiet: the caller says "Sent" itself, in the page (one live message, not two)
+    const quiet = !!(more && more.quiet); if (quiet){ more = Object.assign({}, more); delete more.quiet; }
     // council r82 (zv181 asked twice): the same question already waiting isn't added again, unless it's now needed today
     const norm = x => String(x || '').replace(/^TODAY: /, '').trim().toLowerCase();
     if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting under Asked of you. The answer shows up under My questions on I need the owner.'); return true; }
-    if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
+    const joined = A.knowAsk && A.knowAsk((urgent ? 'TODAY: ' : '') + q, more || undefined) === 'joined'; // Dec 27 (a12): one time fix a day
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
-    if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : more && more.fyi ? 'A note for the owner' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    if (quiet) return true;
+    if (more && more.fyi){ toast('Sent to the owner as FYI. No answer needed: it shows Seen under My questions once they read it.'); return true; }
+    if (joined){ toast('Sent. It joins your earlier time fix for that day, so the owner sees one. The answer shows up under My questions on I need the owner.'); return true; }
     toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '; the owner gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
     return true;
   };
+  // Wave 5 (zv289 #3): another screen hands I need the owner a question to check and send (app: the app wrote it).
+  A.needOwnerDraft = (q, app) => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:String(q || ''), urg:false, at:Date.now(), app:!!app})); } catch(e){} location.hash = '#/needowner'; };
   // Round 28 (zv143, council r57): a late clock-in gets fixed by the owner (staff never edit punches). The message is
   // written for them, with the date and the app's clock-in time; they pick the real start time, and it can't go with a blank.
   A.startFixText = at => 'TIME FIX: I forgot to clock in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __'+(at ? ' (the app clocked me in at '+at+')' : '')+'. Please fix my start time.';
   // Round 33 (zv164, council r70): no PIN on the shared tablet meant no way to clock out. The stop time goes to the owner
   // the same way, picked, never blank.
+  // Dec 27 (a12): a start or a stop alone didn't cover a whole day the app got wrong. Both times, in neutral words.
+  A.dayFixText = () => 'TIME FIX: The app did not record my time right on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __ and I stopped at __. Please fix my time.';
   A.stopFixText = () => 'TIME FIX: I have no PIN for the shared tablet, so I could not clock out on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I stopped at __. Please add my end time.';
+  // Wave 7 (zv311 #1): a send looked like it didn't go: suggestions could still pop up after the tap. Now a send stops
+  // them, and a "Sent ✓" line stays under the button for a minute.
+  let sentAt = 0;
+  const askMem = {}; // Dec 27 (a11): the draft in memory too, if this device's storage would not keep it
+  // Dec 27 (read of v398): on the store tablet these belong to the person tapped in; a lock drops them (and the box's sender)
+  document.addEventListener('ss-lock', () => { sentAt = 0; fromDraft = ''; Object.keys(askMem).forEach(k => delete askMem[k]); });
   function needowner(v){
-    v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
-    const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
+    // Dec 27 (a09): a manager is not at the front desk, and sometimes only wants the owner to know (no answer needed)
+    const mgr = S().tier === 'manager';
+    // w23 (a08, a09): for a manager it is a note to the owner first (what changed today), not a front-desk question
+    v.append(head(mgr ? 'Manager' : 'Front desk', mgr ? 'Note to the owner' : 'I need the owner', mgr ? 'Tell the owner what changed today, or ask what only they can decide.' : 'A question only the owner can answer, or a call they have to make.'));
+    const fyi = h('input',{type:'checkbox',class:'fyibox'});
+    const fyAsk = h('div',{class:'card soft fyask',role:'status',hidden:true});
+    const qLab = mgr ? 'Your note to the owner' : 'What do you need the owner for?';
+    const q = h('textarea',{rows:mgr ? '5' : '3',maxlength:'1000','data-count':'','aria-label':qLab,placeholder:mgr ? 'e.g. Sam is out sick Saturday; Lee covers. Fixed Ana\'s clock-out for Friday.' : 'e.g. Where is the key? Can I give 20% off a bent cover?'});
     const urg = h('input',{type:'checkbox'});
     // Round 23 (zv126 lost a message, zv121, zv115; council r40): what's typed is kept on this device until it is sent,
     // so opening a ready answer and coming back loses nothing.
     // Council r40: kept per person (a shared tablet doesn't show one person's draft to the next), for 8 hours.
-    const DK = 'ss-needowner-draft:'+A.me(), dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null'); } catch(e){ return null; } })();
+    const DK = A.needOwnerKey(), OK = 'ss-needowner-draft:'+A.me(); // w29 (security): by person id; an old name-keyed draft moves over once
+    if (OK !== DK) try { const o = localStorage.getItem(OK); if (o != null){ if (localStorage.getItem(DK) == null) localStorage.setItem(DK, o); localStorage.removeItem(OK); } } catch(e){}
+    const dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null') || askMem[DK]; } catch(e){ return askMem[DK]; } })();
     // Round 40 (zv175, zv179, zv185, zv194; council r83): a message the app wrote (a time fix) isn't "your unsent message"
-    const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
+    const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
       // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
-      A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back'); }},'Clear it'));
-    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
-    const keep = () => { try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify({q:q.value, urg:urg.checked, at:Date.now()})); else localStorage.removeItem(DK); } catch(e){} };
+      A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back', {strict:true}); }},'Clear it'));
+    // fixw39 (anchor 27, a08): the "Just so you know" tick is kept with the draft too
+    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; fyi.checked = !!(mgr && dr.fyi); restored.hidden = false; }
+    const keep = () => { askMem[DK] = q.value.trim() ? {q:q.value, urg:urg.checked, fyi:mgr && fyi.checked, at:Date.now()} : null;
+      try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify(askMem[DK])); else localStorage.removeItem(DK); } catch(e){} };
     // Council r57: the start time is picked, not typed; "__" stays until it is.
     const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
     const startLab = h('span',null,'Your real start time'), startRow = h('label',{class:'f startfix',hidden:true}, startLab, startAt);
-    const fixShown = () => { const stop = /I stopped at/.test(q.value); startLab.textContent = stop ? 'The time you stopped working' : 'Your real start time'; startAt.setAttribute('aria-label', startLab.textContent);
-      startRow.hidden = !/I (started|stopped) at __/.test(q.value) && !startAt.value; };
-    startAt.addEventListener('input', () => { if (!startAt.value) return; const [hh, mm] = startAt.value.split(':').map(Number), t = ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM');
-      q.value = q.value.replace(/I (started|stopped) at (__|\d{1,2}:\d{2} [AP]M)/, 'I $1 at '+t); keep(); });
+    const endAt = h('input',{type:'time','aria-label':'Your end time',class:'endtime'}), endRow = h('label',{class:'f endfix',hidden:true}, 'Your end time', endAt);
+    const both = () => /I started at/.test(q.value) && /I stopped at/.test(q.value);
+    const fixShown = () => { const stop = /I stopped at/.test(q.value) && !both(); startLab.textContent = stop ? 'The time you stopped working' : 'Your real start time'; startAt.setAttribute('aria-label', startLab.textContent);
+      startRow.hidden = !/^\s*TIME FIX:/.test(q.value); endRow.hidden = startRow.hidden || !both(); }; // wave 5 (zv289 #4): only for a clock fix, never for other words
+    const hm = v => { const [hh, mm] = v.split(':').map(Number); return ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM'); };
+    startAt.addEventListener('input', () => { if (!startAt.value) return;
+      q.value = q.value.replace(/I (started|stopped) at (__|\d{1,2}:\d{2} [AP]M)/, 'I $1 at '+hm(startAt.value)); keep(); });
+    endAt.addEventListener('input', () => { if (!endAt.value) return; q.value = q.value.replace(/I stopped at (__|\d{1,2}:\d{2} [AP]M)/, 'I stopped at '+hm(endAt.value)); keep(); });
+    // Anchor 2 (a10): the no-PIN stop time went with no name on it. Who are you? (names only), and it can't go without one.
+    // Anchor 3 (a10): anyone could pick a person who already clocked out today. They are left off the list.
+    const outAt = n => window.SSShifts && SSShifts.outToday ? SSShifts.outToday(n) : '';
+    // w29 (a10): the owner is not on it (they have their own login and PIN)
+    const all = window.SSShifts && SSShifts.staffNames ? SSShifts.staffNames() : window.SSShifts && SSShifts.teamNames ? SSShifts.teamNames() : [], names = all.filter(n => !outAt(n));
+    // Anchor 7 (security): on the store tablet with nobody tapped in, any time fix (start, "My time is wrong today") asks
+    // Who are you? too, and the owner sees it came from the tablet without a PIN.
+    const untapped = () => !!(A.clockShared && A.clockShared()) && !(A.whoNow && A.whoNow());
+    const stopFix = () => /no PIN for the shared tablet/.test(q.value), nopin = () => all.length > 0 && (stopFix() || (untapped() && /^\s*TIME FIX:/.test(q.value)));
+    const WHO = /^\s*TIME FIX: This is (.+?)\. /, pickFrom = () => stopFix() ? names : all;
+    const whoSel = h('select',{'aria-label':'Who are you?'});
+    const whoRow = h('label',{class:'f whofix',hidden:true}, 'Who are you?', whoSel, h('span',{class:'small muted nopinnote'},'The owner sees this was sent from the store tablet without a PIN.'));
+    const whoShown = () => { whoRow.hidden = !nopin(); const m = q.value.match(WHO), L = pickFrom(), was = whoSel.value || (m ? m[1] : '');
+      if (whoSel.options.length !== L.length + 1) whoSel.replaceChildren(h('option',{value:''},'Pick your name'), ...L.map(n => h('option',{value:n}, n)));
+      whoSel.value = L.includes(was) ? was : ''; };
+    whoSel.addEventListener('change', () => { q.value = q.value.replace(/^(\s*TIME FIX: )(This is .+?\. )?/, '$1'+(whoSel.value ? 'This is '+whoSel.value+'. ' : '')); sendMsg.hidden = true; keep(); });
+    q.addEventListener('input', whoShown);
     q.addEventListener('input', fixShown);
-    urg.addEventListener('change', keep);
+    urg.addEventListener('change', keep); fyi.addEventListener('change', keep);
     // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Round 23: it sits
     // under the Send button (nothing moves above it), waits for a pause in typing, and only shows real topic matches.
     const ready = h('div',{'aria-live':'polite'});
     let rt = null;
     // Council r40: a suggestion opens right here (tap to read the steps), so the page never changes under them.
-    const showReady = () => { const hits = A.findSituations && !/^\s*TIME FIX/.test(q.value) && !(dr && dr.app && q.value === dr.q) ? A.findSituations(q.value, 2).filter(x => x.strong >= 1).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, 2) : [];
+    // fixw35 (a08): a long closing note matched rules it wasn't about. Lines "Add today's changes" wrote are left out, an
+    // FYI gets none, a note of more than 12 words needs 2 topic words, and it waits for a 1 s pause in typing.
+    const own = () => q.value.split('\n').filter(l => !/^\s*Today: /.test(l)).join('\n'), many = t => t.split(/\s+/).filter(Boolean).length > 12;
+    const showReady = () => { const t = own(), hits = A.findSituations && !(mgr && fyi.checked) && !/^\s*TIME FIX/.test(q.value) && !(dr && dr.app && q.value === dr.q) ? A.findSituations(t, 2).filter(x => x.strong >= (many(t) ? 2 : 1)).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, 2) : [];
       ready.replaceChildren(...(hits.length ? [h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Maybe already decided: '), 'tap to read it here. Your message stays.'),
         ...hits.map(x => { const r = A.situationRule && A.situationRule(x.id);
           return h('details',{class:'card soft'}, h('summary',null, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t),
             r ? A.stepsEl(r.t) : null, h('a',{class:'small',href:'#/away/'+x.id},'Open the full answer (limits and buttons) ›')); }))] : [])); };
-    q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 700); });
+    q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 1000); });
+    if (mgr) fyi.addEventListener('change', showReady);
     if (q.value) showReady();
-    fixShown(); if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
+    fixShown(); whoShown(); if (!whoRow.hidden && !whoSel.value) setTimeout(() => whoSel.focus({preventScroll:false}), 50); else if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
+    // fixw35 (a09): the sent line said "My questions" while the list was titled "My notes and questions". One title for both.
+    const myTitle = () => (A.knowMine ? A.knowMine().slice(0, 10) : []).some(a => a.fyi) ? 'My notes and questions' : 'My questions';
+    // Wave 5 (zv289 #4, council r123: show failed sends): a send that didn't go says so right under the button.
+    const sendMsg = h('p',{class:'msg err sendfail',role:'alert',hidden:true});
+    const notSent = why => { sendMsg.textContent = 'Not sent. '+why; sendMsg.hidden = false; };
+    q.addEventListener('input', () => { sendMsg.hidden = true; });
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
-    if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
+    // Wave 6 (zv302 #5): the person reading is never told to text themself. Parts of the line that name them are left out.
+    if (on.text){ const fn = String(A.me() || '').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''), parts = on.text.split(/\s*(?:[;,·\n]|\bor\b)\s*/i).filter(Boolean);
+      const keep = fn.length > 1 ? parts.filter(x => !new RegExp('\\b'+fn+'\\b', 'i').test(x)) : parts;
+      on.text = keep.length === parts.length ? on.text : keep.join(' · '); }
+    const textCard = on.text ? h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.')) // round 6: locked out at 6:45 with no number
+      : on.pinHid && A.pinHideNote ? h('div',{class:'card soft'}, A.pinHideNote()) : null; // wave 10 (zv336 #4)
+    if (textCard && !mgr) v.append(textCard); // a manager's note box leads; the number goes under it
+    // w23 (a08, a09): the app fills the note from what it knows changed today (shifts, time fixes, time off); they edit it
+    const chg = () => (A.todayChanges ? A.todayChanges() : []);
+    // w24 (a08, a09): the first tap looked like nothing. The button says "Adding…" at once (and waits for the schedule
+    // to finish loading), then the grouped lines go in the box.
+    const addChg = mgr ? h('button',{class:'btn ghost sm addchg',type:'button',onclick:e => { const b = e.currentTarget, t0 = Date.now(); b.disabled = true; b.textContent = 'Adding…';
+      const run = () => { if (!A.todayChanges && Date.now() - t0 < 4000) return setTimeout(run, 200);
+        const fin = () => { b.disabled = false; b.textContent = "Add today's changes"; const L = chg();
+          if (!L.length) return toast('Nothing changed today in the app yet. Type your note.');
+          const add = 'Today: '+L.join('; ')+'.';
+          q.value = q.value.trim() ? q.value.trim()+'\n'+add : add; keep(); q.focus(); toast('Added. Check it and change anything before you send.'); };
+        window.SSShifts && SSShifts.ensure ? SSShifts.ensure().then(fin, fin) : fin(); };
+      setTimeout(run, 30); }},"Add today's changes") : null;
+    const staffBits = [h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'Ask the owner to fix my start time'),
+        ' · ', h('button',{class:'linkbtn dayfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.dayFixText() + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'My time is wrong today')),
+      h('p',{class:'small rudelink'}, h('a',{href:'#/away/rudeme'},'Rude or angry customer? What to do now ›'))]; // anchor 10 (a12): where she looked first
     // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
     // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.
-    v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
-      startRow,
+    v.append(h('div',{class:'card'}, h('label',{class:'f'},qLab, q), addChg,
+      whoRow, startRow, endRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return toast(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
-        const fix = /^TIME FIX:/.test(q.value.trim());
-        if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route();
+      mgr ? h('label',{class:'checkrow'}, fyi, h('span',null,'Just so you know (no answer needed)')) : null,
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:e => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent(pickFrom().length ? 'Pick your name first.' : 'Everyone already clocked out today. Ask the owner or a manager.'); }
+        if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; const endOnly = both() && !/I started at __/.test(q.value); (endOnly ? endAt : startAt).focus();
+          return notSent(/I started at __/.test(q.value) ? 'Pick your real start time first.' : 'Pick the time you stopped first.'); }
+        const fix = /^TIME FIX:/.test(q.value.trim()), wm = stopFix() && q.value.match(WHO), wo = wm && outAt(wm[1]);
+        if (wo) q.value = q.value.trim()+' (The app shows '+wm[1]+' already clocked out at '+wo+' today.)'; // the owner sees it
+        const fy = mgr && fyi.checked && !fix; if (fy && !q.value.trim()) return notSent('Write the note first.');
+        // w33 (a09): a "just so you know" note that asks something ("Can you cover Sat?") went out as FYI. Ask once, here.
+        // fixw39 (anchor 27, a08): the choice was easy to miss. The note stays saved as a draft, Send says "Choose one first",
+        // and the two choices come into view with the first one focused.
+        if (fy && /\?/.test(q.value) && fyAsk.dataset.ok !== q.value){ const go = e.currentTarget, send = ans => { fyAsk.dataset.ok = q.value; if (ans) fyi.checked = false; keep(); fyAsk.hidden = true; go.textContent = 'Send to the owner'; go.click(); };
+          keep(); go.textContent = 'Choose one first';
+          fyAsk.replaceChildren(h('p',{class:'small'}, h('b',null,'This has a question: want an answer?'), ' Your note is kept until you choose.'), h('div',{class:'row'},
+            h('button',{class:'btn sm fyaskyes',type:'button',onclick:() => send(true)},'Ask for an answer'), h('button',{class:'btn ghost sm fyaskno',type:'button',onclick:() => send(false)},'Send as FYI')));
+          fyAsk.hidden = false; fyAsk.scrollIntoView({block:'nearest'}); fyAsk.querySelector('button').focus({preventScroll:true});
+          const back = () => { if (!fyAsk.hidden){ fyAsk.hidden = true; go.textContent = 'Send to the owner'; } }; q.addEventListener('input', back, {once:true}); fyi.addEventListener('change', back, {once:true}); return; }
+        let ok = false; try { ok = A.ownerAsk(fy ? 'FYI: '+q.value.trim().replace(/^FYI:\s*/i, '') : q.value, urg.checked && !fy, false, nopin() ? {tablet:true, noPin:true} : fy ? {fyi:true} : null); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
+        if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
-        if (fix && cs && !cs.in && /I started at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { const err = A.clockInNow ? A.clockInNow() : 'x'; location.hash = '#/clock'; setTimeout(() => A.toast(err ? 'You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.') : 'Clocked in at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. The owner moves your start back to the time you picked.'), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real
+        // Dec 27 (a12): not after this phone's clock-in was turned down: "Clock in now" would fail again (a loop)
+        if (fix && cs && cs.refused) toast('Sent. '+(mgr || S().tier === 'lead' ? 'The owner adds' : 'A manager or the owner adds')+' your start time. Set the phone\'s time to automatic before you clock in again.');
+        else if (fix && cs && !cs.in && /I started at/.test(q.value) && !/I stopped at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { location.hash = '#/clock'; const err = A.clockInNow ? A.clockInNow(' The owner moves your start back to the time you picked.') : 'x'; if (err) setTimeout(() => A.toast('You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.')), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real; Dec 27 (a12): the clock card says when it is saved, or that it was NOT
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
+      fyAsk, sendMsg,
+      Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under '+myTitle()+' below.') : null,
       restored,
-      ready,
-      h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
-      h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
+      mgr ? h('details',{class:'small mgrown'}, h('summary',null,'Your own time (forgot to clock in, time wrong), or a rude customer'), staffBits) : staffBits,
+      h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),
+      ready)); // wave 5 (zv289 #4): suggestions go last, so nothing you tap moves while you type
+    if (textCard && mgr) v.append(textCard);
     if (A.brokeCard) v.append(A.brokeCard(A.param() === 'broke')); // wave 3 (zv274): a repair is not a question
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
     // Round 39 (zv181, zv184, zv190; council r82): answers are seen here, so the Home tile stops saying "answer for you"
@@ -760,9 +1000,11 @@
     const gate = mine.length && A.pinGate ? A.pinGate('My questions ('+mine.length+')') : null;
     if (gate) v.append(gate);
     else if (mine.length){ seeAnswers(mine);
-      v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
-      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
-        a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
+      const myT = myTitle(); // anchor 11 (a08): an FYI is a note, not a question
+      v.append(h('section',{class:'card','aria-label':myT}, h('h2',null,myT+' ('+mine.length+')'),
+      // fixw35 (anchor 23, a11): an ask taken back with Undo is struck through and says so
+      h('ul',{class:'list'}, mine.map(a => h('li',{class:a.back ? 'askback' : null}, a.back ? h('s',null,a.q) : h('span',null,a.q), ' ', h('span',{class:'chip'+(a.back ? ' grey' : a.done || a.fyi ? '' : ' amber')}, a.back ? 'Taken back' : a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
+        a.back ? null : a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
           : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
     // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
     const reps = A.myReports ? A.myReports().slice(0, 10) : [];
@@ -780,12 +1022,20 @@
   function seeAnswers(mine){ const ids = mine.filter(a => a.done).map(a => a.id || a.at); try { localStorage.setItem(seenKey(), JSON.stringify(ids.slice(0, 50))); } catch(e){} }
   // Round 39 (zv181, zv184, zv190; council r82): Home never said a question was waiting or answered.
   A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
-    const seen = seenIds(), fresh = mine.filter(a => a.done && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done).length;
-    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:plural(wait, 'question waiting', 'questions waiting')} : null; };
+    const seen = seenIds(), fresh = mine.filter(a => a.done && !a.back && !a.fyi && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done && !a.fyi).length;
+    // Anchor 7 (a11): "2 questions waiting" read as waiting for me. They are mine, sent and waiting; time fixes say so.
+    // Dec 27 anchor 11 (a10): a note about someone else's open clock-in ("Told by …") is not your own time fix
+    const fxs = mine.filter(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '')), abt = fxs.map(a => (/^(?:TODAY: )?TIME FIX: (.+?)(?:'s clock-in from| is still clocked in at closing) .*Told by /.exec(a.q) || [])[1]).filter(Boolean);
+    const fx = fxs.length - abt.length, qs = wait - fxs.length;
+    const notes = abt.length ? (abt.length === 1 ? '1 note about '+abt[0]+'\'s clock-in' : abt.length+' notes about other people\'s clock-ins') : '';
+    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:[qs ? plural(qs, 'question', 'questions') : '', fx ? plural(fx, 'time fix', 'time fixes') : '', notes].filter(Boolean).join(' and ')+' sent, waiting for the owner'} : null; };
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
-  A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => o.status === 'Arrived, customer told').length, 0);
+  A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => HERE.includes(o.status)).length, 0);
     return n ? {t:plural(n, 'on the hold shelf', 'on the hold shelf'), hot:true} : null; };
-  A.badges.checkin = () => { const n = ships().filter(x => x.status !== 'done' && !x.desk).length; return n ? {t:plural(n, 'delivery due', 'deliveries due'), hot:true} : null; };
+  // fixw33 (anchor 21, a12): her own half-done box read as "1 delivery due". One started (a surprise box, or items
+  // counted) says "check-in not finished"; only the rest are deliveries due.
+  A.badges.checkin = () => { const L = ships().filter(x => x.status !== 'done' && !x.desk), go = x => !!x.surprise || (x.lines || []).some(l => l.got), a = L.filter(go).length, n = L.length - a;
+    return L.length ? {t:[n ? plural(n, 'delivery due', 'deliveries due') : '', a ? plural(a, 'check-in not finished', 'check-ins not finished') : ''].filter(Boolean).join(', '), hot:true} : null; };
   A.badges.out = () => { const n = REQ().filter(r => r.site === S().site && r.status === 'open').length; return n ? {t:plural(n, 'on the list', 'on the list')} : null; };
 })();

@@ -189,7 +189,7 @@
         field(
           'Renews on',
           h('input', { name: 'renews_on', type: 'date' }),
-          'You get a reminder on Home 60 days before.',
+          'You get a reminder on Today 60 days before.',
         ),
         field(
           'Where the paper is',
@@ -402,7 +402,11 @@
       const f = h(
         'form',
         { class: 'grid g2' },
-        field("Seller's permit number", inp, "On your Wisconsin seller's permit. Not your EIN."),
+        field(
+          "Seller's permit number",
+          inp,
+          'On your ' + (A.taxState && !A.taxState().wi ? '' : 'Wisconsin ') + "seller's permit. Not your EIN.",
+        ),
         field('State', st),
         h('button', { class: 'btn', type: 'submit' }, 'Save'),
       );

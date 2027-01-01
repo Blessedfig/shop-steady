@@ -12,7 +12,7 @@ quietly cost you the records.
 | Supabase database, `app_docs` | ~40 shared areas as JSON: schedule + clock punches, notes, pay, payroll, expenses, HR files, customer memory, checklists... | Row Level Security: only people on the team list; private areas (pay, HR, money, customer memory) only managers + owner; payroll owner only; Front desk sees no costs or other people's hours. Saves go through `save_doc()` only. Staff can't wipe an area or edit finished punches. Undo copies of every save. |
 | Supabase database, typed tables | Store facts, rooms, routines, books and loans, vendors, orders, catalog, rewards, Shopify copies, receipts | Same Row Level Security, per table and per level. Deletes only where the owner (or a manager for vendors) may. |
 | Supabase Storage | Business papers (EIN letter, resale cert...), receipt photos, vendor feeds, social pictures | Private buckets; business papers owner only. |
-| Each phone/tablet/computer | A copy of what that login may see (so the app works offline) | Staff phones never receive private areas. **New:** wiped on sign-out and when another person signs in on the same device. |
+| Each phone/tablet/computer | A copy of what that login may see (so the app works offline) | Staff phones never receive private areas. Taken off at sign-out, when another person signs in, when the app opens after the login was signed out or removed from the team, and (private areas) when someone moves to a lower level. Not taken off while the device is offline, so a lost phone kept offline still holds its copy: lock or erase it. |
 | Supabase Edge Function secrets | AI key, Shopify app secret, Stripe/Twilio keys | Server side only, never in the app or the repo. |
 | `shopify_conn`, `social_accounts`, `phone_settings` | Shopify / Facebook / phone tokens | No web login can read them, not even the owner; only server functions. Left out of backups on purpose. |
 | GitHub (public repo) | The app's code | No keys in it (checked Dec 6). Whoever controls the GitHub account controls the app's code. |
@@ -28,14 +28,14 @@ quietly cost you the records.
 ## What this change adds (supabase/safekeep.sql + app)
 1. **Change log**: who changed which area, login, level, store fact, paper, vendor, connection, and when. Never the contents. Owner reads it on Sign-in safety > Recent changes. Nobody can edit or remove it from the app.
 2. **Delete guards**: shared areas, undo copies and the log can't be deleted; core tables can't be emptied, even with the server key, unless done on purpose in the SQL Editor.
-3. **Longer undo**: last 15 copies + one a day for 14 days + anything a big removal replaced (60 days). Owner puts an area back on Sign-in safety > Undo a wipe.
+3. **Longer undo**: last 15 copies + one a day for 14 days + anything a big removal replaced (60 days) + the first copy of each day and each person's last one for 60 days (up to 25 MB an area), and the last copy someone else made is never dropped for space. Owner puts an area back on Sign-in safety > Undo a wipe.
 4. **Backups that cover files and report in**: nightly job now copies uploaded files too, records each run, and the owner screen warns when backups stop. `tools/restore-db.mjs` puts a backup back (look-only by default).
 5. **Device copy wiped** on sign-out (after sending what was waiting) and before a different person signs in on the same device.
 
 ## Risks, ranked for a one-store business
-1. **No backups yet** (likely + total loss). Fixed by 3 GitHub secrets (checklist).
+1. **No backups yet** (likely + total loss). Fixed by 3 secrets in a private backup repository (docs/BACKUPS.md).
 2. **Someone gets into the owner's email, GitHub or Supabase account** (moderately likely, very bad). Email sign-in codes mean your email *is* your app login; GitHub controls the code every device runs; Supabase controls everything. Two-step sign-in on all three, and in the app.
-3. **A lost phone or a shared tablet** (likely, moderate). Fixed: device copy wiped; use "Sign out other devices".
+3. **A lost phone or a shared tablet** (likely, moderate). Smaller now: use "Sign out other devices" (a tablet: remove its login). The copy comes off the next time the app opens there with internet; until then the device's own lock protects it. Give the store tablet its own Front desk login.
 4. **A mistake or an angry employee wiping records** (occasional, moderate). Staff are blocked; managers are logged; owner can undo.
 5. **A key leaking** (unlikely). Keys only in Supabase/GitHub secrets; rotate the service key if it ever appears anywhere else.
 6. **A bug in the access rules** (unlikely, tested on every change by tests/sql-apply.sh).

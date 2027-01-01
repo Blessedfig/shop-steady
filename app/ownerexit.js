@@ -46,7 +46,7 @@
       ['tax','you','File taxes the right way for the year of the divorce','If the divorce is final by December 31, you can\'t file jointly for that year. Change shared tax software logins too.'],
       ['ins','office','Insurance: business, building, car and health','Named insureds, drivers and beneficiaries don\'t change on their own.']]},
     sale:{ic:'🔑', t:'Selling or handing the store over', lead:'The hand-over plan covers teaching the new owner. This covers the paper side.', steps:[
-      ['apa','lawyer','Sign a purchase agreement (assets or membership)','Buying the LLC itself brings its debts and contracts along; buying only the assets doesn\'t. The lawyer picks which fits.'],
+      ['apa','lawyer','Sign a purchase agreement (assets or membership)','Buying the LLC itself brings its debts and contracts along. Buying only the assets leaves most of them behind, but not always all. In Wisconsin, the buyer can owe the seller\'s unpaid sales tax: hold back enough of the price to cover it, and ask the Department of Revenue for a clearance certificate right after the sale. Other states may have a similar rule. The lawyer picks which fits.'],
       ['permits','office','Move or reapply for permits and the seller\'s permit','Most licenses don\'t transfer to a new owner. The new owner registers with the state Department of Revenue and the city or county.'],
       ['vendors','you','Tell each vendor and change the account owner','Vendors put accounts on hold when they hear ownership changed without notice. Send each the new owner\'s name, contact and papers.'],
       ['handover','you','Use the hand-over plan for the day-to-day','Routines, who to call, the first-days plan.','#/handover']]}};

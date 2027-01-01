@@ -84,7 +84,9 @@ ok(p[0] && p[0].phone === '800-733-3000' && p[0].lines.length === 2 && p[0].line
   ok(/Frieren.*is in for Rosa Lindqvist/.test(t) && await page.locator('a[href^="sms:"]:has-text("Text Rosa")').count() === 1, 'Which box is whose: Frieren is in for Rosa, with a Text Rosa button');
   ok(/Morgan arrives at Bento today/.test(t) && /Lee arrives at Aurora/.test(t), 'Guests arriving today and this week');
   ok(/1 box on the way/.test(t), 'A box on the way shows under This week');
-  ok(/Runs by itself/.test(t) && /Room bookings from Airbnb emails/.test(t), 'Runs by itself lists what the app reads on its own');
+  // Wave 5 (council r123 #11): the Airbnb line shows only where rentals (Rental money) are on
+  const rentals = await page.evaluate(() => !!(SSApp.VIEWS.stays && SSApp.viewOn('stays')));
+  ok(/Runs by itself/.test(t) && /Vendor emails/.test(t) && /Room bookings from Airbnb emails/.test(t) === rentals, 'Runs by itself lists what the app reads on its own (Airbnb only with rentals on: ' + rentals + ')');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'glance-1-top-phone.png') });
   if (OUT) await page.screenshot({ path: path.join(OUT, 'glance-2-full-phone.png'), fullPage: true });
   await page.fill('input[aria-label^="Did we order it"]', 'spy family'); await page.waitForTimeout(150);

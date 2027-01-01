@@ -135,7 +135,7 @@
         ],
       ],
       links: [
-        ['Front desk', '#/frontdesk'],
+        ['Ring up a sale', '#/ringup'],
         ['Training', '#/training'],
       ],
       sources: [
@@ -362,7 +362,7 @@
       ],
       links: [
         ['Greeting a customer', '#/lesson/greet'],
-        ['Front desk', '#/frontdesk'],
+        ['Ring up a sale', '#/ringup'],
       ],
       sources: [
         'https://ideas.repec.org/a/eee/jouret/v93y2017i3p336-349.html',
@@ -496,7 +496,7 @@
         ],
       ],
       links: [
-        ['Front desk', '#/frontdesk'],
+        ['Ring up a sale', '#/ringup'],
         ['Customers', '#/customers'],
       ],
       sources: [
@@ -573,7 +573,7 @@
         [
           'Warmth makes customers attached to a business; competence makes them spend more of their money there; satisfaction needs both.',
           'Güntürkün, Haumann & Mikolon, Journal of Service Research, 2020 (over 3,700 customers)',
-          'https://spiral.imperial.ac.uk/bitstream/10044/1/79370/12/1094670520920354.pdf',
+          'https://spiral.imperial.ac.uk/handle/10044/1/79370',
           'strong',
         ],
         [
@@ -594,7 +594,7 @@
         ['Order a book', '#/wantbook'],
       ],
       sources: [
-        'https://spiral.imperial.ac.uk/bitstream/10044/1/79370/12/1094670520920354.pdf',
+        'https://spiral.imperial.ac.uk/handle/10044/1/79370',
         'https://ideas.repec.org/a/oup/jconrs/v37y2010i2p224-237.html',
         'https://business.ucf.edu/wp-content/uploads/2017/09/Wang-et-al.-2017-Smile-Big-or-Not-Effects-of-Smile-Intensity-on-Perceptions-of-Warmth-and-Competence.pdf',
       ],
@@ -688,8 +688,8 @@
         ],
       ],
       links: [
-        ['Phone line', '#/phone'],
-        ['Front desk', '#/frontdesk'],
+        ['Phone orders', '#/phone'],
+        ['Take a customer order', '#/neworder'],
       ],
       sources: [
         'https://pmc.ncbi.nlm.nih.gov/articles/PMC7197804/',
@@ -856,7 +856,7 @@
       tip: 'Before the interview, write 5 questions and what a great answer sounds like. Ask everyone the same ones, and score right after.',
       short: [
         'Structured interviews (same questions, same scoring) predict job performance better than any other common hiring tool (Sackett et al., 2022). "What would you do if..." questions work about as well as "Tell me about a time..." ones (Ingold et al., 2015).',
-        'Body language matters less than you think here: a warm handshake and good eye contact make someone likable, not reliable. Score the answers. The full steps are on Hiring you can trust.',
+        'Body language matters less than you think here: a warm handshake and good eye contact make someone likable, not reliable. Score the answers. The full steps are on Hire someone you can trust.',
       ],
       steps: [
         'Write 5 questions from the real job ("A customer says the book they ordered is wrong. What do you do?").',
@@ -1102,7 +1102,7 @@
         [
           'Employers must make a reasonable accommodation unless it is a hardship for a business of that size; the employer picks among options that work.',
           'Wisconsin Department of Workforce Development',
-          'https://dwd.wisconsin.gov/er/civilrights/discrimination/disability.htm',
+          'https://dwd.wisconsin.gov/er/civilrights/discrimination/disabilitiesonjob.htm',
           'strong',
         ],
         [
@@ -1130,7 +1130,7 @@
       ],
       sources: [
         'https://docs.legis.wisconsin.gov/document/statutes/111.31(3)',
-        'https://dwd.wisconsin.gov/er/civilrights/discrimination/disability.htm',
+        'https://dwd.wisconsin.gov/er/civilrights/discrimination/disabilitiesonjob.htm',
         'https://www.eeoc.gov/node/130111',
         'https://www.eeoc.gov/laws/guidance/ada-primer-small-business',
         'https://pmc.ncbi.nlm.nih.gov/articles/PMC3298486',
@@ -1642,7 +1642,7 @@
             feel: {
               margot: 'upset customer: holding up the wrong paperback, brows down, lips pressed',
               sam: 'mirroring her anger: arms thrown up, outraged face (the wrong move)',
-              walt: 'calm and sorry: hand on chest, lower and slower, open palm toward Margot',
+              walt: 'calm and sorry: hand on chest, lower and slower, open palm toward Veronica',
             },
             say: [
               ['margot', "I ordered the hardcover. It's a gift. For tomorrow.", 22],
@@ -1792,7 +1792,7 @@
               margot: 'by the book: holding up a score sheet with five questions, eyebrows raised over her glasses',
             },
             say: [
-              ['walt', "Great handshake. You're hired!", 25],
+              ['walt', "Great handshake. You're hired!", 47],
               ['margot', 'Score the answers, Walt. Same five questions for everyone.', 72],
             ],
             numbers: {

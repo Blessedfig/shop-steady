@@ -16,6 +16,7 @@
       why:'A change you can name is a change you can check. Without a number and a date, every slow Tuesday feels like proof it failed, and every good Saturday feels like proof it worked.',
       items:[
         {id:'name', t:'Fill in "from" and "to" above (one line each is enough)'},
+        {id:'compare', t:'Not sure what to move toward? Compare a few lines first', href:'#/firststock', link:'Choosing what to sell'},
         {id:'hours', t:'Guess the hours a week the new line will take you, next to the old one'},
         {id:'number', t:'Pick the number that means it is working (for example: new books are half of sales by June)'},
         {id:'date', t:'Put the check date on the store calendar', href:'#/calendar', link:'Store calendar'},
@@ -90,7 +91,7 @@
         {id:'dispose', t:'Find out what recycling or donation pickup costs before the pile grows'},
         {id:'barcodes', t:'Archive old items at zero in your sales system so they stop cluttering searches and reports'}],
       ev:[['Money already spent shouldn\'t decide what happens next, but it pulls hard: people who paid full price kept going to plays they would have skipped.', 'Arkes & Blumer, 1985', 'https://cognition.aau.at/bg/BA/Arkes%20%26%20Blumer%201985.pdf', 'strong'],
-        ['Replacing a manual, gut-feel markdown process with a planned one raised clearance revenue by about 6% in a controlled field test across a chain\'s stores.', 'Caro & Gallien, Operations Research, 2012 (Zara)', 'https://www.london.edu/faculty-and-research/academic-research/c/clearance-pricing-optimization-for-a-fast-fashion-retailer', 'some'],
+        ['Replacing a manual, gut-feel markdown process with a planned one raised clearance revenue by about 6% in a controlled field test across a chain\'s stores.', 'Caro & Gallien, Operations Research, 2012 (Zara)', 'https://ideas.repec.org/a/inm/oropre/v60y2012i6p1404-1422.html', 'some'],
         ['The more items carry a sale sign, the less shoppers believe any of them; sales peak when only some are signed.', 'Anderson & Simester, Marketing Science, 2001', 'https://ideas.repec.org/a/inm/ormksc/v20y2001i2p121-142.html', 'some'],
         ['Book dealers expect only about 5% of a typical lot to sell online and 10% in a shop; the rest goes to auction, donation or discard.', 'Independent Online Booksellers Association, 2020', 'https://www.ioba.org/post/house-calls-estate-sales-and-auction-tales', 'thin'],
         ['Used-book sales mostly add readers: only about 16% replaced a new sale. Dropping used entirely may lose bargain readers, not just old stock.', 'Ghose, Smith & Telang, Information Systems Research, 2006', 'https://www.cmu.edu/entertainment-analytics/documents/technology-impact-on-entertainment/internet-exchanges-for-used-books.pdf', 'strong']],

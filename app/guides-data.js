@@ -47,7 +47,7 @@
     site:{url:'https://revenue.wi.gov/Pages/SalesAndUse/ExemptionCertificate.aspx', t:'Fill in the S-211E online'},
     needs:['permit','ein'],
     fields:[['Purchaser\'s name and address','Your legal business name and the store address (Settings > Business details).'],
-      ['Type of business','Pick Retail (for example: retail bookstore).'],
+      ['Type of business','Pick Retail (a store that sells goods to the public).'],
       ['Tax ID number and state of issue','Your Wisconsin seller\'s permit number, state WI. Only if you have none: your FEIN.'],
       ['Seller\'s name and address','The VENDOR you are buying from (one certificate per vendor).'],
       ['Single purchase or Continuous','Continuous: it covers every order until you cancel it.'],
@@ -58,7 +58,7 @@
       {t:'The boxes that matter:', form:'S-211 (what goes where)', rows:[['Purchaser','your legal name'],['Type of business','Retail'],['Tax ID / state','seller\'s permit, WI'],['Seller','the vendor\'s name'],['Continuous purchases','✓ tick'],['Reason','Resale'],['Signature','you']].map(([a,b]) => [a, true, b])},
       'Save or print the signed copy as a PDF. Give it to the vendor (their application asks you to attach it).',
       'Keep one copy per vendor in Business records, so you can send it again.'],
-    more:[{t:'Buying from vendors in other states', p:'Wisconsin also accepts the Streamlined Sales Tax form (S-211-SST, Wisconsin version). Many national vendors (PRH, Hachette, Faire) just ask for your state\'s certificate. Hachette asks for one for every state they ship to, except DE, AK, MT, NH and OR.'},
+    more:[{t:'Buying from vendors in other states', p:'Wisconsin also accepts the Streamlined Sales Tax form (S-211-SST, Wisconsin version). Many national vendors (Faire, and book publishers like PRH) just ask for your state\'s certificate. Some ask for one for every state they ship to (Hachette does, except DE, AK, MT, NH and OR).'},
       {t:'What it does not cover', p:'Things the store uses itself (bags, cleaning supplies, a laptop) are not for resale. Pay sales tax on those, or pay use tax if a vendor didn\'t charge it.'}],
     keep:'The certificate shows your permit number and signature. Send it only to vendors you are opening accounts with.',
     unsure:['We read the paper form (s-211f.pdf, R. 6-22) as text only, so its box layout is not confirmed. The S-211E page lists the tab names but not which tab holds the Continuous tick; tab 3 is our best reading.'],
@@ -160,7 +160,7 @@
     unsure:['Fields, minimums and terms on the Hub application were not visible without starting it.','Our checker could not open The Hub (Dec 2026), so step 1 and 2 are from NAIBA\'s list, not HarperCollins\' own page. Pubnet says to email HarperIndieTeam instead; either route works, try the form first.'],
     checked:CHECKED, sources:['https://www.naiba.com/publisher-and-wholesaler-accounts','https://info.pubnet.org/support/for-booksellers/getting-started-with-pubnet/create-or-convert-accounts'], tags:'harper collins hub'},
 
-  macmillan: {group:'books', ic:'📙', name:'Macmillan (MPS)', types:['bookstore'], match:'macmillan|\\bmps\\b|tor\\b|seven seas',
+  macmillan: {group:'books', ic:'📙', name:'Macmillan (MPS)', types:['bookstore'], match:'macmillan|\\bmps\\b|\\btor\\b|seven seas',
     what:'Big 5 publisher. Accounts are run by MPS (Macmillan Publishing Services) in Virginia. The application is a PDF that needs a real (wet) signature.',
     site:{url:'https://info.pubnet.org/assets/downloads/MPS-Account-Application.pdf', t:'Download the MPS account application (PDF)'},
     email:{to:'AcctInfo@mpsvirginia.com'},
@@ -218,7 +218,7 @@
     fields:[['Name, store name, email, phone, city, state, country','Settings > Business details'],['Best time for the call','Pick a quiet hour: the call is where they explain the opening order, margin and terms for your store.']],
     steps:[{t:'Fill in the callback form on Games Workshop\'s trade site (it is near the bottom of the page):', url:'https://trade.games-workshop.com/common-questions/'},
       'No reply in a week? Call 1-800-394-4263 and press 2 (US and Canada), or email sales@gwplc.com.',
-      'On the call, ask four things and write the answers into Vendor notes: the opening order amount, the reorder minimum, your discount off their retail prices, and whether you can pay up front (they call it "proforma").',
+      'On the call, ask four things and write the answers into Vendor notes: the opening order amount, the reorder minimum, your discount off their retail prices, and whether you can pay up front (they call it "pro forma").',
       'Say you will prepay. That is this store\'s rule for new vendors, and Games Workshop offers it.',
       'They send the account application. Fill it in, attach your resale certificate, and send it the way they ask.',
       'Build the opening order with them. Ask for their "best sellers" starter list for a store your size and for display stands or samples.',
@@ -236,7 +236,7 @@
     tags:'warhammer 40k age of sigmar citadel paint miniatures black library kill team gw tabletop'},
 
   universal: {group:'games', ic:'🎲', name:'Universal Distribution (was Alliance Games)', short:'Universal', types:['bookstore','retail'], match:'universal dist|alliance game|alliance-games|universaldist',
-    what:'The biggest US hobby game distributor: D&D books, other role-playing games, dice, board games, card games, and now DC comics too. Alliance Game Distributors took the Universal name at the end of 2025.',
+    what:'The biggest US hobby game distributor: D&D books, other role-playing games, dice, board games, card games, and now DC Comics too. Alliance Game Distributors took the Universal name at the end of 2025.',
     apply:{url:'https://us.universaldist.com/register', t:'Register on Universal\'s site'},
     needs:['permit','s211','signature'],
     fields:[['Business license or seller\'s permit','Your Wisconsin seller\'s permit (Business papers kit)'],['Resale certificate','A signed S-211 made out to Universal Distribution'],['Photo ID','A copy of your driver\'s license. Send it straight to them; this app does not keep ID copies.'],['How you pay','Card or COD to start (prepay)']],
@@ -332,7 +332,7 @@
       'In Amazon Business, make a buying group, set price limits, pick the payment method Amazon should charge, and turn on a purchasing system for the group (that gives the group ID). Amazon\'s setup email names the exact screens.',
       'Approve the app once on Amazon\'s sign-in page, put the five keys in the store\'s Supabase secrets, and press Trial run. A trial places nothing. When it passes, switch the purchasing system from test to live.'],
     expect:['Amazon doesn\'t publish how long approval takes.','Every new setup starts in trial mode.','You must tell Amazon within 30 days if the business, its AI use or where the data is kept changes.'],
-    unsure:['Amazon retired the docs for the cart link. It still worked when checked on Dec 20 2026; if it stops, open the Order sheet and add the books to your Amazon cart by hand.'],
+    unsure:['Amazon retired the docs for the cart link. It still worked when checked on Dec 20, 2026; if it stops, open the Order sheet and add the books to your Amazon cart by hand.'],
     checked:'2026-12-20', sources:['https://docs.business.amazon.com/docs/onboarding-overview','https://docs.business.amazon.com/docs/ordering-api-overview','https://docs.business.amazon.com/docs/validating-an-order-with-trial-mode'], tags:'amazon business order api cart link one tap approval'},
 
   damaged: {group:'retail', ic:'🩹', name:'Report a damaged or short shipment', short:'Damaged shipment',
@@ -345,7 +345,7 @@
       'Send it the way that vendor wants (the app shows the steps). On Faire, the Stube Helper can type the text into the Report issue box for you; you add the photos and press Submit.',
       'Tap I sent it. When the new copies or the credit come, mark that too, so the books and the money match.'],
     expect:['Faire: 14 days from delivery, in the app under Orders > Report issue. Replacements ship free. On net-60 terms, a refund just takes the copies off the invoice.','Penguin Random House: place one claim on the invoice in PRH Self-Service. Order confirmations say 30 days from receipt; older terms said 10, so go by 10 to be safe.','Anyone else: assume 5 days. Freight damage claims are short.'],
-    more:[{t:'A real one from this store (Dec 4, 2026)', p:'Two copies of The Screwtape Letters arrived grimy and stained. The carton was torn by the label and crushed at one corner. The UPS email said "From HARPER COLLINS", but the label\'s PO (K4Q9ZJDCA3) matched a Faire order, R8TBBUURDN. The label also said "carton 1 of 2", so the missing Tolkien box set was still on its way and was not missing. The owner took five photos and reported it on Faire as Damaged in transit, quantity 2, asking for replacements, well before the 14-day deadline (Dec 18).'},
+    more:[{t:'A worked example', p:'Two copies of The Screwtape Letters arrived grimy and stained. The carton was torn by the label and crushed at one corner. The UPS email said "From HARPER COLLINS", but the label\'s PO number matched a Faire order. The label also said "carton 1 of 2", so the missing Tolkien box set was still on its way and was not missing. The owner took five photos and reported it on Faire as Damaged in transit, quantity 2, asking for replacements, well before the 14-day deadline (Dec 18).'},
       {t:'No credit coming?', p:'Log the copies under Tax records as damaged stock so the loss counts as a write-off, or sell them marked down as "hurt books".'}],
     checked:'2026-12-04', sources:['https://www.faire.com/support/articles/57206540169371','https://www.faire.com/support/articles/360033568051','https://selfservice-help.penguinrandomhouse.biz/invoices-credits-and-claims/'], tags:'damaged damage dirty crushed missing short claim credit replacement refund faire report issue'},
 
@@ -571,7 +571,7 @@
   guides.macmillan.needsInk = ['signature']; // MPS takes ink signatures only: no tick for a saved signature
 
   // per-guide role notes where a role really does something
-  guides.damaged.roles = {staff:'Found a dirty, bent or wet book in a box? Don\'t shelve it. Tap + damaged on its line at check-in, take a photo, and set it aside with the box for a lead.', lead:'You report it: Receiving > Report damage. Photos, what you want, copy the claim, send it, tap I sent it.', manager:'Watch the open claims and their deadlines on Home, and mark each one when the copies or credit come.', customer:null};
+  guides.damaged.roles = {staff:'Found a dirty, bent or wet book in a box? Don\'t shelve it. Tap Mark 1 damaged on its line at check-in, take a photo, and set it aside with the box for a lead.', lead:'You report it: Receiving > Report damage. Photos, what you want, copy the claim, send it, tap I sent it.', manager:'Watch the open claims and their deadlines on Today, and mark each one when the copies or credit come.', customer:null};
   guides.twilio.roles = {staff:'Callers to the order line talk to a cheerful robot that says it\'s a robot. If a caller asks for a person, take a message.', manager:'Phone orders show up under Phone orders: call back about prices, and order paid deposits under the limit.', customer:'Call the order line any time; a friendly robot takes your request, tells you the price and can text you a deposit link.'};
   guides.stripe.roles = {manager:'Paid deposits show on each phone order. Record a deposit as a customer deposit, then the sale at pickup.', customer:'Deposits are paid on a secure Stripe page from the text we send. We never ask for card numbers on the phone.'};
   ['facebook','instagram','pinterest'].forEach(k => guides[k].roles = {staff:'Make a post with Make a post (photo + a line about it). The owner says OK before it goes out, and you may earn a quest bonus.', lead:'Same: make posts; you can also run social quests if the owner turns them on.', manager:'You can say OK to posts if the owner allows it (Social posts > Settings).'});
@@ -634,7 +634,7 @@
     {ic:'📇', t:'Trade references and opening minimums', counter:'If another store or vendor calls asking for a reference about us, pass it to the owner.',
       p:['Trade references are other vendors who already give you terms. A credit department calls them to ask how much you buy and whether you pay on time. A bank reference confirms you have a business account in good standing.',
         'An opening minimum is the smallest first order a vendor accepts. Some have none; others ask a set amount on the first order, and smaller reorder minimums after that.'],
-      table:[['Vendor','Opening order','For terms'],['Scholastic','$1,500 net (Trade)','2 bank + 3 trade references'],['Hachette','None with the application','1 bank + 3 trade (Net 30)'],['Macmillan','None (first orders checked by hand)','Ask for a credit application'],['Simon & Schuster','Not published','$1,000 credit possible without publisher references'],['Faire brands','Each brand sets one','Net 60 through Faire'],['Games Workshop','Set by GW on the call','Prepay ("proforma") or GW terms'],['Universal (games)','$50 an order; free freight at $500','Card or COD first; terms after about 90 days']],
+      table:[['Vendor','Opening order','For terms'],['Scholastic','$1,500 net (Trade)','2 bank + 3 trade references'],['Hachette','None with the application','1 bank + 3 trade (Net 30)'],['Macmillan','None (first orders checked by hand)','Ask for a credit application'],['Simon & Schuster','Not published','$1,000 credit possible without publisher references'],['Faire brands','Each brand sets one','Net 60 through Faire'],['Games Workshop','Set by GW on the call','Prepay ("pro forma") or GW terms'],['Universal (games)','$50 an order; free freight at $500','Card or COD first; terms after about 90 days']],
       guides:['refs']},
     {ic:'🧾', t:'Resale certificates and sales tax', counter:'Customers always pay sales tax on taxable items, unless they show a tax-exempt certificate: ask a manager before ringing those up.',
       p:['You collect sales tax from your customers. So when you buy stock to resell, the vendor shouldn\'t charge you sales tax too. A resale certificate proves you\'re buying to resell.',

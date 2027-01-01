@@ -1,6 +1,6 @@
 Your Orders
 
-    Christian, thanks for your order!
+    Pat, thanks for your order!
 Ordered
 
 Shipped
@@ -11,13 +11,13 @@ Delivered
 
 Arriving Tuesday
 
-STORE - Antigo, WI
+STORE - Anytown, WI
 
 Order #
-114-3120325-9275467
+114-0000001-0000001
 
 View or edit order
-https://www.amazon.com/your-orders/order-details?orderID=114-3120325-9275467
+https://www.amazon.com/your-orders/order-details?orderID=114-0000001-0000001
 
 * The Perks of Being a Wallflower
   Quantity: 2

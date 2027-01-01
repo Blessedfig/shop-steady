@@ -5,6 +5,93 @@
   if (!A) return;
   const { h, head, D, toast } = A;
   const S = () => A.state();
+  // Your data is yours: one file with everything the store has saved (a backup you control,
+  // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
+  // Wave 7 (zv314 #1): also the Download button on Sign-in safety > Backups.
+  const LOCAL_ONLY = [
+    'tier',
+    'site',
+    'kioskWho',
+    'tapId',
+    'ownTier',
+    'schedWeek',
+    'tsWeek',
+    'impactRange',
+    'cover',
+    'lastExport',
+    'lastTry',
+  ];
+  // One zip with everything the store has saved (takeout.js). Says {ok, text}: a download with parts missing is not ok.
+  // Wave 10 (zv335 #2, council r127 B): a part that fails is named and kept in lastTry, so "Try that part again"
+  // fetches only it. Only a complete download (or the missing part fetched after) counts as the last download.
+  const partName = x => (x === '*' ? "the store's records on the server" : String(x).replace(/[_-]/g, ' '));
+  const partsOf = f => f.tables.map(partName).concat(f.buckets.map(b => partName(b) + ' files'));
+  A.downloadAll = async (say, again) => {
+    const out = {},
+      only = again && S().lastTry && S().lastTry.failed;
+    Object.keys(S())
+      .filter(k => !LOCAL_ONLY.includes(k))
+      .forEach(k => (out[k] = S()[k]));
+    try {
+      const r = await window.SSTakeout.build({ sb: A.demo ? null : A.sb, state: out, by: A.me(), say, only });
+      const a = h('a', {
+        href: URL.createObjectURL(r.blob),
+        download: 'downtown-stube-data-' + A.isoDay(new Date()) + (only ? '-missing-part' : '') + '.zip',
+      });
+      document.body.append(a);
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 60000);
+      const failed = r.failed || { tables: [], buckets: [] },
+        names = partsOf(failed),
+        dev = r.device || [],
+        got = dev.length
+          ? "The file has the parts that did download, with each area of this device's copy as a spreadsheet: " +
+            dev.length +
+            ' areas, ' +
+            dev.reduce((a, x) => a + x[1], 0).toLocaleString() +
+            ' records. Keep it. '
+          : '';
+      if (r.missing.length) {
+        S().lastTry = {
+          at: new Date().toISOString(),
+          failed: names.length ? failed : { tables: ['*'], buckets: [] },
+          noServer: !!r.noServer,
+          got,
+        };
+        A.save(true);
+        return {
+          ok: false,
+          parts: names,
+          noServer: !!r.noServer,
+          text: r.noServer
+            ? "Not a full copy: the store's records on the server could not be added, because that part is not set up yet. " +
+              got +
+              'Send this to whoever set up your app.'
+            : 'Not complete, so this is not a full copy yet. ' +
+              (names.length ? 'This part would not download: ' + names.join(', ') + '. ' : '') +
+              got +
+              'Tap "Try that part again" on a good connection.',
+        };
+      }
+      S().lastExport = new Date().toISOString();
+      // Dec 27 (a05): the store's own record of it too (owner only, synced), so another device doesn't nag right after
+      const du = (S().duties = S().duties && typeof S().duties === 'object' ? S().duties : {});
+      A.D.SITES.forEach(x => ((du[x.id] = du[x.id] || {}).dlAt = S().lastExport));
+      delete S().lastTry;
+      A.save(true);
+      return {
+        ok: true,
+        text: only
+          ? 'Got the missing part. Keep both files together: together they are a full copy.'
+          : 'Downloaded. Keep the file somewhere private, with your records.',
+      };
+    } catch (err) {
+      return { ok: false, text: 'That did not work: ' + ((err && err.message) || err) + '. Nothing was downloaded.' };
+    }
+  };
 
   // Wave 4 (zv279, zv285; council r122 #10-11): what was typed here is kept until Save, even when the screen redraws
   // (a pick of business type was lost when the name was typed after it). The type itself saves the moment it's picked.
@@ -14,7 +101,8 @@
   function setSiteType(id, type, name) {
     const st = (S().setup[id] = S().setup[id] || {});
     if (!D.BUSINESS_TYPES[type]) return;
-    if (st.type !== type && S().mods[id]) delete S().mods[id]; // modules follow the new type's defaults
+    // Parts nobody touched follow the new kind's defaults. What the owner switched on or off stays: picking a kind used to
+    // wipe every switch (stress test, Dec 24).
     st.type = type;
     if (name) st.name = String(name).trim().slice(0, 60);
     A.save();
@@ -35,7 +123,7 @@
     ['pets', /\bpets?\b|pet (store|shop|supply)/],
     ['boutique', /boutique|cloth|apparel|fashion/],
     ['gift', /\bgifts?\b/],
-    ['salon', /salon|barber|hair|nails?\b/],
+    ['salon', /salon|barber|hair|nails?\b|\bspa\b|massage|esthetic|lash|brow|tattoo/],
     ['fitness', /fitness|\bgym\b|yoga|pilates/],
     ['autorepair', /auto repair|car repair|mechanic|garage/],
     ['daycare', /child ?care|day ?care|preschool/],
@@ -57,6 +145,85 @@
       return label ? h('optgroup', { label }, opts) : opts;
     });
   A.typeOptions = typeOptions;
+  // Wave 10 (zv337, zv333): the kinds as tiles, the same full list in Quick start and on Today. A native list showed
+  // only the first 12 on a tablet. The picked tile gets a check, and a line under the tiles says it out loud.
+  // w29 (a01, a02): the pick and the way on (act: {t, fn, cls}) ride in a bar stuck to the bottom of the screen while the
+  // tiles are in view. The "Picked:" line and Save were about 1,300px below the tile tapped.
+  A.kindPicker = (cur, onPick, act) => {
+    const T = D.BUSINESS_TYPES;
+    const said = h(
+      'p',
+      { class: 'small kindsaid', 'aria-live': 'polite' },
+      T[cur] ? 'Picked: ' + T[cur].name : act ? 'Pick one above.' : '',
+    );
+    const pick = h('div', { class: 'bizpick', role: 'radiogroup', 'aria-label': 'What do you run?' });
+    const btn = id => {
+      const t = T[id];
+      const b = h(
+        'button',
+        {
+          type: 'button',
+          class: 'qstype',
+          role: 'radio',
+          'data-kind': id,
+          'aria-checked': String(id === cur),
+          onclick: () => {
+            pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+            said.textContent = 'Picked: ' + t.name;
+            // w37 (a03): "Not saved: pick what you run" goes as soon as a kind is picked
+            document.querySelectorAll('main .notsaved').forEach(x => x.remove());
+            onPick(id);
+          },
+        },
+        h('span', { class: 'ic', 'aria-hidden': 'true' }, t.ic || '🏪'),
+        t.name,
+        t.depth === 'starter' ? h('span', { class: 'small muted' }, 'Starter version') : null,
+      );
+      return b;
+    };
+    // w37 (a03): every section heading first, as jump links ("Salon, barber, spa" sat far below the fold on a phone)
+    const jump = h('div', { class: 'row kindjump', 'aria-label': 'Jump to a group' });
+    ((D.BIZ && D.BIZ.FAMILIES) || [['', '']]).forEach(([f, label]) => {
+      const ids = Object.keys(T).filter(id => (T[id].fam || '') === f);
+      if (!ids.length) return;
+      const hd = label ? h('h3', { class: 'bizfam' }, label) : '';
+      pick.append(hd, h('div', { class: 'qstypes' }, ids.map(btn)));
+      const eg = ids
+        .slice(0, 2)
+        .map(id => T[id].name.split(/[ ,]/)[0].toLowerCase())
+        .join(', ');
+      if (hd)
+        jump.append(
+          h(
+            'button',
+            { class: 'btn quiet sm', type: 'button', onclick: () => hd.scrollIntoView({ block: 'start' }) },
+            label + ' (' + eg + '…)',
+          ),
+        );
+    });
+    if (jump.children.length > 1) pick.prepend(jump);
+    const bar = h(
+      'div',
+      { class: 'kindbar' },
+      said,
+      act ? h('button', { class: 'btn sm ' + (act.cls || ''), type: 'button', onclick: act.fn }, act.t) : null,
+    );
+    // w36 (a02): what "Starter version" on a tile means, in one line above the tiles
+    const starter = Object.values(T).some(t => t.depth === 'starter')
+      ? h(
+          'p',
+          { class: 'small muted kindstarter' },
+          h('b', null, 'Starter version: '),
+          'checklists and guides made for this kind of business are coming. Money and tax numbers work the same for every store.',
+        )
+      : null;
+    return h('div', null, starter, pick, bar);
+  };
+  // "a gift shop", "an auto repair shop", "another kind of shop" (wave 8, zv317: "an another kind of shop")
+  A.aKind = id => {
+    const n = ((D.BUSINESS_TYPES[id] || {}).name || 'shop').toLowerCase();
+    return (/^another\b/.test(n) ? '' : /^[aeiou]/.test(n) ? 'an ' : 'a ') + n;
+  };
 
   // A location nobody has named or given a kind yet (zv285: the second location started as "Second location", an
   // "Another kind of service" with rental tools). Owner only, on Today and Money, until it's answered.
@@ -68,22 +235,43 @@
   A.siteSetupBanner = v => {
     const here = A.site();
     if (S().tier !== 'owner' || !unset(here.id)) return;
+    // Wave 8 (zv321): what is typed and picked here stays until Save, even when Today redraws
+    const dr = draftOf(here.id);
     const name = h('input', {
       type: 'text',
       maxlength: '60',
-      value: here.named ? here.name : '',
+      value: dr.bname != null ? dr.bname : here.named ? here.name : '',
       placeholder: 'For example: Main Street Gifts',
       'aria-label': 'Name of this location',
     });
-    const kind = h('select', { 'aria-label': 'What kind of business it is' }, typeOptions(here.type));
+    name.addEventListener('input', () => (dr.bname = name.value));
+    // Wave 10 (zv337): the same tiles as Quick start, every kind, with the picked one checked
+    // w24 (a04): a new store starts with no kind picked (it was pre-set to Bookstore, and Save kept it); a kind saved
+    // before stays picked
+    const kind = { value: dr.bkind || (D.BUSINESS_TYPES[(S().setup[here.id] || {}).type] ? here.type : '') };
+    const tiles = A.kindPicker(kind.value, id => (dr.bkind = kind.value = id), {
+      t: 'Save',
+      cls: 'sitesave',
+      fn: () => save(),
+    });
     const save = () => {
       const n = name.value.trim();
       if (!n) {
         name.focus();
         return toast('Type its name first.');
       }
+      if (!D.BUSINESS_TYPES[kind.value]) {
+        tiles.scrollIntoView({ block: 'center' });
+        return toast('Pick what kind of business it is. Not on the list? Pick "Another kind of shop".');
+      }
       setSiteType(here.id, kind.value, n);
+      S().setup[here.id].kindOnToday = true; // w15 (a03, a04): Quick start then shows the kind folded, not asked again
+      A.save();
+      delete dr.bname;
+      delete dr.bkind;
       toast('Saved. ' + n + ' is set up as: ' + D.BUSINESS_TYPES[kind.value].name + '.');
+      // Dec 27 (a04): this card goes away once saved; the redraw kept the old place, 2,000px down on an empty spot
+      window.scrollTo(0, 0);
       A.route();
     };
     name.addEventListener('keydown', e => {
@@ -100,18 +288,83 @@
         h(
           'p',
           { class: 'small' },
-          'Right now it shows as "' +
-            here.name +
-            '", ' +
-            D.BUSINESS_TYPES[here.type].name.toLowerCase() +
-            '. The kind sets the words, the checklists and which tools show.',
+          (kind.value
+            ? 'Right now it shows as "' + here.name + '", ' + D.BUSINESS_TYPES[here.type].name.toLowerCase() + '. '
+            : '') + 'The kind sets the words, the checklists and which tools show.',
         ),
         h('label', { class: 'f' }, 'Its name', name),
-        h('label', { class: 'f' }, 'What kind of business it is', kind),
-        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: save }, 'Save')),
+        h('h3', null, 'What kind of business it is'),
+        tiles,
       ),
     );
   };
+
+  // w31 (a03): "Add a second location" was in the top bar and one tap made one. It lives here, asks first, and says
+  // how to remove one. Removing takes the name off: its records are kept, and naming it again brings it back.
+  function placesCard() {
+    const live = A.liveSites(),
+      more = D.SITES.find(x => !live.includes(x)),
+      first = D.SITES[0].id,
+      to = id => {
+        S().site = id;
+        A.save();
+        A.fillSwitchers();
+        A.route();
+      };
+    const rm = x => {
+      const nm = A.setupOf(x.id).name,
+        was = (S().setup[x.id] || {}).name;
+      if (!confirm('Remove ' + nm + '? Its records are kept, but it leaves the store picker and all-store totals.'))
+        return;
+      S().setup[x.id] = Object.assign(S().setup[x.id] || {}, { name: '' });
+      to(S().site === x.id ? first : S().site);
+      A.undoToast('Removed ' + nm + '.', () => {
+        S().setup[x.id].name = was;
+        A.save();
+        A.fillSwitchers();
+        A.route();
+      });
+    };
+    return h(
+      'div',
+      { class: 'card placescard' },
+      h('h2', null, 'Locations'),
+      h('p', { class: 'small' }, live.map(x => A.setupOf(x.id).name).join(', ')),
+      live
+        .filter(x => x.id !== first)
+        .map(x =>
+          h(
+            'p',
+            null,
+            h(
+              'button',
+              { class: 'btn ghost sm placerm', type: 'button', onclick: () => rm(x) },
+              'Remove ' + A.setupOf(x.id).name,
+            ),
+          ),
+        ),
+      more && live.length < 2
+        ? h(
+            'p',
+            null,
+            h(
+              'button',
+              {
+                class: 'btn ghost sm placeadd',
+                type: 'button',
+                onclick: () => {
+                  if (!confirm('Add a second location? You name it next. You can remove it here later.')) return;
+                  to(more.id);
+                  toast('Second location added. Type its name below. Remove it here any time.');
+                },
+              },
+              'Add a second location',
+            ),
+          )
+        : null,
+      h('p', { class: 'small muted' }, 'Remove a location here any time (Settings > Setup). Its records are kept.'),
+    );
+  }
 
   function setup(v) {
     const here = A.site(),
@@ -155,13 +408,7 @@
         onchange: e => {
           const t = e.target.value;
           setSiteType(here.id, t);
-          toast(
-            'Saved: ' +
-              here.name +
-              ' is a ' +
-              D.BUSINESS_TYPES[t].name.toLowerCase() +
-              '. Role names and tools follow it.',
-          );
+          toast('Saved: ' + here.name + ' is ' + A.aKind(t) + '. Role names and tools follow it.');
           A.route();
         },
       },
@@ -220,60 +467,68 @@
       A.route();
     });
     v.append(form);
+    v.append(placesCard());
 
-    // Your data is yours: one file with everything this device holds for every location (a backup you control,
-    // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
-    const LOCAL_ONLY = ['tier', 'site', 'kioskWho', 'schedWeek', 'tsWeek', 'impactRange', 'cover', 'lastExport'];
+    // Not every store counts a drawer (Christian, Dec 24 2026). One switch, saved at once; see drawerOn in shell.js.
+    const dw = h('input', {
+      type: 'checkbox',
+      name: 'countdrawer',
+      checked: A.drawerOn(),
+      onchange: e => {
+        A.setDrawer(e.target.checked);
+        toast(
+          e.target.checked
+            ? 'Drawer counts are on'
+            : 'Drawer counts are off. Cash sales and refunds still show on the money pages.',
+        );
+      },
+    });
     v.append(
       h(
         'div',
-        { class: 'card grid' },
-        h('h2', null, 'Download all your data'),
+        { class: 'card', id: 'drawerswitch' },
+        h('h2', null, 'Cash drawer'),
+        h('label', { class: 'checkrow' }, dw, 'We count a cash drawer at the start and end of a shift'),
+        A.setTillQuick
+          ? h(
+              'p',
+              null,
+              h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: () => {
+                    const on = !(A.drawerOn() && A.tillQuick());
+                    if (on) A.setDrawer(true);
+                    A.setTillQuick(on, on ? 100 : 0);
+                    toast(
+                      on
+                        ? 'Quick close is on. Change the $100 under Drawer settings on Cash drawer.'
+                        : 'Back to counting in and out.',
+                    );
+                    A.route();
+                  },
+                },
+                A.drawerOn() && A.tillQuick() ? 'Quick close is on. Go back to full counts' : 'Use quick close instead',
+              ),
+              h(
+                'span',
+                { class: 'small muted' },
+                ' Leave $100 in the drawer, put the rest in a dated envelope, type one number.',
+              ),
+            )
+          : null,
         h(
           'p',
           { class: 'small muted' },
-          'One file with your schedules, time clock, checklists, customers, special orders, vendors, receiving, cash logs, expenses, events and notes. Keep it with your backups. It is yours if you ever stop using Downtown Stube.',
+          'Off hides the Cash drawer screen, the counting steps on the checklists, the cash training and the drawer reminders. You can still take cash: cash sales and refunds stay on the money pages, and nothing counted before is erased.',
         ),
-        h(
-          'p',
-          { class: 'small muted' },
-          "It holds staff and customer details, so store it somewhere private, like an encrypted drive or your password manager's file vault.",
-        ),
-        h(
-          'div',
-          { class: 'row' },
-          h(
-            'button',
-            {
-              class: 'btn ghost',
-              type: 'button',
-              onclick: () => {
-                const out = {};
-                Object.keys(S())
-                  .filter(k => !LOCAL_ONLY.includes(k))
-                  .forEach(k => (out[k] = S()[k]));
-                A.download(
-                  'downtown-stube-data-' + A.isoDay(new Date()) + '.json',
-                  'application/json',
-                  JSON.stringify(
-                    { app: 'Downtown Stube', exported: new Date().toISOString(), by: A.me(), data: out },
-                    null,
-                    1,
-                  ),
-                );
-                S().lastExport = new Date().toISOString();
-                A.save(true);
-                A.route();
-              },
-            },
-            'Download all data (.json)',
-          ),
-        ),
-        S().lastExport
-          ? h('p', { class: 'small' }, 'Last downloaded on this device: ' + A.fmtTime(S().lastExport))
-          : h('p', { class: 'small' }, 'Not downloaded on this device yet. Once a month is a good habit.'),
       ),
     );
+
+    // Your data is yours: one zip with everything the store has saved (A.downloadAll, above).
+    v.append(A.downloadCard());
 
     // Demo only. Signed in, this would replace the shop's shared records (customers, schedule, expenses) for everyone.
     if (A.demo)
@@ -312,10 +567,95 @@
       );
   }
 
+  // The download card: on Setup and on Backups and download (safety.js). The status line names the last COMPLETE
+  // download; a try with a part missing says which part and offers to fetch just that part.
+  // Wave 11 (zv344 #6): store time, the same as the change log (A.storeTime, safety.js)
+  const when = t => (A.storeTime ? A.storeTime(t) : A.fmtTime(t));
+  // The last complete download: this device's, or the store's (made on another device), whichever is newer.
+  A.lastDownload = () => {
+    const here = S().lastExport || '',
+      store = ((S().duties || {})[S().site] || {}).dlAt || '';
+    return store > here ? { at: store, here: false } : here ? { at: here, here: true } : null;
+  };
+  A.downloadCard = () => {
+    const says = h('p', { class: 'small', role: 'status' }),
+      ld = A.lastDownload(),
+      last = ld && ld.at,
+      t = S().lastTry,
+      open = t && (!last || t.at > last) ? t : null;
+    const run = again => async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const r = await A.downloadAll(x => (says.textContent = x), again);
+      btn.disabled = false;
+      if (r.ok) toast(again ? 'Got the missing part' : 'Downloaded everything');
+      A.route();
+      if (!r.ok) setTimeout(() => toast(r.text), 50);
+    };
+    return h(
+      'div',
+      { class: 'card grid downloadcard' },
+      h('h2', null, 'Download all your data'),
+      h(
+        'p',
+        { class: 'small muted' },
+        'One file with every record the store has saved, plus photos, receipts, business papers and other uploads. Passwords, PINs and the keys to other services are left out. Do it on a computer if you can: it may be large. It is yours if you ever stop using Downtown Stube.',
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        "It holds staff and customer details and your business papers, so store it somewhere private, like an encrypted drive or your password manager's file vault.",
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn ghost', type: 'button', onclick: run(false) }, 'Download everything (.zip)'),
+        open && !open.noServer
+          ? h('button', { class: 'btn sm', type: 'button', onclick: run(true) }, 'Try that part again')
+          : null,
+      ),
+      says,
+      h(
+        'p',
+        { class: 'small' },
+        last
+          ? 'Last complete download ' + (ld.here ? 'on this device: ' : '(on another device): ') + when(last)
+          : 'No complete download on this device yet. Once a week is a good habit.',
+      ),
+      open
+        ? h(
+            'p',
+            { class: 'small msg err' },
+            'The try on ' +
+              when(open.at) +
+              ' was not complete, so it does not count. Missing: ' +
+              partsOf(open.failed).join(', ') +
+              (open.noServer ? ': that part is not set up on the server yet.' : '.'),
+            open.got ? ' ' + open.got : null,
+          )
+        : null,
+      // Wave 11 (zv341, zv344): trying again can't help until the server part is set up, so say who can fix it
+      open && open.noServer
+        ? h(
+            'details',
+            { class: 'techfold' },
+            h('summary', { class: 'small' }, 'For whoever set up your app'),
+            h(
+              'p',
+              { class: 'small' },
+              'Download everything needs supabase/takeout.sql (part of go-live-everything.sql) run once in Supabase. Then download again.',
+            ),
+          )
+        : null,
+    );
+  };
+
   A.ownerHooks.push(v => {
-    const last = A.state().lastExport,
+    const last = (A.lastDownload() || {}).at,
       days = last ? (Date.now() - new Date(last)) / 864e5 : 999;
-    if (A.demo || days < 31) return;
+    // Wave 10 (zv337): signed in, the backup reminder is one line on Today until nightly backups run (safety.js), not
+    // another card on Money as well
+    if (A.demo || days < 31 || (A.sb && A.backupLine)) return;
     v.append(
       h(
         'div',
@@ -325,7 +665,7 @@
           'p',
           null,
           last
-            ? 'Your last download from this device was ' + Math.floor(days) + ' days ago. '
+            ? 'Your last complete download was ' + Math.floor(days) + ' days ago. '
             : "You haven't downloaded a copy of your data on this device yet. ",
         ),
         h('a', { href: '#/setup' }, 'Download it under Setup'),

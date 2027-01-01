@@ -294,3 +294,87 @@ footer nav a{min-height:40px}
 .fast-video video{width:100%;max-width:330px;height:auto;border-radius:28px;border:8px solid var(--pine);background:var(--pine-soft);box-shadow:var(--shadow)}
 @media (max-width:860px){.fast{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.fast-video video{animation:none}}
+
+/* Folded lists (Dec 31 2026): three cards up front, the rest one tap away */
+.more-list{margin-top:1rem}
+.more-list ul{list-style:none;margin:0;padding:0 0 1rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 2rem}
+.more-list h3{font-size:1.02rem}
+.more-list h3 .tag{margin-left:.35rem;vertical-align:middle}
+.more-list li p{padding:0;margin:.2rem 0 0}
+.new-line{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.1rem;margin-top:1.25rem}
+.new-line a{min-height:48px;display:inline-flex;align-items:center;font-weight:700}
+#tech .ticks{padding-bottom:1rem}
+.fast-facts p{padding-bottom:.75rem}
+@media (max-width:760px){
+  .more-list ul{grid-template-columns:1fr}
+  .steps .card{grid-template-columns:84px minmax(0,1fr);gap:.35rem 1rem;align-items:start}
+  .steps .card::before{display:none}
+  .steps .card .art{grid-row:1 / span 2;width:84px;height:84px}
+  .steps .card h3{align-self:end}
+  .legend li{flex-wrap:nowrap;align-items:flex-start;font-size:.95rem}
+  .legend .tag{min-width:7.2rem;flex:none}
+  .areas a.card{gap:.25rem;padding:1rem 1.1rem}
+}
+
+/* Comics and free lessons (comics.html, Dec 31 2026). The comic is always on cream paper, in light and dark mode. */
+.cx-hero{padding-block:clamp(1.75rem,4vw,3rem) clamp(1.25rem,3vw,2rem)}
+.cx-hero .wrap{grid-template-columns:minmax(0,1fr)}
+.cx-jump{display:flex;flex-wrap:wrap;gap:0 1.25rem}
+.cx-jump a{min-height:48px;display:inline-flex;align-items:center;font-weight:700}
+.cx-first{padding-top:0;padding-bottom:0}
+.cx-page{--pen:#221A14;background:#FBF4E3;color:var(--pen);padding:clamp(10px,2vw,22px);border:3px solid var(--pen);border-radius:4px;max-width:1010px;margin-inline:auto}
+.cx-ttl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;padding:2px 2px 14px}
+.cx-ttl h2{font:400 clamp(1.7rem,5vw,2.9rem)/1.05 var(--script);letter-spacing:0;color:#1B4332}
+.cx-ttl span{font-weight:700;color:#A8461A}
+.cx-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.cx-grid figure{margin:0;display:flex;min-width:0}
+.cx-c12{grid-column:span 12}.cx-c7{grid-column:span 7}.cx-c6{grid-column:span 6}.cx-c5{grid-column:span 5}.cx-c4{grid-column:span 4}
+.cx-pan{position:relative;flex:1;min-width:0;min-height:var(--h);border:3px solid var(--pen);overflow:hidden;background:#C98A5A}
+.cx-pan img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--op,50% 100%)}
+.cx-trio .cx-pan img{top:30px;height:calc(100% - 30px)}
+.cx-b,.cx-cap,.cx-talk{font:400 19px/1.14 "Patrick Hand","Comic Sans MS",cursive}
+.cx-b{position:absolute;z-index:2;background:#FFFEF9;border:2.5px solid var(--pen);border-radius:22px;padding:5px 13px 6px;text-align:center;max-width:var(--w,62%);width:max-content;color:var(--pen)}
+.cx-b svg{position:absolute;top:calc(100% - 2px);left:var(--t,40%);width:22px;height:28px;overflow:visible}
+.cx-l svg{transform:scaleX(-1)}
+.cx-off svg{top:50%;left:auto;right:-24px;transform:translateY(-50%) scaleX(-1) rotate(78deg)}
+.cx-b svg.cx-flip{top:auto;bottom:calc(100% - 2px);transform:scaleY(-1)}
+.cx-who{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.cx-cap{position:absolute;z-index:2;top:0;left:0;background:#F2C14E;color:var(--pen);border:solid var(--pen);border-width:0 2.5px 2.5px 0;padding:3px 10px;font-size:18px;line-height:1.2}
+.cx-trio .cx-cap{right:0;border-right:0;height:30px}
+.cx-moral{padding:14px 2px 0;font-weight:700;font-size:1.15rem;max-width:none}
+.cx-moral a{color:#1B4332;display:inline-flex;min-height:48px;align-items:center}
+.cx-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem}
+.cx-lesson ol{margin:0;padding-left:1.3em;display:grid;gap:.5rem}
+.cx-lesson li::marker{font-weight:800;color:var(--brandy)}
+.cx-big{font-size:1.2rem;font-weight:700;line-height:1.35}
+.cx-still{border:3px solid #221A14;background:#FBF4E3;color:#221A14}
+.cx-still img{width:100%;height:auto;display:block;border-top:3px solid #221A14}
+.cx-talk{padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;line-height:1.2}
+.cx-talk p{background:#FFFEF9;border:2.5px solid #221A14;border-radius:18px;padding:5px 13px;width:max-content;max-width:88%}
+.cx-talk p.r{justify-self:end}
+.cx-talk b{font:700 13px/1.2 var(--body);display:block;color:#A8461A}
+.cx-promo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:1.25rem 2rem;align-items:center;margin-top:clamp(1.5rem,4vw,2.5rem)}
+.cx-promo img{width:100%;height:auto;display:block;border:3px solid #221A14;border-radius:4px}
+.cx-promo .btn{justify-self:start}
+@media (max-width:760px){
+  .cx-two{grid-template-columns:minmax(0,1fr)}
+  .cx-promo{grid-template-columns:96px minmax(0,1fr);gap:.75rem;padding:.6rem;margin-top:.5rem}
+  .cx-promo img{height:88px;object-fit:cover;border-width:2px}
+  .cx-promo .stack{gap:.35rem}
+  .cx-promo p{display:none}
+  .cx-promo .btn{justify-self:stretch}
+}
+@media (max-width:700px){
+  .cx-c7,.cx-c6,.cx-c5{grid-column:span 12}
+  .cx-grid{gap:9px}
+  .cx-pan{min-height:var(--m,var(--h))}
+  .cx-b{font-size:18px;padding:4px 11px 5px}
+  .cx-w1{top:21%!important}
+  .cx-moral a{display:flex}
+  .cx-cap{font-size:15px;padding:5px 6px}
+}
+@media (min-width:701px) and (max-width:900px){.cx-b{font-size:16px;padding:4px 10px 5px}}
+@media (min-width:701px){.cx-w8{--op:70% 100%!important}}
+@media (min-width:1000px){.cx-w9{left:26%!important;top:3%!important;--t:14%!important}}
+@media (max-width:380px){.cx-trio .cx-cap{font-size:13px;padding:6px 4px}.cx-b{font-size:15px;padding:3px 9px 4px}.cx-b svg{width:18px;height:22px}}
+@media (max-width:560px){.cta .row .btn{width:100%}}

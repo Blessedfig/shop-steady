@@ -2,7 +2,7 @@
 // of cash, and prepaying vendors makes the timing matter more than the profit. Week by week for 13 weeks:
 //   cash in    sales (Shopify's last 4 weeks, or your own number) plus the sales tax you collect
 //   cash out   restocking (a share of sales), payroll (from the schedule and pay rates), your bills on their due dates,
-//              sales tax paid the month after, and any one-time purchase you're thinking about
+//              sales tax on its filing due dates (as on Money), estimated income tax, and any one-time purchase you're thinking about
 // Sliders show the hidden effect before you decide: sales up or down, and "Can I afford this?" for a big purchase.
 // Store manager and owner only (private area 'cashflow' = {bank, bankAt, sales, restockPct, payroll, payEvery, taxPct, cushion, bills:[{id,t,amt,every,next}]}).
 (function () {
@@ -36,16 +36,27 @@
   ];
   const whole = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();
   const today = () => isoDay(new Date());
-  function next(d, every) {
-    const x = new Date(d + 'T12:00:00');
-    if (every === 'week') x.setDate(x.getDate() + 7);
-    else if (every === '2weeks') x.setDate(x.getDate() + 14);
-    else if (every === 'month') x.setMonth(x.getMonth() + 1);
-    else if (every === 'quarter') x.setMonth(x.getMonth() + 3);
-    else if (every === 'year') x.setFullYear(x.getFullYear() + 1);
-    else return null;
-    return isoDay(x);
+  const bookish = () => !A.words || A.words().isBook;
+  const restockGuess = () => {
+    if (bookish()) return 55;
+    const w = A.words(),
+      CD = window.SSCompareData,
+      r = w.kind === 'retail' && CD && CD.rangeFor ? CD.rangeFor((A.site() || {}).type, w.kind) : null;
+    if (w.kind === 'food') return 30;
+    return r && r.gm ? Math.round(100 - (r.gm[0] + r.gm[1]) / 2) : 0; // the kind's usual margin, middle of the range
+  };
+  // fixw34 (a04): the green check waits until rent (or "No rent") and the restocking share are the owner's own
+  const RENT_RE = /rent|mortgage|lease/i;
+  const rentSet = c => !!c.noRent || c.bills.some(b => RENT_RE.test(b.t || ''));
+  const restockSet = c => (c.restockPct != null && c.restockPct !== '') || A.words().kind === 'services';
+  // Dec 31 (r04): `day` is the bill's own day of the month, so Jan 31 -> Feb 28 -> Mar 31 (A.addMonths), not Mar 3
+  function next(d, every, day) {
+    if (every === 'week') return addDays(d, 7);
+    if (every === '2weeks') return addDays(d, 14);
+    const n = { month: 1, quarter: 3, year: 12 }[every];
+    return n ? A.addMonths(d, n, day || +d.slice(8, 10)) : null;
   }
+  const dayOf = d => +String(d || '').slice(8, 10);
 
   // ---------- defaults from what the app already knows ----------
   let shopSales = null; // average weekly sales from Shopify, loaded once
@@ -61,30 +72,66 @@
       }
     } catch (e) {}
   }
-  function scheduledPayroll() {
-    // next 7 days on the schedule x pay rates, plus about 11% employer taxes
-    const x = S().shifts;
-    if (!x || !x.sched) return 0;
+  // Scheduled shifts from `from` up to (not including) `to` x pay rates: {pay (before employer taxes), by: [{n, mins,
+  // rate, pay}], last: the last day with a shift on the schedule}
+  function schedPay(from, to) {
+    const x = S().shifts,
+      out = { pay: 0, by: [], last: '' };
+    if (!x || !x.sched) return out;
     const team = (x.team && x.team[S().site]) || [],
-      pay = (S().pay && S().pay.people) || {},
-      t0 = today(),
-      t7 = addDays(t0, 7);
-    let sum = 0;
-    (x.sched[S().site] || [])
-      .filter(s => s.date >= t0 && s.date < t7)
-      .forEach(s => {
-        const p = team.find(q => q.n === s.who);
-        if (!p || p.tier === 'owner') return;
-        const [a, b] = [s.start, s.end].map(t => {
-          const [hh, mm] = String(t || '0:0')
-            .split(':')
-            .map(Number);
-          return hh * 60 + (mm || 0);
-        });
-        const rate = (pay[p.id] && +pay[p.id].rate) || +p.rate || 0;
-        sum += (Math.max(0, b - a) / 60) * rate;
+      by = {};
+    (x.sched[S().site] || []).forEach(s => {
+      if (s.who && s.date > out.last) out.last = s.date;
+      if (!(s.date >= from && s.date < to)) return;
+      const p = team.find(q => q.n === s.who);
+      if (!p || p.tier === 'owner') return;
+      const [a, b] = [s.start, s.end].map(t => {
+        const [hh, mm] = String(t || '0:0')
+          .split(':')
+          .map(Number);
+        return hh * 60 + (mm || 0);
       });
-    return Math.round(sum * 1.11);
+      const rate = A.rateOn(p, s.date), // Dec 28 (a09): the rate in force on the shift's day
+        mins = Math.max(0, b - a),
+        k = p.n + '|' + rate,
+        r = (by[k] = by[k] || { n: String(p.n).replace(' (sample)', ''), mins: 0, rate, pay: 0 });
+      r.mins += mins;
+      r.pay += (mins / 60) * rate;
+      out.pay += (mins / 60) * rate;
+    });
+    out.by = Object.values(by);
+    return out;
+  }
+  // Hours already worked from `from` to `to` (time clock, the pay run's rule: SSShifts.rangeMins/rangePay): {pay, by}
+  function worked(from, to) {
+    const sh = window.SSShifts,
+      x = S().shifts,
+      out = { pay: 0, by: [] };
+    if (!sh || !sh.rangeMins || !sh.rangePay || !x || to < from) return out;
+    const team = (x.team && x.team[S().site]) || [];
+    Object.entries(sh.rangeMins(S().site, from, to)).forEach(([k, days]) => {
+      const p = team.find(q => sh.keyOf(q) === k);
+      if (!p || p.tier === 'owner') return;
+      const r = sh.rangePay(p, days),
+        mins = r.reg + r.ot;
+      if (!mins || !r.pay) return;
+      out.pay += r.pay;
+      out.by.push({ n: String(p.n).replace(' (sample)', ''), mins, pay: r.pay });
+    });
+    return out;
+  }
+  // next 7 days on the schedule x pay rates, plus about 11% employer taxes. Dec 31 (r01): nobody on it this week but
+  // shifts from Jan 3: the first 7 days from the first shift in the next 5 weeks (staff pay was left out)
+  function scheduledPayroll() {
+    const t0 = today(),
+      now = schedPay(t0, addDays(t0, 7)).pay,
+      first = now
+        ? ''
+        : (((S().shifts || {}).sched || {})[S().site] || []).reduce(
+            (m, s) => (s.who && s.date >= t0 && s.date < addDays(t0, 35) && (!m || s.date < m) ? s.date : m),
+            '',
+          );
+    return Math.round((now || (first ? schedPay(first, addDays(first, 7)).pay : 0)) * (1 + A.PAYROLL_TAX));
   }
   // No schedule for next week: a week of pay from the time clock (last full week's hours x pay rates, overtime at 1.5,
   // plus about 11% employer taxes). noRate: people clocked in but have no pay rate, so pay can't be figured.
@@ -93,21 +140,23 @@
       sh = window.SSShifts;
     if (!x || !sh || !sh.weekHours) return { amt: 0, hrs: 0, noRate: [] };
     const team = (x.team && x.team[S().site]) || [],
-      pay = (S().pay && S().pay.people) || {},
       t0 = today(),
       wk = addDays(t0, -new Date(t0 + 'T12:00:00').getDay() - 7);
     let sum = 0,
       mins = 0;
     const noRate = [];
+    const dm = sh.dayMins ? sh.dayMins(S().site, wk) : {};
     Object.entries(sh.weekHours(S().site, wk)).forEach(([n, m]) => {
-      const p = team.find(q => q.n === n);
+      const p = team.find(q => sh.keyOf(q) === n);
       if (!m || (p && p.tier === 'owner')) return;
-      const rate = (p && pay[p.id] && +pay[p.id].rate) || (p && +p.rate) || 0;
+      // Dec 28 (a09): each day at the rate in force that day (shifts.js payDays)
+      const x = p && sh.payDays ? sh.payDays(p, dm[n], wk) : null,
+        rate = x ? x.rate : 0;
       mins += m;
-      if (!rate) return noRate.push(n);
-      sum += sh.payFor ? sh.payFor(rate, m).pay : (rate * m) / 60;
+      if (!rate) return noRate.push(p ? p.n : n);
+      sum += x.pay;
     });
-    return { amt: Math.round(sum * 1.11), hrs: Math.round(mins / 6) / 10, noRate };
+    return { amt: Math.round(sum * (1 + A.PAYROLL_TAX)), hrs: Math.round(mins / 6) / 10, noRate };
   }
   // The next estimated income tax payment (owner only; the same figure as Tax year and Owner pay), loaded once a day.
   let taxNext = null;
@@ -119,7 +168,8 @@
       .taxDue()
       .then(d => {
         taxNext.d = d;
-        if (d.amount > 0 && /cashflow/.test(location.hash)) A.route();
+        // fixw35 (a04): a rough figure too (a new store's Jan 15 payment was left out of Big payments)
+        if ((d.amount > 0 || d.rough > 0) && /cashflow/.test(location.hash)) A.route();
       })
       .catch(() => {});
   }
@@ -138,7 +188,7 @@
       .map(([c, list]) => {
         const last = list.sort((a, b) => (a.date < b.date ? 1 : -1))[0];
         let due = next(last.date, 'month');
-        while (due < today()) due = next(due, 'month');
+        while (due < today()) due = next(due, 'month', dayOf(last.date));
         return { t: c, amt: Math.round(Math.max(...list.map(e => +e.amt || 0))), every: 'month', next: due };
       });
   }
@@ -151,7 +201,7 @@
     return {
       payFrom: typedPay ? 'you' : sched ? 'schedule' : clock && clock.amt ? 'clock' : 'none',
       clock,
-      tax: taxNext && taxNext.d && taxNext.d.amount > 0 ? taxNext.d : null,
+      tax: taxNext && taxNext.d && taxNext.d.date ? taxNext.d : null,
       bank: +c.bank || 0,
       sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || typedWk || (A.demo ? 3200 : 0),
       salesFrom:
@@ -164,14 +214,35 @@
               : A.demo
                 ? 'sample'
                 : 'none',
-      restockPct: c.restockPct != null ? +c.restockPct : 55,
+      // w18 (a01): 55% is a bookstore's figure; any other kind starts at 0 (not typed) and the hint asks for its own
+      // fixw34 (a04): food kinds start near 30%, other shops from the kind's usual margin (A.cogsGuess); a guess until typed
+      restockPct: c.restockPct != null && c.restockPct !== '' ? +c.restockPct : restockGuess(),
       payroll: typedPay ? +c.payroll : sched || (clock ? clock.amt : 0),
       payEvery: c.payEvery || '2weeks',
-      taxPct: c.taxPct != null ? +c.taxPct : 5.5,
+      taxPct: (A.salesTax && A.salesTax(S().site)) || 0, // wave 9: the store's one rate (facts.js)
       cushion: c.cushion != null ? +c.cushion : 1000,
     };
   };
 
+  A.billDates = (from, to) => {
+    // every bill due from `from` up to (not including) `to`: [{d, t, amt}], for the master calendar
+    const out = [];
+    C().bills.forEach(b => {
+      for (let d = b.next, n = 0; d && d < to && n < 200; d = next(d, b.every, b.day || dayOf(b.next)), n++) {
+        if (d >= from) out.push({ d, t: b.t, amt: +b.amt || 0 });
+        if (b.every === 'once') break;
+      }
+    });
+    return out;
+  };
+  A.loadShopSales = loadShopSales;
+
+  // days with sales typed so far, when under 4 weeks of them (else 0)
+  const typedDays = () => {
+    const D = A.daySales,
+      n = D ? new Set(D.typed('2000-01-01', addDays(today(), 1), S().site).map(x => x.d)).size : 0;
+    return n < 28 ? n : 0;
+  };
   // ---------- the forecast: day by day for 91 days ----------
   function forecast(o) {
     // o: settings + {salesAdj, buy, buyOn}
@@ -179,12 +250,13 @@
       days = [],
       events = [];
     let bal = o.bank,
-      monthTax = {},
-      payDay = (() => {
-        const d = new Date();
-        d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
-        return isoDay(d);
-      })(); // next Friday
+      inn = 0,
+      restock = 0;
+    const payDay = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
+      return isoDay(d);
+    })(); // next Friday
     const dueByDay = {};
     C().bills.forEach(b => {
       let d = b.next;
@@ -192,55 +264,195 @@
       while (d && d < addDays(t0, 91) && guard++ < 200) {
         if (d >= t0) (dueByDay[d] = dueByDay[d] || []).push(b);
         if (b.every === 'once') break;
-        d = next(d, b.every);
+        d = next(d, b.every, b.day || dayOf(b.next));
       }
     });
+    // w18 (a01): sales tax leaves on the same periods and due dates as Money and Tax summary (A.daySales.stPeriods):
+    // what each open period has collected so far, plus the rest of it at the forecast's sales
+    const stDue = {},
+      DS = A.daySales,
+      end = addDays(t0, 91),
+      daily = (((o.sales * (1 + o.salesAdj / 100)) / 7) * o.taxPct) / 100;
+    if (DS && DS.stPeriods && DS.stPeriod) {
+      // fixw36: the same schedule as Money's periods (the guess too), so a month is never also counted in a quarter
+      const f = (DS.stFreqUse && DS.stFreqUse()) || (DS.stFreq && DS.stFreq()) || 'quarter',
+        list = DS.stPeriods().filter(p => p.due >= t0 && !p.paid);
+      for (let p = DS.stPeriod(t0, f), n = 0; p.from < end && n < 20; p = DS.stPeriod(p.to, f), n++)
+        if (!list.some(x => x.from === p.from)) list.push(p);
+      list
+        .filter(p => p.due < end)
+        .forEach(p => {
+          const left = Math.max(
+            0,
+            Math.round((new Date(p.to + 'T12:00:00') - new Date((p.from > t0 ? p.from : t0) + 'T12:00:00')) / 864e5),
+          );
+          const so = (p.tax && p.tax.amt) || 0,
+            more = daily * left,
+            amt = so + more;
+          // w35 (a04): Money says what is collected so far; this adds the rest of the period, so it says both parts
+          const parts =
+            so >= 1 && more >= 1
+              ? ' (' +
+                whole(so) +
+                ' so far + about ' +
+                whole(more) +
+                ' expected by ' +
+                A.fmtDate(addDays(p.to, -1)).replace(/, \d{4}$/, '') +
+                ')'
+              : '';
+          if (amt > 0) (stDue[p.due] = stDue[p.due] || []).push({ t: 'Sales tax, ' + p.name + parts, amt, st: 1 });
+        });
+    }
+    // w18 (a01): the next estimated income tax payment, and the one after it when it falls inside the 90 days
+    const est = [];
+    if (o.tax) {
+      const amt = o.tax.amount > 0 ? o.tax.amount : o.tax.rough > 0 ? o.tax.rough : 0,
+        q2 = (o.tax.quarters || []).find(x => x.date > o.tax.date && x.date < end && !x.before);
+      if (amt)
+        est.push({
+          d: o.tax.date,
+          amt,
+          tax: 1,
+          t: 'Estimated income tax' + (o.tax.amount > 0 ? ' (estimate)' : ' (rough)'),
+        });
+      if (amt && q2 && q2.suggest > 0)
+        est.push({ d: q2.date, amt: q2.suggest, tax: 1, t: 'Estimated income tax (estimate)' });
+    }
+    // fixw35 (a04): a payday on a weekend or bank holiday is paid the business day before (Fri Jan 1 -> Thu Dec 31)
+    const PP = A.payPeriods,
+      paidOn = d => {
+        let x = d;
+        for (
+          let n = 0;
+          n < 7 && ([0, 6].includes(new Date(x + 'T12:00:00').getDay()) || (PP && PP.bankHoliday(x)));
+          n++
+        )
+          x = addDays(x, -1);
+        return x < t0 ? d : x;
+      };
+    // fixw36 (a04): from the schedule, each payday pays only its own pay period: hours already worked (time clock) and
+    // the shifts on the schedule from today, and says them ("Maria 32 h × $12.00 + … + employer taxes"). Days past the
+    // schedule use a usual week. The pay schedule from Pay period when it is set, else every week or two from Friday.
+    const len = o.payEvery === 'week' ? 7 : 14,
+      pays = {},
+      PS = o.payFrom === 'schedule' && PP && PP.isSet && PP.isSet() ? PP : null,
+      md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+      runs = ((S().payroll || {}).runs || []).filter(r => r.site === S().site && r.status === 'paid');
+    const pers = [];
+    if (PS)
+      for (let per = PS.periodOf(addDays(t0, -45)), n = 0; n < 30; per = PS.periodOf(addDays(per.end, 1)), n++) {
+        const pd = PS.payday(per);
+        if (pd >= end) break;
+        if (pd >= t0 && !runs.some(r => r.start === per.start)) pers.push({ pd, from: per.start, to: per.end });
+      }
+    else
+      for (let d = payDay, n = 0; d < end && n < 20; d = addDays(d, len), n++)
+        pers.push({ pd: paidOn(d), from: addDays(d, -len), to: addDays(d, -1) });
+    pers.forEach(x => {
+      if (o.payFrom !== 'schedule') {
+        pays[x.pd] = { amt: o.payroll * (len / 7) };
+        return;
+      }
+      const s0 = x.from > t0 ? x.from : t0,
+        sp = s0 <= x.to ? schedPay(s0, addDays(x.to, 1)) : { pay: 0, by: [], last: '' },
+        wk = x.from < t0 ? worked(x.from, x.to < t0 ? x.to : addDays(t0, -1)) : { pay: 0, by: [] },
+        // the schedule is planned to the end of the week of its last shift; a day in it with no shift is not worked
+        upTo = sp.last ? addDays(sp.last, 6 - new Date(sp.last + 'T12:00:00').getDay()) : '',
+        after = upTo && upTo >= s0 ? addDays(upTo, 1) : s0,
+        gone =
+          s0 > x.to || (upTo && upTo >= x.to)
+            ? 0
+            : Math.round((new Date(addDays(x.to, 1) + 'T12:00:00') - new Date(after + 'T12:00:00')) / 864e5),
+        rest = (o.payroll / 7) * gone,
+        tax = (sp.pay + wk.pay) * A.PAYROLL_TAX,
+        amt = Math.round(sp.pay + wk.pay + tax + rest);
+      const parts = wk.by
+        .map(r => r.n + ' ' + A.fmtHrs(r.mins) + ' worked ' + A.money(r.pay))
+        .concat(sp.by.map(r => r.n + ' ' + A.fmtHrs(r.mins) + ' × ' + A.money(r.rate)))
+        .concat(rest >= 1 ? ['about ' + whole(rest) + ' for days not on the schedule yet (with employer taxes)'] : []);
+      pays[x.pd] = {
+        amt,
+        how:
+          'Pay for ' +
+          md(x.from) +
+          ' to ' +
+          md(x.to) +
+          ': ' +
+          parts.join(' + ') +
+          (tax >= 0.5 ? ' + ' + whole(tax) + ' employer taxes.' : '.'),
+      };
+    });
     for (let i = 0; i < 91; i++) {
-      const d = addDays(t0, i),
-        dt = new Date(d + 'T12:00:00');
-      const sales = (o.sales * (1 + o.salesAdj / 100)) / 7,
+      const d = addDays(t0, i);
+      // fixw34 (a04): today's sales aren't made yet, so the lowest point is never above the balance typed today
+      const sales = i ? (o.sales * (1 + o.salesAdj / 100)) / 7 : 0,
         tax = (sales * o.taxPct) / 100;
       bal += sales + tax - (sales * o.restockPct) / 100;
-      const mk = d.slice(0, 7);
-      monthTax[mk] = (monthTax[mk] || 0) + tax;
-      if (d === payDay) {
-        const amt = o.payroll * (o.payEvery === 'week' ? 1 : 2);
+      inn += sales + tax;
+      restock += (sales * o.restockPct) / 100;
+      if (pays[d]) {
+        const amt = pays[d].amt;
         if (amt) {
           bal -= amt;
-          events.push({ d, t: 'Payroll', amt });
+          events.push({ d, t: 'Payroll', amt, how: pays[d].how, pay: 1 });
         }
-        payDay = addDays(payDay, o.payEvery === 'week' ? 7 : 14);
       }
       (dueByDay[d] || []).forEach(b => {
         bal -= +b.amt || 0;
         events.push({ d, t: b.t, amt: +b.amt || 0 });
       });
-      // sales tax for last month is paid at the end of this month (Wisconsin monthly filers)
-      const tomorrow = addDays(d, 1);
-      if (tomorrow.slice(8) === '01') {
-        const prev = new Date(dt);
-        prev.setDate(1);
-        prev.setMonth(prev.getMonth() - 1);
-        const pk = isoDay(prev).slice(0, 7);
-        const early = pk === t0.slice(0, 7) ? (((o.sales / 7) * o.taxPct) / 100) * (+t0.slice(8) - 1) : 0; // collected this month before today
-        const owed = pk >= t0.slice(0, 7) ? (monthTax[pk] || 0) + early : (o.sales * 4.3 * o.taxPct) / 100;
-        if (owed) {
-          bal -= owed;
-          events.push({ d, t: 'Sales tax', amt: owed });
-        }
-      }
-      if (o.tax && d === o.tax.date) {
-        bal -= o.tax.amount;
-        events.push({ d, t: 'Estimated income tax (estimate)', amt: o.tax.amount });
-      }
+      (stDue[d] || []).concat(est.filter(x => x.d === d)).forEach(x => {
+        bal -= x.amt;
+        events.push({ d, t: x.t, amt: x.amt, tax: x.tax || x.st });
+      });
       if (o.buy && d === o.buyOn) {
         bal -= o.buy;
-        events.push({ d, t: "The purchase you're thinking about", amt: o.buy });
+        events.push({ d, t: "The purchase you're thinking about", amt: o.buy, buy: 1 });
       }
       days.push({ d, bal });
     }
     const low = n => days.slice(0, n).reduce((m, x) => (x.bal < m.bal ? x : m), days[0]);
-    return { days, events, low30: low(30), low60: low(60), low90: low(91) };
+    return { days, events, low30: low(30), low60: low(60), low90: low(91), inn, restock };
+  }
+
+  // Dec 31 (r04): "✓ You can pay every bill" with only rent typed read as falsely cheerful. With no sales or no staff
+  // pay in it, it says what it is based on: ", based only on what you've entered (rent)".
+  function onlyOf(o, c) {
+    if (o.sales > 0 && o.payroll > 0) return '';
+    const l = (c.bills || []).map(b => String(b.t || '').toLowerCase()).filter(Boolean);
+    if (o.sales > 0) l.push('sales');
+    if (o.payroll > 0) l.push('staff pay');
+    return l.length
+      ? ", based only on what you've entered (" + l.slice(0, 4).join(', ') + (l.length > 4 ? ', …' : '') + ')'
+      : '';
+  }
+  // ... and how long the bank balance lasts when more goes out than comes in (no what-if purchase in it):
+  // "At about $1,850 a month going out, your $12,000 lasts about 6 months."
+  function runway(o, f) {
+    if (!(o.bank > 0)) return null;
+    const outs = f.events.filter(e => !e.buy).reduce((a, e) => a + e.amt, 0) + f.restock,
+      net = ((outs - f.inn) / 91) * 30.4;
+    if (net < 1) return null;
+    const n = o.bank / net,
+      say =
+        n >= 24
+          ? 'more than 2 years'
+          : n < 1
+            ? 'less than a month'
+            : 'about ' + (n < 3 ? Math.round(n * 10) / 10 : Math.round(n)) + ' months';
+    return h(
+      'p',
+      { class: 'small cfrunway' },
+      'At about ' +
+        whole(net) +
+        ' a month ' +
+        (f.inn >= 1 ? 'more going out than coming in' : 'going out') +
+        ', your ' +
+        whole(o.bank) +
+        ' lasts ' +
+        say +
+        '.',
+    );
   }
 
   // ---------- chart: balance at the end of each week, single series ----------
@@ -338,6 +550,98 @@
     return { svg, weeks };
   }
 
+  function cfAsks(c, o) {
+    const rent = rentSet(c) ? null : suggestBills().find(b => /rent|mortgage/i.test(b.t)),
+      w = A.words(),
+      pIn = h('input', {
+        type: 'number',
+        min: '0',
+        max: '100',
+        step: '1',
+        value: String(o.restockPct || ''),
+        'aria-label': 'Stock cost as a share of sales, percent',
+      }),
+      done = () => {
+        A.save();
+        A.route();
+      };
+    const parts = [
+      rentSet(c)
+        ? null
+        : h(
+            'div',
+            { class: 'cfask cfrent' },
+            h('p', null, h('b', null, 'Rent: '), 'not in yet. '),
+            h(
+              'div',
+              { class: 'row' },
+              rent
+                ? h(
+                    'button',
+                    {
+                      class: 'btn sm',
+                      type: 'button',
+                      onclick: () => {
+                        c.bills.push(Object.assign({ id: A.uid() }, rent));
+                        done();
+                      },
+                    },
+                    '+ ' + rent.t + ' ' + whole(rent.amt) + ' a month (from Expenses)',
+                  )
+                : h(
+                    'a',
+                    {
+                      class: 'btn sm ghost',
+                      href: '#cfaddrent',
+                      onclick: e => {
+                        e.preventDefault();
+                        const i = document.querySelector('.cfadd input[name=t]');
+                        if (i) ((i.value = 'Rent'), i.focus());
+                      },
+                    },
+                    'Add rent below',
+                  ),
+              h(
+                'button',
+                { class: 'btn sm ghost', type: 'button', onclick: () => ((c.noRent = true), done()) },
+                'No rent',
+              ),
+            ),
+          ),
+      restockSet(c)
+        ? null
+        : h(
+            'div',
+            { class: 'cfask cfstock' },
+            h(
+              'label',
+              { class: 'f' },
+              (w.kind === 'food' ? 'Food and supplies cost' : 'Stock cost') + ' as a share of sales (%)',
+              pIn,
+              h(
+                'span',
+                { class: 'small muted' },
+                o.restockPct
+                  ? 'A guess for your kind of store. Use it or type your own.'
+                  : 'Type what your stock usually costs for each $100 of sales.',
+              ),
+            ),
+            h(
+              'button',
+              { class: 'btn sm', type: 'button', onclick: () => ((c.restockPct = +pIn.value || 0), done()) },
+              'Use this',
+            ),
+          ),
+    ].filter(Boolean);
+    return parts.length
+      ? h(
+          'div',
+          { class: 'card grid cfasks' },
+          h('h2', null, parts.length > 1 ? 'Two things first' : 'One thing first'),
+          ...parts,
+        )
+      : null;
+  }
   function view(v) {
     v.append(
       head(
@@ -403,6 +707,31 @@
     v.append(start);
     if (c.bank == null) return;
 
+    // fixw36 (a04): rent paid in Expenses fills the rent question by itself (it can be changed under the bills)
+    if (!rentSet(c) && !c.rentAuto) {
+      const r = suggestBills().find(b => RENT_RE.test(b.t));
+      if (r) {
+        c.bills.push(Object.assign({ id: A.uid(), auto: true }, r));
+        c.rentAuto = true; // once: removed, it is not put back
+        A.save();
+      }
+    }
+    // fixw34 (a04): rent and the stock cost share, asked above the result (they move it most)
+    const asks = cfAsks(c, o),
+      rentAuto = c.bills.find(b => b.auto && RENT_RE.test(b.t || ''));
+    if (asks) v.append(asks);
+    if (rentAuto)
+      v.append(
+        h(
+          'p',
+          { class: 'small muted cfrentauto' },
+          'Rent: ' +
+            whole(+rentAuto.amt || 0) +
+            ' a month, from Expenses, next due ' +
+            A.fmtDate(rentAuto.next) +
+            '. Wrong? Remove it under the bills below and add your own.',
+        ),
+      );
     // what-if state (not saved)
     const st = (view.st = view.st || { salesAdj: 0, buy: 0, buyOn: addDays(today(), 7) });
     const box = h('div');
@@ -411,21 +740,43 @@
         { svg, weeks } = chart(f, o.cushion);
       const worst = f.low90,
         ok = worst.bal >= 0,
-        comfy = worst.bal >= o.cushion;
+        comfy = worst.bal >= o.cushion,
+        unset = [!rentSet(c) && 'rent', !restockSet(c) && 'restocking'].filter(Boolean),
+        // fixw35 (a04): a usual week from a few typed days is a guess: under 4 weeks of sales, say on how many days
+        rough = o.salesFrom === 'typed' ? typedDays() : 0;
       const head2 = h(
         'div',
-        { class: 'card cfhead ' + (!(c.bills || []).length ? 'thin' : ok ? (comfy ? 'ok' : 'thin') : 'short') },
+        {
+          class:
+            'card cfhead ' +
+            (!(c.bills || []).length || (ok && unset.length) ? 'thin' : ok ? (comfy ? 'ok' : 'thin') : 'short'),
+        },
         h(
           'p',
           { class: 'cfbig' },
-          !(c.bills || []).length
+          !(c.bills || []).length && !c.noRent
             ? "No bills are written down yet, so this can't tell if you can pay them. Add rent, utilities and loans below."
-            : ok
-              ? comfy
-                ? '✓ You can pay every bill for the next 90 days.'
-                : '⚠ You can pay every bill, but it gets tight.'
-              : "✕ You'd come up short.",
+            : ok && unset.length
+              ? 'Not sure yet: answer ' +
+                (unset.length > 1 ? 'the two questions' : 'the question') +
+                ' above (' +
+                unset.join(' and ') +
+                ').'
+              : ok
+                ? comfy
+                  ? rough
+                    ? 'Rough guess: you can pay every bill for the next 90 days.'
+                    : '✓ You can pay every bill for the next 90 days' + onlyOf(o, c) + '.'
+                  : '⚠ You can pay every bill, but it gets tight.'
+                : "✕ You'd come up short.",
         ),
+        rough
+          ? h(
+              'p',
+              { class: 'small cfrough' },
+              'Based on ' + rough + (rough === 1 ? ' day' : ' days') + ' of sales: rough until 4 weeks.',
+            )
+          : null,
         h(
           'p',
           null,
@@ -438,11 +789,14 @@
               ? ' Below your ' + whole(o.cushion) + ' cushion.'
               : '',
         ),
+        runway(o, f),
         o.tax && o.tax.date <= addDays(today(), 90)
           ? h(
               'p',
               { class: 'small' },
-              'Counts the estimated income tax: ' + o.tax.text + '. ',
+              (o.tax.amount > 0 || o.tax.rough > 0
+                ? 'Counts the estimated income tax. '
+                : 'Estimated income tax is not counted yet. ') + String(o.tax.text || '').replace(/\.?$/, '. '),
               h('a', { href: '#/ownerpay' }, 'Owner pay'),
             )
           : null,
@@ -479,14 +833,23 @@
           ),
         ),
       );
-      const big = f.events.filter(e => e.amt >= 200).slice(0, 12);
+      // fixw35 (a04): the estimated income tax payment is always listed, whatever its size
+      // Dec 31 (r01): sales tax collected and staff pay are always listed too, whatever their size
+      const big = f.events.filter(e => e.amt >= 200 || e.tax || e.pay).slice(0, 12);
       box.replaceChildren(
         head2,
         tiles,
+        // fixw36 (a04): until rent and the stock share are answered the chart is grey and says it is not a forecast yet
         h(
           'div',
-          { class: 'card' },
-          h('h2', null, 'Cash at the end of each week'),
+          { class: 'card' + (unset.length ? ' cfnot' : '') },
+          h(
+            'h2',
+            null,
+            unset.length
+              ? 'Not a forecast yet: ' + unset.length + (unset.length > 1 ? ' answers' : ' answer') + ' missing'
+              : 'Cash at the end of each week',
+          ),
           svg,
           h(
             'p',
@@ -503,7 +866,25 @@
               h(
                 'ul',
                 { class: 'cfevents' },
-                big.map(e => h('li', null, h('span', null, A.fmtDate(e.d) + ' · ' + e.t), h('b', null, whole(e.amt)))),
+                big.map(e =>
+                  e.how
+                    ? h(
+                        'li',
+                        { class: 'cfhow' },
+                        h(
+                          'details',
+                          null,
+                          h(
+                            'summary',
+                            null,
+                            h('span', null, A.fmtDate(e.d) + ' · ' + e.t + ' ›'),
+                            h('b', null, whole(e.amt)),
+                          ),
+                          h('p', { class: 'small' }, e.how),
+                        ),
+                      )
+                    : h('li', null, h('span', null, A.fmtDate(e.d) + ' · ' + e.t), h('b', null, whole(e.amt))),
+                ),
               ),
             )
           : '',
@@ -564,7 +945,8 @@
     const num = (k, label, val, help, step) => {
       const i = h('input', { type: 'number', step: step || '1', value: val, 'aria-label': label });
       i.addEventListener('change', () => {
-        c[k] = i.value === '' ? null : +i.value;
+        if (k === 'taxPct') A.setStoreTax(i.value === '' ? null : Math.min(20, Math.max(0, +i.value)));
+        else c[k] = i.value === '' ? null : +i.value;
         A.save();
         A.route();
       });
@@ -600,8 +982,15 @@
         num(
           'restockPct',
           'Restocking, as a share of sales (%)',
-          o.restockPct,
-          'What you spend to put sold items back on the shelf. New books usually cost a store 54 to 60% of the cover price.',
+          (c.restockPct == null || c.restockPct === '') && !bookish() ? '' : o.restockPct,
+          'What you spend to put sold items back on the shelf. ' +
+            (bookish()
+              ? 'New books usually cost a store 54 to 60% of the cover price.'
+              : c.restockPct != null && c.restockPct !== ''
+                ? 'Your number.'
+                : o.restockPct
+                  ? 'Counting ' + o.restockPct + '%, a guess for your kind of store, until you type your own.'
+                  : 'Type what your stock usually costs, as a share of sales. Until you do, the forecast counts no restocking.'),
         ),
         num(
           'payroll',
@@ -613,6 +1002,8 @@
             clock: 'From last week on the time clock (' + (o.clock && o.clock.hrs) + ' hours) and pay rates.',
             none: 'Nothing on the schedule or the time clock yet. Type a usual week.',
           }[o.payFrom] +
+            // wave 9 (zv325 #4): the employer taxes in it, said in dollars
+            (o.payFrom === 'schedule' || o.payFrom === 'clock' ? ' ' + A.payTax(o.payroll) + '.' : '') +
             (o.clock && o.clock.noRate.length
               ? ' ⚠ ' +
                 o.clock.noRate.join(', ') +
@@ -642,10 +1033,18 @@
         num(
           'taxPct',
           'Sales tax rate (%)',
-          o.taxPct,
-          'Langlade County is 5.5%. Paid at the end of the next month.',
-          '0.1',
+          A.storeTax(S().site) ?? (A.salesTax(S().site) == null ? '' : o.taxPct),
+          A.taxState().wi && !(window.STUBE && window.STUBE.other)
+            ? 'Langlade County is 5.5%. Paid on the same due dates as on Money.'
+            : 'State and local together. Paid on the same due dates as on Money.',
+          '0.01',
         ),
+        A.storeTax(S().site) == null && A.salesTax(S().site) == null
+          ? A.taxSuggest(n => {
+              A.setStoreTax(n);
+              A.route();
+            })
+          : null,
         num(
           'cushion',
           'Your cushion ($)',
@@ -815,6 +1214,7 @@
   Object.values(A.D.BUSINESS_TYPES).forEach(t => {
     if (t.modules && !t.modules.includes('cashflow')) t.modules.push('cashflow');
   });
+  A.cashNumbers = () => settings(); // usual sales, restocking share and payroll, for the master calendar (plancal.js)
   if (window.SSAreas)
     SSAreas.needs.push(() => {
       if (!isMgr()) return [];

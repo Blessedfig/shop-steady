@@ -166,9 +166,8 @@ Deno.serve(async req => {
         ? ["shifts", "till", "inv", "people", "notes", "receiving", "voice", "handbook", "knowhow"]
         : ["shifts", "till", "inv", "handbook", "knowhow"];
   const { data: docs } = await db
-    .from("app_docs")
-    .select("key,data")
-    .in("key", [...keys, "setup"]);
+    // read_docs() hides what this person may not see; reading the table directly would leave whole areas out for staff
+    .rpc("read_docs", { p_keys: [...keys, "setup"] });
   const parts: string[] = [];
   // deno-lint-ignore no-explicit-any
   const docOf = (k: string) => (docs ?? []).find((d: any) => d.key === k)?.data;
@@ -198,6 +197,15 @@ Deno.serve(async req => {
       // deno-lint-ignore no-explicit-any
       d = { ...d, staff: (d.staff ?? []).map((x: any) => (x.anon ? { ...x, by: "Anonymous" } : x)) };
     } else if (k === "handbook" || k === "handmoney") {
+      // the owner's phone number (away settings) is never sent to the AI, for any store, before here() picks one
+      // deno-lint-ignore no-explicit-any
+      const noPhone = (x: any) =>
+        x && typeof x === "object" && x.away ? { ...x, away: { ...x.away, phone: undefined } } : x;
+      if (k === "handbook" && d && typeof d === "object" && !Array.isArray(d)) {
+        d = noPhone(d);
+        // deno-lint-ignore no-explicit-any
+        d = Object.fromEntries(Object.entries(d).map(([s2, v]: [string, any]) => [s2, noPhone(v)]));
+      }
       d = here(d); // "How this store runs" and (managers+) the money picture, for this store only
     } else if (k === "notes" && rank < 3) {
       // deno-lint-ignore no-explicit-any
@@ -237,6 +245,7 @@ Deno.serve(async req => {
       auth: { persistSession: false },
     }),
     "ask",
+    u.user.email,
   );
   try {
     const res = await client.messages.create({
@@ -285,7 +294,7 @@ Deno.serve(async req => {
       limit: take.limit,
     });
   } catch (e) {
-    if (e instanceof AiCapError) return json({ error: "ai-cap" }, 402);
+    if (e instanceof AiCapError) return json({ error: e.code }, e.status);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "bad-key" }, 503);
     if (e instanceof Anthropic.APIError) return json({ error: "api", status: e.status }, 502);

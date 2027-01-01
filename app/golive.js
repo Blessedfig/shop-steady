@@ -9,7 +9,7 @@
   const A = window.SSApp; if (!A) return;
   const {h} = A;
   const S = () => A.state();
-  const DB_VERSION = '2026-12-09'; // keep equal to supabase/setup-status.sql
+  const DB_VERSION = '2026-12-27'; // keep equal to supabase/setup-status.sql
   const GH = 'https://github.com/blessedfig/shop-steady';
   const cfg = window.DESK_CONFIG || {};
   const REF = (/https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg.supabaseUrl || '') || [])[1] || 'your-project-ref';
@@ -44,8 +44,14 @@
   const allSet = o => !!o && Object.keys(o).length > 0 && Object.values(o).every(Boolean);
   const ownerOnTeam = () => A.teamNow && A.teamNow().some(p => p.tier === 'owner' && !/\(sample\)/.test(p.n) && p.n !== 'Owner');
 
+  // In a store we set up (stores.js), updates, server keys and the AI are ours. Its owner only gets the last two steps.
+  const ours = () => !!(window.STUBE && window.STUBE.other);
+  const OUR_STEPS = ['auto', 'shopkeys', 'aikey'];
+  // Anchor 3 (a01, a03): a store on another register (or none) has no Shopify steps
+  const shopReg = () => !A.usesShopify || A.usesShopify();
+  const steps = st => allSteps(st).filter(x => !(ours() && OUR_STEPS.includes(x.id)) && (shopReg() || !['shopkeys', 'connect'].includes(x.id)));
   // Each step: done (true), not yet (false) or waiting on step 1 (null).
-  function steps(st){
+  function allSteps(st){
     const dbOk = !!st.db && String(st.db.db_version || '') >= DB_VERSION, fnOk = !!st.fn && st.fn.ok;
     const auto = dbOk && fnOk, keys = (st.fn && st.fn.keys) || {}, sh = (st.db && st.db.shopify) || {};
     return [
@@ -57,7 +63,11 @@
       {id:'you', t:'Put yourself on the team with a PIN', done:ownerOnTeam(), body:youBody},
     ];
   }
-  const left = st => steps(st).filter(x => x.done !== true).length;
+  // Wave 9 (zv324 #3): GitHub, Supabase and key steps are for a tech helper. The app has no "tech helper" mark,
+  // so those steps sit in a "For whoever set up your app" fold, and Today counts only the steps an owner can do.
+  const TECH = 'For whoever set up your app';
+  const tech = x => OUR_STEPS.includes(x.id);
+  const left = st => steps(st).filter(x => !tech(x) && x.done !== true).length;
 
   // ---------- the step bodies: only the clicks, in order ----------
   const ol = items => h('ol',{class:'small golist'}, items.map(x => h('li',null,x)));
@@ -102,35 +112,50 @@
   // ---------- the screen ----------
   function view(v){
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Owner · '+A.site().name), h('h1',null,'Finish setup'),
-      h('p',{class:'muted'},'What\'s done is ticked. Only the clicks nobody else can make are left, in order.')));
+      h('p',{class:'muted'},'What\'s done is ticked. Only the clicks nobody else can make are left, in order.'),
+      h('p',{class:'small'}, h('a',{href:'#/easysetup'},'Set up rules, hours and limits in one tap'))));
     if (!realOwner()){ v.append(A.needLevel('owner','Finish setup')); return; }
     const box = h('div',null, h('div',{class:'card'}, h('p',{class:'muted'},'Checking…')));
     v.append(box);
     const draw = st => {
       box.replaceChildren();
-      const list = steps(st), n = list.filter(x => x.done !== true).length;
+      const list = steps(st).filter(x => !tech(x)), techList = steps(st).filter(tech), n = list.filter(x => x.done !== true).length;
+      const techLeft = techList.filter(x => x.done !== true).length;
       if (st.sample) box.append(h('p',{class:'small muted'},'Sample: in your store this screen checks the real database and keys.'));
       box.append(h('div',{class:'card'+(n ? '' : ' ok')},
-        h('h2',null, n ? n+' step'+(n > 1 ? 's' : '')+' left' : 'All set. Updates go live by themselves.'),
+        h('h2',null, n ? n+' step'+(n > 1 ? 's' : '')+' left for you' : 'All set for you.'),
+        !n && techLeft ? h('p',{class:'small'},'Whoever set up your app still has '+techLeft+' step'+(techLeft > 1 ? 's' : '')+' (below). The store works without them.') : null,
+        ours() ? h('p',{class:'small'}, 'The database, updates and AI are already set up for you. You need no account for any of them.') : null,
+        // w30 (a01): one plain line on where records live (sync.js saves them on the server; the server keeps no backups)
+        live() ? h('p',{class:'small gosafe'}, 'Your store\'s records are saved on '+(ours() ? 'our' : 'your store\'s')+' server, so every signed-in phone sees them. ', h('a',{href:'#/backups'},'Download a copy'),' is an extra copy for you.') : null,
         st.db && st.db.applied_at ? h('p',{class:'small muted'},'Database last updated '+A.fmtTime(st.db.applied_at)+'.') : null,
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; e.target.textContent = 'Checking…'; draw(await load(true)); }},'Check again'))));
       let open = false;
-      list.forEach((x, i) => {
+      const stepCard = (x, i) => {
         const mark = x.done === true ? '✅' : x.done === null ? '⏳' : '⬜';
         const first = x.done === false && !open; if (first) open = true;
         const d = h('details',{class:'card gostep', open:first || null},
           h('summary',null, h('span',{'aria-hidden':'true'}, mark+' '), h('b',null,(i+1)+'. '+x.t),
-            h('span',{class:'sr'}, x.done === true ? ' (done)' : x.done === null ? ' (after step 1)' : ' (to do)')));
+            h('span',{class:'sr'}, x.done === true ? ' (done)' : x.done === null ? ' (can\'t check yet)' : ' (to do)')));
         if (x.done === true) d.append(h('p',{class:'small muted'},'Done.'));
-        else { if (x.done === null) d.append(h('p',{class:'small muted'},'This one can be checked once step 1 is done.')); d.append(x.body()); }
-        box.append(d);
-      });
+        else { if (x.done === null) d.append(h('p',{class:'small muted'},ours() ? 'We can\'t check this one right now.' : 'This one can be checked once the first step for whoever set up your app is done.')); d.append(x.body()); }
+        return d;
+      };
+      list.forEach((x, i) => box.append(stepCard(x, i)));
+      // w23 (a01, a05, a06): server and tool details from other screens (invite, backups, bank link) live here only
+      // a store we set up for the owner has nobody else to read them: no tool or account names there
+      const notes = ours() ? [] : (A.techNotes || []).map(x => h('details',{class:'card technote'}, h('summary',null, h('b',null,x.t)), x.body()));
+      if (techList.length || notes.length) { open = true; // never open a tech step by itself
+        box.append(h('details',{class:'card techfold'}, h('summary',null, h('b',null,TECH),
+          h('span',{class:'small muted'},' · '+(techLeft ? techLeft+' of '+techList.length+' left' : techList.length ? 'all done' : 'notes')+'. You can skip these.')),
+          ...techList.map(stepCard), ...notes,
+          ours() ? null : h('p',{class:'small'},'Optional: email purchase orders to vendors needs ', h('code',null,'RESEND_API_KEY'),' and ', h('code',null,'ORDER_FROM'),' in ', ext(A.SUPA.secrets(),'Supabase secrets','linkbtn'),'.'))); }
       const extras = st.fn && st.fn.keys || {};
       box.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Optional, any time')),
         h('ul',{class:'small'},
           h('li',null, (st.db && st.db.two_step_required ? '✅ ' : '⬜ '), h('a',{href:'#/safety'},'Two-step sign-in'),' for everyone (recommended once the team is signed in).'),
-          h('li',null, (allSet(extras.email_orders) ? '✅ ' : '⬜ '), 'Email purchase orders to vendors: ', h('code',null,'RESEND_API_KEY'),' and ', h('code',null,'ORDER_FROM'),' in ', ext(A.SUPA.secrets(),'Supabase secrets','linkbtn'),'.'),
-          h('li',null, (allSet(extras.zoho_watch) || allSet(extras.gmail_watch) ? '✅ ' : '⬜ '), h('a',{href:'#/mailwatch'},'Email watch'),' for order and bill emails (Zoho or Gmail keys).'))));
+          ours() ? null : h('li',null, (allSet(extras.email_orders) ? '✅ ' : '⬜ '), 'Email purchase orders to vendors (one key, set by whoever set up your app).'),
+          h('li',null, (allSet(extras.zoho_watch) || allSet(extras.gmail_watch) ? '✅ ' : '⬜ '), h('a',{href:'#/mailwatch'},'Email watch'), ours() ? ': paste an order or bill email and the app reads it.' : ' for order and bill emails (Zoho or Gmail keys).'))));
     };
     load().then(draw, () => draw({db:null, fn:null}));
   }
@@ -138,10 +163,11 @@
   // Today: a small card until the needed steps are done (signed-in owner only; nothing in the demo).
   A.goliveCard = v => {
     if (!live() || !realOwner() || A.myRole !== 'owner') return;
+    if (A.quickStartLeft && A.quickStartLeft()) return; // w36 (a02): one count on Today: the quick start's step first
     const slot = h('div'); v.append(slot);
     load().then(st => { const n = left(st); if (!n) return;
       slot.append(h('div',{class:'card qsstart'}, h('h2',null,'Finish setup: '+n+' step'+(n > 1 ? 's' : '')+' left'),
-        h('p',null,'A few one-time clicks, then updates go live by themselves.'),
+        h('p',null,'A few one-time steps only you can do.'),
         h('div',{class:'row'}, h('a',{class:'btn',href:'#/golive'},'Show me')))); }, () => {});
   };
   A.golive = {load, steps, DB_VERSION};

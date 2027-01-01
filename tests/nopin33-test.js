@@ -33,6 +33,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await page.evaluate(() => location.hash)) === '#/needowner' && /I stopped at __/.test(await q.inputValue()), 'it opens I need the owner with the stop-time message');
   const t = page.locator('main input.bigtime');
   ok(await t.isVisible() && (await t.getAttribute('aria-label')) === 'The time you stopped working', 'the time picker asks for the stop time');
+  // anchor 2 (a10): a no-PIN stop time asks who you are first
+  const who = page.locator('main select[aria-label="Who are you?"]');
+  if (await who.count()) { await who.selectOption({ index: 1 }); await page.waitForTimeout(200); }
   await page.locator('main button', { hasText: 'Send to the owner' }).first().click(); await page.waitForTimeout(300);
   ok(/Pick the time you stopped first/.test(await page.locator('body').innerText()), 'Send waits until the time is picked');
   await t.fill('17:30'); await page.waitForTimeout(200);

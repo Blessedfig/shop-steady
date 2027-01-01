@@ -53,7 +53,15 @@
       how: 'cogs',
       line: 'Part III 36',
       qb: 'Inventory Asset',
-      why: 'Stock you resell counts when it sells, through cost of goods sold, not the day you buy it.',
+      // wave 10 (zv337 #3): Money and the weekly summary are cash: they take stock the week it is paid
+      why: 'For tax, stock you resell counts when it sells (cost of goods sold). Money and the weekly summary count it the week you pay.',
+    },
+    // Wave 10 (zv334): food kinds log the food and drink they make and sell here; it is cost of goods, like stock
+    'Food and ingredients': {
+      how: 'cogs',
+      line: 'Part III 36',
+      qb: 'Cost of Goods Sold',
+      why: 'Food and drink you make and sell. It counts through cost of goods sold, less food still on hand at year end.',
     },
     Supplies: {
       how: 'full',
@@ -298,7 +306,10 @@
   const YEARLY = {
     2024: { mile: 0.67, s179: 1220000, s179out: 3050000, nec: 600 },
     2025: { mile: 0.7, s179: 2500000, s179out: 4000000, nec: 600 },
-    2026: { mile: 0.725, s179: 2560000, s179out: 4090000, nec: 2000 },
+    // The IRS raised the 2026 rate mid-year: 72.5 cents to June 30, 76 cents from July 1 (irs.gov standard mileage rates).
+    2026: { mile: 0.725, mileLater: ['07-01', 0.76], s179: 2560000, s179out: 4090000, nec: 2000 },
+    // Rev. Proc. 2026-35. The 2027 mileage rate was not out on Dec 24, 2026: the last known rate stands in, and says so.
+    2027: { mile: 0.76, mileWait: true, s179: 2640000, s179out: 4230000, nec: 2100 },
   };
   const yr = y =>
     YEARLY[y] ||
@@ -428,7 +439,9 @@
       if (first)
         out.note =
           (r < 1 ? Math.round(r * 100) + '% bonus (bought before Jan 20, 2025). ' : '') +
-          'Wisconsin does not allow bonus depreciation, so its figure is regular depreciation.';
+          (A.taxState().wi
+            ? 'Wisconsin does not allow bonus depreciation, so its figure is regular depreciation.'
+            : 'The second figure is without bonus depreciation. Some states do not allow it; check yours.');
       return out;
     }
     out.fed = out.wi = regular(basis, a, y);
@@ -635,9 +648,75 @@
 
   // ---------- the year's numbers ----------
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const curYear = () => +(S().booksYear || new Date().getFullYear());
-  const siteSel = () => S().booksSite || 'all';
-  const counted = x => x.status !== 'pending' && x.status !== 'no';
+  // w23 (a02): a year picked on an earlier visit no longer sticks (December 2026 went into 2025). Tax year opens on this
+  // year unless a year was picked since the app opened: booksYearAt = {y, at} marks who picked it and when. A year set
+  // by another screen's link (no mark, or a new value) counts as just picked.
+  // Dec 27 (a02): "since the app opened" is this browser tab, so a reload keeps the year picked (sessionStorage).
+  let SESSION = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try {
+    SESSION = sessionStorage.getItem('ss-books-session') || SESSION;
+    sessionStorage.setItem('ss-books-session', SESSION);
+  } catch (e) {}
+  // No pick yet: a store that opened last year, with last year's months still empty, opens on last year (lastFirst)
+  let dfltYear = null;
+  const curYear = () => {
+    const s = S(),
+      now = dfltYear || new Date().getFullYear(),
+      at = s.booksYearAt;
+    if (!s.booksYear) return now;
+    if (at && at.y === +s.booksYear && at.at !== SESSION) return now;
+    if (!at || at.y !== +s.booksYear) {
+      s.booksYearAt = { y: +s.booksYear, at: SESSION };
+      A.save(true);
+    }
+    return +s.booksYear;
+  };
+  // a year saved before this mark existed is from an earlier visit
+  try {
+    const s0 = S();
+    if (s0 && s0.booksYear && !s0.booksYearAt) s0.booksYearAt = { y: +s0.booksYear, at: 'before' };
+  } catch (e) {
+    /* state not ready */
+  }
+  // Dec 27 (a02): only places the owner made; a saved pick of one nobody made reads as all
+  const live = () => (A.liveSites ? A.liveSites() : A.D.SITES);
+  const siteSel = () => {
+    const b = S().booksSite || 'all';
+    return b === 'all' || live().some(x => x.id === b) ? b : 'all';
+  };
+  // w32 (a07): an expense marked not the store's (personal or another business) counts nowhere
+  const counted = x => x.status !== 'pending' && x.status !== 'no' && !x.notStore;
+  // Dec 27 (a05): "All locations" leaves out a place nobody made (the year-end summary and Money agree with the store)
+  const inSiteOf = (x, site) => !x.notStore && (site === 'all' ? !(A.siteGone && A.siteGone(x.site)) : x.site === site);
+  // Dec 27 anchor 15 (a03, a04): the month an expense is for: "This covers" (x.covers, "2027-01"), else the month paid.
+  // Month views (Money, Tax year's months, the Weekly summary) use it; year totals stay cash basis (the day paid).
+  const covK = x => (/^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date || '').slice(0, 7));
+  // "January rent, paid Dec 26: counts in January's month view; on your tax return it counts when paid (2026)."
+  const covSay = x => {
+    const mo = new Date(covK(x) + '-15T12:00:00').toLocaleString('en-US', { month: 'long' });
+    return (
+      mo +
+      ' ' +
+      (x.cat === 'Rent or mortgage' ? 'rent' : String(x.cat || 'bill').toLowerCase()) +
+      ', paid ' +
+      A.fmtDate(x.date).replace(/, \d{4}$/, '') +
+      ': counts in ' +
+      mo +
+      "'s month view; on your tax return it counts when paid (" +
+      x.date.slice(0, 4) +
+      ').'
+    );
+  };
+  // the bills paid in one month for another that touch year y (paid in it, or for one of its months)
+  const covMoved = (y, site) =>
+    (S().exp || []).filter(
+      x =>
+        x.date &&
+        counted(x) &&
+        inSiteOf(x, site) &&
+        covK(x) !== x.date.slice(0, 7) &&
+        (x.date.startsWith(y + '-') || covK(x).startsWith(y + '-')),
+    );
   const WO = {
     promo: 'promo',
     sponsor: 'promo',
@@ -710,31 +789,233 @@
   // month typed once is never counted in every store. Older years kept one list with no location (Y.salesTyped): it
   // counts as the first location's. skip: locations left out (they typed days that month on Today's sales).
   const firstSite = () => (A.D.SITES[0] || {}).id || 'main';
-  function typedBy(Y) {
+  // key: 'salesTypedBy' (sales), 'stockTypedBy' (stock bought, wave 7 zv308 F1) or 'taxTypedBy' (sales tax, zv308 F2)
+  function typedBy(Y, key) {
+    key = key || 'salesTypedBy';
     const by = {};
-    Object.entries(Y.salesTypedBy || {}).forEach(([s, o]) => (by[s] = Object.assign({}, o)));
-    if (Y.salesTyped) by[firstSite()] = Object.assign({}, Y.salesTyped, by[firstSite()] || {});
+    Object.entries(Y[key] || {}).forEach(([s, o]) => (by[s] = Object.assign({}, o)));
+    if (key === 'salesTypedBy' && Y.salesTyped)
+      by[firstSite()] = Object.assign({}, Y.salesTyped, by[firstSite()] || {});
     return by;
   }
-  function typedFor(Y, k, site, skip) {
-    const by = typedBy(Y);
+  function typedFor(Y, k, site, skip, key) {
+    const by = typedBy(Y, key);
     let t = null;
-    (site === 'all' ? Object.keys(by) : [site]).forEach(s => {
+    (site === 'all' ? Object.keys(by).filter(s => !(A.siteGone && A.siteGone(s))) : [site]).forEach(s => {
       const v = (by[s] || {})[k];
       if (v != null && !(skip && skip.has(s))) t = (t || 0) + +v;
     });
     return t;
   }
+  // Wave 8 (zv319 #1): stock bought typed for month k on Tax year that is not already in Expenses (Inventory purchases),
+  // so Money counts the grid and the bills once each. The same rule as stockExtra below.
+  function gridStock(Y, k, site) {
+    const t = typedFor(Y, k, site, null, 'stockTypedBy');
+    if (t == null) return 0;
+    const inv = (S().exp || [])
+      .filter(x => x.date && x.date.startsWith(k) && counted(x) && inSiteOf(x, site))
+      .filter(x => rule(x.cat).how === 'cogs')
+      .reduce((a, x) => a + (+x.amt || 0), 0);
+    return Math.max(0, Math.round((t - inv) * 100) / 100);
+  }
+  // Wave 9 (zv328 #2): rent, payroll and other bills typed by the month on Tax year, for months before the app. Each
+  // kind counts only for a month with nothing of that kind logged in Expenses (and, for payroll, no pay from the time
+  // clock or Schedule where the caller knows it), so nothing counts twice. [key, label, Schedule C line, logged?]
+  const PAYCATS = ['Payroll', 'Payroll taxes'];
+  const COSTS = [
+    ['rentTypedBy', 'Rent', '20b', x => rule(x.cat).line === '20b'],
+    ['payTypedBy', 'Payroll', '26', x => PAYCATS.includes(x.cat)],
+    [
+      'billsTypedBy',
+      'Other bills',
+      '27a',
+      x =>
+        rule(x.cat).how !== 'cogs' &&
+        rule(x.cat).line !== '20b' &&
+        !PAYCATS.includes(x.cat) &&
+        x.cat !== 'Owner draw or personal',
+    ],
+  ];
+  // {rentTypedBy: {typed, logged, counts}, ...} for month k. spent: that month's counted expenses (all stores picked).
+  function monthCosts(Y, k, site, spent, payKnown) {
+    const out = {};
+    COSTS.forEach(([key, , , is]) => {
+      const typed = typedFor(Y, k, site, null, key),
+        logged = Math.round(spent.filter(is).reduce((a, x) => a + (+x.amt || 0), 0) * 100) / 100,
+        busy = logged > 0 || (key === 'payTypedBy' && payKnown);
+      out[key] = { typed, logged, counts: typed != null && !busy ? +typed : 0 };
+    });
+    return out;
+  }
+  // The typed costs that count for month k on Money (payKnown: pay already counted from the time clock or Schedule).
+  function gridCosts(Y, k, site, payKnown) {
+    const spent = (S().exp || []).filter(x => x.date && covK(x) === k && counted(x) && inSiteOf(x, site));
+    const c = monthCosts(Y, k, site, spent, payKnown);
+    return Math.round(COSTS.reduce((a, [key]) => a + c[key].counts, 0) * 100) / 100;
+  }
+  // fixw36 (a02): what rent, payroll and stock bought usually come to a month, for Money's "Not counting … yet" line.
+  // The last 3 months before k (Expenses by the month each covers, else the month typed on Tax year), averaged over
+  // the months that have that kind; none of them: the same month last year. {rent, pay, stock} (0 = not known).
+  async function usualCosts(site, k) {
+    const kinds = [
+      ['rent', x => rule(x.cat).line === '20b', 'rentTypedBy'],
+      ['pay', x => PAYCATS.includes(x.cat), 'payTypedBy'],
+      ['stock', x => rule(x.cat).how === 'cogs', 'stockTypedBy'],
+    ];
+    const mk = (y, m) => isoDay(new Date(y, m, 1, 12)).slice(0, 7),
+      y0 = +k.slice(0, 4),
+      m0 = +k.slice(5, 7) - 1,
+      ex = (S().exp || []).filter(x => x.date && counted(x) && inSiteOf(x, site)),
+      Ys = {},
+      yr = async y => (Ys[y] = Ys[y] || (await DB.year(y).catch(() => ({})))),
+      one = async (is, tkey) => {
+        const got = l => l.filter(v => v > 0),
+          at = async m => {
+            const logged = ex.filter(x => covK(x) === m && is(x)).reduce((a, x) => a + (+x.amt || 0), 0);
+            return logged > 0 ? logged : +typedFor(await yr(+m.slice(0, 4)), m, site, null, tkey) || 0;
+          };
+        let l = got(await Promise.all([1, 2, 3].map(i => at(mk(y0, m0 - i)))));
+        if (!l.length) l = got([await at(mk(y0 - 1, m0))]);
+        return l.length ? Math.round(l.reduce((a, v) => a + v, 0) / l.length) : 0;
+      };
+    const out = {};
+    for (const [key, is, tkey] of kinds) out[key] = await one(is, tkey);
+    return out;
+  }
+  // Days typed and a bigger month total typed too: the days count, and a single one could hide a whole month's sales without
+  // a word (stress test, Dec 24). Tax year says so, and the owner can choose the month total instead.
+  const monthWins = (Y, site, k) => !!(Y.monthWins || {})[site + '|' + k] && typedFor(Y, k, site) != null;
   // Saves typed months (k -> amount, '' clears) for one location, moving an old list without a location along.
-  function setTyped(Y, site, got) {
-    const by = typedBy(Y);
+  function setTyped(Y, site, got, key) {
+    key = key || 'salesTypedBy';
+    const by = typedBy(Y, key);
     by[site] = by[site] || {};
     Object.entries(got).forEach(([k, v]) => {
       if (v === '' || v == null) delete by[site][k];
       else by[site][k] = +v;
     });
-    Y.salesTypedBy = by;
-    delete Y.salesTyped;
+    Y[key] = by;
+    if (key === 'salesTypedBy') delete Y.salesTyped;
+  }
+  // Sales tax for a typed month (wave 7, zv308 F2): the box typed next to it, else the store's rate on the month's
+  // sales (typed sales are before sales tax), marked est. Stores with days typed that month are left out (skip): the
+  // days carry their own tax.
+  function monthTax(Y, k, site, skip) {
+    const sales = typedBy(Y),
+      tax = typedBy(Y, 'taxTypedBy');
+    let amt = 0,
+      est = false,
+      unknown = false,
+      any = false;
+    (site === 'all' ? Object.keys(sales).filter(s => !(A.siteGone && A.siteGone(s))) : [site]).forEach(s => {
+      const v = (sales[s] || {})[k];
+      if (v == null || (skip && skip.has(s))) return;
+      any = true;
+      const t = (tax[s] || {})[k];
+      if (t != null) amt += +t;
+      else {
+        const pct = A.daySales && A.daySales.storeTaxPct ? A.daySales.storeTaxPct(s) : 5.5;
+        // wave 8 (council r125 B): outside Wisconsin with no rate typed, the app can't tell; it never uses 5.5%
+        if (pct == null) unknown = true;
+        else {
+          amt += (+v * pct) / 100;
+          est = true;
+        }
+      }
+    });
+    return any ? { amt: Math.round(amt * 100) / 100, est, unknown } : null;
+  }
+  // Typed months' sales tax for all stores, kept from the last time a year was added up (Money and Today read it).
+  // Dec 27 (a05): with a store given, that store's own months only (each store files its own sales tax)
+  const taxMemo = {},
+    taxMemoBy = {};
+  const typedTax = (k, site) =>
+    (site ? ((taxMemoBy[k.slice(0, 4)] || {})[site] || {})[k] : (taxMemo[k.slice(0, 4)] || {})[k]) || null;
+  // Dec 27 (a02): whether a month had any sales in (all stores), from the same add-up; null = that year not added up yet
+  const salesMemo = {};
+  const monthHadSales = k => (salesMemo[k.slice(0, 4)] ? !!salesMemo[k.slice(0, 4)][k] : null);
+  // Days whose month the owner counts by its typed total: their own tax must not count a second time.
+  const winMemo = {};
+  const monthCounts = (site, k) => !!(winMemo[k.slice(0, 4)] || {})[site + '|' + k];
+  // A shop that resells goods with stock bought under 10% of sales: the supplier costs are missing, so profit (and
+  // the tax on it) is far too high. Not when the owner typed their own Dec 31 profit on Year-end plan.
+  function cogsLow(c) {
+    if (!c) return false;
+    const P = (c.Y || {}).plan || {},
+      resale = !(A.btype && A.btype().base === 'services'),
+      own = P.mode === 'typed' && P.profitTyped != null && P.profitTyped !== '';
+    return resale && !own && c.salesTotal > 0 && c.cogs < c.salesTotal * 0.1;
+  }
+  const SUPPLIERS = "Can't tell yet: add what you paid suppliers";
+  // w15 (a01): a supplier bill on Bills and accounts not paid yet is named (the books count stock when it is paid)
+  const unpaidSup = () =>
+    Object.values(S().cashflow || {})
+      .flatMap(x => (x && x.accounts) || [])
+      .filter(a => a.kind === 'vendor' && (+a.balance || +a.min) > 0);
+  // w24 (a04): with a supplier bill logged but not paid, "add what you paid suppliers" read as "you forgot it"
+  function supSay() {
+    const n = unpaidSup().length;
+    return n
+      ? "Can't tell yet: " +
+          n +
+          (n > 1 ? ' supplier bills not paid yet: they count' : ' supplier bill not paid yet: counts') +
+          ' when paid'
+      : SUPPLIERS;
+  }
+  function termsSay() {
+    const l = unpaidSup();
+    if (!l.length) return '';
+    const one = l.length === 1;
+    return (
+      ' Your ' +
+      l.map(a => usd(+a.balance || +a.min) + ' ' + (a.name || 'supplier')).join(' and ') +
+      (one ? ' bill counts once you mark it paid' : ' bills count once you mark them paid') +
+      ' on Bills.'
+    );
+  }
+  // Wave 10 (zv331 #2, zv335 #5; council r127 E): what exactly is missing behind SUPPLIERS, and where to fix it.
+  function supWhat(c) {
+    const sup = c.rows.filter(r => r.x.cat === 'Supplies').reduce((a, r) => a + +r.x.amt, 0);
+    if (c.cogsSrc === 'books')
+      return {
+        t:
+          'Stock sold works out to ' +
+          usd(c.cogs) +
+          ' (Jan 1 stock ' +
+          usd(c.beg.v) +
+          ' + stock bought ' +
+          usd(c.purchases) +
+          ' - ' +
+          (c.end.soFar ? 'latest stock count ' : 'Dec 31 stock ') +
+          usd(c.end.v) +
+          '), under a tenth of your sales. Check the stock counts (what the stock cost you) and stock bought.',
+        a: 'Check them on Tax year ›',
+        href: '#/books',
+      };
+    if (!(c.purchases > 0))
+      return {
+        t:
+          'No stock bought is logged for ' +
+          c.y +
+          '.' +
+          (sup > 0
+            ? ' ' + usd(sup) + ' is logged as Supplies: if that was stock you resell, change it to Inventory purchases.'
+            : '') +
+          termsSay(),
+        a: 'Add stock bought ›',
+        href: '#/expenses',
+      };
+    return {
+      t:
+        'Stock bought logged: ' +
+        usd(c.purchases) +
+        ', under a tenth of your ' +
+        usd(c.salesTotal) +
+        ' sales. Add the rest of what you paid suppliers.' +
+        termsSay(),
+      a: 'Add stock bought ›',
+      href: '#/expenses',
+    };
   }
 
   // One tax rate for the whole app (wave 4, zv280: Hire someone said 29%, Tax year 28%). Not typed on Tax year: the
@@ -743,12 +1024,49 @@
   function defaultRate() {
     const R = window.Ripple;
     if (!R || !R.taxRate) return 0.29;
-    return Math.round(R.taxRate(Object.assign({}, R.DEFAULTS, S().ripple || {}, { combined: null })).all * 100) / 100;
+    const st = Object.assign({}, R.DEFAULTS, S().ripple || {}, { combined: null });
+    return Math.round(R.taxRate(R.forState ? R.forState(st) : st).all * 100) / 100;
   }
-  async function compute(y, site) {
+  // Dec 27 anchor 15 (a01, a02): one sentence on what is in the rate. Ohio's income tax is not in the worked-out rate
+  // until its rate is typed (lib/ripple.js), so the line said "together" on one screen and "not counted" on another.
+  function rateSay(rate) {
+    const pc = Math.round(rate * 100) + '%',
+      R = window.Ripple,
+      ts = A.taxState ? A.taxState() : {};
+    if (Math.abs(rate - defaultRate()) > 1e-4 || !R || !R.taxRate) return 'Your rate: ' + pc + ' (you typed it).';
+    const st = R.forState(Object.assign({}, R.DEFAULTS, S().ripple || {}, { combined: null })),
+      t = R.taxRate(st),
+      who = ts.wi || ts.picked ? ts.label : 'your state',
+      parts = ['federal'].concat(t.se > 0 ? ['self-employment'] : [], t.wi > 0 ? [who] : []);
+    return (
+      'We guessed ' +
+      pc +
+      ' (' +
+      parts.join(' + ') +
+      (t.wi > 0
+        ? ''
+        : ts.noIncome
+          ? '; ' + who + ' has no state income tax'
+          : '; ' + who + ' income tax not counted until you type its rate') +
+      ').'
+    );
+  }
+  // "Change it ›": Tax year, with the rate box open
+  function toRate(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const f = document.querySelector('main details.taxratefold');
+    if (f) {
+      f.open = true;
+      return f.scrollIntoView({ block: 'start' });
+    }
+    A.booksRate = true;
+    location.hash = '#/books';
+  }
+  // over: boxes as if saved (w31: Get loan-ready asks before a stock count changes last year's profit)
+  async function compute(y, site, over) {
     site = site || siteSel();
-    const inSite = x => site === 'all' || x.site === site;
-    const Y = await DB.year(y),
+    const inSite = x => inSiteOf(x, site);
+    const Y = Object.assign(await DB.year(y), over || {}),
       assets = await DB.assets(),
       inv = await DB.inv();
     let LN = { loans: [], pays: [] },
@@ -787,11 +1105,28 @@
       const cut = s ? (s.first_day > k + '-01' ? s.first_day : k + '-01') : null,
         days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', site).filter(x => !cut || x.d < cut) : [],
         dayNet = Math.round(days.reduce((a, x) => a + x.net, 0) * 100) / 100,
-        dayTax = days.reduce((a, x) => a + (+x.tax || 0), 0);
+        daysCount = days.filter(x => !monthWins(Y, x.site, k)), // the owner may have said the month total counts instead
+        dayTax = daysCount.reduce((a, x) => a + (+x.tax || 0), 0);
       const spent = exp.filter(x => x.date.startsWith(k)),
-        invBuy = spent.filter(x => rule(x.cat).how === 'cogs').reduce((a, x) => a + +x.amt, 0);
+        invBuy = spent.filter(x => rule(x.cat).how === 'cogs').reduce((a, x) => a + +x.amt, 0),
+        stockTyped = typedFor(Y, k, site, null, 'stockTypedBy'),
+        daySites = new Set(daysCount.map(x => x.site));
       const draws = spent.filter(x => x.cat === 'Owner draw or personal').reduce((a, x) => a + +x.amt, 0);
-      const other = spent.reduce((a, x) => a + +x.amt, 0) - invBuy - draws;
+      // anchor 15 (a03, a04): a bill marked "This covers" counts in that month here (rent paid Dec 26 for January)
+      const covered = (S().exp || []).filter(x => x.date && covK(x) === k && counted(x) && inSite(x)),
+        other = covered
+          .filter(x => rule(x.cat).how !== 'cogs' && x.cat !== 'Owner draw or personal')
+          .reduce((a, x) => a + +x.amt, 0);
+      // Wave 12 (a05): staff pay from the time clock, the same figure as Money (A.daySales.monthPay), so a month
+      // with clock-ins and no pay in Expenses still counts its pay (and employer taxes)
+      const last = A.addDays(k.slice(0, 7) + '-28', 4).slice(0, 8) + '01',
+        tday = isoDay(new Date()),
+        end = A.addDays(last, -1) < tday ? A.addDays(last, -1) : tday,
+        pay =
+          k + '-01' <= tday && A.daySales && A.daySales.monthPay ? A.daySales.monthPay(k + '-01', end, site).cost : 0;
+      // wave 9 (zv328 #2): rent, payroll and other bills typed for the month (years before the app). Each counts only
+      // when nothing of its kind is logged that month (payroll: and no pay from the time clock), so nothing counts twice.
+      const costs = monthCosts(Y, k, site, covered, pay > 0);
       const loanPaid = LN.pays
         .filter(p => p.paid_on.startsWith(k) && (LN.loans.find(l => l.id === p.loan_id) || {}).kind !== 'owner')
         .reduce((a, p) => a + +p.amount, 0);
@@ -802,10 +1137,16 @@
         synced: s ? +s.net : null,
         partial: s && k === firstM && s.first_day > k + '-01' ? s.first_day : null,
         typed: typed != null ? +typed : null,
+        // stock bought typed as the month's total (wave 7, zv308 F1); bills in Expenses count toward it
+        stockTyped,
+        stockExtra: stockTyped != null ? Math.max(0, stockTyped - invBuy) : 0,
+        tax: monthTax(Y, k, site, daySites),
+        daySites,
         days: days.length ? { n: days.length, net: dayNet, tax: dayTax } : null,
         // with days typed in one store, another store's typed month still adds in (All locations)
+        // Typed days replace the month's typed total for that store (zv278), unless the owner said the month total counts.
         sales: days.length
-          ? (s ? +s.net : 0) + dayNet + (typedFor(Y, k, site, new Set(days.map(x => x.site))) || 0)
+          ? (s ? +s.net : 0) + daysCount.reduce((a, x) => a + x.net, 0) + (typedFor(Y, k, site, daySites) || 0)
           : typed != null
             ? +typed
             : s
@@ -816,15 +1157,24 @@
         noCost: s ? s.lines_no_cost : 0,
         invBuy,
         other,
+        costs,
+        pay,
         draws,
       };
     });
     // Sales tax typed on Today's sales (wave 4, zv285: Tax year never showed it), and whether Shopify is there at all,
     // so a store with no Shopify isn't told Shopify does things for it (zv280).
-    const salesTaxTyped = Math.round(months.reduce((a, m) => a + ((m.days && m.days.tax) || 0), 0) * 100) / 100,
+    const salesTaxTyped =
+        Math.round(months.reduce((a, m) => a + ((m.days && m.days.tax) || 0) + (m.tax ? m.tax.amt : 0), 0) * 100) / 100,
+      taxEst = months.some(m => m.tax && m.tax.est),
+      taxUnknown = months.some(m => m.tax && m.tax.unknown),
       shopOn = A.daySales ? await A.daySales.shopOn() : true;
+    // Wave 10 (zv333 #7): months before the store opened are not missing; they had no sales to type.
+    const opened = openedFor(y),
+      openK = opened ? opened.slice(0, 7) : '',
+      preOpen = months.filter(m => m.k < openK).length;
     const salesTotal = months.reduce((a, m) => a + (m.sales || 0), 0),
-      monthsMissing = months.filter(m => m.sales == null && m.k <= isoDay(new Date()).slice(0, 7));
+      monthsMissing = months.filter(m => m.sales == null && m.k <= isoDay(new Date()).slice(0, 7) && m.k >= openK);
     // inventory: Dec 31 of last year and this year (a count beats the automatic Shopify value)
     const near = d => {
       const at = inv.filter(r => r.as_of === d);
@@ -833,12 +1183,29 @@
     const begSnap = near(y - 1 + '-12-31'),
       endSnap = near(y + '-12-31'),
       latest = inv.find(r => r.as_of.startsWith(ys)) || null;
+    // w32 (a02): Jan 1 is last year's Dec 31 when that was typed on last year's page
+    const prevEnd = Y.begInv != null ? null : (await DB.year(y - 1).catch(() => ({}))).endInv;
     const beg =
       Y.begInv != null
         ? { v: +Y.begInv, src: 'you typed it' }
-        : begSnap
-          ? { v: +begSnap.value_cost, src: begSnap.kind === 'count' ? 'your Dec 31 count' : 'Shopify value on Dec 31' }
-          : null;
+        : prevEnd != null && prevEnd !== ''
+          ? { v: +prevEnd, src: 'from your Dec 31, ' + (y - 1) + ' count', prev: true }
+          : begSnap
+            ? {
+                v: +begSnap.value_cost,
+                src: begSnap.kind === 'count' ? 'your Dec 31 count' : 'Shopify value on Dec 31',
+              }
+            : // w18 (a02): opened this year, so there was no stock on Jan 1 (the owner can still type one).
+              // openedFor(0) also knows a year typed in Business details with no day.
+              (opened || openedFor(0) || '').startsWith(ys)
+              ? {
+                  v: 0,
+                  src: notOpenYet()
+                    ? '0 (not open yet)'
+                    : '0 (opened ' + (opened ? A.fmtDate(opened) : 'in ' + y) + ')',
+                  opened: true,
+                }
+              : null;
     const end =
       Y.endInv != null
         ? { v: +Y.endInv, src: 'you typed it' }
@@ -855,7 +1222,24 @@
     // Donated stock stays in cost of goods sold (it is simply not on the shelf at year end). For a one-owner LLC that
     // saves more than moving it to Schedule A: it also lowers self-employment tax, and Schedule A helps only if you
     // itemize. There is no second deduction for it. Accountant to confirm.
-    const purchases = rows.filter(r => r.how === 'cogs').reduce((a, r) => a + +r.x.amt, 0) - promo;
+    const stockTyped = months.reduce((a, m) => a + m.stockExtra, 0),
+      purchases = rows.filter(r => r.how === 'cogs').reduce((a, r) => a + +r.x.amt, 0) + stockTyped - promo;
+    if (site === 'all') {
+      taxMemo[ys] = {};
+      months.forEach(m => m.tax && (taxMemo[ys][m.k] = m.tax));
+      taxMemoBy[ys] = Object.fromEntries(
+        A.D.SITES.map(x => [
+          x.id,
+          Object.fromEntries(months.map(m => [m.k, monthTax(Y, m.k, x.id, m.daySites)]).filter(e => e[1])),
+        ]),
+      );
+      salesMemo[ys] = Object.fromEntries(months.map(m => [m.k, m.sales != null]));
+      winMemo[ys] = Object.fromEntries(
+        Object.keys(Y.monthWins || {})
+          .filter(x => monthWins(Y, ...x.split('|')))
+          .map(x => [x, true]),
+      );
+    }
     const shopCogs = months.reduce((a, m) => a + m.cost, 0),
       shopCovered = months.reduce((a, m) => a + m.netWithCost, 0),
       shopSynced = months.reduce((a, m) => a + (m.synced || 0), 0);
@@ -880,7 +1264,7 @@
     const t = S().tax || {},
       trips = (S().trips || []).filter(x => x.date && x.date.startsWith(ys) && x.status === 'ok' && inSite(x)),
       miles = trips.reduce((a, x) => a + +x.mi, 0);
-    const mile = miles * A.mileRate(y),
+    const mile = A.mileValue(trips),
       sq = +((t.office || {}).sqft || 0),
       office = Math.min(sq, 300) * 5;
     // Schedule C lines
@@ -891,6 +1275,17 @@
     rows.forEach(r => {
       if (r.ded && r.line !== 'Personal' && r.line !== '—') add(r.line, r.ded);
     });
+    COSTS.forEach(([key, , line]) =>
+      add(
+        line,
+        months.reduce((a, m) => a + m.costs[key].counts, 0),
+      ),
+    );
+    // pay from the time clock: wages on line 26, the employer taxes on it on line 23
+    const clockPay = months.reduce((a, m) => a + m.pay, 0),
+      clockWages = Math.round((clockPay / (1 + A.PAYROLL_TAX)) * 100) / 100;
+    add('26', clockWages);
+    add('23', Math.round((clockPay - clockWages) * 100) / 100);
     const loanInt = loans.filter(x => x.ded).reduce((a, x) => a + x.year(y).int, 0),
       loanPrin = loans.filter(x => x.ded).reduce((a, x) => a + x.year(y).prin, 0);
     const capitalIn = loans.filter(x => x.l.started.startsWith(ys)).reduce((a, x) => a + +x.l.amount, 0);
@@ -913,8 +1308,13 @@
       months,
       salesTotal,
       salesTaxTyped,
+      clockPay,
+      taxEst,
+      taxUnknown,
+      stockTyped,
       shopOn,
       monthsMissing,
+      preOpen,
       salesErr,
       shopSynced,
       beg,
@@ -955,6 +1355,22 @@
   const pct = (a, b) => (b ? Math.round((1000 * a) / b) / 10 + '%' : '—');
   const card = (title, ...kids) => h('div', { class: 'card' }, h('h2', null, title), ...kids);
   const stat = (v, l, cls) => h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('b', null, v), h('span', null, l));
+  // w18 (a02): a wide table that doesn't fit says so above it, naming the columns out of sight
+  function sideHint(wrap, cols) {
+    const hint = h(
+      'p',
+      { class: 'small muted sidehint', hidden: true },
+      'Scroll the table sideways for ' + cols + ' ›',
+    );
+    const look = () => {
+      hint.hidden =
+        !(wrap.scrollWidth > wrap.clientWidth + 2) || wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2;
+    };
+    wrap.addEventListener('scroll', look);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(look).observe(wrap);
+    else setTimeout(look, 0);
+    return h('div', null, hint, wrap);
+  }
   const tbl = (heads, body) =>
     h(
       'div',
@@ -992,8 +1408,10 @@
         h(
           'select',
           {
+            class: 'bkyear',
             onchange: e => {
               S().booksYear = +e.target.value;
+              S().booksYearAt = { y: +e.target.value, at: SESSION }; // kept for this tab, after a reload too
               A.save(true);
               A.route();
             },
@@ -1003,7 +1421,7 @@
       ),
       h(
         'label',
-        { class: 'f' },
+        { class: 'f', hidden: live().length < 2 },
         'Location',
         h(
           'select',
@@ -1015,9 +1433,10 @@
             },
           },
           h('option', { value: 'all', selected: siteSel() === 'all' }, 'All locations'),
-          A.D.SITES.map(s => h('option', { value: s.id, selected: siteSel() === s.id }, A.setupOf(s.id).name)),
+          live().map(s => h('option', { value: s.id, selected: siteSel() === s.id }, A.setupOf(s.id).name)),
         ),
       ),
+      A.strayLine ? A.strayLine(siteSel() === 'all' ? '' : "(not in this store's totals until moved)") : null,
       h(
         'nav',
         { class: 'row small' },
@@ -1031,12 +1450,99 @@
       ),
     );
   }
+  // w30 (a02): months of year y with sales saved (typed month, typed days or synced), and whether any came from a sync
+  let yearSaved = {};
+  async function savedMonths(y) {
+    const Y = await DB.year(y),
+      shop = (await DB.sales(y).catch(() => [])) || [];
+    let n = 0,
+      synced = false;
+    for (let m = 1; m <= 12; m++) {
+      const k = y + '-' + String(m).padStart(2, '0');
+      const days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', 'all') : [];
+      const sh = shop.some(x => x.month === k && +x.net);
+      if (typedFor(Y, k, 'all') != null || days.length || sh) n++;
+      if (sh && typedFor(Y, k, 'all') == null && !days.length) synced = true;
+    }
+    return { n, synced };
+  }
+  async function lastFirst() {
+    const s = S(),
+      now = new Date().getFullYear(),
+      o = openedFor(now) || '';
+    dfltYear = null;
+    yearSaved = {};
+    try {
+      for (const y of [now, now - 1, now - 2]) yearSaved[y] = await savedMonths(y);
+    } catch (e) {
+      yearSaved = {};
+    }
+    if (s.booksYear && s.booksYearAt && s.booksYearAt.at === SESSION) return;
+    // w30 (a02): nothing saved for this year yet: open on the latest year that has sales saved
+    if (yearSaved[now] && !yearSaved[now].n) {
+      const y = [now - 1, now - 2].find(x => yearSaved[x] && yearSaved[x].n);
+      if (y) {
+        dfltYear = y;
+        return;
+      }
+    }
+    if (!o.startsWith(String(now - 1))) return;
+    try {
+      const Y = await DB.year(now - 1),
+        shop = (await DB.sales(now - 1).catch(() => [])) || [];
+      for (let m = +o.slice(5, 7); m <= 12; m++) {
+        const k = now - 1 + '-' + String(m).padStart(2, '0');
+        const days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', 'all') : [];
+        if (typedFor(Y, k, 'all') == null && !days.length && !shop.some(x => x.month === k && +x.net)) {
+          dfltYear = now - 1;
+          return;
+        }
+      }
+    } catch (e) {
+      /* this year, as before */
+    }
+  }
+  // w30 (a02): the year shown has under 3 months of sales and another year has more: say that one is saved, with a link
+  function otherYear(y) {
+    const here = (yearSaved[y] || {}).n || 0,
+      o = Object.keys(yearSaved)
+        .map(Number)
+        .filter(x => x !== +y && yearSaved[x].n > here && here < 3)
+        .sort((a, b) => b - a)[0];
+    if (!o) return null;
+    const n = yearSaved[o].n;
+    return h(
+      'p',
+      { class: 'small msg bkother' },
+      'Your ' +
+        o +
+        ' is saved: ' +
+        n +
+        (n === 1 ? ' month' : ' months') +
+        (yearSaved[o].synced ? ' of sales. ' : ' typed. '),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'linkbtn',
+          onclick: () => {
+            S().booksYear = o;
+            S().booksYearAt = { y: o, at: SESSION };
+            A.save(true);
+            A.route();
+          },
+        },
+        'Show ' + o + ' ›',
+      ),
+    );
+  }
   async function guarded(v, title, lede, body) {
     v.append(head('Owner only', title, lede));
     if (!isOwner()) {
       v.append(A.needLevel('owner', 'The books'));
       return;
     }
+    await lastFirst();
     v.append(controls());
     const box = h('div', { class: 'grid' }, h('p', { class: 'muted' }, 'Adding it up…'));
     v.append(box);
@@ -1078,60 +1584,98 @@
   }
 
   // ---------- Tax year ----------
+  // w33 (a02): the shelf value box right in the "profit shows low" warning; Save keeps it on the year as below
+  function shelfNow(c, name) {
+    const i = keepDraft(
+        c.y + name,
+        h('input', {
+          type: 'text',
+          inputmode: 'decimal',
+          name,
+          'aria-label': name === 'beg' ? 'Inventory Jan 1, at cost ($)' : 'Inventory Dec 31, at cost ($)',
+          placeholder: '$',
+          style: 'max-width:9rem',
+        }),
+      ),
+      save = async e => {
+        e.preventDefault();
+        const v = A.amt(i.value);
+        if (i.value.trim() === '' || Number.isNaN(v) || v < 0) return toast('Type a dollar amount, like 18000');
+        delete invDraft[c.y + name];
+        if (await saveY(c, Y => (Y[name === 'beg' ? 'begInv' : 'endInv'] = v)))
+          toast('Saved: shelf value ' + money(v) + ' ✓');
+      };
+    return h(
+      'form',
+      { class: 'row shelfnow', onsubmit: save },
+      i,
+      h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
+    );
+  }
   function overview(box, c) {
+    // zv297 #7 (council r124 A4): one set-aside figure. All stores: the same as Money and the tax headline.
     const y = c.y,
-      set = Math.max(0, c.profit) * c.rate;
+      set = Math.max(0, c.site === 'all' ? planProfit(c).profit : c.profit) * c.rate,
+      // payments are for all stores: only taken off the all-stores (or only store) figure
+      paidY = c.Y && (c.site === 'all' || live().length < 2) ? taxPaid(c) : 0;
     const noSales = !c.months.some(m => m.sales != null);
     // Dec 17 owner round (council r4): with no shelf value, every dollar of stock bought counts as a cost, so the
     // headline profit is too low. Say so next to the numbers and lead to the box that fixes it. The math is unchanged.
-    const noShelf = c.cogsSrc === 'purchases' && c.purchases > 0;
+    // Wave 7 (zv308 F1): stock bought under a tenth of sales means the supplier costs are missing, so profit is far
+    // too HIGH, not low: no tax bill until they are in.
+    const low = cogsLow(c),
+      noShelf = !low && c.cogsSrc === 'purchases' && c.purchases > 0;
     const needJan = noShelf && c.end && !c.beg,
       box1 = needJan ? 'beg' : 'end';
-    const shelfNote = noShelf
+    const shelfNote = low
       ? h(
           'p',
-          { class: 'msg err noshelf' },
-          h(
-            'b',
-            null,
-            needJan
-              ? 'Now type the Jan 1 shelf value (0 if you opened this year) '
-              : 'Type a rough Dec 31 shelf value (what the stock left cost you) ',
-          ),
-          h(
-            'a',
-            {
-              href: '#/books',
-              onclick: e => {
-                e.preventDefault();
-                const el = document.querySelector('input[name="' + box1 + '"]');
-                if (el) {
-                  el.scrollIntoView({ block: 'center' });
-                  el.focus();
-                }
-              },
-            },
-            'Type it here ›',
-          ),
+          { class: 'msg err cogslow' },
+          h('b', null, 'Your supplier costs are missing, so profit shows far too high. '),
+          h('a', { href: '#/books', onclick: toStock }, 'Add stock bought by month ›'),
           h(
             'span',
             { class: 'small' },
-            ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
+            ' Stock bought is ' +
+              money(c.cogs) +
+              ', under a tenth of your sales. Type what you paid suppliers each month in the Stock bought boxes below, or log each bill in Expenses. Until then the app holds back the tax bill.',
           ),
         )
-      : null;
+      : noShelf
+        ? h(
+            'p',
+            { class: 'msg err noshelf' },
+            h(
+              'b',
+              null,
+              needJan
+                ? 'Now type the Jan 1 shelf value (0 if you opened this year) '
+                : 'Type a rough Dec 31 shelf value (what the stock left cost you) ',
+            ),
+            // w33 (a02): the box itself sits by the warning (the same number as Cost of goods sold's box)
+            shelfNow(c, box1),
+            h(
+              'span',
+              { class: 'small', style: 'display:block' },
+              stockSay(c.cogsSrc) +
+                ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
+            ),
+          )
+        : null;
+    const pastC = h('div', { class: 'card taxpastyr', hidden: '' });
     box.append(
       card(
         y + ' at a glance',
         shelfNote,
-        taxHeadFor(c),
+        taxHeadFor(c, undefined, undefined, pastC),
         noSales
           ? h(
               'p',
               { class: 'msg' },
               'No sales are in the app for ' +
                 y +
-                ' yet, so "profit" below is only your costs, shown as a loss. Connect Shopify, or type your sales on Today\'s sales (or import them below), and it becomes real.',
+                ' yet, so "profit" below is only your costs, shown as a loss. Connect Shopify, or type your sales on Today\'s sales (or import them below), and it becomes real. ',
+              h('a', { href: '#/books', onclick: toMonths }, 'Type it here ›'),
             )
           : c.profit < 0 && !noShelf
             ? h(
@@ -1144,18 +1688,42 @@
           'div',
           { class: 'grid g3' },
           stat(money(c.salesTotal), 'Sales (before sales tax)'),
-          stat(money(c.cogs), noShelf ? 'Stock bought (no shelf count yet)' : 'Cost of goods sold'),
+          stat(
+            money(c.cogs),
+            low
+              ? 'Stock bought (suppliers missing)'
+              : noShelf
+                ? 'Stock bought (no shelf count yet)'
+                : 'Cost of goods sold',
+            low ? 'warnc' : '',
+          ),
           stat(money(c.deductions), 'Other write-offs'),
           stat(
             money(c.profit),
-            noShelf ? 'Estimated profit (low until you add shelf value)' : 'Estimated profit',
-            noShelf ? '' : c.profit >= 0 ? 'good' : 'warnc',
+            low
+              ? 'Estimated profit (too high until you add stock bought)'
+              : noShelf
+                ? 'Estimated profit (low until you add shelf value)'
+                : 'Estimated profit',
+            noShelf || low ? '' : c.profit >= 0 ? 'good' : 'warnc',
           ),
-          stat(money(c.deductions * c.rate), 'Tax the write-offs save (about)'),
-          stat(
-            money(set),
-            noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)',
-          ),
+          // zv287: no tax to save on a loss (the Year-end plan says 0¢ per $1 then too)
+          stat(money(c.profit < 0 ? 0 : c.deductions * c.rate), 'Tax the write-offs save (about)'),
+          // fixw38 (a02): a year the owner said is filed and settled shows as settled here too, as on Money
+          filedYes(c.y) && c.y < new Date().getFullYear()
+            ? stat('Settled', 'Income tax for ' + c.y + ': filed and settled (you said so)', 'good')
+            : stat(
+                low ? "Can't tell yet" : money(paidY >= 1 ? Math.max(0, set - paidY) : set),
+                // w34 (a02): a payment recorded brings it down ("Paid $3,000 · Still to pay $21,110.80")
+                (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
+                  (paidY >= 1 && !low ? ': Paid ' + money(paidY) + ' · Still to pay' : '') +
+                  // w14 (a05): Money's set-aside adds sales tax and takes off payments; this is the income tax part
+                  // Anchor 12 (a05): the time span, like Money's sum and the weekly share
+                  ', income tax only, all of ' +
+                  c.y +
+                  // the payment line above is for all stores; say so when this is one store's share
+                  (c.site !== 'all' && live().length > 1 ? ', this store only' : ''),
+              ),
         ),
         h(
           'p',
@@ -1163,92 +1731,531 @@
           h('a', { href: '#/yearend' }, 'Year-end plan'),
           ': what you will owe at this pace, a monthly savings goal for the IRS, and which moves before Dec 31 really pay off.',
         ),
-        h(
-          'p',
-          { class: 'small muted' },
-          'Tax figures use ' +
-            Math.round(c.rate * 100) +
-            '% for ' +
-            (A.payroll && A.payroll.mode() === 'salary'
-              ? A.taxState().fedAnd +
-                ' income tax on the profit after your salary (you are paid through payroll, so no self-employment tax)'
-              : 'self-employment, ' + A.taxState().fedAnd + ' tax together') +
-            '. Ask your accountant for your own rate and change it here:',
-        ),
-        h(
-          'form',
-          {
-            class: 'row',
-            onsubmit: async e => {
-              e.preventDefault();
-              const r = +new FormData(e.target).get('r');
-              if (!(r >= 0 && r <= 60)) return toast('Use a percent between 0 and 60');
-              if (await saveY(c, Y => (Y.rate = r / 100))) toast('Saved');
-            },
-          },
-          h(
-            'label',
-            { class: 'f' },
-            'Combined tax rate (%)',
-            h('input', {
-              type: 'number',
-              name: 'r',
-              min: '0',
-              max: '60',
-              step: '0.5',
-              value: String(Math.round(c.rate * 1000) / 10),
-            }),
-          ),
-          h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
-        ),
         c.monthsMissing.length
           ? h(
               'p',
               { class: 'small' },
-              '⚠ No sales yet for ' +
-                c.monthsMissing.map(m => m.n).join(', ') +
-                '. Type or import them under Sales by month.',
+              '⚠ No sales yet for ' + c.monthsMissing.map(m => m.n).join(', ') + '. ',
+              h('a', { href: '#/books', onclick: toMonths }, 'Type it here ›'),
             )
           : null,
         c.salesErr ? h('p', { class: 'small' }, '⚠ Shopify sales could not be read: ' + c.salesErr) : null,
+        // Dec 27 (a02): the rate and the due days fold under the numbers, so Sales by month comes right after
         h(
-          'p',
-          { class: 'small muted' },
-          'Estimated tax payments for ' +
-            y +
-            ' are due Apr 15, Jun 15 and Sep 15, and Jan 15 ' +
-            (y + 1) +
-            ' (' +
-            A.taxState().fedAnd +
-            ').',
+          'details',
+          { class: 'small taxratefold', open: A.booksRate ? '' : null },
+          h('summary', null, 'Tax rate and due days ›'),
+          h(
+            'p',
+            { class: 'small muted' },
+            (A.payroll && A.payroll.mode() === 'salary'
+              ? 'Tax figures use ' +
+                Math.round(c.rate * 100) +
+                '% for ' +
+                A.taxState().fedTax +
+                ' income tax on the profit after your salary (you are paid through payroll, so no self-employment tax).'
+              : rateSay(c.rate)) + ' Ask your accountant for your own rate and change it here:',
+          ),
+          h(
+            'form',
+            {
+              class: 'row',
+              onsubmit: async e => {
+                e.preventDefault();
+                const r = +new FormData(e.target).get('r');
+                if (!(r >= 0 && r <= 60)) return toast('Use a percent between 0 and 60');
+                if (await saveY(c, Y => (Y.rate = r / 100))) toast('Saved');
+              },
+            },
+            h(
+              'label',
+              { class: 'f' },
+              'Combined tax rate (%)',
+              h('input', {
+                type: 'number',
+                name: 'r',
+                min: '0',
+                max: '60',
+                step: '0.5',
+                value: String(Math.round(c.rate * 1000) / 10),
+              }),
+            ),
+            h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
+          ),
+          h(
+            'p',
+            { class: 'small muted' },
+            // Anchor 11 (a02): the real due days (a weekend moves to Monday), the same as the table
+            'Estimated tax payments for ' +
+              y +
+              ' are due ' +
+              orJoin(taxDates(y).slice(0, 3).map(dayOf)).replace(' or ', ' and ') +
+              ', and ' +
+              dayOf(taxDates(y)[3]) +
+              (A.taxState().noIncome ? ', ' + A.taxState().fedAnd + '.' : ' (' + A.taxState().fedAnd + ').'),
+          ),
         ),
       ),
     );
+    return pastC;
+  }
+  // zv287 F3: a typed month was lost. Each box saves on its own, one after another, onto a fresh copy of the year, so a
+  // quick second edit never writes over the first. The box says "Saved" or "Not saved, try again". The page redraws
+  // once all saves are done, and not while you are typing in a box.
+  let monthQ = Promise.resolve(),
+    monthBusy = 0;
+  const monthSaid = {},
+    monthLast = {},
+    monthWait = {};
+  // w31 (a02): each box saves about 0.4 s after the typing stops, not only on leaving it (a number typed last, then a
+  // reload, was lost). A half-typed "$" waits for more.
+  function typeMonth(c, site, k, el, key) {
+    const id = c.y + site + k + (key && key !== 'salesTypedBy' ? key : '');
+    pending[id] = { y: c.y, site, k, v: el.value, note: el.nextElementSibling };
+    if (key) pending[id].key = key;
+    stash();
+    clearTimeout(monthWait[id]);
+    monthWait[id] = setTimeout(() => {
+      if (!el.isConnected || Number.isNaN(A.amt(el.value))) return;
+      saveMonth(c, site, k, el.value, el.nextElementSibling, key);
+    }, 400);
+  }
+  window.addEventListener('beforeunload', e => {
+    if (monthBusy) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+  function saveMonth(c, site, k, v, note, key) {
+    const id = c.y + site + k + (key && key !== 'salesTypedBy' ? key : ''),
+      say = (t, cls) => {
+        monthSaid[id] = { t, at: Date.now() };
+        if (note) {
+          note.textContent = t;
+          note.style.color = cls;
+        }
+      };
+    clearTimeout(monthWait[id]);
+    // Dec 27 (a02): "31,200" and "$31,200" are fine; letters are not saved
+    const raw = v;
+    v = A.amt(v);
+    if (Number.isNaN(v)) return say('Numbers only, like 31200', 'var(--red)');
+    // w31 (a02): a box saves as it is typed; leaving it then does not save the same number again
+    const was = monthLast[id];
+    if (was && was.v === v && Date.now() - was.at < 10e3) {
+      if (pending[id] && pending[id].v === raw) {
+        delete pending[id];
+        stash();
+      }
+      return;
+    }
+    monthLast[id] = { v, at: Date.now() };
+    monthBusy++;
+    say('Saving…', 'var(--muted)');
+    const run = monthQ.then(async () => {
+      const Y = await DB.year(c.y);
+      setTyped(Y, site, { [k]: v }, key);
+      delete Y.linked;
+      await DB.saveYear(c.y, Y);
+      setTyped(c.Y, site, { [k]: v }, key);
+    });
+    monthQ = run.catch(() => {});
+    run
+      .then(
+        () => {
+          if (pending[id] && pending[id].v === raw) {
+            delete pending[id];
+            stash();
+          }
+          say('✓ Saved', 'var(--pine)');
+        },
+        () => {
+          delete monthLast[id];
+          say('Not saved, try again', 'var(--red)');
+        },
+      )
+      .then(() => {
+        if (--monthBusy) return;
+        // wait a moment, so a Tab to the next box has landed before we look where you are typing
+        const redraw = () => {
+          if (monthBusy || !location.hash.startsWith('#/books')) return;
+          const a = document.activeElement;
+          if (a && a.matches && a.matches('#salesbymonth input')) {
+            a.addEventListener('blur', () => setTimeout(redraw, 300), { once: true });
+            liveNet(c.y).catch(() => {});
+          } else A.route();
+        };
+        setTimeout(redraw, 300);
+      });
+  }
+  // zv297 #4: a month typed just before the app was closed was lost (a box saves when you leave it, and closing the
+  // app doesn't leave it). A box typed in and not saved yet is kept on this device, saved when the page is hidden or
+  // closed, and saved again the next time the app opens if that did not finish.
+  const PEND = 'ssMonthPending',
+    pending = {};
+  const stash = () => {
+    try {
+      localStorage.setItem(
+        PEND,
+        JSON.stringify(pending, (k, v) => (k === 'note' ? undefined : v)),
+      );
+    } catch (e) {}
+  };
+  function flushMonths() {
+    Object.values(pending).forEach(x =>
+      saveMonth({ y: x.y, Y: {} }, x.site, x.k, x.v, x.note && x.note.isConnected ? x.note : null, x.key),
+    );
+  }
+  const hideFlush = () => {
+    if (!Object.keys(pending).length) return;
+    stash();
+    flushMonths();
+  };
+  window.addEventListener('pagehide', hideFlush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') hideFlush();
+  });
+  // Wave 8 (zv320 #3): with a real sign-in the owner's level comes a moment after the app opens, so the check
+  // waits for it (up to a minute) instead of giving up and leaving the box empty.
+  A.afterAll(() => {
+    let left = {};
+    try {
+      left = JSON.parse(localStorage.getItem(PEND) || '{}') || {};
+    } catch (e) {}
+    if (!Object.keys(left).length) return;
+    Object.assign(pending, left);
+    let tries = 0;
+    const go = () => {
+      if (isOwner()) return flushMonths();
+      if ((A.myRole && !A.demo) || ++tries > 60) return;
+      setTimeout(go, 1000);
+    };
+    go();
+  });
+  // "Type it here" and "Type your sales by month" land on the month table (zv297 #6).
+  // toStock: the same, at the first empty "Stock bought" box (wave 7, zv308 F1).
+  // y: the year to land on (Dec 27, a02: links from Money for a year other than the one on Tax year)
+  function toMonths(e, box, y) {
+    if (e && e.preventDefault) e.preventDefault();
+    box = box || 'Sales typed for';
+    // anchor 19 (a02): the year asked for stays picked this session (Tax year may open on another year with data)
+    if (y && (+y !== curYear() || +S().booksYear !== +y)) {
+      S().booksYear = +y;
+      S().booksYearAt = { y: +y, at: SESSION };
+      A.save(true);
+      A.booksJump = box;
+      shortY = +y; // w36 (a02): a short page, the month table first
+      if (location.hash === '#/books') A.route();
+      else location.hash = '#/books';
+      return;
+    }
+    const go = () => {
+      const t = document.getElementById('salesbymonth');
+      if (!t) return false;
+      t.scrollIntoView({ block: 'start' });
+      const all = [...t.querySelectorAll('input[aria-label^="' + box + '"]')],
+        b = all.find(x => !x.value) || (all.length === 1 ? all[0] : null); // anchor 19: one month's box, typed or not
+      if (b) b.focus({ preventScroll: true });
+      return true;
+    };
+    if (go()) return;
+    A.booksJump = box;
+    shortY = curYear();
+    location.hash = '#/books';
+  }
+  // w36 (a02): "Type them in" links land on a short Tax year page: the month table first, the rest one tap away.
+  // It stays short on redraws until "Show the rest" or leaving the page.
+  let shortY = null;
+  window.addEventListener('hashchange', () => {
+    if (!/^#\/books\/?$/.test(location.hash)) shortY = null;
+  });
+  // w33 (a02): Money's "Add sales by month" opened this year's page with the boxes far down. It lands on the month
+  // boxes of the last full year with sales in the app; with none, last year for a store open before this year.
+  async function toGrid(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const now = new Date().getFullYear(),
+      op = openedFor(now),
+      from = Math.max(now - 3, op ? +op.slice(0, 4) : now - 3);
+    let y = 0;
+    for (let k = now - 1; k >= from && !y; k--) {
+      const c = await compute(k, 'all').catch(() => null);
+      if (c && c.salesTotal > 0) y = k;
+    }
+    toMonths(null, null, y || (op && +op.slice(0, 4) < now ? now - 1 : now));
+  }
+  const toStock = e => toMonths(e, 'Stock bought for');
+  // w37 (a02): a store open before this year with nothing in for last year gets "Type 2025 by month" on Money and in
+  // Today's setup steps (#/books/months: just the month boxes). null: last year not added up yet (ask nothing).
+  const lastYearAsk = () => {
+    const y = new Date().getFullYear() - 1,
+      o = openedFor(y);
+    if (!o || +o.slice(0, 4) > y) return false;
+    if (A.daySales && A.daySales.typed(y + '-01-01', y + 1 + '-01-01', 'all').length) return false;
+    const seen = monthHadSales(y + '-01');
+    return seen == null ? null : !Object.keys(salesMemo[y] || {}).some(k => salesMemo[y][k]);
+  };
+  // fixw35 (a05): one sentence for how stock bought counts, the same words on Money, the Weekly summary and Tax year.
+  // src: compute()'s cogsSrc ('books': both shelf values; 'shopify': item costs; else every purchase counts)
+  const stockSay = src =>
+    src === 'books' || src === 'shopify'
+      ? 'Money and the Weekly summary count stock the day you paid for it. Tax year counts it when it sells' +
+        (src === 'books'
+          ? ': what you bought, less what the stock left on Dec 31 cost you.'
+          : ", from Shopify's item costs.")
+      : 'Money, the Weekly summary and Tax year all count stock the day you paid for it, until you count your stock on Dec 31 (what it cost you) on Tax year.';
+  // wave 10: to the Jan 1 / Dec 31 shelf value boxes on Tax year
+  function toShelf(e) {
+    const near = document.querySelector('main .shelfnow input'),
+      b = near || document.querySelector('main input[name="beg"]'),
+      el = b && !b.value ? b : document.querySelector('main input[name="end"]') || b;
+    if (!el) return void (A.booksShelf = true); // anchor 19: from Money, land on the boxes once Tax year is drawn
+    if (e && e.preventDefault) e.preventDefault();
+    el.scrollIntoView({ block: 'center' });
+    el.focus();
+  }
+  // fixw39 (a04): "about $0 by Jan 15. Too high while supplier costs are missing." A $0 figure says why instead
+  const roughSay = d =>
+    d.rough == null
+      ? ''
+      : d.rough < 1
+        ? 'Rough, from sales minus logged costs: $0' +
+          (d.pastYear ? ' for ' + d.y : ' by ' + A.fmtDate(d.date)) +
+          (d.roughLoss
+            ? '. Your costs so far, rent included, are more than your sales.'
+            : '. What you paid covers it so far.')
+        : 'Rough, from sales minus logged costs: about ' +
+          usd(d.rough) +
+          (d.pastYear ? ' for ' + d.y : ' by ' + A.fmtDate(d.date)) +
+          '. Too high while supplier costs are missing.';
+  function whichCounts(c, site, m, own) {
+    const days = A.daySales
+      .typed(m.k + '-01', m.k + '-32', site)
+      .filter(x => x.site === site)
+      .reduce((a, x) => a + x.net, 0);
+    const on = monthWins(c.Y, site, m.k);
+    if (own == null || (+own <= days && !on)) return null;
+    const pick = async () => {
+      const Y = await DB.year(c.y);
+      Y.monthWins = Object.assign({}, Y.monthWins, { [site + '|' + m.k]: !on });
+      delete Y.linked;
+      await DB.saveYear(c.y, Y);
+      toast(on ? 'The typed days count for ' + m.n + ' now.' : 'The month total counts for ' + m.n + ' now.');
+      A.route();
+    };
+    return h(
+      'div',
+      { class: 'small whichcounts' },
+      on
+        ? 'The month total you typed counts: ' + money(own) + '. '
+        : 'You also typed ' + money(own) + ' for the whole month. Only the typed days count now. ',
+      h(
+        'button',
+        {
+          class: 'linkbtn small',
+          type: 'button',
+          onclick: () => pick().catch(e => toast('Not saved: ' + A.plain(e.message))),
+        },
+        on ? 'Count the days instead' : 'Count the month total',
+      ),
+    );
+  }
+  // Cash left for a month on Tax year: sales less stock, bills, typed costs, pay and loan payments (null: no sales)
+  const netOf = m =>
+    m.sales == null
+      ? null
+      : m.sales -
+        m.invBuy -
+        m.stockExtra -
+        m.other -
+        COSTS.reduce((a, [key]) => a + m.costs[key].counts, 0) -
+        m.pay -
+        m.loanPaid;
+  // Dec 27 (a02): while you type down the table the redraw waits, so Cash left showed old figures (— or $0.00) until a
+  // reload. It is refigured after each save, in place.
+  // w31 (a02): the Total row too, so no save has to draw the table again while you type down it
+  async function liveNet(y) {
+    const t = document.getElementById('salesbymonth');
+    if (!t) return;
+    const c = await compute(y);
+    c.months.forEach(m => {
+      const n = netOf(m),
+        td = t.querySelector('td.bknet[data-k="' + m.k + '"]');
+      if (td) td.replaceChildren(n == null ? '—' : h('b', null, money(n)));
+    });
+    const tot = yearTot(c);
+    t.querySelectorAll('tr.bktotal td[data-tot]').forEach(td =>
+      td.replaceChildren(h('b', null, money(tot[td.dataset.tot] || 0))),
+    );
+  }
+  // Typed sales are for one store. With more than one and "All locations" picked, the boxes are for this store
+  // (zv297 #6: they were hidden until a store was picked); the store can be changed above the table, and the
+  // Typed column says what all stores add up to, so one month is never counted in every store.
+  function typeFor(c) {
+    const all = siteSel() === 'all',
+      ask = all && live().length > 1,
+      typeSite = all ? (A.D.SITES.some(x => x.id === S().site) ? S().site : firstSite()) : siteSel();
+    return { ask, typeSite, mine: typedBy(c.Y)[typeSite] || {} };
+  }
+  // Each column of Sales by month added up for the year (Dec 27, a02)
+  function yearTot(c) {
+    const { ask, typeSite, mine } = typeFor(c),
+      tot = {},
+      add = (k, v) => (tot[k] = (tot[k] || 0) + v);
+    c.months.forEach(m => {
+      const own = ask ? mine[m.k] : m.typed,
+        ownTax = (typedBy(c.Y, 'taxTypedBy')[typeSite] || {})[m.k];
+      add('synced', m.synced || 0);
+      add('typed', m.days ? m.days.net : own != null ? +own : 0);
+      add('stock', m.invBuy + m.stockExtra);
+      add('tax', m.tax ? (ownTax != null ? +ownTax : m.tax.amt) : m.days && m.days.tax ? m.days.tax : 0);
+      add('loan', m.loanPaid);
+      add('net', netOf(m) || 0);
+      COSTS.forEach(([key]) => {
+        const x = m.costs[key];
+        add(key, x.logged + x.counts + (key === 'payTypedBy' ? m.pay : 0));
+      });
+    });
+    return tot;
+  }
+  // fixw38 (a02): one plain line that the sales boxes are before sales tax, with the store's own rate
+  function beforeTaxLine(site) {
+    const pct = A.daySales && A.daySales.storeTaxPct ? A.daySales.storeTaxPct(site) : null;
+    if (!(pct > 0)) return h('p', { class: 'small bkbefore' }, 'Sales here = before sales tax.');
+    const rung = Math.round(10000 * (1 + pct / 100));
+    return h(
+      'p',
+      { class: 'small bkbefore' },
+      'Sales here = before sales tax (e.g. ' +
+        money(rung).replace(/\.00$/, '') +
+        ' rung up incl. ' +
+        pct +
+        '% tax = $10,000 here).',
+    );
   }
   function monthly(box, c) {
-    // Typed sales are for one store. With more than one and "All locations" picked, the table shows their sum and asks
-    // which store first, so one month is never counted in every store.
-    const all = siteSel() === 'all',
-      ask = all && A.D.SITES.length > 1,
-      typeSite = all ? firstSite() : siteSel();
+    const { ask, typeSite, mine } = typeFor(c);
     const ys = String(c.y),
-      rows = c.months.map(m => {
-        const inp = ask
-          ? h('span', null, m.typed != null ? money(m.typed) : '—')
-          : h('input', {
-              type: 'number',
-              step: '0.01',
-              min: '0',
-              'aria-label': 'Sales typed for ' + m.n,
-              value: m.typed != null ? String(m.typed) : '',
-              placeholder: m.synced != null ? m.synced.toFixed(2) : '',
+      opened = openedFor(c.y),
+      tot = yearTot(c),
+      rows = c.months.map((m, i) => {
+        const own = ask ? mine[m.k] : m.typed,
+          id = c.y + typeSite + m.k;
+        const inp = h('input', {
+          type: 'text',
+          inputmode: 'decimal',
+          'aria-label': 'Sales typed for ' + m.n,
+          value: pending[id] ? pending[id].v : own != null ? String(own) : '',
+          placeholder: m.synced != null ? m.synced.toFixed(2) : '',
+          style: 'width:6.5rem;min-width:6.5rem',
+          oninput: e => typeMonth(c, typeSite, m.k, e.target),
+          onchange: e => saveMonth(c, typeSite, m.k, e.target.value, e.target.nextElementSibling),
+        });
+        const said = monthSaid[c.y + typeSite + m.k],
+          note = h(
+            'span',
+            { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block;min-height:1.6em' },
+            said && Date.now() - said.at < 120000 ? said.t : '',
+          );
+        if (said) note.style.color = said.t === '✓ Saved' ? 'var(--pine)' : 'var(--red)';
+        // Wave 7 (zv308 F1, F2): stock bought and sales tax typed for the month, the same way as its sales
+        const box2 = (key, label, val, ph) => {
+          const id2 = id + key,
+            said2 = monthSaid[id2],
+            n2 = h(
+              'span',
+              { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block;min-height:1.6em' },
+              said2 && Date.now() - said2.at < 120000 ? said2.t : '',
+            );
+          if (said2) n2.style.color = said2.t === '✓ Saved' ? 'var(--pine)' : 'var(--red)';
+          return [
+            h('input', {
+              type: 'text',
+              inputmode: 'decimal',
+              'aria-label': label + ' ' + m.n,
+              value: pending[id2] ? pending[id2].v : val != null ? String(val) : '',
+              placeholder: ph || '',
               style: 'width:6.5rem;min-width:6.5rem',
-              onchange: async e => {
-                const v = e.target.value;
-                await saveY(c, Y => setTyped(Y, typeSite, { [m.k]: v }));
-              },
-            });
-        const net = m.sales == null ? null : m.sales - m.invBuy - m.other - m.loanPaid;
+              oninput: e => typeMonth(c, typeSite, m.k, e.target, key),
+              onchange: e => saveMonth(c, typeSite, m.k, e.target.value, e.target.nextElementSibling, key),
+            }),
+            n2,
+          ];
+        };
+        const ownStock = (typedBy(c.Y, 'stockTypedBy')[typeSite] || {})[m.k],
+          ownTax = (typedBy(c.Y, 'taxTypedBy')[typeSite] || {})[m.k],
+          hasTyped = own != null && !m.days;
+        const net = netOf(m);
+        // Dec 27 (a02): a month before the store opened, with nothing in it, is not typed in
+        const empty =
+          m.sales == null &&
+          !m.invBuy &&
+          !m.pay &&
+          !m.loanPaid &&
+          ownStock == null &&
+          ownTax == null &&
+          COSTS.every(([key]) => m.costs[key].typed == null && !m.costs[key].logged);
+        if (opened && m.k < opened.slice(0, 7) && empty)
+          return h(
+            'tr',
+            { class: 'bkpre' },
+            h('td', null, m.n),
+            h('td', { colspan: '9', class: 'small muted' }, 'Before you opened'),
+          );
+        // wave 9 (zv328 #2): rent, payroll and other bills typed by the month; a blank one says "not entered"
+        const costBox = ([key, label]) => {
+          const x = m.costs[key],
+            mineC = (typedBy(c.Y, key)[typeSite] || {})[m.k],
+            clock = key === 'payTypedBy' && m.pay > 0;
+          // fixw38 (a02): an empty month copies last month's Rent, Payroll or Other bills in one tap
+          const pm = c.months[i - 1],
+            px = pm && pm.costs[key],
+            prevV = pm ? ((typedBy(c.Y, key)[typeSite] || {})[pm.k] ?? (px && px.logged) ?? null) : null,
+            cell = box2(key, label + ' for', mineC, x.logged || clock ? '' : 'not entered'),
+            same =
+              prevV > 0 && mineC == null && !x.logged && !clock
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'linkbtn small bksame',
+                      'aria-label': 'Same ' + label + ' as last month for ' + m.n,
+                      onclick: e => {
+                        cell[0].value = String(+prevV);
+                        saveMonth(c, typeSite, m.k, String(+prevV), cell[1], key);
+                        e.target.remove();
+                      },
+                    },
+                    'Same as last month',
+                  )
+                : null;
+          return h(
+            'td',
+            null,
+            cell,
+            same,
+            // wave 12 (a05): the same pay from the time clock as Money, so the month's pay is never left out
+            clock
+              ? h(
+                  'div',
+                  { class: 'small muted' },
+                  h('a', { href: '#/timesheets' }, 'Time clock: about ' + money(m.pay)),
+                  mineC != null ? ', so the box is not counted' : '',
+                  // Dec 27 (a05): an open clock-in from an earlier day counts 0 h until it is fixed
+                  A.missedText && A.missedText(m.k + '-01', m.k + '-31')
+                    ? '. ' + A.missedText(m.k + '-01', m.k + '-31')
+                    : '',
+                )
+              : null,
+            x.logged
+              ? h(
+                  'div',
+                  { class: 'small muted' },
+                  h('a', { href: '#/expenses' }, 'In Expenses: ' + money(x.logged)),
+                  x.typed != null ? ', so the box is not counted' : '',
+                )
+              : null,
+          );
+        };
         return h(
           'tr',
           null,
@@ -1273,13 +2280,47 @@
                       (A.registerKind && A.registerKind() === 'none' ? ' rung up or typed' : ' typed') +
                       (m.synced != null ? ', added to synced' : ''),
                   ),
+                  whichCounts(c, typeSite, m, mine[m.k]),
                 ]
-              : inp,
+              : [
+                  inp,
+                  note,
+                  ask && m.typed != null && m.typed !== own
+                    ? h('div', { class: 'small muted' }, 'All stores: ' + money(m.typed))
+                    : null,
+                ],
           ),
-          h('td', null, money(m.invBuy)),
-          h('td', null, money(m.other)),
-          h('td', null, money(m.loanPaid)),
-          h('td', null, net == null ? '—' : h('b', null, money(net))),
+          h(
+            'td',
+            null,
+            box2('stockTypedBy', 'Stock bought for', ownStock, m.invBuy ? m.invBuy.toFixed(2) : ''),
+            m.invBuy ? h('div', { class: 'small muted' }, 'In Expenses: ' + money(m.invBuy)) : null,
+          ),
+          h(
+            'td',
+            null,
+            // Dec 27 (a02): the box and its hint line are always there, so a save never moves the next box
+            !m.days || hasTyped || ownTax != null
+              ? [
+                  box2('taxTypedBy', 'Sales tax for', ownTax, m.tax && m.tax.est ? m.tax.amt.toFixed(2) : ''),
+                  h(
+                    'div',
+                    { class: 'small muted', style: 'min-height:1.6em;white-space:nowrap' },
+                    m.tax && m.tax.est && ownTax == null
+                      ? 'About ' + money(m.tax.amt)
+                      : m.tax && m.tax.unknown && ownTax == null
+                        ? 'No rate: type it'
+                        : '',
+                  ),
+                ]
+              : m.days.tax
+                ? money(m.days.tax)
+                : '—',
+          ),
+          ...COSTS.map(costBox),
+          // wave 8 (zv320 #7): loan payments are not typed here; they come from Loans and capital
+          h('td', null, h('a', { href: '#/loans', title: 'Add these in Loans and capital' }, money(m.loanPaid))),
+          h('td', { class: 'bknet', 'data-k': m.k }, net == null ? '—' : h('b', null, money(net))),
         );
       });
     const fi = h('input', { type: 'file', accept: '.csv,text/csv', 'aria-label': 'Shopify sales report CSV' });
@@ -1300,49 +2341,157 @@
         toast(e.message);
       }
     });
-    box.append(
-      card(
-        'Sales by month (from your POS)',
+    // Wave 8 (zv320 #1): the year sits in the heading, so last year's months never go into this year by mistake.
+    // Dec 27 (a02): one year picker on the page (the Tax year box at the top); the heading names the year and links to it
+    const yearPick = h(
+      'a',
+      {
+        href: '#/books',
+        class: 'small bkyearlink',
+        onclick: e => {
+          const el = document.querySelector('main select.bkyear');
+          if (!el) return;
+          e.preventDefault();
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.focus();
+        },
+      },
+      'Change year ›',
+    );
+    // w33 (a02): the "why" words fold under the table, so the boxes come right after the year
+    const whyShop = h(
+      'p',
+      { class: 'small muted' },
+      c.shopOn
+        ? 'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, used instead of Synced. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'
+        : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your register or pad, for months with no days typed. It is used first.",
+    );
+    const cd = h(
+      'div',
+      { class: 'card' },
+      h('h2', null, 'Sales by month for ' + c.y),
+      otherYear(c.y),
+      // anchor 19 (a01): "Not open yet" in Quick start: no opening day is made up
+      notOpenYet() && c.y >= new Date().getFullYear()
+        ? h('p', { class: 'small msg bknotopen' }, 'Not open yet. The count for the year starts on your first sale.')
+        : null,
+      // w33 (a02): the year in big type right above the boxes, with Change year next to it
+      h(
+        'p',
+        { class: 'bkbigyear' },
+        h('b', { style: 'font-size:1.8rem;line-height:1.1;margin-right:.5rem' }, String(c.y)),
+        yearPick,
+      ),
+      h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '.'),
+      beforeTaxLine(typeSite),
+      ask
+        ? h(
+            'label',
+            { class: 'f' },
+            'The boxes are for this store',
+            h(
+              'select',
+              {
+                onchange: e => {
+                  if (!e.target.value) return;
+                  S().booksSite = e.target.value;
+                  A.save(true);
+                  A.route();
+                },
+              },
+              live().map(x =>
+                h('option', { value: x.id, selected: x.id === typeSite ? '' : null }, A.setupOf(x.id).name),
+              ),
+            ),
+          )
+        : null,
+      sideHint(
+        tbl(
+          [
+            'Month',
+            'Synced',
+            'Typed (used first)', // anchor 19 (a03): "wins" was jargon
+            'Stock bought',
+            'Sales tax',
+            'Rent',
+            'Payroll',
+            'Other bills',
+            'Loan payments',
+            ask ? 'Cash left, all stores' : 'Cash left',
+          ],
+          // Dec 27 (a02): each column added up for the year, under the months
+          rows.concat(
+            h(
+              'tr',
+              { class: 'bktotal' },
+              h('th', { scope: 'row' }, 'Total ' + c.y),
+              ...['synced', 'typed', 'stock', 'tax', ...COSTS.map(([key]) => key), 'loan', 'net'].map(k =>
+                h('td', { 'data-tot': k }, h('b', null, money(tot[k] || 0))),
+              ),
+            ),
+          ),
+        ),
+        'Loan payments and Cash left',
+      ),
+      // w30 (a02): a past year's months typed: its sales tax may still need a payment answer (Money's question)
+      c.y < +isoDay(new Date()).slice(0, 4) && A.daySales && A.daySales.yrAsk && A.daySales.yrAsk(c.y)
+        ? h(
+            'p',
+            { class: 'small bkstask' },
+            h(
+              'a',
+              { href: '#/money/stbefore' },
+              'Did you pay sales tax for ' +
+                ({ month: 'these months', year: 'this year', half: 'these half-years' }[A.daySales.stFreq()] ||
+                  'these quarters') +
+                '? ›',
+            ),
+          )
+        : null,
+      // Anchor 2 (a05): Money shows one store, so its "Left" differs by the other stores' spending
+      ask
+        ? h(
+            'p',
+            { class: 'small muted leftscope' },
+            'Cash left adds up all stores. Money shows one store. ',
+            h(
+              'button',
+              {
+                class: 'linkbtn small',
+                type: 'button',
+                onclick: () => {
+                  S().booksSite = typeSite;
+                  A.save(true);
+                  A.route();
+                },
+              },
+              'Show ' + A.setupOf(typeSite).name + ' only',
+            ),
+          )
+        : null,
+      // w33 (a02): what each column means, folded under the boxes
+      h(
+        'details',
+        { class: 'small bkwhy' },
+        h('summary', null, 'Why? ›'),
+        whyShop,
         h(
           'p',
           { class: 'small muted' },
-          c.shopOn
-            ? 'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, which wins. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'
-            : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your register or pad, for months with no days typed. It wins.",
+          // anchor 19 (a04): a café or restaurant buys food it cooks, not things to resell
+          'Stock bought: what you paid suppliers that month for ' +
+            (A.words && A.words().kind === 'food' ? 'food you cook and sell' : 'things you resell') +
+            '. Bills already in Expenses count toward it. Sales tax: what you collected that month. Left empty, the app uses your store\'s rate ("About $…"), or says "No rate" until you set one on Money.',
         ),
-        ask
-          ? h(
-              'label',
-              { class: 'f' },
-              'Which store are you typing sales for?',
-              h(
-                'select',
-                {
-                  onchange: e => {
-                    if (!e.target.value) return;
-                    S().booksSite = e.target.value;
-                    A.save(true);
-                    A.route();
-                  },
-                },
-                h('option', { value: '' }, 'Pick a store'),
-                A.D.SITES.map(x => h('option', { value: x.id }, A.setupOf(x.id).name)),
-              ),
-            )
-          : null,
-        ask ? h('p', { class: 'small muted' }, 'All locations: the typed column adds up every store.') : null,
-        tbl(['Month', 'Synced', 'Typed (wins)', 'Stock bought', 'Other costs', 'Loan payments', 'Cash left'], rows),
-        ask || !c.shopOn
-          ? null
-          : h('div', { class: 'row' }, h('label', { class: 'f' }, 'Import Shopify "Sales over time" (.csv)', fi)),
-        c.salesTaxTyped
-          ? h(
-              'p',
-              null,
-              h('b', null, 'Sales tax collected ' + c.y + ': ' + money(c.salesTaxTyped)),
-              " (typed on Today's sales). It is the state's money: keep it aside and pay it when due.",
-            )
-          : null,
+        h(
+          'p',
+          { class: 'small muted monthwhere' },
+          'Rent, Payroll and Other bills: type a month total for months before you used the app. A month with that kind of bill in ',
+          h('a', { href: '#/expenses' }, 'Expenses'),
+          ' (or, for payroll, pay from the time clock) counts those instead, so nothing counts twice. A blank box is "not entered", not $0. Loan payments are not typed here: log them in ',
+          h('a', { href: '#/loans' }, 'Loans and capital'),
+          '. Tap a number to go there.',
+        ),
         h(
           'p',
           { class: 'small muted' },
@@ -1356,7 +2505,38 @@
             (c.shopOn ? 'Net sales.' : 'sales.'),
         ),
       ),
+      ...covMoved(c.y, c.site)
+        .slice(0, 3)
+        .map(x => h('p', { class: 'small covnote' }, covSay(x))),
+      ask || !c.shopOn
+        ? null
+        : h('div', { class: 'row' }, h('label', { class: 'f' }, 'Import Shopify "Sales over time" (.csv)', fi)),
+      c.salesTaxTyped
+        ? h(
+            'p',
+            null,
+            h('b', null, 'Sales tax collected ' + c.y + ': ' + money(c.salesTaxTyped)),
+            (c.taxEst ? ' (some months worked out at your rate)' : '') +
+              (c.taxUnknown ? ' Some months have no sales tax and no rate to work it out, so this is too low.' : '') +
+              ". It is the state's money: keep it aside and pay it when due.",
+          )
+        : null,
     );
+    cd.id = 'salesbymonth';
+    box.append(cd);
+    if (A.booksRate) {
+      A.booksRate = false;
+      setTimeout(() => toRate(), 300);
+    }
+    if (A.booksShelf) {
+      A.booksShelf = false;
+      setTimeout(() => toShelf(), 300);
+    }
+    if (A.booksJump) {
+      const b = A.booksJump === 'months' ? null : A.booksJump;
+      A.booksJump = null;
+      setTimeout(() => toMonths(null, b), 0);
+    }
   }
   function shopifyMonths(text, ys) {
     const rows = text
@@ -1410,6 +2590,14 @@
     return out;
   }
 
+  // Wave 10 (zv333 #9): inventory numbers typed but not saved yet, kept across a redraw of the screen (a sync or the
+  // year's numbers arriving), so Save keeps what was typed. Cleared once saved.
+  const invDraft = {};
+  const keepDraft = (key, el) => {
+    if (invDraft[key] != null) el.value = invDraft[key];
+    el.addEventListener('input', () => (invDraft[key] = el.value));
+    return el;
+  };
   function cogsCard(box, c) {
     const y = c.y;
     const inp = (name, val, label) =>
@@ -1417,7 +2605,10 @@
         'label',
         { class: 'f' },
         label,
-        h('input', { type: 'number', name, step: '0.01', min: '0', value: val != null ? String(val) : '' }),
+        keepDraft(
+          y + name,
+          h('input', { type: 'number', name, step: '0.01', min: '0', value: val != null ? String(val) : '' }),
+        ),
       );
     const f = h(
       'form',
@@ -1432,12 +2623,19 @@
             await saveY(c, Y => {
               Y.begInv = b === '' ? null : +b;
               Y.endInv = en === '' ? null : +en;
+              delete invDraft[y + 'beg'];
+              delete invDraft[y + 'end'];
             })
           )
             toast('Saved');
         },
       },
-      inp('beg', c.Y.begInv, 'Inventory Jan 1' + (c.shopOn ? ' (blank = automatic)' : ', at cost')),
+      inp(
+        'beg',
+        c.Y.begInv,
+        'Inventory Jan 1' +
+          (c.beg && c.beg.opened ? ': ' + c.beg.src : c.shopOn ? ' (blank = automatic)' : ', at cost'),
+      ),
       inp('end', c.Y.endInv, 'Inventory Dec 31' + (c.shopOn ? ' (blank = automatic)' : ', at cost (your count)')),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
     );
@@ -1455,7 +2653,8 @@
         h(
           'p',
           { class: 'small muted' },
-          'Books and other stock you resell are not written off when you buy them. They count when they sell. The tax return figures it as: inventory at the start of the year, plus what you bought, minus what is left at the end.',
+          (A.words && !A.words().isBook ? 'Products' : 'Books') +
+            ' and other stock you resell are not written off when you buy them. They count when they sell. The tax return figures it as: inventory at the start of the year, plus what you bought, minus what is left at the end.',
         ),
         tbl(
           ['', y, 'Where it comes from'],
@@ -1464,7 +2663,23 @@
               'Inventory Jan 1',
               c.beg && c.beg.v,
               c.beg
-                ? c.beg.src
+                ? c.beg.prev
+                  ? [
+                      c.beg.src + ' · ',
+                      h(
+                        'button',
+                        {
+                          class: 'linkbtn small begchange',
+                          type: 'button',
+                          onclick: () => {
+                            const i = document.querySelector('main input[name="beg"]');
+                            if (i) (i.scrollIntoView({ block: 'center' }), i.focus());
+                          },
+                        },
+                        'Change',
+                      ),
+                    ]
+                  : c.beg.src
                 : c.shopOn
                   ? "Not recorded yet. Type last Dec 31's value, or it fills itself from now on."
                   : "Not recorded yet. Type last Dec 31's stock count at cost.",
@@ -1472,7 +2687,13 @@
             row(
               '+ Inventory bought',
               c.purchases,
-              'Expenses marked Inventory purchases (Receiving adds these)' +
+              // w23 (a02): with no inventory expenses, "Expenses marked … plus $165,000 more" misread: say where it is from
+              (c.stockTyped && c.purchases + (c.promo || 0) - c.stockTyped < 0.005
+                ? 'Typed as Stock bought by month (Sales by month)'
+                : 'Expenses marked Inventory purchases' +
+                  (A.words().kind === 'food' ? ' or Food and ingredients' : '') +
+                  ' (Receiving adds these)' +
+                  (c.stockTyped ? ', plus ' + money(c.stockTyped) + ' more typed as Stock bought by month' : '')) +
                 (c.promo
                   ? ', minus ' +
                     money(c.promo) +
@@ -1557,7 +2778,7 @@
               ),
           h('a', { class: 'btn ghost sm', href: '#/count' }, 'Do a physical count'),
         ),
-        h('details', null, h('summary', null, 'Type a counted value'), countForm()),
+        h('details', null, h('summary', null, 'Type a counted value'), countForm(c)),
         h(
           'p',
           { class: 'small muted' },
@@ -1568,7 +2789,10 @@
       ),
     );
   }
-  function countForm() {
+  // w23 (a02): one stock figure for the year end. A count dated Dec 31 goes into the Inventory Dec 31 box above (the
+  // two boxes disagreed); a count on another day is kept as the latest value until Dec 31 has one.
+  function countForm(c) {
+    const end = c.y + '-12-31';
     const f = h(
       'form',
       { class: 'row' },
@@ -1576,21 +2800,40 @@
         'label',
         { class: 'f' },
         'Date',
-        h('input', { type: 'date', name: 'd', value: curYear() + '-12-31', required: true }),
+        keepDraft('countD', h('input', { type: 'date', name: 'd', value: curYear() + '-12-31', required: true })),
       ),
       h(
         'label',
         { class: 'f' },
         'Total at cost ($)',
-        h('input', { type: 'number', name: 'v', step: '0.01', min: '0', required: true }),
+        keepDraft('countV', h('input', { type: 'number', name: 'v', step: '0.01', min: '0', required: true })),
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save count'),
+      h(
+        'p',
+        { class: 'small muted invone' },
+        c.Y.endInv != null
+          ? 'Inventory Dec 31 is ' + money(+c.Y.endInv) + ' (the box above). A Dec 31 count here replaces it.'
+          : 'A Dec 31 count fills the Inventory Dec 31 box above. A count on another day is kept as the latest value.',
+      ),
     );
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const d = new FormData(f);
+      if (String(d.get('d')) === end) {
+        const v = +d.get('v');
+        if (await saveY(c, Y => (Y.endInv = v))) {
+          delete invDraft.countD;
+          delete invDraft.countV;
+          delete invDraft[c.y + 'end'];
+          toast('Saved as Inventory Dec 31, ' + c.y + ' (the box above)');
+        }
+        return;
+      }
       try {
         await DB.addCount(String(d.get('d')), +d.get('v'), 'Physical count');
+        delete invDraft.countD;
+        delete invDraft.countV;
         toast('Count saved');
         A.route();
       } catch (err) {
@@ -1654,9 +2897,9 @@
                 'Line 9 includes ' +
                   c.miles.toFixed(1) +
                   ' business miles at ' +
-                  (yr(c.y).mile * 100).toFixed(1) +
-                  '¢ (IRS rate for ' +
-                  c.y +
+                  A.mileRateText(c.y) +
+                  ' (' +
+                  A.mileRateSays(c.y) +
                   ').',
               )
             : null,
@@ -1675,7 +2918,7 @@
                 'li',
                 null,
                 money(c.charity) +
-                  " of stock donated to charities is counted in cost of goods sold, not as a separate charity gift. For a one-owner LLC that usually saves the most: it lowers self-employment tax too (about 14% more than a personal deduction), and a personal charity deduction only helps if you itemize. You can't count it both ways. Keep the charity's letter for gifts of $250 or more. Your accountant should confirm.",
+                  " of stock went to charities. Stock you bought this year and gave away stays in cost of goods sold, with no separate charity gift. Stock you already had on Jan 1 is different: take it out of your starting inventory. It may count only as a personal charity gift, at its cost or its value, whichever is less. You can't count it both ways. Keep the charity's letter for gifts of $250 or more. Tell your accountant which is which.",
               )
             : null,
           h(
@@ -1697,11 +2940,16 @@
   function building(box, c) {
     const by = {};
     c.exp.filter(x => BUILDING.includes(x.cat)).forEach(x => (by[x.cat] = (by[x.cat] || 0) + +x.amt));
+    // w15 (a02): rent typed by month on this screen counts here too, as it does in the profit
+    const rentT = c.months.reduce((a, m) => a + m.costs.rentTypedBy.counts, 0);
+    if (rentT) by['Rent or mortgage'] = (by['Rent or mortgage'] || 0) + rentT;
     const bdep = c.dep
       .filter(d => ['building', 'systems', 'improvement'].includes(d.a.class))
       .reduce((a, d) => a + d.fed, 0);
+    // Anchor 11 (a02): per month is per month open, not the year / 12 (rent is paid for the whole first month)
     const total = Object.values(by).reduce((a, v) => a + v, 0) + bdep,
-      monthsIn = c.y < new Date().getFullYear() ? 12 : new Date().getMonth() + 1;
+      monthsIn = monthsOpen(c.y, true),
+      part = monthsIn < (c.y < new Date().getFullYear() ? 12 : new Date().getMonth() + 1);
     const rows = Object.entries(by)
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) =>
@@ -1730,7 +2978,7 @@
         'Building, property, utilities and upkeep',
         rows.length
           ? tbl(
-              ['', c.y + ' so far', 'Per month', ''],
+              ['', c.y + ' so far', part ? 'Per month (' + monthsIn + ' months open)' : 'Per month', ''],
               rows.concat([
                 h(
                   'tr',
@@ -1773,7 +3021,11 @@
   }
   function burn(box, c) {
     const now = isoDay(new Date()).slice(0, 7),
-      done = c.months.filter(m => m.k < now && (m.sales != null || m.invBuy || m.other || m.loanPaid)).slice(-3);
+      // w15 (a02): the same month totals the profit uses: stock and bills typed by month count with Expenses
+      typedC = m => COSTS.reduce((a, [key]) => a + m.costs[key].counts, 0),
+      done = c.months
+        .filter(m => m.k < now && (m.sales != null || m.invBuy || m.other || m.loanPaid || m.stockExtra || typedC(m)))
+        .slice(-3);
     if (!done.length) {
       box.append(
         card(
@@ -1789,8 +3041,8 @@
     }
     const avg = f => done.reduce((a, m) => a + f(m), 0) / done.length;
     const sales = avg(m => m.sales || 0),
-      stock = avg(m => m.invBuy),
-      other = avg(m => m.other),
+      stock = avg(m => m.invBuy + (m.stockExtra || 0)),
+      other = avg(m => m.other + m.pay + typedC(m)),
       draws = avg(m => m.draws),
       debt = avg(m => m.loanPaid);
     const margin = c.shopCovered ? (c.shopCovered - c.shopCogs) / c.shopCovered : null,
@@ -1910,9 +3162,14 @@
             ),
             row(
               'Bonus depreciation',
-              '100% for things bought after Jan 19, 2025. Wisconsin does not allow it',
+              A.taxState().wi
+                ? '100% for things bought after Jan 19, 2025. Wisconsin does not allow it'
+                : '100% for things bought after Jan 19, 2025. Some states do not allow it; check yours',
               c.depFed !== c.depWi
-                ? 'Wisconsin depreciation differs by ' + money(c.depFed - c.depWi) + ' this year'
+                ? (A.taxState().wi ? 'Wisconsin depreciation' : 'Without bonus, depreciation') +
+                    ' differs by ' +
+                    money(c.depFed - c.depWi) +
+                    ' this year'
                 : '',
             ),
             row('Business meals', '50%', ''),
@@ -1924,17 +3181,30 @@
             ),
             row(
               'Mileage rate',
-              (L.mile * 100).toFixed(1) + '¢ a mile',
+              A.mileRateText(y) + ' a mile',
               c.miles ? c.miles.toFixed(1) + ' miles = ' + money(c.mile) : '',
             ),
             row(
               '1099-NEC to people you paid (not by card)',
-              'Federal: ' + usd(L.nec) + ' or more · Wisconsin: $600 or more',
-              (fed.length ? fed.length + ' need a federal and Wisconsin 1099' : '') +
-                (wi.length ? (fed.length ? '; ' : '') + wi.length + ' need a Wisconsin one only' : '') ||
-                'None found in Expenses',
+              'Federal: ' +
+                usd(L.nec) +
+                (A.taxState().wi
+                  ? ' or more · Wisconsin: $600 or more'
+                  : " or more. Your state may want one for less: check your state's tax site."),
+              (fed.length
+                ? fed.length + (A.taxState().wi ? ' need a federal and Wisconsin 1099' : ' need a federal 1099')
+                : '') +
+                (wi.length && A.taxState().wi
+                  ? (fed.length ? '; ' : '') + wi.length + ' need a Wisconsin one only'
+                  : '') || 'None found in Expenses',
             ),
-            row('W-2s for employees', 'Due Jan 31, ' + (y + 1), ''),
+            row(
+              'W-2s for employees',
+              new Date(y + 1, 0, 31).getDay() % 6
+                ? 'Due Jan 31, ' + (y + 1)
+                : 'Due Feb ' + (new Date(y + 1, 0, 31).getDay() ? 2 : 1) + ', ' + (y + 1) + ' (Jan 31 is on a weekend)',
+              '',
+            ),
           ],
         ),
         fed.length || wi.length
@@ -1947,20 +3217,87 @@
         h(
           'p',
           { class: 'small muted' },
-          'Limits change every year. These were checked in November 2026 (IRS and Wisconsin Department of Revenue). 1099 list: guessed from Expenses paid by check, cash or account; ask each one for a W-9.',
+          'Limits change every year. These were checked in November 2026 (IRS' +
+            (A.taxState().wi ? ' and Wisconsin Department of Revenue' : '') +
+            '). 1099 list: guessed from Expenses paid by check, cash or account; ask each one for a W-9.',
         ),
       ),
     );
   }
+  // Dec 27 (a07): one month for the accountant, from the same figures as Tax year (compute): sales, sales tax, spending
+  // by category, pay, then each expense the way the purchases file lists it. Money > Last month has the button.
+  // fixw34 (a07): an accountant file names only this store: the legal name from Business details, else the store's
+  // name (all stores: each store's name). Never the app's name, which read like another business.
+  const CSV_NOTE = 'Estimates from this app (not a filed return). Not tax advice.';
+  async function csvName(site) {
+    const z = A.bizDetails ? await A.bizDetails().catch(() => null) : null;
+    if (z && String(z.legal_name || '').trim()) return String(z.legal_name).trim();
+    if (site !== 'all') return A.setupOf(site).name || '';
+    return live()
+      .map(x => A.setupOf(x.id).name)
+      .filter(Boolean)
+      .join(' + ');
+  }
+  async function monthCsv(k, site) {
+    site = site || S().site;
+    const who = await csvName(site);
+    const c = await compute(+k.slice(0, 4), site),
+      m = c.months.find(x => x.k === k);
+    if (!m) return toast('Nothing for that month.');
+    const rows = c.rows.filter(r => r.x.date.startsWith(k)),
+      cats = {};
+    rows.forEach(r => {
+      const x = (cats[r.x.cat] = cats[r.x.cat] || { amt: 0, line: r.line });
+      x.amt += +r.x.amt;
+    });
+    const f = n => (+n || 0).toFixed(2),
+      tax = ((m.days && m.days.tax) || 0) + (m.tax ? m.tax.amt : 0);
+    download(
+      'month-' + k + '-' + site + '.csv',
+      'text/csv',
+      toCsv([
+        [m.n + ' ' + k.slice(0, 4), who, CSV_NOTE],
+        [],
+        ['Section', 'What', 'Amount', 'Note'],
+        [
+          'Sales',
+          'Sales after discounts, before sales tax',
+          m.sales == null ? '' : f(m.sales),
+          m.sales == null ? 'No sales in for this month' : '',
+        ],
+        [
+          'Sales tax',
+          'Collected',
+          f(tax),
+          c.shopOn ? 'Typed or rung up here. Shopify sales tax is in its own report.' : '',
+        ],
+        ...Object.keys(cats)
+          .sort()
+          .map(cat => ['Spending', cat, f(cats[cat].amt), 'Schedule C line ' + cats[cat].line]),
+        ...(m.stockExtra ? [['Spending', 'Stock bought (typed for the month)', f(m.stockExtra), '']] : []),
+        ...COSTS.filter(([key]) => m.costs[key].counts).map(([key, label]) => [
+          'Spending',
+          label + ' (typed for the month)',
+          f(m.costs[key].counts),
+          '',
+        ]),
+        ['Pay', 'From the time clock, with employer taxes', f(m.pay), 'Only pay not already under Spending'],
+        [],
+        ['Date', 'Paid to', 'Category', 'Amount', 'Schedule C line', 'Note'],
+        ...rows.map(r => [r.x.date, r.x.payee || '', r.x.cat, f(r.x.amt), r.line, r.x.note || '']),
+      ]),
+    );
+    return true;
+  }
   function exportsCard(box, c) {
     const y = c.y,
       name = siteSel() === 'all' ? 'all' : siteSel();
-    const summary = () =>
+    const summary = async () =>
       download(
         'tax-year-' + y + '-' + name + '.csv',
         'text/csv',
         toCsv([
-          ['Tax year ' + y, '', 'Estimates from Downtown Stube for the accountant. Not tax advice.'],
+          ['Tax year ' + y, await csvName(siteSel()), CSV_NOTE],
           [],
           ['Section', 'Line', 'Amount', 'Note'],
           [
@@ -2024,7 +3361,9 @@
             c.depFed.toFixed(2),
             'Federal (incl. Section 179 ' + c.used179.toFixed(2) + ')',
           ],
-          ['Depreciation', 'Wisconsin', c.depWi.toFixed(2), 'Wisconsin (no bonus depreciation)'],
+          A.taxState().wi
+            ? ['Depreciation', 'Wisconsin', c.depWi.toFixed(2), 'Wisconsin (no bonus depreciation)']
+            : ['Depreciation', 'No bonus', c.depWi.toFixed(2), 'Without bonus depreciation (some states)'],
           [
             'Inventory loss',
             'in 42',
@@ -2080,7 +3419,7 @@
             'Business %',
             'Method',
             'Federal ' + y,
-            'Wisconsin ' + y,
+            (A.taxState().wi ? 'Wisconsin ' : 'Without bonus ') + y,
             'Note',
           ],
           ...c.dep.map(d => [
@@ -2112,7 +3451,7 @@
             'Depreciation Expense',
             amt.toFixed(2),
             '',
-            'Depreciation and Section 179 for ' + y + ' (Downtown Stube estimate; accountant to confirm)',
+            'Depreciation and Section 179 for ' + y + ' (estimate from this app; accountant to confirm)',
           ],
           [
             'DEP-' + y,
@@ -2156,10 +3495,40 @@
     await guarded(
       v,
       'Tax year and write-offs',
-      'Sales from your POS, cost of goods sold, every write-off on its tax line, and what to set aside. Pick the year above.',
+      'Sales from your POS, what the stock you sold cost you (cost of goods sold), every write-off on its tax line, and what to set aside. Pick the year above.',
       (box, c) => {
-        overview(box, c);
+        // w37 (a02): "Type last year by month" (#/books/months) opens just the month boxes, the reading under "Why?"
+        if (A.param() === 'months') {
+          box.append(h('p', { class: 'muted' }, 'Opening the month boxes…'));
+          toGrid();
+          return;
+        }
+        if (shortY === c.y) {
+          monthly(box, c);
+          box.append(
+            h(
+              'p',
+              { class: 'booksrest' },
+              h(
+                'button',
+                {
+                  class: 'btn ghost',
+                  type: 'button',
+                  onclick: () => {
+                    shortY = null;
+                    A.route();
+                  },
+                },
+                'Show the rest of ' + c.y + ': tax, stock and write-offs ›',
+              ),
+            ),
+          );
+          return;
+        }
+        // the year before's estimated tax card goes under Sales by month (Dec 27, a02)
+        const pastC = overview(box, c);
         monthly(box, c);
+        box.append(pastC);
         cogsCard(box, c);
         linesCard(box, c);
         building(box, c);
@@ -2445,6 +3814,9 @@
         );
         f.addEventListener('submit', async e => {
           e.preventDefault();
+          const go = f.querySelector('button[type=submit]');
+          if (go && go.disabled) return; // a double tap saved the same equipment twice
+          if (go) go.disabled = true;
           const d = new FormData(f);
           const a = {
             name: String(d.get('name')).trim(),
@@ -2472,6 +3844,7 @@
             if (from) A.go('equipment');
             else A.route();
           } catch (err) {
+            if (go) go.disabled = false;
             toast(err.message || String(err));
           }
         });
@@ -2538,7 +3911,19 @@
           card(
             'Equipment list · ' + c.y,
             rows.length
-              ? tbl(['Item', 'In service', 'Cost', 'Method', 'Federal ' + c.y, 'Wisconsin ' + c.y, '', ''], rows)
+              ? tbl(
+                  [
+                    'Item',
+                    'In service',
+                    'Cost',
+                    'Method',
+                    'Federal ' + c.y,
+                    (A.taxState().wi ? 'Wisconsin ' : 'Without bonus ') + c.y,
+                    '',
+                    '',
+                  ],
+                  rows,
+                )
               : h(
                   'p',
                   { class: 'muted' },
@@ -2549,7 +3934,7 @@
               { class: 'small' },
               'This year: federal ' +
                 money(c.depFed) +
-                ' · Wisconsin ' +
+                (A.taxState().wi ? ' · Wisconsin ' : ' · without bonus ') +
                 money(c.depWi) +
                 ' · Section 179 used ' +
                 money(c.used179) +
@@ -2981,35 +4366,28 @@
       books: {
         t: 'Tax year',
         ic: '🧮',
-        render: v => {
-          yearView(v);
-        },
+        // wave 10 (zv333 #9): return the drawing, so a redraw puts typed numbers back once the boxes exist
+        render: v => yearView(v),
         min: 'owner',
       },
       purchases: {
         t: 'Each purchase',
         ic: '🧾',
-        render: v => {
-          purchasesView(v);
-        },
+        render: v => purchasesView(v),
         min: 'owner',
         hidden: true,
       },
       equipment: {
         t: 'Equipment',
         ic: '🪑',
-        render: v => {
-          equipmentView(v);
-        },
+        render: v => equipmentView(v),
         min: 'owner',
         hidden: true,
       },
       loans: {
         t: 'Loans and capital',
         ic: '🏦',
-        render: v => {
-          loansView(v);
-        },
+        render: v => loansView(v),
         min: 'owner',
         hidden: true,
       },
@@ -3028,34 +4406,74 @@
       .then(c => {
         c0.lastChild.remove();
         // Dec 10 check run: with no sales in the app (Shopify not connected), "profit" was just costs with a minus sign.
+        // Wave 10 (zv333 #7): an empty new year with last year in the books says so, with a way to it
         if (!c.months.some(m => m.sales != null))
-          return c0.append(
-            h(
-              'p',
-              null,
-              'No sales are in the app yet, so there is no profit to show. Costs written off so far: ' +
-                money(c.deductions + c.cogs) +
-                '. ',
-              h('a', { href: '#/shopify' }, 'Connect Shopify'),
-              ' and sales fill in by themselves, or ',
-              h('a', { href: '#/sales' }, 'type your sales instead'),
-              '.',
-            ),
-          );
+          return compute(c.y - 1, 'all')
+            .catch(() => null)
+            .then(p => {
+              if (p && p.salesTotal > 0)
+                return c0.append(
+                  h(
+                    'p',
+                    null,
+                    'No ' + c.y + ' sales yet; ' + p.y + ' has ' + money(p.salesTotal) + '. ',
+                    h(
+                      'a',
+                      {
+                        href: '#/books',
+                        onclick: () => {
+                          S().booksYear = p.y;
+                          delete S().booksYearAt;
+                          A.save(true);
+                        },
+                      },
+                      'Open ' + p.y,
+                    ),
+                    ' · ',
+                    // Dec 27 (a02): with months already gone by, the month boxes, not the one-day form
+                    new Date().getMonth() > 0 || c.y < new Date().getFullYear()
+                      ? h('a', { href: '#/books', onclick: e => toMonths(e, null, c.y) }, 'Type ' + c.y + ' sales')
+                      : h('a', { href: '#/sales' }, 'Type ' + c.y + ' sales'),
+                  ),
+                );
+              c0.append(
+                h(
+                  'p',
+                  null,
+                  'No sales are in the app yet, so there is no profit to show. Costs written off so far: ' +
+                    money(c.deductions + c.cogs) +
+                    '. ',
+                  h('a', { href: '#/shopify' }, 'Connect Shopify'),
+                  ' and sales fill in by themselves, or ',
+                  h('a', { href: '#/sales' }, 'type your sales instead'),
+                  '.',
+                ),
+              );
+            });
+        // Wave 8 (zv318 #4): the same answer as Money's set-aside, never "can't tell yet" above and a figure here
+        const low = cogsLow(c);
         c0.append(
           h(
             'p',
             null,
-            'Profit so far about ' +
-              money(c.profit) +
-              ' · write-offs ' +
-              money(c.deductions + c.cogs) +
-              ' · set aside about ' +
-              money(Math.max(0, c.profit) * c.rate) +
-              ' for tax (estimate, not tax advice). ',
+            low
+              ? 'Profit and the tax to set aside: ' + supSay().replace(/^C/, 'c') + '. '
+              : 'Profit so far about ' +
+                  money(c.profit) +
+                  ' · write-offs ' +
+                  money(c.deductions + c.cogs) +
+                  ' (estimate, not tax advice). ',
             h('a', { href: '#/books' }, 'Open'),
           ),
         );
+        // w14 (a05): the set-aside here is Money's one sum, in the same parts
+        if (!low && A.daySales && A.daySales.taxOwed)
+          A.daySales
+            .taxOwed()
+            .then(o =>
+              c0.append(h('div', { class: 'sacopy' }, o.known && !o.st.unknown ? A.daySales.owedParts(o) : '')),
+            )
+            .catch(() => {});
       })
       .catch(() => {
         c0.lastChild.remove();
@@ -3072,16 +4490,38 @@
   });
   // One mileage rate per year for every screen and export (owner round, Dec 17: Tax year said 72.5 cents, the mileage log
   // 70 cents, for the same miles). The IRS table above, unless the owner typed their own rate for that year on the log.
-  A.mileRate = y => {
-    const t = S().tax || {};
-    return +t.rateYear === +y && +t.rate > 0 ? +t.rate : yr(+y).mile;
+  // A year can have two IRS rates (2026 did), so a trip is priced by its own date: pass a date, or a year for its first rate.
+  // A saved rate equal to one of the IRS rates for that year is not "your own": it must not flatten the two halves.
+  const ownMile = y => {
+    const t = S().tax || {},
+      r = yr(+y),
+      own = +t.rateYear === +y && +t.rate > 0 ? +t.rate : 0;
+    return own && own !== r.mile && !(r.mileLater && own === r.mileLater[1]) ? own : 0;
   };
-  A.mileRateSays = y => {
-    const t = S().tax || {};
-    return +t.rateYear === +y && +t.rate > 0 && +t.rate !== yr(+y).mile
+  A.mileRate = when => {
+    const s = String(when),
+      y = +s.slice(0, 4),
+      r = yr(y);
+    return ownMile(y) || (r.mileLater && s.length > 4 && s.slice(5) >= r.mileLater[0] ? r.mileLater[1] : r.mile);
+  };
+  A.mileValue = trips => trips.reduce((a, x) => a + +x.mi * A.mileRate(x.date), 0);
+  const cents = r => +(r * 100).toFixed(1) + '¢';
+  A.mileRateText = y => {
+    const r = yr(+y),
+      own = ownMile(y);
+    return own
+      ? cents(own)
+      : r.mileLater
+        ? cents(r.mile) + ' (through June 30) and ' + cents(r.mileLater[1]) + ' (from July 1)'
+        : cents(r.mile);
+  };
+  A.mileOwn = y => ownMile(y);
+  A.mileRateSays = y =>
+    ownMile(y)
       ? 'your rate for ' + y
-      : 'the IRS rate for ' + y;
-  };
+      : yr(+y).mileWait || !YEARLY[+y]
+        ? 'the last IRS rate we have; check the ' + y + ' rate at irs.gov'
+        : 'the IRS rate for ' + y;
   // ---------- the next estimated tax payment: one figure for every screen ----------
   // Tax year, Year-end plan, Tax summary, Owner pay and Today all say the same "Pay about $X by <date> (estimate)".
   // The year's set-aside is profit x the Tax year rate (profit as the Year-end plan uses it); the payment is the share
@@ -3090,13 +4530,15 @@
     const P = Object.assign({ mode: 'pace', profitTyped: '' }, c.Y.plan || {}),
       withSales = c.months.filter(m => m.sales != null).length;
     // Stretch to 12 months only when every month so far has sales and it is before October (zv263).
-    const canStretch =
-      c.y === new Date().getFullYear() &&
-      withSales &&
-      withSales < 12 &&
-      !c.monthsMissing.length &&
-      new Date().getMonth() < 9;
-    const pace = canStretch ? (c.profit * 12) / withSales : c.profit;
+    // A store that opened this year stretches only to the months it is open (wave 10, zv333 #3).
+    const open = 12 - (c.preOpen || 0),
+      canStretch =
+        c.y === new Date().getFullYear() &&
+        withSales &&
+        withSales < open &&
+        !c.monthsMissing.length &&
+        new Date().getMonth() < 9;
+    const pace = canStretch ? (c.profit * open) / withSales : c.profit;
     return {
       withSales,
       canStretch,
@@ -3105,45 +4547,953 @@
     };
   }
   // Paid so far for year y: payments recorded on Owner pay (or the total typed on Year-end plan), plus wages withheld.
-  function taxPaid(c) {
+  // more: payments not recorded yet, as if they were (Money's "if they were made" figure uses the same math)
+  // Dec 27 anchor 17 (a05): a payment the owner marked paid with no amount (noAmt: "Yes, all of 2026") counts at its
+  // quarter's share of the year's tax (the same share the payment table shows), never an amount saved as typed
+  function shareOf(c) {
+    const set = Math.max(0, planProfit(c).profit) * c.rate,
+      opened = openedFor(c.y),
+      open = taxDates(c.y).map(x => !(opened && x.end <= opened)),
+      nOpen = Math.max(1, open.filter(Boolean).length);
+    return q => (open[q - 1] ? set / nOpen : 0);
+  }
+  // w32 (a05, a06): a payment already sent can't change. The amount assumed for "marked paid, no amount" is frozen
+  // when the owner answers (rec.assumed, the quarter's share then). An older record gets it the first time it is read.
+  const noAmtRecs = y => {
+    const seen = {};
+    return ((S().payroll || {}).est || []).filter(x => x.y === y && x.noAmt && !seen[x.q] && (seen[x.q] = true));
+  };
+  function assumedOf(r, c, sh) {
+    if (r.assumed >= 0) return +r.assumed;
+    const v = Math.round((sh || shareOf(c))(+String(r.q).replace('Q', '')) * 100) / 100;
+    if (c.site === 'all') r.assumed = v; // all stores, as Money and Today add it up (one store's share is smaller)
+    return v;
+  }
+  // A payment marked paid with no amount counts as its assumed amount, frozen when it was answered; it is never "short"
+  // (only a typed amount is). fixw36 (a06): w35 counted it as its whole share as that grew, so new profit after it was
+  // only held at a quarter of the rate. Now the tax on that growth stays owed, in the next payment (taxDueFor fresh).
+  function taxPaid(c, more) {
     const P = c.Y.plan || {},
-      rec = ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0);
+      na = noAmtRecs(c.y),
+      sh = na.length ? shareOf(c) : null,
+      recs = ((S().payroll || {}).est || []).filter(x => x.y === c.y),
+      rec = recs.reduce((a, x) => a + (+x.amt || 0), 0) + na.reduce((a, r) => a + assumedOf(r, c, sh), 0) + (more || 0);
     return Math.round((Math.max(rec, +P.paid || 0) + (+P.withheld || 0)) * 100) / 100;
   }
-  function nextTaxDate(t) {
-    const y = +t.slice(0, 4),
-      bump = d => {
-        while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1);
-        return d;
-      };
+  // The four estimated tax payments for tax year y (a weekend date moves to Monday).
+  function taxDates(y) {
+    const bump = d => {
+      while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1);
+      return d;
+    };
+    // end: the day after the months the payment is for (Q1 is Jan to Mar, Q2 Apr and May, Q3 Jun to Aug, Q4 Sep to Dec)
     return [
-      [y - 1, 4, y + '-01-15'],
-      [y, 1, y + '-04-15'],
-      [y, 2, y + '-06-15'],
-      [y, 3, y + '-09-15'],
-      [y, 4, y + 1 + '-01-15'],
-    ]
-      .map(([ty, q, d]) => ({ y: ty, q, date: bump(d) }))
+      [1, y + '-04-15', y + '-04-01'],
+      [2, y + '-06-15', y + '-06-01'],
+      [3, y + '-09-15', y + '-09-01'],
+      [4, y + 1 + '-01-15', y + 1 + '-01-01'],
+    ].map(([q, d, end]) => ({ y, q, date: bump(d), end }));
+  }
+  // Wave 8 (zv315, zv320; council r125 A): no estimated payment is due for months before the store opened. The day it
+  // opened is the owner's answer (asked on the tax line). A year started before y counts as open all year. Unknown: null,
+  // and the tax line asks instead of naming payments as missed. The sample store opened in 2022.
+  // anchor 19 (a01): "Not open yet" in Quick start: the store opens on its first sale on or after that day
+  const firstSale = from =>
+    ((A.daySales ? A.daySales.typed(from, '9999-12-31', 'all') : []).find(x => x.net > 0) || {}).d || '';
+  const notOpenYet = () => {
+    const t = S().tax || {};
+    return !t.opened && !!t.notOpen && !firstSale(t.notOpen);
+  };
+  function openedFor(y) {
+    const t = S().tax || {},
+      o = t.opened || (t.notOpen && (firstSale(t.notOpen) || t.notOpen)); // w15: "Not open yet" keeps that day
+    if (o) return o;
+    let ys = null;
+    try {
+      ys = A.facts ? +A.facts.get('business.year_started') : null;
+    } catch (e) {}
+    if (ys > 1800) return ys !== +y ? ys + '-01-01' : null;
+    return A.demo ? '2022-01-01' : null;
+  }
+  // Anchor 11 (a02): months the store was open in year y, to one decimal (this year: up to this month). The month it
+  // opened counts as the part it was open (opened Apr 12: 19 of 30 days), as on Get loan-ready. whole: calendar months
+  // with any open day (a monthly bill like rent is paid for the whole first month).
+  function monthsOpen(y, whole) {
+    const now = new Date(),
+      end = +y < now.getFullYear() ? 12 : now.getMonth() + 1,
+      o = openedFor(y);
+    if (!o || !o.startsWith(String(y))) return end;
+    const mo = +o.slice(5, 7),
+      dim = new Date(+y, mo, 0).getDate();
+    if (mo > end) return end;
+    if (whole) return end - mo + 1;
+    return Math.max(0.1, Math.round((end - mo + (dim - +o.slice(8) + 1) / dim) * 10) / 10);
+  }
+  function saveOpened(v) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(v || '')) return toast('Pick the day the store opened.');
+    if (v > isoDay(new Date())) return toast('That day has not happened yet.');
+    const s = S();
+    s.tax = s.tax || {};
+    s.tax.opened = v;
+    A.save();
+    toast('Saved. Payments count from ' + A.fmtDate(v) + '.');
+    A.route();
+  }
+  function nextTaxDate(t) {
+    const y = +t.slice(0, 4);
+    return taxDates(y - 1)
+      .slice(3)
+      .concat(taxDates(y))
       .find(x => x.date >= t);
   }
+  // "Jan to Aug" for months in a row, else "Jan, Mar and May"
+  const monthRun = ms => {
+    const i = ms.map(m => +m.k.slice(5));
+    return ms.length > 2 && i[i.length - 1] - i[0] === ms.length - 1
+      ? ms[0].n + ' to ' + ms[ms.length - 1].n
+      : ms
+          .map(m => m.n)
+          .join(', ')
+          .replace(/, ([^,]+)$/, ' and $1');
+  };
   function taxDueFor(c, n) {
     n = n || nextTaxDate(isoDay(new Date()));
     const set = Math.max(0, planProfit(c).profit) * c.rate,
       paid = taxPaid(c),
-      noSales = !(c.salesTotal > 0);
-    const amount = noSales ? null : Math.max(0, Math.round((set * n.q) / 4 - paid)),
-      when = A.fmtDate(n.date);
-    return Object.assign({}, n, {
+      // what counts against the year (fixw36: payments marked paid count as their frozen assumed amount)
+      paidFull = paid,
+      noSales = !(c.salesTotal > 0),
+      unsure = !noSales && cogsLow(c),
+      opened = openedFor(n.y),
+      // wave 10 (zv333 #3): the year's tax is spread over the payments due after opening, so they add up to the year
+      open = taxDates(n.y).map(x => !(opened && x.end <= opened)),
+      nOpen = Math.max(1, open.filter(Boolean).length),
+      share = q => (open[q - 1] ? set / nOpen : 0),
+      byNow = open.slice(0, n.q).filter(Boolean).length;
+    const amount = noSales || unsure ? null : Math.max(0, Math.round((set * byNow) / nOpen - paidFull)),
+      when = A.fmtDate(n.date),
+      // Wave 11 (zv348): months with sales but no stock bought make profit, and so the tax, look too high
+      resale = !(A.btype && A.btype().base === 'services'),
+      noStock =
+        resale && c.cogsSrc === 'purchases' && c.months
+          ? c.months.filter(
+              m => m.sales > 0 && !(m.invBuy > 0) && !(m.stockTyped > 0) && !(opened && m.k < opened.slice(0, 7)),
+            )
+          : [],
+      gapMonths =
+        noStock.length && noStock.length < c.months.filter(m => m.sales > 0).length ? noStock.map(m => m.n) : [];
+    // zv287: earlier payments this year that went by with nothing recorded paid. zv297 #2 (council r124 A4): each
+    // quarter on its own, so recording one payment never hides the others still missing. A total typed on Year-end
+    // plan with no payment recorded here can't be split by quarter, so it names none.
+    const t = isoDay(new Date()),
+      recs = ((S().payroll || {}).est || []).filter(x => x.y === n.y),
+      // Dec 27 anchor 14 (a02): a payment whose months have no sales typed is not sized from the other months, or asked
+      tk0 = t.slice(0, 7),
+      noData = x => {
+        const from = x.q === 1 ? x.y + '-01' : taxDates(x.y)[x.q - 2].end.slice(0, 7),
+          ms = (c.months || []).filter(
+            m => m.k >= from && m.k < x.end.slice(0, 7) && m.k <= tk0 && !(opened && m.k < opened.slice(0, 7)),
+          );
+        return !noSales && ms.length > 0 && ms.every(m => m.sales == null);
+      },
+      // fixw37 (a05): the estimate a payment gone by had when it was answered (sug, or the amount assumed)
+      frozeOf = x => {
+        if (!(x.date < t)) return null;
+        const r = recs.find(r => r.q === 'Q' + x.q && (r.sug > 0 || (r.noAmt && r.assumed > 0)));
+        return r ? +(r.sug > 0 ? r.sug : r.assumed) : null;
+      },
+      quarters = taxDates(n.y).map(x =>
+        Object.assign({}, x, {
+          paid:
+            Math.round(
+              (recs.filter(r => r.q === 'Q' + x.q).reduce((a, r) => a + (+r.amt || 0), 0) +
+                noAmtRecs(n.y)
+                  .filter(r => r.q === 'Q' + x.q)
+                  .reduce((a, r) => a + assumedOf(r, c), 0)) *
+                100,
+            ) / 100,
+          // anchor 17: marked paid, no amount entered
+          noAmt: recs.some(r => r.q === 'Q' + x.q && r.noAmt),
+          // w32: what that answer assumed, frozen when it was saved
+          assumed: noAmtRecs(n.y)
+            .filter(r => r.q === 'Q' + x.q)
+            .reduce((a, r) => a + assumedOf(r, c), 0),
+          // w16 (a02): the state part on its own, so a short payment names who is still owed
+          paidSt:
+            Math.round(
+              recs
+                .filter(r => r.q === 'Q' + x.q && r.to === 'wi' && !unsplit(r, recs))
+                .reduce((a, r) => a + (+r.amt || 0), 0) * 100,
+            ) / 100,
+          // anchor 11 (a05): one amount the owner typed and did not say who it went to (Dec 27 anchor 14: never split)
+          split: recs.some(r => r.q === 'Q' + x.q && unsplit(r, recs)),
+          noData: noData(x),
+          past: x.date < t,
+          // wave 8 (zv315): the store was not open yet in the months this payment is for
+          before: !open[x.q - 1],
+          suggest: Math.round(frozeOf(x) != null ? frozeOf(x) : share(x.q)),
+          // fixw36: to the cent, so a payment marked paid holds its share exactly (no "$2" left on the next one)
+          exact: Math.round((frozeOf(x) != null ? frozeOf(x) : share(x.q)) * 100) / 100,
+          froze: frozeOf(x),
+        }),
+      ),
+      due = quarters.filter(x => x.past && !x.before),
+      // fixw36 (a06): payments gone by, marked paid with no amount, hold what their share was when answered. Profit
+      // since then (their share grew) is owed now: its tax goes on the next payment, at the full rate.
+      fresh =
+        amount > 0
+          ? due
+              .filter(x => (x.noAmt || x.froze != null) && x.q !== n.q)
+              .reduce((a, x) => a + Math.max(0, share(x.q) - (x.froze != null ? x.froze : x.paid)), 0)
+          : 0,
+      // wave 9 (council r126 B): the owner may have paid outside the app ("I paid it" on the line)
+      gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid && !x.noData) : [],
+      // Dec 27 anchor 14 (a02): gone by with no sales typed for its months and nothing paid: "type those months first"
+      noDataDue = due.filter(x => x.noData && !x.paid),
+      // Wave 12 (a05, a06): no payment recorded for the year at all: the earlier ones are "not recorded yet", not
+      // missed, and the amount is this payment's own share. Once one is recorded, the others unpaid are missed.
+      none = !recs.length && !paid,
+      // w15 (a06): a payment with no record is "not recorded yet" until the owner says it was not paid (estNo), even
+      // after another one is recorded, so recording one never makes the headline jump
+      no = (S().payroll || {}).estNo || [],
+      saidNo = x => no.includes(x.y + '-Q' + x.q),
+      notRec = opened ? gone.filter(x => !saidNo(x)) : [],
+      // with no opening day, ask for it rather than say payments were missed
+      missed = opened ? gone.filter(saidNo) : [],
+      askOpen = opened ? [] : gone,
+      // zv308 F8: a payment well under its quarter's share says so
+      // anchor 17 (a06): "Q1 2026 is short $2" was rounding: under $5 is not short
+      // w35 (a06): a payment marked paid with no amount is never short (only an amount the owner typed can be)
+      short = amount > 0 ? due.filter(x => x.paid && !x.noAmt && x.paid < x.suggest - 5) : [],
+      // Wave 11 (zv348): one big Jan 15 figure read as disagreeing with the quarter row. The total stays (the same
+      // figure as Year-end's "Still to pay"), split into this payment's own share and what earlier ones still lack
+      thisQ = Object.assign(
+        quarters[n.q - 1],
+        fresh >= 1 && !quarters[n.q - 1].noAmt
+          ? { suggest: Math.round(share(n.q) + fresh), fresh: Math.round(fresh) }
+          : {},
+      ),
+      qAmt =
+        amount > 0 ? Math.min(amount, thisQ.noAmt ? 0 : Math.max(0, Math.round(thisQ.suggest - thisQ.paid))) : amount,
+      // w15 (a06): with some not recorded, the figure is this payment plus the ones the owner said were not paid.
+      // w15 (a02, a03, a04): with no opening day, no "$X for earlier ones": this payment only, and the line asks the day
+      // Dec 27 anchor 14 (a02): payments with no sales typed for their months are not sized either
+      // anchor 17 (a06): earlier payments each within $5 of their share: no "$6 for earlier ones", this payment only
+      evenBefore = due.filter(x => x !== thisQ).every(x => x.paid > 0 && (x.noAmt || x.suggest - x.paid < 5)),
+      // w32 (a02): earlier payments gone by with nothing paid and no sales typed for their months: the profit typed
+      // so far is all due now ("$173 by Jan 15" left the owner short of the $690 owed for the year so far)
+      catchUp =
+        amount > 0 && opened && !notRec.length && noDataDue.length > 0 && !due.some(x => x !== thisQ && x.paid > 0),
+      shown =
+        amount > 0 && opened && evenBefore
+          ? qAmt
+          : catchUp
+            ? amount
+            : (notRec.length || noDataDue.length) && amount > 0
+              ? Math.min(amount, qAmt + missed.reduce((a, x) => a + x.suggest, 0))
+              : !opened && askOpen.length
+                ? qAmt
+                : amount,
+      earlier = amount > 0 && opened ? shown - qAmt : 0,
+      gapSay = gapMonths.length
+        ? 'Rough: no stock bought is logged for ' + monthRun(noStock) + ', so this is too high. '
+        : '',
+      // Anchor 12 (a02): only December typed for a store open all year read as the whole year's tax. Months gone by
+      // with no sales typed (since it opened, or Jan 1) are named, and the figure says it is partial.
+      tk = t.slice(0, 7),
+      unTyped = noSales || !c.monthsMissing ? [] : c.monthsMissing.filter(m => m.k < tk && m.k.startsWith(c.y + '')),
+      typedMs = unTyped.length ? (c.months || []).filter(m => m.sales != null) : [],
+      partSay = unTyped.length
+        ? monthRun(unTyped) +
+          ' ' +
+          c.y +
+          (unTyped.length === 1 ? " isn't" : " aren't") +
+          ' typed yet, so this counts ' +
+          (typedMs.length <= 2
+            ? typedMs.map(m => new Date(m.k + '-15T12:00:00').toLocaleString('en-US', { month: 'long' })).join(' and ')
+            : typedMs.length + ' months') +
+          ' only. '
+        : '';
+    const out = Object.assign({}, n, {
       set,
+      rate: c.rate,
       paid,
-      amount,
-      text:
-        amount == null
+      // w32 (a05): the part of paid that is assumed (marked paid with no amount), and how many payments
+      assumed: Math.round(quarters.reduce((a, x) => a + (x.assumed || 0), 0) * 100) / 100,
+      assumedN: quarters.filter(x => x.noAmt).length,
+      paidFull,
+      paidIf: notRec.length
+        ? taxPaid(
+            c,
+            notRec.reduce((a, x) => a + (+x.suggest || 0), 0),
+          )
+        : paidFull,
+      amount: shown,
+      // the year so far less what is recorded paid, even when nothing is recorded (the lender package)
+      total: amount,
+      none,
+      notRec,
+      noSales,
+      unsure,
+      // Anchor 9 (a05): Tax year's "likely low until you add shelf value", for Money's set-aside too (same test)
+      noShelf: !unsure && c.cogsSrc === 'purchases' && c.purchases > 0,
+      // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
+      why: unsure ? supWhat(c) : null,
+      rough: unsure ? Math.max(0, Math.round((set * n.q) / 4 - paidFull)) : null,
+      // fixw39 (a04): $0 because costs are more than sales so far (said as the reason, never "too high")
+      roughLoss: unsure && !(set > 0),
+      missed,
+      askOpen,
+      opened,
+      short,
+      quarters,
+      qAmt,
+      gapMonths,
+      gapSay,
+      unTyped,
+      partSay,
+      noData: noDataDue,
+      noDataSay: noDataDue.length && unTyped.length ? monthRun(unTyped) + ' ' + c.y : '',
+      // anchor 17 (a01): "Can't tell yet: 1 supplier bill not paid yet: counts when paid. Next…" read garbled. One action.
+      // fixw38 (a01): a supplier bill due after the payment can't firm it up: say what to pay by then
+      text: unsure
+        ? unpaidSup().length && !unpaidSup().some(a => !a.due || a.due <= n.date)
+          ? 'Next estimated tax is due ' +
+            when +
+            ': about ' +
+            usd(Math.max(0, Math.round((set * n.q) / 4 - paidFull))) +
+            ' (rough). Pay that by then. Your ' +
+            (unpaidSup().length === 1 ? (unpaidSup()[0].name || 'supplier') + ' bill is' : 'supplier bills are') +
+            ' due after it, so it counts once paid.'
+          : unpaidSup().length
+            ? 'Income tax estimate firms up when you mark the ' +
+              (unpaidSup().length === 1
+                ? (unpaidSup()[0].name || 'supplier') + ' bill'
+                : unpaidSup().length + ' supplier bills') +
+              ' paid. Next estimated tax is due ' +
+              when +
+              '.'
+            : supSay() + '. Next estimated tax is due ' + when + '.'
+        : amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
-          : amount > 0
-            ? 'Pay about ' + usd(amount) + ' by ' + when + ' (estimate)'
-            : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
+          : amount > 0 && !opened && askOpen.length
+            ? gapSay +
+              'Next payment: about ' +
+              usd(shown) +
+              ' by ' +
+              when +
+              ' (estimate, this payment only; tell us when you opened to check earlier ones)'
+            : amount > 0 && (notRec.length || noDataDue.length) && earlier <= 1
+              ? // Fixw13 (a05, a06): with earlier ones not recorded, say this is the next one only, if they were paid
+                gapSay +
+                'Next payment: about ' +
+                usd(shown) +
+                ' by ' +
+                when +
+                ' (estimate, if the earlier ones were paid)'
+              : amount > 0
+                ? gapSay +
+                  'Pay about ' +
+                  usd(shown) +
+                  ' by ' +
+                  when +
+                  ' (estimate)' +
+                  (earlier > 1 ? ': ' + usd(qAmt) + ' for this payment and ' + usd(earlier) + ' for earlier ones' : '')
+                : // Anchor 12 (a04): nothing paid and no profit is not "what is paid covers it"
+                  !(set > 0) && !paid
+                  ? 'Nothing owed yet: no profit so far this year. Next estimated tax is due ' + when + '.'
+                  : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
+    if (partSay && amount > 0) out.text = out.text.replace(/\(estimate/, '(partial estimate') + '. ' + partSay.trim();
+    if (catchUp && earlier > 1) {
+      const nb = due.filter(x => x !== thisQ).length;
+      out.catchUp = nb;
+      out.text +=
+        (/[.]$/.test(out.text) ? ' ' : '. ') +
+        nb +
+        (nb === 1 ? ' earlier payment has' : ' earlier payments have') +
+        ' no payment saved: paying now limits the penalty.';
+    }
+    return out;
+  }
+  // fixw38 (a02): a year whose return day (Apr 15 the next year) has gone by and that is not marked filed: its rows ask
+  // "Did you file 2025?" first, never penalty words next to "the return settles it"
+  const retGone = y => +y < new Date().getFullYear() && isoDay(new Date()) > +y + 1 + '-04-15' && !filedYes(y);
+  const fileFirst = y =>
+    retGone(y)
+      ? h(
+          'b',
+          { class: 'filefirst' },
+          'Did you file ' +
+            y +
+            '? If you did, its return settled these: tap "' +
+            y +
+            ' is filed and settled" below. If not: ',
+        )
+      : '';
+  // A year whose four payments have all gone by: what is still unpaid is settled on that year's tax return.
+  function pastYearDue(c) {
+    const d = taxDueFor(c, taxDates(c.y)[3]);
+    if (!d.opened) d.amount = d.total; // a year gone by: its return settles the whole year
+    d.pastYear = true;
+    // Dec 27 anchor 14 (a06): the owner said the year is filed and settled: nothing is past due or owed for it
+    if (filedYes(c.y)) {
+      Object.assign(d, { settled: true, notRec: [], missed: [], noData: [], short: [], amount: 0, total: 0 });
+      d.text = 'For ' + c.y + ': filed and settled (you said so).';
+      return d;
+    }
+    d.text = d.unsure
+      ? supSay() + ' for ' + c.y + '.'
+      : d.amount == null
+        ? 'Add your ' + c.y + ' sales to see the tax for ' + c.y + '.'
+        : d.notRec.length
+          ? 'For ' +
+            c.y +
+            (d.none ? ': no estimated payment recorded yet.' : ': ' + d.notRec.length + ' payments not recorded yet.')
+          : d.amount > 0
+            ? retGone(c.y)
+              ? 'For ' +
+                c.y +
+                ': did you file your return? If not, about ' +
+                usd(d.amount) +
+                ' more than the estimates paid (estimate) was due with it.'
+              : 'For ' +
+                c.y +
+                ': about ' +
+                usd(d.amount) +
+                ' more than the estimates paid (estimate). Your ' +
+                c.y +
+                ' tax return settles it.'
+            : 'For ' + c.y + ': what is paid covers it so far (estimate).';
+    return d;
+  }
+  // Wave 10 (zv333 #2, council r127 C): "I paid it" asks which payment, the day and the amount, and saves it as an
+  // Owner pay payment record, the one place the tax figures read. First it looks for a record already there for another
+  // quarter or year near that due day (a Jan 15 payment saved under the new year), so nothing is counted twice.
+  const estRecs = () => {
+    const s = S();
+    s.payroll = s.payroll || {};
+    return (s.payroll.est = s.payroll.est || []);
+  };
+  function nearRecs(x) {
+    const near = (d, due) => d >= A.addDays(due, -45) && d <= A.addDays(due, 45);
+    // a record whose own due day is far from the day it was paid, but near this payment's due day
+    return estRecs().filter(r => {
+      const own = taxDates(+r.y)[+String(r.q).slice(1) - 1];
+      return !(r.y === x.y && r.q === 'Q' + x.q) && near(r.date, x.date) && !(own && near(r.date, own.date));
+    });
+  }
+  // Dec 27 anchor 13 (a05): after a save the form opened again on the next payment, so a Wisconsin payment for Q1 was
+  // saved as Q2. The payment just saved: the next form drawn for that year opens on the same quarter and day.
+  let estAgain = null;
+  const againFor = list => {
+    const a = estAgain;
+    if (!a || Date.now() - a.t > 60000 || (list.length && list[0].y !== a.y)) return null;
+    estAgain = null;
+    return a;
+  };
+  function iPaidIt(list, label) {
+    const box = h('span', { class: 'ipaid' });
+    const btn = h('button', { class: 'btn sm ghost', type: 'button', onclick: () => form() }, label || 'I paid it');
+    const again = againFor(list);
+    if (again && again.open && !list.some(x => x.y === again.y && x.q === again.q))
+      list = [taxDates(again.y)[again.q - 1]].concat(list);
+    function form() {
+      const ts = A.taxState ? A.taxState() : {},
+        pick = h(
+          'select',
+          { 'aria-label': 'Which payment' },
+          list.map((x, i) => h('option', { value: String(i) }, 'Q' + x.q + ' ' + x.y + ', due ' + dayOf(x))),
+        ),
+        day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: isoDay(new Date()) }),
+        amt = h('input', { type: 'number', step: '0.01', min: '0.01', 'aria-label': 'Amount paid ($)' }),
+        to = h(
+          'select',
+          { 'aria-label': 'Paid to' },
+          h('option', { value: 'fed' }, 'IRS'),
+          h('option', { value: 'wi' }, ts.wi ? 'Wisconsin' : 'Your state'),
+        ),
+        found = h('span', { class: 'small', style: 'display:block' });
+      const x = () => list[+pick.value];
+      const said = h('span', { class: 'small estsaid', role: 'status', style: 'display:block' });
+      if (again) {
+        pick.value = String(list.findIndex(q => q.y === again.y && q.q === again.q));
+        day.value = again.date;
+        day.dataset.typed = '1';
+        to.value = again.to;
+        said.textContent = again.say;
+      }
+      const done = t => {
+        A.save();
+        toast(t);
+        A.route();
+      };
+      // a record already there near this due day: say so first, and move it instead of adding a second one
+      const look = () => {
+        const near = nearRecs(x());
+        amt.placeholder = 'what you paid'; // Anchor 7 (a05, a06): not today's estimate
+        found.replaceChildren(
+          ...near.map(r =>
+            h(
+              'span',
+              { style: 'display:block' },
+              'Already recorded: ' +
+                usd(+r.amt) +
+                ' on ' +
+                A.fmtDate(r.date) +
+                ', saved for ' +
+                r.q +
+                ' ' +
+                r.y +
+                '. Is that this payment? ',
+              h(
+                'button',
+                {
+                  class: 'btn sm',
+                  type: 'button',
+                  onclick: () => {
+                    r.y = x().y;
+                    r.q = 'Q' + x().q;
+                    done('Moved to Q' + x().q + ' ' + x().y + '. Nothing is counted twice.');
+                  },
+                },
+                'Yes, it is for Q' + x().q,
+              ),
+            ),
+          ),
+        );
+      };
+      // w18 (a02): the day starts on the payment's due day while that is past (a 2025 payment is not paid today)
+      const dayDef = () => {
+        if (!day.dataset.typed) day.value = x().date < isoDay(new Date()) ? x().date : isoDay(new Date());
+      };
+      day.addEventListener('input', () => (day.dataset.typed = '1'));
+      pick.onchange = () => {
+        dayDef();
+        look();
+      };
+      to.onchange = look;
+      dayDef();
+      const save = h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const v = Math.round(+amt.value * 100) / 100;
+            if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
+            if (!(v > 0)) return toast('Type the amount you paid.');
+            // at: when it was saved, so Recent changes names it (Dec 27, a05: it showed as "Payroll added")
+            const r = {
+              id: uid(),
+              y: x().y,
+              q: 'Q' + x().q,
+              to: to.value,
+              date: day.value,
+              amt: v,
+              at: new Date().toISOString(),
+            };
+            estRecs().push(r);
+            // the other one still unpaid for this quarter: To switches to it, and the form asks
+            const other = r.to === 'fed' ? 'wi' : 'fed',
+              left = !ts.noIncome && !estRecs().some(e => e.y === r.y && e.q === r.q && e.to === other),
+              nm = t => payTo({ to: t });
+            estAgain = {
+              t: Date.now(),
+              y: r.y,
+              q: x().q,
+              date: r.date,
+              to: other,
+              open: left, // both parts recorded: the form stays shut, so the next one starts fresh
+              say:
+                'Saved ' +
+                r.q +
+                ' ' +
+                nm(r.to) +
+                ' ' +
+                (v % 1 ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2 }) : usd(v)) +
+                '. Also paying ' +
+                nm(other) +
+                ' for ' +
+                r.q +
+                '?',
+            };
+            done(estSaid(r));
+          },
+        },
+        'Save payment',
+      );
+      box.replaceChildren(
+        h(
+          'span',
+          { class: 'row small', style: 'display:flex' },
+          h('label', { class: 'f' }, 'Which one', pick),
+          h('label', { class: 'f' }, 'Day paid', day),
+          h('label', { class: 'f' }, 'Amount ($)', amt),
+          h('label', { class: 'f' }, 'To', to),
+          save,
+        ),
+        said,
+        found,
+        h('span', { class: 'small muted' }, 'Paid more than one? Save each one. All payments: '),
+        h('a', { class: 'small', href: '#/ownerpay' }, 'Owner pay'),
+      );
+      look();
+    }
+    box.append(btn);
+    if (again) {
+      if (again.open) form();
+      // Dec 27 anchor 13 (a05): Money jumped to the bottom after Save payment. Bring the table and the form into view,
+      // and put focus on the row just saved.
+      setTimeout(() => {
+        const blk = box.closest('.taxdue'),
+          tbl = blk && blk.querySelector('.esttable'),
+          row = tbl && tbl.querySelector('tr[data-q="' + again.y + '-Q' + again.q + '"]');
+        (tbl || box).scrollIntoView({ block: 'start' });
+        if (row) {
+          row.tabIndex = -1;
+          row.classList.add('justsaved');
+          row.focus({ preventScroll: true });
+        }
+      }, 50);
+    }
+    return box;
+  }
+  // w15 (a05): the IRS and state parts of a tax figure, where the app knows the state has income tax (the Ripple
+  // brackets, in the same shares as the rate). null: not known, or no state income tax.
+  function incSplit(amt) {
+    const R = window.Ripple,
+      ts = A.taxState ? A.taxState() : {};
+    if (!R || !R.taxRate || !R.forState || !(amt > 0) || ts.noIncome) return null;
+    const st = R.forState(Object.assign({}, R.DEFAULTS, S().ripple || {}));
+    if (!(st.wi > 0)) return null;
+    const t = R.taxRate(st),
+      part = Math.round((amt * t.wi) / t.all);
+    return { fed: Math.round(amt) - part, st: part, name: ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state' };
+  }
+  // w16 (a02): what is still short on payments partly paid, by who it goes to (an IRS payment leaves the state part)
+  // Anchor 11 (a02, a05): the rate covers federal and state income tax. Where the app can't split a figure (or split
+  // one typed amount itself), what is short is owed to both: "federal + Ohio", not "IRS".
+  const bothName = () => {
+    const ts = A.taxState ? A.taxState() : {};
+    return ts.noIncome ? 'IRS' : 'federal + ' + (ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state');
+  };
+  const shortWho = list => {
+    let fed = 0,
+      st = 0,
+      both = 0,
+      name = '';
+    list.forEach(x => {
+      const sp = incSplit(x.suggest);
+      if (!sp || x.split) return (both += Math.max(0, x.suggest - x.paid));
+      name = sp.name;
+      st += Math.max(0, sp.st - x.paidSt);
+      fed += Math.max(0, sp.fed - (x.paid - x.paidSt));
+    });
+    return [
+      both > 1 && bothName() + ' about ' + usd(both),
+      fed > 1 && 'IRS about ' + usd(fed),
+      st > 1 && name + ' about ' + usd(st),
+    ].filter(Boolean);
+  };
+  // who a saved payment went to: a "before the app" amount the app could not split covers both
+  const payTo = r => {
+    const ts = A.taxState ? A.taxState() : {};
+    if (r.to === 'both') return bothName() + ' (not split)';
+    if (r.to !== 'fed') return ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state';
+    return r.before && !incSplit(1000) ? bothName() : 'IRS';
+  };
+  // Dec 27 anchor 14 (a05): an amount the owner did not say who it went to ('both'), or an older "before the app" amount
+  // the app split by itself (an IRS and a state part saved at the same moment, not typed as parts: no own flag)
+  function unsplit(r, recs) {
+    if (r.to === 'both') return true;
+    return (
+      !!r.before &&
+      !r.own &&
+      (recs || []).some(f => f !== r && f.y === r.y && f.q === r.q && f.at === r.at && f.before && f.to !== r.to)
+    );
+  }
+  // Dec 27 anchor 14 (a06): a year the owner said is filed (the lender package's record, duties[site].filed, owner
+  // only). Tax is the owner's, so any store's answer counts.
+  const filedYes = y => Object.values(S().duties || {}).some(d => d && d.filed && d.filed[y] && d.filed[y].yes);
+  // one tap: "2025 is filed and settled", which closes the year everywhere (Money, Today, Tax year, the lender)
+  // fixw37 (a02): it asks first, in the page (no browser box), and says what it hides. open: the year's open estimates
+  // ($, when known). quiet: a link, on its own line under the rows (it sat close enough to the rows to be tapped by mistake)
+  function settleBtn(y, after, open, quiet) {
+    const go = () => {
+      const s = S(),
+        d = ((s.duties = s.duties || {})[s.site] = s.duties[s.site] || {}),
+        f = (d.filed = d.filed || {}),
+        was = f[y];
+      f[y] = { yes: true, settled: true, at: new Date().toISOString() };
+      A.save();
+      if (after) after();
+      else A.route();
+      A.undoToast(y + ' marked filed and settled.', () => {
+        if (was) f[y] = was;
+        else delete f[y];
+        A.save();
+        if (after) after();
+        else A.route();
+      });
+    };
+    const b = h(
+      'button',
+      {
+        class: (quiet ? 'linkbtn small' : 'btn sm ghost') + ' settleyr',
+        type: 'button',
+        onclick: () => {
+          const ask = h(
+            'span',
+            { class: 'small settleask', role: 'status', style: 'display:block' },
+            'Mark all of ' +
+              y +
+              ' filed and settled? ' +
+              (open >= 1
+                ? 'This hides ' + usd(Math.round(open)) + ' of open estimates. '
+                : 'This hides its open estimates. '),
+            h('button', { class: 'btn sm settleyes', type: 'button', onclick: go }, 'Yes'),
+            ' · ',
+            h('button', { class: 'linkbtn small', type: 'button', onclick: () => ask.replaceWith(b) }, 'Cancel'),
+          );
+          b.replaceWith(ask);
+        },
+      },
+      y + ' is filed and settled (paid with the return or by my preparer)',
+    );
+    return b;
+  }
+  // w15 (a06): payments with no record get a tick-list, like sales tax: ticked ones are saved paid at about their
+  // share (day not known), unticked ones and "No" are kept as not paid (payroll.estNo), so they count as owed.
+  // w16 (a06): amt: what the owner typed for each one ticked (else the estimate). The ones not picked are kept as
+  // not paid (estNo). Returns the records added (w19: "Yes, all paid" on Money uses it too, and can undo them).
+  // Dec 27 (a05): days: the day each was sent, where typed
+  // Dec 27 anchor 14 (a05): never split by the app. to: who each was sent to ('fed', 'wi', 'both' = not split, or
+  // 'split' with stAmt the state part the owner typed). Not said: 'both' (one record, "Paid (not split)").
+  function estSave(list, picked, amt, days, to, stAmt) {
+    const p = (S().payroll = S().payroll || {}),
+      at = new Date().toISOString(),
+      out = [];
+    p.est = p.est || [];
+    p.estNo = p.estNo || [];
+    list.forEach(x => {
+      const k = x.y + '-Q' + x.q;
+      if (!picked.includes(x)) return p.estNo.includes(k) || p.estNo.push(k);
+      const i = list.indexOf(x),
+        v = amt ? amt[i] : x.suggest,
+        ts = A.taxState ? A.taxState() : {},
+        t = ts.noIncome ? 'fed' : (to && to[i]) || 'both',
+        s = stAmt ? +stAmt[i] || 0 : 0,
+        parts =
+          t === 'split'
+            ? s > 0 && s < v
+              ? [
+                  ['fed', Math.round((v - s) * 100) / 100],
+                  ['wi', s],
+                ]
+              : [[s >= v ? 'wi' : 'both', v]]
+            : [[t, v]];
+      const date = (days && days[i]) || '';
+      parts.forEach(([to, amt]) =>
+        out.push(
+          Object.assign(
+            { id: uid(), y: x.y, q: 'Q' + x.q, to, date, amt, before: true, at },
+            parts.length > 1 ? { own: true } : {},
+            sugOf(x),
+          ),
+        ),
+      );
+    });
+    p.est.push(...out);
+    return out;
+  }
+  // fixw37 (a05): a payment gone by keeps the estimate it had when it was answered (sug), so later profit never
+  // moves its row ("$1,861" next to "assumed $1,868"); the tax on that profit goes on the next payment (taxDueFor fresh)
+  const sugOf = x =>
+    x.date && x.date < isoDay(new Date()) && x.suggest > 0
+      ? { sug: Math.round((x.exact > 0 ? x.exact : x.suggest) * 100) / 100 }
+      : {};
+  // Dec 27 anchor 17 (a05): "Yes, all of 2026" / ticked in "Some": paid, no amount and no day entered. Returns them.
+  function estMark(list) {
+    const p = (S().payroll = S().payroll || {}),
+      at = new Date().toISOString(),
+      out = list.map(x => ({
+        id: uid(),
+        y: x.y,
+        q: 'Q' + x.q,
+        to: 'both',
+        date: '',
+        amt: 0,
+        noAmt: true,
+        // w32: the amount assumed, frozen now (the quarter's share at this answer)
+        assumed: x.suggest > 0 ? Math.round((x.exact > 0 ? x.exact : x.suggest) * 100) / 100 : undefined,
+        before: true,
+        at,
+        ...sugOf(x),
+      }));
+    (p.est = p.est || []).push(...out);
+    return out;
+  }
+  // open: start with the tick list showing (w19: "Mark them paid" on Money opens it)
+  function estTick(list, open) {
+    const box = h('span', { class: 'esttick' });
+    const done = (picked, amt) => {
+      estSave(list, picked, amt);
+      A.save();
+      toast(picked.length ? 'Marked ' + picked.length + ' paid.' : 'Saved: not paid.');
+      A.route();
+    };
+    const pick = () => {
+      const boxes = list.map(() => h('input', { type: 'checkbox', checked: '' })),
+        // w16 (a06): the amount paid, so what is saved is what was really paid. Anchor 7 (a05, a06): empty, not
+        // today's estimate (a real owner paid what their accountant said)
+        amts = list.map((x, i) =>
+          h('input', {
+            type: 'number',
+            step: '0.01',
+            min: '0',
+            inputmode: 'decimal',
+            'aria-label': 'Amount paid for Q' + x.q + ' ' + x.y + ' ($)',
+            placeholder: 'what you paid',
+            style: 'width:7.5rem',
+          }),
+        ),
+        go = h('button', { class: 'btn sm', type: 'button' });
+      const count = () => {
+        const n = boxes.filter(b => b.checked).length;
+        go.textContent = n ? 'Mark ' + (n === 1 ? 'this 1' : 'these ' + n) + ' paid' : 'None paid';
+      };
+      boxes.forEach(b => (b.onchange = count));
+      go.onclick = () => {
+        const v = amts.map(a => Math.round(+a.value * 100) / 100);
+        if (list.some((x, i) => boxes[i].checked && !(v[i] > 0))) return toast('Type the amount paid, or untick it.');
+        // Anchor 11 (a02): every one ticked, more than one: say what it marks before it does
+        const all = list.length > 1 && boxes.every(b => b.checked),
+          sum = v.reduce((a, x) => a + (x || 0), 0),
+          full = list.every((x, i) => v[i] >= x.suggest - 1);
+        if (
+          all &&
+          !confirm('Mark all ' + list.length + ' as paid ' + (full ? 'in full' : '(' + usd(sum) + ' in all)') + '?')
+        )
+          return;
+        done(
+          list.filter((x, i) => boxes[i].checked),
+          v,
+        );
+      };
+      count();
+      box.replaceChildren(
+        'Untick any you did not pay:',
+        h(
+          'span',
+          { class: 'estpick', style: 'display:block' },
+          ...list.map((x, i) =>
+            h(
+              'label',
+              { style: 'display:block' },
+              boxes[i],
+              ' Q' + x.q + ' ' + x.y + ', due ' + dayOf(x) + ': paid $',
+              amts[i],
+            ),
+          ),
+        ),
+        go,
+      );
+    };
+    box.append(
+      h('button', { class: 'btn sm', type: 'button', onclick: pick }, 'Mark them paid'),
+      ' ',
+      iPaidIt(list, 'Record it'),
+      ' ',
+      // fixw38 (a02): one tap saved three payments as not paid (a tap meant for a date above it). It asks first.
+      h('button', { class: 'linkbtn small', type: 'button', onclick: noAsk }, 'Not paid'),
+    );
+    function noAsk() {
+      const was = [...box.childNodes];
+      box.replaceChildren(
+        'Save ' + list.map(dayOf).join(', ') + ' as not paid? ',
+        h('button', { class: 'btn sm noyes', type: 'button', onclick: () => done([]) }, 'Yes, not paid'),
+        ' ',
+        h('button', { class: 'btn sm ghost', type: 'button', onclick: () => box.replaceChildren(...was) }, 'Cancel'),
+      );
+    }
+    if (open) pick();
+    return box;
+  }
+  // Wave 12 (a02): the toast says what was saved, not where. "Saved: $2,478 estimated tax, Q2 2025 (IRS)"
+  function estSaid(r) {
+    return 'Saved: ' + usd(+r.amt) + ' estimated tax, ' + r.q + ' ' + r.y + ' (' + payTo(r) + ')';
+  }
+  // The last year's (or the year picked on Tax year, when earlier) payments with no payment recorded: {y, missed,
+  // each, owed, none} or null. none: nothing recorded for that year at all ("not recorded yet", not missed). The
+  // shared tax block shows it in one line; the lender package lists it as tax possibly owed.
+  async function missedPast(y) {
+    const now = new Date().getFullYear();
+    y = y || (S().booksYear && +S().booksYear < now ? +S().booksYear : now - 1);
+    const d = pastYearDue(await compute(y, 'all')),
+      l = d.notRec && d.notRec.length ? d.notRec : d.missed;
+    if (!l || !l.length) return null;
+    return { y, missed: l, none: !!d.notRec.length, each: l[0].suggest, owed: d.total, days: l.map(dayOf) };
+  }
+  // Wave 12 (a05): last year's payments, one line under this year's in the shared tax block (Money, Owner pay, Tax
+  // summary, Tax year), so every screen tells the same story for each year.
+  // Anchor 10 (a02): a payment the owner said was not paid is "Missed", said kindly, with how to pay
+  // Dec 27 anchor 16 (a02): plainly which payments are past due and what a partly paid one still lacks ("Jun 15 and
+  // Sep 15 are past due ($1,961 each); Q2 is short $764"); the penalty in one folded line. short: partly paid quarters.
+  function missedSay(list, short) {
+    const x = incSplit(1000),
+      who = x ? 'The IRS and ' + x.name + ' add' : 'The IRS adds',
+      left = q => Math.max(0, (q.suggest || 0) - (q.paid || 0)),
+      sh = (short || []).filter(q => left(q) >= 5 && !list.includes(q)),
+      days = list.map(q => A.fmtDate(q.date) + ' (' + usd(left(q)) + ')'),
+      say = [
+        days.length &&
+          (days.length > 1 ? days.slice(0, -1).join(', ') + ' and ' + days[days.length - 1] : days[0]) +
+            (days.length > 1 ? ' are' : ' is') +
+            ' past due',
+        sh.length && sh.map(q => 'Q' + q.q + ' ' + q.y + ' is short ' + usd(left(q))).join(', '),
+      ].filter(Boolean);
+    return [
+      h('b', null, say.join('; ') + '. '),
+      'Pay at ',
+      h('a', { href: 'https://www.irs.gov/payments', target: '_blank', rel: 'noopener' }, 'irs.gov/payments'),
+      '. ',
+      h(
+        'details',
+        { class: 'penfold', style: 'display:inline' },
+        h('summary', { style: 'display:inline' }, 'Late fees? ›'),
+        who + ' an underpayment penalty, like interest, for each day it is late. Paying now stops it growing. ',
+      ),
+      ' Paid it already? ',
+    ];
+  }
+  function pastLine(d, noHead) {
+    const days = d.none ? d.days.join(', ') : orJoin(d.days),
+      each = d.each > 0 ? ' (about ' + usd(d.each) + ' each)' : '';
+    return h(
+      'p',
+      { class: 'msg taxmissedpast' + (d.none ? '' : ' warn') },
+      noHead ? '' : yrHead(d.y),
+      // Dec 27 anchor 14 (a06): nothing answered is not "owed"; a year done with its return closes in one tap
+      d.none
+        ? 'Not answered: did you pay ' + d.y + '? Due ' + days + each + '. '
+        : [fileFirst(d.y), missedSay(d.missed)],
+      d.none ? estTick(d.missed) : iPaidIt(d.missed),
+      ' ',
+      d.y < new Date().getFullYear() ? [settleBtn(d.y, null, d.owed), ' '] : '',
+      h(
+        'a',
+        {
+          href: '#/books',
+          onclick: () => {
+            S().booksYear = d.y;
+            delete S().booksYearAt;
+            A.save(true);
+          },
+        },
+        'See ' + d.y + ' on Tax year',
+      ),
+    );
   }
   // The next payment, worked out from all stores (tax is the owner's, not one store's).
   async function taxDue() {
@@ -3151,73 +5501,634 @@
     return taxDueFor(await compute(n.y, 'all'), n);
   }
   // The headline line: bold amount and date, and how it is figured, with a link to Owner pay to record a payment.
+  // w16: "Jun 16, Sep 15 or Jan 15, 2026" (a date may carry its year, so no comma search)
+  const orJoin = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' or ' + l[l.length - 1] : l.join(''));
+  // w16 (a02, a06): a date in another year than the tax year keeps its year (Q4's Jan 15 is next year's)
+  const dayOf = x =>
+    x.y && x.date.slice(0, 4) !== String(x.y) ? A.fmtDate(x.date) : A.fmtDate(x.date).replace(/, \d{4}$/, '');
+  // Fixw13 (a05, a06): each year's lines start with the year, so no line reads as another year's
+  const yrHead = y => h('b', { class: 'taxyr', style: 'display:block' }, y + ' estimated tax');
+  // The opening-day question on the tax line (wave 8, zv315).
+  function openAsk(d) {
+    const inp = h('input', { type: 'date', max: isoDay(new Date()), 'aria-label': 'Day the store opened' });
+    return h(
+      'span',
+      { class: 'small taxopen', style: 'display:block' },
+      'Estimated tax is due only for the months the store was open. When did it open? ',
+      inp,
+      ' ',
+      h('button', { class: 'btn sm', type: 'button', onclick: () => saveOpened(inp.value) }, 'Save'),
+      ' Then the app can tell if ' + orJoin(d.askOpen.map(dayOf)) + (d.askOpen.length > 1 ? ' were' : ' was') + ' due.',
+    );
+  }
+  // w32 (a05): "Type the real amount" opens Money's form for amounts sent outside the app (IRS / state split)
+  function realAmt(t) {
+    return h(
+      'a',
+      {
+        class: 'realamt',
+        href: '#/money/estamt',
+        onclick: e => {
+          const d = document.querySelector('main details.estchange');
+          if (!d) return;
+          e.preventDefault();
+          d.open = true;
+          d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+      },
+      t || 'Type the real amount',
+    );
+  }
   function taxHead(d, here) {
+    if (d.unsure)
+      return h(
+        'p',
+        { class: 'taxdue taxunsure' },
+        yrHead(d.y),
+        h('b', null, d.text),
+        h(
+          'span',
+          { class: 'small' },
+          ' ' + d.why.t + ' ',
+          d.why.href === '#/books'
+            ? h('a', { href: '#/books', onclick: toShelf }, d.why.a)
+            : [
+                h('a', { href: '#/books', onclick: toStock }, 'Add stock bought by month ›'),
+                ' (or log each supplier bill in ',
+                h('a', { href: '#/expenses' }, 'Expenses'),
+                ').',
+              ],
+          ' ' + roughSay(d),
+        ),
+      );
     return h(
       'p',
       { class: 'taxdue' },
+      yrHead(d.y),
       h('b', null, d.text),
       h(
         'span',
         { class: 'small muted' },
-        ' · ' +
-          (d.q === 4 ? 'the last payment for ' : 'payment ' + d.q + ' of 4 for ') +
-          d.y +
-          ', all stores. From Tax year profit x your tax rate, less what is paid. ',
-        here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
+        (live().length > 1 ? ' · All stores.' : ' ·') + ' From Tax year profit x your tax rate, less what is paid. ',
+        // w34 (a02): opens Owner pay on the year shown (2025's link opened 2026)
+        here === 'ownerpay'
+          ? null
+          : h('a', { href: '#/ownerpay', onclick: () => (S().payYear = +d.y || undefined) }, 'Record a payment'),
+      ),
+      rateNote(d),
+      splitNext(d),
+      // w35 (a02): a year gone by asks "filed?" first, above its table
+      d.pastYear ? notRecLine(d) : null,
+      estTable(d),
+      d.askOpen && d.askOpen.length ? openAsk(d) : null,
+      d.pastYear ? null : notRecLine(d),
+      (d.missed && d.missed.length) || (d.short && d.short.length && !d.pastYear)
+        ? h(
+            'span',
+            { class: 'small taxmissed', style: 'display:block' },
+            d.pastYear ? fileFirst(d.y) : '',
+            missedSay(d.missed || [], d.pastYear ? [] : d.short),
+            iPaidIt(d.missed && d.missed.length ? d.missed : d.short),
+          )
+        : null,
+      d.pastYear && !d.settled ? settleLine(d) : null,
+      // a payment just saved with nothing else left to record this year: its form still opens (the other part)
+      estAgain && estAgain.open && estAgain.y === d.y && !d.pastYear
+        ? h('span', { class: 'small', style: 'display:block' }, iPaidIt([], 'Record a payment'))
+        : null,
+    );
+  }
+  // Dec 27 anchor 15 (a05): who gets the next payment: "Jan 15: IRS about $1,690 · Wisconsin about $418", in the same
+  // shares as the rate. A state whose rate is not typed is not in the estimate, so all of it is the IRS's.
+  function splitNext(d) {
+    const ts = A.taxState ? A.taxState() : {};
+    if (d.unsure || d.pastYear || !(d.amount > 0) || ts.noIncome || !window.Ripple) return null;
+    const sp = incSplit(d.amount),
+      who = ts.wi || ts.picked ? ts.label : 'your state',
+      when = A.fmtDate(d.date).replace(/, \d{4}$/, '') + ': ';
+    return h(
+      'span',
+      { class: 'small estsplit', style: 'display:block' },
+      sp
+        ? when +
+            'IRS about ' +
+            usd(sp.fed) +
+            ' · ' +
+            sp.name +
+            ' about ' +
+            usd(sp.st) +
+            ' (the same shares as your rate).'
+        : when + 'all of it is for the IRS; ' + who + ' income tax is not in this estimate until you type its rate. ',
+      sp ? '' : h('a', { href: '#/books', onclick: toRate }, 'Type it ›'),
+    );
+  }
+  // Anchor 10 (a02): picking Wisconsin moved the worked-out rate from 23% to 28% (state income tax joins federal and
+  // self-employment tax), and every tax figure with it, without a word. One line until "Got it". The rate last seen is
+  // the owner's (payroll.rateSeen); a rate typed on Tax year has its own Save message, so it is left out.
+  function rateNote(d) {
+    if (!isOwner() || !(d.rate > 0)) return null;
+    const def = defaultRate(),
+      p = (S().payroll = S().payroll || {}),
+      ts = A.taxState ? A.taxState() : {},
+      now = { r: def, st: ts.code || '' },
+      seen = p.rateSeen;
+    if (Math.abs(d.rate - def) > 1e-4) return null;
+    if (!seen || !(seen.r > 0)) {
+      // w36 (a05): the app's own note, named so in Recent changes (not an owner edit)
+      p.rateSeen = Object.assign({ at: new Date().toISOString(), auto: true }, now);
+      A.save(true);
+      return null;
+    }
+    if (Math.abs(seen.r - def) < 1e-4) return null;
+    const pc = r => Math.round(r * 100) + '%',
+      why = ts.picked && now.st !== seen.st ? " because you're in " + ts.label : ' because your tax settings changed',
+      line = h(
+        'span',
+        { class: 'small msg ratenote', role: 'status', style: 'display:block' },
+        'Your rate is now ' +
+          pc(def) +
+          why +
+          (d.set > 0
+            ? ': ' +
+              d.y +
+              ' tax went from ' +
+              usd(Math.round((d.set * seen.r) / def)) +
+              ' to ' +
+              usd(Math.round(d.set)) +
+              '. '
+            : ' (it was ' + pc(seen.r) + '). '),
+        h(
+          'button',
+          {
+            class: 'linkbtn',
+            type: 'button',
+            onclick: () => {
+              S().payroll.rateSeen = Object.assign({ at: new Date().toISOString() }, now);
+              A.save();
+              document.querySelectorAll('.ratenote').forEach(x => x.remove());
+            },
+          },
+          'Got it',
+        ),
+      );
+    return line;
+  }
+  // fixw37 (a02): "2025 is filed and settled" apart from the rows, quiet, with what it would hide
+  function settleLine(d) {
+    const open = (d.quarters || [])
+      .filter(x => !x.before && x.date < isoDay(new Date()))
+      .reduce((a, x) => a + Math.max(0, (x.suggest || 0) - (x.paid || 0)), 0);
+    return h(
+      'p',
+      { class: 'small muted settleline', style: 'margin-top:1rem' },
+      'Done with ' + d.y + ' already? ',
+      settleBtn(d.y, null, open, true),
+    );
+  }
+  function notRecLine(d) {
+    if (!(d.notRec && d.notRec.length)) return null;
+    return h(
+      'span',
+      { class: 'small taxnotrec', style: 'display:block' },
+      // Dec 27 anchor 14 (a06): a year gone by with nothing answered is asked, not called owed
+      d.pastYear
+        ? 'Not answered: did you pay ' + d.y + '? Due ' + d.notRec.map(dayOf).join(', ') + '. '
+        : 'Not recorded: ' + d.notRec.map(dayOf).join(', ') + '. Already paid? ',
+      // w35 (a02): filed and settled: fixw37 (a02) on its own line under the rows (settleLine)
+      d.pastYear ? 'Answer each row below, or all at once: ' : '',
+      estTick(d.notRec),
+    );
+  }
+  // w19 (a02, a05): one small table instead of sentences: due date | estimate | paid | still owed, one row for each
+  // payment that applies (not the ones before the store opened). The same shares as before (the year / payments open).
+  function estTable(d) {
+    const rows = (d.quarters || []).filter(x => !x.before);
+    if (d.amount == null || !rows.length || !(d.set > 0)) return null;
+    // Dec 27 anchor 13 (a05, a07): the IRS and state parts side by side, so a payment saved to the wrong one shows.
+    // A state with no income tax: one Paid column.
+    const ts = A.taxState ? A.taxState() : {},
+      two = !ts.noIncome,
+      recs = ((S().payroll || {}).est || []).filter(r => r.y === d.y),
+      // Dec 27 anchor 14 (a05): an amount not said to be IRS or state is never split: it has its own column
+      sum = l => Math.round(l.reduce((a, r) => a + (+r.amt || 0), 0) * 100) / 100,
+      paidTo = (x, st) =>
+        sum(recs.filter(r => r.q === 'Q' + x.q && !(two && unsplit(r, recs)) && (r.to === 'fed') !== st)),
+      paidBoth = x => sum(recs.filter(r => r.q === 'Q' + x.q && unsplit(r, recs))),
+      both = two && rows.some(x => paidBoth(x) > 0),
+      // short headers, so Still owed fits on a phone: "WI paid"
+      stName = ts.code && ts.code.length === 2 ? ts.code : 'State',
+      paidTd = v => td(v ? usd(v) : '—'),
+      saidNo = x => ((S().payroll || {}).estNo || []).includes(x.y + '-Q' + x.q),
+      // a year gone by asks "filed and settled?" first (above the table); this year's rows ask here
+      // fixw36 (a02): a year gone by asks on each row too ("Or each one:" above had no buttons on the rows)
+      rowAsk = x =>
+        h(
+          'span',
+          { class: 'rowask small', style: 'display:block' },
+          'Not recorded yet: did you pay this? ',
+          h('button', { class: 'linkbtn small', type: 'button', onclick: e => rowPaid(x, e.target) }, 'Paid'),
+          ' · ',
+          h('button', { class: 'linkbtn small', type: 'button', onclick: () => rowSave(x, false) }, 'Not paid'),
+        ),
+      // fixw38 (a02): the estimate holds federal and state tax, so what is short is split the same way: "(IRS about
+      // $3,880 · Wisconsin about $831)". A payment the owner did not split is split by the rate's shares.
+      shortParts = x => {
+        const w = x.split || !two ? [] : shortWho([x]).filter(t => !/^federal \+/.test(t)),
+          sp = w.length ? null : incSplit(x.suggest - x.paid);
+        return w.length
+          ? ' (' + w.join(' · ') + ')'
+          : sp
+            ? ' (IRS about ' + usd(sp.fed) + ' · ' + sp.name + ' about ' + usd(sp.st) + ')'
+            : '';
+      },
+      // fixw36 (a02): part paid reads as calmly as a row not answered ($4,000 of $4,600 turned the row bold "Past due")
+      shortAsk = x => {
+        const more = iPaidIt([x], 'I paid more'),
+          b = more.querySelector('button');
+        if (b) b.className = 'linkbtn small'; // a link, like Paid · Not paid on the rows around it
+        return h(
+          'span',
+          { class: 'rowask rowshort small', style: 'display:block' },
+          'Short ' + usd(x.suggest - x.paid) + shortParts(x) + ': pay the rest? ',
+          more,
+        );
+      },
+      // fixw37 (a02): Paid opens the day and amount, filled in (as the sales tax rows do), never "amount not entered"
+      rowPaid = (x, btn) => {
+        const t = isoDay(new Date()),
+          day = h('input', {
+            type: 'date',
+            max: t,
+            value: x.date < t ? x.date : t,
+            'aria-label': 'Day you paid Q' + x.q + ' ' + x.y,
+          }),
+          amt = h('input', {
+            type: 'number',
+            step: '0.01',
+            min: '0.01',
+            inputmode: 'decimal',
+            value: x.exact > 0 ? String(x.exact) : x.suggest > 0 ? String(x.suggest) : '',
+            'aria-label': 'Amount you paid for Q' + x.q + ' ' + x.y + ' ($)',
+            style: 'width:6rem',
+          }),
+          save = h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                const v = Math.round((A.amt ? A.amt(amt.value) : +amt.value) * 100) / 100;
+                if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
+                if (!(v > 0)) return toast('Type the amount you paid.');
+                const p = (S().payroll = S().payroll || {}),
+                  k = x.y + '-Q' + x.q,
+                  out = estSave([x], [x], [v], [day.value]);
+                p.estNo = (p.estNo || []).filter(e => e !== k);
+                A.save();
+                A.undoToast(
+                  'Saved: ' + usd(v) + ' for Q' + x.q + ' ' + x.y + ' on ' + dayOf({ date: day.value }) + '.',
+                  () => {
+                    p.est = (p.est || []).filter(e => !out.includes(e));
+                    A.save();
+                    A.route();
+                  },
+                );
+                A.route();
+              },
+            },
+            'Save',
+          ),
+          box = h('span', { class: 'row small rowpaid' }, 'Paid $', amt, ' on ', day, ' ', save);
+        (btn.closest('.rowask') || btn).replaceWith(box);
+        amt.focus();
+      },
+      rowSave = (x, yes) => {
+        const p = (S().payroll = S().payroll || {}),
+          k = x.y + '-Q' + x.q,
+          r = yes ? estMark([x])[0] : null;
+        if (!yes) (p.estNo = p.estNo || []).includes(k) || p.estNo.push(k);
+        A.save();
+        A.undoToast(
+          'Q' + x.q + ' ' + x.y + (yes ? ': marked paid (amount not entered).' : ': saved as not paid.'),
+          () => {
+            if (r) p.est = (p.est || []).filter(e => e !== r);
+            else p.estNo = (p.estNo || []).filter(e => e !== k);
+            A.save();
+            A.route();
+          },
+        );
+        A.route();
+      },
+      // w35 (a06): the assumed amount spans both Paid columns; it names both parts, the same shares as the estimate,
+      // so the state never looks unpaid
+      asSplit = x => {
+        const sp = two && incSplit(x.assumed);
+        return sp ? ': IRS ' + usd(sp.fed) + ' + ' + stName + ' ' + usd(sp.st) : '';
+      },
+      ahead = x =>
+        !d.pastYear && x.q === d.q && x.y === d.y && d.qAmt >= 0 && !x.noAmt && x.suggest - x.paid - d.qAmt >= 1
+          ? Math.round(x.suggest - x.paid - d.qAmt)
+          : 0;
+    // five columns: tighter cells, so Still owed stays on a 390-wide phone
+    const pad = two ? (both ? 'padding:.4rem .15rem' : 'padding:.5rem .3rem') : null,
+      td = (t, c) => h('td', { class: c || 'num', style: pad }, t),
+      // w16 (a02): a payment partly paid to one side names who is still owed ("$572 (Wisconsin)")
+      owedTo = x => {
+        const w = x.paid && !both ? shortWho([x]) : []; // with a Not split column, no room (and no one to name)
+        return w.length === 1 ? ' (' + w[0].replace(/ about .*$/, '') + ')' : '';
+      };
+    return h(
+      'div',
+      { class: 'tablewrap esttable' },
+      h(
+        'table',
+        { class: 't small', style: both ? 'font-size:.78rem' : null },
+        h('caption', { class: 'small muted', style: 'text-align:left' }, "Based on today's profit"),
+        h(
+          'thead',
+          null,
+          h(
+            'tr',
+            null,
+            (two
+              ? ['Due', 'Estimate', 'IRS paid', stName + ' paid'].concat(both ? ['Not split'] : [], 'Still owed')
+              : ['Due', 'Estimate', 'Paid', 'Still owed']
+            ).map(t => h('th', { style: pad }, t)),
+          ),
+        ),
+        h(
+          'tbody',
+          null,
+          rows.map(x =>
+            h(
+              'tr',
+              { 'data-q': x.y + '-Q' + x.q },
+              // w34 (a02): a payment gone by and not paid (or not answered) is called late, on its own row
+              td(
+                [
+                  // fixw38 (a02): the day on its own, so a tap on it lands on the day, never on a button
+                  h('span', { class: 'rowday' }, dayOf(x)),
+                  // w35 (a02, a05, a06, a07): nothing saved for it and not said Not paid: asked, never called late
+                  x.noAmt || d.settled || !(x.date < isoDay(new Date())) || x.paid >= x.suggest - 5
+                    ? ''
+                    : x.paid > 0
+                      ? shortAsk(x)
+                      : !saidNo(x)
+                        ? rowAsk(x)
+                        : d.pastYear && retGone(d.y)
+                          ? // fixw38 (a02): its return day has gone by: "filed?" first, no penalty words
+                            h(
+                              'span',
+                              { class: 'rowask filedq small', style: 'display:block' },
+                              'You said not paid. Did you file ' + d.y + '? See below.',
+                            )
+                          : h(
+                              'span',
+                              { class: 'pastdue', style: 'display:block' },
+                              'Past due since ' + A.fmtDate(x.date) + ': pay now; penalties grow monthly',
+                            ),
+                ],
+                '',
+              ),
+              td(usd(x.suggest)),
+              // anchor 17 (a05): marked paid with no amount says so, in place of the amounts
+              x.noAmt
+                ? h(
+                    'td',
+                    { class: 'noamt', colspan: two ? (both ? 3 : 2) : 1, style: pad },
+                    'assumed ' + usd(x.assumed) + asSplit(x) + " (you didn't type the amount) · ",
+                    realAmt(),
+                  )
+                : two
+                  ? [paidTd(paidTo(x, false)), paidTd(paidTo(x, true)), both ? paidTd(paidBoth(x)) : '']
+                  : td(x.paid ? usd(x.paid) : '—'),
+              // anchor 17 (a06): under $5 apart is even, not short
+              // w35 (a06): marked paid with no amount: nothing owed on that row
+              // fixw38 (a02): a year marked filed and settled owes nothing on its rows
+              // fixw38 (a05): the next payment's row says the headline's figure ($1,842, not $1,865), and why
+              d.settled
+                ? td('Settled')
+                : ahead(x) > 0
+                  ? td([
+                      usd(d.qAmt),
+                      h(
+                        'span',
+                        { class: 'small muted aheadby', style: 'display:block' },
+                        usd(ahead(x)) + ' less: paid ahead earlier',
+                      ),
+                    ])
+                  : td(x.noAmt || x.paid >= x.suggest - 5 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
+            ),
+          ),
+        ),
       ),
     );
   }
 
   // The headline for a screen that already has a year's numbers (c, may be null): the same figure, all stores.
-  function taxHeadFor(c, here) {
+  // more: the screen's own lines for year c.y (Owner pay), kept under that year's heading, before last year's block
+  // pastTo: a box of its own for last year's line (Dec 27, a05: on a card titled for this year it read as this year's)
+  function taxHeadFor(c, here, more, pastTo) {
     const n = nextTaxDate(isoDay(new Date()));
-    if (c && c.y === n.y && c.site === 'all') return taxHead(taxDueFor(c, n), here);
-    const box = h('div', { class: 'taxdue-box' });
+    if (c && c.y === n.y && c.site === 'all') return withPast(taxHead(taxDueFor(c, n), here), n, more, pastTo);
+    // Wave 8 (zv320 #4): an earlier year picked: that year's payments, not this year's bill
+    if (c && c.y < n.y) {
+      const box = h('div', { class: 'taxdue-box' });
+      (c.site === 'all' ? Promise.resolve(c) : compute(c.y, 'all'))
+        .then(ca => box.prepend(taxHead(pastYearDue(ca), here)))
+        .catch(() => null);
+      box.append(...(more || []));
+      return box;
+    }
+    const box = h('span');
+    // On a failure, still show the date (zv287: the line went away).
     taxDue()
-      .then(d => box.replaceChildren(taxHead(d, here)))
-      .catch(() => box.remove());
-    return box;
+      .then(d => box.replaceWith(taxHead(d, here)))
+      .catch(() =>
+        box.replaceWith(h('p', { class: 'taxdue' }, h('b', null, 'Next estimated tax is due ' + A.fmtDate(n.date)))),
+      );
+    // w16 (a02): a later year picked on Owner pay: its lines get their own heading
+    return withPast(box, n, more && c && c.y > n.y ? [yrHead(c.y), ...more] : more, pastTo);
+  }
+  // This year's line, then last year's when a payment for it is not recorded (one block, the same on every screen).
+  function withPast(line, n, more, pastTo) {
+    const past = h('span');
+    missedPast(n.y - 1)
+      .then(d => {
+        if (!d) return past.remove();
+        if (!pastTo) return past.replaceWith(pastLine(d));
+        past.remove();
+        pastTo.append(h('h2', null, d.y + ' estimated tax'), pastLine(d, true));
+        pastTo.hidden = false;
+      })
+      .catch(() => past.remove());
+    // Dec 27 (a01): a state's city income tax (Ohio), one line from the state table in facts.js
+    const ts = A.taxState ? A.taxState() : {},
+      city = A.stateTaxHelp ? A.stateTaxHelp(ts.code).city : '';
+    return h(
+      'div',
+      { class: 'taxdue-box' },
+      line,
+      ...(more || []),
+      city ? h('p', { class: 'small citytax' }, city) : '',
+      pastTo ? '' : past,
+    );
   }
 
-  // Today, owner only: the next estimated tax payment in the 3 weeks or so before it is due (zv278: Dec 24 said nothing
-  // about Jan 15). The amount is worked out once a day; until then the line shows the date alone.
-  let dueMemo = null;
+  // Today, owner only: the next estimated tax payment. Shown whenever money is still owed, and in the 3 weeks or so
+  // before it is due (zv278: Dec 24 said nothing about Jan 15). zv287: the amount was worked out once a day, so after
+  // months were typed Today still said "covers it". Now it is worked out again each time Today opens.
+  const dueMemo = { d: null, busy: false };
+  // Fixw13 (a07): "Pay about $X by Jan 15" read like payroll tax on Today; it says it is income tax
+  const todayText = d =>
+    d.amount > 0
+      ? 'Income tax estimate: ' +
+        d.text
+          .replace(/^Next payment: /, 'next payment ')
+          .replace(/^Pay/, 'pay')
+          .replace(/ \(estimate(, |\))/, (m, e) => (e === ')' ? '' : ' ('))
+          .replace(/ \(partial estimate(, |\))/, (m, e) => (e === ')' ? ' (partial)' : ' (partial, '))
+      : d.text;
+  const onToday = () => /^#\/(home)?$/.test(location.hash || '#/');
+  const owes = (d, n) => !!(d && d.date === n.date && d.amount > 0);
+  function dueRefresh(n) {
+    if (dueMemo.busy || (dueMemo.d && !onToday())) return;
+    dueMemo.busy = true;
+    Promise.all([taxDue(), missedPast(n.y - 1).catch(() => null)])
+      .then(([d, past]) => {
+        const had = owes(dueMemo.d, n),
+          was = overdue().amt;
+        dueMemo.d = d;
+        dueMemo.past = past && !past.none && past.y !== d.y ? past : null;
+        if (!was && overdue().amt && onToday()) return A.route();
+        const el = [
+          ...document.querySelectorAll(
+            '.needlist a[href="#/ownerpay"] span, .needlist a[href="#/books"] span, .needlist a[href="#/bills"] span',
+          ),
+        ].find(x => /estimated tax|income tax estimate/i.test(x.textContent));
+        if (el) el.textContent = todayText(d);
+        else if (!had && owes(d, n) && onToday()) A.route();
+      })
+      .catch(() => {})
+      .finally(() => (dueMemo.busy = false));
+  }
+  // Anchor 12 (a02): payments the owner said were not paid (this year's and last year's), still owed: {amt, say}
+  function overdue() {
+    const d = dueMemo.d,
+      p = dueMemo.past,
+      l = ((d && d.missed) || []).concat((p && p.missed) || []),
+      short = q => Math.max(0, (q.suggest || 0) - (q.paid || 0));
+    const ys = [...new Set(l.map(q => q.y))].sort();
+    return {
+      // Dec 27 anchor 13 (a02): last year's part is what is still owed for that year (Money, Tax year, the lender)
+      amt: Math.round(
+        ((d && d.missed) || []).reduce((a, q) => a + short(q), 0) +
+          (p && p.missed.length
+            ? Math.max(
+                p.owed || 0,
+                p.missed.reduce((a, q) => a + short(q), 0),
+              )
+            : 0),
+      ),
+      // "3 for 2025, 3 for 2026": a bare "Jan 15" could be either year's
+      say:
+        l.length === 1
+          ? A.fmtDate(l[0].date)
+          : l.length + ' payments: ' + ys.map(y => l.filter(q => q.y === y).length + ' for ' + y).join(', '),
+    };
+  }
   if (window.SSAreas && SSAreas.needs)
     SSAreas.needs.unshift(() => {
       if (!isOwner()) return [];
       const t = isoDay(new Date()),
-        n = nextTaxDate(t);
-      if (n.date > A.addDays(t, 24)) return [];
-      if (!dueMemo || dueMemo.day !== t) {
-        dueMemo = { day: t };
-        taxDue()
-          .then(d => {
-            dueMemo.d = d;
-            const el = document.querySelector('.needlist a[href="#/ownerpay"] span');
-            if (el) el.textContent = d.text;
-          })
-          .catch(() => {});
-      }
-      return [
+        n = nextTaxDate(t),
+        d = dueMemo.d && dueMemo.d.date === n.date ? dueMemo.d : null;
+      dueRefresh(n);
+      // Anchor 12 (a02): overdue estimated tax leads Needs you, with its amount (Money says "Missed…")
+      const od = d ? overdue() : { amt: 0 },
+        late =
+          od.amt > 0
+            ? [
+                {
+                  t:
+                    'Estimated tax past due: about ' +
+                    usd(od.amt) +
+                    ' (' +
+                    od.say +
+                    '). Paying now stops the penalty growing.',
+                  href: '#/money',
+                  area: 'money',
+                  first: true,
+                },
+              ]
+            : [];
+      if (!owes(d, n) && n.date > A.addDays(t, 24)) return late;
+      return late.concat([
         {
-          t: dueMemo.d ? dueMemo.d.text : 'Estimated tax is due ' + A.fmtDate(n.date),
-          href: '#/ownerpay',
+          t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
+          href: d && d.unsure ? (unpaidSup().length ? '#/bills' : '#/books') : '#/ownerpay',
           area: 'money',
+          first: n.date <= A.addDays(t, 7), // fixw40 (r07): a tax due within 7 days leads Needs you
         },
-      ];
+      ]);
     });
 
   A.books = {
     defaultRate,
+    typedFor,
+    typedTax,
+    monthHadSales,
+    monthCounts,
+    cogsLow,
+    toStock,
+    toShelf,
+    stockSay,
+    SUPPLIERS,
+    supSay,
+    roughSay,
+    unpaidSup,
+    LINES,
+    toMonths,
+    toGrid,
+    lastYearAsk,
     taxHeadFor,
     planProfit,
     taxPaid,
+    taxDates,
+    openedFor,
+    notOpenYet,
+    monthsOpen,
+    saveOpened,
+    gridStock,
+    gridCosts,
+    usualCosts,
+    covK,
+    covSay,
+    incSplit,
+    rateSay,
+    toRate,
+    missedPast,
+    filedYes,
+    settleBtn,
+    unsplit,
+    missedSay,
+    iPaidIt,
+    estTick,
+    estSave,
+    estMark,
+    realAmt,
+    estSaid,
+    shortWho,
+    payTo,
+    orJoin,
+    dayOf: x => dayOf(x),
     nextTaxDate,
     taxDueFor,
     taxDue,
     taxHead,
     loanMath,
     payCsv,
+    monthCsv,
     depFor,
     regular,
     treat,

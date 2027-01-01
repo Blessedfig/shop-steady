@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 REF="${1:?project id}"
-NOVERIFY=" pos-api mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook store-mcp claude-nightly "
+NOVERIFY=" pos-api mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook store-mcp claude-nightly push-send "
 # --yes: the CLI now asks to confirm and can't ask in a workflow (Dec 22 2026 run #6 stopped there).
 # --remote=REF replaces --project-ref (deprecated, gone in CLI v4); it needs the "=", or the ref is read as a function name. One bad function no longer stops the rest.
 failed=""

@@ -21,7 +21,7 @@
   const here = () => D().filter(x => x.site === S().site);
   const r2 = n => Math.round(n * 100) / 100;
   const WEEKS = 4.33,
-    PAYROLL = 1.11; // payroll taxes and insurance on top of wages: about 11% for a small shop
+    PAYROLL = 1 + (A.PAYROLL_TAX_STD || 0.11); // payroll taxes and insurance on top of wages: about 11% for a small shop (one share, shell.js)
 
   // kinds: the fields each one asks for, the questions to think about, and the math
   const KINDS = {

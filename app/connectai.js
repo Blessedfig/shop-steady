@@ -133,6 +133,7 @@
   }
 
   async function connectionsCard(){
+    if (A.loginIsMine && !A.loginIsMine()) return null; // the store tablet's login belongs to someone else
     if (!live() || !A.sb.auth.oauth || !A.sb.auth.oauth.listGrants) return null;
     const card = h('div',{class:'card'}, h('h2',null,'Your connections'));
     let grants = [];

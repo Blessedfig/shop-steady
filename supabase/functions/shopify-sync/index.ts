@@ -4,9 +4,13 @@
 //          "Sync now"):
 //            1. Products and stock: a Shopify bulk export of every variant (title, codes, vendor, price, cost,
 //               available, on hand). It runs on Shopify's side; a later run collects it. Repeats hourly.
+//               Shopify keeps bulk exports switched off until someone enables them for the app, and switches them off
+//               again after 31 quiet days. When it says no, the same products load page by page instead (PAGE below):
+//               slower, but nobody has to find a switch. Each run saves its place in shopify_conn.bulk_id ("page:<cursor>").
 //            2. Sales: orders changed since the last run (Shopify allows the last 60 days), line by line, and
 //               each order as a receipt for the Checkout screen (checkout.sql): tax, discounts, tips, refunds
 //               and how it was paid. Orders also feed store rewards (rewards.sql): points for members, reward codes marked used.
+//   products (a manager or owner, from the Shopify screen while products load page by page): the next pages only.
 //   orders (a manager or owner, from the Checkout screen): step 2 only, so the screen is near live.
 //            3. Shopify Capital repayments from Shopify Payments balance transactions (books.sql), when the
 //               payments scopes were granted.
@@ -26,6 +30,7 @@
 // The access token lives only in shopify_conn (see supabase/shopify.sql) and in this function's memory.
 // "Verify JWT with legacy secret" must be OFF: the timer has no sign-in; this code checks the key or the person.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { WB } from "../_shared/orderrules.js";
 
 const API = Deno.env.get("SHOPIFY_API_VERSION") ?? "2026-07";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
@@ -50,6 +55,13 @@ const bulkQuery = (pub: string | null) => `{ productVariants { edges { node { id
   product { id title vendor productType status tags category { fullName } featuredMedia { id }${pub ? ` publishedOnPublication(publicationId: "${pub}")` : ""} }
   inventoryItem { id tracked unitCost { amount }
     inventoryLevels { edges { node { location { id } quantities(names: ["available", "on_hand"]) { name quantity } } } } } } } } }`;
+// The same fields one page at a time, for when bulk exports are switched off. levels: how many places can hold stock.
+const PAGE = "page:";
+const pageQuery = (pub: string | null, levels: number) => `query($n: Int!, $after: String) {
+  productVariants(first: $n, after: $after) { pageInfo { hasNextPage endCursor } nodes { id title sku barcode price
+    product { id title vendor productType status tags category { fullName } featuredMedia { id }${pub ? ` publishedOnPublication(publicationId: "${pub}")` : ""} }
+    inventoryItem { id tracked unitCost { amount }
+      inventoryLevels(first: ${levels}) { pageInfo { hasNextPage } nodes { quantities(names: ["available", "on_hand"]) { name quantity } } } } } } }`;
 const PUBLISH = `mutation($id: ID!, $pub: ID!) { publishablePublish(id: $id, input: [{ publicationId: $pub }]) { userErrors { message } } }`;
 const UNPUBLISH = `mutation($id: ID!, $pub: ID!) { publishableUnpublish(id: $id, input: [{ publicationId: $pub }]) { userErrors { message } } }`;
 const TAGS_ADD = `mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { message } } }`;
@@ -80,6 +92,7 @@ const payName = (t: { gateway?: string; formattedGateway?: string }) => {
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
+  const began = Date.now();
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: conn } = await admin.from("shopify_conn").select("*").eq("id", 1).single();
@@ -109,7 +122,8 @@ Deno.serve(async req => {
     // "order-check" (Guide me in POS, "Done right?") is read-only and returns no customer details, so anyone on the team may run it.
     // paylink: anyone at the desk can make a customer's checkout link for a special order (logged in pay_links).
     const deskOk =
-      ["order-check", "paylink", "paylink-check"].includes(action) && ["lead", "staff"].includes(role ?? "");
+      ["order-check", "paylink", "paylink-check", "paylink-cancel"].includes(action) &&
+      ["lead", "staff"].includes(role ?? "");
     if (role !== "owner" && role !== "manager" && !deskOk) return json({ error: "manager-only" }, 403);
     who = u.user.email.toLowerCase();
   }
@@ -134,9 +148,75 @@ Deno.serve(async req => {
         await new Promise(r => setTimeout(r, 2000 * (tries + 1)));
         return gql(query, variables, tries + 1);
       }
-      throw new Error(JSON.stringify(j.errors).slice(0, 300));
+      // Shopify's own sentences, not the raw JSON around them: people read this on the Shopify screen
+      const said = (Array.isArray(j.errors) ? j.errors : [j.errors])
+        .map((e: { message?: string } | string) => (typeof e === "string" ? e : (e?.message ?? JSON.stringify(e))))
+        .join(" ");
+      throw new Error(said.slice(0, 300));
     }
     return j.data;
+  }
+
+  // A finished register sale marks the customer orders it paid for (the Customer order button in POS puts them in the cart;
+  // WB.paidFromSales does the matching). Never stops the sync: an order missed here shows "no payment seen" on the board.
+  // deno-lint-ignore no-explicit-any
+  async function markPaid(orders: any[]): Promise<number> {
+    try {
+      const mine = orders.filter(o =>
+        o.lineItems.edges.some((e: { node: { title: string } }) => /^Special order/.test(e.node.title ?? "")),
+      );
+      if (!mine.length) return 0;
+      const lines: unknown[] = [];
+      for (const o of mine) {
+        // the hidden tags are asked for only here: on the big sales query they could pass Shopify's cost limit
+        const tags: Record<string, string> = {};
+        try {
+          const t = await gql(
+            `query($id: ID!) { order(id: $id) { lineItems(first: 50) { nodes { id customAttributes { key value } } } } }`,
+            { id: o.id },
+          );
+          for (const l of t?.order?.lineItems?.nodes ?? [])
+            for (const a of l.customAttributes ?? []) if (a.key === "_order") tags[l.id] = String(a.value ?? "");
+        } catch (_) {
+          /* matched by title instead */
+        }
+        for (const { node: l } of o.lineItems.edges)
+          lines.push({
+            title: l.title,
+            qty: l.currentQuantity ?? 0,
+            at: o.createdAt,
+            order: o.name,
+            cancelled: !!o.cancelledAt,
+            status: o.displayFinancialStatus,
+            tag: tags[l.id] ?? "",
+          });
+      }
+      for (let i = 0; i < 6; i++) {
+        const { data: row, error } = await admin
+          .from("app_docs")
+          .select("data,version")
+          .eq("key", "wants")
+          .maybeSingle();
+        if (error || !row) return 0;
+        const n = WB.paidFromSales(row.data?.list ?? [], lines);
+        if (!n) return 0;
+        const { data: ok } = await admin
+          .from("app_docs")
+          .update({
+            data: row.data,
+            version: row.version + 1,
+            updated_at: new Date().toISOString(),
+            updated_by: "shopify-sync",
+          })
+          .eq("key", "wants")
+          .eq("version", row.version)
+          .select("version");
+        if (ok?.length) return n;
+      }
+    } catch (e) {
+      console.error("markPaid", (e as Error).message);
+    }
+    return 0;
   }
 
   // ---------- read one order back after a return or exchange (app/posguide.js "Done right?"), anyone on the team ----------
@@ -216,7 +296,7 @@ Deno.serve(async req => {
   }
 
   // ---------- a customer's pay link for a special order (anyone at the desk) ----------
-  // body: { action:"paylink", title:"In the Devil Wind", author, isbn, price: 20, note:"Special order for Dan, in ~Dec 22-26" }
+  // body: { action:"paylink", title:"In the Devil Wind", author, isbn, price: 20, note:"Special order for Ana, in ~Dec 22-26" }
   // Christian, Dec 11 2026: "order it for him with a payment receipt he needs to fill". A Shopify draft order with one
   // custom line (taxable, no shipping: picked up at the store) and its checkout link, which the person texts or emails
   // to the customer. Shopify works out the tax. Needs the write_draft_orders permission (connect Shopify again once).
@@ -225,15 +305,42 @@ Deno.serve(async req => {
       return json(
         {
           error: "scope",
-          hint: "Shopify needs one more permission for pay links: Settings > Shopify > Connect again.",
+          hint: "Shopify needs one more permission for pay links: Stock > Shopify > Connect again.",
         },
         409,
       );
-    const title = String(body.title ?? "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 200);
-    const price = Math.round(Number(body.price) * 100) / 100;
+    const clean = (x: unknown) =>
+      String(x ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 200);
+    const cents = (x: unknown) => Math.round(Number(x) * 100);
+    // lines: a whole order taken in the app (app/paylink.js), one line per book, in full or as deposits. A deposit has no tax.
+    const many = Array.isArray(body.lines)
+      ? body.lines.slice(0, 41).map((l: Record<string, unknown> | null) => ({
+          title: clean(l?.title),
+          qty: Number(l?.qty),
+          price: cents(l?.price) / 100,
+          // decided here, not by the browser: only a deposit goes without tax
+          taxable: !/^Special order deposit\b/.test(clean(l?.title)),
+        }))
+      : null;
+    if (
+      many &&
+      (!many.length ||
+        many.length > 40 ||
+        many.some(
+          (l: { title: string; qty: number; price: number }) =>
+            !/^Special order/.test(l.title) || !(l.price > 0) || !(Number.isInteger(l.qty) && l.qty > 0 && l.qty <= 20),
+        ))
+    )
+      return json({ error: "bad-input" }, 400);
+    const title = many
+      ? (many.length > 1 ? many.length + " books: " + many[0].title : many[0].title).slice(0, 200)
+      : clean(body.title);
+    const price = many
+      ? many.reduce((a: number, l: { price: number; qty: number }) => a + cents(l.price) * l.qty, 0) / 100
+      : cents(body.price) / 100;
     if (!title || !(price > 0 && price < 1000)) return json({ error: "bad-input" }, 400);
     const isbn = String(body.isbn ?? "")
       .replace(/[^0-9X]/gi, "")
@@ -249,18 +356,20 @@ Deno.serve(async req => {
           draftOrder { id name invoiceUrl totalPriceSet { shopMoney { amount } } } userErrors { message } } }`,
         {
           input: {
-            lineItems: [
-              {
-                title: "Special order: " + line,
-                quantity: 1,
-                taxable: true,
+            lineItems: (many ?? [{ title: "Special order: " + line, qty: 1, price, taxable: true }]).map(
+              (l: { title: string; qty: number; price: number; taxable: boolean }) => ({
+                title: l.title,
+                quantity: l.qty,
+                taxable: l.taxable,
                 requiresShipping: false,
                 originalUnitPriceWithCurrency: {
-                  amount: price.toFixed(2),
+                  amount: l.price.toFixed(2),
                   currencyCode: shop?.shop?.currencyCode ?? "USD",
                 },
-              },
-            ],
+                // hidden from the customer: markPaid must not match this by title to someone else's order at the register
+                ...(many ? { customAttributes: [{ key: "_order", value: "app" }] } : {}),
+              }),
+            ),
             note: (note ? note + " · " : "") + "Made in Downtown Stube by " + who,
             tags: ["special-order", "downtown-stube"],
           },
@@ -270,7 +379,7 @@ Deno.serve(async req => {
       if (r?.userErrors?.length) throw new Error(r.userErrors.map((e: { message: string }) => e.message).join("; "));
       const draft = r?.draftOrder;
       if (!draft?.invoiceUrl) throw new Error("Shopify made no checkout link");
-      await admin.from("pay_links").insert({
+      const { error: unsaved } = await admin.from("pay_links").insert({
         by_email: who,
         title,
         isbn: isbn || null,
@@ -280,6 +389,14 @@ Deno.serve(async req => {
         url: draft.invoiceUrl,
         note,
       });
+      // not written down, it could never be taken back from the app: undo it, so the person can try again
+      if (unsaved) {
+        await gql(
+          `mutation($input: DraftOrderDeleteInput!) { draftOrderDelete(input: $input) { deletedId userErrors { message } } }`,
+          { input: { id: draft.id } },
+        );
+        throw new Error("the pay link could not be saved");
+      }
       await log("paylink", true, `${draft.name} ${title} $${price.toFixed(2)} by ${who}`);
       return json({
         url: draft.invoiceUrl,
@@ -293,8 +410,36 @@ Deno.serve(async req => {
     }
   }
 
+  // ---------- take back a pay link nobody paid (anyone at the desk) ----------
+  // body: { action:"paylink-cancel", id:"gid://shopify/DraftOrder/..." }. Only links made here (pay_links), and never a paid
+  // one: a completed draft is a real order, and Shopify keeps it.
+  if (action === "paylink-cancel") {
+    const id = String(body.id ?? "");
+    if (!/^gid:\/\/shopify\/DraftOrder\/\d+$/.test(id)) return json({ error: "bad-input" }, 400);
+    const { data: mine } = await admin.from("pay_links").select("draft_name").eq("draft_id", id).maybeSingle();
+    if (!mine) return json({ error: "not-ours" }, 404);
+    try {
+      const d = await gql(`query($id: ID!) { draftOrder(id: $id) { status order { name } } }`, { id });
+      if (d?.draftOrder?.order || d?.draftOrder?.status === "COMPLETED") return json({ error: "paid" }, 409);
+      if (d?.draftOrder) {
+        const r = await gql(
+          `mutation($input: DraftOrderDeleteInput!) { draftOrderDelete(input: $input) { deletedId userErrors { message } } }`,
+          { input: { id } },
+        );
+        const bad = r?.draftOrderDelete?.userErrors ?? [];
+        if (bad.length) throw new Error(bad.map((e: { message: string }) => e.message).join("; "));
+      }
+      await log("paylink", true, `${mine.draft_name} taken back by ${who}`);
+      return json({ ok: true });
+    } catch (e) {
+      await log("paylink", false, `cancel ${mine.draft_name}: ${(e as Error).message}`);
+      return json({ error: "shopify", hint: (e as Error).message }, 502);
+    }
+  }
+
   // ---------- were these pay links paid? (anyone at the desk; the app asks when the order screen opens) ----------
-  // body: { action:"paylink-check", ids:["gid://shopify/DraftOrder/..."] }  ->  { paid: { id: { order:"#1234", at } } }
+  // body: { action:"paylink-check", ids:["gid://shopify/DraftOrder/..."] }  ->  { paid: { id: { order:"#1234", at, paid: 21.10 } } }
+  // paid = the dollars that really came in (tax included, refunds taken off), so a tiny link can't pass as paid in full.
   // Christian, Dec 11 2026: "Tell him you will automatically order it when he purchases it." A paid link turns the
   // draft into a real Shopify order; the app then puts the book on the order list by itself.
   if (action === "paylink-check") {
@@ -305,15 +450,20 @@ Deno.serve(async req => {
     if (!ids.length) return json({ paid: {} });
     try {
       const d = await gql(
-        `query($ids: [ID!]!) { nodes(ids: $ids) { ... on DraftOrder { id status order { name createdAt displayFinancialStatus } } } }`,
+        `query($ids: [ID!]!) { nodes(ids: $ids) { ... on DraftOrder { id status order { name createdAt displayFinancialStatus netPaymentSet { shopMoney { amount } } } } } }`,
         { ids },
       );
-      const paid: Record<string, { order: string; at: string; status: string }> = {};
+      const paid: Record<string, { order: string; at: string; status: string; paid: number }> = {};
       for (const n of d?.nodes ?? []) {
         if (!n?.order) continue;
         const st = String(n.order.displayFinancialStatus ?? "");
         if (!/^(PAID|PARTIALLY_PAID|PARTIALLY_REFUNDED)$/.test(st)) continue;
-        paid[n.id] = { order: n.order.name, at: n.order.createdAt, status: st };
+        paid[n.id] = {
+          order: n.order.name,
+          at: n.order.createdAt,
+          status: st,
+          paid: Math.round(Number(n.order.netPaymentSet?.shopMoney?.amount ?? 0) * 100) / 100 || 0,
+        };
         await admin
           .from("pay_links")
           .update({ paid_at: n.order.createdAt, order_name: n.order.name })
@@ -327,7 +477,7 @@ Deno.serve(async req => {
   }
 
   // ---------- add a checked-in box to Shopify's counts (manager or owner, one press per box) ----------
-  // body: { action:"receive", box:"<arrival or Receiving id>", ref:"Faire H93VJCM52C", lines:[{code:"978...", qty:3}] }
+  // body: { action:"receive", box:"<arrival or Receiving id>", ref:"Faire ABCD123456", lines:[{code:"978...", qty:3}] }
   // Only stock someone counted in the app arrives here. Each box + title is logged in stock_adds, so a second press
   // (or a retry) never adds twice; Shopify's own idempotency key and changeFromQuantity check guard the same thing there.
   if (action === "receive") {
@@ -1519,11 +1669,26 @@ Deno.serve(async req => {
 
   // ---------- sync ----------
   const notes: string[] = [];
-  let ok = true;
+  let ok = true,
+    more = false,
+    loaded = 0;
+  if (action === "products") {
+    // the Shopify screen asks for the next pages while someone watches; the timer does the same when nobody does
+    try {
+      if (String(conn.bulk_id ?? "").startsWith(PAGE)) await loadPages(35000);
+    } catch (e) {
+      ok = false;
+      notes.push((e as Error).message);
+    }
+    if (!ok || !more) await log("sync", ok, notes.join(" · ") || "Products are up to date");
+    return json({ ok, notes, more, loaded });
+  }
   try {
     // 1. products and stock through a bulk export (not for the Checkout screen's quick "orders" run)
     if (action === "orders") {
       /* sales only */
+    } else if (String(conn.bulk_id ?? "").startsWith(PAGE)) {
+      /* loading page by page: step 5 carries on after the sales are in */
     } else if (conn.bulk_id) {
       const d = await gql(
         `query($id: ID!) { node(id: $id) { ... on BulkOperation { status url errorCode objectCount } } }`,
@@ -1534,36 +1699,34 @@ Deno.serve(async req => {
         const n = b.url ? await ingest(b.url) : 0;
         await admin.from("shopify_conn").update({ bulk_id: null, full_at: new Date().toISOString() }).eq("id", 1);
         notes.push(`${n} products and stock updated`);
-        const { data: rules } = await admin.from("online_rules").select("enabled,auto").eq("id", 1).maybeSingle();
-        const pub = rules?.enabled && rules?.auto ? await onlinePub() : null;
-        if (pub) {
-          const r = await applyOnline(pub, "rules (on its own)", 45000);
-          notes.push(
-            `Online store: ${r.shown} shown, ${r.hidden} hidden` +
-              (r.failed ? `, ${r.failed} failed` : "") +
-              (r.left ? `, ${r.left} next run` : ""),
-          );
-        }
+        await onlineAfterProducts();
       } else if (!b || ["FAILED", "CANCELED", "EXPIRED"].includes(b.status)) {
         await admin.from("shopify_conn").update({ bulk_id: null }).eq("id", 1);
         notes.push("Product export " + (b?.status ?? "missing") + (b?.errorCode ? " (" + b.errorCode + ")" : ""));
         ok = false;
       } else notes.push("Product export still running");
     } else if (!conn.full_at || Date.now() - new Date(conn.full_at).getTime() > 55 * 60 * 1000 || action === "full") {
-      const d = await gql(
-        `mutation($q: String!) { bulkOperationRunQuery(query: $q) { bulkOperation { id status } userErrors { message } } }`,
-        { q: bulkQuery(await onlinePub()) },
-      );
-      const r = d.bulkOperationRunQuery;
-      if (r.userErrors?.length) {
+      // deno-lint-ignore no-explicit-any
+      let r: any = null;
+      try {
+        const d = await gql(
+          `mutation($q: String!) { bulkOperationRunQuery(query: $q) { bulkOperation { id status } userErrors { message } } }`,
+          { q: bulkQuery(await onlinePub()) },
+        );
+        r = d.bulkOperationRunQuery;
+      } catch (e) {
+        if (!/access denied|bulk (queries|operations)/i.test((e as Error).message)) throw e;
+      }
+      const start = r?.bulkOperation?.id ?? PAGE;
+      if (r?.userErrors?.length) {
         notes.push("Export not started: " + r.userErrors.map((e: { message: string }) => e.message).join("; "));
         ok = false;
       } else {
-        await admin
-          .from("shopify_conn")
-          .update({ bulk_id: r.bulkOperation.id, bulk_started: new Date().toISOString() })
-          .eq("id", 1);
-        notes.push("Product export started");
+        const at = new Date().toISOString();
+        await admin.from("shopify_conn").update({ bulk_id: start, bulk_started: at }).eq("id", 1);
+        conn.bulk_id = start;
+        conn.bulk_started = at;
+        if (start !== PAGE) notes.push("Product export started");
       }
     }
 
@@ -1579,6 +1742,7 @@ Deno.serve(async req => {
       receipts = 0,
       newest = since,
       rewarded = 0,
+      paidOrders = 0,
       rewardsOn = true;
     let withCustomer = /read_customers/.test(conn.scope ?? ""),
       custIdOn = true;
@@ -1680,6 +1844,7 @@ Deno.serve(async req => {
         const { error } = await admin.from("shopify_order_lines").upsert(rows);
         if (error) throw new Error(error.message);
       }
+      paidOrders += await markPaid(d.orders.edges.map((e: { node: unknown }) => e.node));
       if (orders.length && receiptsOn) {
         let { error } = await admin.from("shopify_orders").upsert(orders);
         // customer_id comes with customers.sql; before that has run, save the receipts without it
@@ -1711,7 +1876,8 @@ Deno.serve(async req => {
       `${lines} sales lines` +
         (receiptsOn ? `, ${receipts} receipts` : "") +
         (after ? " (more next run)" : "") +
-        (rewarded ? `, ${rewarded} rewards orders` : ""),
+        (rewarded ? `, ${rewarded} rewards orders` : "") +
+        (paidOrders ? `, ${paidOrders} customer orders paid` : ""),
     );
 
     // 3. Shopify Capital repayments out of Shopify Payments (needs the payments scopes; reconnect to grant them).
@@ -1802,12 +1968,107 @@ Deno.serve(async req => {
         notes.push("Customers: " + (e as Error).message);
       }
     }
+
+    // 5. products page by page, with the time that is left (the whole run has to end within 150 seconds)
+    if (action !== "orders" && String(conn.bulk_id ?? "").startsWith(PAGE))
+      await loadPages(who === "timer" ? Math.max(10000, 110000 - (Date.now() - began)) : 30000);
   } catch (e) {
     ok = false;
     notes.push((e as Error).message);
   }
   await log(action === "tick" ? "auto" : "sync", ok, notes.join(" · "));
-  return json({ ok, notes });
+  return json({ ok, notes, more, loaded });
+
+  // Rules on "Run on its own": switch the Online Store to match, right after the products are fresh.
+  async function onlineAfterProducts() {
+    const { data: rules } = await admin.from("online_rules").select("enabled,auto").eq("id", 1).maybeSingle();
+    const pub = rules?.enabled && rules?.auto ? await onlinePub() : null;
+    if (!pub) return;
+    const r = await applyOnline(pub, "rules (on its own)", 45000);
+    notes.push(
+      `Online store: ${r.shown} shown, ${r.hidden} hidden` +
+        (r.failed ? `, ${r.failed} failed` : "") +
+        (r.left ? `, ${r.left} next run` : ""),
+    );
+  }
+
+  // Loads products and stock one page after another until done or out of time, saving its place after every page.
+  // Each save only lands if nobody else moved the place first, so the timer and an open screen never undo each other.
+  async function loadPages(budget: number) {
+    const t0 = Date.now(),
+      since = conn.bulk_started ?? new Date().toISOString();
+    const pub = await onlinePub();
+    let levels = 10;
+    try {
+      const l = await gql(`{ locations(first: 100) { nodes { id } } }`);
+      levels = Math.max(1, l.locations.nodes.length);
+    } catch {
+      /* 10 places is plenty for a small store */
+    }
+    // Shopify refuses a page that could cost over 1,000 points; this stays under, and halves if Shopify disagrees
+    let size = Math.max(1, Math.min(100, Math.floor(900 / (9 + 4 * levels)))),
+      place = String(conn.bulk_id),
+      done = false;
+    more = true;
+    while (!done && Date.now() - t0 < budget) {
+      // deno-lint-ignore no-explicit-any
+      let page: any;
+      try {
+        page = (await gql(pageQuery(pub, levels), { n: size, after: place.slice(PAGE.length) || null }))
+          .productVariants;
+      } catch (e) {
+        const m = (e as Error).message;
+        if (/throttled/i.test(m)) break; // Shopify wants a rest: carry on next run
+        if (/cost/i.test(m) && size > 1) {
+          size = Math.floor(size / 2);
+          continue;
+        }
+        // a saved place Shopify no longer knows: start over next time
+        if (/cursor/i.test(m)) await admin.from("shopify_conn").update({ bulk_id: null }).eq("bulk_id", place);
+        throw e;
+      }
+      const vars = [],
+        costs = new Map<number, number | null>();
+      for (const o of page.nodes) {
+        const v = variantRow(o),
+          lv = o.inventoryItem?.inventoryLevels;
+        if (lv?.pageInfo?.hasNextPage)
+          throw new Error("This store keeps stock in more places than the app can add up.");
+        for (const l of lv?.nodes ?? []) addStock(v, l.quantities);
+        vars.push(v);
+        if (v.inventory_item_id) costs.set(v.inventory_item_id, costOf(o));
+      }
+      await saveProducts(vars, costs);
+      done = !page.pageInfo.hasNextPage;
+      const next = done ? null : PAGE + page.pageInfo.endCursor;
+      const { data: moved, error } = await admin
+        .from("shopify_conn")
+        .update(done ? { bulk_id: null, full_at: new Date().toISOString() } : { bulk_id: next })
+        .eq("id", 1)
+        .eq("bulk_id", place)
+        .select("id");
+      if (error) throw new Error(error.message);
+      if (!moved?.length) {
+        done = false;
+        break; // another run is on it
+      }
+      if (next) place = next;
+    }
+    const { count } = await admin
+      .from("shopify_variants")
+      .select("variant_id", { count: "exact", head: true })
+      .gte("updated_at", since);
+    loaded = count ?? 0;
+    if (!done) {
+      notes.push(`${loaded} products loaded so far, the rest are on their way`);
+      return;
+    }
+    more = false;
+    // variants deleted in Shopify were not on any page
+    if (loaded > 100) await admin.from("shopify_variants").delete().lt("updated_at", since);
+    notes.push(`${loaded} products and stock updated`);
+    await onlineAfterProducts();
+  }
 
   // The Online Store channel's publication id, looked up once (needs the read_publications permission).
   async function onlinePub(): Promise<string | null> {
@@ -1877,51 +2138,48 @@ Deno.serve(async req => {
     return { shown, hidden, failed, left: todo.length - i };
   }
 
-  // reads the bulk export (one JSON object per line: variants, then their stock levels) into the tables
-  async function ingest(fileUrl: string) {
-    const text = await (await fetch(fileUrl)).text();
-    // deno-lint-ignore no-explicit-any
-    const vars = new Map<string, any>(),
-      costs = new Map<number, number | null>();
-    for (const line of text.split("\n")) {
-      if (!line) continue;
-      const o = JSON.parse(line);
-      if (o.__parentId && o.quantities) {
-        // a stock level row for the variant above it
-        const v = vars.get(o.__parentId);
-        if (!v) continue;
-        for (const q of o.quantities) {
-          if (q.name === "available") v.available += q.quantity ?? 0;
-          if (q.name === "on_hand") v.on_hand += q.quantity ?? 0;
-        }
-        continue;
-      }
-      if (!String(o.id ?? "").includes("ProductVariant")) continue;
-      const ii = o.inventoryItem ?? {};
-      vars.set(o.id, {
-        variant_id: num(o.id),
-        product_id: num(o.product?.id),
-        inventory_item_id: num(ii.id),
-        product_title: o.product?.title ?? "",
-        variant_title: o.title ?? "",
-        sku: (o.sku ?? "").replace(/^'/, ""),
-        barcode: o.barcode ?? "",
-        vendor: o.product?.vendor ?? "",
-        product_type: o.product?.productType ?? "",
-        status: o.product?.status ?? "",
-        price: o.price == null ? null : Number(o.price),
-        tracked: !!ii.tracked,
-        available: 0,
-        on_hand: 0,
-        updated_at: new Date().toISOString(),
-        tags: (o.product?.tags ?? []).join(", "),
-        category: o.product?.category?.fullName ?? "",
-        has_photo: !!o.product?.featuredMedia?.id,
-        online: typeof o.product?.publishedOnPublication === "boolean" ? o.product.publishedOnPublication : null,
-      });
-      if (ii.id) costs.set(num(ii.id)!, ii.unitCost?.amount == null ? null : Number(ii.unitCost.amount));
+  // one Shopify variant as a row of the app's copy; the stock is added up by addStock
+  // deno-lint-ignore no-explicit-any
+  function variantRow(o: any) {
+    const ii = o.inventoryItem ?? {};
+    return {
+      variant_id: num(o.id),
+      product_id: num(o.product?.id),
+      inventory_item_id: num(ii.id),
+      product_title: o.product?.title ?? "",
+      variant_title: o.title ?? "",
+      sku: (o.sku ?? "").replace(/^'/, ""),
+      barcode: o.barcode ?? "",
+      vendor: o.product?.vendor ?? "",
+      product_type: o.product?.productType ?? "",
+      status: o.product?.status ?? "",
+      price: o.price == null ? null : Number(o.price),
+      tracked: !!ii.tracked,
+      available: 0,
+      on_hand: 0,
+      updated_at: new Date().toISOString(),
+      tags: (o.product?.tags ?? []).join(", "),
+      category: o.product?.category?.fullName ?? "",
+      has_photo: !!o.product?.featuredMedia?.id,
+      online: typeof o.product?.publishedOnPublication === "boolean" ? o.product.publishedOnPublication : null,
+    };
+  }
+  // deno-lint-ignore no-explicit-any
+  function costOf(o: any): number | null {
+    const c = o.inventoryItem?.unitCost?.amount;
+    return c == null ? null : Number(c);
+  }
+  function addStock(
+    v: { available: number; on_hand: number },
+    quantities: { name: string; quantity: number | null }[] | null | undefined,
+  ) {
+    for (const q of quantities ?? []) {
+      if (q.name === "available") v.available += q.quantity ?? 0;
+      if (q.name === "on_hand") v.on_hand += q.quantity ?? 0;
     }
-    const all = [...vars.values()];
+  }
+  // deno-lint-ignore no-explicit-any
+  async function saveProducts(all: any[], costs: Map<number, number | null>) {
     for (let i = 0; i < all.length; i += 1000) {
       const { error } = await admin.from("shopify_variants").upsert(all.slice(i, i + 1000));
       if (error) throw new Error(error.message);
@@ -1935,6 +2193,31 @@ Deno.serve(async req => {
       const { error } = await admin.from("shopify_costs").upsert(cs.slice(i, i + 1000));
       if (error) throw new Error(error.message);
     }
+  }
+
+  // reads the bulk export (one JSON object per line: variants, then their stock levels) into the tables
+  async function ingest(fileUrl: string) {
+    const text = await (await fetch(fileUrl)).text();
+    // deno-lint-ignore no-explicit-any
+    const vars = new Map<string, any>(),
+      costs = new Map<number, number | null>();
+    for (const line of text.split("\n")) {
+      if (!line) continue;
+      const o = JSON.parse(line);
+      if (o.__parentId && o.quantities) {
+        // a stock level row for the variant above it
+        const v = vars.get(o.__parentId);
+        if (!v) continue;
+        addStock(v, o.quantities);
+        continue;
+      }
+      if (!String(o.id ?? "").includes("ProductVariant")) continue;
+      const v = variantRow(o);
+      vars.set(o.id, v);
+      if (v.inventory_item_id) costs.set(v.inventory_item_id, costOf(o));
+    }
+    const all = [...vars.values()];
+    await saveProducts(all, costs);
     // variants deleted in Shopify drop out of the copy
     const seen = new Set(all.map(v => v.variant_id));
     const { data: old } = await admin

@@ -18,6 +18,13 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.is_manager() from public, anon;
 grant execute on function public.is_manager() to authenticated;
 
+-- Is this the server itself: a timer (no sign-in at all) or an Edge Function (the server key)? A signed-in person whose
+-- login has no email is not: the role in the sign-in decides, not a missing email.
+create or replace function public.from_server() returns boolean language sql stable set search_path = public as $$
+  select coalesce(auth.jwt() ->> 'role', '') = 'service_role'
+      or (coalesce(auth.jwt() ->> 'role', '') = '' and coalesce(auth.jwt() ->> 'email', '') = '') $$;
+revoke all on function public.from_server() from public, anon;
+
 -- 1. Owner Desk, trial codes, trials: managers and the owner only
 do $$
 begin

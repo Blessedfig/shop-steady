@@ -29,9 +29,10 @@
     let sales = 0, cogsAll = 0, cogsNew = 0, usedSold = 0, full = 0, est = 0;
     const lines = [];
     (input.sold || []).forEach(s => {
-      const qty = Math.max(0, +s.qty || 0); if (!qty) return;
+      const qty = Math.max(0, +s.qty || 0);
+      if (!qty && !(s.idle && (targetFor(s.title) || {}).keep > 0)) return; // idle: on the keep list, no sale lately (restock.js)
       const net = +s.net || 0, min = isGame(s) ? m.game : m.book;
-      const costKnown = +s.cost > 0, cost = costKnown ? +s.cost : r2((net / qty) * (1 - min));
+      const costKnown = +s.cost > 0, cost = costKnown ? +s.cost : r2((qty ? net / qty : +s.price || 0) * (1 - min));
       sales += net; cogsAll += cost * qty;
       if (isUsed(s)) { usedSold += qty; return; }
       cogsNew += cost * qty; if (!costKnown) est++;
@@ -55,7 +56,7 @@
     });
     lines.sort((a, b) => TIER[a.tier].n - TIER[b.tier].n || (b.core ? 1 : 0) - (a.core ? 1 : 0) || b.sold - a.sold || String(a.title).localeCompare(String(b.title)));
     const sales30 = r2(sales * k30 * adj), cogs30 = r2(cogsNew * k30 * adj), gross = r2((sales - cogsAll) * k30 * adj);
-    // debt first (Christian, Dec 11: "with this order still paying down my debt"): the loan's automatic share of sales
+    // debt first: the loan's automatic share of sales
     // (Shopify Capital) and the extra paydown come out of what the store kept; only past that does it eat into restock
     const holdback = r2(sales30 * Math.max(0, Math.min(100, +input.holdPct || 0)) / 100), paydown = r2(Math.max(0, +input.debtPay || 0));
     const debtOut = r2(holdback + paydown), keptAfterDebt = r2(gross - debtOut);
@@ -229,6 +230,10 @@
   async function view(v) {
     v.append(head('Stock · ' + A.site().name, 'Buying budget', 'What sold comes back first. Then you see what is left to spend on new stock, and what that spending really does.'));
     if (!isMgr()) { v.append(h('div', { class: 'card' }, 'A manager or the owner plans the buying money.')); return; }
+    // The owner's set amount for the month (moneymap.js) leads: it is a limit, the rest of this screen is a suggestion.
+    const sm = A.stockMoney && A.stockMoney();
+    if (sm && sm.set) v.append(h('p', { class: sm.left < 0 ? 'msg warn' : 'msg' }, h('b', null, sm.left < 0 ? whole(-sm.left) + ' over your stock money this month. ' : whole(sm.left) + ' of your stock money left this month. '),
+      'The owner set ' + whole(sm.given) + '. ', h('a', { href: '#/moneymap' }, 'See it ›')));
     const set = B();
     const out = h('div', null, h('p', { class: 'small muted' }, 'Adding up what sold…')); v.append(out);
     const [sd] = await Promise.all([soldRows(+set.days || 30), slowShare()]);
@@ -296,7 +301,7 @@
       const p = calc(); view.p = p;
       const pct = n => (p.budget > 0 ? Math.max(0, Math.min(100, (n / p.budget) * 100)) : 0);
       const df = debtFree(debts(), { holdback: p.holdback, paydown: p.paydown });
-      const when = n => { if (n == null) return 'needs extra paydown'; if (!n) return 'now'; const d = new Date(today() + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+      const when = n => { if (n == null) return 'needs extra paydown'; if (!n) return 'now'; const d = new Date(A.addMonths(today(), n) + 'T12:00:00'); return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
       view.df = df; view.when = when;
       put(money1, h('h2', null, 'This month\'s buying money: ' + whole(p.budget)),
         h('div', { class: 'grid g2' }, h('div', { class: 'stat' }, h('b', null, whole(Math.min(p.reserved, p.budget))), h('span', null, 'restock money')),
@@ -473,5 +478,8 @@
     views: { buybudget: { t: 'Buying budget', ic: '🧮', render: view } } });
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && t.modules.includes('reinvest') && !t.modules.includes('buybudget')) t.modules.push('buybudget'); });
   if (A.addScreenTips) A.addScreenTips({ buybudget: 'Top: this month\'s buying money from real sales. Restock what sold comes first; the rest is free for new stock. Move the sliders to see break-even and cash.' });
-  W.SSBuyBudget = Object.assign({}, PURE, { soldRows });
+  // The month's money rules as set on this screen, and the already-ordered checks, for the one-list Restock screen (restock.js)
+  const money30 = () => { const b = B(); return { margins: rules(), cashRoom: cashRoom(), growPct: +b.grow, salesAdj: +b.adj, holdPct: +b.hold, committed: committedNow().total,
+    debtPay: b.debtEvery === 'week' ? Math.round(+b.debtPay * 52 / 12) : +b.debtPay }; };
+  W.SSBuyBudget = Object.assign({}, PURE, { soldRows, money30, targetFor, guard, queuedFor });
 })();

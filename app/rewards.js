@@ -59,6 +59,7 @@
         email: 'sam@example.com',
         name: 'Sam Rivera',
         phone: '7155551234',
+        phone_ok: false,
         member_no: '40128833',
         balance: 172,
         year_points: 342,
@@ -179,8 +180,138 @@
     };
     q.oninput = show;
     show();
-    c.append(q, out);
+    c.append(
+      q,
+      out,
+      h('p', { class: 'small' }, h('a', { href: '#/cardcheck' }, 'Check a phone number at the counter ›')),
+    );
     return c;
+  }
+  // ---------- is this really their phone number? ----------
+  // A number a customer typed in the rewards app counts at checkout only after someone on the team checked it once at the
+  // counter (rewards_confirm_phone in supabase/rewards.sql; any team member may). The member's own number is never shown
+  // here first: the customer has to say it.
+  const digitsOf = x => String(x || '').replace(/\D/g, '');
+  async function confirmPhone(no, phone) {
+    if (!digitsOf(no)) throw new Error('Scan the card, or type the number under its bars.');
+    if (digitsOf(phone).length < 10) throw new Error('Type the whole phone number, all 10 digits.');
+    if (A.demo || !A.sb) {
+      const m = SAMPLE.members.find(x => x.member_no === digitsOf(no));
+      if (!m) throw new Error('No card has that number.');
+      if (m.phone && m.phone !== digitsOf(phone).slice(-10))
+        throw new Error('That is not the number on this card. The customer can change it in their app.');
+      m.phone = digitsOf(phone).slice(-10);
+      m.phone_ok = true;
+      return m.name;
+    }
+    try {
+      return await rpc('rewards_confirm_phone', { p_member_no: digitsOf(no), p_phone: phone });
+    } catch (e) {
+      throw new Error(
+        /could not find the function|schema cache/i.test(e.message)
+          ? "The store's database needs its update first. Tell the owner. Until then the customer gives their email."
+          : /failed to fetch|network|load failed/i.test(e.message)
+            ? 'No internet right now. Try again in a minute.'
+            : e.message,
+      );
+    }
+  }
+  const phoneBox = () =>
+    h('input', {
+      type: 'text',
+      inputmode: 'tel',
+      autocomplete: 'off',
+      placeholder: '715 555 1234',
+      'aria-label': 'Phone number the customer says',
+    });
+  // The counter screen (#/cardcheck), open to Front desk too.
+  function cardCheck(v) {
+    v.append(
+      head(
+        'Front desk',
+        'Check a rewards phone number',
+        'Once per customer. After this, their phone number brings up their card at checkout.',
+      ),
+    );
+    if (!A.modOn('rewards')) {
+      v.append(h('div', { class: 'card' }, h('p', null, 'Store rewards are not switched on for this store.')));
+      return;
+    }
+    const said = h('div', { role: 'status', 'aria-live': 'polite' });
+    const no = h('input', {
+      type: 'text',
+      inputmode: 'numeric',
+      autocomplete: 'off',
+      placeholder: '8 numbers under the bars',
+      'aria-label': 'Card number',
+    });
+    const phone = phoneBox();
+    const took = code => {
+      no.value = digitsOf(code);
+      phone.focus();
+    };
+    const cam = h('div', { class: 'camwrap' });
+    const b = h('button', { class: 'btn', type: 'submit' }, 'This is their number');
+    const f = h(
+      'form',
+      { class: 'card grid' },
+      h('label', { class: 'f' }, '1. Scan their member card, or type the number under the bars', no),
+      A.scanner ? h('div', { class: 'row' }, A.scanner.camButton(took, cam, { once: true })) : null,
+      cam,
+      h('label', { class: 'f' }, '2. Ask "What is your phone number?" and type what they say', phone),
+      h('div', { class: 'row' }, b),
+      said,
+    );
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      // a scanner ends with Enter: go on to the phone, don't send a half form
+      if (digitsOf(no.value) && !phone.value.trim()) return phone.focus();
+      said.textContent = '';
+      b.disabled = true;
+      try {
+        const name = await confirmPhone(no.value, phone.value);
+        said.append(
+          h('p', { class: 'msg' }, h('b', null, '✓ Done: ' + name + '. '), 'Their phone number works at checkout now.'),
+        );
+        no.value = phone.value = '';
+        no.focus();
+      } catch (err) {
+        said.append(h('p', { class: 'msg err', role: 'alert' }, err.message));
+      }
+      b.disabled = false;
+    });
+    if (A.scanner) A.scanner.listen(v, took);
+    v.append(
+      f,
+      h(
+        'p',
+        { class: 'small muted' },
+        'Never read their number out to them. If it does not match, they can change it in their rewards app under Me. Until it is checked, their email works at checkout.',
+      ),
+    );
+  }
+  // The same check inside a member's row, for a shift lead and up. Only a database that knows (phone_ok) shows it.
+  function phoneCheck(m) {
+    if (m.phone_ok !== false) return null;
+    const phone = phoneBox();
+    const b = h('button', { class: 'btn ghost sm', type: 'button' }, 'This is their number');
+    b.onclick = () =>
+      busy(b, 'Checking…', async () => {
+        await confirmPhone(m.member_no, phone.value);
+        toast('Checked. Their phone number works at checkout now.');
+        A.route();
+      });
+    return h(
+      'div',
+      { class: 'phonecheck' },
+      h(
+        'p',
+        { class: 'small' },
+        h('b', null, m.phone ? 'Phone not checked yet. ' : 'No phone checked yet. '),
+        'With the customer at the counter, ask for their number and type what they say.',
+      ),
+      h('div', { class: 'row' }, phone, b),
+    );
   }
   function memberRow(m) {
     const row = h(
@@ -203,6 +334,8 @@
             m.member_no +
             (m.linked ? '' : ' · no Shopify sale yet'),
         ),
+        ' ',
+        m.phone && m.phone_ok === false ? h('span', { class: 'chip amber' }, 'phone not checked yet') : null,
       ),
     );
     row.addEventListener('toggle', async () => {
@@ -220,6 +353,7 @@
             ' points this year' +
             (m.last_order ? ' · last purchase ' + A.fmtDate(m.last_order) : ''),
         ),
+        phoneCheck(m) || '',
       );
       if (!A.demo && A.sb) {
         const { data } = await A.sb
@@ -553,4 +687,8 @@
     tiers: ['lead', 'manager', 'owner'],
     views: { rewards: { t: 'Store rewards', ic: '🎁', render: v => render(v), area: 'grow', group: 'Customers' } },
   });
+  // The counter check is its own small screen, open to every level whenever rewards are on (the rest stays lead and up).
+  A.VIEWS.cardcheck = { t: 'Check a rewards phone number', ic: '📇', hidden: true, area: 'grow', group: 'Customers' };
+  A.R.cardcheck = v => cardCheck(v);
+  A.tileGate.cardcheck = () => A.modOn('rewards');
 })();

@@ -102,7 +102,7 @@ window.SSCompareData = (function(){
     pct:[[10,19889],[20,34476],[25,41401],[30,49448],[40,65056],[50,83592],[60,105411],[70,135020],[75,153000],[80,175696],[90,251036],[95,335575],[99,659060]],
     pctSrc:{src:'DQYDJ, household income percentiles (Census CPS ASEC 2025, 2024 incomes, via IPUMS)', url:'https://dqydj.com/2025-average-median-top-household-income-percentiles/', year:2024},
     medians:[
-      {region:'US', t:'United States', v:83730, year:2024, src:'U.S. Census Bureau, Income in the United States: 2024 (P60-286)', url:'https://www.census.gov/library/publications/2025/demo/p60-286.html'},
+      {region:'US', t:'United States', v:87460, year:2025, src:'U.S. Census Bureau, Income in the United States: 2025 (P60-289)', url:'https://www.census.gov/library/publications/2026/demo/p60-289.html'},
       {region:'WI', t:'Wisconsin', v:77485, year:'2020-2024', src:'U.S. Census Bureau QuickFacts, Wisconsin (American Community Survey)', url:'https://www.census.gov/quickfacts/WI'},
       {region:'WI/Langlade', t:'Langlade County, WI', v:55878, year:2024, src:'Data USA, Langlade County (American Community Survey, ±$3,624)', url:'https://datausa.io/profile/geo/langlade-county-wi'}
     ]
@@ -148,7 +148,21 @@ window.SSCompareData = (function(){
     services:[['Raise prices for the work you\'re best at', 'Charge by value, not the hour.', 'Fixes low pay per hour'], ['Memberships or plans', 'Monthly plans smooth the income.', 'Fixes lumpy income'], ['Hire and lead', 'Pay someone for the routine work.', 'Fixes long hours']],
     rental:[['Price by the night and the season', 'Weekends and events higher.', 'Fixes low rate'], ['Mid-term stays', 'Traveling nurses and workers stay a month or more.', 'Fixes low occupancy'], ['Long-term lease', 'Steady rent, less cleaning.', 'Fixes the work per night']]
   };
-  return {CHECKED, METRICS, BENCH, INCOME, PLACES, TRY, SURVIVAL, WAGES, PIVOTS};
+  // Rough usual shares of sales by kind of store: gross margin, payroll, rent. NOT checked figures like BENCH above:
+  // bookstores follow ABA ABACUS (typical gross margin about 46%, payroll about 24%); the others are rough trade rules
+  // of thumb (hardware: NHPA cost-of-doing-business studies, about 35-45% margin). Deliberately wide. One table for Get
+  // loan-ready ("Before the banker sees it") and How you compare (a kind with no checked figure), so both say the same.
+  const RANGES = {
+    bookstore:{t:'bookstores', gm:[38, 46], pay:[15, 28], rent:[5, 12]},
+    hardware:{t:'hardware stores', gm:[35, 45], pay:[12, 22], rent:[3, 9]},
+    cafe:{t:'coffee shops', gm:[60, 75], pay:[25, 38], rent:[6, 12]},
+    salon:{t:'salons', gm:null, pay:[35, 55], rent:[6, 14]},
+    other:{t:'small shops', gm:[35, 55], pay:[10, 28], rent:[4, 12]},
+  };
+  // the row for a kind id (its base kind decides bookstore; anything else unknown is "small shops")
+  const rangeKind = (t, base) => RANGES[t] ? t : base === 'bookstore' ? 'bookstore' : 'other';
+  const rangeFor = (t, base) => Object.assign({k:rangeKind(t, base)}, RANGES[rangeKind(t, base)]);
+  return {CHECKED, METRICS, BENCH, INCOME, PLACES, TRY, SURVIVAL, WAGES, PIVOTS, RANGES, rangeKind, rangeFor};
 })();
 
 // The "Learn this" lesson on How you compare (Money, owner), its "?" line, and where it shows.

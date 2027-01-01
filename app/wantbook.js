@@ -1,6 +1,6 @@
 // "Order a book for a customer": one book, one customer, while they are still standing at the counter.
-// Christian, Dec 5 2026, after a customer asked for "A Tale of Two Rivers" (a small-press Schiffer hardcover) and then
-// declined because about a week was too slow: "We need an auto request for this."
+// Christian, Dec 5 2026, after a sale was lost because about a week
+// was too slow: "We need an auto request for this."
 //   1. When do they need it? Asked FIRST, because speed decided that sale.
 //   2. What did they ask for? Type it, paste the text from a screenshot of a search (on a phone, press and hold the text in
 //      the photo and Copy), scan the barcode, or (optional, AI) send the photo and the app reads the titles off it.
@@ -323,7 +323,7 @@
   const SHIP_EACH = { prh: 0, faire: 0, ssd: 0, hbg: 0, scholastic: 0, bookazine: 2, direct: 6 };
 
   // ---------- what was said at the counter ----------
-  // "she wants the third wandering inn by christmas, used is fine, for Heidi" -> {ask, needBy, usedOk, name, newOnly}
+  // "she wants the third wandering inn by christmas, used is fine, for Nora" -> {ask, needBy, usedOk, name, newOnly}
   // Works on spoken words (dictation has no punctuation) and on typed notes. today = 'YYYY-MM-DD'.
   const MONTHS = [
     'january',
@@ -383,7 +383,10 @@
     };
     let m;
     if ((m = cut(/\b(?:by|before|for|needs? it (?:by|for))\s+christmas(?:\s+eve)?\b/i))) {
-      out.needBy = ahead(11, /eve/i.test(m[0]) ? 23 : 22);
+      // the 22nd leaves room to wrap; once that has passed, the day itself, never next year's
+      const eve = /eve/i.test(m[0]),
+        t0 = iso(d0).slice(5);
+      out.needBy = ahead(11, eve ? (t0 > '12-23' ? 24 : 23) : t0 > '12-22' ? 25 : 22);
       out.needWords = 'before Christmas';
     } else if (
       (m = cut(
@@ -431,7 +434,7 @@
       out.needBy = iso(d);
       out.needWords = k;
     } else if (cut(/\b(?:no rush|whenever|no hurry)\b/i)) out.needWords = 'no rush';
-    // who it's for (a name the customer gave), "for Heidi", "name is Heidi", "it's for Max"
+    // who it's for (a name the customer gave), "for Nora", "name is Nora", "it's for Max"
     if (
       (m = cut(
         /\b(?:(?:her|his|their|the) name is|name'?s|for|it'?s for)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b(?!\s+(?:book|series|volume))/,
@@ -500,6 +503,7 @@
   function chargeFor(o, list, target) {
     const l = +list || 0;
     if (!o || o.cost == null) return l;
+    if (o.ok && l) return l; // a cent of rounding ($6.00 on $11.99) is on target: don't add a dollar for it
     const need = LO.priceFor(o.cost, target || 0.5);
     if (need <= l) return l;
     return Math.ceil(need) - 0.01 >= need ? Math.ceil(need) - 0.01 : Math.ceil(need) + 0.99;
@@ -844,7 +848,8 @@
       st = stageOf(x),
       out = [];
     const since = t => (t ? now - Date.parse(t) : 0);
-    const todayIso = new Date(now).toISOString().slice(0, 10);
+    // the store's own date: by UTC a Midwest evening is already tomorrow
+    const todayIso = new Date(now).toLocaleDateString('en-CA', { timeZone: s.tz || 'America/Chicago' });
     const who = x.name ? ' for ' + x.name : '';
     if (x.paid && (st === 'request' || st === 'buying') && since(x.paidAt || x.at) > (+s.alarmHours || 24) * HOUR)
       out.push({
@@ -863,8 +868,15 @@
         level: 'amber',
         t: 'Waiting ' + Math.floor(since(x.at) / DAY) + " days for the owner's OK" + who + '.',
       });
+    // rung up, but no finished sale has come back from Shopify: they backed out, or it was paid some other way
+    if (x.cartAt && !x.paid && ['request', 'buying', 'ordered'].includes(st) && since(x.cartAt) > HOUR)
+      out.push({
+        k: 'cart',
+        level: 'amber',
+        t: 'Rung up' + who + ', but no payment seen. Check the receipts before ordering it.',
+      });
     const due = x.pick && x.pick.at;
-    if (st === 'ordered' && due && LO.addDays(due, 3) < todayIso)
+    if (st === 'ordered' && /^\d{4}-\d\d-\d\d$/.test(due || '') && LO.addDays(due, 3) < todayIso)
       out.push({
         k: 'late',
         level: 'amber',
@@ -912,6 +924,7 @@
   }
   // Moving an order along (from the POS button or the app). Returns the fields to set, or null if that move isn't allowed.
   const MOVES = {
+    cart: ['request', 'buying', 'ordered'],
     paid: ['request', 'buying', 'ordered'],
     ordered: ['request', 'buying'],
     here: ['ordered', 'buying'],
@@ -922,15 +935,113 @@
   function move(x, to, whenIso, extra) {
     const st = stageOf(x),
       e = extra || {};
-    if (!MOVES[to] || !MOVES[to].includes(st)) return null;
+    // the book itself was scanned: it is here, even if nobody ever marked it ordered
+    const found = to === 'here' && e.scan && (st === 'request' || st === 'buying');
+    if (!found && (!MOVES[to] || !MOVES[to].includes(st))) return null;
+    // in the cart is not paid: the finished sale says that (paidFromSales), or a person does
+    if (to === 'cart') return { cartAt: whenIso, cartTitle: String(e.title || '').slice(0, 200) };
     if (to === 'paid') return { paid: true, paidAt: whenIso };
     if (to === 'ordered')
       return { status: 'special', orderedAt: whenIso, ref: String(e.ref || x.ref || '').slice(0, 60) };
-    if (to === 'here') return { arrivedAt: whenIso };
+    if (to === 'here') {
+      const ch = { arrivedAt: whenIso };
+      if (found) Object.assign(ch, { status: 'special', orderedAt: x.orderedAt || whenIso });
+      // an order taken by title learns its ISBN from the scan; one with another ISBN keeps it, and what came is noted
+      const got = LO.isbn13(e.isbn || '');
+      if (got && !x.isbn) ch.isbn = got;
+      else if (got && got !== LO.isbn13(x.isbn)) ch.gotIsbn = got;
+      return ch;
+    }
     if (to === 'told') return { toldAt: whenIso };
     if (to === 'picked') return { pickedAt: whenIso };
     if (to === 'cancel') return { cancelledAt: whenIso, why: String(e.why || 'other').slice(0, 20) };
     return null;
+  }
+  // ---------- undo a wrong tap ----------
+  // Each tap on the board keeps what it changed (old and new values) under that tap's own id, so it can be put back.
+  // Only while nothing has happened to the order since: an undo must never wipe out a newer step.
+  const UNDOABLE = ['ordered', 'here', 'told', 'picked', 'paid'];
+  function applyMove(x, ch, entry) {
+    const e = Object.assign({}, entry);
+    if (e.m && UNDOABLE.includes(e.to))
+      e.chg = Object.fromEntries(Object.keys(ch).map(k => [k, [x[k] === undefined ? null : x[k], ch[k]]]));
+    // approved or placed in the app after this tap: these change, and the tap can't be undone any more
+    if (e.chg && ch.status) ['doneAt', 'placedBy', 'list'].forEach(k => (e.chg[k] = [x[k] ?? null, x[k] ?? null]));
+    Object.assign(x, ch);
+    e.st = stageOf(x);
+    // undo is offered for a day: after that the old values are dropped, so the shared list stays small
+    x.log = (Array.isArray(x.log) ? x.log : [])
+      .map(l => {
+        if (!l || !l.chg || Date.parse(e.at) - Date.parse(l.at) < DAY) return l;
+        const { chg: _chg, ...rest } = l;
+        return rest;
+      })
+      .concat(e)
+      .slice(-20);
+  }
+  const canUndo = (x, e) =>
+    !!(e && e.chg && !e.undone) &&
+    (e.to === 'paid' ? !x.sale : stageOf(x) === e.st) &&
+    Object.entries(e.chg).every(([k, [, now]]) => (x[k] ?? null) === now);
+  // 'ok' (also when it was already undone), 'gone' = no such tap, 'moved-on' = something newer happened to the order
+  function undoMove(x, m, whenIso, by) {
+    const e = (x && Array.isArray(x.log) ? x.log : []).find(l => l && l.m === m && l.chg);
+    if (!e) return 'gone';
+    if (e.undone) return 'ok';
+    if (!canUndo(x, e)) return 'moved-on';
+    Object.entries(e.chg).forEach(([k, [old]]) => {
+      if (old === null) delete x[k];
+      else x[k] = old;
+    });
+    e.undone = whenIso;
+    x.log = x.log.concat({ to: 'undo', of: e.to, at: whenIso, by: by || '' }).slice(-20);
+    return 'ok';
+  }
+  // The last few taps that can still be put back, newest first.
+  function recentMoves(list, now, site) {
+    const out = [];
+    (list || [])
+      .filter(x => x && (!site || x.site === site))
+      .forEach(x =>
+        (Array.isArray(x.log) ? x.log : []).forEach(e => {
+          if (canUndo(x, e) && now - Date.parse(e.at) < DAY) out.push({ x, to: e.to, m: e.m, at: e.at });
+        }),
+      );
+    return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 12);
+  }
+  // Finished register sales -> the orders they paid for. lines = [{title, qty, at, order, cancelled, status, tag}]; tag is
+  // the hidden order id the Customer order button put on the line ("id" or "id:full"). A line that lost its tag is matched by
+  // its exact title, and only when one order fits. Marks those orders paid and returns how many; the same sale twice is fine.
+  function paidFromSales(list, lines) {
+    let n = 0;
+    (lines || []).forEach(l => {
+      if (!l || l.cancelled || !(l.qty > 0) || l.status !== 'PAID') return;
+      const [id, full] = String(l.tag || '').split(':'),
+        title = String(l.title || '').slice(0, 200);
+      const open = (list || []).filter(x => x && !x.paid && !['done', 'closed'].includes(stageOf(x)));
+      // someone already tapped Deposit paid: keep the sale's number, so that tap can no longer be undone
+      const byHand = id && (list || []).find(o => o && o.id === id && o.paid && !o.sale);
+      if (byHand && l.order) {
+        byHand.sale = String(l.order).slice(0, 30);
+        n++; // so it is saved
+      }
+      let x = id ? (list || []).find(o => o && o.id === id && !o.paid && stageOf(o) !== 'closed') : null;
+      if (!id && /^Special order/.test(title)) {
+        const near = open.filter(o => {
+          const gap = Date.parse(l.at) - Date.parse(o.cartAt);
+          return o.cartAt && o.cartTitle === title && gap > -5 * 60000 && gap < 12 * HOUR;
+        });
+        if (near.length === 1) x = near[0];
+      }
+      if (!x) return;
+      Object.assign(x, { paid: true, paidAt: l.at, sale: String(l.order || '').slice(0, 30) });
+      if (full === 'full' || (!id && /^Special order \(paid in full\)/.test(title))) x.paidFull = true;
+      x.log = (Array.isArray(x.log) ? x.log : [])
+        .concat({ to: 'paid', at: l.at, by: 'Sale ' + (l.order || '') })
+        .slice(-20);
+      n++;
+    });
+    return n;
   }
   // ---------- plans (the Shopify App Store listing) ----------
   // Christian approved Dec 19: Stock check free in every plan; Special orders $14 = tracker + alarm; Pro $29 adds the
@@ -946,6 +1057,118 @@
     return /pro/.test(n) ? 'pro' : /special|order/.test(n) ? 'orders' : n ? 'free' : fallback || 'free';
   }
   const allows = (plan, feature) => !!(PLANS[plan] || PLANS.free).has.includes(feature);
+
+  // ---------- the desk station (Christian, Dec 20 2026) ----------
+  // "Most of the front desk people would be communicating through that": the counter iPad sends a question to the
+  // desk (a computer, or the owner's phone when there's no computer), the desk answers, and the answer pops up on the
+  // iPad with a one-tap next step. Kept in the shared area 'posdesk' = {list:[ask...], names:{staffId:name}}.
+  // Legal check (docs/DESK-STATION-LEGAL.md): no customer phone/email in here (first name only), nothing recorded,
+  // kept DESK_KEEP_DAYS then deleted, staff told on the screen that the store keeps these.
+  const DESK_KINDS = {
+    ok: 'OK needed',
+    stuck: "I'm stuck",
+    return: 'Return or refund',
+    price: 'Price question',
+    other: 'Question',
+  };
+  const DESK_QUICK = {
+    ok: ['Yes, go ahead', 'No, sorry', 'Call me'],
+    stuck: ['Open Help me on the iPad', 'Coming over', 'Call me'],
+    return: ['Store credit is OK', 'Full refund is OK', 'No return on this one', 'Call me'],
+    price: ['Charge the sticker price', 'Take 10% off', 'Call me'],
+    other: ['Yes', 'No', 'Call me'],
+  };
+  const DESK_KEEP_DAYS = 90,
+    DESK_LATE_MIN = 5,
+    DESK_MAX = 400;
+  const deskClip = (x, n) =>
+    String(x == null ? '' : x)
+      .replace(/[\u0000-\u001f]/g, ' ')
+      .trim()
+      .slice(0, n);
+  // phone numbers and emails are taken out of anything the counter types (a first name is all the desk needs)
+  // (a 13-digit ISBN is not a phone number); scrubbed first, cut after, so half a number can't slip through
+  const deskScrub = t =>
+    deskClip(t, 2000)
+      .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
+      .replace(/(^|\D)(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '$1[phone]')
+      .slice(0, 300);
+  function deskTidy(doc, now) {
+    const d = doc && typeof doc === 'object' ? doc : {};
+    d.list = Array.isArray(d.list) ? d.list : [];
+    const cut = now - DESK_KEEP_DAYS * DAY;
+    d.list = d.list.filter(a => a && Date.parse(a.at) >= cut).slice(-DESK_MAX);
+    return d;
+  }
+  // a new question from the counter; returns the saved ask
+  function deskAsk(doc, q, now, id) {
+    const d = deskTidy(doc, now),
+      kind = DESK_KINDS[q && q.kind] ? q.kind : 'other';
+    const a = {
+      id: String(id || 'd' + now.toString(36) + Math.random().toString(36).slice(2, 6)),
+      kind,
+      text: deskScrub(q && q.text) || DESK_KINDS[kind],
+      ref: deskClip(q && q.ref, 60),
+      staff: deskClip(q && q.staff, 30),
+      device: deskClip(q && q.device, 60),
+      at: new Date(now).toISOString(),
+      status: 'open',
+    };
+    d.list.push(a);
+    if (d.list.length > DESK_MAX) d.list.splice(0, d.list.length - DESK_MAX);
+    return a;
+  }
+  // the desk's answer; null if the ask is gone or already answered (the first answer wins)
+  function deskAnswer(doc, id, ans, now) {
+    const d = deskTidy(doc, now),
+      a = d.list.find(x => x.id === id);
+    if (!a || a.status !== 'open') return null;
+    Object.assign(a, {
+      status: 'answered',
+      answer: deskClip(ans && ans.text, 300) || 'Seen',
+      by: deskClip(ans && ans.by, 40),
+      answeredAt: new Date(now).toISOString(),
+    });
+    return a;
+  }
+  // what the counter gets back for the asks it sent: only those ids, only what it needs
+  function deskReplies(doc, ids) {
+    const want = new Set((ids || []).map(String));
+    return ((doc && doc.list) || [])
+      .filter(a => a && want.has(a.id))
+      .map(a => ({
+        id: a.id,
+        kind: a.kind,
+        text: a.text,
+        status: a.status,
+        answer: a.answer || '',
+        by: a.by || '',
+        at: a.answeredAt || '',
+      }));
+  }
+  // the desk's list: open first (oldest first, "late" after DESK_LATE_MIN minutes), then today's answered ones
+  function deskBoard(doc, now) {
+    const list = ((doc && doc.list) || []).filter(Boolean),
+      names = (doc && doc.names) || {};
+    const who = a => names[a.staff] || (a.staff ? 'Staff ' + String(a.staff).slice(-4) : 'The counter');
+    const open = list
+      .filter(a => a.status === 'open')
+      .map(a => Object.assign({}, a, { who: who(a), mins: Math.max(0, Math.floor((now - Date.parse(a.at)) / 60000)) }))
+      .map(a => Object.assign(a, { late: a.mins >= DESK_LATE_MIN }))
+      .sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    const day = new Date(now).toISOString().slice(0, 10);
+    const done = list
+      .filter(a => a.status === 'answered' && String(a.answeredAt || '').slice(0, 10) === day)
+      .map(a => Object.assign({}, a, { who: who(a) }))
+      .reverse();
+    return { open, done, late: open.filter(a => a.late).length };
+  }
+  // Answering from a phone off the clock is work (FLSA: hourly staff are paid for it). Owners and salaried managers aren't
+  // clocked, so the note shows only for someone hourly who isn't clocked in.
+  const deskWorkNote = (hourly, clockedIn) =>
+    hourly && !clockedIn
+      ? "You're off the clock. Answering counts as paid work time: add the minutes to your hours."
+      : '';
 
   let justSaved = null; // the request just saved, for one tap to the owner
   const NEED = [
@@ -1020,11 +1243,26 @@
   }
 
   const api = {
+    DESK_KINDS,
+    DESK_QUICK,
+    DESK_KEEP_DAYS,
+    DESK_LATE_MIN,
+    deskScrub,
+    deskTidy,
+    deskAsk,
+    deskAnswer,
+    deskReplies,
+    deskBoard,
+    deskWorkNote,
     STAGES,
     stageOf,
     alarmsFor,
     track,
     MOVES,
+    applyMove,
+    undoMove,
+    recentMoves,
+    paidFromSales,
     move,
     PLANS,
     planOf,
@@ -1123,24 +1361,63 @@
   };
   let draft = null; // the request being built on this device
   // Kept on this device too, so a reload or a wifi blink mid-order loses nothing (round 4: the whole order was wiped).
-  const DKEY = 'ss-wantdraft';
+  // w29 (security): on the store tablet it is the tapped-in person's (A.personKey), and a lock clears it from the screen.
+  const DKEY = 'ss-wantdraft',
+    dkey = () => (A.personKey ? A.personKey(DKEY) : DKEY);
+  // Every saved draft key on this device (A.storeKeys works in every store; Object.keys(localStorage) only in the home one)
+  const draftKeys = () =>
+    (A.storeKeys ? A.storeKeys() : Object.keys(localStorage)).filter(
+      k => k === DKEY || (k && k.startsWith(DKEY + ':')),
+    );
+  // w31 (security): a draft past 12 hours is never used, so it is deleted (on load and on every lock), not left behind
+  const dropOld = () => {
+    try {
+      draftKeys().forEach(k => {
+        let o = null;
+        try {
+          o = JSON.parse(localStorage.getItem(k) || 'null');
+        } catch (e) {}
+        if (!fresh(o)) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  };
+  document.addEventListener('ss-lock', () => {
+    draft = null;
+    dropOld();
+  });
   const keepDraft = () => {
     try {
-      if (draft) localStorage.setItem(DKEY, JSON.stringify({ ...draft, cands: null, at: Date.now() }));
+      if (draft) localStorage.setItem(dkey(), JSON.stringify({ ...draft, cands: null, byN: A.me(), at: Date.now() }));
     } catch (e) {}
   };
   const dropDraft = () => {
     try {
-      localStorage.removeItem(DKEY);
+      localStorage.removeItem(dkey());
     } catch (e) {}
   };
+  const fresh = o => o && Date.now() - o.at < 12 * 36e5;
+  dropOld();
   const oldDraft = () => {
     try {
-      const o = JSON.parse(localStorage.getItem(DKEY) || 'null');
-      return o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
+      const o = JSON.parse(localStorage.getItem(dkey()) || 'null');
+      return fresh(o) && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
     } catch (e) {
       return null;
     }
+  };
+  // w29 (security): orders someone else left on this tablet with a deposit taken stay for the store, with who started
+  // them and the book only (never the customer's name, phone or words)
+  A.wantLeft = () => {
+    const out = [];
+    try {
+      draftKeys()
+        .filter(k => k !== dkey())
+        .forEach(k => {
+          const o = JSON.parse(localStorage.getItem(k) || 'null');
+          if (fresh(o) && +o.paid > 0) out.push({ title: o.title || '', paid: +o.paid, byN: o.byN || '' });
+        });
+    } catch (e) {}
+    return out;
   };
   const blankDraft = () => ({
     id: uid(),
@@ -1182,6 +1459,19 @@
 
   const timed = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
   // Different books behind the words (Open Library "works"). null = lookup unreachable.
+  // Wave 9 (zv326 #2): say why the lookup failed. A block by the app's own security settings is not "no internet".
+  function downSay() {
+    const why = window.SSBookLookup && SSBookLookup.whyDown ? SSBookLookup.whyDown() : 'down';
+    if (why === 'blocked')
+      return (
+        "The book lookup was blocked by this app's security settings (" +
+        SSBookLookup.blockedHost() +
+        '). It is not your internet. Tell the owner it needs an app fix. Your words are fine.'
+      );
+    if (why === 'offline')
+      return 'No internet on this device right now. Your words are fine. Try again when it is back.';
+    return "The book lookup site isn't answering right now. Try again in a minute. Your words are fine.";
+  }
   async function olWorks(q) {
     try {
       const r = await timed(
@@ -1286,7 +1576,9 @@
       head(
         'Customers · ' + A.site().name,
         'Order a book for a customer',
-        'When they need it, what they asked for, then every way to get a new copy: price, margin and the day it gets here.',
+        // Wave 9 (zv326 #5): front-desk staff don't see the word "margin"; the owner and managers still do
+        'When they need it, what they asked for, then every way to get a new copy: ' +
+          (isMgr() ? 'price, margin and the day it gets here.' : 'price and the day it gets here.'),
       ),
     );
     if (A.viewOn && A.viewOn('talk'))
@@ -1862,7 +2154,7 @@
             'p',
             { class: 'small' },
             d.down
-              ? "The book lookup can't be reached right now (no internet, or the lookup site is down). Your words are fine."
+              ? downSay()
               : "The lookup didn't find that one. It may be new, spelled differently, or not listed yet.",
           ),
           A.jotAdd
@@ -2322,7 +2614,8 @@
       redraw();
     });
     card.append(h('label', { class: 'f' }, "List price ($, printed on the book or the publisher's page)", listIn));
-    if (!d.list) card.append(hint('Type the list price to see margins.'));
+    if (!d.list)
+      card.append(hint(isMgr() ? 'Type the list price to see margins.' : 'Type the list price to see what to charge.'));
     const used = h('input', { type: 'checkbox', checked: !!d.usedOk });
     used.addEventListener('change', () => {
       d.usedOk = used.checked;
@@ -2350,7 +2643,7 @@
         const tags = [
           r.pick === o ? 'Recommended' : '',
           r.fastest === o ? 'Fastest' : '',
-          r.best === o ? 'Best margin' : '',
+          r.best === o ? (isMgr() ? 'Best margin' : 'Best for the store') : '',
         ].filter(Boolean);
         const fit = { ok: 'in time', tight: 'just in time', late: 'too late' }[o.fit] || '';
         const row = h(
@@ -2370,9 +2663,13 @@
               ? [
                   'Arrives about ' + A.fmtDate(o.at) + (fit ? ' (' + fit + ')' : ''),
                   o.cost != null ? 'our cost ' + money(o.cost) + ' (' + o.src + ')' : 'cost: type it',
-                  'margin ' +
-                    pct(o.margin) +
-                    (o.ok === false && o.need ? ', charge ' + money(o.need) + ' for ' + pct(set.target || 0.5) : ''),
+                  isMgr()
+                    ? 'margin ' +
+                      pct(o.margin) +
+                      (o.ok === false && o.need ? ', charge ' + money(o.need) + ' for ' + pct(set.target || 0.5) : '')
+                    : o.ok === false && o.need
+                      ? 'charge ' + money(o.need)
+                      : '',
                   o.min ? 'order minimum $' + o.min : '',
                 ]
                   .filter(Boolean)
@@ -2448,8 +2745,12 @@
         h(
           'p',
           { class: 'small' },
-          h('b', null, 'No source reaches the ' + pct(set.target || 0.5) + ' margin. '),
-          'Options: charge the price shown, add a special-order fee, combine it with other books from the same publisher to reach a better discount, or let the owner take a thinner margin this time.',
+          ...(isMgr()
+            ? [
+                h('b', null, 'No source reaches the ' + pct(set.target || 0.5) + ' margin. '),
+                'Options: charge the price shown, add a special-order fee, combine it with other books from the same publisher to reach a better discount, or let the owner take a thinner margin this time.',
+              ]
+            : [h('b', null, 'Every way costs the store a lot. '), 'Say the price shown. Not sure? Ask the owner.']),
         ),
       );
     const choice = (d.choice && opts.find(o => o.id === d.choice)) || r.pick;
@@ -2501,7 +2802,7 @@
                   r.fastest.t +
                   ', about ' +
                   A.fmtDate(r.fastest.at) +
-                  (r.fastest.margin != null ? ' (margin ' + pct(r.fastest.margin) + ')' : '') +
+                  (r.fastest.margin != null && isMgr() ? ' (margin ' + pct(r.fastest.margin) + ')' : '') +
                   '. Offer both if speed matters to them.',
               )
             : null,
@@ -2729,7 +3030,7 @@
       return {
         why:
           code === 'scope'
-            ? 'Shopify needs one more permission for pay links. The owner taps Connect again once in Settings > Shopify.'
+            ? 'Shopify needs one more permission for pay links. The owner taps Connect again once in Stock > Shopify.'
             : code === 'not-connected'
               ? "Shopify isn't connected to the app yet."
               : (data && data.hint) || "Shopify didn't answer.",
@@ -2944,7 +3245,7 @@
       const row = h(
         'div',
         { class: 'item' },
-        h('b', null, x.title || x.text),
+        h('b', null, (x.title || x.text) + (x.qty > 1 ? ' × ' + x.qty : '')),
         h(
           'span',
           { class: 'small' },
@@ -2965,7 +3266,21 @@
             .join(' · '),
         ),
       );
-      if (x.pay && x.pay.url)
+      if (x.payCheck)
+        row.append(
+          h(
+            'p',
+            { class: 'msg warn small paycheck', role: 'alert' },
+            h('b', null, 'Check the amount. '),
+            'Their pay link shows paid in Shopify' +
+              (x.payOrder ? ' (order ' + x.payOrder + ')' : '') +
+              (x.payCheck.amt != null
+                ? ', but only ' + money(x.payCheck.amt) + ' of ' + money(x.price || 0) + '.'
+                : ', but not how much was paid. Look at the order in Shopify.') +
+              ' It was not ordered by itself.',
+          ),
+        );
+      if (x.pay && x.pay.url && !x.payCheck)
         row.append(
           h(
             'div',
@@ -2996,7 +3311,9 @@
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'declined';
+                  A.closeWant(x, 'declined', 'they changed their mind');
+                  if (x.owe)
+                    toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.why = x.why || 'other';
                   x.doneBy = A.me();
                   x.doneAt = today();
@@ -3012,7 +3329,9 @@
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'skip';
+                  A.closeWant(x, 'skip', 'we did not order it');
+                  if (x.owe)
+                    toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.doneBy = A.me();
                   x.doneAt = today();
                   A.save();
@@ -3030,15 +3349,20 @@
     return box;
   }
   function mailto(x) {
-    const biz = (A.facts && A.facts()) || {};
+    const f = k => (A.facts && A.facts.get && A.facts.get('business.' + k)) || '';
     const e = directEmail(
       { email: (x.pick || {}).email, title: x.title, author: x.author, isbn: x.isbn, needBy: x.needBy },
-      { name: A.site().name, addr: biz.address || '', phone: biz.phone || '', owner: A.myName || '' },
+      {
+        name: A.site().name,
+        addr: [f('street'), f('city'), f('state'), f('zip')].filter(Boolean).join(', '),
+        phone: f('phone'),
+        owner: A.myName || '',
+      },
     );
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
   // ---------- paid pay links order themselves ----------
-  // Christian, Dec 11 2026, after texting a regular a pay link: "Tell him you will automatically order it when he
+  // Christian, Dec 11 2026: "Tell him you will automatically order it when he
   // purchases it." So when a link's Shopify order shows paid, the request is approved on its own and goes on the order
   // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
   // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).
@@ -3046,6 +3370,17 @@
     const m = (S().listorders || {})[S().site];
     return !(m && m.set && m.set.autoPaid === false);
   };
+  // What a paid link pays for. A link can be made for any amount (one cent, even), so "paid" alone never orders a book:
+  // 'full' = covers the price, 'deposit' = covers the deposit the store asks for, 'short' = less than that,
+  // 'check' = the amount or the price isn't known.
+  const payCovers = (x, amt) => {
+    const price = +x.price || 0;
+    if (amt == null || amt === '' || !isFinite(+amt) || !(price > 0)) return 'check';
+    if (+amt >= price - 0.005) return 'full';
+    const dep = A.depositFor ? A.depositFor(price).amount : 0;
+    return dep > 0 && +amt >= dep - 0.005 ? 'deposit' : 'short';
+  };
+  A.payCovers = payCovers;
   let lastCheck = 0;
   async function checkPaid(now) {
     if (!A.state || !S()) return;
@@ -3059,7 +3394,9 @@
     let paid = {};
     if (A.demo || open.every(x => x.pay.demo)) {
       if (!now) return; // the demo pretends they paid only when someone taps Check now
-      open.forEach(x => (paid[x.pay.id || x.id] = { order: '#1001', at: new Date().toISOString() }));
+      open.forEach(
+        x => (paid[x.pay.id || x.id] = { order: '#1001', at: new Date().toISOString(), paid: +x.price || 0 }),
+      );
     } else if (A.sb) {
       try {
         const { data } = await A.sb.functions.invoke('shopify-sync', {
@@ -3071,26 +3408,44 @@
         return;
       }
     }
-    let n = 0;
+    let n = 0,
+      part = 0,
+      odd = 0;
+    const got = [];
     open.forEach(x => {
       const hit = paid[x.pay.id || x.id];
       if (!hit) return;
-      n++;
-      x.paidAt = hit.at;
+      const what = payCovers(x, hit.paid);
       x.payOrder = hit.order;
-      x.paid = +x.price || x.paid || 0;
+      if (what === 'check' || what === 'short') {
+        // Paid, but not enough, or Shopify didn't say how much: a person looks before any money is spent on the book.
+        const was = JSON.stringify(x.payCheck || null);
+        x.payCheck = { why: what, at: hit.at, amt: hit.paid == null ? null : +hit.paid };
+        if (JSON.stringify(x.payCheck) !== was) odd++;
+        return;
+      }
+      n++;
+      got.push(x);
+      if (what === 'deposit') part++;
+      delete x.payCheck;
+      x.paidAt = hit.at;
+      x.paid = what === 'full' ? +x.price : +hit.paid;
       if (autoOn()) {
         approve(x, false, true);
         const p = x.pick || {};
         x.waitMin = p.min ? 'Waits for the next ' + (p.t || 'vendor') + ' order ($' + p.min + ' minimum)' : '';
       }
     });
-    if (n) {
+    if (odd && !n) {
+      A.save();
+      toast('A pay link was paid, but the amount needs a look before the book is ordered. See the request.');
+      if (location.hash.indexOf('wantbook') >= 0) A.route();
+    } else if (n) {
       A.save();
       toast(
         n === 1
-          ? 'Paid' +
-              (open[0].name ? ' by ' + open[0].name : '') +
+          ? (part ? 'Deposit paid' : 'Paid') +
+              (got[0].name ? ' by ' + got[0].name : '') +
               (autoOn() ? ': on the order list now.' : '. Approve it to order.')
           : n + ' pay links paid' + (autoOn() ? ': on the order list now.' : '.'),
         { mood: 'celebrating' },
@@ -3114,7 +3469,10 @@
           [
             x.name ? ' for ' + x.name : '',
             x.payOrder ? ' · Shopify order ' + x.payOrder : '',
-            ' · ' + money(x.price || 0) + ' paid',
+            ' · ' +
+              money(x.paid != null ? x.paid : x.price || 0) +
+              ' paid' +
+              (x.price && +x.paid < +x.price ? ' (deposit)' : ''),
             x.waitMin ? ' · ' + x.waitMin : x.status === 'special' ? ' · on the order list' : '',
           ].join(''),
         ),
@@ -3226,7 +3584,7 @@
   if (A.addScreenTips)
     A.addScreenTips({
       wantbook:
-        'Ask when they need it first. Then type, paste or photograph what they asked for, pick the edition, and offer the fastest or the best-margin way. They say yes: it goes to the owner. They say no: tap why.',
+        'Ask when they need it first. Then type, paste or photograph what they asked for, pick the edition, and offer the fastest way or the one best for the store. They say yes: it goes to the owner. They say no: tap why.',
     });
   if (window.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {

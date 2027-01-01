@@ -16,8 +16,11 @@
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const rank = () => RANK[S().tier] || 1;
   const isMgr = () => rank() >= 3;
+  // the store tablet: the person tapped in on "Who's working?" decides, not the tablet's login (wave 6)
+  const tabMgr = () => { if (!A.sharedTablet || !A.sharedTablet()) return isMgr(); const kw = A.whoNow && A.whoNow();
+    return !!kw && (RANK[A.levelOf(kw)] || 1) >= 3; };
   const today = () => isoDay(new Date());
-  const kind = () => (A.btype && A.btype().usesIsbn) ? 'books' : 'other';
+  const kind = () => (A.btype && A.btype().usesIsbn) ? 'books' : A.modOn && (A.modOn('units') || A.modOn('turnover')) ? 'rooms' : 'other';
   const X = () => { const s = S(); s.upkeep = s.upkeep || {}; const x = s.upkeep[s.site] = s.upkeep[s.site] || {};
     x.done = x.done || {}; x.hist = x.hist || {}; x.every = x.every || {}; x.off = x.off || {}; x.left = x.left || {}; return x; };
   const peek = () => ((S().upkeep || {})[S().site]) || {done:{}, hist:{}, every:{}, off:{}, left:{}};
@@ -73,7 +76,7 @@
   const who = n => String(n || '').replace(/ \(sample\)$/, '');
   const leftText = (x, t) => { const l = ((x || {}).left || {})[t.id];
     return l && l.d === today() ? 'left for the owner by ' + who(l.by) + ' at ' + A.fmtTime(l.at) : ''; };
-  function markLeft(t){ X().left[t.id] = {d:today(), by:A.me(), at:new Date().toISOString()}; A.save(true); toast('Left for the owner: ' + t.t); }
+  function markLeft(t){ X().left[t.id] = {d:today(), by:A.me(), at:new Date().toISOString()}; A.save(true); toast('↷ Left for the owner: ' + t.t); } // anchor 10 (a12): the same kind of word as Done's ✓
 
   // ---------- the screen ----------
   function taskRow(t, x, redraw, pre){
@@ -96,7 +99,10 @@
     if (src) d.append(h('p', {class:'small muted'}, 'Why this often: ' + src[0] + ' ', h('a', {href:src[2], target:'_blank', rel:'noopener'}, src[1])));
     const hist = (x.hist || {})[t.id] || [];
     if (hist.length > 1) d.append(h('p', {class:'small muted'}, 'Before: ' + hist.slice(1).map(e => fmt(e.d)).join(', ')));
-    if (isMgr()){
+    // Wave 6 (zv304, council B14): on the store tablet a Front desk tap-in can't change or drop a safety check
+    // a tap-in lowers S.tier to that person's level (shell.js tapSync); the tablet's own level is kept in S.ownTier
+    if ((isMgr() || (RANK[S().ownTier] || 1) >= 3) && t.area === 'safety' && !tabMgr()) d.append(h('p', {class:'small muted up-locked'}, '🔒 How often and "We don\'t have this" on a safety check need a manager. ', h('a', {href:'#/kiosk'}, 'Tap in with a PIN')));
+    else if (isMgr()){
       const opts = [1, 3, 7, 14, 30, 90, 182, 365];
       const sel = h('select', {'aria-label':'How often: ' + t.t}, h('option', {value:''}, 'Suggested: ' + U.everyLabel(t.every)),
         ...opts.map(o => h('option', {value:o, selected:own === o ? '' : null}, U.everyLabel(o))));
@@ -177,42 +183,119 @@
   // Wave 2 (zv267, council r120 B14): the "more for the shift lead or owner" part opens to list those jobs. Closing with
   // nobody of a higher level on the clock, the closer marks each "Done" or "Left for the owner" (name and time kept).
   let othersOpen = false; // the list stays open while the closer works down it (this device only)
-  const higherOn = () => { try { return (window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
+  // w31 (a08): a manager whose start time went to the owner (clock-in refused) is working too (SSShifts.workingNow)
+  const higherOn = () => { try { const SH = window.SSShifts; return (SH && SH.workingNow ? SH.workingNow() : SH && SH.onClock ? SH.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
+  // Anchor 6 (a10): once this person has clocked out for the day, "Nobody above you is on the clock" is not for them
+  // w28 (a10): "Nobody above you" next to "Still on the clock: Sam" read as wrong. It names who is meant.
+  const noneOn = () => rank() >= RANK.lead ? 'No manager or owner' : 'No shift lead, manager or owner';
+  const leftToday = () => { try { return !!(window.SSShifts && SSShifts.outToday && SSShifts.outToday(SSShifts.meName())); } catch(e){ return false; } };
   // Wave 3 (zv277): each button names its job, a marked row folds to one line, a job marked Done tonight stays on the
   // list (so the count holds), and the end reads "All N marked ✓". Done redraws the list in place (no page redraw).
   const doneText = (x, t) => { const d = ((x || {}).done || {})[t.id];
     return d && d.d === today() ? 'done by ' + who(d.by) + (d.at ? ' at ' + A.fmtTime(d.at) : '') : ''; };
-  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
+  // numbered lines, not a list inside the list (the closing list counts its rows)
+  const howBox = t => { const ol = h('div', {class:'small up-howsteps', hidden:true}, t.how.map((x, i) => h('p', null, (i + 1) + '. ' + x)));
+    return h('div', {class:'up-how'}, h('button', {type:'button', class:'linkbtn small', 'aria-expanded':'false', 'aria-label':'How to do it: ' + t.t,
+      onclick:e => { ol.hidden = !ol.hidden; e.currentTarget.setAttribute('aria-expanded', String(!ol.hidden)); }}, 'How to do it'), ol); };
+  const tonight = o => o.t.who !== 'pro' && (U.everyOf(o.t, today(), (peek().every || {})[o.t.id]) < 90 || (((peek().done || {})[o.t.id] || {}).d && o.s.late === 0));
+  // Wave 6 (zv304, council B14): a safety check due tonight shows on the closing list itself, with who may do it
+  // fixw33 (anchor 21, a12): "· Left for a shift lead, manager or owner" beside a "Left for the owner" button read as done.
+  // The row says who does it; the button says what tapping it does (Leave for the owner); each row is its own box.
+  // fixw38 (anchor 26, a10): four alike "Leave for the owner" buttons: each one now names its check, like Done does.
+  const WHOUP = {lead:'shift lead or above', manager:'manager or owner', owner:'the owner'};
+  // fixw34 (anchor 22, a10): one "Who:" wording for every safety row, in the box and in the list below it
+  const whoSay = w => w === 'staff' ? 'Anyone' : WHOUP[w] || 'the owner';
+  // Anchor 7 (a10): "Walk the exit routes" (anyone) gets Done and Left for the owner right here, like the lead jobs below
+  // Dec 27 anchor 14 (a10, a12): a check above this person's level has no Done: its row says who it is left for. Rows keep
+  // the schedule's order, so a row marked Done stays in place as one line (with Undo for 2 minutes).
+  function safetyBox(all, act){ const x = peek(), order = tasks().map(t => t.id);
+    const due = all.filter(o => o.t.area === 'safety' && tonight(o)).map(o => o.t), done = tasks().filter(t => t.area === 'safety' && doneText(x, t) && !due.includes(t));
+    if (!due.length && !done.length) return null;
+    const rows = due.concat(done).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (rows.length > 1 ? 's' : '') + ' due tonight'),
+      // w28 (a10): a screen reader read a check's buttons with the next check's name: each row is one named group
+      h('div', {class:'small'}, rows.map(t => doneText(x, t) ? h('p', {class:'up-done', 'data-task':t.id, role:'group', 'aria-label':t.t}, '✓ ' + t.t + ' · ' + doneText(x, t), undoBtn(x, t))
+        : leftText(x, t) ? h('p', {class:'up-left', 'data-task':t.id, role:'group', 'aria-label':t.t}, '↷ ' + t.t + ' · ' + leftText(x, t), undoBtn(x, t, 'left'))
+        : !mineTo(t) ? h('p', {class:'up-notmine up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), h('span', {class:'muted'}, ' · Who: ' + (WHOUP[t.who] || 'the owner')),
+          act && !leftToday() ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner: ' + t.t)) : null)
+        // fixw37 (anchor 25, a10): which rows are yours, at a glance: a "You" tag by the check's name
+        // fixw39 (anchor 27, a10, a12): "Who:" is its own part after the name, so a reader that lists the row's words in
+        // order never puts "Who: Anyone" before this row's name (it read as the row above)
+        : h('p', {class:'up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), ' ', h('span', {class:'chip calm up-you'}, 'You'), h('span', {class:'up-who'}, ' · Who: ' + whoSay(t.who) + '. '), h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
+          // fixw34 (anchor 22, a10, a12): a bare "Done" was tapped for the row above. The button names its own check.
+          h('span', {class:'row up-safebtns'}, h('span', {class:'small up-yours'}, 'You can do this one:'), h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done: ' + t.t),
+            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner: ' + t.t))))),
+      due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? noneOn() + ' is on the clock: do yours, and tap Leave for the owner on the others.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+  // Undo on a Done for 2 minutes, for the person who did it (or a manager), at a level that may do it
+  // fixw35 (anchor 23, a10): "Leave for the owner" gets the same Undo. Never on the store tablet's lock screen, and once
+  // the person who tapped it has clocked out, only a manager's or the owner's PIN takes it back (as on the checklist).
+  const lockScreen = () => !!(A.sharedTablet && A.sharedTablet()) && !(A.whoNow && A.whoNow());
+  function undoBtn(x, t, k){ k = k || 'done'; const d = (x[k] || {})[t.id], left = d && d.at ? 120000 - (Date.now() - Date.parse(d.at)) : 0;
+    if (!d || left <= 0 || lockScreen() || (k === 'done' && !mineTo(t)) || !(isMgr() || (A.samePerson ? A.samePerson(d.by, A.me()) : d.by === A.me()))) return null;
+    const undo = e => { const y = X(), cur = y[k][t.id];
+      if (!cur || Date.now() - Date.parse(cur.at) > 120000) return toast('Too late to undo. Tell the owner if it was not done.');
+      if (k === 'left') delete y.left[t.id];
+      else { const hs = y.hist[t.id] || []; if (hs[0] && hs[0].at === cur.at) hs.shift();
+        if (hs[0]) y.done[t.id] = hs[0]; else delete y.done[t.id]; }
+      A.save(true); toast('Undone: ' + t.t); redo(e); };
+    const b = h('button', {type:'button', class:'linkbtn small up-undo', 'aria-label':(k === 'left' ? 'Undo Left for the owner: ' : 'Undo Done: ') + t.t, onclick:e => {
+      if (!isMgr() && A.tickerOut && A.tickerOut(d) && A.pinAsk){ const row = e.target.closest('[data-task]'), n = who(d.by);
+        return A.pinAsk(row, null, [h('b', null, n + ' did this and has clocked out.'), ' To undo it, a manager or the owner types their PIN.'], 'Manager PIN to undo', () => undo({target:row})); }
+      undo(e); }}, 'Undo');
+    setTimeout(() => b.remove(), left); return h('span', null, ' ', b); }
+  // Dec 27 (a10): a row that folds to one line keeps its height, so the rows under it don't move up under the next tap
+  const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (!old) return;
+    const hs = {}; old.querySelectorAll('[data-task]').forEach(r => { hs[r.dataset.task] = Math.max(r.offsetHeight, parseFloat(r.style.minHeight) || 0); });
+    old.replaceWith(nb || ''); if (nb) nb.querySelectorAll('[data-task]').forEach(r => { const hh = hs[r.dataset.task]; if (hh && r.offsetHeight < hh) r.style.minHeight = hh + 'px'; }); };
+  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null;
+    // Dec 27 anchor 11 (a10): a safety check due tonight is in the safety box only, not counted again below it
+    const inBox = t => part === 'close' && t.area === 'safety', all = dueList().filter(o => !(inBox(o.t) && tonight(o)));
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
-    const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
+    const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && !inBox(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
     // Wave 4 (zv284, council r122 #16): a 9 pm closer saw yearly and book-a-pro jobs every night. Pro jobs go to the
     // owner, never the closing list; a job done every 3 months or less often shows only on the night it falls due.
     // Rows keep the schedule's order, so a row marked Done stays where it was.
-    const tonight = o => o.t.who !== 'pro' && (U.everyOf(o.t, today(), (peek().every || {})[o.t.id]) < 90 || (((peek().done || {})[o.t.id] || {}).d && o.s.late === 0));
     const order = tasks().map(t => t.id), others = all.filter(o => !isMgr() && !mineTo(o.t) && (part !== 'close' || tonight(o))).concat(doneOthers)
       .sort((a, b) => order.indexOf(a.t.id) - order.indexOf(b.t.id)), rest = others.length;
-    if (!n && !rest) return null;
+    const safe = part === 'close' ? safetyBox(dueList(), !higherOn()) : null;
+    if (!n && !rest) return safe ? h('div', {class:'small up-dueline'}, safe) : null;
     const s = k => k + ' thing' + (k > 1 ? 's' : ''), above = rank() >= RANK.lead ? 'the owner' : 'the shift lead or owner';
     const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
       : '🧹 Cleaning and upkeep: ' + s(rest) + ' for ' + above + '.');
+    if (safe) line.firstChild.after(safe);
     if (!rest) return line;
     const act = part === 'close' && !higherOn();
     const marked = o => doneText(peek(), o.t) || leftText(peek(), o.t);
     // Wave 4 (zv284): "Nothing more before you leave" while the drawer, doors and clock out were still open. It counts the
     // closing steps left first.
     const stepsLeft = () => { const c = window.SSShifts && SSShifts.checkCount ? SSShifts.checkCount('close') : {done:0, total:0}; return Math.max(0, c.total - c.done); };
-    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'Lead jobs all marked; ' + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked ✓. Nothing more before you leave.')
-      : (n ? rest + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
+    // Anchor 7 (a10): "Left for the owner" read as ✓ done. Done and left are counted apart, and "N more" counts down.
+    const tally = () => { const d = others.filter(o => doneText(peek(), o.t)).length, l = others.filter(o => !doneText(peek(), o.t) && leftText(peek(), o.t)).length;
+      return [d ? d + ' done ✓' : '', l ? l + ' left for the owner ↷' : ''].filter(Boolean).join(', ') + '. '; };
+    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'All ' + rest + ' lead jobs marked: ' + tally() + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked: ' + tally() + 'Nothing more before you leave.')
+      : (n ? others.filter(o => !marked(o)).length + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : line.querySelector('.up-above') ? 'Tap to mark each one.' : noneOn() + ' is on the clock: tap to mark each one.'); // Dec 27 anchor 8 (a10): said once
     const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
     box.addEventListener('toggle', () => { othersOpen = box.open; });
+    // Dec 27 anchor 8 (a10): the list stays open after each Done or Left for the owner, across a redraw too
+    // (data-keepopen: a background sync waits for 5 seconds after the tap, so the list doesn't redraw under the next tap)
+    let kt = 0; const keepOpen = () => { othersOpen = true; box.open = true; box.dataset.keepopen = 'upothers'; clearTimeout(kt); kt = setTimeout(() => { delete box.dataset.keepopen; }, 5000); };
+    // Anchor 3 (a10): marking the last job folded the rows, the page moved up, and the next tap hit "Lights off". The list
+    // keeps its height (with "All N marked ✓" on top) until the person taps somewhere else.
+    const hold = () => { if (box.style.minHeight) return; box.style.minHeight = box.offsetHeight + 'px'; box.style.overflowAnchor = 'none'; // no scroll jump either
+      const off = e => { if (box.contains(e.target)) return; document.removeEventListener('click', off, true); setTimeout(() => { box.style.minHeight = ''; box.style.overflowAnchor = ''; }, 0); };
+      document.addEventListener('click', off, true); };
     const draw = () => { head.textContent = sum(); box.replaceChildren(head,
-      act ? h('p', {class:'small'}, 'You are closing and nobody above you is on the clock. For each one, tap Done if you did it, or Left for the owner. Your name and the time are kept.')
+      act ? h('p', {class:'small'}, 'For each one, tap Done if you did it, or Leave for the owner. Your name and the time are kept.')
         : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
       h('ul', {class:'up-others'}, others.map(o => { const mk = marked(o);
-        if (mk) return h('li', {class:'up-marked'}, '✓ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
-        return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
-          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
-            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
+        if (mk) return h('li', {class:'up-marked'}, doneText(peek(), o.t) ? '✓ ' : '↷ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
+        // council r123 B17: the closer sees how to do it, what to see and hear, and what to do if it fails
+        return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (o.t.area === 'safety' ? 'Who: ' + whoSay(o.t.who) : WHO[o.t.who] || '')),
+          act && o.t.how ? howBox(o.t) : null,
+          // Wave 12 (a10): a safety check above this person's level. Dec 27 anchor 11 (a10): neither button looks picked
+          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm' : 'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { hold(); markDone(o.t); draw(); keepOpen(); }}, o.t.area === 'safety' ? 'Done: ' + o.t.t : 'Done') : null,
+            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm up-leftmain' : 'btn quiet sm', 'aria-label':'Leave for the owner: ' + o.t.t, onclick:() => { hold(); markLeft(o.t); draw(); safeNow(); keepOpen(); }}, 'Leave for the owner')) : null); }))); };
+    const safeNow = () => { const sb = line.querySelector('.up-safety'); if (sb) sb.replaceWith(safetyBox(dueList(), act) || ''); }; // the box above says ↷ too
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };
 

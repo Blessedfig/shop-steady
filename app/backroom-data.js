@@ -138,9 +138,9 @@
     deep:[
       {t:'Why numbers beat gut feel', p:['A keep number turns "I think we need more" into a rule everyone can follow, even a new hire. It also stops overbuying: if three copies are already coming, a keep of 2 means order none.']},
       {t:'When the count is wrong', p:['Keep numbers only work if the shelf count is right. If books come in but never get counted into Shopify, the app thinks the shelf is empty and keeps suggesting more. That\'s why checking in deliveries matters (see Orders all in?).']}],
-    ev:[['In a simulation of store replenishment, unrecorded stock loss as small as 1% of average demand made the inventory record wrong enough to disrupt reordering; about 17% of shopper demand was lost to empty shelves.', 'Kang & Gershwin, MIT, "Information inaccuracy in inventory systems" (2004)', 'https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf', 'some']],
+    ev:[['In a simulation of store replenishment, unrecorded stock loss as small as 1% of average demand made the inventory record wrong enough to disrupt reordering; about 17% of shopper demand was lost to empty shelves.', 'Kang & Gershwin, MIT, "Information inaccuracy in inventory systems" (2004)', 'https://dspace.mit.edu/handle/1721.1/36193', 'some']],
     links:[['Keep in stock','#/keepstock'],['What will sell','#/trends']],
-    sources:['https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf'],
+    sources:['https://dspace.mit.edu/handle/1721.1/36193'],
     unsure:['That volume 1 sells the rest of a series is booksellers\' experience, not a study we found. The Core rule (3+ sold, or asked for) is this store\'s own.']},
 
   trends: {ch:'backroom', ic:'📈', t:'What will sell: your own customers first, the charts second', min:3, who:'lead',
@@ -229,9 +229,9 @@
       owner:'If the receiving step keeps getting skipped, make it someone\'s named job.'},
     deep:[
       {t:'Why records drift without check-in', p:['When stock comes in but isn\'t counted, the system thinks you have less than you do and keeps suggesting more. When stock goes missing without a record, it thinks you have more, and never reorders. Either way the shelf and the screen stop agreeing.']}],
-    ev:[['Even when unrecorded stock loss is as small as 1% of average demand, the record error grows large enough to disrupt replenishment; at that rate about 17% of demand was lost to out-of-stocks in the simulation, and larger losses can freeze reordering entirely.', 'Kang & Gershwin, MIT (2004)', 'https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf', 'some']],
+    ev:[['Even when unrecorded stock loss is as small as 1% of average demand, the record error grows large enough to disrupt replenishment; at that rate about 17% of demand was lost to out-of-stocks in the simulation, and larger losses can freeze reordering entirely.', 'Kang & Gershwin, MIT (2004)', 'https://dspace.mit.edu/handle/1721.1/36193', 'some']],
     links:[['Orders all in?','#/allin'],['Receiving','#/receiving'],['Report damage','#/damage']],
-    sources:['https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf'],
+    sources:['https://dspace.mit.edu/handle/1721.1/36193'],
     unsure:['The simulation is about stock going missing; boxes that arrive but never get counted cause the mirror-image error. Both break the same thing: the record no longer matches the shelf.']},
 
   regulars: {ch:'backroom', ic:'🧠', t:'Remembering regulars (without a memory test)', min:3, who:'manager',
@@ -260,7 +260,7 @@
   bills: {ch:'backroom', ic:'🧾', t:'Bills: know who you owe, pay on their site, never late', min:3, who:'manager',
     now:'A late payment costs a fee now and a credit hit later, and it usually happens because nobody was sure who held the card. This screen answers that first.',
     tip:'Every account shows who really holds it and their own pay page. Turn on AutoPay for at least the minimum.',
-    short:['Store bills get confusing fast: a store card run by a bank, a vendor on terms, a credit line with a different due date. Late fees average about $31 on credit cards, and payment history is the biggest part of a credit score.',
+    short:['Store bills get confusing fast: a store card run by a bank, a vendor on terms, a credit line with a different due date. Late fees averaged about $32 at the big credit card companies in 2022 (CFPB), and payment history is the biggest part of a credit score.',
       'This screen lists every account with who holds it, when it\'s due and the lender\'s own sign-in page. You pay on their site; the app never stores a password or pays for you. "I paid" keeps the cash forecast true.'],
     steps:['Add each account: who it\'s with, and the issuer if it\'s a store-branded card.',
       'Paste a statement or due-date email; the balance, minimum and due date fill in.',
@@ -297,7 +297,7 @@
     deep:[
       {t:'Why the resale certificate matters to both sides', p:['In Wisconsin, every sale is taxable until proven otherwise. A complete, signed S-211 is the vendor\'s proof that you\'ll resell the books, which is why they won\'t sell to you tax-free without it.',
         'It\'s a promise on your side too: if you use something bought tax-free (say, a book you keep), you owe use tax on it.']},
-      {t:'Lost your EIN letter?', p:['The IRS won\'t send a new CP 575, but it will send a 147C letter that says the same thing. Call the IRS Business and Specialty Tax Line to ask for one.']}],
+      {t:'Lost your EIN letter?', p:['Check your IRS Business Tax Account online first: some owners can download a digital CP 575 there, and the IRS says it can stand in for the original. If you can\'t, call the IRS Business and Specialty Tax Line and ask for a 147C letter. Call the IRS Business and Specialty Tax Line to ask for one.']}],
     ev:[['Wisconsin S-211 instructions: a seller who gets a fully completed certificate no later than 90 days after the sale is relieved of responsibility for the tax on sales it covers; sales are taxable until the contrary is established; a buyer who uses an item bought for resale owes use tax.', 'Wisconsin Department of Revenue, S-211 instructions', 'https://www.revenue.wi.gov/DORForms/s-211-inst.pdf', 'strong']],
     links:[['Business papers','#/papers'],['Business details','#/bizinfo']],
     sources:['https://www.revenue.wi.gov/DORForms/s-211-inst.pdf'],
@@ -319,7 +319,7 @@
     deep:[
       {t:'Why the app doesn\'t just let an AI read everything', p:['A pile of chat text is hard to trust and hard to find things in. A fact the app knows its place for (open hours, a vendor minimum, a step in closing) is used by every screen that needs it, and you checked it on the way in.']},
       {t:'Keeping your private life private', p:['Chats that look personal (health, family, relationships, faith) and picture prompts are hidden from the list by default and never leave your device. You can show them if the sort got one wrong. The chat text itself is never saved; only the lines you keep, with where they came from.']},
-      {t:'Make your AI answer for the store', p:['Give the AI a short store card (name, kind of store, town, hours) in a project\'s instructions, and ask it to end useful answers with labelled lines (FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST:, IDEA:). Paste those lines into the app and it files them with plain rules.']},
+      {t:'Make your AI answer for the store', p:['Give the AI a short store card (name, kind of store, town, hours) in a project\'s instructions, and ask it to end useful answers with labeled lines (FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST:, IDEA:). Paste those lines into the app and it files them with plain rules.']},
       {t:'Ask business questions in a tested shape', p:['Tested side by side on the same January-sales question, a bare question got generic ideas and a coupon that broke the margin rule. Giving the AI a role, your facts, the goal and what you won\'t give up, and asking it to rank moves by money per hour of your time, show the math on any discount and mark its guesses, got answers you could act on. The setup card on Bring in your AI chats builds that question for you.']}],
     links:[['Bring in your AI chats','#/aichats'],['Ideas and town notes','#/ideas'],['Teach your store','#/teach']],
     sources:['https://help.openai.com/en/articles/7260999-how-can-i-export-my-data-from-chatgpt','https://support.claude.com/en/articles/9450526-how-can-i-export-my-data','https://support.google.com/gemini/answer/16920332'],
@@ -328,7 +328,7 @@
     now:'Every password, key and code a person knew still works the day after they leave, until someone changes it. The list makes that a ten-minute checklist instead of a guess.',
     tip:'Keep the list current: when you give someone a key or a login, tick their name. That tick is what builds their checklist later.',
     short:['A store collects logins, keys and codes over the years, and nobody remembers them all on the day a manager quits, gets let go, or the owner gets sick. That\'s when a store gets locked out of its own bank, or someone who left can still open the back door.',
-      'This screen is the map: what exists, who can get in, and where each password or key is kept. The secrets themselves stay in a password manager or a sealed envelope in the safe, never in the app. When someone leaves, the checklist comes straight from their ticks.'],
+      'This screen is the map: what exists, who can get in, and where each password or key is kept. Passwords stay in a password manager or a sealed envelope in the safe, never in the app. Door, alarm and safe codes go in Door codes, a locked screen where each person sees only the doors they use. When someone leaves, the checklist comes straight from their ticks.'],
     steps:['Tap "Add the usual list", then remove what the store doesn\'t have and add what\'s missing.',
       'For each one, tick who can get in, and say whether it\'s one shared login or everyone has their own.',
       'Write WHERE the password or key is kept. Never the password itself; the app refuses anything that looks like one.',
@@ -341,13 +341,13 @@
       owner:'Name your successor, keep the emergency kit somewhere they can reach, and ask a lawyer to put the successor in the operating agreement.'},
     deep:[
       {t:'Shared login or everyone their own?', p:['Wherever a site lets each person have their own login (Shopify, the bank, social pages), use that: when someone leaves you turn off just theirs and nobody else is bothered. A shared login means changing it for everyone each time anyone leaves.']},
-      {t:'Why not keep the passwords in the app?', p:['A list of every password in one place is the most valuable thing a thief could find. A password manager is built for exactly that, with encryption and emergency access; this app keeps only the map.']},
+      {t:'Why not keep the passwords in the app?', p:['A list of every password in one place is the most valuable thing a thief could find. A password manager is built for exactly that, with encryption and emergency access; this app keeps only the map. Door codes are different: they only work standing at the door, staff need them at 6:45 in the morning, and changing one takes a minute. So Door codes hands them out one at a time, and writes down who looked.']},
       {t:'If the owner dies or can\'t work', p:['Two papers decide who can act: the LLC\'s operating agreement (who runs the business) and a will or power of attorney (who can get into the owner\'s accounts). Many big sites also let you name a legacy contact, and in Wisconsin that setting wins over the will for that site. A lawyer can add a successor clause in one visit.']}],
     ev:[['"Verifiers and CSPs SHALL NOT require subscribers to change passwords periodically," but "SHALL force a change if there is evidence that the authenticator has been compromised."', 'NIST SP 800-63B (SP 800-63-4), sec. 3.1.1.2', 'https://pages.nist.gov/800-63-4/sp800-63b.html', 'strong'],
       ['"As soon as an employee departs, remove their access." If one employee leaves, change or reset shared passwords immediately.', 'U.S. Chamber of Commerce CO-, Aug 2025', 'https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips', 'some'],
       ['The FTC tells small businesses to "allow access only to those who need it" and never to share passwords "on the phone, in texts, or by email."', 'FTC, Cybersecurity for Small Business fact sheets', 'https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf', 'strong'],
       ['A Wisconsin user may allow disclosure of digital property to a fiduciary in a will or power of attorney; a custodian\'s online tool direction overrides a contrary will.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/', 'strong']],
-    links:[['Keys and access','#/access'],['Team logins','#/logins']],
+    links:[['Keys and access','#/access'],['Door codes','#/doors'],['Team logins','#/logins']],
     sources:['https://pages.nist.gov/800-63-4/sp800-63b.html','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips','https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf','https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/'],
     unsure:['Applying NIST\'s "change on compromise" to a person leaving is our reading. The succession steps are general; a lawyer licensed in your state should write the operating agreement and will.']},
 
@@ -575,7 +575,7 @@
         numbers:{head:'A box that never gets checked in makes the app think the shelf is empty.',
           rows:[['good','Checked in the day it came: count right, customer told',0],['bad','Sat in the back: reordered again at $9 each, 5 books',45]],
           note:'Example numbers. In an MIT simulation, records off by just 1% of demand lost about 17% of sales to empty shelves.',
-          src:[['Kang & Gershwin, MIT (2004)','https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf']]},
+          src:[['Kang & Gershwin, MIT (2004)','https://dspace.mit.edu/handle/1721.1/36193']]},
         learn:'An order is done when the box is checked in, counted into Shopify, and the waiting customer is told, because an uncounted box makes the app reorder it. Orders all in? shows only what\'s left.', step:2}
     ]},
     'lesson:regulars': {ep:'The Name Game', trope:'Forgetting someone\'s name', scenes:[
@@ -641,20 +641,24 @@
   });
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
-  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
+  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'], doors:['alone','access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
-    trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], expenses:['records','writeoffs']});
+    trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], trace:['takeorder','allin'], neworder:['takeorder','allin'], fast:['takeorder','wantbook'], desk:['takeorder'], restock:['orderonce','keepmin'], expenses:['records','writeoffs']});
 
   // The missing "?" one-liners (ramp.js loads later, so add them once it has).
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
   const HELP = {
+    doors:'Tap Show code on the door you need: your own phone is enough, the store tablet asks for your PIN. Stuck outside? The steps under "If you\'re stuck" open even with no internet.',
     ringup:'Pick cash or card, then follow the steps with the register (Shopify POS) in front of you. Stuck? The last section covers the usual snags.',
     register:'Pick where sales ring up. "No register" turns on Ring up a sale in this app; picking Shopify again puts its screens back.',
     sell:'Scan or search, take the money, then Next customer. Card? Charge the reader first, then tap Paid.',
     receipts:'Open a receipt to return items or void a sale rung up by mistake.',
     needowner:'Write the question, tick Needed today if a customer is waiting. It lands under Asked of you on the owner\'s and managers\' Today, and the answer comes back under My questions on this page.',
+    restock:'Read the ticked list, untick what you don\'t want, tap OK. It goes on the order list; nothing is bought until you send each vendor\'s order.',
+    neworder:'One line per book, with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
+    trace:'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
-    expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',
+    expenses:'Add the receipt photo as proof, type the amount and category, then Add expense.',
     keepstock:'Set how many of each series to keep. Reorders use these numbers.',
     buybudget:'Top: this month\'s buying money from real sales. Restock what sold comes first, then each vendor\'s box to free shipping; the rest is free for new stock.',
     reinvest:'Type what you can spend; the list fills top down: manga vol 1 and 2, refills, new volumes in series you carry, then categories to grow. Tick and put them on the running order list.',
@@ -668,10 +672,11 @@
     voicesum:'What customers asked for, grouped, so you can see what to stock next.',
     customers:'Everyone with a special order or a note. Tap a name to see their orders.',
     pricing:'How special orders are priced: the margin target and the deposit rule.',
-    buyhistory:'Everything bought, from whom and at what cost. Search a title before you reorder.',
+    buyhistory:'Everything bought, from whom and at what cost. Search it before you reorder.',
     mileage:'One line per business trip: date, where, why, miles.',
     taxsum:'Everything logged for the books, totaled for tax time.',
     safe:'Log each safe drop with the amount and your name.',
+    changes:'Pick how many days and whose changes. Each line opens the screen where it was changed.',
     drawerlog:'Pick a person or Everyone. Each shift shows count-in, count-out, over or short and notes. Correct a count adds a line; the first number stays.',
     productfix:'Product data problems found in Shopify, with a fix for each. Nothing changes until you say OK.',
     checkout:'Every Shopify sale as it rings up. Payments stay in Shopify.',
@@ -685,6 +690,8 @@
     ownerpay:'Pay yourself on a schedule and set aside the tax first.',
     payrollsetup:'Set up payroll once: the provider, pay schedule and each person\'s pay.',
     yearend:'What to do before Dec 31 to lower this year\'s taxes, in order.',
+    moneymap:'Money in, each account, and money out by reason. Load the file your bank gives you, or let the app use its own records.',
+    myday:'What you sold today, and extra sales you logged with a receipt.',
     household:'Your own bare minimum, what you really bring home after tax, a partner\'s side, and how marriage or a child changes it.',
     socialhub:'Every social account and the website in one spot: what to post, comments to answer, and who on the team may post or answer.',
     website:'Your store page for customers: hours, address and links from Store facts. No website yet? Start a simple one here.',
@@ -697,6 +704,7 @@
     // Newest screens (improvement pass, Dec 9): the "?" one-liner each was missing.
     modules:'Turn on only the parts this store uses. Off parts disappear from the menus; nothing is deleted.',
     whatittakes:'Pick a kind of business to see a normal day, the money and what trips new owners up.',
+    easysetup:'Answer the two questions, untick what you don\'t want, then tap Set it all up. Undo is on the same screen.',
     golive:'Ticks show what is already done. Do the top unticked step; each one says where to click.',
     rules:'Each store rule with its reason. Read the reason before you ask for an exception.',
     calls:'Pick the decision, write the reason and the numbers behind it, then share it the same way with everyone.',
@@ -705,13 +713,14 @@
     vendorbasics:'How wholesale accounts, terms and minimums work, before you fill in a vendor form.',
     govpath:'Pick your kind of business. Do the forms top to bottom; each says what it costs and where to file.',
     ownerexit:'Who owns what on paper. Fix the red lines now, while everyone is still friendly.',
-    okay:'Claude drafted these overnight. Check each one, change a number if it\'s off, then tap OK or No. Nothing happens until you do.',
+    okay:'These were drafted overnight. Check each one, change what\'s off, then tap OK or No. An email answer opens in your own email, and you press Send there. An ad idea becomes a free post; only you can pay for an ad.',
     connectai:'Connect your own Claude or ChatGPT. It reads at your level, and anything it wants to change waits for you.',
     post:'Take your own photo, write one sentence and one next step. The owner says OK before it goes out.',
     downstairs:'Tap before you go down and say how long. Tap again when you are back up.',
     safetyplan:'Fill in this building\'s exits, first aid and meeting spot once. Everyone sees the same plan.',
     safetyprint:'Check the filled-in lines, then print it and put it on the wall by the back door.',
     incidents:'Write what happened, when, and who was told not to come back. Date and facts only.',
+    firststock:'Add what you could sell, answer the seven questions, then test one before the big order.',
     changeline:'Name what you are dropping and what you are adding, then follow the dated steps.',
     pricecheck:'Run the check, then fix each line or mark it on purpose. Nothing changes in Shopify until you say so.',
     oldway:'Pick a task, tap Start, do it the way you do today, then tap Stop.',
@@ -727,7 +736,7 @@
   };
   B.learnAt = Object.assign(B.learnAt || {}, {rules:['oneboss'], calls:['oneboss','upset'], handbook:['checklist'], knowhow:['checklist','aichats'],
     turnover:['sweep','restroom','sickclean'], units:['chemicals','leaks'], stays:['cash','writeoffs'], lines:['cash','compare'], duties:['records','salestax'],
-    usedin:['buyused','rarebooks'], oneoff:['buyused'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], changeline:['pivot'],
+    usedin:['buyused','rarebooks'], oneoff:['buyused'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], fast:['wantbook','takeorder'], desk:['takeorder'], changeline:['pivot'], firststock:['trends','pivot'],
     pricecheck:['salestax','shrink'], timeback:['checklist'], oldway:['checklist']});
   // After every script has run (a setTimeout here can fire before ramp.js has loaded).
   const addHelp = () => { if (A && A.addScreenTips) A.addScreenTips(HELP); };

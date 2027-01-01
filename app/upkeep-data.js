@@ -4,7 +4,8 @@
 //
 // SHARED DATA (data rule, Dec 5): this file is plain, fixed content with no store in it, so the services / home-cleaning
 // version of the app can load the same file. Nothing here says "bookstore" unless the item is only for books
-// (only:'books'). The store-side screen (upkeep.js) and the lessons library read it; nothing is generated at run time.
+// (only:'books'), and rental or client-home items are only:'rooms'. The store-side screen (upkeep.js) and the lessons
+// library read it; nothing is generated at run time.
 //
 //   SRC     every source, read on its own page on CHECKED: [what it says, who, url, strength]. strength: official
 //           (government rule or guidance), industry (a cleaning or conservation manual, no study behind it).
@@ -252,7 +253,7 @@ window.SSUpkeepData = (function(){
       safety:['Only the gas company turns gas back on after it has been shut off.'],
       client:'At a rental, keep the shutoff locations and the plumber\'s number in the turnover notes.',
       src:['epaleak', 'wadoh', 'cdcbleach']},
-    {id:'sickclean', ic:'🤢', t:'Sick-guest cleanup: vomit or diarrhea', min:5, who:'staff',
+    {id:'sickclean', ic:'🤢', t:'Sick-guest cleanup: vomit or diarrhea', min:5, who:'staff', only:'rooms',
       gem:'Keep people out, soak it up, wash with soap, then bleach-disinfect the spot and about 25 feet around it, and keep it wet for the label time.',
       supplies:['Disposable gloves, an apron and a mask', 'Paper towels, kitty litter or baking soda', 'A paper plate or cardboard to scrape with', 'Plain (unscented) bleach or a disinfectant labeled for norovirus', 'Trash bags'],
       steps:['Keep everyone out of the area. Put on gloves, an apron and a mask.',
@@ -285,7 +286,8 @@ window.SSUpkeepData = (function(){
     {id:'chemshelf', area:'clean', t:'Look over the cleaning shelf: labels on, lids tight, nothing mixed', every:90, who:'lead', guide:'chemicals', src:['cdcbleach']},
 
     {id:'smoke', area:'safety', t:'Test the smoke and CO alarms', every:30, who:'lead', src:['usfa'],
-      how:['Press and hold each alarm\'s test button until it sounds.', 'One that stays quiet: new battery, test again, and tell the owner if it still won\'t.']},
+      how:['Press and hold the test button on each alarm for a few seconds.', 'Look and listen: the light flashes and it beeps loudly. Can\'t hear it? Watch for the flashing light, or ask someone to listen.',
+        'No beep or no light: put in a new battery and test again.', 'Still nothing: tap Left for the owner, and say which alarm in the Note for the next shift. Don\'t take it down.']},
     {id:'smokebatt', area:'safety', t:'New alarm batteries, and check each alarm\'s date', every:365, who:'lead', src:['usfa'],
       how:['Replace the batteries (or the backup battery in wired alarms).', 'Read the date on the back. Ten years old or more: replace the whole alarm.', 'Sealed 10-year alarms: follow the maker\'s directions.']},
     {id:'extmonth', area:'safety', t:'Look over the fire extinguishers', every:30, who:'lead', src:['oshafire'],
@@ -319,8 +321,8 @@ window.SSUpkeepData = (function(){
     {id:'snowkit', area:'outside', t:'Stock the winter kit: shovel, ice melt, extra mats', every:365, season:[10,11], who:'lead', guide:'winter', src:['oshawinter']}
   ];
 
-  // ---------- Turnover: cleaning a rental between guests (Christian and Angelika, Dec 6 2026) ----------
-  // Angelika cleans the upstairs short-term rentals; there was no written checklist. Order follows the guides above:
+  // ---------- Turnover: cleaning a rental between guests (Dec 6 2026) ----------
+  // Order follows the guides above:
   // air out and look first, start laundry first (longest step), then high to low and clean to dirty, bathroom after the
   // rooms, floors last, then reset, restock and the "anything low?" question that feeds the supply list.
   // Each step: [id, room, what to do, why, guide (a lesson id) or null, sources]. by = who said it (the owner's own reasons).
@@ -348,7 +350,7 @@ window.SSUpkeepData = (function(){
     ['final', 'reset', 'Last look from the door: does it look like the listing photos? Take a photo of each room.', 'After-photos show the unit was ready, if a guest ever says it wasn\'t.', null, ['airbnb']],
     ['low', 'reset', 'Anything low, broken or left behind? Tell the app before you leave.', 'So the owner buys it before the next turnover, and nobody has to ask.', null, []]
   ].map(([id, room, t, why, guide, src]) => ({id, room, t, why, guide, src}));
-  // What a unit needs on hand. kit = the cleaner's kit; guest = what the guest uses up. (Angelika, Dec 6: Pledge, a mop.)
+  // What a unit needs on hand. kit = the cleaner's kit; guest = what the guest uses up.
   const SUPPLIES = {
     kit:['All-purpose cleaner', 'Disinfectant spray or wipes', 'Glass cleaner', 'Furniture polish (Pledge)', 'Toilet bowl cleaner', 'Scrub brush and toilet brush',
       'Microfiber cloths', 'Mop and bucket', 'Broom and dustpan', 'Vacuum bags or filters', 'Gloves', 'Trash bags', 'Laundry detergent'],
@@ -415,8 +417,10 @@ window.SSUpkeepData = (function(){
   function everyLabel(n){ const x = EVERY.find(([d]) => d === n); return x ? x[1] : 'every ' + n + ' days'; }
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function seasonLabel(ms){ return ms ? ms.map(m => MONTHS[m - 1]).join(', ') : ''; }
-  // only:'books' items show where the business sells books; everything else everywhere
-  const fits = (x, kind) => !x.only || (x.only === 'books' && kind === 'books');
+  // only:'books' items show where the business sells books; only:'rooms' where it has guest rooms or client homes
+  // (Your units or Turnover on; anchor 4, a10: a bookstore saw the sick-guest guide with sheets and "the unit").
+  // Everything else everywhere.
+  const fits = (x, kind) => !x.only || x.only === kind;
 
   return {CHECKED, SRC, GUIDES, TASKS, AREAS, TURN_ROOMS, TURNOVER, SUPPLIES, TURN_ASK, KIT, KIT_GROUPS, status, everyOf, everyLabel, seasonLabel, fits};
 })();

@@ -46,8 +46,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(!(await kioskKey()) && await page.locator('main .mgrpin').count() === 1 && /First, set your own PIN/.test(await main()), 'no manager or owner PIN: Store mode waits and asks for your own PIN first');
   await shot('tablet-w3-mgrpin');
   await page.locator('main .mgrpin input[name="pin"]').fill('2222'); await page.locator('main .mgrpin button[type="submit"]').click(); await page.waitForTimeout(500);
-  ok(!(await kioskKey()) && /in use/.test(await page.locator('.toast').last().innerText()), 'a PIN someone else has is turned down');
-  await page.locator('main .mgrpin input[name="pin"]').fill('9999'); await page.locator('main .mgrpin button[type="submit"]').click(); await page.waitForTimeout(700);
+  ok(!(await kioskKey()) && /too easy/.test(await page.locator('.toast').last().innerText()), 'an easy PIN (2222) is turned down (wave 11)');
+  await page.locator('main .mgrpin input[name="pin"]').fill('9731'); await page.locator('main .mgrpin button[type="submit"]').click(); await page.waitForTimeout(700);
   const t2 = await team();
   ok(!!(await kioskKey()) && t2.some(p => p.tier === 'owner' && p.pin), 'with the PIN saved, Store mode goes on (owner PIN set)');
   await page.evaluate(k => { SSApp.state().shifts.team[SSApp.state().site].forEach(p => { if (k[p.id] && !p.pinHash) p.pinHash = k[p.id]; }); SSApp.save(true); }, kept);
@@ -72,7 +72,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const open1 = await page.evaluate(() => { const S = SSApp.state(); return (S.shifts.punches[S.site] || []).filter(p => !p.out).length; });
   ok(open1 === 1 && /Clocked in ✓/.test(await page.locator('main .clocknote').innerText().catch(() => '')), 'one tap right after the PIN clocks in, and the card says "Clocked in ✓"');
   await shot('tablet-w3-clockin');
-  await page.locator('main button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(300);
+  await page.locator('main .kioskcard .kioskdone').tap(); await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); });
 
   // ---------- 3. Set a PIN: a box on the page, and "PIN set" on the list ----------
@@ -83,7 +83,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await setBtn.count() === 1, 'the one without a PIN has "Set a PIN"');
   await setBtn.click(); await page.waitForTimeout(200);
   ok(prompts === 0 && await page.locator('main .pinbox input[type="password"]').count() === 1, 'it opens a PIN box on the page, no pop-up');
-  await page.locator('main .pinbox input').fill('4321'); await page.locator('main .pinbox button[type="submit"]').click(); await page.waitForTimeout(700);
+  await page.locator('main .pinbox input').fill('4826'); await page.locator('main .pinbox button[type="submit"]').click(); await page.waitForTimeout(700);
   ok(await page.locator('main .chip', { hasText: 'No PIN yet' }).count() === 0 && /PIN set for/.test(await page.locator('.toast').last().innerText()), 'saved: "PIN set for …", and nobody is left without a PIN');
   await shot('tablet-w3-team');
 

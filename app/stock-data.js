@@ -49,14 +49,32 @@
     tip:'Before calling anything rare: check the copyright page\'s number line, the dust jacket and the condition, then look up sold prices, not asking prices.',
     short:['Value comes from importance, scarcity, collector demand and condition, not age (Antiquarian Booksellers\' Association of America). On modern books, the number line on the copyright page tells the printing: the lowest number is the printing, and the words "First Edition" can stay on later printings. Condition and the dust jacket often matter more than anything else.',
       'Asking prices online are not what books sell for. Look at sold prices, and for anything that might be worth hundreds, get a specialist\'s opinion. The trade\'s training ground is the week-long Colorado Antiquarian Book Seminar; reference guides such as Ahearn\'s Collected Books and Zempel & Verkler\'s First Editions help day to day.'],
-    steps:['Check the copyright page: number line (lowest number = printing), any "First Edition" statement, and the publisher.',
-      'Look for book-club signs (no price on the jacket flap, a small blind stamp on the back board): those are rarely valuable.',
-      'Grade the condition honestly: jacket present and unclipped? Stains, foxing, smell, loose pages?',
-      'Look up sold prices (not asking prices) for the same edition and condition.',
-      'Over about $100? Get a second opinion from a specialist dealer before buying or pricing.',
-      'Price-mark rare books without stickers: pencil on the rear endpaper, or a slip inside. Adhesive labels damage jackets.',
-      'Keep rare books behind the counter or in a case, and note where each came from.'],
-    numbers:[['First printing','Lowest number in the number line, whatever the words say (ABAA)'],
+    steps:[
+      {t:'Check the copyright page: number line (lowest number = printing), any "First Edition" statement, and the publisher.', pics:[
+        {src:'rare-copyright', alt:'A copyright page with the publisher, the words First Edition, and a number line from 10 down to 1.', cap:'Where to look. The copyright page is on the back of the title page.',
+          key:['The publisher. Each one marks first printings its own way.', 'A "First Edition" statement. Good sign, but it can stay on later printings.', 'The number line. Find the lowest number: here it is 1, so this is a first printing.']},
+        {src:'rare-numberline', alt:'Four number lines with the lowest number ringed: 1, 1, 7 and 2.', cap:'Reading four number lines. The lowest number is ringed.',
+          key:['Counts down to 1: first printing.', 'Odd numbers first, then even. The order doesn\'t matter; the 1 is there: first printing.', 'It says "First Edition", but the lowest number is 7: seventh printing.',
+            'The exception. For many years Random House started its first printings at 2 and wrote "First Edition". The same line without those words is a second printing.']}]},
+      {t:'Look for book-club signs (no price on the jacket flap, a small blind stamp on the back board): those are rarely valuable.', pics:[
+        {src:'rare-bookclub', alt:'Left: a front jacket flap with no price and the words Book Club Edition. Right: the back of a book with a small dent near the bottom of the spine, shown larger.', cap:'The front jacket flap, and the back of the book with the jacket off.',
+          key:['No price where one is usually printed, at the top of the front flap.', 'Sometimes it simply says so, often at the bottom of the flap.', 'A blind stamp: a small dent pressed into the lower right corner of the back board, with no ink. It can be a dot, circle, square, star or leaf. Tilt the book to the light and feel for it.']}]},
+      {t:'Grade the condition honestly: jacket present and unclipped? Stains, foxing, smell, loose pages?', pics:[
+        {src:'rare-condition', alt:'Six pictures: a jacket flap with its price, a flap with the corner cut off, brown spots on a page, a water stain, a loose page, and fuzzy mold on a cover.', cap:'What each word looks like.',
+          key:['Unclipped: the whole flap is there, with its price.', 'Price-clipped: someone cut the corner off. It lowers the value, but it doesn\'t make it a book-club copy.', 'Foxing: scattered rust-brown spots in the paper, from age.', 'Water stain: a wavy line with a darker edge.', 'Loose page: it slides or falls out. Check that none are missing.', 'Mold: fuzzy, often with a musty smell. Bag it apart from other books and don\'t sell it.']}]},
+      {t:'Look up sold prices (not asking prices) for the same edition and condition.', pics:[
+        {src:'rare-sold', alt:'Three made-up listings for one book: asking 150 dollars, a book club copy sold for 9 dollars, and a matching first printing sold for 40 dollars.', cap:'Three made-up listings. Your copy is a first printing with its jacket.',
+          key:['Skip it: $150 is only what a seller hopes to get.', 'Skip it: it sold, but it\'s a book-club copy, not the same book as yours.', 'Use this one: it sold, and the printing and jacket match. Then find a few more like it. On eBay, turn on the "Sold items" filter.']}]},
+      {t:'Over about $100? Get a second opinion from a specialist dealer before buying or pricing.', pics:[
+        {src:'rare-dealer', alt:'Four photos to take: the jacket front, the copyright page, the front flap, and a damaged corner.', cap:'Photos to have ready when you ask.',
+          key:['The front, with the jacket on.', 'The copyright page, close enough to read the number line.', 'The front flap, showing the price or the clipped corner.', 'Every flaw, close up. Say what you see, and ask what it would really sell for.']}]},
+      {t:'Price-mark rare books without stickers: pencil on the rear endpaper, or a slip inside. Adhesive labels damage jackets.', pics:[
+        {src:'rare-price', alt:'Left: a price sticker tearing a jacket. Right: a book open at the back with the price in pencil on the loose end page, and a paper slip with the price.', cap:'Not on the jacket. Inside the back cover.',
+          key:['No: the sticker lifts the jacket\'s surface when it comes off.', 'Yes: light, soft pencil in the top corner of the rear endpaper, the blank page at the very back.', 'Yes: a loose paper slip with the price, tucked inside.']}]},
+      {t:'Keep rare books behind the counter or in a case, and note where each came from.', pics:[
+        {src:'rare-keep', alt:'A locked glass case of books, and a slip that says where a book was bought, the date, what was paid and the price.', cap:'A locked case, and a made-up example of the note.',
+          key:['Behind the counter or in a closed case, so someone has to ask.', 'Who it came from, the date, what you paid and your price. The next person can answer questions, and your cost is on record.']}]}],
+    numbers:[['First printing','Lowest number in the number line, whatever the words say (ABAA). Main exception: Random House, whose first printings often start at 2 and say "First Edition" (ILAB)'],
       ['Training','Colorado Antiquarian Book Seminar: one week, 2,000+ graduates (ILAB)']],
     roles:{staff:'If a book looks old or special, set it aside for the owner. Don\'t price it.',
       lead:'Keep the "maybe rare" shelf in the back room and tell the owner when it fills.',
@@ -70,9 +88,11 @@
       {t:'How strong is the evidence?', p:['This is expert trade practice (ABAA, ILAB), not research. One small study supports condition as the main driver online.']}],
     ev:[['Read the number line; "First Edition" can remain on later printings; condition and jacket often matter more.', 'Antiquarian Booksellers\' Association of America', 'https://www.abaa.org/articles/identifying-first-editions', 'thin'],
       ['Books are rarely valuable only for age; value comes from importance, scarcity, demand and condition.', 'ABAA, Frequently asked questions', 'https://abaa.org/about-antiquarian-books/faq', 'thin'],
+      ['Random House said "First Edition" on first printings even when the number line started at 2; the same line without the words is a second printing.', 'International League of Antiquarian Booksellers', 'https://ilab.org/article/first-edition-identification-by-publisher', 'thin'],
+      ['Book-club signs: no jacket price, a small blind stamp at the lower right of the back cover, smaller size.', 'Independent Online Booksellers Association', 'https://www.ioba.org/identifying-book-club-editions', 'thin'],
       ['Online used-book buyers are driven most by condition, then delivery cost and seller rating.', 'Ellegood & Riley, Information Discovery and Delivery, 2023 (234 people)', 'https://emerald.com/insight/content/doi/10.1108/IDD-05-2022-0037/full/html', 'some']],
     links:[['Inventory','#/inventory']],
-    sources:['https://www.abaa.org/articles/identifying-first-editions','https://abaa.org/about-antiquarian-books/faq','https://emerald.com/insight/content/doi/10.1108/IDD-05-2022-0037/full/html','https://ilab.org/article/cabs-the-boot-camp-for-book-dealers'],
+    sources:['https://www.abaa.org/articles/identifying-first-editions','https://abaa.org/about-antiquarian-books/faq','https://emerald.com/insight/content/doi/10.1108/IDD-05-2022-0037/full/html','https://ilab.org/article/cabs-the-boot-camp-for-book-dealers','https://ilab.org/article/first-edition-identification-by-publisher','https://www.ioba.org/identifying-book-club-editions'],
     unsure:['Rare-book values move with collector fashions; check sold prices each time.']}
   };
   const V = {buyused:['augustus','I bought every box anyone brought me for a year. Then I spent the next year paying to haul them away. Make one offer, for the good ones.', 'roscoe','Tell them it\'s an offer, not an appraisal. Same words every time, and nobody feels cheated later.'],

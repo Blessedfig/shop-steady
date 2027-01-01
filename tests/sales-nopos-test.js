@@ -93,12 +93,14 @@ const done = () => {
   ok(/Type your sales instead/.test(t), 'Weekly summary offers "Type your sales instead"');
   await go('#/taxsum');
   t = await txt();
-  ok(/No sales are in the app for 2026 yet/.test(t) && (await page.locator('main a:has-text("Type your sales instead")').count()) > 0, 'Tax summary offers "Type your sales instead"');
+  // wave 7 (zv308): month totals typed on Tax year now count as sales here, so the card names them instead of "No sales"
+  ok((/No sales are in the app for 2026 yet/.test(t) || /Typed as month totals on Tax year for 2026/.test(t)) && (await page.locator('main a:has-text("Type your sales instead")').count()) > 0, 'Tax summary offers "Type your sales instead"');
   await go('#/cashflow', 'manager');
   ok((await page.locator('main a[href="#/sales"]').count()) > 0, '"Can I pay my bills?" links to typing sales');
   await go('#/money');
   t = await txt();
-  ok(/This month/.test(t) && /No sales in yet this month/.test(t), 'Money home: "This month" card says no sales yet');
+  // wave 6 (zv297 #1): no days typed, so December's month total typed on Tax year is this month's sales
+  ok(/This month/.test(t) && /Sales typed as a month total on Tax year/.test(t) && !/No sales (typed in|rung up|in) yet/.test(t), 'Money home: "This month" uses the month total typed on Tax year');
   ok((await page.locator('main .thismonth a[href="#/sales"]').count()) === 1, 'the card links to add today\'s sales');
 
   // ---------- 2. Today's sales ----------
@@ -136,10 +138,11 @@ const done = () => {
   const salesIn = await statFor('Sales in'),
     spent = await statFor('Spent'),
     left = (await statFor('Left')) || '-' + (await statFor('Short')); // wave 4: Short shows the amount short
-  ok(num(salesIn) === 475 && Math.abs(num(salesIn) - num(spent) - num(left)) < 0.02, 'card: sales in - spent = left (' + [salesIn, spent, left].join(' / ') + ')');
   t = await txt();
+  // wave 9 (zv325 #2): one typed day of 24 is not a month: no left or short figure, it says what is missing
+  ok(num(salesIn) === 475 && num(spent) > 0 && left === '-null' && /Sales missing for 23 of 24 days: connect your register or type them/.test(t), 'card: sales in and spent, and "Sales missing for 23 of 24 days" instead of left (' + [salesIn, spent, left].join(' / ') + ')');
   ok(/Sales you typed or brought in: 1 day/.test(t), 'the card says where sales come from');
-  const cardTax = (t.match(/Set aside for tax for 2026 so far: about (\$[\d,.]+)/) || [])[1];
+  const cardTax = (t.match(/Income tax for 2026: (?:Rough: [^$]*?)?about (\$[\d,.]+)/) || [])[1]; // wave 11: may start with "Rough: no stock bought is logged for …"
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'sales-thismonth.png') });
 
   // ---------- 4. Tax year ----------
@@ -166,7 +169,10 @@ const done = () => {
   t = await txt();
   ok(/1 day already in\. Saving asks before it replaces them/.test(t) && /came twice in the paste/.test(t) && !/nothing doubled/.test(t), 'a day already in and a doubled date are named, not hidden');
   const before = dialogs;
-  await page.click('main .importpv button');
+  // wave 5 (zv288): no tax column, so it asks first whether the totals have sales tax in them
+  await page.click('main .importpv button:has-text("No, sales only")');
+  await page.waitForTimeout(300);
+  await page.click('main .importpv button:has-text("Save")');
   await page.waitForTimeout(500);
   d = await days();
   ok(dialogs === before + 1 && d['2026-12-24'].total === 610 && d['2026-12-21'].total === 1000, 'saving asked once, then replaced the day');
@@ -176,7 +182,7 @@ const done = () => {
   await go('#/week/2026-12-20', 'manager');
   t = await txt();
   ok(/Sales\s+\$1,610\.00/.test(t), 'Weekly summary sales = the typed days of that week');
-  ok(/Stock bought \(Expenses\)\s+\$100\.00/.test(t), 'with no item costs, stock bought stands in for them');
+  ok(/Stock bought this week \(Expenses\)\s+\$100\.00/.test(t), 'with no item costs, stock bought stands in for them');
   ok(!/Connect Shopify or type your sales/.test(t), 'no "Connect Shopify" in the sales rows once days are typed');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'sales-weekly.png') });
   await page.evaluate(() => {

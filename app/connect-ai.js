@@ -6,6 +6,9 @@
 // ?demo shows a sample (for tests and screenshots).
 (function(){
   if (window.STUBE && window.STUBE.hold) return; // another store's page is opening (stores.js)
+  // Never inside another site's page: someone could hide this page under their own button and catch a tap on Allow.
+  // (lib/idle.js, loaded just before, blanks the page and moves it out of the frame.)
+  if (window.top !== window.self) { document.body.textContent = ''; return; }
   const $ = id => document.getElementById(id);
   const box = $('box'), lede = $('lede');
   const LEVEL = {staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'};
@@ -52,6 +55,10 @@
       allow:() => say('Demo: Claude would now be connected.'), deny:() => say('Demo: not connected.')});
     return;
   }
+  // The shared store tablet: whoever is standing there would connect their AI to the tablet's login. Refused, always.
+  let shared = true; try { shared = !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){}
+  if (shared){ $('title').textContent = 'Not on the store tablet'; lede.textContent = 'This is a shared device, so an AI can\'t be connected here.';
+    say('Connect your AI on your own phone or computer, signed in with your own login. Nothing was connected.', true); return; }
   if (!id){ say('This page opens by itself when you connect Claude or ChatGPT to the store. To start, open the app: Settings > Connect your AI.'); lede.textContent = ''; return; }
 
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit', persistSession:true, autoRefreshToken:true, detectSessionInUrl:false}});

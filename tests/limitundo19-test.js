@@ -26,9 +26,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away/discount'; SSApp.route(); }); await page.waitForTimeout(500);
   const ans = page.locator('.away-ans');
-  ok(await ans.locator('button', { hasText: /^Check and tell the owner$/ }).count() === 1 && /writes your decision on the owner's list/.test(await ans.innerText()), 'the button says it tells the owner, with a line before it');
+  ok(await ans.locator('button', { hasText: /^Check my limit$/ }).count() === 1 && /writes your decision on the owner's list/.test(await ans.innerText()), 'the button says it tells the owner, with a line before it');
   await ans.locator('input[aria-label="Discount in percent"]').fill('5');
-  await ans.locator('button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(300);
+  await ans.locator('button', { hasText: /^Check my limit$/ }).click(); await page.waitForTimeout(300);
   const n0 = await page.evaluate(() => { const s = SSApp.state(); return s.handbook[s.site].awayLog.filter(x => !x.undone).length; });
   await ans.locator('button', { hasText: 'Not doing it? Undo' }).click(); await page.waitForTimeout(300);
   ok(/Undone\. The owner sees it was taken back\./.test(await ans.innerText()), 'Undo right on the result');

@@ -104,7 +104,7 @@
     lowcount: {w:97, saves:'law', t:'Have part of the counter no higher than 36 inches and at least 36 inches long.',
       why:'The ADA requires it, so a wheelchair user can pay and sign. It also makes a handy spot for kids and for signing special orders.',
       how:'A lower shelf or a small table at the end of the counter, kept clear.',
-      ev:['law', 'ADA sales and service counters: a portion at most 36 in high and at least 36 in long.', 'ADA: Sales and service counters', 'https://archive.ada.gov/reachingout/l3salescounter.html']},
+      ev:['law', 'ADA sales and service counters: a portion at most 36 in high and at least 36 in long.', 'U.S. Access Board: ADA Standards, section 904', 'https://www.access-board.gov/ada/chapter/ch09/']},
     window: {w:60, saves:'sales', t:'Make the window on the busier street a billboard.',
       why:'People passing decide in a few seconds whether a store is "for them". One clear theme answers that before they reach the door.',
       how:'One theme, few big items, few words. Change it monthly. Count the door for 2-4 weeks before and after to see if it works.',
@@ -234,11 +234,11 @@
     links:[['Your space','#/space'],['Try a change','#/trial'],['How you compare','#/compare']],
     sources:['https://booknetcanada.ca/blog/2025/05/05/canadian-book-buyers-in-2024/','https://flora.insead.edu/fichiersti_wp/inseadwp2008/2008-51.pdf','https://www.access-board.gov/ada/chapter/ch04/'],
     unsure:['Almost all the hard numbers come from supermarkets and libraries; no one has measured layout changes in a small bookstore. Read effect sizes as direction, not a promise.']};
-  // Sitcom cold open (reuses the drawn, QA-checked still sitcom-findout-1: Margot as a customer, Sam guessing, June coaching).
+  // Sitcom cold open (reuses the drawn, QA-checked still sitcom-findout-1: Veronica as a customer, Sam guessing, June coaching).
   const SC = window.SSSitcomData;
   if (SC) SC.SCENES['lesson:space'] = {ep:'Volume Three', trope:'The customer who asks twice', scenes:[
     {at:'now', title:'Cold open', art:'sitcom-findout-1',
-      feel:{margot:'customer, patient and amused: purse on her arm, gesturing a book shape with her hands', sam:'guessing too fast: already pulling a thick book off the shelf', june:'coaching from behind the counter: open palm toward Margot, eyebrow raise'},
+      feel:{margot:'customer, patient and amused: purse on her arm, gesturing a book shape with her hands', sam:'guessing too fast: already pulling a thick book off the shelf', june:'coaching from behind the counter: open palm toward Veronica, eyebrow raise'},
       say:[['margot','Where\'s volume three? I\'ve asked twice now.', 25], ['sam','Somewhere between two and four!', 55], ['june','A sign could have told her that before she asked.', 80]],
       numbers:{head:'About a third of book sales are decided inside the store. That is the part your layout moves.',
         rows:[['good','Sales a layout can move (about 1 in 3)',50000],['bad','Sales planned before they walked in',101000]],

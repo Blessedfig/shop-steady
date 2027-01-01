@@ -22,29 +22,29 @@
 
   // ---------- what the app can see ----------
   // Training and the till save the full name ("Kayla Berg"); a plan may say "Kayla". Match on the first name too.
-  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
+  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && A.samePerson(k, who)));
   const trained = id => c => byName((((S().training || {}).done || {})[id]), c.who);
   const cashOk = c => byName(((S().till || {}).trained), c.who);
   // A whole list ticked on one day (same rule as ramp.js).
   const checklist = part => () => {
     const ch = (S().shifts || {}).checks || {}, site = S().site;
-    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).length : 0;
+    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).filter(t => !SSShifts.stepOff(t)).length : 0;
     return Object.keys(ch).some(k => k.startsWith(site + ':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n));
   };
   // A drawer counted in and out by this person (it used to tick when the screen was only opened).
   const drawerDone = c => {
-    const f = x => String(x || '').split(' ')[0].toLowerCase(), t = (S().till && S().till.sites && S().till.sites[S().site]) || {};
-    return (t.sessions || []).some(x => x.closeAt && f(x.who) === f(c.plan.who));
+    const t = (S().till && S().till.sites && S().till.sites[S().site]) || {};
+    return (t.sessions || []).some(x => x.closeAt && A.samePerson(x.who, c.plan.who));
   };
   // Round 25 (zv133, council r44): "Take an order" ticked when the screen was opened, with the order still unfinished.
   // Now it ticks once this person saved a customer order (from the order form or the Today box, with a date or deposit).
   const okc = c => /@/.test(c || '') || String(c || '').replace(/\D/g, '').length >= 7;
-  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact))));
+  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && A.samePerson(x.by, c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact))));
   // Round 41 (6 bots, council r86): a counter request with the title, name and a real phone or email is taking an order too.
   // Round 47 (zv222, zv219; council r99): the tick said nothing about what ticked it, so a quick request read as a full
   // order, and a tick that went away gave no reason. The job now says which request ticked it, how many full orders
   // (needed-by date and deposit) count toward the Day 4 check, and why it is not ticked.
-  const mineW = c => ((S().wants || {}).list || []).filter(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold);
+  const mineW = c => ((S().wants || {}).list || []).filter(x => x.site === S().site && A.samePerson(x.by, c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold);
   const isOrd = x => x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact));
   // Round 51 (zv235, zv238; council r107): the line named the first request that ticked (not the full one) and always said
   // the date and deposit were missing. It now names a full order first, says what the named request has, and only what's missing.
@@ -61,9 +61,14 @@
   // pass: the check a manager (or the app) signs off. count: the numbers asked for when it is marked.
   // skills: the "What I can do" tasks to sign off at "I can do it" once the day passes.
   // say: one mentor line that sets up the day's job (purpose rule: it points at the task, nothing else).
+  const DR = () => A.drawerOn(); // a store that doesn't count a drawer isn't graded on one
+  const numbersTask = () => { const t = T('wnum', 'Read today\'s numbers', '', '#/till', 5), why = 'Today\'s cash sales are on Cash drawer: count out first (it fills them in from the register). Last week\'s same day: ask a manager (they see it on Today). No manager around? Leave that box empty. Then tap "Pass on today\'s numbers" under the count-out: the owner and the next shift see them on Today, and this job ticks itself.';
+    return Object.defineProperties(t, {
+      why: { get: () => DR() ? why : 'Ask a manager for today\'s sales (they see them on Today), and last week\'s same day. Then say it in one sentence, or put it in the note for the next shift.', enumerable: true, configurable: true },
+      href: { get: () => DR() ? '#/till' : '#/handoff', enumerable: true, configurable: true } }); };
   const DAYS = [
     { t: 'Counter and cash', say: ['june', 'Every sale is a few taps. Do five with me beside you, then five on your own. Count the drawer the same way every time and it can never be blamed on you.'],
-      pass: 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit, or (up to 4 times the limit) wrote down honestly why it was off (shown on Cash drawer).', count: 'Sales rung alone', skills: ['drawer'],
+      get pass() { return !DR() ? 'Rang 5 sales with no help, with the right change every time.' : 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit, or (up to 4 times the limit) wrote down honestly why it was off (shown on Cash drawer).'; }, count: 'Sales rung alone', get skills() { return DR() ? ['drawer'] : null; },
       tasks: [
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
         T('wpos', 'The register', 'Ringing up cash and card sales on the register.', '#/course/pos', 3, { auto: trained('pos') }),
@@ -99,10 +104,10 @@
       pass: 'Shared today\'s numbers in one sentence (said, signed or written): cash sales, plus last week\'s same day if a manager can tell you. And built a reorder that keeps the store\'s margin.', skills: ['ordering'],
       tasks: [
         T('wpol', 'Store policies', 'Returns, holds and discounts, the way this store does them.', '#/course/policies', 3, { auto: trained('policies') }),
-        T('wexp', 'Log a receipt', 'Snap it; the app fills the form and you check it.', '#/expenses', 5, { visit: true }),
-        T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/reorder', 15, { visit: true }),
+        T('wexp', 'Log a receipt', 'Snap it as proof, check the form, then save.', '#/expenses', 5, { visit: true }),
+        T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/inventory', 15, { visit: true }),
         // Round 16 (zv96, zv97 BLOCKER, council r14): staff don't see sales on Today; cash sales are on the drawer count-out.
-        T('wnum', 'Read today\'s numbers', 'Today\'s cash sales are on Cash drawer: count out first (it fills them in from the register). Last week\'s same day: ask a manager (they see it on Today). No manager around? Leave that box empty. Then tap "Pass on today\'s numbers" under the count-out: the owner and the next shift see them on Today, and this job ticks itself.', '#/till', 5),
+        numbersTask(),
       ] },
     { t: 'When things go wrong', say: ['roscoe', 'Things go wrong. Most of the answers were decided before you walked in. Your job is knowing where they are, not making them up.'],
       pass: 'Got 4 of 5 right in the What-ifs room, and knows where "Need a decision?" is.', auto: p => ((p.wk.rooms || {}).whatifs || {}).best >= 4,
@@ -112,7 +117,7 @@
         T('wroom2', 'Practice room: What-ifs', 'Five things go wrong. Pick what you\'d do; each answer says why.', '#/room/whatifs', 10, { auto: roomDone('whatifs') }),
       ] },
     { t: 'Run the day alone', say: ['walt', 'I\'m on the phone if you need me. I\'d rather you didn\'t. You\'ve got this.'],
-      pass: 'Ran the whole day alone: opened, closed, drawer within the limit, owner calls within the limit, nobody put at risk.', solo: true, skills: ['opening', 'closing', 'drawer'],
+      get pass() { return 'Ran the whole day alone: opened, closed, ' + (DR() ? 'drawer within the limit, ' : '') + 'owner calls within the limit, nobody put at risk.'; }, solo: true, get skills() { return DR() ? ['opening', 'closing', 'drawer'] : ['opening', 'closing']; },
       tasks: [
         T('wopen7', 'Open alone', 'Checklist in hand. The owner is reachable, not here.', '#/checklists', 15),
         T('wtill7', 'Count the drawer in and out', 'The count-out is the grade that matters most today.', '#/till', 10),
@@ -120,8 +125,8 @@
         T('wsolo', 'The owner looks over the day', 'On the challenge page. That\'s the finish line.', '', 5, { auto: c => !!(c.plan.wk && c.plan.wk.solo && c.plan.wk.solo.ok) }),
       ] },
   ];
-  R.TRACKS.week = { t: 'Run the store in a week', unit: 'Day', days: DAYS.map(d => ({ t: d.t, intro: d.pass ? 'To pass: ' + d.pass : '', tasks: d.tasks })) };
-  const WHO = { june: 'June', roscoe: 'Roscoe', augustus: 'Augustus', margot: 'Margot', walt: 'Walt', sam: 'Sam' };
+  R.TRACKS.week = { t: 'Run the store in a week', unit: 'Day', days: DAYS.map(d => ({ t: d.t, get intro() { return d.pass ? 'To pass: ' + d.pass : ''; }, tasks: d.tasks })) };
+  const WHO = { june: 'June', roscoe: 'Roscoe', augustus: 'Augustus', margot: 'Veronica', walt: 'Walt', sam: 'Sam' };
 
   // ---------- plan data ----------
   const wk = p => {
@@ -152,7 +157,7 @@
     if (same) { if (gap && !same.gap) { same.gap = true; A.save(); } return; }
     // Round 29 (zv148, council r60): a pay fix ("TIME FIX: I forgot to clock in…") is logged on its own line, not as needing the owner.
     const wy = String(why || '').replace(/^TODAY: /, '');
-    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^TIME FIX:/.test(wy) ? { timefix: true } : {}, MONEYSAFE.test(wy) ? { must: true } : {}));
+    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^(?:TODAY: )?TIME FIX:/.test(wy) ? { timefix: true } : {}, MONEYSAFE.test(wy) ? { must: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -162,7 +167,7 @@
   function drawerStats(p) {
     const t = S().till; if (!t || !t.sites) return null;
     const st = t.sites[S().site] || {}, allow = st.allow == null ? 5 : st.allow;
-    const mine = (st.sessions || []).filter(x => x.closeAt && first(x.who) === first(p.who) && x.closeAt.slice(0, 10) >= p.start);
+    const mine = (st.sessions || []).filter(x => x.closeAt && x.diff != null /* a count this login may not see is no pass and no fail */ && A.samePerson(x.who, p.who) && x.closeAt.slice(0, 10) >= p.start);
     // Round 35 (zv174, council r75): an honest over or short count with a note written is a pass (the training says to
     // record it honestly; scoring it a fail teaches people to fudge).
     // Council r75: a real reason (15+ characters), and only up to 4x the limit; shown apart from "within", never merged.
@@ -177,7 +182,7 @@
     const np = DAYS.filter((d, i) => passed(p, i)).length;
     rows.push({ k: 'checks', t: 'Daily checks passed', v: np + ' of ' + DAYS.length, pct: np / DAYS.length });
     const dr = drawerStats(p);
-    rows.push(dr == null ? { k: 'drawer', t: 'Drawer counts', v: 'Your manager sees this', pct: null }
+    if (DR()) rows.push(dr == null ? { k: 'drawer', t: 'Drawer counts', v: 'Your manager sees this', pct: null }
       : !dr.n ? { k: 'drawer', t: 'Drawer counts', v: 'None counted out yet', pct: null }
         : { k: 'drawer', t: 'Drawer counts', v: dr.ok + ' of ' + dr.n + ' within ' + money(dr.allow) + (dr.told ? ' · ' + dr.told + ' off but explained honestly (counts as done)' : '') + (dr.worst ? ' (most off: ' + money(dr.worst) + ')' : ''), pct: (dr.ok + dr.told) / dr.n });
     const o = w.pass[3] || {};
@@ -186,8 +191,8 @@
     const fixes = w.asks.filter(a => a.timefix).length, asks = w.asks.filter(a => !a.timefix), calls = asks.length, gaps = asks.filter(a => a.gap).length, late = asks.filter(a => a.day >= DAYS.length - 2 && !a.gap && !a.must).length, must = asks.filter(a => a.day >= DAYS.length - 2 && a.must).length;
     rows.push({ k: 'calls', t: 'Questions you asked', v: calls + ' in all (asking on days 1 to 5 is how you learn) · ' + late + ' judgment calls on days 6 and 7' + (must ? ' · ' + must + ' about money or safety (always right to ask, not counted)' : '') + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : '') + (fixes ? ' · ' + fixes + ' time fix' + (fixes === 1 ? '' : 'es') + ' sent (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
       note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
-    const lessons = COURSES.filter(c => trained(c)(ctx)).length + (cashOk(ctx) ? 1 : 0);
-    rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + (COURSES.length + 1), pct: lessons / (COURSES.length + 1) });
+    const lessons = COURSES.filter(c => trained(c)(ctx)).length + (DR() && cashOk(ctx) ? 1 : 0), all = COURSES.length + (DR() ? 1 : 0);
+    rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + all, pct: lessons / all });
     const rc = w.rooms.closing || {}, rw = w.rooms.whatifs || {};
     const rp = [rc.best != null ? rc.best / 5 : null, rw.best != null ? rw.best / 5 : null].filter(x => x != null);
     rows.push({ k: 'rooms', t: 'Practice rooms', v: (rc.best != null ? 'Closing Time ' + rc.best + '★' : 'Closing Time not tried') + ' · ' + (rw.best != null ? 'What-ifs best ' + rw.best + ' of 5' : 'What-ifs not tried'), pct: rp.length ? rp.reduce((a, b) => a + b, 0) / rp.length : null });
@@ -230,7 +235,7 @@
       h('h2', null, 'Start a week for someone'),
       h('p', { class: 'small muted' }, 'A new hire, someone taking over, or a guest trying the challenge. Days can be spread out: a real store can\'t stop for a script.'),
       h('div', { class: 'grid g2' }, h('label', { class: 'f' }, 'Name', n), h('label', { class: 'f' }, 'First day', d)),
-      h('div', { class: 'grid g2' }, h('label', { class: 'f' }, 'Solo day: owner calls allowed', calls), h('label', { class: 'f' }, 'Solo day: drawer can be off by ($)', dr)),
+      h('div', { class: 'grid g2' }, h('label', { class: 'f' }, 'Solo day: owner calls allowed', calls), DR() ? h('label', { class: 'f' }, 'Solo day: drawer can be off by ($)', dr) : null),
       h('label', { class: 'checkrow' }, guest, 'Guest challenger (not on payroll): keep them to practice rooms and supervised jobs, and check the guest notes below first'),
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, 'Start the week')));
     if (fold) v.append(h('details', { class: 'card' }, h('summary', null, 'Start a week for someone else'), f)); else v.append(f);
@@ -329,7 +334,7 @@
       h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => save(true) }, 'Passed'), h('button', { class: 'btn quiet sm', type: 'button', onclick: () => save(false) }, 'Not yet')));
   }
   function soloCard(p) {
-    const w = wk(p), s = w.solo || {}, dr = drawerStats(p), lastDiff = dr && dr.n ? (() => { const t = S().till.sites[S().site].sessions.filter(x => x.closeAt && first(x.who) === first(p.who)); return t[t.length - 1].diff; })() : null;
+    const w = wk(p), s = w.solo || {}, dr = drawerStats(p), lastDiff = dr && dr.n ? (() => { const t = S().till.sites[S().site].sessions.filter(x => x.closeAt && x.diff != null && A.samePerson(x.who, p.who)); return t[t.length - 1].diff; })() : null;
     const callsToday = w.asks.filter(a => a.day === DAYS.length - 1).length;
     const calls = h('input', { type: 'number', min: '0', value: String(s.calls != null ? s.calls : callsToday) });
     const diff = h('input', { type: 'number', step: '0.01', value: s.diff != null ? String(s.diff) : lastDiff != null ? String(lastDiff) : '' });
@@ -337,13 +342,13 @@
     const out = h('div');
     if (s.at) out.append(h('div', { class: 'msg' + (s.ok ? '' : ' err') }, s.ok ? '🎉 ' + p.who + ' ran the store alone.' : 'Not yet. ' + (s.why || '')));
     return h('div', { class: 'card' }, h('h2', null, 'Day 7: the solo day'),
-      h('p', { class: 'small muted' }, 'You were away, on call. Fill this in at close. Limits: ' + w.lim.calls + ' owner call' + (w.lim.calls === 1 ? '' : 's') + ', drawer within ' + money(w.lim.drawer) + '.'),
-      h('div', { class: 'grid g2' }, h('label', { class: 'f' }, 'Times they needed you today', calls), h('label', { class: 'f' }, 'Drawer over (+) or short (−) at count-out', diff)),
+      h('p', { class: 'small muted' }, 'You were away, on call. Fill this in at close. Limits: ' + w.lim.calls + ' owner call' + (w.lim.calls === 1 ? '' : 's') + (DR() ? ', drawer within ' + money(w.lim.drawer) : '') + '.'),
+      h('div', { class: 'grid g2' }, h('label', { class: 'f' }, 'Times they needed you today', calls), DR() ? h('label', { class: 'f' }, 'Drawer over (+) or short (−) at count-out', diff) : null),
       h('label', { class: 'checkrow' }, open, 'Opened on time with the checklist'), h('label', { class: 'checkrow' }, close, 'Closed with the checklist: money, doors, alarm'),
       h('label', { class: 'checkrow' }, safe, 'Nobody was put at risk, and no unsafe calls'),
       h('button', { class: 'btn', type: 'button', onclick: () => {
         const c = Math.max(0, +calls.value || 0), df = diff.value === '' ? null : r2(+diff.value);
-        const why = [c > w.lim.calls ? 'More owner calls than the limit.' : '', df == null ? 'Drawer not counted out.' : Math.abs(df) > w.lim.drawer ? 'Drawer off by ' + money(Math.abs(df)) + '.' : '',
+        const why = [c > w.lim.calls ? 'More owner calls than the limit.' : '', !DR() ? '' : df == null ? 'Drawer not counted out.' : Math.abs(df) > w.lim.drawer ? 'Drawer off by ' + money(Math.abs(df)) + '.' : '',
           !open.checked ? 'Opening not done.' : '', !close.checked ? 'Closing not done.' : '', !safe.checked ? 'Something unsafe happened.' : ''].filter(Boolean).join(' ');
         w.solo = { calls: c, diff: df, open: open.checked, close: close.checked, safe: safe.checked, ok: !why, why, at: new Date().toISOString(), by: String(A.me() || '').split(/[ @]/)[0] };
         A.save(); toast(!why ? 'Passed. Print the certificate!' : 'Saved. Another solo day when ready.'); A.route(); } }, 'Grade the solo day'), out);
@@ -372,7 +377,7 @@
   const ROOMS = {
     sale: { t: 'First sale', ic: '🧾', story: 'Your first customer walks up with two things and pays cash. Nobody is beside you. Take it one step at a time.',
       locks: [
-        { t: 'Ring it up', q: 'A mug for $14.99 and a card for $8.50. Sales tax here is 5.5%. The register adds it for you, but you should know roughly what to expect. What is the total, to the cent?',
+        { t: 'Ring it up', q: 'A mug for $14.99 and a card for $8.50. Say sales tax here is 5.5%. The register adds it for you, but you should know roughly what to expect. What is the total, to the cent?',
           n: 24.78, hint: ['june', 'Add the two prices ($23.49), then add 5.5% of that. Round to the nearest cent.'],
           learn: '$23.49 plus $1.29 tax is $24.78. When the register shows something far off, stop and check before you take the money.' },
         { t: 'Make change', q: 'They hand you a $20 and a $20. The total is $24.78. How much change do they get?',
@@ -572,7 +577,7 @@
   function certView(v) {
     const p = findPlan(); const w = p && wk(p);
     if (!p || !(w.solo && w.solo.ok)) { v.append(head('Training', 'Certificate', 'The certificate comes after the solo day passes.'), h('a', { class: 'btn', href: '#/runweek' + (p ? '/' + p.id : '') }, 'Back to the week')); return; }
-    const sc = score(p), signed = (A.skills ? A.skills.TASKS.filter(t => Math.max(...[p.who].concat(A.skills.people().filter(n => first(n) === first(p.who))).map(n => A.skills.levelOf(n, t[0]))) >= 3).map(t => t[1]) : []);
+    const sc = score(p), signed = (A.skills ? A.skills.TASKS.filter(t => Math.max(...[p.who].concat(A.skills.people().filter(n => A.samePerson(n, p.who))).map(n => A.skills.levelOf(n, t[0]))) >= 3).map(t => t[1]) : []);
     v.append(h('div', { class: 'card rw-cert' }, h('p', { class: 'eyebrow' }, A.site().name),
       h('h1', null, 'Ran the store alone'), h('p', { class: 'rw-head' }, p.who),
       h('p', null, 'Learned the store in a week with no experience required, passed ' + sc.np + ' of 7 daily checks, and ran a full day alone on ' + A.fmtDate(w.solo.at.slice(0, 10)) + '.'),

@@ -17,7 +17,10 @@ const iso = d => { const x = new Date(d); return x.getFullYear() + '-' + String(
 const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); };
 const A = { state: () => state, isoDay: iso, addDays, uid: (() => { let i = 0; return () => 'id' + (++i); })(), me: () => 'Owner', save: () => {}, route: () => {},
   h: () => ({}), head: () => ({}), toast: () => {}, fmtDate: d => d, money: n => '$' + n, register: () => {}, D: { BUSINESS_TYPES: {} }, demo: true, VIEWS: {}, viewOn: () => true,
-  site: () => ({ name: 'Test', type: 'bookstore' }) };
+  site: () => ({ name: 'Test', type: 'bookstore' }),
+  // wave 10: no state is assumed; this part tests a Wisconsin store (facts.js gives Wisconsin's last-day due date)
+  taxState: () => ({ wi: true, code: 'WI', picked: true }), salesDueDay: () => (A.taxState && A.taxState().wi ? 'last' : '') };
+const WI_STATE = A.taxState;
 const ctx = { window: { SSApp: A }, console, Date, Set, Object, Array, String, Math, JSON, RegExp, Number, isFinite, Infinity, location: { hash: '' } };
 ctx.window.window = ctx.window; vm.createContext(ctx);
 ['duties-data.js', 'duties.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', f), 'utf8'), ctx));
@@ -51,6 +54,21 @@ const st = D.duties().find(x => x.id === 'salestax');
 ok(D.dueDates(st, '2027-01-01', '2027-12-31').join() === '2027-02-01,2027-04-30,2027-08-02,2027-11-01', 'Quarterly sales tax 2027: Feb 1, Apr 30, Aug 2, Nov 1 (weekend moves)');
 state.duties.s1.a.salesTax = 'month';
 ok(D.dueDates(st, '2027-01-01', '2027-12-31').length === 12, 'Monthly filer: 12 returns a year');
+state.duties.s1.a.salesDay = '20';
+ok(D.dueDates(st, '2027-01-01', '2027-02-28').join() === '2027-01-20,2027-02-22', 'Due the 20th: Jan 20, and Feb 20 (Saturday) moves to Mon Feb 22');
+delete state.duties.s1.a.salesDay;
+A.taxState = () => ({ wi: false });
+ok(!D.duties().some(x => ['salestax', 'llc', 'trh', 'food', 'estwi'].includes(x.id)) && D.duties().some(x => x.id === 'llcother'), 'Another state: no Wisconsin duties, dates or fees');
+const so = D.duties().find(x => x.id === 'salestaxother');
+ok(so && D.dueDates(so, '2027-01-01', '2027-12-31').length === 0 && D.setupNeeded().some(s => s.q === 'salesDay'), 'Another state: no sales tax date until the owner picks the day');
+state.duties.s1.a.salesDay = '20';
+ok(D.dueDates(so, '2027-01-01', '2027-02-28').join() === '2027-01-20,2027-02-22', 'Another state, due the 20th: dates follow the answer');
+delete state.duties.s1.a.salesDay; A.taxState = WI_STATE;
+state.duties.s1.a.owners = 'more';
+ok(D.duties().some(x => x.id === 'f1065') && !D.duties().some(x => x.id === 'return'), 'An LLC with two owners: Form 1065 by March 15, not a Schedule C');
+delete state.duties.s1.a.owners; state.duties.s1.a.entity = 'corp';
+ok(D.duties().some(x => x.id === 'estfed') && D.duties().some(x => x.id === 'f1120s'), 'An S-corp owner still sees estimated tax, and the 1120-S');
+state.duties.s1.a.entity = 'llc';
 ok(!D.duties().some(x => x.id === 'trh') && !D.duties().some(x => x.id === 'f941'), 'No rentals, no staff: no rooming-house license or Form 941');
 state.duties.s1.a.rentals = 'yes'; state.duties.s1.a.staff = 'yes';
 ok(D.duties().some(x => x.id === 'trh') && D.duties().some(x => x.id === 'f941') && D.duties().some(x => x.id === 'proptax'), 'Rentals and staff answered yes: license, guest register, property tax and Form 941 appear');

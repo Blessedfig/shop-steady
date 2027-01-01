@@ -19,9 +19,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
   const page = await ctx.newPage(); const errs = [];
+  // Dec 27 anchor 8: the count-out folds until near the end of the shift (till.js); this test counts out at once, at any hour
+  await page.addInitScript(() => new MutationObserver(() => document.querySelectorAll('details.tillout-fold:not([open])').forEach(d => { d.open = true; })).observe(document, { subtree: true, childList: true }));
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => { errs.push('browser dialog: ' + d.message()); d.dismiss(); });
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
+  await page.clock.install({ time: new Date('2026-12-28T11:00:00') }); // the drawer's count-in leads before 2 PM: don't depend on the hour the suite runs
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
@@ -30,14 +33,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const sales = page.locator('main input[aria-label*="ash sales"], main label:has-text("Cash sales") input').first();
   await sales.fill('0');
   const fin = () => page.locator('main button', { hasText: /^Finish/ }).first().click().then(() => page.waitForTimeout(400));
-  const tray = () => page.evaluate(() => (document.querySelector('#toasttray') || document.body).innerText);
+  const tray = () => page.evaluate(() => ((document.querySelector('#toasttray') || {}).innerText || '') + ' ' + [...document.querySelectorAll('main .outsay')].map(x => x.innerText).join(' ')); // fixw37: the count-out says it by Finish
   const sess = () => page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0]; });
   // (a) double tap with nothing typed: never kept
   await fin(); await fin(); await fin();
   let o = await sess();
   ok(!o.closeAt, 'three taps on Finish with every box empty keep nothing');
-  ok(/Nothing typed in the count yet: every bill and coin box is empty\. Type how many of each \(0 if none\)/.test(await tray()), 'and say the boxes are empty and 0 is fine');
-  ok(/Note for the manager \(needed if off by more than \$5\.00\)/.test(await page.locator('main').innerText()), 'the note label says when it is needed');
+  const said = await tray();
+  ok(/Nothing typed in the count yet: every bill and coin box is empty\. Type how many of each \(0 if none\)/.test(said), 'and say the boxes are empty and 0 is fine (said: ' + said.trim().slice(0, 200) + ')');
+  ok(/Note for the owner \(needed if off by more than \$5\.00\)/.test(await page.locator('main').innerText()), 'the note label says when it is needed');
   // (b) over the limit: exact numbers, then a note is needed
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.fill('input[name="b5"]', '1'); await page.fill('input[name="b1"]', '1');
   await fin();

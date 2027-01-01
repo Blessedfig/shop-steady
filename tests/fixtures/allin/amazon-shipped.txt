@@ -1,19 +1,19 @@
 Your Orders
 
-    Christian, your package was shipped!
+    Pat, your package was shipped!
 Ordered
 
 Shipped
 
 Arriving tomorrow
 
-STORE - Antigo, WI
+STORE - Anytown, WI
 
 Order #
-114-3120325-9275467
+114-0000001-0000001
 
 Track package
-https://www.amazon.com/progress-tracker/package?orderId=114-3120325-9275467
+https://www.amazon.com/progress-tracker/package?orderId=114-0000001-0000001
 
 * Berserk Deluxe Volume 2
   Quantity: 1

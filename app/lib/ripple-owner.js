@@ -24,7 +24,7 @@
     bcAdult: 100, bcKid: 306, bcKidPremium: 201, // Wisconsin BadgerCare: adults and parents to 100%, kids and pregnant people to 306% (premiums for kids above 201%)
     oopMax: {one: 12000, fam: 24000},              // 2027 most any Marketplace plan can make you pay in a year (CMS)
     hsa: {one: 4500, fam: 9000},                   // 2027 HSA limits (Rev. Proc. 2026-24); every bronze plan counts from 2026 (One Big Beautiful Bill Act)
-    qsehra: {one: 6700, fam: 13500},               // 2027 QSEHRA yearly limits (Rev. Proc. 2026-35)
+    qsehra: {one: 6700, fam: 13550},               // 2027 QSEHRA yearly limits (Rev. Proc. 2026-35)
     credit: {fte: 25, wage: 69000, phase: 34000, share: 0.5} // small business health care tax credit, 2026 Form 8941
   };
   const SOURCES = ['https://www.govinfo.gov/content/pkg/FR-2026-01-15/html/2026-00755.htm','https://www.irs.gov/pub/irs-drop/rp-26-26.pdf',
@@ -46,7 +46,7 @@
     return AGE[AGE.length - 1][1];
   }
   const personPrice = (silver40, age) => silver40*ageF(age)/ageF(40);
-  const halfSE = profit => Math.max(0, profit)*0.9235*0.153/2;
+  const halfSE = profit => { const n = Math.max(0, profit)*0.9235; return (Math.min(n, R.RATES.ssBase)*0.124 + n*0.029)/2; };
   // the income Marketplace and the IRS look at for a self-employed owner (modified AGI, simplified)
   const magiFor = (profit, retire, other) => Math.max(0, profit - halfSE(profit) - (retire || 0)) + (other || 0);
 
@@ -106,6 +106,7 @@
         'Counted income '+$$(hh.magi)+' for '+hh.n+(hh.n === 1 ? ' person' : ' people')+' = '+pct(hh.p/100, 0)+' of the poverty line. '+who(hh)+'.'+(hh.bench ? ' Full price '+mo(hh.bench)+', help '+mo(hh.help)+'.' : ''), hh.cliff ? 'bad' : hh.help > 0 || !hh.bench ? 'good' : 'cost', d);
       const chain = [step('🧮','Income that counts', $$(r.you), 'Profit '+$$(v.you)+' minus half your self-employment tax ('+$$(halfSE(v.you))+')'+(v.retire ? ' minus '+$$(v.retire)+' retirement savings' : '')+'. Marketplace uses the whole year; BadgerCare looks at your monthly income now.', 'tax', 0),
         line(M, r.two ? 'Married: one household' : 'Your household', 1)];
+      chain.unshift(step('📍','Whose rules', 'Wisconsin', 'This uses Wisconsin rules. In most other states, adults can get Medicaid up to 138% of the poverty line, and limits for kids and pregnancy differ.', 'tax'));
       if (r.single){ chain.push(line(r.single[0], 'Not married: your household', 2), line(r.single[1], 'Not married: your partner\'s household', 3)); }
       chain.push(M.cliff
         ? step('⛰️','Over the cliff', '+'+$$(M.magi - M.line), 'Married, you are '+$$(M.magi - M.line)+' over 400% of the poverty line ('+$$(M.line)+' for '+M.n+'), so there is no help at all. Getting under it (more retirement savings, timing a big purchase) would bring back about '+$$(Math.max(0, (M.bench - share(400)*M.line/12)*12))+' a year of help.', 'bad', 4)
@@ -117,7 +118,7 @@
         learn:['The price of a plan is set by age, county and plan level, never by income. Income only decides your help, and only for plans bought on HealthCare.gov. A plan bought straight from an insurer gets no help.',
           'Wisconsin BadgerCare: adults and parents up to 100% of the poverty line, kids and pregnant people up to 306%. A pregnancy brings 12 months of coverage after the birth that income changes can\'t end.',
           'Married couples must file jointly to get Marketplace help, and then both incomes count. Not married, each parent\'s household is separate, and who claims each child matters.',
-          'Self-employed income is profit, not sales. Retirement savings and the health insurance write-off lower it legally; report big changes to HealthCare.gov during the year so April has no surprise payback.',
+          'Self-employed income is profit, not sales. Retirement savings and the health insurance write-off lower it legally; report big changes to HealthCare.gov during the year so April has no surprise payback (since tax year 2026 there is no cap on what you pay back).',
           'Help is figured on the benchmark (second-cheapest silver) plan, but you can spend it on any plan level: see "Premium vs deductible".',
           'Rough estimate for learning, '+OWNER.year+' Wisconsin rules. HealthCare.gov and access.wisconsin.gov give the real answer.']};
     },
@@ -144,9 +145,9 @@
     calc(v, s){
       const tr = R.taxRate(s), adults = Math.round(v.adults), kids = Math.round(v.kids), n = adults + kids, fam = n > 1;
       const full = adults*personPrice(v.silver, v.age) + kids*personPrice(v.silver, 10);
-      const csr = CSR(v.fplp), wr = s.se ? tr.fed + tr.wi : 0; // self-employed health insurance write-off: income tax only
+      const csr = CSR(v.fplp), wr = s.se ? tr.inc : 0; // self-employed health insurance write-off: income tax only
       const plans = METALS.map(m0 => { const m = Object.assign({}, m0, m0.k === 'silver' && csr ? {ded:csr.ded, oop:csr.oop, t:csr.t} : {});
-        const prem = Math.max(0, full*m.mult - v.help), yr = prem*12, wo = yr*wr, hsaSave = m.hsa && s.se ? (fam ? OWNER.hsa.fam : OWNER.hsa.one)*(tr.fed + tr.wi) : 0;
+        const prem = Math.max(0, full*m.mult - v.help), yr = prem*12, wo = yr*wr, hsaSave = m.hsa && s.se ? (fam ? OWNER.hsa.fam : OWNER.hsa.one)*tr.inc : 0;
         const at = b => yr - wo + billCost(m, b);
         return Object.assign(m, {prem, yr, wo, hsaSave, dedF:m.ded*(fam ? 2 : 1), oopF:Math.min(m.oop*(fam ? 2 : 1), OWNER.oopMax.fam),
           quiet:at(800), mine:at(v.bills), birth:at(18000), worst:yr - wo + m.oop}); });
@@ -189,7 +190,7 @@
     calc(v, s){
       const tr = R.taxRate(s), half = halfSE(v.profit), cap = Math.max(0, v.profit - half - v.retire);
       const allowed = v.prem*(12 - v.emp)/12, ded = Math.min(allowed, cap), capped = allowed - ded;
-      const fed = ded*tr.fed, wi = ded*tr.wi, real = fed + wi, asBiz = ded*tr.all;
+      const fed = ded*tr.fed/tr.half, wi = ded*tr.wi/tr.half, real = fed + wi, asBiz = ded*tr.all;
       const m0 = magiFor(v.profit, v.retire, v.other), m1 = Math.max(0, m0 - ded);
       const help0 = helpYear(v.n, m0, v.bench), help1 = helpYear(v.n, m1, v.bench), more = help1 - help0;
       const biz = v.biz*tr.all;
@@ -202,22 +203,23 @@
         ' So '+$$(v.prem)+' of premiums really costs you about '+$$(v.prem - tot)+'.';
       return {say, chain:[
         step('🩺','Premiums you paid', $$(v.prem), 'Only what you paid yourself. Help paid straight to the insurer is not yours to deduct.', 'cost', 0),
-        v.emp ? step('🏢','Months with a job plan available', '-'+$$(v.prem - r.allowed), v.emp+' month'+(v.emp > 1 ? 's' : '')+' where you or your spouse could have joined an employer\'s plan don\'t count, even if nobody joined.', 'bad', 1) : null,
+        v.emp ? step('🏢','Months with a job plan available', '-'+$$(v.prem - r.allowed), v.emp+' month'+(v.emp > 1 ? 's' : '')+' where you or your spouse could have joined an employer\'s plan don\'t count toward this write-off, even if nobody joined. In Wisconsin, after-tax premiums you could not deduct here may still come off state income (Schedule SB); this estimate leaves that out.', 'bad', 1) : null,
         r.capped > 0.5 ? step('🧱','Capped at your profit', '-'+$$(r.capped), 'The write-off can\'t pass profit minus half your self-employment tax ('+$$(r.half)+')'+(v.retire ? ' and your retirement savings' : '')+': '+$$(r.cap)+'.', 'bad', 1) : null,
         step('✂️','Your write-off (Form 7206)', $$(r.ded), 'Goes on your personal return (Schedule 1), not on Schedule C. It lowers income tax, nothing else.', 'tax', 2),
         step('🇺🇸','Federal tax saved', $$(r.fed), pct(s.fed/100, 0)+' bracket'+(s.qbi ? ', a bit less because the 20% business income deduction shrinks with it' : '')+'.', 'save', 3),
-        step('🧀','Wisconsin tax saved', $$(r.wi), pct(s.wi/100, 1)+' bracket. Wisconsin starts from your federal income, so it follows.', 'save', 3),
+        !window.SSApp || !SSApp.taxState || SSApp.taxState().wi ? step('🧀','Wisconsin tax saved', $$(r.wi), pct(s.wi/100, 1)+' bracket. Wisconsin starts from your federal income, so it follows.', 'save', 3)
+          : step('🏛️','State tax saved', $$(r.wi), s.wi == null ? 'Not counted until you type your state rate in Your numbers.' : pct(s.wi/100, 1)+' state rate.', 'save', 3),
         step('🚫','Self-employment tax saved', '$0', 'The 15.3% self-employment tax is figured before this write-off. That is the big difference from a business expense, which would have saved '+$$(r.asBiz)+'.', 'bad', 4),
         v.bench ? step('🎁','More Marketplace help', '+'+$$(r.more), 'Counted income goes from '+$$(r.m0)+' ('+pct(r.p0/100, 0)+' of the poverty line) to '+$$(r.m1)+' ('+pct(r.p1/100, 0)+'). '+(r.p0 > OWNER.cliff && r.p1 <= OWNER.cliff ? 'That crosses back under the 400% cliff: help comes back all at once.' : r.p1 > OWNER.cliff ? 'Still over the 400% cliff, so no help either way.' : 'Here each $1 off your income adds about '+Math.round(r.ded ? 100*r.more/r.ded : 0)+' cents of help, because the share you are expected to pay rises with income.')+' Your return squares this up (Pub. 974 has the exact back-and-forth math).', 'good', 5) : null,
         step('💡','Real money back', $$(tot), 'What the write-off is really worth this year. The rest of the premium is still your cost.', 'good total', 6),
         v.biz ? step('🏪','Compare: business insurance', $$(r.biz)+' back', 'Your '+$$(v.biz)+' of liability, property and workers\' comp is a business expense: it saves income tax AND self-employment tax ('+pct(r.tr.all, 1)+' of it).', 'save', 6) : null
       ], visuals:[bar('Who pays your health premiums', [{l:'Lower taxes', v:r.real, t:'mustard'}, {l:'More Marketplace help', v:Math.max(0, r.more), t:'calm'}, {l:'You', v:Math.max(0, v.prem - tot), t:'brandy'}]),
-        cmp('What each $1,000 of premium puts back', [{l:'Health insurance (yours)', v:1000*(r.tr.fed + r.tr.wi), t:'t-mustard'}, {l:'Business insurance', v:1000*r.tr.all, t:'t-pine'}])],
+        cmp('What each $1,000 of premium puts back', [{l:'Health insurance (yours)', v:1000*r.tr.inc, t:'t-mustard'}, {l:'Business insurance', v:1000*r.tr.all, t:'t-pine'}])],
       learn:['Who it covers: you, your spouse, your dependents, and your kids under 27 at year end, even if they are not dependents. Medicare premiums count too. Long-term care counts only up to an age-based limit.',
         'The plan must be "established under your business". For a one-owner LLC, a policy in your own name counts.',
         'With Marketplace help, only what you paid counts, and the write-off and the help depend on each other. Tax software runs the back-and-forth (IRS Pub. 974); the app shows a close estimate.',
-        'Not allowed for any month you, or your spouse through their job, could get an employer plan that pays part of the cost.',
-        'Not self-employed (a W-2 job)? Health premiums only help if you itemize and your medical costs pass 7.5% of income, which is rare.',
+        'Not allowed for any month you, Not allowed for any month you could join a plan partly paid by your employer, or by the employer of your spouse, your dependent, or your child under 27.',
+        'Not self-employed (a W-2 job)? On your federal return, premiums you paid with after-tax money only help if you itemize and your medical costs pass 7.5% of income, which is rare. Wisconsin is different: those premiums can come off state income without itemizing (Schedule SB). Premiums taken from your paycheck before tax don\'t count for either.',
         'Have employees? A QSEHRA lets you repay their own health premiums tax-free (up to '+$$(OWNER.qsehra.one)+' single, '+$$(OWNER.qsehra.fam)+' family in '+OWNER.year+'), but the owner of a sole-member LLC can\'t be in it.']};
     },
     proof:[['Premium statements or bank records for every month paid','Proves what you paid; only months you paid count.'],
@@ -270,7 +272,7 @@
         'Offer health coverage? Fewer than 25 full-time-equivalent staff with average wages under '+$$(OWNER.credit.wage)+' can get a tax credit of up to '+pct(OWNER.credit.share, 0)+' of what you pay, for two years, through a SHOP plan. A QSEHRA repays their own premiums tax-free.',
         'The "need" line is your household budget. If year one dips under it, a cushion in savings, fewer starting hours, or a seasonal start (holidays) fixes it.']};
     },
-    proof:[['W-4, WT-4 and I-9 for the new hire','Required before or on the first day.'],['Workers\' comp policy that covers them','Required in Wisconsin once you pay $500 in a quarter.'],
+    proof:[['W-4, WT-4 and I-9 for the new hire','W-4 and the state form (WT-4 in Wisconsin) and the employee\'s part of the I-9 by the first day. You check their documents and finish the I-9 within three business days, or on day one if the job lasts less than that.'],['Workers\' comp policy that covers them','Required in Wisconsin once you pay $500 in a quarter.'],
       ['Time clock records and payroll reports','Prove the wages you deduct.'],['Your before-and-after sales by month','Shows whether the hire paid back as planned.']],
     stake:(r) => r.cost});
 

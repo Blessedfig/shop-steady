@@ -32,7 +32,8 @@
         n.trope && n.i === 1 ? h('span',{class:'sc-trope', title:'The classic sitcom setup this episode is built on'}, 'A classic: ' + n.trope) : null),
       balloons(sc.say, sc.cap), pic,
       sc.after && sc.after.length ? h('div',{class:'sc-after'}, sc.after.map(([who, t]) => h('p',null, h('b',{class:'sc-'+who}, name(who)+': '), t))) : null,
-      sc.numbers ? numbers(sc.numbers) : null,
+      // w18 (a03): Wisconsin-only numbers ("wi": true) show only to a Wisconsin store
+      sc.numbers && !(sc.numbers.wi && A.taxState && !A.taxState().wi) ? numbers(sc.numbers) : null,
       sc.learn ? h('figcaption',{class:'sc-learn'}, h('span',{class:'sc-learn-ic','aria-hidden':'true'}, '💡'),
         h('div',null, h('b',null,'What this means for you'), h('p',null, sc.learn), sc.step ? h('a',{class:'small', href:'#sc-step-'+sc.step, onclick:e => { e.preventDefault(); goStep(sc.step); }}, 'Go to step '+sc.step+' →') : null)) : null);
   }

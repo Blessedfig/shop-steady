@@ -12,7 +12,9 @@
 //      emergency kit are kept, and the legal steps (a successor in the operating agreement, digital access in a will).
 //   4. Optional: why a real password manager is the right home for the passwords themselves (other stores; a referral
 //      link can be set below, always shown with a plain "we earn a commission" note).
-// RULE: never a password, PIN, door code or safe combination in the app. Fields that look like one are refused.
+// RULE: never a password, PIN, door code or safe combination on this screen. Fields that look like one are refused.
+// Dec 26 2026: Christian changed that for building codes only. Door, alarm and safe codes have their own locked screen,
+// Door codes (doors.js); each door added there gets a line here (item.door), so the leaving checklist knows about it.
 // Data: handmoney[site].access (private: store manager and owner only, supabase/handover.sql). Owner edits the
 // "If I can't" plan; managers read it.
 (function () {
@@ -84,8 +86,7 @@
     ],
     ['online', 'Wi-Fi', 'shared', '', "A staff Wi-Fi apart from the register's is best."],
     ['key', 'Front door and back door keys', '', '', ''],
-    // Christian, Dec 11: no alarm, a door code downstairs, plus codes upstairs and for the rental rooms that staff
-    // never get. One line per door, who knows it; never the code itself.
+    // One line per door, who knows it; never the code itself.
     [
       'code',
       'Store door code',
@@ -132,8 +133,79 @@
   const NOPE =
     'That looks like a password or a code. Keep it in a password manager or a sealed envelope, and write here only WHERE it is.';
 
+  // ---------- doors from Door codes (doors.js) ----------
+  const doorsOn = () => !!(A.VIEWS.doors && A.viewOn('doors'));
+  const DOOR_SEES = {
+    staff: 'everyone',
+    lead: 'leads and up',
+    manager: 'managers and the owner',
+    owner: 'only the owner',
+  };
+  // Who could get this code: ticked by name, or anyone the door is open to.
+  function knows(it, person) {
+    if ((it.holders || []).includes(person)) return true;
+    if (!it.door) return false;
+    const p = teamPerson(person);
+    return !!p && (A.RANK[p.tier || 'staff'] >= A.RANK[it.min] || (it.people || []).includes(p.id));
+  }
+  // Called when a door is saved. fresh: the code itself is new, so whoever left no longer knows it.
+  function door(d, fresh) {
+    if (!isMgr()) return;
+    const x = X();
+    let it = x.items.find(i => i.door === d.id);
+    if (d.min === 'owner') {
+      x.items = x.items.filter(i => i !== it); // the owner's own door: managers read this list
+      return A.save();
+    }
+    if (!it) {
+      it = { id: uid(), kind: 'code', door: d.id, mode: '', holders: [] };
+      x.items = x.items.filter(
+        i => !(i.name === 'Store door code' && !i.door && !(i.holders || []).length && !i.where),
+      );
+      x.items.push(it);
+    }
+    Object.assign(it, { name: d.name, min: d.min, people: d.people });
+    if (fresh) {
+      it.changed = today();
+      it.leftBy = [];
+      x.leaving.forEach(L => {
+        if ((L.steps || []).some(s => s.id === 'c-' + it.id)) (L.done = L.done || {})['c-' + it.id] = true;
+      });
+    }
+    A.save();
+  }
+  function doorGone(id) {
+    if (!isMgr()) return;
+    X().items = X().items.filter(i => i.door !== id);
+    A.save();
+  }
+  const doorStep = it => ({
+    id: 'c-' + it.id,
+    item: it.id,
+    t: 'Change the code for ' + it.name + ' on the lock, then type the new one in Door codes',
+    href: '#/doors',
+  });
+  function doorItem(it) {
+    const names = (it.people || [])
+      .map(id => ((((S().shifts || {}).team || {})[S().site] || []).find(p => p.id === id) || {}).n)
+      .filter(Boolean);
+    return h(
+      'div',
+      { class: 'card', id: 'acc-' + it.id },
+      h('b', null, '🔢 ' + it.name),
+      ' ',
+      h('span', { class: 'small muted' }, [DOOR_SEES[it.min], ...names].join(', ')),
+      it.leftBy && it.leftBy.length
+        ? h('span', { class: 'small', style: 'color:var(--brandy, #b5522b)' }, ' · change it: ' + it.leftBy.join(', '))
+        : null,
+      ' ',
+      h('a', { class: 'small', href: '#/doors' }, 'Open Door codes'),
+    );
+  }
+
   // ---------- the list ----------
   function itemCard(it, redraw) {
+    if (it.door) return doorItem(it);
     const [ic, kt] = KIND[it.kind] || KIND.online;
     const d = h('details', { class: 'card', id: 'acc-' + it.id });
     const holders = it.holders || [];
@@ -380,9 +452,10 @@
   const stepHref = (s, L) =>
     s.id === 'pay' && A.viewOn && A.viewOn('payperiod') ? '#/payperiod/final:' + encodeURIComponent(L.who) : s.href;
   function stepsFor(person) {
-    const out = [];
+    // First: a login that was never linked on Team keeps working, door codes included, until it is removed.
+    const out = [{ id: 'app', t: 'Turn off their login in this app first (Team logins)', href: '#/logins' }];
     X()
-      .items.filter(it => (it.holders || []).includes(person))
+      .items.filter(it => knows(it, person))
       .forEach(it => {
         if (it.kind === 'key')
           out.push({
@@ -390,6 +463,7 @@
             item: it.id,
             t: 'Get their ' + it.name.toLowerCase() + ' back, or rekey if a key is missing or was ever copied',
           });
+        else if (it.door) out.push(doorStep(it));
         else if (it.kind === 'code')
           out.push({
             id: 'c-' + it.id,
@@ -420,7 +494,6 @@
     out.push(
       { id: 'dev', t: "Collect the store's devices, badges and anything with the store's logins on it" },
       ...codeAsk(),
-      { id: 'app', t: 'Turn off their login in this app (Team logins)', href: '#/logins' },
       { id: 'pay', t: 'Final pay and their file', href: '#/payroll' },
       { id: 'list', t: "Look down the list once more for anything they could get into that isn't on it, and add it" },
     );
@@ -436,7 +509,8 @@
       {
         id: 'code',
         t:
-          'Did they know a door, alarm or lockbox code? Change it today (never write the new code in the app)' +
+          'Did they know a door, alarm or lockbox code? Change it today' +
+          (doorsOn() ? ', and keep the new one in Door codes' : '') +
           (how ? '. Opening alone says: ' + how.slice(0, 120) : ''),
       },
     ];
@@ -466,11 +540,12 @@
         item: it.id,
         t: 'Get their ' + it.name.toLowerCase() + ' back, or rekey if a key is missing or was ever copied',
       };
+    if (it.door) return doorStep(it);
     if (it.kind === 'code')
       return {
         id: 'c-' + it.id,
         item: it.id,
-        t: 'Change the ' + it.name.toLowerCase() + ' (never write the new code in the app)',
+        t: 'Change the ' + it.name.toLowerCase() + (doorsOn() ? ', and keep the new one in Door codes' : ''),
       };
     return { id: 'o-' + it.id, item: it.id, t: 'Take them off ' + it.name + ' (turn off their own login)' };
   }
@@ -507,7 +582,7 @@
     const p = teamPerson(L.who),
       has = L.has || {},
       lead = p && ['lead', 'manager', 'owner'].includes(p.tier),
-      holds = X().items.some(it => (it.kind === 'key' || it.kind === 'code') && (it.holders || []).includes(L.who)),
+      holds = X().items.some(it => (it.kind === 'key' || it.kind === 'code') && knows(it, L.who)),
       asked = HAS.some(r => has[r[0]]);
     const box = h(
       'details',
@@ -596,13 +671,19 @@
       ),
     );
     if (L.why === LEFT || teamPerson(L.who)) d.append(hasBox(L, redraw));
+    // Wave 11 (zv346 #3): tapping a step's words ticked it. Now the words open the step; only the box marks it done.
+    const words = s =>
+      s.id === 'app' && until
+        ? 'Their login in this app turns off on its own after their last day (' + fmtDay(until) + ')'
+        : s.t;
     steps.forEach(s =>
       d.append(
         h(
-          'label',
-          { class: 'checkrow' },
+          'div',
+          { class: 'checkrow leavestep' },
           h('input', {
             type: 'checkbox',
+            'aria-label': 'Done: ' + words(s),
             checked: !!done[s.id],
             onchange: e => {
               done[s.id] = e.target.checked;
@@ -621,14 +702,11 @@
           h(
             'span',
             null,
-            s.id === 'app' && until
-              ? 'Their login in this app turns off on its own after their last day (' + fmtDay(until) + ')'
-              : s.t,
+            s.href ? h('a', { href: stepHref(s, L) }, words(s)) : words(s),
             s.id === 'app' && until && !done.app ? [' ', h('span', { class: 'chip calm' }, 'Nothing to do')] : null,
             s.id === 'app' && done.app === 'auto'
               ? [' ', h('span', { class: 'chip calm' }, 'Done: login is off')]
               : null,
-            s.href ? [' ', h('a', { href: stepHref(s, L), class: 'small' }, 'Open')] : null,
           ),
         ),
       ),
@@ -706,8 +784,7 @@
                 steps: stepsFor(n),
               });
               X().items.forEach(it => {
-                if ((it.holders || []).includes(n) && it.mode !== 'own')
-                  it.leftBy = [...new Set((it.leftBy || []).concat(n))];
+                if (knows(it, n) && it.mode !== 'own') it.leftBy = [...new Set((it.leftBy || []).concat(n))];
               });
               A.save(true);
               redraw();
@@ -905,7 +982,8 @@
         h(
           'p',
           { class: 'msg small' },
-          '🔒 No passwords, PINs or codes here, ever. Write only where each one is kept. Only managers and the owner see this screen.',
+          '🔒 No passwords or PINs here, ever. Write only where each one is kept. Only managers and the owner see this screen.',
+          doorsOn() ? [' Door, alarm and safe codes go in ', h('a', { href: '#/doors' }, 'Door codes'), '.'] : null,
         ),
       );
       // 1. the list
@@ -918,7 +996,9 @@
             'Start with the usual list for a shop, then tick who can get into each one. Ten minutes now saves a locked-out week later.',
           ),
         );
-      const missing = USUAL.filter(([, n]) => !x.items.some(it => it.name === n));
+      const missing = USUAL.filter(
+        ([, n]) => !x.items.some(it => it.name === n || (it.door && n === 'Store door code')),
+      );
       const addRow = h('div', { class: 'row' });
       if (missing.length)
         addRow.append(
@@ -1074,5 +1154,5 @@
       return out;
     });
 
-  window.SSAccess = { looksSecret, stepsFor, USUAL, leftSweep, leftUndo };
+  window.SSAccess = { looksSecret, stepsFor, USUAL, leftSweep, leftUndo, door, doorGone };
 })();

@@ -22,7 +22,7 @@ One core app; each kind changes words, starter lists, tools and the "What it tak
 | Depth | Kinds |
 |---|---|
 | Full (day, opening, money with sources, vendors, hiring, pitfalls, checklists, starter jobs) | Bookstore, Coffee shop or café, Home or office cleaning, Game and hobby shop |
-| Starter (words, role names, tools on/off, one-line plan, pitfalls, vendor kinds; page says "Starter version") | Gift shop, Clothing boutique, Hardware, Thrift or consignment, Florist, Pet store, Bakery, Restaurant or diner, Salon or barbershop, Fitness or yoga studio, Auto repair, Child care center, Lawn and landscaping, Contractor or handyman, Used-car lot, Short-term rentals, plus "Another kind of shop / service" |
+| Starter (words, role names, tools on/off, one-line plan, pitfalls, vendor kinds; page says "Starter version") | Gift shop, Clothing boutique, Hardware, Thrift or consignment, Florist, Pet store, Bakery, Restaurant or diner, Salon, barber, spa or other service, Fitness or yoga studio, Auto repair, Child care center, Lawn and landscaping, Contractor or handyman, Used-car lot, Short-term rentals, plus "Another kind of shop / service" |
 
 Numbers rule: a starter kind shows no numbers until each one has a source. Strength labels: Official rule, Solid,
 Rough guide, Owner's own.

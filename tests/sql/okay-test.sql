@@ -122,6 +122,34 @@ do $$ declare rid bigint; i jsonb; s jsonb; begin
   if (public.ok_settings_get() ->> 'plan')::numeric <> 15 then raise exception 'plan amount not shown'; end if;
   if (public.ok_run_now() ->> 'reorder')::int <> 0 then raise exception 'reorder ran while switched off'; end if;
 end $$;
+-- the weekly ad idea: only a title people buy, that we have plenty of, that can pay an ad back; once a week; no repeat
+reset role;
+insert into public.shopify_variants (variant_id, product_id, inventory_item_id, product_title, status, tracked, available, price) values
+  (990011, 7711, 77011, 'Ok Ad Good', 'ACTIVE', true, 8, 18), (990012, 7712, 77012, 'Ok Ad Thin', 'ACTIVE', true, 50, 100),
+  (990013, 7713, 77013, 'Ok Ad Cheap', 'ACTIVE', true, 5, 3), (990014, 7714, 77014, 'Ok Ad Few', 'ACTIVE', true, 2, 90);
+insert into public.shopify_costs (inventory_item_id, cost) values (77011, 9), (77012, 80), (77013, 1), (77014, 10);
+insert into public.shopify_order_lines (line_id, order_id, day, at, variant_id, qty) values
+  (880011, 11, current_date - 9, now(), 990011, 3), (880012, 12, current_date - 9, now(), 990012, 30), (880013, 13, current_date - 9, now(), 990013, 30), (880014, 14, current_date - 9, now(), 990014, 30);
+do $$ declare i public.ok_items; begin
+  if public.ok_job_ads() <> 1 then raise exception 'no ad idea'; end if;
+  select * into i from public.ok_items where job = 'ads';
+  if i.title not like '%Ok Ad Good%' or i.why not like '%after 3 extra sales%' or i.min_rank <> 3 then raise exception 'ad idea: % %', i.title, i.why; end if;
+  if public.ok_job_ads() <> 0 then raise exception 'two ad ideas in a week'; end if;
+  update public.ok_items set status = 'no', made_at = now() - interval '10 days' where job = 'ads';
+  if public.ok_job_ads() <> 0 then raise exception 'the same title again within 8 weeks'; end if;
+end $$;
+-- an email answer: OK keeps the changed words in the log as a fix; a kind nobody knows is refused
+select public.ok_item_add('{"job":"replies","ref":"rep:t1","title":"Answer Dana (sample)","payload":{"sender":"dana@example.com"}}');
+do $$ begin begin perform public.ok_item_add('{"job":"emails","ref":"x1","title":"x"}'); raise exception 'took an unknown kind'; exception when others then if sqlerrm !~ 'bad-item' then raise; end if; end; end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"mgr@test.local"}', true);
+do $$ declare rid bigint; i jsonb; begin
+  select (x ->> 'id')::bigint into rid from jsonb_array_elements(public.ok_list() -> 'items') x where x ->> 'job' = 'replies';
+  i := public.ok_decide(rid, true, '{"text":"Hi"}', '{"opened":true}');
+  if i ->> 'status' <> 'ok' then raise exception 'reply ok: %', i; end if;
+  if public.ok_undo(rid) ->> 'status' <> 'waiting' then raise exception 'reply undo'; end if;
+  begin perform public.ok_job_ads(); raise exception 'a person ran the ad check'; exception when insufficient_privilege then null; end;
+end $$;
 -- a smaller plan wins over a bigger owner cap: the meter's "left" uses the lower of the two
 reset role;
 update public.ok_settings set plan_usd = 3, cap_usd = 25 where id = 1;

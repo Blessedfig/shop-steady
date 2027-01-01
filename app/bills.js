@@ -1,7 +1,5 @@
 // Bills and accounts (#/bills): every lender, card and vendor the store owes, on one screen, with the official place
-// to log in and pay. Christian, Dec 4 2026: "I need to pay off some of my Amazon bill but I think it's US Bank, and I
-// want that kind of payment login stuff in the app." He wasn't sure who even held the card. That's the first thing
-// this screen answers.
+// to log in and pay. Owners often aren't sure who even holds a card. That's the first thing this screen answers.
 // Each account shows:
 //   - who holds it (the issuer, e.g. the Amazon business card is a U.S. Bank card) and the official sign-in or pay page
 //   - the balance, the minimum and the due date, read from the lender's emails when you paste them, or typed in
@@ -140,6 +138,18 @@
     other: { name: '', who: '', kind: 'other', every: 'month', match: null, login: '', phone: '', how: [], note: '' },
   };
   const preset = id => PRESETS[id] || PRESETS.other;
+  // Wave 9 (zv330 #7): the named presets are the home store's own banks and city utility. Any other store (another
+  // kind, another state, or a store we set up) gets plain choices instead: a card, a loan, a supplier, a utility.
+  const homeStore = () =>
+    !(window.STUBE && window.STUBE.other) &&
+    !!(A.words && A.words().isBook) &&
+    !(A.taxState && A.taxState().wi === false);
+  const GENERIC = [
+    ['card', 'Credit card', 'e.g. Business credit card'],
+    ['loan', 'Loan', 'e.g. Equipment loan'],
+    ['vendor', 'Supplier bill (pay later)', 'e.g. Main supplier, net 30'],
+    ['utility', 'Utility', 'e.g. Gas and electric'],
+  ];
   // a link is only offered if it is a real web page (no javascript:, no data:)
   const safeUrl = u => (/^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : '');
 
@@ -347,6 +357,9 @@
     const a = findOrMake(r.acct);
     Object.assign(a, r.set, { updated: today(), from: 'email' }); // a past-due flag stays until "I paid" clears it
   }
+  // the bill's own day of the month: a.dueDay (31) while a short month pinned a.due to its last day, else a.due's day
+  const dueDayOf = a =>
+    +a.dueDay > +a.due.slice(8, 10) && A.addMonths(a.due, 0, +a.dueDay) === a.due ? +a.dueDay : +a.due.slice(8, 10);
   // one line in the cash forecast per account with a due date
   function syncForecast() {
     const c = C(),
@@ -367,6 +380,7 @@
         amt: amt0,
         every: a.every === 'month' ? 'month' : 'once',
         next: a.due < today() ? today() : a.due,
+        day: dueDayOf(a), // Dec 31 (r04): the 31st stays the 31st
         fromBills: true,
       });
     });
@@ -546,13 +560,16 @@
     // (same amount within $1, within 3 days). Card, loan and bank payments are not new expenses (wave 2).
     const noExp = a.kind === 'card' || a.kind === 'loan' || a.kind === 'bank';
     const expCat =
-      { utility: 'Utilities', credit: 'Inventory purchases', vendor: 'Inventory purchases' }[a.kind] || 'Other';
+      a.cat ||
+      { utility: 'Utilities', credit: 'Inventory purchases', vendor: 'Inventory purchases' }[a.kind] ||
+      'Other';
     const sameExp = (x, d) =>
       (S().exp || []).find(
         e => e.site === S().site && Math.abs(+e.amt - x) <= 1 && e.date && Math.abs(days(e.date, d)) <= 3,
       );
     const alsoExp = noExp ? null : h('input', { type: 'checkbox', name: 'exp', checked: true });
-    const expNote = h('span', { class: 'small muted' });
+    const expNote = h('span', { class: 'small muted' }),
+      taxWhen = h('p', { class: 'small muted billtaxwhen' }, 'It counts for tax when you mark it paid.');
     const paid = h(
       'form',
       // zv278: the first tap with no amount did nothing and said nothing. No browser bubble: the app says what to do.
@@ -567,8 +584,10 @@
         'aria-label': 'Amount you paid',
       }),
       h('input', { name: 'd', type: 'date', value: today(), 'aria-label': 'Date paid' }),
-      alsoExp ? h('label', { class: 'small' }, alsoExp, ' Also log it as an expense (' + expCat + ')') : null,
+      // w35 (a01): a real tick box row (it read as plain words), and when the bill counts for tax
+      alsoExp ? h('label', { class: 'checkrow billexp' }, alsoExp, 'Also log it as an expense (' + expCat + ')') : null,
       alsoExp ? expNote : null,
+      alsoExp ? taxWhen : null,
       h('button', { class: 'btn ghost sm', type: 'submit' }, 'I paid this'),
     );
     const checkSame = () => {
@@ -583,6 +602,7 @@
     };
     paid.addEventListener('input', e => {
       if (e.target !== alsoExp) checkSame();
+      if (alsoExp) taxWhen.hidden = !alsoExp.checked;
     });
     paid.addEventListener('submit', e => {
       e.preventDefault();
@@ -622,9 +642,9 @@
       if (+a.min && x >= +a.min) {
         a.min = a.every === 'month' ? null : Math.max(0, +a.min - x);
         if (a.every === 'month' && a.due) {
-          const d = new Date(a.due + 'T12:00:00');
-          d.setMonth(d.getMonth() + 1);
-          a.due = isoDay(d);
+          // Dec 31 (r04): Jan 31 -> Feb 28 -> Mar 31 (a.dueDay keeps the 31st while a short month pins it)
+          a.dueDay = dueDayOf(a);
+          a.due = A.addMonths(a.due, 1, a.dueDay);
         } else if (a.every !== 'month') a.due = a.min ? a.due : '';
       }
       syncForecast();
@@ -655,10 +675,98 @@
         a.from = 'you';
         syncForecast();
         A.save();
-        A.route();
+        // Anchor 2 (a01): no redraw here. A redraw after each box moved the cursor, so the next box typed went into the
+        // one before. "Save details" redraws the card.
       });
       return h('label', { class: 'f' }, label, i);
     };
+    // a supplier on terms sends invoices: no minimum, limit or monthly plan (a01)
+    const terms = a.kind === 'vendor' || a.kind === 'credit';
+    // Dec 27 (a01): a supplier bill is one amount and a due date, in sight (not behind Change the details). The amount
+    // is both what you owe them (balance: Weekly, Money) and the invoice due (min: past due); Net 15/30/60 fills the date.
+    // Dec 27 (a01): the amount saves as you type ("Saved ✓"), takes "$642.80" or "1,200", and Net 30 keeps it.
+    let owedBox = null,
+      bitsEl = null;
+    const owedSave = () => {
+      if (!owedBox) return true;
+      const v = A.amt(owedBox.value);
+      if (Number.isNaN(v) || v < 0)
+        return ((owedBox.nextElementSibling.textContent = 'Numbers only, like 642.80'), false);
+      if (v === (a.balance != null ? a.balance : a.min != null ? a.min : null)) return true;
+      a.balance = a.min = v;
+      a.updated = today();
+      a.from = 'you';
+      syncForecast();
+      A.save();
+      owedSaid.add(a.id);
+      owedBox.nextElementSibling.textContent = v == null ? 'Saved ✓' : 'Saved ' + A.money(v) + ' ✓';
+      if (bitsEl) bitsEl.textContent = bitsOf();
+      return true;
+    };
+    const owed = () => {
+      // Dec 27 (a01): after Net 30 redraws, the box shows "862.40" (not "862.4") and "Saved $862.40 ✓" stays beside it
+      const was = a.balance != null ? a.balance : a.min;
+      owedBox = h('input', {
+        type: 'text',
+        inputmode: 'decimal',
+        value: was != null ? (+was).toFixed(2) : '',
+        'aria-label': 'Amount you owe them ($)',
+      });
+      owedBox.addEventListener('input', owedSave);
+      owedBox.addEventListener('change', owedSave);
+      return h(
+        'label',
+        { class: 'f' },
+        'Amount you owe them ($)',
+        owedBox,
+        h(
+          'span',
+          { class: 'small muted owedsaid', 'aria-live': 'polite' },
+          was != null && owedSaid.has(a.id) ? 'Saved ' + A.money(was) + ' ✓' : '',
+        ),
+      );
+    };
+    const net = n => () => {
+      if (!owedSave()) return;
+      a.due = addDays(today(), n);
+      a.terms = n;
+      syncForecast();
+      A.save();
+      // Dec 27 (a01): say what was saved, not only the day
+      const amt = a.balance != null ? a.balance : a.min;
+      toast(
+        'Saved: ' +
+          (amt != null ? A.money(amt) + ' to ' : '') +
+          (a.name || 'this supplier') +
+          ', due ' +
+          A.fmtDate(a.due).replace(/, \d{4}$/, '') +
+          ' (net ' +
+          n +
+          ').' +
+          (amt != null ? '' : ' Type the amount you owe too.'),
+      );
+      A.route();
+    };
+    const termsBox = terms
+      ? h(
+          'div',
+          { class: 'grid termsbox' },
+          owed(),
+          field('due', 'Due date', 'date'),
+          h(
+            'div',
+            { class: 'row' },
+            h('span', { class: 'small' }, 'Or terms from today:'),
+            [15, 30, 60].map(n =>
+              h(
+                'button',
+                { class: 'btn ' + (a.terms === n ? '' : 'ghost ') + 'sm', type: 'button', onclick: net(n) },
+                'Net ' + n,
+              ),
+            ),
+          ),
+        )
+      : null;
     const ap = h(
       'select',
       { 'aria-label': 'AutoPay' },
@@ -717,11 +825,15 @@
               : h('button', { class: 'linkbtn small', type: 'button', onclick: logExp }, ' Log it as an expense'),
         )
       : null;
-    const bits = [
-      a.balance != null ? ['Balance', whole(a.balance)] : null,
-      a.min ? ['Due now', whole(a.min)] : null,
-      a.limit ? ['Limit', whole(a.limit)] : null,
-    ].filter(Boolean);
+    const bitsOf = () =>
+      [
+        a.balance != null ? ['Balance', whole(a.balance)] : null,
+        a.min ? [terms ? 'Invoice' : 'Due now', whole(a.min)] : null,
+        a.limit ? ['Limit', whole(a.limit)] : null,
+      ]
+        .filter(Boolean)
+        .map(b => b[0] + ' ' + b[1])
+        .join(' · ');
     const el = h(
       'details',
       { class: 'card billacct ' + s.cls, open },
@@ -735,7 +847,7 @@
           a.who && a.who !== a.name ? h('span', { class: 'small muted' }, ' · held by ' + a.who) : null,
         ),
         h('span', { class: 'billstate' }, (s.cls === 'short' ? '✕ ' : s.cls === 'thin' ? '! ' : '') + s.t),
-        bits.length ? h('span', { class: 'small' }, bits.map(b => b[0] + ' ' + b[1]).join(' · ')) : null,
+        (bitsEl = h('span', { class: 'small' }, bitsOf())),
         last ? h('span', { class: 'small' }, 'Paid ' + A.fmtDate(last.d) + ' ' + whole(last.amt) + ' ✓') : null,
         h('span', { class: 'small muted' }, AUTOPAY[a.autopay || '?']),
       ),
@@ -788,8 +900,12 @@
           'You pay on their site; the app never stores a password or pays for you.' +
             (p.login ? ' Link checked ' + A.fmtDate(CHECKED) + '.' : ''),
         ),
+        // w23 (a01): a supplier bill shows what you owe, the due date and Net first; on a new one "I paid this" is folded
+        terms ? termsBox : null,
         paidLine,
-        paid,
+        terms && !last
+          ? h('details', { class: 'paidfold' }, h('summary', { class: 'small' }, 'I paid this ›'), paid)
+          : paid,
         ics
           ? h(
               'div',
@@ -833,7 +949,7 @@
                 : null,
             )
           : null,
-        payPanel(a),
+        terms ? null : payPanel(a),
         h(
           'details',
           null,
@@ -856,13 +972,14 @@
                 k.addEventListener('change', () => {
                   a.kind = k.value;
                   A.save();
+                  A.route(); // the boxes below change with the kind
                 });
                 return k;
               })(),
             ),
-            field('balance', 'Balance ($)'),
-            field('min', 'Due now: minimum or invoice ($)'),
-            field('due', 'Due date', 'date'),
+            terms ? null : field('balance', 'Balance ($)'),
+            terms ? null : field('min', 'Due now: minimum or invoice ($)'),
+            terms ? null : field('due', 'Due date', 'date'),
             h(
               'label',
               { class: 'f' },
@@ -885,13 +1002,26 @@
               })(),
             ),
             h('label', { class: 'f' }, 'AutoPay', ap),
-            field('limit', 'Credit limit ($)'),
+            terms ? null : field('limit', 'Credit limit ($)'),
             field('login', 'Official sign-in or pay page (https://…)', 'url'),
             field('phone', 'Phone', 'tel'),
             h(
               'p',
               { class: 'small muted' },
               'No passwords here, ever. Your browser or a password manager keeps those.',
+            ),
+            h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                onclick: () => {
+                  A.save();
+                  toast('Saved. Each box also saves when you leave it.');
+                  A.route();
+                },
+              },
+              'Save details',
             ),
             h(
               'button',
@@ -933,6 +1063,7 @@
     return el;
   }
   const acctOpen = new Set();
+  const owedSaid = new Set(); // bills whose amount was saved here this visit
 
   // "+ Any other": a name, then the account (Change the details has the rest)
   function anyOther(c) {
@@ -962,7 +1093,7 @@
         preset: 'other',
         name,
         who: '',
-        kind: 'other',
+        kind: f.dataset.kind || 'other',
         every: 'month',
         login: '',
         phone: '',
@@ -1131,7 +1262,10 @@
         h(
           'p',
           { class: 'small muted' },
-          'Reads U.S. Bank, Amazon, Faire, CoVantage and utility emails, and most card statements: balance, minimum, due date, past due, declined orders. Nothing leaves this device to read it.',
+          (homeStore()
+            ? 'Reads U.S. Bank, Amazon, Faire, CoVantage and utility emails, and most card statements'
+            : 'Reads most card, loan, supplier and utility emails') +
+            ': balance, minimum, due date, past due, declined orders. Nothing leaves this device to read it.',
         ),
         ta,
         h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', type: 'button', onclick: readIt }, 'Read it')),
@@ -1150,13 +1284,33 @@
         h(
           'p',
           { class: 'small muted' },
-          'Pick one to start with its official sign-in page and phone number, or add any other.',
+          homeStore()
+            ? 'Pick one to start with its official sign-in page and phone number, or add any other.'
+            : 'Pick what kind it is, then type its name.',
         ),
         h(
           'div',
           { class: 'row wrap' },
+          homeStore()
+            ? null
+            : GENERIC.map(([kind, t, eg]) =>
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => {
+                      otherForm.dataset.kind = kind;
+                      otherForm.hidden = false;
+                      otherForm.elements.name.placeholder = eg;
+                      otherForm.elements.name.focus();
+                    },
+                  },
+                  '+ ' + t,
+                ),
+              ),
           Object.entries(PRESETS)
-            .filter(([k]) => k !== 'other' && !have.has(k))
+            .filter(([k]) => k !== 'other' && !have.has(k) && homeStore())
             .map(([k, p]) =>
               h(
                 'button',
@@ -1182,6 +1336,7 @@
               onclick: e => {
                 // zv263: ask the name first; nothing is saved until it has one
                 e.currentTarget.setAttribute('aria-expanded', 'true');
+                delete otherForm.dataset.kind;
                 otherForm.hidden = false;
                 otherForm.elements.name.focus();
               },
@@ -1192,13 +1347,15 @@
         otherForm,
       ),
     );
+  }
 
-    // live balances: official bank link (not set up)
-    v.append(
+  // w23 (a01): the bank-link option is for whoever set up the app (Finish setup > For whoever set up your app)
+  (A.techNotes = A.techNotes || []).push({
+    t: 'Live balances from the bank (option, not set up)',
+    body: () =>
       h(
-        'details',
-        { class: 'card' },
-        h('summary', null, h('b', null, 'Live balances from the bank (option, not set up)')),
+        'div',
+        null,
         h(
           'p',
           { class: 'small' },
@@ -1230,8 +1387,7 @@
           ),
         ),
       ),
-    );
-  }
+  });
 
   function seedDemo() {
     // sample accounts for the demo store only
@@ -1297,6 +1453,49 @@
     const a = accounts().find(b => b.id === pre.bill),
       p = a && (a.history || []).find(r => r.d === pre.date && +r.amt === +pre.amt && !r.exp);
     if (p) p.exp = x.id;
+  };
+  // w23 (a04): Expenses "Not paid yet, due on <date>" saves a supplier bill here (the shape of a new vendor account),
+  // not an expense. x: {name, amt, due, cat, note}. "I paid this" later logs it in that category.
+  A.billAdd = x => {
+    const a = {
+      id: uid(),
+      preset: 'other',
+      name: x.name,
+      who: x.name,
+      kind: 'vendor',
+      every: 'once',
+      login: '',
+      phone: '',
+      autopay: '?',
+      balance: x.amt,
+      min: x.amt,
+      due: x.due,
+      cat: x.cat,
+      note: x.note || '',
+      remind: 5,
+      history: [],
+      made: today(),
+      // w37 (a04): the day the bill came (the expense form's date), shown as "Got Dec 28 · due Jan 7"
+      got: x.got || today(),
+      from: 'you',
+    };
+    accounts().push(a);
+    syncForecast();
+    A.save();
+    return a;
+  };
+  // Money (daysales.js): what is due on these accounts in the next `n` days (or past due), soonest first.
+  // The amount is the same one the cash forecast uses; a supplier on terms with only a balance owes that balance.
+  A.billsOwed = n => {
+    const lim = addDays(today(), n || 31);
+    return (((S().cashflow || {})[S().site] || {}).accounts || [])
+      .map(a => ({
+        t: a.name || KIND[a.kind] || 'A bill',
+        due: a.due,
+        amt: +a.plan || +a.min || (['utility', 'vendor', 'credit'].includes(a.kind) ? +a.balance || 0 : 0),
+      }))
+      .filter(x => x.due && x.amt > 0 && x.due <= lim)
+      .sort((x, y) => x.due.localeCompare(y.due));
   };
   window.SSBills = { readBill, payoff, PRESETS, safeUrl, syncForecast, apply, state };
   A.register({

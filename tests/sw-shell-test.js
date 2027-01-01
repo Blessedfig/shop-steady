@@ -28,9 +28,13 @@ for (const s of scripts.map(x => [null, x])) {
   if (!seen.has(u.split('?')[0])) { console.log('loaded by index.html but not cached offline:', u); bad++; }
 }
 // Every app module is loaded by something: index.html, later.js, or its own page (a merge once dropped timing.js).
+// hear-worklet.js runs on the sound thread: hearing.js loads it when someone taps Listen.
 const pages = fs.readdirSync(APP).filter(f => f.endsWith('.html')).map(f => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');
-for (const f of fs.readdirSync(APP).filter(f => f.endsWith('.js') && !['sw.js', 'config.example.js'].includes(f))) {
+for (const f of fs.readdirSync(APP).filter(f => f.endsWith('.js') && !['sw.js', 'config.example.js', 'hear-worklet.js'].includes(f))) {
   if (!once.has(f) && !once.has('./' + f) && !pages.includes('src="' + f)) { console.log('never loaded:', f); bad++; }
 }
+// The release is stamped (app/sw.js trusts a device's copy only when it matches): a forgotten stamp would leave phones on old files.
+const stamp = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../tools/stamp-release.mjs'), '--check'], { encoding: 'utf8' });
+if (stamp.status) { console.log(stamp.stderr.trim()); bad++; }
 console.log(`${shell.length} offline files checked, ${bad} problems`);
 process.exit(bad ? 1 : 0);

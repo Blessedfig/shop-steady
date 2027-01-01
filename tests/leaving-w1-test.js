@@ -39,11 +39,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // A. the invite trouble card
   await go('#/logins');
   const card = await page.evaluate(() => { const c = SSApp.showInviteTrouble('pat@example.com', 'Pat Lee');
-    const det = c.querySelector('details'); const all = c.innerText; det.remove(); const plain = c.innerText;
+    const all = c.innerText, plain = all;
     return { all, plain, msg: SSApp.inviteText('pat@example.com', 'Pat Lee'), url: location.origin + location.pathname, btns: [...c.querySelectorAll('button')].map(x => x.textContent) }; });
-  ok(/did not go out/.test(card.plain) && !/supabase/i.test(card.plain), 'invite trouble says it plainly, with no Supabase in the owner\'s words');
-  ok(card.btns.includes('Try again') && card.btns.includes('Copy a message to send them'), 'it offers Try again and Copy a message to send them');
-  ok(/For whoever set up the app/.test(card.all), 'the setup pointer is behind "For whoever set up the app"');
+  ok(/didn't go out/.test(card.plain) && !/supabase/i.test(card.plain), 'invite trouble says it plainly, with no Supabase in the owner\'s words');
+  ok(card.btns.includes('Try the email again') && card.btns.includes('Copy the invite link'), 'it offers Copy the invite link and Try the email again (wave 9)');
+  ok(!/For whoever set up your app/.test(card.all) && (await page.evaluate(() => (SSApp.techNotes || []).some(x => /invite/.test(x.t)))), 'the setup pointer is under Finish setup > "For whoever set up your app" (w23)');
   ok(card.msg.includes(card.url) && card.msg.includes('pat@example.com') && /sign-in code/.test(card.msg), 'the message has the app link, their email and how to sign in');
   const src = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8');
   ok(!/could not be sent from here; send it from Supabase/.test(src), 'the old "send it from Supabase" toast is gone');
@@ -52,7 +52,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('#/team');
   await page.fill('main form input[name="n"]', 'Casey Test');
   await page.fill('main form input[name="em"]', 'casey@example.com');
-  await page.fill('main form input[name="pin"]', '5858');
+  await page.fill('main form input[name="pin"]', '2468');
   await page.click('main form button:has-text("Add to team")');
   await page.waitForTimeout(400);
   const toastB = await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '));
@@ -102,7 +102,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('#/access');
   t = await text();
   ok(/Alex · Left · started/.test(t), 'Keys and access made their leaving checklist');
-  const appRow = await page.evaluate(() => { const r = [...document.querySelectorAll('main label.checkrow')].find(x => /Turn off their login/.test(x.textContent)); return r ? { on: r.querySelector('input').checked, txt: r.textContent } : null; });
+  const appRow = await page.evaluate(() => { const r = [...document.querySelectorAll('main .checkrow')].find(x => /Turn off their login/.test(x.textContent)); return r ? { on: r.querySelector('input').checked, txt: r.textContent } : null; });
   ok(appRow && appRow.on && /login is off/.test(appRow.txt), '"Turn off their login" ticked itself');
   ok(/Did they know a door, alarm or lockbox code\? Change it/.test(t), 'with no keys or codes listed, it asks about door, alarm or lockbox codes');
   await shot('access-left');
