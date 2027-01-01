@@ -143,7 +143,13 @@
   };
   const moreSales = (n, avg) =>
     jobWord()
-      ? num(Math.ceil(n - 1e-9)) + ' more ' + jobWord() + 's at ' + $$(avg, false) + ' each '
+      ? num(Math.ceil(n - 1e-9)) +
+        ' more ' +
+        jobWord() +
+        's at ' +
+        $$(avg, false) +
+        ' each ' +
+        (avg === JOB_PRICE ? '(a guess: type your own price under the numbers) ' : '')
       : num(n) + ' more ' + $$(avg, false) + ' sales ';
   // what $1 of business expense saves in tax for an owner of a sole-member LLC (Schedule C)
   // s.combined: the owner's own rate typed on Tax year (books.js); it wins, split in the same shares.

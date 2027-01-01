@@ -376,7 +376,7 @@
   // A module starts on when the location's business type lists it (or lists no modules at all); the owner can change it.
   // A kind's `hide` list (biztypes-data.js) starts those tools off, e.g. ISBN search for a café; the owner can still turn them on.
   // Wave 8: a rental tool hidden for the kind stays on once this location has a unit or a stay in (D.BIZ.NO_RENT).
-  const hasRent = () => { const u = (S.upkeep || {})[S.site] || {}, st = (S.stays || {})[S.site] || {}; return !!((u.units || []).length || (st.inc || []).length); };
+  const hasRent = () => { const u = (S.upkeep || {})[S.site] || {}, st = (S.stays || {})[S.site] || {}; const own = btype().fam === 'away' ? (u.units || []).filter(n => ((u.info || {})[n] || {}).kind === 'rental') : u.units || []; return !!(own.length || (st.inc || []).length); };
   const kindHides = m => (btype().hide || []).includes(m) && !(D.BIZ && (D.BIZ.NO_RENT || []).includes(m) && hasRent());
   const modState = m => ((S.mods[S.site]||{})[m]) || {on:(!btype().modules || btype().modules.includes(m)) && !kindHides(m), tiers:(D.MODULES[m]||{}).tiers || D.TIERS.map(t=>t.id)};
   // The kind's words: word('things') is "books" in a bookstore and "cleanings" for a cleaning business.

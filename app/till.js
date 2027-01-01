@@ -543,6 +543,9 @@
           money(o.outTotal) +
           ' at ' +
           A.fmtTime(o.recountOut.at) +
+          (o.recountOut.salesWas != null
+            ? '. Cash sales changed from ' + money(o.recountOut.salesWas) + ' to ' + money(o.sales)
+            : '') +
           '. The owner sees both.',
       );
     // Dec 27 (a10): the recount closes when the counter clocks out (the owner or a manager can still review the count)
@@ -563,6 +566,14 @@
       inputmode: 'decimal',
       'aria-label': 'Recounted total, in dollars',
     });
+    const sbox = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      name: 'resales',
+      value: o.sales != null ? String(o.sales) : '',
+    });
     return h(
       'details',
       { class: 'small recountout' },
@@ -573,17 +584,38 @@
         o.quick ? 'The envelope plus what stays in the drawer, together ($)' : 'What the drawer really holds ($)',
         box,
       ),
+      // kinds3 (k04): a mistyped cash sales figure could not be fixed after Finish
+      o.sales != null
+        ? h(
+            'button',
+            {
+              class: 'linkbtn small',
+              type: 'button',
+              onclick: e => {
+                e.currentTarget.replaceWith(
+                  h('label', { class: 'f' }, 'Cash sales, as the register shows them ($)', sbox),
+                );
+                sbox.focus();
+              },
+            },
+            'Cash sales typed wrong? Fix them too',
+          )
+        : null,
       h(
         'button',
         {
           class: 'btn sm',
           type: 'button',
           onclick: e => {
-            const v = r2(+box.value);
-            if (box.value.trim() === '' || !(v >= 0)) return box.focus();
+            const sv = o.sales != null && sbox.value.trim() !== '' ? r2(+sbox.value) : o.sales,
+              fixS = o.sales != null && Math.abs(sv - o.sales) > 0.004,
+              v = box.value.trim() === '' && fixS ? o.outTotal : r2(+box.value);
+            if ((box.value.trim() === '' && !fixS) || !(v >= 0)) return box.focus();
+            if (!(sv >= 0) && o.sales != null) return sbox.focus();
+            const exp2 = fixS ? expected(Object.assign({}, o, { sales: sv })) : o.expected;
             // Dec 27 anchor 14 (a10): a big change asks first, and on the store tablet the recount needs the PIN of
             // the person who counted (or a manager's or the owner's) again, since anyone can walk up to it.
-            const nd = r2(v - o.expected),
+            const nd = r2(v - exp2),
               say = d => (Math.abs(d) < 0.005 ? 'balanced' : money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
             if (
               Math.abs(nd - (o.diff || 0)) > (st.allow || 0) + 0.004 &&
@@ -593,6 +625,11 @@
             const save = by => {
               o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
               o.recountOut.want = o.expected; // v396 security: the first over/short stays known (firstOff)
+              if (fixS) {
+                o.recountOut.salesWas = o.sales;
+                o.sales = sv;
+                o.expected = exp2;
+              }
               if (by && by !== actor().n) o.recountOut.pin = by;
               if (gone()) o.recountOut.afterOut = gone(); // a screen left open: the owner is told (toReview)
               o.outTotal = v;
@@ -2277,7 +2314,7 @@
                 {
                   class: 'btn sm ghost',
                   type: 'button',
-                  'aria-pressed': String(sameShift[o.id] !== 'no'),
+                  'aria-pressed': String(!['no', 'line'].includes(sameShift[o.id])),
                   onclick: () => put('yes', '0'),
                 },
                 'Yes: leave it out',
@@ -2292,6 +2329,17 @@
                 },
                 'No, an earlier sale: count it here',
               ),
+              // kinds3 (k04): a report with refunds on a line of their own gives cash sales before refunds
+              h(
+                'button',
+                {
+                  class: 'btn sm ghost',
+                  type: 'button',
+                  'aria-pressed': String(sameShift[o.id] === 'line'),
+                  onclick: () => put('line', crSum.toFixed(2)),
+                },
+                'My report has refunds on their own line: count it here',
+              ),
             ),
             h(
               'p',
@@ -2300,7 +2348,7 @@
               ngLine,
             ),
           );
-        if (sameShift[o.id] === 'no') refunds.value = crSum.toFixed(2);
+        if (['no', 'line'].includes(sameShift[o.id])) refunds.value = crSum.toFixed(2);
         draw();
         refunds.closest('label').after(box);
       } else if (cr.length && !typed.has(refunds) && amt(refunds) === 0) {
@@ -4259,6 +4307,9 @@
                 money(x.recountOut.was) +
                 (recountLine(x) ? ' (' + recountLine(x) + ')' : '') +
                 '.' +
+                (x.recountOut.salesWas != null
+                  ? ' Cash sales were changed from ' + money(x.recountOut.salesWas) + ' to ' + money(x.sales) + '.'
+                  : '') +
                 (x.recountOut.afterOut
                   ? ' The recount came after ' +
                     firstName(x.closedBy) +

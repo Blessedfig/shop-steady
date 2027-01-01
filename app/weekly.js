@@ -269,7 +269,7 @@
     const shutBtns = x => { const D = A.daySales, f = firstSale(x.s.missDays || []), l = (x.s.missDays || []).filter(d => !f || d >= f);
       if (f) return [h('br'), openedBtn(f)].concat(l.length && l.length < 3 && D.canShut && D.canShut() ? l.map(d => [h('br'), h('button',{class:'linkbtn small weekshut',type:'button','data-day':d,onclick:() => D.markShut(d, true)},'Closed '+dayShort(d)+'?')]) : []);
       return l.length && l.length < 3 && D.canShut && D.canShut() ? l.map(d => [h('br'), h('button',{class:'linkbtn small weekshut',type:'button','data-day':d,onclick:() => D.markShut(d, true)},'Closed '+dayShort(d)+'?')]) : null; };
-    const lp = x => !x.s ? '—' : x.s.salesMiss ? [dash(laborWait(x)), shutBtns(x)] : x.l.pc ? [pct(lcost(x), x.s.net), h('br'), h('span',{class:'small muted laborspread'}, money(x.l.pc.cost)+' of pay, '+x.l.pc.say)] : pct(x.l.cost, x.s.net);
+    const lp = x => !x.s ? '—' : x.s.salesMiss ? [dash(laborWait(x)), shutBtns(x)] : x.l.pc ? [pct(lcost(x), x.s.net), h('br'), h('span',{class:'small muted laborspread'}, money(x.l.pc.cost)+' of pay, '+x.l.pc.say+'. Left over takes off all '+money(x.l.cost)+' on the day it was paid.')] : pct(x.l.cost, x.s.net);
     // w18 (a03): every column says its week; services (the part not taxed) and products on lines of their own
     const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk), wkof = x => 'week of '+A.fmtDate(x.wk); // w33 (a08): not "dec 13"
     const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkof(x))];
@@ -429,7 +429,7 @@
       if (!got.length) return A.toast('Type the hours each person worked that week.');
       if (!n) return A.toast('Tick the days they worked.');
       const bad = got.find(b => !(b.hrs > 0) || b.hrs > cap);
-      if (bad) return A.toast(bad.nm+': '+(bad.hrs > 0 ? 'more than '+cap+' hours in the '+n+' day'+(n > 1 ? 's' : '')+' open so far. Check the number.' : 'type the hours worked.'));
+      if (bad) return A.toast(bad.nm+': '+(bad.hrs > 0 ? 'more than '+cap+' hours for the '+n+' day'+(n > 1 ? 's' : '')+(ask ? ' ticked. Tick every day they worked, or check the number.' : ' with sales typed. Type the other days\' sales first, or check the number.') : 'type the hours worked.'));
       const X = S().shifts; X.punches = X.punches || {}; const list = X.punches[site] = X.punches[site] || [];
       const by = (A.me && A.me()) || S().tier, at = new Date().toISOString();
       got.forEach(({p, hrs}) => {
@@ -629,18 +629,39 @@
     if (!a.s || !a.s.lines || a.left == null) return '';
     const now = a.wk === weekStart(isoDay(new Date())), miss = (a.s.missDays || []).length, v = Math.round(a.left),
       when = now ? 'So far this week' : 'That week',
-      say = Math.abs(v) < 1 ? when+' you about broke even' : when+(v > 0 ? ' you made about '+whole(v) : ' you came out about '+whole(-v)+' short')+' after '+(a.s.cogs > 0 ? 'stock, ' : '')+'pay and costs';
+      say = Math.abs(v) < 1 ? when+' you about broke even' : when+(v > 0 ? ' you made about '+whole(v) : ' you came out about '+whole(-v)+' short')+' after '+(a.s.cogs > 0 ? 'stock, pay and costs' : stocks() ? 'pay and the costs typed, before '+stockWd() : 'pay and costs');
     return h('p',{class:'weekplain'}, h('b',null, say+'. '),
       miss ? miss+(miss === 1 ? ' open day has' : ' open days have')+' no sales typed, so '+(v < 0 ? 'it may not really be short.' : 'this is not the whole week.') : '');
   }
+  // kinds3 (k01, k02, k03, k07, k10): "you made about $1,669" and "Free to spend" with no food or stock bought that week, no
+  // rent typed, or a 16-day payroll in one week. What the number leaves out, said right under it. Not for a bookstore.
+  const stocks = () => !A.words().isBook && A.words().kind !== 'services', stockWd = () => A.words().kind === 'food' ? 'food' : 'stock';
+  async function notIn(a){
+    if (A.words().isBook || !a.s || !a.s.lines || a.left == null) return '';
+    const out = [], wd = stockWd(), owner = S().tier === 'owner', ex = (S().exp || []).filter(x => x.site === S().site && x.date && +x.amt > 0);
+    if (stocks() && !(a.s.cogs > 0) && a.s.net > 0){
+      const m = owner && A.daySales && A.daySales.monthFood ? await A.daySales.monthFood().catch(() => null) : null, g = A.foodGuide(), nums = g ? (g[1].match(/\d+/g) || []).map(Number) : [],
+        p = m && m.food > 0 && m.sales > 0 && m.food < m.sales ? m.food / m.sales : 0;
+      out.push('No '+wd+' bought is in this week.'+(p ? ' In '+m.name+' it was '+Math.round(p * 100)+'% of sales, which is about '+whole(a.s.net * p)+' on this week\'s sales.'
+        : nums.length ? ' A rough guide is '+g[1].replace(/ of sales$/, '')+' of sales: about '+whole(a.s.net * nums[0] / 100)+' or more.' : ' Keep money back to replace what sold.'));
+    }
+    const box = (S().cashflow || {})[S().site] || {}, mo = isoDay(new Date()).slice(0, 7), rents = ex.filter(x => x.cat === RENT).sort((x, y) => x.date < y.date ? 1 : -1), billed = (box.bills || []).some(b => /rent|mortgage|lease/i.test(b.t || ''));
+    if (a.wk >= addDays(weekStart(isoDay(new Date())), -7) && !box.noRent && !billed){
+      if (rents[0] && covers(rents[0]) < mo && !A.likelySoon().some(o => o.t === 'Rent')) out.push(moName(mo)+' rent isn\'t typed yet (the last one was '+whole(+rents[0].amt)+').');
+      else if (!rents[0] && !(a.o > 0 && ex.some(x => BILLS.includes(x.cat)))) out.push('No '+(A.noCounter && A.noCounter() ? 'insurance, phone or other bills' : 'rent, power or other bills')+' typed yet, so they are not taken off.');
+    }
+    if (a.l.pc && a.l.cost - a.l.pc.cost > 1) out.push('All '+whole(a.l.cost)+' of the payroll is taken off this week, though it pays for more days. With only this week\'s own pay (about '+whole(a.l.pc.cost)+'), left over would be about '+whole(a.left + a.l.cost - a.l.pc.cost)+'.');
+    return out.length ? h('div',{class:'weeknotin small'}, h('b',null,'Know before you spend it:'), h('ul',null, out.map(t => h('li',null,t)))) : '';
+  }
+  const BILLS = ['Utilities', 'Phone and internet', 'Insurance', 'Software and subscriptions', 'Card processing fees'];
   // kinds2 (k02): "Free to spend $1,492" two days before the $9,402 food order that goes out on the 5th of every month.
   // A cost logged in both of the last two months around these days, and not yet this month, is named (never taken off).
   A.likelySoon = () => {
-    const t = isoDay(new Date()), lim = soonDay(), ex = (S().exp || []).filter(x => x.site === S().site && x.date && +x.amt > 0 && !spread(x) && x.cat !== DRAW && x.cat !== 'Payroll' && x.cat !== 'Payroll taxes'),
-      key = x => x.payee ? 'p:'+String(x.payee).trim().toLowerCase() : 'c:'+x.cat,
+    const t = isoDay(new Date()), lim = soonDay(), ex = (S().exp || []).filter(x => x.site === S().site && x.date && +x.amt > 0 && (!spread(x) || (x.cat === RENT && !A.words().isBook)) && x.cat !== DRAW && x.cat !== 'Payroll' && x.cat !== 'Payroll taxes'),
+      key = x => x.cat === RENT ? 'rent' : x.payee ? 'p:'+String(x.payee).trim().toLowerCase() : 'c:'+x.cat,
       back = (d, n) => { const y = +d.slice(0, 4), m = +d.slice(5, 7) - 1 - n, dim = new Date(y, m + 1, 0).getDate(); return isoDay(new Date(y, m, Math.min(+d.slice(8), dim), 12)); },
       inW = (n, pad) => ex.filter(x => x.date >= addDays(back(t, n), -pad) && x.date <= addDays(back(lim, n), pad)), two = inW(2, 3), by = {};
-    inW(1, 0).forEach(x => { const k = key(x); if (!two.some(y => key(y) === k)) return; const o = by[k] = by[k] || {t:x.payee || x.cat, amt:0, day:+x.date.slice(8)}; o.amt += +x.amt; });
+    inW(1, 0).forEach(x => { const k = key(x); if (!two.some(y => key(y) === k)) return; const o = by[k] = by[k] || {t:x.cat === RENT ? 'Rent' : x.payee || x.cat, amt:0, day:+x.date.slice(8)}; o.amt += +x.amt; });
     const known = A.billsOwed ? A.billsOwed(45).map(b => String(b.t || '').toLowerCase()) : [];
     return Object.entries(by).filter(([k, o]) => o.amt >= 50 && !known.some(n => n && n.includes(String(o.t).toLowerCase())) && !ex.some(x => key(x) === k && x.date > addDays(t, -7) && x.date <= t))
       .map(([, o]) => o).sort((x, y) => y.amt - x.amt);
@@ -695,7 +716,7 @@
         const ex = example(); if (ex) v.append(ex); return; }
       const tb = noShop ? null : await taxBits(a);
       if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && A.books && A.books.isOwner && A.books.isOwner()) a.stockSrc = await A.books.compute(+a.wk.slice(0, 4), S().site).then(c => c.cogsSrc || '').catch(() => null);
-      box.replaceChildren(noShop ? '' : await lastRes(wk), noShop ? '' : plainLine(a), freeLine(a, tb) || missSales(a), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), away, owedStock(), noShop ? '' : await soonLine(), notes(a), noShop ? '' : foodLine());
+      box.replaceChildren(noShop ? '' : await lastRes(wk), noShop ? '' : plainLine(a), freeLine(a, tb) || missSales(a), noShop ? '' : await notIn(a), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), away, owedStock(), noShop ? '' : await soonLine(), notes(a), noShop ? '' : foodLine());
       // fixw35 (a03): from Money's "Pay not counted yet: Type hours ›", the hours box opens
       if (A.weekHrsOpen){ A.weekHrsOpen = false; const d = box.querySelector('details.weekhrsbox'); if (d){ d.open = true; setTimeout(() => d.scrollIntoView({block:'center'}), 0); } }
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
