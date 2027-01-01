@@ -1,0 +1,149 @@
+// Run: NODE_PATH=/opt/node-tools/node_modules node tests/hr-private-test.js [screenshot folder]
+// What a store manager's login never sees: the owner's own file, notes about themselves, the owner's plan. Demo app, clock pinned
+// to Fri Jan 1 2027, 10 AM. The server side (a manager's login never gets these) is in tests/sql/privacy-test.sql.
+//   A. HR files: a manager doesn't see the owner's own file, "Owner only" notes, or reviews and coaching about themselves
+//      until the owner ticks "Share with them"; the owner sees everything and can share
+//   B. Keys and access: "If I can't run the store" is the owner's alone
+const fs = require('fs'),
+  path = require('path');
+const ROOT = path.join(__dirname, '..'),
+  OUT = process.argv[2] || '';
+let fails = 0;
+const ok = (c, m) => {
+  console.log((c ? 'PASS ' : 'FAIL ') + m);
+  if (!c) fails++;
+};
+const done = () => {
+  console.log(fails ? fails + ' failed' : 'all passed');
+  process.exit(fails ? 1 : 0);
+};
+
+(async () => {
+  let chromium;
+  try {
+    ({ chromium } = require('playwright'));
+  } catch (e) {
+    console.log('SKIP browser part (no Playwright)');
+    return done();
+  }
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+  const b = await chromium.launch();
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: OUT ? 2 : 1, serviceWorkers: 'block' });
+  await c.route('https://shop.test/**', rt => {
+    const u = new URL(rt.request().url());
+    let q = decodeURIComponent(u.pathname.replace(/^\/shop-steady/, ''));
+    if (q.endsWith('/')) q += 'index.html';
+    const fl = path.join(ROOT, q);
+    if (!fs.existsSync(fl)) return rt.fulfill({ status: 404, body: 'nf' });
+    rt.fulfill({ status: 200, body: fs.readFileSync(fl), contentType: types[path.extname(fl)] || 'application/octet-stream' });
+  });
+  await c.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
+  const page = await c.newPage();
+  const errs = [];
+  page.on('pageerror', x => errs.push(x.message));
+  page.on('console', m => {
+    if (m.type() === 'error' && !/404|Failed to load resource|net::ERR/.test(m.text())) errs.push(m.text());
+  });
+  page.on('dialog', d => d.accept());
+  await page.clock.install({ time: new Date('2027-01-01T10:00:00') }); // pinned clock (CI is UTC)
+  const shot = n => (OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null);
+  const step = async (n, fn) => {
+    try {
+      await fn();
+    } catch (e) {
+      ok(false, n + ' threw: ' + String(e.message || e).split('\n')[0]);
+    }
+  };
+  const go = async (hash, tier) => {
+    await page.evaluate(
+      ([hs, t]) => {
+        if (t) SSApp.state().tier = t;
+        SSApp.save(true);
+        location.hash = '#/x';
+        location.hash = hs;
+        SSApp.route();
+      },
+      [hash, tier],
+    );
+    await page.waitForTimeout(700);
+  };
+  const flat = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const snap = sel => page.locator(sel).first().ariaSnapshot();
+  await page.goto('https://shop.test/shop-steady/app/?demo#/home');
+  await page.waitForFunction(() => window.SSApp && window.SSShifts && document.querySelector('main .view'), null, { timeout: 60000 });
+  await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded(), null, { timeout: 20000 });
+  await page.evaluate(() => SSShifts.ensure());
+
+
+  const txt = async () => flat(await page.locator('main').innerText());
+  const team = await page.evaluate(() => (SSApp.state().shifts.team[SSApp.state().site] || []).map(p => ({ id: p.id, n: p.n, tier: p.tier })));
+  const mgr = team.find(p => p.tier === 'manager'), own = team.find(p => p.tier === 'owner'), clerk = team.find(p => p.tier === 'staff');
+  ok(!!(mgr && own && clerk), 'demo team has an owner, a manager and a clerk');
+  const asMe = id => page.evaluate(x => { SSApp.myPay = x ? { id: x } : null; }, id);
+
+  // ---------- A. HR files ----------
+  await step('A', async () => {
+    await page.evaluate(([m, o]) => {
+      const S = SSApp.state();
+      S.hr = { people: {
+        [m]: { reviews: [{ id: 'r1', at: '2026-12-01', by: 'Owner', grow: 'Not sure about money yet' }, { id: 'r2', at: '2026-11-01', by: 'Owner', grow: 'Great with customers', shared: true }],
+               actions: [{ id: 'a1', kind: 'coach', at: '2026-12-02', by: 'Owner', what: 'Private coaching talk' }],
+               onotes: [{ id: 'n1', at: '2026-12-03', by: 'Owner', text: 'Raise after 90 days' }] },
+        [o]: { phone: '555-0100', reviews: [{ id: 'r9', at: '2026-10-01', by: 'Owner', grow: 'Owner file' }] } } };
+      SSApp.save(true);
+    }, [mgr.id, own.id]);
+    await go('#/hrfile/' + mgr.id, 'owner');
+    let t = await txt();
+    ok(/Not sure about money yet/.test(t) && /Great with customers/.test(t) && /Private coaching talk/.test(t), 'A. owner sees every review and entry');
+    ok(/Owner only notes/.test(t) && /Raise after 90 days/.test(t), 'A. owner sees the Owner only notes');
+    ok((await page.locator('main label:has-text("Share with ' + mgr.n + '")').count()) >= 3, 'A. each review and entry has "Share with ' + mgr.n + '"');
+    await shot('a-owner-hrfile');
+    // the owner adds an owner-only note
+    await page.locator('main .hronotes textarea').fill('Talk about the schedule in March');
+    await page.locator('main .hronotes button', { hasText: 'Save note' }).click();
+    await page.waitForTimeout(400);
+    ok(await page.evaluate(m => (SSApp.state().hr.people[m].onotes || []).length === 2, mgr.id), 'A. owner note saved on the file (onotes)');
+    // the manager, on their own login
+    await asMe(mgr.id);
+    await go('#/hr', 'manager');
+    t = await txt();
+    ok(!t.includes(own.n.replace(' (sample)', '') + ' ') || !(await page.locator('main a[href="#/hrfile/' + own.id + '"]').count()), 'A. manager: no owner file in the list');
+    ok(!(await page.locator('main a[href="#/hrfile/' + own.id + '"]').count()), 'A. manager: the owner file has no link');
+    await go('#/hrfile/' + own.id, 'manager');
+    ok(/for the owner only/.test(await txt()) && !/Owner file/.test(await txt()), 'A. manager opening the owner file: owner only');
+    await go('#/hrfile/' + mgr.id, 'manager');
+    t = await txt();
+    ok(!/Not sure about money yet/.test(t) && !/Private coaching talk/.test(t), 'A. manager: own unshared review and coaching hidden');
+    ok(/Great with customers/.test(t) && /Shared with them/.test(t), 'A. manager: the shared review shows');
+    ok(!/Owner only notes/.test(t) && !/Raise after 90 days/.test(t), 'A. manager: no Owner only notes');
+    await shot('a-mgr-own-file');
+    await go('#/hrfile/' + clerk.id, 'manager');
+    ok(!/Owner only notes/.test(await txt()), 'A. manager: no Owner only notes on a clerk file either');
+    await asMe(null);
+    // owner shares the coaching entry: the manager sees it then
+    await go('#/hrfile/' + mgr.id, 'owner');
+    await page.locator('main label:has-text("Share with") input').nth(0).check();
+    await page.waitForTimeout(300);
+    ok(await page.evaluate(m => SSApp.state().hr.people[m].reviews.find(r => r.id === 'r1').shared === true, mgr.id), 'A. Share with them ticks shared on that review');
+    await asMe(mgr.id);
+    await go('#/hrfile/' + mgr.id, 'manager');
+    ok(/Not sure about money yet/.test(await txt()), 'A. the manager sees it once shared');
+    await asMe(null);
+  });
+
+  // ---------- B. Keys and access ----------
+  await step('B', async () => {
+    await page.evaluate(() => { const S = SSApp.state(); S.handmoney = S.handmoney || {}; (S.handmoney[S.site] = S.handmoney[S.site] || {}).access = { items: [], leaving: [], plan: { successor: 'Pat 555-0103', willAt: 'lawyer office' } }; SSApp.save(true); });
+    await go('#/access', 'owner');
+    let t = await txt();
+    ok(/If I can't run the store/.test(t) && (await page.locator('main input[aria-label="Where the will is kept"]').inputValue()) === 'lawyer office', 'B. owner sees and edits the plan');
+    await go('#/access', 'manager');
+    t = await txt();
+    ok(!/If I can't run the store/.test(t) && !(await page.locator('main input[aria-label="Where the will is kept"]').count()), 'B. manager: no "If I can\'t run the store" section');
+    ok(/What the store has/.test(t), 'B. manager still sees the store\'s accounts list');
+  });
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
+  await b.close();
+  done();
+})();
