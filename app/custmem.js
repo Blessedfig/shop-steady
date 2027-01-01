@@ -115,6 +115,7 @@
     const likes = String(c.likes||'').split(/[,;]/).map(x => x.trim()).filter(Boolean).concat((k.likes||[]).map(x => x.t));
     if (likes.length) bits.push('Likes '+likes.slice(0, 3).join(', '));
     const held = (c.orders||[]).filter(o => HOLD.includes(o.status)).length, open = (c.orders||[]).filter(o => OPEN.includes(o.status)).length;
+    const pl = holdsOf(c.id); if (pl.length) bits.push('pull list: '+pl.slice(0, 3).map(x => x.series).join(', ')+(pl.length > 3 ? ' and more' : '')); // ozzie: "Nothing to remember yet" over an active hold
     if (held) bits.push(held+' waiting for pickup'); if (open) bits.push(open+' on order');
     const w = (k.watch||[]).filter(x => x.status === 'waiting').length; if (w) bits.push(w+' notify-me');
     const ow = (k.owes||[]).filter(x => x.status === 'open').length, ck = (k.owes||[]).filter(x => x.status === 'check').length;
@@ -358,16 +359,31 @@
   function holdLine(c, p){
     const on = holdsOf(c.id), K = KS(), heldFor = s => on.find(x => norm(x.series) === norm(s) || (K && K.seriesMatch(x.series, s) && K.seriesMatch(s, x.series)));
     return h('div',{class:'row custholds'}, p.collects.map(x => { const hd = heldFor(x.s);
-        return hd ? h('span',{class:'chip calm'}, '✓ Holding every new '+hd.series+' · next vol '+((+hd.has || 0) + 1))
-          : h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const y = holdAdd(c.id, x.s, hasOf(x.have)); if (!y) return toast('Not saved');
-            toast('Holding every new '+y.series+' for '+first(c.n)+', from vol '+((+y.has || 0) + 1)+'. It shows on Series on the shelf.'); A.route(); }}, 'Hold every new volume of '+x.s); }),
+        return hd ? h('span',{class:'chip calm'}, '✓ Holding every new '+hd.series+' · next '+unitWord(hd)+' '+((+hd.has || 0) + 1))
+          : h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const y = holdAdd(c.id, x.s, clean(x.have) ? hasOf(x.have) : outOf(x.s)); if (!y) return toast('Not saved');
+            toast('Holding every new '+y.series+' for '+first(c.n)+', from '+unitWord(y)+' '+((+y.has || 0) + 1)+'. It shows on Series on the shelf.'); A.route(); }}, 'Hold every new volume of '+x.s); }),
       A.viewOn && A.viewOn('series') ? h('a',{class:'linkbtn small',href:'#/series'},'Series on the shelf ›') : null);
+  }
+  // Round 3 (ozzie): "a pull list" was three cards down and behind "They said yes". One short form near the top: the
+  // series, the last one they have (empty = start with the next one out).
+  const keepOf = x => (S().keep || []).find(y => y.id === x.keepId), unitWord = x => KS() && KS().unitOf ? KS().unitOf(keepOf(x)) : 'vol';
+  const outOf = series => { const r = keepRow(series); return r && KS() && KS().topOf ? KS().topOf(r) : 0; };
+  function pullCard(c){
+    if (!A.viewOn || !A.viewOn('series')) return '';
+    const L = holdsOf(c.id), sIn = h('input',{type:'text',maxlength:'80',list:'pullSeries','aria-label':'Series to hold',placeholder:'Series, e.g. Saga'}), nIn = h('input',{type:'number',min:'0',max:'999',style:'width:6em','aria-label':'The last one they have'});
+    const go = () => { const t = clean(sIn.value); if (!t) return sIn.focus(); const out = outOf(t);
+      if (nIn.value === '' && !out){ nIn.focus(); return toast('Type the number of the last one they have. 0 means start at number 1.'); }
+      const y = holdAdd(c.id, t, nIn.value === '' ? out : Math.max(0, parseInt(nIn.value, 10) || 0)); if (!y) return toast('Not saved');
+      toast('Holding every new '+y.series+' for '+first(c.n)+', from '+unitWord(y)+' '+((+y.has || 0) + 1)+'.'); A.route(); };
+    return h('div',{class:'card pullcard'}, h('h2',null,'Pull list: hold every new one'), L.length ? h('p',null, L.map(x => x.series+' (next: '+((+x.has || 0) + 1)+')').join(' · ')) : h('p',{class:'small muted'},'A series they want every new volume or issue of.'),
+      h('div',{class:'quickjot'}, sIn, h('label',{class:'small'}, 'Last one they have ', nIn), h('button',{class:'btn sm',type:'button',onclick:go},'Hold it')),
+      h('datalist',{id:'pullSeries'}, (S().keep || []).filter(x => x.site === site()).map(x => h('option',{value:x.series}))));
   }
   // the holds on a customer card, under "Tell them when it's in"
   function holdList(c){
     const L = holdsOf(c.id); if (!L.length) return null;
     return h('div',{class:'list custholdlist'}, L.map(x => { const last = Object.keys(x.told || {}).map(Number).sort((a, b) => b - a)[0];
-      return h('div',{class:'item'}, h('b',null, x.series+': every new volume'), h('span',{class:'small muted'}, ' · has '+(+x.has || 0)+', next vol '+((+x.has || 0) + 1)+(last != null ? ' · told about vol '+last+' '+A.fmtDate(x.told[last]) : '')+' · since '+A.fmtDate(x.at)),
+      return h('div',{class:'item'}, h('b',null, x.series+': every new '+(unitWord(x) === 'issue' ? 'issue' : 'volume')), h('span',{class:'small muted'}, ' · has '+(+x.has || 0)+', next '+unitWord(x)+' '+((+x.has || 0) + 1)+(last != null ? ' · told about '+unitWord(x)+' '+last+' '+A.fmtDate(x.told[last]) : '')+' · since '+A.fmtDate(x.at)),
         h('button',{class:'linkbtn small',type:'button',onclick:()=>{ holdStop(x); A.route(); A.undoToast ? A.undoToast('Stopped holding '+x.series+' for '+first(c.n)+'.', () => { delete x.off; x.log.push({s:'on', at:today(), by:A.me()}); mirror(); A.save(); A.route(); }) : toast('Stopped'); }},'Stop holding')); }));
   }
   // one row of "Tell them when it's in": its steps, and the dated record
@@ -504,6 +520,7 @@
       k.traits.length ? h('p',{class:'small muted'}, k.traits.map(id => (TRAITS[id] || {}).tip).filter(Boolean).join(' ')) : null,
       // the owner's "talkers" lesson, once it is in the app (body-language lessons branch)
       A.VIEWS.lesson && window.SSBasicsData && JSON.stringify(window.SSBasicsData).includes('"talkers"') && k.traits.some(t => t === 'talker' || t === 'gives') ? h('a',{class:'linkbtn small',href:'#/lesson/talkers'},'Why: talkers and people who give back') : null));
+    v.append(pullCard(c));
     // waiting for them
     const orders = c.orders || [], live = orders.filter(o => OPEN.concat(HOLD).includes(o.status));
     const ordCard = h('div',{class:'card'}, h('h2',null,'Special and finder orders'));
