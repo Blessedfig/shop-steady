@@ -3706,6 +3706,13 @@ Object.assign(module.exports, {
   p28: {port:48264, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p28', clock:'10:00', group:'book',
     who:'Hal, 60, owner getting the 2026 books ready for the accountant in the first week of January: sales tax, payroll forms, gift card liability, stock value, owner draws.',
     week:['Find everything the accountant asks for in one place.','Check 2026 sales tax was filed and paid by month.','Get what the store owes on gift cards and store credit at Dec 31.','Get stock value at year end and what was written off.','Send the accountant a package and note what is missing.']},
+  // Jan 1 pass 13 angles: p29 shift lead on a snow day with two call-outs, p30 owner handing the store to a newly promoted manager.
+  p29: {port:48265, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p29', clock:'07:40', group:'book',
+    who:'Nico, 26, shift lead on a snowy Saturday: two people called out, a book club meets at noon, and the owner is out of town.',
+    week:['Find out who is working and who called out.','Get someone to cover or change the day\'s plan.','Tell the book club and customers with holds what is happening.','Open alone and do the opening list.','Tell the owner what happened today.']},
+  p30: {port:48266, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p30', clock:'16:00', group:'book',
+    who:'Iris, 49, owner promoting her best clerk to manager next week so she can step back to three days a week.',
+    week:['Give the new manager the right access and limits.','Hand over what only she knows (vendors, rules, how-tos).','Set what the manager decides alone and what still comes to her.','Plan the first two weeks together.','Check what the manager will and will not see.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
