@@ -80,7 +80,7 @@ jobs:
       # TODO: pin this to a commit. "v1" is a name its owner can move to other code. Look up the commit behind the newest
       # v1 release at github.com/supabase/setup-cli/releases and write it here in place of v1, with the version in a note
       # after it; set "version" below to a fixed number too. It gets no token itself, but it installs the program that the steps below hand the token to.
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: latest
       # Which functions skip Supabase's own sign-in check, and why: tools/deploy-functions.sh.
