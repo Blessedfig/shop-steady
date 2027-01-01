@@ -729,7 +729,7 @@
     v.append(head('People', 'Going away', 'Pick who\'s in charge and the dates. The app answers staff the way you set it up, and logs every decision for you.'));
     if (!isOwner()){ v.append(h('p',null, awayNow() ? owner()+' is away. '+(AW().charge ? AW().charge+' is in charge.' : '') : 'The owner sets this.'), h('a',{class:'btn sm',href:'#/away'},'Need a decision? ›')); return; }
     v.append(goingForm(), ready(), review(), h('p',{class:'small'}, h('a',{href:'#/away'},'Your limits and the staff answers: Need a decision? ›')),
-      A.VIEWS.ramp ? h('p',{class:'small'}, 'Handing the store to a manager? ', h('a',{href:'#/ramp'},'Make a two-week hand-over plan ›')) : null); // fixp13 (p30)
+      A.VIEWS.ramp ? h('p',{class:'small'}, 'Handing the store to a manager? ', h('a',{href:'#/ramp'},'Make a two-week hand-over plan ›')) : ''); // fixp13 (p30)
   }
 
   // Wave 10 (zv332 #3, #7): a manager sees what they may approve, not the owner's settings form
