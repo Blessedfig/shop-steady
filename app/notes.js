@@ -315,6 +315,15 @@
             h('span', null, 'Also show it to the next shift (Note for next shift, top of Today)'),
           )
         : null,
+      // fixp12 (p26): a note just for the owner, next to the next-shift choice (the owner's Today, or Asked of you)
+      S().tier !== 'owner' && (A.ownerNote || A.ownerAsk)
+        ? h(
+            'label',
+            { class: 'checkrow small toowner' },
+            h('input', { type: 'checkbox', name: 'toowner' }),
+            h('span', null, "For the owner (shows on the owner's Today)"),
+          )
+        : null,
       polishButton(text, () => {
         const d = new FormData(f);
         return { kind: d.get('kind'), about: d.get('about'), when: fmtWhen(d.get('when')) };
@@ -344,8 +353,17 @@
       if (L.length > 500) L.length = 500;
       const next = d.get('kind') === 'update' && d.get('tonext') && A.handoffAdd;
       if (next) A.handoffAdd({ log: t });
+      const about = String(d.get('about') || '').trim(),
+        own =
+          d.get('toowner') &&
+          ((A.ownerNote && A.ownerNote((about ? about + ': ' : '') + t)) ||
+            (A.ownerAsk &&
+              A.ownerAsk('FYI: ' + (about ? about + ': ' : '') + t, false, false, { fyi: true, quiet: true })));
       A.save();
-      toast(next ? 'Note saved. The next shift sees it at the top of Today, under Note for next shift.' : 'Note saved');
+      toast(
+        (next ? 'Note saved. The next shift sees it at the top of Today, under Note for next shift.' : 'Note saved.') +
+          (own ? " The owner sees it too, on the owner's Today." : ''),
+      );
       A.route();
     });
     v.append(f);

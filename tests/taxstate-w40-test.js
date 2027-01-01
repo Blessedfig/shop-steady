@@ -5,7 +5,7 @@
 //      stDueOn alike; a yearly return Feb 5; Illinois the 20th too.
 //   2. (r01) A state with no checked day (Nevada): "see your permit letter", never a made-up end-of-month date.
 //   3. (r07) Wisconsin, guessed monthly: November's sales tax due today leads Needs you, says the schedule is a guess,
-//      and opens its I paid form.
+//      and opens its filing step (fixp1: #/money/stfile.<period>, where to file and Mark paid).
 //   4. (r11) "Tell us which past taxes you paid" opens Money at the past-tax questions, the filing schedule asked first.
 //   5. (r01) Hiring true cost for Minnesota: no Wisconsin forms or agencies; Minnesota's minimum wage; Wisconsin keeps WT-4.
 const fs = require('fs');
@@ -161,7 +161,7 @@ const flat = s =>
   await go('#/home', 12000);
   const n3 = await page.evaluate(() => SSAreas.needsList().map(x => x.t + ' => ' + x.href));
   ok(
-    /^Sales tax for November 2026: send about \$[\d,.]+ to the state by Dec 31, 2026 \(today; schedule is our guess; not your money\)\. File and mark paid › => #\/money\/stpay\.2026-11-01$/.test(n3[0] || ''),
+    /^Sales tax for November 2026: send about \$[\d,.]+ to the state by Dec 31, 2026 \(today; schedule is our guess; not your money\)\. File and mark paid › => #\/money\/stfile\.2026-11-01$/.test(n3[0] || ''),
     '3. first in Needs you: "' + (n3[0] || '') + '"',
   );
   await shot('taxstate-w40-needs', 'main .card.needs');

@@ -158,7 +158,11 @@
     ['guest', '🛏️', 'Guests', 'manager'],
     ['todo', '🧭', 'My to-dos', 'owner'],
   ];
-  const layersHere = () => LAYERS.filter(l => !l[3] || (l[3] === 'owner' ? isOwner() : isMgr()));
+  // fixp8 (p19): a store with no rentals has no Guests to show or hide
+  const rentals = () =>
+    !!(A.VIEWS.stays && A.viewOn('stays')) || !!(((S().stays || {})[S().site] || {}).inc || []).length;
+  const layersHere = () =>
+    LAYERS.filter(l => (!l[3] || (l[3] === 'owner' ? isOwner() : isMgr())) && (l[0] !== 'guest' || rentals()));
   const LKEY = 'ss-plancal-hidden';
   const hiddenLayers = () => {
     try {
@@ -1005,7 +1009,9 @@
             'aria-label': 'Add a shift ' + shortDay(d) + label,
             onclick: () => addShift(d, row, by),
           },
-          '+',
+          // fixp10 (p21): the text names it too ("+" alone read as "+" x 50)
+          h('span', { 'aria-hidden': 'true' }, '+'),
+          h('span', { class: 'sr' }, 'Add a shift ' + shortDay(d) + label),
         )
       : null;
   const cellClass = d =>
@@ -1634,7 +1640,7 @@
         A.site().name,
         isMgr() ? 'Master calendar' : 'What’s coming up',
         isMgr()
-          ? 'Drag a shift to another day or person and watch the full cost change. Nothing is real until you press Save.'
+          ? 'Drag a shift to another day or person (or tap it to change its day and person) and watch the full cost change. Nothing is real until you press Save.'
           : 'Who’s working, what’s arriving and what’s on.' + (isLead() ? ' Hold an event to move it.' : ''),
       ),
     );

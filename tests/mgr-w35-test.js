@@ -53,7 +53,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await set(() => { SSApp.myName = undefined; const s = SSApp.state(); s.tier = 'manager'; const me = SSApp.me(); SSApp.knowAsk('TIME OFF: ' + me + ' asks for Sun Jan 3 off.', { off: '2027-01-03', test: 'staff' }); SSApp.save(true); });
     await go('#/asked');
     const t = flat(await page.locator('main').innerText());
-    ok(/Questions and time-off asks from the team/.test(t) && /time-off asks/.test(await page.locator('main .askedcard').innerText()), '1. Asked of you says time-off asks land there');
+    ok(/Questions and time-off asks from the team/.test(t) && /time-off asks/.test(await page.locator('main .askedcard').textContent()) /* p2: Expert tucks the line behind "?" */, '1. Asked of you says time-off asks land there');
     const row = page.locator('main .askrow', { hasText: 'Sam asks' });
     ok(await row.count() === 1 && await row.locator('button', { hasText: 'Approve' }).count() === 1 && await row.locator('button', { hasText: 'Decline' }).count() === 1, '1. Sam\'s ask is there with Approve and Decline');
     ok(await page.locator('main .askrow', { hasText: 'Sun Jan 3' }).count() === 0, '1. the manager\'s own time-off ask is not in their own list');
@@ -120,7 +120,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // a long FYI closing note: none
     await page.locator('main input.fyibox').check(); await page.waitForTimeout(200);
     ok(await page.locator('main .readyans').count() === 0, '8. ticking Just so you know hides it');
-    await page.locator('main input.fyibox').uncheck();
+    await page.locator('main input[name=askhow][value=plain]').check(); // fixp9: a radio choice now (Answer when you can)
     await box.fill('Closing notes: Sam out sick Wed and Kayla covers, filled the week from last week, the drawer was three dollars short and I counted twice, the cookbook return waits for you, sign is fixed');
     await box.dispatchEvent('input'); await page.waitForTimeout(1300);
     ok(await page.locator('main .readyans').count() === 0, '8. a long note with one passing topic word gets no suggestion');

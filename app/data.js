@@ -1,4 +1,4 @@
-// Sample data for Downtown Stube. Everything here is made up except the demo store's public name.
+// Sample data for Downtown Stube. Everything here is made up, the demo store's name too (never a real store's name).
 // Replace with your own, or load from Supabase.
 // Sample dates are counted from today, so the demo never goes stale: day d of this month (never later than today).
 const SAMPLE_DAY = d => { const t = new Date(), day = Math.min(d, t.getDate()); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'); };
@@ -43,11 +43,13 @@ window.APP_DATA = {
   // Locations (Steady Shift called these "homes" or "sites"). One is enough to start.
   // The demo shows one retail store and one service business under the same owner.
   SITES: [
-    {id:'main',  name:'The Blessed Fig Tree', type:'bookstore'},
+    {id:'main',  name:'Lantern Row Books', type:'bookstore'},
     {id:'stays', name:'Upstairs stays', type:'services'}
   ],
   // Modules the owner can switch on per location and per role (Modules screen). Feature files add their own with SSApp.register.
   MODULES: {},
+  // fixp1 (website demo): the line at the top of the demo (shell.js shows it only in the demo; index.html #demoBar)
+  DEMO: {banner:'Demo store, made-up numbers.'},
   SEED: {
     // Wave 10 (council r127 A): the sample store is in Wisconsin, saved like any owner would (state and its 5.5% rate).
     // Nothing else falls back to Wisconsin: a new store starts with no state and no rate.

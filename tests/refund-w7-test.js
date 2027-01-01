@@ -51,6 +51,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(); const hb = S.handbook[S.site] = S.handbook[S.site] || {}; hb.rules = (hb.rules || []).filter(x => x.sid !== 'returns');
     hb.rules.push({ id: 'rret', sid: 'returns', area: 'Customers', rule: 'Like new books within 14 days: full refund. No refunds on cafe food.', at: new Date().toISOString() }); SSApp.save(true); });
   await go('staff', '#/away/refund');
+  await page.evaluate(() => document.querySelectorAll('main details.retrulefold').forEach(d => { d.open = true; })); // fixp4: folded on a phone
   let t = await main();
   ok(/In the last 14 days/.test(t) && !/In the last 30 days/.test(t), 'owner\'s rule "within 14 days": the button says "In the last 14 days"');
   ok(/Then do the return on (the|your) register/.test(t) && /don't also log it as a Paid out/.test(t), 'the helper says: register first, then log it, not as a Paid out');

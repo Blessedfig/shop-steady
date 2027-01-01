@@ -58,7 +58,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await card.locator('.seg button', { hasText: 'Receipt, or I found it under their name' }).click(); await page.waitForTimeout(400);
   const pin = await card.locator('.retpin').innerText().catch(() => '');
   ok(/→ You can do this\. Full refund, the way they paid/.test(pin), 'all four answered: the answer line shows by the questions: ' + pin);
-  ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('retout')), 'focus moves to the full answer');
+  ok(await page.evaluate(() => document.activeElement && /Receipt/.test(document.activeElement.textContent || '')), 'focus stays on the answer tapped (pass 9: no jump away from the questions)');
   await clearToasts(); await shot('counter-w4-refund');
   await card.locator('.seg button', { hasText: /^Card$/ }).click(); await page.waitForTimeout(150); // w31: Check waits for How did they pay?
   await card.locator('input[type=number]').fill('12'); await card.locator('button:text-is("Check my limit")').click(); await page.waitForTimeout(300);

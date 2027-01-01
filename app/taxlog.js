@@ -754,6 +754,17 @@
           ' and anything your accountant will ask about. Takes a minute now, saves hours in April.',
       ),
     );
+    // fixp12 (p28 #9): one Tax records item in the menu; the owner's year-end pages are one tap from here
+    if (A.books && A.books.isOwner && A.books.isOwner())
+      v.append(
+        h(
+          'p',
+          { class: 'small taxlinks' },
+          h('a', { href: '#/taxsum' }, 'Year-end summary ›'),
+          ' · ',
+          h('a', { href: '#/yearpack' }, 'Year-end for your accountant ›'),
+        ),
+      );
     v.append(h('div', { class: 'card' }, forms()));
     const t = T(),
       pend = [
@@ -826,8 +837,10 @@
       );
   }
 
-  function yearOf() {
-    const y = +(S().taxYear || new Date().getFullYear());
+  // fixp4 (p09): the Year-end summary opens last year from Jan 1 to 15 when no year was picked (it opened an empty 2027)
+  function yearOf(sum) {
+    const n = new Date(),
+      y = +(S().taxYear || (sum && n.getMonth() === 0 && n.getDate() <= 15 ? n.getFullYear() - 1 : n.getFullYear()));
     return y;
   }
   function mileage(v) {
@@ -962,9 +975,76 @@
     );
   }
 
-  function summary(v) {
+  // fixp1 (p03 PAYING-BLOCKER): the year's numbers for the accountant, from Tax year's own sum (books.js compute):
+  // sales, cost of goods with the stock counts, wages with the time clock's pay, payroll taxes, other write-offs, profit
+  function yrNums(c, y) {
+    const L = c.lines || {},
+      wages = L['26'] || 0,
+      tx = L['23'] || 0,
+      other = c.deductions - wages - tx,
+      inv = v => (v ? money(v.v) : 'not typed yet'),
+      cogsHow =
+        c.cogsSrc === 'books'
+          ? 'Stock on Jan 1 ' +
+            inv(c.beg) +
+            ' + stock bought ' +
+            money(c.purchases) +
+            ' − stock on Dec 31 ' +
+            inv(c.end) +
+            (c.end && c.end.soFar ? ' (latest value so far: count it on Dec 31)' : '') +
+            '.'
+          : c.cogsSrc === 'shopify'
+            ? "From Shopify's item costs. Jan 1 stock " + inv(c.beg) + ' · Dec 31 stock ' + inv(c.end) + '.'
+            : 'Stock bought, until both stock values are in: Jan 1 ' + inv(c.beg) + ' · Dec 31 ' + inv(c.end) + '.',
+      row = (t, v, b) =>
+        h('tr', null, h('td', null, b ? h('b', null, t) : t), h('td', null, b ? h('b', null, money(v)) : money(v)));
+    const go = e => {
+      S().booksYear = +y;
+      try {
+        S().booksYearAt = { y: +y, at: sessionStorage.getItem('ss-books-session') || '' };
+      } catch (er) {}
+      A.save(true);
+    };
+    return h(
+      'div',
+      null,
+      h(
+        'table',
+        { class: 't' },
+        h(
+          'tbody',
+          null,
+          row('Sales (before sales tax)', c.salesTotal),
+          row('Cost of goods sold', c.cogs),
+          row('Wages (incl. time clock pay)', wages),
+          row('Taxes and licenses (incl. employer payroll tax)', tx),
+          row('Other write-offs (not wages or taxes)', other),
+          row(c.profit < 0 ? 'Loss' : 'Profit', c.profit, true),
+        ),
+      ),
+      h('p', { class: 'small' }, 'Cost of goods: ' + cogsHow),
+      h(
+        'p',
+        { class: 'small muted' },
+        'The same figures as Tax year (all stores). ',
+        h('a', { href: '#/books', onclick: go }, 'Open ' + y + ' on Tax year ›'),
+      ),
+    );
+  }
+  function strayFor(y) {
+    const el = A.strayLine('', y),
+      p = el && el.querySelector('p');
+    if (!p || !A.liveSites || A.liveSites().length > 1) return el;
+    const tn = p.firstChild;
+    if (tn && tn.nodeType === 3)
+      tn.textContent = tn.textContent
+        .replace(/ have no store/, " aren't marked for " + A.site().name + ' yet')
+        .replace(/ has no store/, " isn't marked for " + A.site().name + ' yet');
+    return el;
+  }
+  function summary(v, yOver) {
     const t = T(),
-      y = String(yearOf()),
+      y = String(yOver || yearOf(true)),
       inY = x => x.date && x.date.startsWith(y) && x.status !== 'pending' && x.status !== 'no';
     v.append(
       head(
@@ -973,11 +1053,36 @@
         'Everything logged for the year, in one place for your accountant. Record keeping only, not tax advice.',
       ),
     );
+    // fixp12 (p28 #2): the checklist and the one download
+    if (A.books && A.books.isOwner && A.books.isOwner())
+      v.append(h('p', null, h('a', { class: 'btn sm', href: '#/yearpack' }, 'Year-end for your accountant ›')));
     // What you owe and when: the same next-payment line as Tax year, Year-end plan, Owner pay and Today.
-    if (A.books && A.books.taxHeadFor)
-      v.append(
-        h('div', { class: 'card' }, h('h2', null, 'Income tax: what you owe and when'), A.books.taxHeadFor(null)),
-      );
+    // fixp1 (p03 PAYING-BLOCKER): for the year picked below (it showed 2026's next payment with 2025 picked), and the
+    // year's numbers from Tax year's own sum (books.js compute), so the accountant gets one set of figures
+    const B = A.books && A.books.compute && A.books.isOwner && A.books.isOwner() ? A.books : null,
+      taxCard = B ? h('div', { class: 'card' }, h('h2', null, 'Income tax: what you owe and when'), h('span')) : null,
+      yrCard = B
+        ? h(
+            'div',
+            { class: 'card yrnums' },
+            h('h2', null, 'Your ' + y + ' in numbers'),
+            h('p', { class: 'small muted' }, 'Adding up…'),
+          )
+        : null;
+    const cP = B ? B.compute(+y, 'all') : null;
+    let cNow = null; // the year's numbers once added up, for the records file
+    if (B) {
+      v.append(taxCard, yrCard);
+      cP.then(c => {
+        cNow = c;
+        taxCard.lastChild.replaceWith(B.taxHeadFor(c));
+        yrCard.lastChild.replaceWith(yrNums(c, y));
+      }).catch(e => {
+        console.error(e);
+        taxCard.lastChild.replaceWith(B.taxHeadFor(null));
+        yrCard.remove();
+      });
+    }
     // w31 (a07): payroll taxes too (federal deposit, 941, state unemployment), from the saved pay runs
     const pt = A.payroll && A.payroll.taxSay && A.payroll.taxSay();
     if (pt)
@@ -1048,6 +1153,17 @@
     const noReceipt = ex.filter(x => x.amt >= 75 && !x.receipt && !(A.noRcptOk && A.noRcptOk(x))).length;
     const sq = +(t.office.sqft || 0),
       office = Math.min(sq, 300) * 5;
+    // fixp1 (p03): staff pay from the time clock not paid through Expenses yet (December's), as Tax year counts it
+    const clockLi = h('p', { class: 'small clockpay', hidden: true });
+    if (cP)
+      cP.then(c => {
+        if (!(c.clockPay >= 0.5)) return;
+        clockLi.textContent =
+          'Plus staff pay from the time clock, not in Expenses yet: ' +
+          money(c.clockPay) +
+          ' (wages and employer taxes). Tax year counts it.';
+        clockLi.hidden = false;
+      }).catch(() => null);
     v.append(
       h(
         'div',
@@ -1063,12 +1179,18 @@
                   h(
                     'li',
                     null,
-                    c + ': ' + money(a) + (/meal/i.test(c) ? ' (usually 50% counts: ' + money(a / 2) + ')' : ''),
+                    c +
+                      ': ' +
+                      money(a) +
+                      (/meal/i.test(c) ? ' (usually 50% counts: ' + money(a / 2) + ')' : '') +
+                      (c === 'Owner draw or personal' ? ' (not a write-off)' : ''),
                   ),
                 ),
             )
           : h('p', { class: 'muted' }, 'No expenses for ' + y + '.'),
-        A.strayLine ? A.strayLine('') : null,
+        clockLi,
+        // fixp1 (p03): the year picked only; one store: "aren't marked for <store> yet", not "have no store"
+        A.strayLine ? strayFor(y) : null,
         noReceipt
           ? h('p', { class: 'small' }, '⚠ ' + noReceipt + ' expenses of $75 or more have no receipt photo.')
           : null,
@@ -1305,8 +1427,29 @@
           ]),
           ...notes.map(x => ['Note', x.date, OTHER[x.kind], x.amt ? x.amt.toFixed(2) : '', x.text, x.by]),
           ...(sq ? [['Home office', y + '-12-31', sq + ' sq ft (simplified)', office.toFixed(2), '', '']] : []),
+          // fixp1 (p03): the year's totals, the same as Tax year
+          ...(cNow
+            ? [
+                ['Sales (before sales tax)', cNow.salesTotal],
+                ['Inventory Jan 1', cNow.beg ? cNow.beg.v : ''],
+                ['Inventory bought', cNow.purchases],
+                ['Inventory Dec 31', cNow.end ? cNow.end.v : ''],
+                ['Cost of goods sold', cNow.cogs],
+                ['Wages (incl. time clock pay)', (cNow.lines || {})['26'] || 0],
+                ['Taxes and licenses (incl. employer payroll tax)', (cNow.lines || {})['23'] || 0],
+                ['Profit', cNow.profit],
+              ].map(([t, a]) => [
+                'Year total',
+                y + '-12-31',
+                t,
+                a === '' ? '' : (+a).toFixed(2),
+                'Same as Tax year',
+                '',
+              ])
+            : []),
         ]),
       );
+    v._files = { qb, pack, ready: cP }; // fixp12 (p28 #2): Year-end for your accountant zips these too
     v.append(
       h(
         'div',
@@ -1315,7 +1458,7 @@
         h(
           'p',
           { class: 'small muted' },
-          "The QuickBooks file lists each expense with its account, ready to map in QuickBooks' import. The full records file has everything above in one sheet. Receipt photos stay on the device that took them for now.",
+          "The QuickBooks file lists each expense with its account, ready to map in QuickBooks' import. The full records file has everything above in one sheet. Receipt photos stay in the app (Expenses, each line), not in the download.",
         ),
         h(
           'div',
@@ -1328,15 +1471,428 @@
     );
   }
 
+  // ---------- Year-end for your accountant (fixp12, p28 #2) ----------
+  // One owner page: what the accountant asks for, done (✓) or still to do (○), each with the screen that fixes it, then
+  // one zip of the files the app already makes (Tax year, Tax records, Payroll) with a README.txt of what is missing.
+  // Nothing is sent from here: the owner sends the zip. The register's own gift card balance (when the store sells
+  // cards on its register) is kept in duties[site].yrpack[y].reg (owner only).
+  const DRAW = 'Owner draw or personal';
+  const packOf = y => {
+    const s = S();
+    s.duties = s.duties || {};
+    const d = (s.duties[s.site] = s.duties[s.site] || {});
+    d.yrpack = d.yrpack || {};
+    return (d.yrpack[y] = d.yrpack[y] || {});
+  };
+  const packSaved = y => (((S().duties || {})[S().site] || {}).yrpack || {})[y] || {};
+  const mdy = d => A.fmtDate(d).replace(/, \d{4}$/, '');
+  const orList = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0] || '');
+  // [{k, ok: true | false | null (to know), t, more, href, go}], each from the screen that keeps it
+  async function packRows(y, c) {
+    const ys = String(y),
+      site = S().site,
+      B = A.books,
+      D = A.daySales,
+      end = ys + '-12-31',
+      rows = [];
+    // sales tax by period
+    if (D && D.stPeriods) {
+      const ps = D.stPeriods().filter(p => p.y === ys),
+        paid = ps.filter(p => p.paid),
+        filed = paid.filter(p => p.paid.filed),
+        left = ps.filter(p => !p.paid && (p.tax.amt > 0 || p.tax.unknown));
+      rows.push({
+        k: 'st',
+        // December not due yet is listed, not "to do"
+        ok: ps.length ? !left.some(p => p.due < isoDay(new Date())) : null,
+        t: ps.length
+          ? 'Sales tax: ' + paid.length + ' of ' + ps.length + ' periods marked paid'
+          : 'Sales tax: no periods in the app for ' + ys,
+        more: [
+          left.length &&
+            'Not marked paid: ' +
+              orList(
+                left.map(
+                  p => p.name.replace(' ' + ys, '') + (p.due >= isoDay(new Date()) ? ' (due ' + mdy(p.due) + ')' : ''),
+                ),
+              ) +
+              '.',
+          paid.length &&
+            (filed.length === paid.length
+              ? 'Each has its filed day.'
+              : filed.length + ' of ' + paid.length + ' have the day filed; add it with "Add details" on each row.'),
+        ]
+          .filter(Boolean)
+          .join(' '),
+        href: '#/money',
+        go: 'Sales tax on Money ›',
+      });
+    }
+    // estimated income tax payments
+    if (c && B.taxDueFor && B.nextTaxDate) {
+      // fixp13: income tax is the owner's, all stores together, as on Owner pay and the Year-end plan
+      const cE = A.liveSites().length > 1 && B.compute ? await B.compute(+y, 'all').catch(() => c) : c,
+        d = B.taxDueFor(cE, B.nextTaxDate(end)),
+        qs = (d.quarters || []).filter(q => !q.before),
+        rec = qs.filter(q => q.paid > 0 || q.noAmt),
+        not = qs.filter(q => !(q.paid > 0 || q.noAmt)),
+        // fixp13 (p28): a recorded payment that is short says so, as Owner pay does ("1 of 4 recorded (Q1 short $862)")
+        short = (d.short || [])
+          .filter(q => !q.before)
+          .map(q => 'Q' + q.q + ' short $' + Math.round(q.suggest - q.paid).toLocaleString('en-US')),
+        settled = B.filedYes && B.filedYes(y);
+      rows.push({
+        k: 'est',
+        ok: settled ? true : qs.length ? !not.length && !short.length : null,
+        t:
+          'Estimated income tax: ' +
+          rec.length +
+          ' of ' +
+          qs.length +
+          ' payments recorded' +
+          (short.length && !settled ? ' (' + short.join(', ') + ')' : ''),
+        more: not.length ? 'Not recorded: ' + orList(not.map(q => 'Q' + q.q + ' (' + mdy(q.date) + ')')) + '.' : '',
+        href: '#/ownerpay',
+        go: 'Owner pay ›',
+      });
+    }
+    // stock counts
+    if (c) {
+      const inv = x => (x ? money(x.v) : 'not in yet');
+      rows.push({
+        k: 'stock',
+        ok: !!(c.beg && c.end),
+        t: 'Stock value: Jan 1 ' + inv(c.beg) + ' · Dec 31 ' + inv(c.end),
+        more: !c.end ? 'Count your stock at what it cost you and type it on Tax year.' : '',
+        href: '#/books',
+        go: 'Tax year ›',
+      });
+    }
+    // gift cards and store credit owed on Dec 31
+    const g = A.giftOwedOn ? A.giftOwedOn(end) : null,
+      reg = packSaved(y).reg;
+    rows.push({
+      k: 'gift',
+      ok: true,
+      t:
+        'Gift cards and store credit owed on Dec 31: ' +
+        money(r2((g ? g.sum : 0) + (+reg || 0))) +
+        (reg != null ? ' (with ' + money(+reg) + ' from your register)' : ''),
+      more: "Counts cards sold or typed in this app, store credit, and gift cards sold on the register typed on Today's sales. Your register keeps its own cards? Type its Dec 31 balance on this page.",
+      href: '#/giftlist',
+      go: 'Gift cards ›',
+      reg: true,
+    });
+    // owner draws
+    const dr = (S().exp || []).filter(x => x.cat === DRAW && x.site === site && String(x.date || '').startsWith(ys));
+    rows.push({
+      k: 'draws',
+      ok: true,
+      t:
+        'Owner draws: ' +
+        money(r2(dr.reduce((a, x) => a + (+x.amt || 0), 0))) +
+        ' (' +
+        dr.length +
+        (dr.length === 1 ? ' draw' : ' draws') +
+        ')',
+      more: 'Not a write-off. Your accountant needs the total.',
+      href: '#/ownerpay',
+      go: 'Owner pay ›',
+    });
+    // 1099s
+    if (B.nec1099) {
+      const n = B.nec1099(y),
+        l = n.fed.concat(n.wi);
+      rows.push({
+        k: '1099',
+        ok: null,
+        t: l.length
+          ? l.length + ' may need a 1099-NEC (due Jan 31): ' + orList(l.map(([p, v]) => p + ' ' + money(v)))
+          : '1099-NEC: nobody found in Expenses',
+        more: 'Guessed from Expenses paid by check, cash or account. Ask each one for a W-9.',
+        href: '#/books',
+        go: 'Tax year ›',
+      });
+    }
+    // payroll
+    const P = A.payroll,
+      pv = P && P.payWho ? P.payWho() : '';
+    rows.push({
+      k: 'pay',
+      ok: pv ? pv !== 'self' : null,
+      t: !pv
+        ? 'Payroll: "Who pays your team?" not answered yet'
+        : pv === 'self'
+          ? 'Payroll: you do it yourselves. W-2 and 941 figures are not built into the app yet'
+          : 'Payroll: ' +
+            ((P.PROVIDERS || {})[pv] || 'your payroll service') +
+            ' files the W-2s and 941s. Get its year-end report',
+      more:
+        pv === 'self'
+          ? 'Wages by person and each pay run are on Payroll > Paid, and in the zip when pay runs are saved.'
+          : '',
+      href: pv === 'self' ? '#/payrollpaid' : '#/payroll',
+      go: 'Payroll ›',
+    });
+    // expenses $75+ with no receipt photo
+    const noRc = (S().exp || []).filter(
+      x =>
+        x.site === site &&
+        String(x.date || '').startsWith(ys) &&
+        x.status !== 'pending' &&
+        x.status !== 'no' &&
+        +x.amt >= 75 &&
+        !x.receipt &&
+        !(A.noRcptOk && A.noRcptOk(x)),
+    ).length;
+    rows.push({
+      k: 'rcpt',
+      ok: !noRc,
+      t: noRc
+        ? noRc + (noRc === 1 ? ' expense' : ' expenses') + ' of $75 or more with no receipt photo'
+        : 'Receipts: every expense of $75 or more has its photo',
+      more: noRc
+        ? 'A bank or card statement line is proof too. Receipt photos stay in the app (Expenses, each line), not in the zip.'
+        : '',
+      href: '#/expenses',
+      go: 'Expenses ›',
+    });
+    // open clock-outs
+    const open = (A.clockChecks ? A.clockChecks() : []).filter(
+      x => /^No clock-out/.test(x.f) && String(x.p.in).slice(0, 4) === ys,
+    );
+    rows.push({
+      k: 'clock',
+      ok: !open.length,
+      t: open.length
+        ? open.length + ' clock-in' + (open.length === 1 ? '' : 's') + ' with no clock-out'
+        : 'Clock-outs: none missing',
+      more: open.length ? 'Pay counts 0 hours for them until they are fixed.' : '',
+      href: '#/timesheets',
+      go: 'Timesheets ›',
+    });
+    // months not closed
+    if (c && A.monthClosed) {
+      const now = isoDay(new Date()).slice(0, 7),
+        ms = c.months.filter(m => m.k < now && m.sales > 0 && !A.monthClosed(m.k + '-01'));
+      rows.push({
+        k: 'close',
+        ok: !ms.length,
+        t: ms.length
+          ? ms.length + (ms.length === 1 ? ' month' : ' months') + ' not closed: ' + orList(ms.map(m => m.n))
+          : 'Every month with sales is closed',
+        more: ms.length ? 'Closing a month checks its sales days, bills, pay and stock.' : '',
+        href: '#/money/close',
+        go: 'Close a month ›',
+      });
+    }
+    // expenses with no store
+    const stray = (A.strayExp ? A.strayExp() : []).filter(x => String(x.date || '').startsWith(ys));
+    rows.push({
+      k: 'stray',
+      ok: !stray.length,
+      t: stray.length
+        ? stray.length + (stray.length === 1 ? ' expense has' : ' expenses have') + ' no store (in no total)'
+        : 'Expenses: every one has its store',
+      href: '#/moneyweek',
+      go: 'Pick the store ›',
+    });
+    return rows;
+  }
+  const r2 = n => Math.round(n * 100) / 100;
+  // the zip: every file the year's screens make, plus README.txt with the checklist
+  async function packZip(y, c, rows) {
+    const Z = window.SSTakeout;
+    if (!Z) return toast('The zip maker is still loading. Try again in a moment.');
+    const z = Z.zip(new Date()),
+      got = [],
+      grab = (name, text) => got.push([name, text]);
+    const tmp = h('div');
+    summary(tmp, y);
+    const f = tmp._files;
+    try {
+      A.download.grab = grab;
+      if (f && f.ready) await f.ready.catch(() => null);
+      if (f) (f.qb(), f.pack());
+      if (c && A.books.yearFiles) {
+        const yf = A.books.yearFiles(c);
+        for (const k of ['summary', 'detail', 'assets', 'je']) await yf[k]();
+      }
+      if (A.payroll && A.payroll.yearRuns && A.payroll.yearRuns(y))
+        grab('payroll-' + y + '.csv', A.payroll.yearFile(y));
+    } finally {
+      delete A.download.grab;
+    }
+    got.forEach(([n, t]) => z.add(n, t));
+    const miss = rows.filter(r => r.ok === false),
+      txt = [
+        'Year-end ' + y + ': ' + A.site().name,
+        'Made by the store app on ' +
+          A.fmtDate(isoDay(new Date())) +
+          '. Estimates, not a filed return. Not tax advice.',
+        '',
+        "WHAT'S MISSING",
+        ...(miss.length ? miss.map(r => '- ' + r.t + (r.more ? '. ' + r.more : '')) : ['- Nothing the app knows of.']),
+        '',
+        'THE WHOLE LIST',
+        ...rows.map(r => (r.ok ? '[x] ' : r.ok === false ? '[ ] ' : '[?] ') + r.t + (r.more ? '. ' + r.more : '')),
+        '',
+        'FILES',
+        ...got.map(([n]) => '- ' + n),
+        '',
+        'Receipt photos are not in this zip: they stay in the app (Expenses, each line).',
+      ].join('\r\n');
+    z.add('README.txt', txt);
+    const a = h('a', { href: URL.createObjectURL(z.done()), download: 'year-end-' + y + '.zip' });
+    document.body.append(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 1000);
+    packOf(y).dl = new Date().toISOString();
+    A.save();
+    toast(
+      'Downloaded year-end-' +
+        y +
+        '.zip (' +
+        got.length +
+        ' files and README.txt). Send it to your accountant yourself.',
+    );
+  }
+  async function yearPack(v) {
+    const now = new Date().getFullYear(),
+      y = +(S().packYear || yearOf(true));
+    v.append(
+      head(
+        'Tax records · ' + A.site().name,
+        'Year-end for your accountant',
+        'What your accountant asks for, in one list: done or still to do. Then one download to send.',
+      ),
+    );
+    if (!(A.books && A.books.isOwner && A.books.isOwner())) {
+      v.append(A.needLevel ? A.needLevel('owner', 'Year-end for your accountant') : h('p', null, 'For the owner.'));
+      return;
+    }
+    const pick = n => {
+      S().packYear = n;
+      A.save(true);
+      A.route();
+    };
+    v.append(
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn quiet sm', type: 'button', onclick: () => pick(y - 1) }, '‹ ' + (y - 1)),
+        h('b', null, String(y)),
+        y < now
+          ? h('button', { class: 'btn quiet sm', type: 'button', onclick: () => pick(y + 1) }, y + 1 + ' ›')
+          : null,
+      ),
+    );
+    const box = h('div', { class: 'card yrpack' }, h('p', { class: 'muted' }, 'Adding up…'));
+    v.append(box);
+    const c = await A.books.compute(y, S().site).catch(() => null),
+      rows = await packRows(y, c);
+    const todo = rows.filter(r => r.ok === false).length;
+    const regBox = () => {
+      const inp = h('input', {
+        type: 'number',
+        step: '0.01',
+        min: '0',
+        inputmode: 'decimal',
+        'aria-label': "Your register's gift card balance on Dec 31 ($)",
+        value: packSaved(y).reg != null ? String(packSaved(y).reg) : '',
+        style: 'width:7rem',
+      });
+      return h(
+        'span',
+        { class: 'row small packreg' },
+        h('label', { class: 'small' }, "Register's own cards on Dec 31: $ ", inp),
+        h(
+          'button',
+          {
+            class: 'btn sm ghost',
+            type: 'button',
+            onclick: () => {
+              const p = packOf(y);
+              if (inp.value === '') delete p.reg;
+              else p.reg = r2(Math.max(0, A.amt ? A.amt(inp.value) : +inp.value));
+              A.save();
+              toast(inp.value === '' ? 'Register balance cleared.' : 'Saved: ' + money(p.reg) + ' on register cards.');
+              A.route();
+            },
+          },
+          'Save',
+        ),
+      );
+    };
+    box.replaceChildren(
+      h('h2', null, todo ? todo + ' to do for ' + y : 'Nothing missing for ' + y + ' that the app knows of'),
+      h(
+        'ul',
+        { class: 'packlist', style: 'list-style:none;padding-left:0' },
+        rows.map(r =>
+          h(
+            'li',
+            { class: 'packrow', 'data-k': r.k },
+            h('span', { 'aria-hidden': 'true' }, r.ok ? '✓ ' : r.ok === false ? '○ ' : '• '),
+            h('span', { class: 'sr' }, r.ok ? 'Done: ' : r.ok === false ? 'To do: ' : ''),
+            h('b', null, r.t),
+            r.more ? h('span', { class: 'small', style: 'display:block' }, r.more) : null,
+            r.reg ? regBox() : null,
+            ' ',
+            h('a', { class: 'small', href: r.href }, r.go),
+          ),
+        ),
+      ),
+    );
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'Download everything'),
+        h(
+          'p',
+          { class: 'small' },
+          'One zip with the Tax year files, the Tax records files' +
+            (A.payroll && A.payroll.yearRuns && A.payroll.yearRuns(y) ? ', the payroll year' : '') +
+            ', and README.txt with the list above. Nothing is sent from the app: email or hand it to your accountant yourself.',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn packdl',
+            type: 'button',
+            onclick: async e => {
+              e.target.disabled = true;
+              try {
+                await packZip(y, c, rows);
+              } finally {
+                e.target.disabled = false;
+              }
+            },
+          },
+          'Download everything (zip)',
+        ),
+        packSaved(y).dl
+          ? h('p', { class: 'small muted' }, 'Last downloaded ' + A.fmtDate(isoDay(new Date(packSaved(y).dl))) + '.')
+          : null,
+      ),
+    );
+  }
+
   A.register({
     id: 'taxlog',
     name: 'Tax records',
-    what: 'Mileage log (managers and owner), receipt photos, stock write-offs and notes for the books, logged during shifts. Year-end summary and QuickBooks-ready export.',
+    what: 'Mileage log (managers and owner), receipt photos, stock write-offs and notes for the books, logged during shifts. Year-end summary, QuickBooks-ready export and Year-end for your accountant (one list and one zip).',
     tiers: ['lead', 'manager', 'owner'],
     views: {
       taxlog: { t: 'Tax records', ic: '🗂️', render: logView },
       mileage: { t: 'Mileage log', ic: '🚗', render: mileage, min: 'manager' },
-      taxsum: { t: 'Tax summary', ic: '📒', render: summary, min: 'owner' },
+      // fixp12 (p28 #9): reached from Tax records (and Tax year), not a second menu item that looked the same
+      taxsum: { t: 'Year-end summary', ic: '📒', render: v => summary(v), min: 'owner', hidden: true },
+      yearpack: { t: 'Year-end for your accountant', ic: '📦', render: yearPack, min: 'owner' },
     },
   });
   // Nobody was told: what the team logged waited on Tax records until someone happened to open it.

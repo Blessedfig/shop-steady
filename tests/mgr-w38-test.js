@@ -57,6 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1. Add a shift holds still ----------
   await step('1', async () => {
     await reset();
+    await page.evaluate(() => SSApp.setHelpLevel('new')); // p2: Show me around starts Who and times empty (Expert keeps them: expert-p2-test)
     await go('#/schedule'); await notNow();
     await dayCard('2026-12-30').locator('button.addonday').click(); await page.waitForTimeout(300);
     await F().locator('input[name=start]').fill('12:00'); await F().locator('input[name=end]').fill('16:00');
@@ -81,6 +82,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await F().locator('.sameagain').count() === 1 && Math.abs(y1 - y2) < 3, '1. a redraw neither adds nor drops "Same again" (Who stays at ' + y1 + ' → ' + y2 + ')');
     ok(await F().locator('input[name=start]').inputValue() === '09:00' && await F().locator('input[name=end]').inputValue() === '13:00', '1. the times typed after the save are kept');
     await shot('mgr-w38-addshift');
+    await page.evaluate(() => SSApp.setHelpLevel('expert'));
   });
 
   // ---------- 2. Sam can't clock in yet, on any shift ----------

@@ -98,6 +98,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 2. close, warn, reopen ----------
   await page.locator('main .monthclose button.closebtn').click(); await page.waitForTimeout(1500);
+  if (await page.locator('main .closeask button').count()) { await page.locator('main .closeask button', { hasText: 'Close anyway' }).click(); await page.waitForTimeout(1500); } // fixp11: checks not done ask first
   const saved = await page.evaluate(() => { const S = SSApp.state(); return { c: (S.duties[S.site].closed || {})['2026-11'], tax: JSON.stringify(S.tax || {}) }; });
   ok(saved.c && saved.c.month === '2026-11' && saved.c.at && 'by' in saved.c && !/closed/.test(saved.tax), 'Close November saves {month, at, by} in duties[site], nothing in S().tax');
   ct = await page.locator('main .monthclose').innerText();

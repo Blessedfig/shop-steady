@@ -47,7 +47,7 @@
   ];
 
   const L = {
-  caught: {ch:'safe', ic:'🫳', t:'When someone pockets something', min:3, who:'staff',
+  caught: {ch:'safe', ic:'🫳', t:'When someone pockets something', min:3, who:'staff', next:'aftertheft', nextDo:['📝 Write down what you saw', '#/away/theft'],
     now:'Most shoplifting, and nearly all of it by kids, is an impulse or a dare. A friendly way out ends most of it in ten seconds, and nobody gets hurt or embarrassed.',
     tip:'See someone slip something into a pocket? Walk over friendly: "Want me to ring that up for you, or should I put it back?" Never block, grab or chase.',
     short:['You don\'t have to catch anyone. You have to give them an easy way to undo it. Walk over, be helpful, and offer two choices that both end with the item paid for or back on the shelf. Nobody says the word "steal".',
@@ -56,7 +56,7 @@
       'Offer the way out: "Hey, I can ring that up for you up front, or I\'ll put it back for you. Your pick."',
       'They hand it back? "Thanks. Have a good one." That\'s it. No lecture in front of their friends.',
       'They won\'t, or they run? Let them go. Never grab, block a door, follow them outside or search a bag.',
-      {t:'Right after, write down what was taken, the time, what they looked like and which way they went. Save the camera clip. Tell the person in charge.', href:'#/incidents'},
+      {t:'Right after, write down what was taken, the time, what they looked like and which way they went. Save the camera clip. Tell the person in charge.', href:'#/away/theft'},
       'Kids you recognize? Say so in the note. The owner decides the next step, and a call to a parent usually ends it.'],
     roles:{staff:'Offer, don\'t accuse. Let them go if they run, then write it down.',
       lead:'Save the clip the same day, before the recorder writes over it.',

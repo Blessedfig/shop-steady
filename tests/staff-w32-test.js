@@ -4,7 +4,7 @@
 //   2. A closing step ticked by someone who has clocked out since comes off only with a manager's PIN, and the step
 //      says "Unticked by … at …" to everyone (and to the owner)
 //   3. Cash training gate: one big "Take the 5-min quiz now, then count"; the rest under "Can't now? ›"
-//   4. Old clock-in from an earlier day: "… The owner has been told. Not yours: nothing to do." (staff-w30 checks it)
+//   4. Old clock-in from an earlier day: front desk sees no line since fixp14; the owner is told (staff-w30 checks it)
 //   5. Right after your own PIN: no "Using the app as … Not you?"; no shift: "Not on today's schedule. That's OK, your hours still count."
 //   6. Hi card "This week so far: 2 min" (the same figure as My hours)
 //   7. Start time sent: the drawer says "Your start time (9:56 AM) is with the owner. Your hours are safe." (no "Clock in first")

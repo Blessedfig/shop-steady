@@ -197,10 +197,10 @@ Deno.serve(async req => {
       // deno-lint-ignore no-explicit-any
       d = { ...d, staff: (d.staff ?? []).map((x: any) => (x.anon ? { ...x, by: "Anonymous" } : x)) };
     } else if (k === "handbook" || k === "handmoney") {
-      // the owner's phone number (away settings) is never sent to the AI, for any store, before here() picks one
+      // the owner's phone number and away note (away settings) are never sent to the AI, for any store, before here() picks one
       // deno-lint-ignore no-explicit-any
       const noPhone = (x: any) =>
-        x && typeof x === "object" && x.away ? { ...x, away: { ...x.away, phone: undefined } } : x;
+        x && typeof x === "object" && x.away ? { ...x, away: { ...x.away, phone: undefined, note: undefined } } : x;
       if (k === "handbook" && d && typeof d === "object" && !Array.isArray(d)) {
         d = noPhone(d);
         // deno-lint-ignore no-explicit-any

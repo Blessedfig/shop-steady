@@ -117,7 +117,9 @@
       const Y = A.books && A.books.DB ? await A.books.DB.year(new Date().getFullYear()) : null;
       if (Y && Y.rate != null) combined = +Y.rate;
     } catch (e) {}
-    const withRate = s => Object.assign({}, s || {}, { combined });
+    // fixp4 (p11): a store not open yet gets no one-time write-off figure (opening costs aren't one write-off)
+    const notOpen = !!(A.openShop && A.openShop.notSelling && A.openShop.notSelling());
+    const withRate = s => Object.assign({}, s || {}, { combined, notOpen });
     Ripple.use({
       store: Object.assign({}, tp, sh),
       settings: withRate(S().ripple),
@@ -126,6 +128,7 @@
       onSettings: s => {
         S().ripple = Object.assign({}, s);
         delete S().ripple.combined;
+        delete S().ripple.notOpen;
         A.save(true);
         Ripple.use({ settings: withRate(s) });
       },

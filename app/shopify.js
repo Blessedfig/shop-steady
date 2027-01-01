@@ -39,8 +39,8 @@
 
   const render = v => draw(v).catch(e => v.append(h('div',{class:'card'}, h('p',null,'Could not load Shopify data: '+e.message))));
   async function draw(v){
-    v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'));
-    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.')), ...[A.guide && A.guide('shopify')].filter(Boolean)); return; }
+    v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'), onlineLine());
+    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.'), S().tier === 'owner' ? guideLink() : null)); return; }
     const p = A.param(); if (p){ v.append(p === 'not-configured' ? A.whyCard('Shopify keys are missing', MSG[p], [['Open Supabase secrets', A.SUPA.secrets()]]) : h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
     const box = h('div',null, h('p',{class:'muted'},'Loading…')); v.append(box);
     const sr = await A.sb.rpc('shopify_status'), st = sr.data;
@@ -60,6 +60,11 @@
     if (!online.error && online.data) box.append(onlineCard(online.data, recent.data || []));
   }
 
+  // fixp14 (p31): online orders, pickup and delivery are Shopify's; one line says so and opens the page that says what
+  // this app sees of them. The full Connect steps open on their own page: the same steps folded three deep under
+  // "For whoever set up the app" opened "empty" twice on a phone.
+  const onlineLine = () => h('p',{class:'small onlineline'}, '🛒 Online orders, pickup in store and local delivery are set up and handled in Shopify. ', h('a',{href:'#/guide/online'},'What this app sees of them ›'));
+  const guideLink = () => h('p',{class:'small shopguide'}, h('a',{href:'#/guide/shopify'},'Connect Shopify, step by step, with pictures ›'));
   function statusCard(st){
     const c = h('div',{class:'card'}, h('h2',null,'Connection'));
     if (st && st.connected){
@@ -100,7 +105,7 @@
       if (!sh) throw new Error(inp.value.trim() ? 'That looks like your shop\'s own web address. Shopify needs the name from its admin link instead: sign in at admin.shopify.com and copy the word after /store/ in the address bar.' : 'Type your shop\'s name in Shopify first.');
       const r = await call('shopify-auth',{action:'start', shop:sh}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
     return h('div',null, h('p',{class:'small muted'},'Type your shop\'s name in Shopify. It\'s the word after /store/ when you\'re signed in at admin.shopify.com (you can also paste that whole link). Shopify asks you to approve; then you come back here.'),
-      h('p',null, h('a',{href:'https://admin.shopify.com',target:'_blank',rel:'noopener'},'Open Shopify to see the name')), h('div',{class:'row'}, inp, b), whereToFind(), A.guide ? A.guide('shopify') : null);
+      h('p',null, h('a',{href:'https://admin.shopify.com',target:'_blank',rel:'noopener'},'Open Shopify to see the name')), h('div',{class:'row'}, inp, b), whereToFind(), guideLink());
   }
   // "Where to find this info": the store address, and (one time) the app keys Supabase needs before Connect works.
   function whereToFind(){

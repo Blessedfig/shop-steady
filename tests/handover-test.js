@@ -29,7 +29,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
     // A fresh owner's one "Start here" is quick start first (step 1 of 2); these scenarios begin after it.
-    if (!page.fresh0){ const t0 = await page.locator('main').innerText(); page.qsFirst = /Start here/i.test(t0) && /Connect Shopify/.test(t0) && /I use another register or paper/.test(t0) && (t0.match(/Start here/gi) || []).length === 1 && !/Needs you|When you have a minute|Every day/.test(t0); }
+    // fixp1: the demo leads with "See it as" instead; a brand-new real store (demo off for this look) still gets Connect Shopify
+    if (!page.fresh0){ await page.evaluate(() => { window.SSApp.demo = false; window.SSApp.route(); }); const t0 = await page.locator('main').innerText(); await page.evaluate(() => { window.SSApp.demo = true; }); page.qsFirst = /Start here/i.test(t0) && /Connect Shopify/.test(t0) && /I use another register or paper/.test(t0) && (t0.match(/Start here/gi) || []).length === 1 && !/Needs you|When you have a minute|Every day/.test(t0); }
     await page.evaluate(() => { const S = window.SSApp.state(); S.setup[S.site] = S.setup[S.site] || {}; S.setup[S.site].quick = {step:5, done:true}; window.SSApp.save(true); window.SSApp.route(); });
     await page.waitForTimeout(150);
     return page;
@@ -197,7 +198,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!/Front desk basics/.test(t) && /0 of 10 done/.test(t) && /Cash handling/.test(t), 'D: expert plan skips the basics, keeps the store\'s own steps');
   await e.evaluate(() => location.hash = '#/orders'); await e.waitForTimeout(200);
   ok(await e.locator('.coach').count() === 0, 'D: expert sees no tips');
-  await e.getByRole('button', { name: 'Explain this screen' }).click(); await e.waitForTimeout(100);
+  await e.getByRole('button', { name: 'Help for this screen' }).click(); await e.waitForTimeout(100);
   ok(/Nothing goes to the vendor until you press Send/.test(await txt(e)), 'D: "?" explains the screen');
   await shot(e, 'd1-expert-explain');
   ok(!e.errs.length, 'D: no page errors ' + e.errs.join(' | '));

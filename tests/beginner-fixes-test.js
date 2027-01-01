@@ -36,7 +36,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let t = await txt();
   ok(/Tap Checkout/.test(t) && /Tap Cash/.test(t) && /Tap Accept/.test(t) && /Count the change into their hand/.test(t), 'cash steps name the register\'s buttons: Checkout, Cash, Accept, then count back the change');
   await shot('beginner-ringup-phone');
-  await page.getByRole('button', { name: '💳 Card' }).click(); await page.waitForTimeout(150);
+  await page.getByRole('button', { name: 'Card', exact: true }).click(); await page.waitForTimeout(150);
   ok(/Tap Card/.test(await txt()), 'card steps switch in');
   await open('staff', '#/till');
   ok(/Step by step on the register/.test(await txt()), 'the Cash drawer links to the register steps');

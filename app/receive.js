@@ -28,6 +28,114 @@
     return s.receiving;
   }
   const here = () => R().filter(x => x.site === S().site);
+  const NOT_ON = 'Not on the order';
+  const reading = {}; // shipment id -> what the document reader is doing (fixw42)
+  // fixw42 (b04): a scanned ISBN with no title in the store's catalog asks the app's book lookup (booklookup.js: the
+  // store's server, Google Books, Open Library). Never waits on it: the line is there at once, the title comes after.
+  const looking = new Set(),
+    missed = new Set(), // asked once this session and not found
+    seen = new Map(); // code -> title found for a shipment already checked in: shown only, never saved (security read)
+  function lookTitle(shipId, code, after) {
+    const BL = window.SSBookLookup;
+    if (!/^(97[89]\d{10}|\d{9}[\dX])$/.test(code) || looking.has(code) || missed.has(code)) return;
+    looking.add(code);
+    // the store's own lists first (stock, Shopify catalog, the titles list: scan.js), then the book lists
+    const mine = A.scanner && A.scanner.lookup ? A.scanner.lookup(code).catch(() => null) : Promise.resolve(null);
+    mine
+      .then(r => (r && r.title ? r : BL && BL.byIsbn ? BL.byIsbn(code).catch(() => null) : null))
+      .then(b => {
+        looking.delete(code);
+        if (!b || !b.title) missed.add(code);
+        const x = R().find(s => s.id === shipId);
+        if (b && b.title && x && x.status === 'done') seen.set(code, b.title);
+        else if (b && b.title && x) {
+          x.lines.forEach(l => {
+            if (norm(l.code) !== code || l.t) return;
+            l.t = b.title;
+            if (!l.a && b.author) l.a = b.author;
+          });
+          A.save();
+        }
+        if (after) after(b && b.title ? b : null);
+      });
+  }
+
+  // fixp2 (b04): one name for a line everywhere: its title, a title the store typed or found for that code (scan.js
+  // typedTitle), or "ISBN … (no title yet)". Never a bare "Unknown item".
+  const isbnLike = c => /^(97[89]\d{10}|\d{9}[\dX])$/.test(norm(c));
+  const typedT = code =>
+    (code && A.scanner && A.scanner.typedTitle ? A.scanner.typedTitle(code) : '') || seen.get(norm(code)) || '';
+  const noTitle = code => (isbnLike(code) ? 'ISBN ' : 'Item ') + code + ' (no title yet)';
+  // fixp3 (p07): why a looked-up ISBN has no title: the book lists couldn't be reached, or they don't know it
+  const noTitleWhy = code => {
+    const c = norm(code),
+      BL = window.SSBookLookup;
+    if (!missed.has(c)) return 'no title yet: type it';
+    return BL && BL.isbnDown && BL.isbnDown(c)
+      ? "couldn't look it up: no internet to the book list. Type it."
+      : 'not found in the book lists: type it';
+  };
+  const nameOf = (t, code) => (t && t !== code ? t : '') || typedT(code) || (code ? noTitle(code) : t || 'this item');
+  // fixp12 (p26): a title key that ignores commas, "Vol." and case, to match a box's line to a line of the order
+  const wkey = t =>
+    String(t || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w && !/^(the|a|an|of|and|vol|volume)$/.test(w))
+      .join(' ');
+  const nref = r =>
+    String(r || '')
+      .replace(/[^0-9a-z]/gi, '')
+      .toLowerCase();
+  // a code typed at check-in, then the title of a line from the order (no ISBN on it): one line, counted on the order
+  function joinOrdered(x, l) {
+    const y = R().find(s => s.id === x.id) || x,
+      ln = y.lines.find(z => z === l || z.id === l.id);
+    if (!ln || ln.qty || !ln.t || y.status === 'done') return false;
+    const o = y.lines.find(z => z !== ln && z.qty > 0 && /^t:/i.test(String(z.code || '')) && wkey(z.t) === wkey(ln.t));
+    if (!o) return false;
+    o.got = (o.got || 0) + (ln.got || 0);
+    o.bad = (o.bad || 0) + (ln.bad || 0);
+    o.code = ln.code;
+    y.lines = y.lines.filter(z => z !== ln);
+    A.save();
+    return true;
+  }
+  // a title typed for a line: kept on it, and on every open line with that code once the box is left
+  function titleIn(x, l, after) {
+    const save = (el, all) => {
+      const y = R().find(s => s.id === x.id) || x,
+        ln = y.lines.find(z => z === l || z.id === l.id) || l,
+        t = el.value.trim().slice(0, 200);
+      ln.t = t;
+      if (all && t)
+        here().forEach(s => {
+          if (s.status !== 'done')
+            s.lines.forEach(z => {
+              if (!z.t && z.code && norm(z.code) === norm(ln.code)) z.t = t;
+            });
+        });
+      A.save();
+    };
+    return h('input', {
+      type: 'text',
+      class: 'rcvtitle',
+      maxlength: '200',
+      autocomplete: 'off',
+      placeholder: 'Type the title',
+      'aria-label': 'Title for ' + l.code,
+      style: 'width:100%;max-width:16rem',
+      oninput: e => save(e.target, false),
+      onchange: e => {
+        save(e.target, true);
+        const joined = joinOrdered(x, l);
+        if (after) after();
+        else if (joined) A.route();
+      },
+    });
+  }
+
   const STATUS = { ordered: 'Ordered', arrived: 'Arrived, not checked in', done: 'Checked in' };
   // fixw40 (r10): Today's "Check in a delivery" and Stock > Receiving said different things about one box ("2 items
   // checked in · done by Max" and "Arrived, not checked in · 3 of 0 received"). One line for both screens.
@@ -43,7 +151,8 @@
         : x.desk
           ? 'Counted at the front desk by ' +
             String(x.desk.by || '').replace(' (sample)', '') +
-            ', a manager finishes it'
+            // fixp2 (p07): a manager reading it is the one who finishes it
+            (can(LEAD) ? ', ready to finish' : ', a manager finishes it')
           : STATUS[x.status];
     return st + ' · ' + what;
   };
@@ -219,11 +328,58 @@
         'What you ordered and what actually came in. Check shipments in as you unpack so counts, costs and reorders stay right.',
       ),
     );
+    v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
     if (!can(LEAD)) {
       v.append(h('div', { class: 'card' }, 'A shift lead, manager or owner checks shipments in.'));
       return;
     }
     const vendors = ((S().people && S().people.vendors && S().people.vendors[S().site]) || []).map(x => x.name);
+    // fixp12 (p26): orders placed in the app (running order list, vendor emails) with nothing checked in yet. Starting
+    // from one fills in its lines, so the box checks in against the order instead of "Not on the order".
+    const AI = window.SSAllIn,
+      open = AI && AI.openOrders ? AI.openOrders() : [],
+      books = o => o.lines.reduce((a, l) => a + (l.qty || 0), 0);
+    if (open.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card rcvorders' },
+          h('h2', null, 'A box from an order you placed?'),
+          h(
+            'p',
+            { class: 'small muted' },
+            'Start from the order: its books fill in, so each one checks in against it.',
+          ),
+          h(
+            'div',
+            { class: 'list' },
+            open.slice(0, 6).map(o =>
+              h(
+                'div',
+                { class: 'item' },
+                h('b', null, o.ven.replace(/ \(.*\)$/, '') + (o.ref ? ' · #' + o.ref : '')),
+                h(
+                  'span',
+                  { class: 'small muted' },
+                  (o.date ? 'Placed ' + A.fmtDate(o.date) + ' · ' : '') +
+                    books(o) +
+                    (books(o) === 1 ? ' book: ' : ' books: ') +
+                    o.lines
+                      .slice(0, 2)
+                      .map(l => l.t || l.code)
+                      .join(', ') +
+                    (o.lines.length > 2 ? '…' : ''),
+                ),
+                h(
+                  'button',
+                  { class: 'btn ghost sm', type: 'button', onclick: () => AI.startOrder(o) },
+                  'Check in this order',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     const f = h(
       'form',
       { class: 'card grid' },
@@ -254,6 +410,11 @@
       e.preventDefault();
       const d = new FormData(f),
         id = uid();
+      const same = open.find(o => o.ref && nref(o.ref) === nref(d.get('ref')));
+      if (same) {
+        toast('That is order ' + same.ref + ': filled in ' + cnt(same.lines.length).replace('item', 'line') + '.');
+        return AI.startOrder(same);
+      }
       R().unshift({
         id,
         site: S().site,
@@ -297,11 +458,12 @@
                     { class: 'small muted' },
                     A.shipSay(x) +
                       ' · ' +
-                      x.lines.length +
+                      x.lines.filter(l => l.got || l.qty || l.bad).length + // fixp3: a 0-copy mistyped line isn't one
                       ' lines · ' +
                       A.fmtDate(x.at) +
                       (x.eta && x.status === 'ordered' ? ' · expected ' + A.fmtDate(x.eta) : '') +
-                      (x.claimBy && !x.claimed ? ' · claim by ' + A.fmtDate(x.claimBy) : ''),
+                      (x.claimBy && !x.claimed ? ' · claim by ' + A.fmtDate(x.claimBy) : '') +
+                      (can(MGR) && creditOf(x) ? ' · Credit pending ' + money(creditOf(x)) : ''),
                   ),
                 );
               }),
@@ -316,7 +478,7 @@
         h('h2', null, 'Getting orders in'),
         h(
           'ul',
-          { class: 'small' },
+          { class: 'small teach' }, // p2: Expert tucks the how-to behind a "?" (expert.js)
           h(
             'li',
             null,
@@ -359,27 +521,59 @@
       accept: '.pdf,.docx,.txt,.csv,image/*',
       'aria-label': 'Invoice, packing slip, order CSV or photo',
     });
-    const msg = h('p', { class: 'small muted', 'aria-live': 'polite' }, '');
+    // fixw42 (b04): "Reading…", then what it found or "Couldn't read this". Held per shipment outside the screen, so
+    // a redraw while the reader works (a sync) can't wipe it, and the lines go to the current copy of the shipment.
+    const msg = h('div', { class: 'small rcvread', 'aria-live': 'polite' });
+    const sayRead = () => {
+      const r = reading[x.id];
+      if (!r || Date.now() - r.at > 6e5) return msg.replaceChildren();
+      if (r.st === 'busy') return msg.replaceChildren(h('p', { class: 'msg' }, 'Reading ' + r.name + '…'));
+      if (r.st === 'ok')
+        return msg.replaceChildren(
+          h(
+            'p',
+            { class: 'msg' },
+            'Found ' +
+              cnt(r.n).replace('item', 'line') +
+              ': ' +
+              r.titles.slice(0, 3).join(', ') +
+              (r.n > 3 ? ' and ' + (r.n - 3) + ' more' : '') +
+              '. Check them below.',
+          ),
+        );
+      msg.replaceChildren(h('p', { class: 'msg err' }, "Couldn't read this. Scan the items or type them."));
+      if (r.why) msg.append(h('p', { class: 'small muted' }, r.why));
+    };
+    sayRead();
     const readFile = async file => {
       if (!file) return;
-      msg.textContent = 'Reading ' + (file.name || 'the photo') + '…';
+      const id = x.id;
+      reading[id] = { st: 'busy', name: file.name || 'the photo', at: Date.now() };
+      sayRead();
+      let got = null,
+        why = '';
       try {
-        let got;
         if (/csv$/i.test(file.name) || file.type === 'text/csv') {
           const lines = csvLines(await file.text());
           if (!lines) throw new Error('No product columns found in that CSV.');
           got = { lines, charges: [] };
         } else got = await aiRead(file, x.ven);
-        x.lines.push(...got.lines);
-        x.charges.push(...got.charges);
-        if (got.date && !x.docDate) x.docDate = got.date;
-        x.file = file.name;
-        A.save();
-        toast(got.lines.length + ' lines added. Check them below.');
-        A.route();
       } catch (e) {
-        msg.textContent = e.message;
+        why = (e && e.message) || '';
       }
+      const y = R().find(s => s.id === id);
+      if (got && got.lines.length && y) {
+        y.lines.push(...got.lines);
+        y.charges.push(...got.charges);
+        if (got.date && !y.docDate) y.docDate = got.date;
+        y.file = file.name;
+        A.save();
+        reading[id] = { st: 'ok', n: got.lines.length, titles: got.lines.map(l => l.t || l.code), at: Date.now() };
+      } else reading[id] = { st: 'fail', why, at: Date.now() };
+      fi.value = '';
+      const onIt = String(location.hash).split('?')[0] === '#/shipment/' + id;
+      if (onIt && ((got && got.lines.length) || !msg.isConnected)) A.route();
+      else if (msg.isConnected) sayRead();
     };
     fi.addEventListener('change', () => readFile(fi.files[0]));
     // the paper packing slip: straight from the camera on a phone or tablet
@@ -387,6 +581,59 @@
       const p = await A.scanner.photo({ max: 2000, quality: 0.85, file: true });
       if (p) readFile(p.file);
     };
+    // fixp12 (p26): every check-in ends on a Done step: who these books are for
+    if (x.status === 'done') v.append(...doneBits(x));
+    // fixp12 (p26): typed by hand with the number of an order placed in the app: fill in what was ordered
+    const ord =
+      x.status !== 'done' && !x.lines.some(l => l.qty) && window.SSAllIn && SSAllIn.orderFor
+        ? SSAllIn.orderFor(x.ref)
+        : null;
+    const fillIn = () => {
+      fresh();
+      ord.lines.forEach(o => {
+        const l = x.lines.find(z => (z.code && norm(z.code) === norm(o.code)) || (z.t && wkey(z.t) === wkey(o.t)));
+        if (l) {
+          l.qty = o.qty;
+          if (!l.t) l.t = o.t;
+          if (l.check === NOT_ON) delete l.check;
+        } else
+          x.lines.push({
+            id: uid(),
+            code: o.code,
+            t: o.t,
+            a: '',
+            qty: o.qty,
+            cost: null,
+            price: null,
+            got: 0,
+            bad: 0,
+            quote: '',
+            check: '',
+          });
+      });
+      x.fromArrival = x.fromArrival || ord.g.orders[0].id;
+      A.save();
+      toast('Filled in ' + cnt(ord.lines.length).replace('item', 'line') + ' from order ' + ord.ref);
+      A.route();
+    };
+    if (ord && ord.lines.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card soft rcvfill' },
+          h(
+            'p',
+            null,
+            h('b', null, 'This is order ' + ord.ref + ' from ' + ord.ven.replace(/ \(.*\)$/, '') + '.'),
+            ' Placed ' +
+              (ord.date ? A.fmtDate(ord.date) : 'in the app') +
+              ', ' +
+              cnt(ord.lines.length).replace('item', 'line') +
+              '.',
+          ),
+          h('button', { class: 'btn sm', type: 'button', onclick: fillIn }, 'Fill in what was ordered'),
+        ),
+      );
     if (x.status !== 'done')
       v.append(
         h(
@@ -425,6 +672,12 @@
       const code = norm(raw);
       if (!code) return;
       let l = x.lines.find(l => norm(l.code) === code);
+      const t0 = titleOf(code) || typedT(code);
+      // fixp12 (p26): a line from the order with no ISBN, and this code's title is the same book
+      if (!l && t0) {
+        l = x.lines.find(z => z.qty > 0 && /^t:/i.test(String(z.code || '')) && wkey(z.t) === wkey(t0));
+        if (l) l.code = code;
+      }
       if (!l) {
         l = {
           id: uid(),
@@ -437,9 +690,15 @@
           got: 0,
           bad: 0,
           quote: '',
-          check: 'Not on the order',
+          check: NOT_ON,
         };
         x.lines.push(l);
+        if (!l.t)
+          lookTitle(x.id, code, b => {
+            if (b && last.isConnected && last.textContent.includes(code))
+              last.textContent = last.textContent.replace(code, b.title);
+            if (box.isConnected) redraw();
+          });
       }
       l.got = (l.got || 0) + 1;
       if (x.status === 'ordered') {
@@ -540,7 +799,41 @@
       fresh();
       const tb = h('tbody');
       x.lines.forEach(l => {
-        const short = (l.qty || 0) - (l.got || 0);
+        // fixp2 (b04): the labels follow every key typed ("Not on the order" stayed until a reload)
+        const chk = h('span', { class: 'rcvchk' }),
+          st = h('td', { class: 'rcvst', 'data-l': '' });
+        const paint = () => {
+          const ln = lineOf(l),
+            short = (ln.qty || 0) - (ln.got || 0);
+          chk.replaceChildren(
+            ln.check && !(ln.check === NOT_ON && ln.qty) ? h('span', { class: 'chip amber' }, ln.check) : '',
+          );
+          st.replaceChildren(
+            ...[
+              // fixw42 (b04): "3 damaged" and "4 short" say what is wrong; OK only when nothing is
+              short > 0 ? h('span', { class: 'chip amber' }, short + ' short') : null,
+              short < 0 && ln.qty ? h('span', { class: 'chip amber' }, -short + ' extra') : null,
+              ln.bad > 0 ? h('span', { class: 'chip amber' }, ln.bad + ' damaged') : null,
+              ln.qty && !short && !(ln.bad > 0) ? h('span', { class: 'chip calm' }, 'OK') : null,
+              x.status !== 'done'
+                ? h(
+                    'button',
+                    {
+                      class: 'linkbtn small',
+                      type: 'button',
+                      onclick: () => {
+                        fresh();
+                        x.lines = x.lines.filter(y => y !== lineOf(l));
+                        A.save();
+                        draw();
+                      },
+                    },
+                    'Remove',
+                  )
+                : null,
+            ].filter(Boolean),
+          );
+        };
         const keep = (k, el) => {
           fresh();
           const ln = lineOf(l),
@@ -550,12 +843,16 @@
           const was = ln[k],
             cf = x.claimBy || null;
           ln[k] = v;
+          // fixw42 (b04): a typed Ordered means the line is on the order after all
+          if (k === 'qty' && v > 0 && ln.check === NOT_ON) delete ln.check;
           if (x.status === 'done') {
             reclaim(x);
             box.dataset.fixed = '1';
             if (k === 'got' || k === 'bad') track(ln, k, was, v, cf);
           }
           A.save();
+          paint();
+          tot.textContent = summary();
         };
         // after check-in a manager can still fix Received and Damaged (the claim date follows); the rest stays as it was
         const fixable = k => x.status !== 'done' || (can(MGR) && (k === 'got' || k === 'bad'));
@@ -581,6 +878,8 @@
             // the app also saves after a typing pause (a change event), so the record closes only when the box is left
             onblur: () => closeFix(l, k),
           });
+        paint();
+        const named = l.t || typedT(l.code);
         tb.append(
           h(
             'tr',
@@ -588,42 +887,27 @@
             h(
               'td',
               null,
-              h('div', null, l.t || h('i', null, 'Unknown item')),
-              h('div', { class: 'small muted' }, [l.code, l.a].filter(Boolean).join(' · ')),
-              l.check ? h('span', { class: 'chip amber' }, l.check) : null,
+              h(
+                'div',
+                null,
+                named ||
+                  (l.code
+                    ? [
+                        h('b', null, (isbnLike(l.code) ? 'ISBN ' : 'Item ') + l.code),
+                        looking.has(norm(l.code)) ? ' (looking up the title…)' : ' (' + noTitleWhy(l.code) + ')',
+                      ]
+                    : h('i', null, 'No title or code yet')),
+              ),
+              !named && l.code && (x.status !== 'done' || can(MGR)) ? titleIn(x, l) : null,
+              h('div', { class: 'small muted' }, [named ? l.code : '', l.a].filter(Boolean).join(' · ')),
+              chk,
               l.quote ? h('div', { class: 'small muted' }, '“' + l.quote + '”') : null,
             ),
-            h('td', null, numIn('qty', '4.5em')),
-            h('td', null, numIn('got', '4.5em')),
-            h('td', null, numIn('bad', '4em')),
-            showCost ? h('td', null, numIn('cost', '6em')) : null,
-            h(
-              'td',
-              null,
-              short > 0
-                ? h('span', { class: 'chip amber' }, short + ' short')
-                : short < 0
-                  ? h('span', { class: 'chip amber' }, -short + ' extra')
-                  : l.qty
-                    ? h('span', { class: 'chip calm' }, 'OK')
-                    : null,
-              x.status !== 'done'
-                ? h(
-                    'button',
-                    {
-                      class: 'linkbtn small',
-                      type: 'button',
-                      onclick: () => {
-                        fresh();
-                        x.lines = x.lines.filter(y => y !== lineOf(l));
-                        A.save();
-                        draw();
-                      },
-                    },
-                    'Remove',
-                  )
-                : null,
-            ),
+            h('td', { 'data-l': 'Ordered' }, numIn('qty', '4.5em')),
+            h('td', { 'data-l': 'Received' }, numIn('got', '4.5em')),
+            h('td', { 'data-l': 'Damaged' }, numIn('bad', '4em')),
+            showCost ? h('td', { 'data-l': 'Cost each' }, numIn('cost', '6em')) : null,
+            st,
           ),
         );
       });
@@ -631,7 +915,8 @@
         x.lines.length
           ? h(
               'table',
-              { class: 't' },
+              // fixp2 (b04): on a phone each line is a card, so Damaged and Cost are never off the screen
+              { class: 't daystack rcvtable' },
               h(
                 'thead',
                 null,
@@ -658,11 +943,9 @@
         bad = x.lines.reduce((a, l) => a + (l.bad || 0), 0),
         cost = x.lines.reduce((a, l) => a + (l.qty || l.got || 0) * (l.cost || 0), 0),
         extra = x.charges.reduce((a, c) => a + (c.amount || 0), 0);
+      // fixp2 (p07): "7 of 0 received" when nothing was ordered
       return (
-        got +
-        ' of ' +
-        exp +
-        ' received' +
+        (exp ? got + ' of ' + exp + ' received' : got ? got + ' received (not on an order)' : 'Nothing received yet') +
         (bad ? ' · ' + bad + ' damaged' : '') +
         (showCost && cost ? ' · goods ' + money(cost) + (extra ? ' + ' + money(extra) + ' shipping and fees' : '') : '')
       );
@@ -704,6 +987,17 @@
       ),
     );
     draw();
+    // lines scanned before the lookup could answer (or read off a slip without a title) get theirs now
+    x.lines
+      .filter(l => !l.t && l.code)
+      .slice(0, 20)
+      .forEach(l =>
+        lookTitle(x.id, norm(l.code), b => {
+          // the screen may have been drawn again while the lookup ran: draw the one on show
+          if (box.isConnected) redraw();
+          else if (b && String(location.hash).split('?')[0] === '#/shipment/' + x.id) A.route();
+        }),
+      );
     // finish
     if (x.status !== 'done' && can(LEAD)) {
       const toExp = h('input', { type: 'checkbox', checked: showCost });
@@ -740,8 +1034,16 @@
                 if (!x.lines.some(l => l.got)) return toast('Nothing has been checked in yet');
                 finish(x, showCost && toExp.checked);
                 A.timing && A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
+                // fixp12 (p26): series holds and "tell me when it's in", the same as Done checking in on the front desk
+                const n = heldNow(x);
                 A.save();
-                toast('Checked in');
+                toast(
+                  'Checked in' +
+                    (n
+                      ? '. ' +
+                        (can(MGR) ? n + ' for customers: see the top.' : heldSay(n) + ': a manager will text them.')
+                      : ''),
+                );
                 A.route();
               },
             },
@@ -759,7 +1061,7 @@
           h('h2', null, 'Update Shopify'),
           h(
             'p',
-            { class: 'small muted' },
+            { class: 'small muted teach' }, // fixp3: Expert tucks the how-to behind its ?
             'Download a file that adds the good copies to your Shopify counts. It uses the inventory export loaded under Stock count, so load a fresh one first if it is old.',
           ),
           h(
@@ -942,6 +1244,49 @@
             ),
           ),
     );
+    // fixw42 (b04): the invoice is billed in full, so say what should come back
+    const cr = can(MGR) ? creditOf(x) : 0;
+    if (cr)
+      card.append(
+        h(
+          'p',
+          null,
+          h('span', { class: 'chip amber crpend' }, 'Credit pending ' + money(cr)),
+          ' ',
+          h('span', { class: 'small muted' }, 'Expenses has the full invoice until it comes.'),
+        ),
+      );
+    if (cr && x.claimed)
+      card.append(
+        h(
+          'div',
+          { class: 'row' },
+          [
+            ['credited', 'Credit came'],
+            ['replaced', 'New copies came'],
+            ['denied', 'Vendor said no'],
+          ].map(([k, t]) =>
+            h(
+              'button',
+              {
+                class: 'btn ghost sm',
+                type: 'button',
+                onclick: () => {
+                  x.settled = { k, at: new Date().toISOString(), by: A.me() };
+                  A.save();
+                  toast(OUTCOME[k]);
+                  A.route();
+                },
+              },
+              t,
+            ),
+          ),
+        ),
+      );
+    if (x.settled && x.claimed)
+      card.append(
+        h('p', { class: 'small muted' }, OUTCOME[x.settled.k] + ' · ' + A.fmtDate(x.settled.at.slice(0, 10))),
+      );
     if (!x.claimed && can(LEAD)) {
       const f = h(
         'form',
@@ -1088,7 +1433,62 @@
     },
   };
   A.shipFix = shipFix;
+  // fixp2 (p07): a manager finishes a front-desk count on the delivery screen too (frontdesk.js), the same way
+  A.shipFinish = (x, toExp) => {
+    finish(x, toExp);
+    if (A.timing) A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
+    A.save();
+  };
+  // fixp12 (p26): who the books in a finished box are for. A manager or the owner: names (customer memory), and watch
+  // items are marked In; anyone else: a count only, and the managers get one note (the same as the front desk's Done).
+  const heldSay = n => (n === 1 ? '1 is held for a customer' : n + ' are held for customers');
+  function heldNow(x) {
+    if (can(MGR)) return A.custArrivedIn ? A.custArrivedIn(x.lines, x.ven) : 0;
+    const n = A.custHeldIn ? A.custHeldIn(x.lines) : 0;
+    if (n && !x.heldNote && A.ownerAsk) {
+      x.heldNote = n;
+      A.ownerAsk(
+        'FYI: ' +
+          n +
+          ' of the books checked in' +
+          (x.ven ? ' from ' + x.ven : '') +
+          ' are held for customers (series holds). A manager: put them on the hold shelf and text them. Open the shipment under Receiving to see who.',
+        false,
+        false,
+        { fyi: true, quiet: true },
+      );
+    }
+    return n;
+  }
+  function doneBits(x) {
+    const c = x.lines.reduce((a, l) => a + Math.max(0, (l.got || 0) - (l.bad || 0)), 0),
+      mgr = can(MGR),
+      card = mgr && A.custArrivalCard ? A.custArrivalCard(x.lines) : null,
+      n = !mgr && A.custHeldIn ? A.custHeldIn(x.lines) : 0,
+      today = x.doneAt && isoDay(new Date(x.doneAt)) === isoDay(new Date());
+    return [
+      h(
+        'div',
+        { class: 'card rcvdone' },
+        h('p', null, h('b', null, '✓ Done: ' + c + (c === 1 ? ' good copy' : ' good copies') + ' checked in.')),
+        n
+          ? h(
+              'p',
+              { class: 'msg small cihold', role: 'status' },
+              heldSay(n) +
+                ': a manager will text them. Set ' +
+                (n === 1 ? 'it' : 'them') +
+                ' aside for the hold shelf.',
+            )
+          : !card && today
+            ? h('p', { class: 'small muted' }, 'No series hold or "tell me when it\'s in" matches these.')
+            : null,
+      ),
+      card,
+    ].filter(Boolean);
+  }
   function finish(x, toExp) {
+    x.lines = x.lines.filter(l => l.got || l.qty || l.bad || l.cost > 0); // fixp3 (p07): 0-copy lines not on the order go
     x.status = 'done';
     x.doneAt = new Date().toISOString();
     x.doneBy = A.me();
@@ -1135,6 +1535,7 @@
           amt: Math.round(amt * 100) / 100,
           payee: x.ven,
           note: 'Shipment' + (x.ref ? ' ' + x.ref : '') + ' (' + x.lines.length + ' lines)',
+          ship: x.id, // fixw42: "Credit pending" shows next to it while a claim is open
           by: A.me(),
           status: 'ok',
         });
@@ -1318,6 +1719,7 @@
         "Books came in dirty, bent, wet or missing? Find the order, take photos, and send the claim before the vendor's window closes.",
       ),
     );
+    v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
     if (!can(LEAD)) {
       v.append(
         h(
@@ -1397,7 +1799,7 @@
         out,
         h(
           'p',
-          { class: 'small muted' },
+          { class: 'small muted teach' },
           'Tip: the shipping label often names the real sender and the order number (PO). A box "From HarperCollins" can still be a Faire order: the PO matches the Faire order.',
         ),
       ),
@@ -1471,7 +1873,7 @@
                       c =>
                         c.n +
                         ' × ' +
-                        (c.t || 'item') +
+                        nameOf(c.t, c.code) +
                         (c.sent ? ' · sent ' + A.fmtDate(c.sent.at.slice(0, 10)) : ' · not sent yet'),
                     )
                     .join(' · '),
@@ -1510,7 +1912,7 @@
           x
             ? h('p', { class: 'small' }, h('b', null, 'They need: '), r.need, ' ', h('b', null, 'Keep: '), r.keep)
             : null,
-          r.unsure ? h('p', { class: 'small muted' }, r.unsure) : null,
+          r.unsure ? h('p', { class: 'small muted teach' }, r.unsure) : null,
           h(
             'p',
             { class: 'small muted' },
@@ -1528,10 +1930,10 @@
       ' ' +
       (c.n === 1 ? 'copy' : 'copies') +
       ' of ' +
-      (c.t || 'this item') +
+      (claimT(c) || 'this item') +
       (c.code ? ' (' + c.code + ')' : '') +
       ' ' +
-      (c.why === 'missing' ? 'were missing from' : 'arrived ' + WHY[c.why] + ' in') +
+      (c.why === 'missing' ? 'were missing from' : 'arrived ' + (WHY[c.why] || 'damaged') + ' in') +
       ' the shipment delivered ' +
       A.fmtDate(deliveredOn(x)) +
       (x.ref ? ', order ' + x.ref : '') +
@@ -1549,6 +1951,170 @@
       (r.id === 'faire' ? '' : '\n\n' + A.site().name)
     );
   }
+  // fixw42 (b04): PRH and most publishers take one claim per invoice, so a shipment gets one claim text: the claims
+  // started here that aren't sent, plus what the count shows short or damaged that no claim covers yet.
+  const isMiss = c => c.why === 'missing';
+  const claimT = c => (c.t && c.t !== c.code ? c.t : typedT(c.code)) || (c.code ? '' : c.t || '');
+  const shortOf = (x, l) =>
+    x.status === 'done' || x.lines.some(y => y.got) ? Math.max(0, (l.qty || 0) - (l.got || 0)) : 0;
+  function countRows(x) {
+    const cl = x.claims || [],
+      has = (l, miss) => cl.some(c => c.line === l.id && isMiss(c) === miss),
+      row = (l, n, why) => ({
+        line: l.id,
+        t: l.t || typedT(l.code) || l.code,
+        code: l.code,
+        n,
+        why,
+        photos: l.badPhotos || [],
+      });
+    return x.lines
+      .flatMap(l => [
+        shortOf(x, l) && !has(l, true) ? row(l, shortOf(x, l), 'missing') : null,
+        l.bad > 0 && !has(l, false) ? row(l, l.bad, 'damaged') : null,
+      ])
+      .filter(Boolean);
+  }
+  const openRows = x =>
+    (x.claims || [])
+      .filter(c => !c.sent && !c.outcome)
+      .concat(countRows(x).map(c => Object.assign(c, { want: x.claimWant || 'replace', fromCount: true })));
+  function shipText(x, rows) {
+    if (rows.length === 1) return claimText(x, rows[0]);
+    const cp = n => n + ' ' + (n === 1 ? 'copy' : 'copies'),
+      wants = [...new Set(rows.map(c => (c.want === 'refund' ? 'refund' : 'replace')))],
+      mixed = wants.length > 1;
+    return (
+      'Claim for ' +
+      (x.ref ? 'order ' + x.ref : 'our order') +
+      ', delivered ' +
+      A.fmtDate(deliveredOn(x)) +
+      '.\n' +
+      rows
+        .map(
+          c =>
+            '- ' +
+            (claimT(c) || 'item') +
+            (c.code ? ' (' + c.code + ')' : '') +
+            ': ' +
+            cp(c.n) +
+            (isMiss(c) ? ' missing' : ' arrived ' + (WHY[c.why] || 'damaged')) +
+            (c.box ? ' (' + c.box + ')' : '') +
+            (c.note ? '. ' + c.note.replace(/\.$/, '') : '') +
+            (mixed ? (c.want === 'refund' ? ' (credit, please)' : ' (replacement, please)') : ''),
+        )
+        .join('\n') +
+      '\n\n' +
+      (rows.some(c => (c.photos || []).length) ? 'Photos attached. ' : '') +
+      (mixed ? '' : wants[0] === 'refund' ? 'Please credit these copies.' : 'Please send replacement copies.') +
+      (rows.some(c => !isMiss(c)) ? " We're keeping the damaged copies and the box in case you need them." : '') +
+      (ruleFor(x.ven).id === 'faire' ? '' : '\n\n' + A.site().name)
+    );
+  }
+  function sendCard(x, rows) {
+    const r = ruleFor(x.ven),
+      text = shipText(x, rows),
+      want = rows.every(c => c.want === 'refund') ? 'refund' : 'replace';
+    const pickWant = h(
+      'select',
+      {
+        'aria-label': 'What do you want?',
+        onchange: e => {
+          x.claimWant = e.target.value;
+          (x.claims || []).forEach(c => {
+            if (!c.sent && !c.outcome) c.want = e.target.value;
+          });
+          A.save();
+          A.route();
+        },
+      },
+      h('option', { value: 'replace' }, 'New copies (replacement)'),
+      h('option', { value: 'refund' }, 'Money back or off the invoice'),
+    );
+    pickWant.value = want;
+    const sf = h(
+      'form',
+      { class: 'row' },
+      h('input', {
+        type: 'text',
+        name: 'n',
+        maxlength: '140',
+        'aria-label': 'Claim number or who you talked to',
+        placeholder: 'Claim number or who you talked to (optional)',
+      }),
+      h('button', { class: 'btn sm', type: 'submit' }, 'I sent it'),
+    );
+    sf.addEventListener('submit', e => {
+      e.preventDefault();
+      const sent = { at: new Date().toISOString(), by: A.me(), note: String(new FormData(sf).get('n') || '').trim() };
+      x.claims = x.claims || [];
+      rows.forEach(c => {
+        if (c.fromCount) {
+          delete c.fromCount;
+          x.claims.push(Object.assign(c, { id: uid(), photos: c.photos.slice(), at: sent.at, by: sent.by, sent }));
+        } else c.sent = sent;
+      });
+      if (x.claims.every(y => y.sent)) x.claimed = { at: sent.at, by: sent.by, note: sent.note };
+      if (!x.claimBy) x.claimBy = claimDue(x);
+      A.save();
+      toast('Marked as sent. Watch for the reply.');
+      A.route();
+    });
+    return h(
+      'div',
+      { class: 'card grid shipclaim' },
+      h('h2', null, rows.length === 1 ? 'The claim' : 'One claim for the whole shipment'),
+      rows.length > 1
+        ? h(
+            'p',
+            { class: 'small muted' },
+            'Every line in one claim. ' + r.name + ' takes one claim per invoice or order.',
+          )
+        : null,
+      h('label', { class: 'f' }, 'What do you want?', pickWant),
+      h('h3', null, 'Send it to ' + r.where),
+      h(
+        'ol',
+        { class: 'small' },
+        r.how.map(t => h('li', null, t)),
+      ),
+      h('p', { class: 'small' }, r.wants[want]),
+      h('pre', { class: 'small', style: 'white-space:pre-wrap' }, text),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          { class: 'btn ghost sm', type: 'button', onclick: e => A.copy(text, e.currentTarget) },
+          'Copy the claim text',
+        ),
+        r.url
+          ? h(
+              'a',
+              { class: 'btn ghost sm', href: r.url, target: '_blank', rel: 'noopener' },
+              'Open ' + r.name + ' help',
+            )
+          : null,
+      ),
+      sf,
+    );
+  }
+  // fixw42 (b04): what the vendor still owes for short and damaged copies (at cost) until the claim is settled.
+  // A claim line settles with its outcome (credit, replacement, said no, dropped); "Settled" on the shipment ends all.
+  function creditOf(x) {
+    if (!x || !x.lines || x.settled || !(x.claimBy || (x.claims || []).length)) return 0;
+    const cl = x.claims || [],
+      shut = (l, miss) => cl.some(c => c.line === l.id && isMiss(c) === miss && c.outcome);
+    const t = x.lines.reduce(
+      (a, l) =>
+        a + (l.cost > 0 ? ((shut(l, true) ? 0 : shortOf(x, l)) + (shut(l, false) ? 0 : l.bad || 0)) * l.cost : 0),
+      0,
+    );
+    return Math.round(t * 100) / 100;
+  }
+  A.shipCredit = creditOf;
+  // Expenses: the shipment expense it came from (finish() keeps x.id on it)
+  A.expCredit = e => (e && e.ship ? creditOf(R().find(s => s.id === e.ship)) : 0);
   function damageClaim(v) {
     const [pid, qs] = String(A.param()).split('?'),
       wantLine = (/(?:^|&)line=([^&]+)/.exec(qs || '') || [])[1] || '';
@@ -1576,7 +2142,11 @@
         null,
         h(
           'span',
-          { class: 'chip ' + (left < 0 ? 'red' : left <= 3 ? 'amber' : '') },
+          // fixp2 (b04): a long vendor name ran past the right edge of a phone
+          {
+            class: 'chip ' + (left < 0 ? 'red' : left <= 3 ? 'amber' : ''),
+            style: 'white-space:normal;line-height:1.3',
+          },
           left < 0
             ? r.name + "'s window closed " + A.fmtDate(due) + '. Ask anyway: they can grant an extension.'
             : 'Report to ' +
@@ -1612,46 +2182,56 @@
     v.append(
       h('div', { class: 'card row' }, h('label', { class: 'f' }, 'Delivered on (the window counts from here)', dd)),
     );
-    // the claims already started
-    x.claims.forEach(c => v.append(claimBox(x, c)));
-    // new claim
+    // one claim text for everything still to send, then each line's photos and answer
+    const rows = openRows(x);
+    if (rows.length) v.append(sendCard(x, rows));
+    // fixp2 (b04): lines sent together are one claim (one invoice, one claim number): one card, each line's result in it
+    const sentAs = new Map();
+    x.claims.forEach(c => {
+      if (!c.sent) return v.append(claimBox(x, c));
+      const k = c.sent.at + '|' + (c.sent.note || '');
+      if (!sentAs.has(k)) sentAs.set(k, []);
+      sentAs.get(k).push(c);
+    });
+    sentAs.forEach(cs => v.append(sentCard(x, cs)));
+    // new claim: the copies box follows the picked line's damaged or short count
     const lines = x.lines.filter(l => l.t || l.code);
+    const nFor = id => {
+      const l = lines.find(y => y.id === id);
+      return l ? l.bad || shortOf(x, l) || 1 : 1;
+    };
     const pick = h(
       'select',
       { name: 'line', 'aria-label': 'Which item' },
-      lines.map(l => h('option', { value: l.id }, (l.t || l.code) + (l.bad ? ' (' + l.bad + ' marked damaged)' : ''))),
+      lines.map(l =>
+        h('option', { value: l.id }, nameOf(l.t, l.code) + (l.bad ? ' (' + l.bad + ' marked damaged)' : '')),
+      ),
       h('option', { value: '' }, 'Something not on the list'),
     );
     if (wantLine && lines.some(l => l.id === wantLine)) pick.value = wantLine;
+    else if (lines.some(l => l.bad || shortOf(x, l))) pick.value = lines.find(l => l.bad || shortOf(x, l)).id;
+    const nIn = h('input', { type: 'number', name: 'n', min: '1', value: String(nFor(pick.value)), required: true });
+    const whyIn = h(
+      'select',
+      { name: 'why' },
+      Object.keys(WHY).map(k => h('option', { value: k }, WHY[k][0].toUpperCase() + WHY[k].slice(1))),
+    );
+    const follow = () => {
+      const l = lines.find(y => y.id === pick.value);
+      nIn.value = String(nFor(pick.value));
+      if (l && !l.bad && shortOf(x, l)) whyIn.value = 'missing';
+    };
+    pick.addEventListener('change', follow);
+    follow();
     const other = h('input', { type: 'text', name: 't', maxlength: '120', placeholder: 'Title or ISBN' });
     const f = h(
       'form',
       { class: 'card grid' },
-      h('h2', null, x.claims.length ? 'Another item' : '2. What came in wrong'),
+      h('h2', null, rows.length ? 'Something else wrong?' : x.claims.length ? 'Another item' : '2. What came in wrong'),
       lines.length ? h('label', { class: 'f' }, 'Which item', pick) : null,
       h('label', { class: 'f' }, 'Not on the list? Title or ISBN', other),
-      h(
-        'label',
-        { class: 'f' },
-        'How many copies',
-        h('input', {
-          type: 'number',
-          name: 'n',
-          min: '1',
-          value: String(x.claims.length ? 1 : (lines.find(l => l.bad) || {}).bad || 1),
-          required: true,
-        }),
-      ),
-      h(
-        'label',
-        { class: 'f' },
-        "What's wrong",
-        h(
-          'select',
-          { name: 'why' },
-          Object.keys(WHY).map(k => h('option', { value: k }, WHY[k][0].toUpperCase() + WHY[k].slice(1))),
-        ),
-      ),
+      h('label', { class: 'f' }, 'How many copies', nIn),
+      h('label', { class: 'f' }, "What's wrong", whyIn),
       h(
         'label',
         { class: 'f' },
@@ -1709,25 +2289,8 @@
     });
     v.append(f, ruleCard(x));
   }
-  function claimBox(x, c) {
-    const r = ruleFor(x.ven);
-    const box = h(
-      'div',
-      { class: 'card grid' },
-      h('h2', null, c.n + ' × ' + c.t),
-      h(
-        'p',
-        { class: 'small muted' },
-        WHY[c.why] +
-          ' · wants ' +
-          (c.want === 'refund' ? 'money back' : 'new copies') +
-          ' · started ' +
-          A.fmtDate(c.at.slice(0, 10)) +
-          ' by ' +
-          c.by,
-      ),
-    );
-    // photos
+  // a claim line's damage photos and "Add a photo" (missing copies have nothing to photograph)
+  function photoPart(x, c, ask) {
     const strip = h('div', { class: 'damagephotos' });
     const drawPhotos = () => {
       strip.replaceChildren();
@@ -1760,91 +2323,94 @@
       toast('Photo saved');
     };
     drawPhotos();
-    if (!c.outcome)
-      box.append(
-        h(
-          'p',
-          { class: 'small' },
-          h('b', null, 'Photos: '),
-          'one of each damaged copy with the title showing, one close-up of the damage, and one of the box and label. ' +
-            (c.photos || []).length +
-            ' so far.',
-        ),
-        strip,
-        h(
-          'div',
-          { class: 'row' },
-          h('button', { class: 'btn ghost sm', type: 'button', onclick: addPhoto }, '📸 Add a photo'),
-        ),
-      );
-    else box.append(strip);
-    // claim text + where to send it
-    const text = claimText(x, c);
-    if (!c.sent && !c.outcome)
-      box.append(
-        h('h3', null, 'Send it to ' + r.where),
-        h(
-          'ol',
-          { class: 'small' },
-          r.how.map(t => h('li', null, t)),
-        ),
-        h('p', { class: 'small' }, r.wants[c.want === 'refund' ? 'refund' : 'replace']),
-        h('pre', { class: 'small', style: 'white-space:pre-wrap' }, text),
-        h(
-          'div',
-          { class: 'row' },
-          h(
-            'button',
-            { class: 'btn ghost sm', type: 'button', onclick: e => A.copy(text, e.currentTarget) },
-            'Copy the claim text',
-          ),
-          r.url
-            ? h(
-                'a',
-                { class: 'btn ghost sm', href: r.url, target: '_blank', rel: 'noopener' },
-                'Open ' + r.name + ' help',
-              )
-            : null,
-        ),
-      );
-    // track it
-    if (!c.sent && !c.outcome) {
-      const sf = h(
-        'form',
+    if (!ask || isMiss(c)) return [strip];
+    return [
+      h(
+        'p',
+        { class: 'small' },
+        h('b', null, 'Photos: '),
+        'one of each damaged copy with the title showing, one close-up of the damage, and one of the box and label. ' +
+          (c.photos || []).length +
+          ' so far.',
+      ),
+      strip,
+      h(
+        'div',
         { class: 'row' },
-        h('input', {
-          type: 'text',
-          name: 'n',
-          maxlength: '140',
-          'aria-label': 'Claim number or who you talked to',
-          placeholder: 'Claim number or who you talked to (optional)',
-        }),
-        h('button', { class: 'btn sm', type: 'submit' }, 'I sent it'),
-      );
-      sf.addEventListener('submit', e => {
-        e.preventDefault();
-        c.sent = { at: new Date().toISOString(), by: A.me(), note: String(new FormData(sf).get('n') || '').trim() };
-        if (x.claims.every(y => y.sent)) x.claimed = { at: c.sent.at, by: c.sent.by, note: c.sent.note };
-        A.save();
-        toast('Marked as sent. Watch for the reply.');
-        A.route();
-      });
-      box.append(sf);
-    } else if (!c.outcome) {
-      box.append(
-        h(
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: addPhoto }, '📸 Add a photo'),
+      ),
+    ];
+  }
+  const setOutcome = (cs, k) => {
+    const at = new Date().toISOString();
+    cs.forEach(c => {
+      if (!c.outcome) c.outcome = { k, at, by: A.me() };
+    });
+    A.save();
+    toast(OUTCOME[k]);
+    A.route();
+  };
+  const outcomeNotes = cs => [
+    cs.some(c => c.outcome && (c.outcome.k === 'denied' || c.outcome.k === 'dropped'))
+      ? h(
           'p',
-          { class: 'small' },
-          'Sent ' +
-            A.fmtDate(c.sent.at.slice(0, 10)) +
-            ' by ' +
-            c.sent.by +
-            (c.sent.note ? ' · ' + c.sent.note : '') +
-            '. ' +
-            (r.id === 'faire'
+          { class: 'small muted' },
+          'No credit coming: log the copies under Tax records as damaged stock so the loss is a write-off, or sell them marked down as "hurt books".',
+        )
+      : '',
+    cs.some(c => c.outcome && c.outcome.k === 'replaced')
+      ? h('p', { class: 'small muted' }, 'Check the new copies in like any delivery, so your counts go up.')
+      : '',
+  ];
+  // a claim started here and not sent yet: its photos; the claim text and "I sent it" are one for the shipment (sendCard)
+  function claimBox(x, c) {
+    const box = h(
+      'div',
+      { class: 'card grid' },
+      h('h2', null, c.n + ' × ' + nameOf(c.t, c.code)),
+      h(
+        'p',
+        { class: 'small muted' },
+        (WHY[c.why] || 'damaged') +
+          ' · wants ' +
+          (c.want === 'refund' ? 'money back' : 'new copies') +
+          ' · started ' +
+          A.fmtDate(c.at.slice(0, 10)) +
+          ' by ' +
+          c.by,
+      ),
+      ...photoPart(x, c, !c.outcome),
+    );
+    if (!c.sent && !c.outcome) box.append(h('p', { class: 'small muted' }, 'This line is in the claim text above.'));
+    else if (c.outcome)
+      box.append(h('p', null, h('span', { class: 'chip' }, OUTCOME[c.outcome.k])), ...outcomeNotes([c]));
+    return box;
+  }
+  // fixp2 (b04): one card per claim sent (one invoice or claim number), each line's result inside it
+  function sentCard(x, cs) {
+    const r = ruleFor(x.ven),
+      s0 = cs[0].sent,
+      open = cs.filter(c => !c.outcome);
+    const card = h(
+      'div',
+      { class: 'card grid sentclaim' },
+      h('h2', null, 'Claim sent ' + A.fmtDate(s0.at.slice(0, 10)) + (s0.note ? ' · ' + s0.note : '')),
+      h(
+        'p',
+        { class: 'small' },
+        'Sent by ' +
+          s0.by +
+          '. ' +
+          (!open.length
+            ? 'Done.'
+            : r.id === 'faire'
               ? 'The maker has 10 days to answer on Faire.'
               : 'Follow up if you hear nothing in a week.'),
-        ),
+      ),
+    );
+    if (open.length)
+      card.append(
+        h('p', { class: 'small' }, h('b', null, open.length < cs.length ? 'The rest of this claim:' : 'Their answer:')),
         h(
           'div',
           { class: 'row' },
@@ -1854,41 +2420,47 @@
               {
                 class: 'btn ' + (k === 'replaced' || k === 'credited' ? 'sm' : 'ghost sm'),
                 type: 'button',
-                onclick: () => {
-                  c.outcome = { k, at: new Date().toISOString(), by: A.me() };
-                  A.save();
-                  toast(OUTCOME[k]);
-                  A.route();
-                },
+                onclick: () => setOutcome(open, k),
               },
               OUTCOME[k],
             ),
           ),
         ),
       );
-    } else
-      box.append(
-        h(
-          'p',
-          null,
+    card.append(
+      h(
+        'ul',
+        { class: 'claimlines' },
+        cs.map(c =>
           h(
-            'span',
-            { class: 'chip ' + (c.outcome.k === 'denied' ? 'amber' : 'calm') },
-            OUTCOME[c.outcome.k] + ' · ' + A.fmtDate(c.outcome.at.slice(0, 10)),
+            'li',
+            null,
+            h('b', null, c.n + ' × ' + nameOf(c.t, c.code)),
+            ' · ' + (WHY[c.why] || 'damaged') + ' · ',
+            c.outcome
+              ? h(
+                  'span',
+                  { class: 'chip ' + (c.outcome.k === 'denied' ? 'amber' : 'calm') },
+                  OUTCOME[c.outcome.k] + ' · ' + A.fmtDate(c.outcome.at.slice(0, 10)),
+                )
+              : cs.length > 1
+                ? h(
+                    'select',
+                    {
+                      'aria-label': 'Answer for ' + nameOf(c.t, c.code),
+                      onchange: e => e.target.value && setOutcome([c], e.target.value),
+                    },
+                    h('option', { value: '' }, 'Waiting for their answer'),
+                    Object.keys(OUTCOME).map(k => h('option', { value: k }, OUTCOME[k])),
+                  )
+                : h('span', { class: 'small muted' }, 'Waiting for their answer'),
+            ...photoPart(x, c, !c.outcome),
           ),
         ),
-        c.outcome.k === 'denied' || c.outcome.k === 'dropped'
-          ? h(
-              'p',
-              { class: 'small muted' },
-              'No credit coming: log the copies under Tax records as damaged stock so the loss is a write-off, or sell them marked down as "hurt books".',
-            )
-          : '',
-        c.outcome.k === 'replaced'
-          ? h('p', { class: 'small muted' }, 'Check the new copies in like any delivery, so your counts go up.')
-          : '',
-      );
-    return box;
+      ),
+      ...outcomeNotes(cs),
+    );
+    return card;
   }
 
   A.register({

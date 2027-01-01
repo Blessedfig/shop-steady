@@ -193,7 +193,16 @@ ok(
   J.orders.push({ id: 'o10', at: old, item: 'Phantom Blood 2', status: 'Ordered' });
   ok(C.checkins().length === 0, 'Something still on order: no check-in');
   C.card(id).owes = [{ id: 'w', t: '$5', status: 'open' }];
+  C.M().holds = [
+    { id: 'h1', cust: id, series: 'JoJo', keepId: 'kx', has: 1 },
+    { id: 'h2', cust: 'someone-else', series: 'JoJo', keepId: 'kx', has: 1 },
+  ];
   C.forget(J);
+  ok(
+    C.M().holds.length === 1 && C.M().holds[0].id === 'h2',
+    "Forget also drops their series holds, nobody else's (security read v461)",
+  );
+  C.M().holds = [];
   const k = C.card(id);
   ok(
     !k.prof && !k.mail && k.owes.length === 1 && J.orders.length === 2,

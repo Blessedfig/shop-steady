@@ -234,6 +234,10 @@
     const sm = A.stockMoney && A.stockMoney();
     if (sm && sm.set) v.append(h('p', { class: sm.left < 0 ? 'msg warn' : 'msg' }, h('b', null, sm.left < 0 ? whole(-sm.left) + ' over your stock money this month. ' : whole(sm.left) + ' of your stock money left this month. '),
       'The owner set ' + whole(sm.given) + '. ', h('a', { href: '#/moneymap' }, 'See it ›')));
+    // fixp13 (p30): this screen's budget is a suggestion; what a manager may order without asking is the owner's box
+    else if (sm && A.VIEWS.moneymap) v.append(h('p', { class: 'msg' }, S().tier === 'owner'
+      ? ['Want your manager to order without calling you? ', h('a', { href: '#/moneymap' }, 'Set how much they may order each month ›')]
+      : 'The owner hasn’t set how much you may order each month without asking. Ask before placing an order.'));
     const set = B();
     const out = h('div', null, h('p', { class: 'small muted' }, 'Adding up what sold…')); v.append(out);
     const [sd] = await Promise.all([soldRows(+set.days || 30), slowShare()]);

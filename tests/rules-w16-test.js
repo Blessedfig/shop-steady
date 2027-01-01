@@ -35,7 +35,8 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await ready();
   const go = async (hash, wait) => { await page.evaluate(x => { location.hash = '#/x'; location.hash = x; SSApp.route(); }, hash); await page.waitForTimeout(wait || 900); };
   const main = () => page.locator('main').innerText();
-  const card = () => page.locator('main .card.away').innerText();
+  // fixp4: the store's rule folds on a phone; open it to read the card
+  const card = async () => { await page.evaluate(() => document.querySelectorAll('main details.retrulefold').forEach(d => { d.open = true; })); return page.locator('main .card.away').innerText(); };
   const answer = async pairs => { for (const [g, v] of pairs) await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click(); await page.waitForTimeout(150); };
   const RULE = 'Yarn and fabric cut from the bolt or skein can\'t be returned. Uncut, unopened items: back within 30 days with a receipt.';
 

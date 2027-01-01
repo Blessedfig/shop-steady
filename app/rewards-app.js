@@ -75,8 +75,8 @@
   // ---------- sample data for ?demo ----------
   const SAMPLE = {
     program: {
-      name: 'Fig Rewards',
-      store_name: 'The Blessed Fig Tree',
+      name: 'Lantern Rewards',
+      store_name: 'Lantern Row Books',
       on_air: true,
       points_per_dollar: 1,
       welcome_points: 50,
@@ -121,7 +121,7 @@
       { kind: 'redeem', points: -100, note: '$5 off', at: '2026-11-21' },
       { kind: 'order', points: 56, order_name: '#2190', amount: 44.5, at: '2026-11-14' },
       { kind: 'order', points: 135, order_name: '#2101', amount: 135.2, at: '2026-10-19' },
-      { kind: 'welcome', points: 50, note: 'Welcome to Fig Rewards', at: '2026-10-02' },
+      { kind: 'welcome', points: 50, note: 'Welcome to Lantern Rewards', at: '2026-10-02' },
     ],
     holds: [
       { id: 1, title: 'The Wild Robot Protects', status: 'ordered', staff_note: 'Arrives Thursday', at: '2026-11-26' },
