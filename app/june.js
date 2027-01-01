@@ -252,7 +252,7 @@
     if (giftQ && /\b(owe|owed|owing|unused|unspent|outstanding|sitting|liabilit(y|ies)|not (been |yet )?used|total|all together|altogether)\b/.test(s)){
       const g = mgr2 && A.giftOwedNow ? A.giftOwedNow() : null;
       if (!g) return {t:'The total owed on gift cards is for managers and the owner. To check one card: Gift card or store credit > Look up a card.', acts:A.viewOn('gift') ? [['🎁 Look up a card','#/gift']] : []};
-      return {t:'🎁 Owed on gift cards and store credit: '+A.money(g.sum)+' ('+g.n+(g.n === 1 ? ' card' : ' cards')+').\nGift cards '+A.money(g.gift.sum)+' · Store credit '+A.money(g.credit.sum)+'.'
+      return {t:'🎁 Owed on gift cards and store credit: '+A.money(g.sum)+' ('+g.n+(g.n === 1 ? ' card' : ' cards')+').\nGift cards '+A.money(g.gift.sum)+' · Store credit '+A.money(g.credit.sum)+(g.reg ? ' · Sold on the register (not numbered) '+A.money(g.reg) : '')+'.'
         +(g.old.n ? '\nUnused 1 year or more: '+A.money(g.old.sum)+' ('+g.old.n+')'+(g.old3.n ? ' · 3 years or more: '+A.money(g.old3.sum)+' ('+g.old3.n+')' : '')+'.' : '')
         +'\nIt is money you owe customers, not income, until they use it.', acts:A.viewOn('giftlist') ? [['🎁 Gift cards and store credit','#/giftlist']] : []}; }
     // fixp10 (p24 #5): "December sales", "how much did we sell last month", "refunds in December": Money's own month

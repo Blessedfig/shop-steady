@@ -710,7 +710,11 @@
       old = L.filter(c => idle(c, today())),
       old3 = old.filter(c => lastDay(c) <= addDaysIso(today(), -365 * 3)),
       tot = x => ({ n: x.length, sum: r2(x.reduce((a, c) => a + bal(c), 0)) });
-    return Object.assign(owed(L), owedBy(L), { old: tot(old), old3: tot(old3) });
+    // pass 10 merge: cards sold on the register (not numbered) are owed too, the same figure the Gift cards screen adds
+    const o = Object.assign(owed(L), owedBy(L), { old: tot(old), old3: tot(old3) }),
+      rg = A.giftRegOn ? A.giftRegOn(today()) : null,
+      reg = rg && rg.sum > 0 ? r2(rg.sum) : 0;
+    return Object.assign(o, { reg, sum: r2(o.sum + reg) });
   };
   A.giftCreditIn = mk => {
     if (!isMgr()) return null;
