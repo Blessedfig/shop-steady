@@ -86,6 +86,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await tc.locator('button.tellbtn', { hasText: 'Tell Sam' }).click(); await page.waitForTimeout(700);
   const t5 = await page.evaluate(() => { const s = SSApp.state(); return ((s.shifts.tell || {})[s.site] || []).map(n => n.text); });
   ok(t5.length === 1 && /covering for Alex/.test(t5[0]) && /Thanks for coming in\./.test(t5[0]), '5. the note went with the line: ' + t5[0]);
+  // fixp6 (p13): someone with no login stays "Not told yet" until a manager says they told them
+  await page.evaluate(() => { const b = [...document.querySelectorAll('main button')].find(x => /^I told them/.test(x.textContent.trim())); if (b) b.click(); }); await page.waitForTimeout(700);
   ok(await samItem().locator('.nottold').count() === 0 && await page.evaluate(() => !/Sam/.test(sessionStorage.getItem('ss-tellq') || '')), '5. once sent, "Not told yet" and Sam\'s kept copy are gone');
 
   // ---------- 3 + 4. Today: who clocked in; clock-ins listed first ----------

@@ -26,7 +26,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { location.hash = '#/jot/hold'; SSApp.route(); }); await page.waitForTimeout(600);
-  const inp = l => page.locator(`main [aria-label="${l}"]`).first();
+  const inp = l => page.locator(`main [aria-label="${l}"]:visible`).first();
   const box = () => page.locator('main [data-keepopen="hold-page"]');
   await inp('What do they want').fill('Iron Flame - hold until Saturday next week');
   await inp('Customer name (optional)').fill('Ayaan');

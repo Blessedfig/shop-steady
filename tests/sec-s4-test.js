@@ -120,6 +120,7 @@ const ok = (c, m) => {
         SSApp.setDrawer(true);
         S.till = S.till || {};
         S.till.trained = S.till.trained || {};
+        S.till.trained[who] = true; // fixp6: cash from the drawer needs cash training
         S.till.sites = S.till.sites || {};
         S.till.sites[S.site] = { float: 150, cap: 300, allow: 5, mode: 'quick', sessions: [], outLater: [] };
         localStorage.removeItem('ss-ubcash');
