@@ -132,11 +132,14 @@
     ['paidHours', /^total (paid )?(hours|hrs)$|^paid hours$/],
     ['unpaidBreak', /^unpaid breaks?( hours)?$/],
     ['rate', /wage rate|hourly (rate|wage)|pay rate|^(wage|rate|hourly)$/],
+    ['wages', /^(est |estimated |total )?(wages|gross pay)$/],
     ['role', /^(role|roles|job|job title|title of job|position|department)$/],
     ['token', /^(token|reference handle|permalink|handle|item id|variant id)$/],
     ['variation', /^(variation name|variation|option value 1|option1 value)$/],
     ['optionValue', /^(option value [23]|option[23] value)$/],
     ['sku', /^(sku|variant sku)$/],
+    ['alertOn', /stock alert enabled|^alert enabled/],
+    ['alertAt', /stock alert|low stock|reorder (point|level|at)|^min(imum)?( stock| quantity| qty)?$|^par( level)?$/],
     ['barcode', /barcode|gtin|\bupc\b|\bisbn\b|\bean\b/],
     ['cost', /unit cost|cost per item|^cost$/],
     ['price', /^(price|variant price|retail price|sale price)$/],
@@ -155,7 +158,6 @@
     ['card', /^card$/],
     ['refunded', /^(refunded amount|refunds|returns)$/],
     ['groups', /^(groups?|tags?|segments?)$/],
-    ['notes', /^(memo|notes?|comments?)$/],
     ['points', /points (remaining|balance)/],
     ['hire', /hire date|start date|date hired/],
     ['date', /^(date|day|clock in date|start date|shift date|business date|sales date|created at|in date|work date)$/],
@@ -165,6 +167,8 @@
       'name',
       /^(name|full name|employee|employee name|team member|team member name|staff|staff name|customer|customer name|guest|guest name|who)$/,
     ],
+    // Last, so a heading with a closer meaning keeps it. "what they like", "Favorite authors", "Customer notes".
+    ['notes', /\b(memo|notes?|comments?|remarks?|likes?|interests?|preferences?|favou?rites?|genres?|reads)\b/],
   ];
   const PLAIN = {
     skip: 'Leave out',
@@ -185,6 +189,7 @@
     overtime: 'Overtime hours',
     doubleTime: 'Double-time hours',
     paidHours: 'Paid hours',
+    wages: 'Pay for those hours',
     unpaidBreak: 'Unpaid break',
     item: 'Item name',
     variation: 'Size or kind',
@@ -194,6 +199,7 @@
     price: 'Price',
     cost: 'What it costs you',
     quantity: 'How many you have',
+    alertAt: 'Reorder when this few are left',
     vendor: 'Vendor',
     category: 'Category',
     taxed: 'Taxed or not',
@@ -289,6 +295,33 @@
     return { kind: kindOf(cols, body, file, today), heads: rows[at], cols, body, dropped: priv.map(i => rows[at][i]) };
   }
 
+  // What each kind reads. A column of any other meaning, or a second column of the same one, is left out, and the screen
+  // says so. Times, hours and money totals have several columns for one thing; those count as read.
+  const CLOCKED =
+    'name first last role rate date clockIn clockOut outDate timeCard actual regular overtime doubleTime paidHours unpaidBreak wages';
+  const USES = {
+    team: 'name first last email role rate',
+    hours: CLOCKED,
+    shifts: CLOCKED,
+    items:
+      'item name token variation optionValue sku barcode price cost quantity alertOn alertAt vendor category taxed status',
+    customers: 'name first last email phone groups notes points token',
+    sales: 'date orderId status netSales grossSales total tax tip cash card refunded',
+  };
+  const MANY = { hours: 1, shifts: 1, sales: 1 };
+  // The columns (by number) that hold something and will not come in.
+  function leftOut(src) {
+    const uses = (USES[src.kind] || '').split(' ');
+    return src.cols
+      .map((c, i) => i)
+      .filter(i => {
+        const c = src.cols[i];
+        if (c === 'never' || !src.body.some(r => r[i])) return false;
+        if (!uses.includes(c)) return true;
+        return !MANY[src.kind] && !(src.kind === 'customers' && c === 'notes') && src.cols.indexOf(c) !== i;
+      });
+  }
+
   // ---------- each kind, as plain records ----------
   const picker = cols => {
     const at = {};
@@ -368,11 +401,15 @@
         h: h == null ? null : Math.round(h * 100) / 100,
         role: get(r, 'role'),
         rate: rateOf(get(r, 'rate')),
+        pay: numOf(get(r, 'wages')) || null,
       });
     });
     return { cards: out, bad };
   }
 
+  const USED = /\b(used|second ?hand|pre ?(owned|loved))\b/i;
+  // "Used books", "Used - Good" and "Second-hand" are used. "New and used books" says nothing about this copy.
+  const isUsed = (cat, kinds) => [cat, ...kinds].some(x => USED.test(words(x)) && !/\bnew\b/i.test(x));
   function items(src) {
     const get = picker(src.cols),
       out = [],
@@ -404,11 +441,16 @@
         sku,
         code: /^\d{8,14}$|^\d{9}X$/i.test(code) ? code : '',
         have: have == null ? 0 : Math.max(0, Math.round(have)),
+        blank: have == null, // no count in the file, which is not a count of 0
         below: have != null && have < 0,
+        min: /^(n|no|false)$/i.test(get(r, 'alertOn'))
+          ? 0
+          : Math.min(999, Math.max(0, Math.round(numOf(get(r, 'alertAt')) || 0))),
         price: price != null && price >= 0 ? price : null,
         cost: numOf(get(r, 'cost')),
         vendor: get(r, 'vendor').slice(0, 80),
         cat: get(r, 'category').slice(0, 80),
+        used: isUsed(get(r, 'category'), extra),
       };
       if (/^(n|no|false)$/i.test(get(r, 'taxed'))) it.tax = false;
       out.push(it);
@@ -421,6 +463,10 @@
   const sheet = rows => rows.map(r => r.map(cell).join(',')).join('\n');
   function customers(src) {
     const get = picker(src.cols),
+      noteCols = src.cols.map((c, i) => (c === 'notes' ? i : -1)).filter(i => i >= 0),
+      // "history" under "what they like" keeps its heading; under "Notes" it needs none
+      noteOf = (r, i) =>
+        !r[i] || /^(memo|notes?|comments?)$/.test(words(src.heads[i])) ? r[i] || '' : src.heads[i] + ': ' + r[i],
       rows = [];
     let nameless = 0;
     src.body.forEach(r => {
@@ -432,10 +478,12 @@
         get(r, 'email'),
         get(r, 'phone'),
         get(r, 'groups'),
-        [get(r, 'notes'), pts ? 'Points at the old system: ' + pts : ''].filter(Boolean).join('. '),
+        ...noteCols.map(i => noteOf(r, i)),
+        pts ? 'Points at the old system: ' + pts : '',
       ]);
     });
-    return { count: rows.length, nameless, csv: sheet([['Name', 'Email', 'Phone', 'Groups', 'Notes'], ...rows]) };
+    const heads = ['Name', 'Email', 'Phone', 'Groups', ...noteCols.map(() => 'Notes'), 'Notes'];
+    return { count: rows.length, nameless, csv: sheet([heads, ...rows]) };
   }
 
   // A line per sale (Square transactions, Shopify orders) or per day, added up into days.
@@ -505,6 +553,7 @@
 
   window.SSBringRead = {
     read,
+    leftOut,
     team,
     cards,
     items,

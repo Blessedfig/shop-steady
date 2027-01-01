@@ -2274,6 +2274,7 @@
       if (onServer()) try { const r = await A.sb.rpc('list_members'); logins = r.error ? null : r.data || []; } catch(e){}
       v.append(clockSetup(logins), noClockWeek());
       const told = payToldCard(); if (told) v.append(told);
+      { const bl = A.bringLink && !active().some(p => p.tier !== 'owner') && A.bringLink('Is your team in another system?', 'Bring in the file'); if (bl) v.append(bl); }
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
       v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
         h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, roleOf(p)+(rateOf(p) && !sharedDevice() ? ' · '+money(rateOf(p))+'/h' : '')),
@@ -3722,6 +3723,7 @@
       const wk7 = new Date(Date.now() - 7*864e5).toISOString(), oks = okList().filter(o => !o.done || o.doneAt > wk7);
       if (oks.length) top.append(h('div',{class:'card okcard'}, h('h2',null,(oks.some(o => o.late) ? 'Waiting for an OK (' : 'Waiting for the owner\'s OK (')+okWaiting().length+')'),
         h('p',{class:'small muted'},'These count in pay only after an OK. A manager\'s own time needs the owner. A late or doubled time from someone\'s device can be OK\'d by the owner or a manager: ask them first if it looks off.'), h('ul',{class:'asklist'}, oks.map(okRow))));
+      { const bl = A.bringLink && !punches().length && A.bringLink('Hours in another system?', 'Bring them in as a record'); if (bl) top.append(bl); }
       const recRow = p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), notOff(p) ? null : flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p), gone(p)),
         ...fixText(p).map(t => h('span',{class:'small fixline'}, t)), fixForm(p));
       // Anchor 11 (a09): a long week was a long scroll on a phone. The newest 5, and any that need a look, stay open.

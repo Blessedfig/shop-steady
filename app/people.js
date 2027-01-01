@@ -117,6 +117,7 @@
     if (A.guide) v.append(A.guide('orderin', 'How ordering a book in works'));
     if (A.VIEWS.neworder && A.viewOn('neworder')) v.append(h('p',null, h('a',{class:'btn',href:'#/neworder'},'+ Take a customer order'), ' ', h('a',{class:'btn ghost',href:'#/trace'},'Every order and its next step')));
     if (A.VIEWS.listorder && A.viewOn('listorder')) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/listorder'},'🎁 A whole list? Order a customer\'s list')));
+    { const bl = A.bringLink && A.bringLink('Customers in another system or a spreadsheet?', 'Bring in the file', true); if (bl) v.append(bl); }
     const list = customers();
     // a scan (scanner anywhere on this screen, or the camera) fills in the item; cost comes from the last delivery if there was one
     const soCam = h('div',{class:'camwrap'});
