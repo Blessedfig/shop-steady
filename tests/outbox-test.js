@@ -40,11 +40,18 @@ const docs = () => ({ setup: { version: 1, data: { main: { name: 'Fig', quick: {
   ok(!r.waits && rows.length === 1, 'online: goes straight up');
   await p.evaluate(() => SSApp.outbox.seen('assets', async () => (await SSApp.sb.from('books_assets').select('*')).data));
 
+  // the first sign-in saves a few things itself: a save within 4 seconds of another shares its line in the banner
+  await until(() => p.evaluate(() => !SSApp.sync.changes()));
+  await p.waitForTimeout(4200);
   await off(true);
   r = await write('Shelf B');
   ok(r.waits && rows.length === 1, 'no connection: it waits');
-await p.evaluate(() => { const b = document.querySelector('.offsee'); if (b && b.textContent !== 'Hide') b.click(); });
-  ok(await until(() => p.evaluate(() => /Equipment: Shelf B/.test(document.getElementById('netbar').textContent)), 5000), 'the offline banner lists it');
+  // the banner is drawn a moment after the save, so look for its button each time
+  ok(await until(() => p.evaluate(() => {
+    const b = document.querySelector('.offsee');
+    if (b && b.textContent !== 'Hide') b.click();
+    return /Equipment: Shelf B/.test(document.getElementById('netbar').textContent);
+  }), 5000), 'the offline banner lists it');
   ok(await p.evaluate(() => SSApp.outbox.over('books_assets', [{ id: 'x', name: 'Shelf A' }]).some(x => x.name === 'Shelf B' && x._waits)), 'the screen can show it, marked as waiting');
   const s = await p.evaluate(async () => {
     const r = await SSApp.outbox.seen('assets', async () => { throw new TypeError('Failed to fetch'); });
