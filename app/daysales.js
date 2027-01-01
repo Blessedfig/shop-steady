@@ -2224,7 +2224,7 @@
       wait,
       n: wait ? 'Adding up…' : top.n,
       label: top.label,
-      note: () => (back ? [basisLine(m, true, name)] : [payWait(m), usualLine(m), basisLine(m, false)]),
+      note: () => (back ? [basisLine(m, true, name)] : [payWait(m), usualLine(m), noBillsLine(m), basisLine(m, false)]),
       how: () => howBox(m, back, name),
       act: m.wk ? { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk } : undefined,
       // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax)
@@ -2362,6 +2362,23 @@
         (u.l.length > 1 ? ': ' + u.l.map(([t, v]) => t + ' ' + whole(v)).join(', ') : '') +
         '). ',
       h('a', { href: '#/expenses' }, 'Add them in Expenses ›'),
+    );
+  }
+  // "$360 left" with no rent or bill ever typed: say so by the figure. Once earlier months have them, usualLine says it
+  // with what they usually come to; a past month's own line is on its Close card (notIn).
+  function noBillsLine(m) {
+    const here = S().site,
+      ever =
+        (S().exp || []).some(
+          x => (!x.site || x.site === here) && x.cat !== DRAW && x.cat !== 'Payroll' && !COGS_CATS.includes(x.cat),
+        ) || (((S().cashflow || {})[here] || {}).bills || []).length;
+    if (!(m.sales > 0) || m.usual || m.costs || ever) return null;
+    return h(
+      'span',
+      { class: 'small nobills', style: 'display:block' },
+      h('b', null, 'No rent or bills logged yet'),
+      ', so they are not taken off here. ',
+      h('a', { href: '#/expenses' }, 'Add what you paid ›'),
     );
   }
   // fixw35: the steps from sales to the top figure, and the other figures, behind one "How we got this ›"
@@ -8027,7 +8044,7 @@
           (ringsHere() ? ', rung up here.' : ', typed.'),
         typed: true,
       };
-    if (ringsHere()) return null;
+    if (ringsHere() || notOpenYet()) return null;
     // fixw36 (a06, a08): no register picked yet: the register's own report, no Shopify words
     const shop = (!A.usesShopify || A.usesShopify()) && (!A.registerPicked || A.registerPicked());
     return {
@@ -8044,9 +8061,11 @@
       link2: shop ? ['Connect Shopify', '#/shopify'] : ['Bring in from your register', '#/sales/import'],
     };
   }
+  // A store that said "Not open yet" has no sales to type until its first one
+  const notOpenYet = () => !!(A.books && A.books.notOpenYet && A.books.notOpenYet());
   // w32 (a01, a04): on Today, managers and the owner with no register sending sales in get one button to type them
   A.salesBtn = () => {
-    if (!isMgr() || ringsHere()) return null;
+    if (!isMgr() || ringsHere() || notOpenYet()) return null;
     const p = h(
       'p',
       { class: 'row typesales', hidden: true },

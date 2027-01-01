@@ -694,7 +694,7 @@
     // Dec 27 (a06, a08): no register sending sales in: one line on what today has so far
     const sf = A.daySales && A.daySales.soFar ? await A.daySales.soFar().catch(() => null) : null;
     if (!s || !s.lines || !(s.net > 0)){
-      if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return A.expertOn && A.expertOn() ? {n:'', label:g+'.', teach:sf.t, act:{t:sf.link[0], href:sf.link[1]}} : {n:'', label:g+'.', sub:sf.t, act:{t:sf.link[0], href:sf.link[1]}};
+      if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return A.expertOn && A.expertOn() ? {n:'', label:g+'.', teach:sf.t} : {n:'', label:g+'.', sub:sf.t}; // its button is the one on Today below (A.salesBtn), not twice
       // zv299 #4: no yesterday yet, but today typed in on Today's sales: show that, the same number Money shows
       const t = A.daySales ? A.daySales.typed(today, addDays(today, 1), A.state().site) : [], n = t.reduce((a, x) => a + x.net, 0);
       // fixw34 (a01): "$817 in sales today" when the register took $860: the money taken in first, then the part that is yours
