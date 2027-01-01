@@ -4764,7 +4764,7 @@
     // a payment for months that were over before the owner opened or took over is not theirs (opened Jan 2, 2027: no
     // Jan 15, 2027 payment for 2026)
     const before = x => {
-      const o = openedFor(x.y);
+      const o = taxFrom(x.y);
       return !!o && x.end <= o;
     };
     return taxDates(y - 1)

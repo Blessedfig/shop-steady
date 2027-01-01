@@ -273,6 +273,7 @@
   function inboxLine(){
     if (S().tier !== 'owner') return null;
     const hb = (S().handbook || {})[S().site] || {}, parts = [
+      ['Customer orders to OK', ((S().wants || {}).list || []).filter(w => w.site === S().site && w.status === 'request').length, '#/wantbook'],
       ['Asked of you', A.askedOpen ? A.askedOpen().length : 0, '#/asked'],
       ['Waiting for your OK', A.viewOn('okay') && A.okayWaiting ? A.okayWaiting() : 0, '#/okay'],
       ['Need a decision?', A.viewOn('away') ? (hb.awayLog || []).filter(x => !x.seen).length : 0, '#/away'],

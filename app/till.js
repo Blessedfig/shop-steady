@@ -5014,6 +5014,7 @@
         return (
           e.k === 'payout' &&
           e.amt > 0 &&
+          !e.visit && // a used-book visit is already in Expenses
           !e.notCost &&
           !isBack(e.note) &&
           d >= from &&
