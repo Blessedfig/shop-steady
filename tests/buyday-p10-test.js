@@ -41,6 +41,7 @@ const ok = (c, m) => {
     rt.fulfill({ status: 200, body: fs.readFileSync(fl), contentType: types[path.extname(fl)] || 'application/octet-stream' });
   });
   await c.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
+  await c.route(/^https:\/\/openlibrary\.org\/search/, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"docs":[]}' })); // it answers: no record of it
   const page = await c.newPage();
   const errs = [];
   page.on('pageerror', x => errs.push(x.message));
