@@ -977,9 +977,10 @@
   A.rushNums = () => { const g = A.giftCreditToday ? A.giftCreditToday() : {n:0}, w = A.refundsWaitingToday ? A.refundsWaitingToday() : 0, c = A.jotCallsToday ? A.jotCallsToday() : 0, pl = (n, t) => n+' '+t+(n === 1 ? '' : 's');
     // fixp7 (p18): gift cards sold today (not undone, not given free), and the cash taken for them. The register sells them
     // as a custom item, so that cash is already in the register's cash sales: it is named here, never added to the drawer.
+    // Only the end of each number: the whole one works like cash, and this note is read by everyone.
     const gs = ((((S().gift || {})[S().site] || {}).cards) || []).filter(c => c.kind !== 'credit' && c.from === 'sold' && c.day === A.isoDay(new Date()) && !(c.hist || []).some(x => x.void)),
       gSum = L => A.money(L.reduce((a, c) => a + (+c.amt || 0), 0)), gCash = gs.filter(c => c.paid === 'cash');
-    return (gs.length ? ' Gift cards sold: '+gs.length+', '+gSum(gs)+' ('+gs.map(c => c.no).join(', ')+').'+(gCash.length ? ' Gift card cash: '+gSum(gCash)+' (already in the register\'s cash total if you rang it there).' : '') : '')
+    return (gs.length ? ' Gift cards sold: '+gs.length+', '+gSum(gs)+' ('+gs.map(c => 'ending '+String(c.no || '').slice(-4)).join(', ')+').'+(gCash.length ? ' Gift card cash: '+gSum(gCash)+' (already in the register\'s cash total if you rang it there).' : '') : '')
       + (g.n ? ' Store credit given: '+A.money(g.sum)+' ('+g.n+').' : '')+(w ? ' '+pl(w, 'refund')+' waiting on the owner.' : '')+(c ? ' '+pl(c, 'request')+' saved today '+(c === 1 ? 'needs' : 'need')+' a call.' : ''); };
   Object.defineProperty(A, 'ringSteps', {get:ring, configurable:true}); // Ask and the tests read the same steps (this store's register)
 

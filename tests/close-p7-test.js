@@ -204,7 +204,7 @@ const done = () => {
     const card = await page.evaluate(() => (SSApp.state().gift[SSApp.state().site].cards || []).find(c => c.no === 'GC-4471'));
     ok(card && card.paid === 'cash', 'E. the card keeps how it was paid (' + (card && card.paid) + ')');
     const nums = await page.evaluate(() => SSApp.rushNums());
-    ok(/Gift cards sold: 1, \$50\.00 \(GC-4471\)\./.test(nums) && /Gift card cash: \$50\.00 \(already in the register's cash total if you rang it there\)\./.test(nums), 'E. Pass on today\'s numbers names it: ' + nums);
+    ok(/Gift cards sold: 1, \$50\.00 \(ending 4471\)\./.test(nums) && /Gift card cash: \$50\.00 \(already in the register's cash total if you rang it there\)\./.test(nums), 'E. Pass on today\'s numbers names it: ' + nums);
     const box2 = page.locator('main details.gcsell');
     if (!(await box2.evaluate(d => d.open))) await box2.locator('summary').click();
     ok((await box2.locator('.gcsold').count()) === 1, 'E. the green Saved box is there after the save');
