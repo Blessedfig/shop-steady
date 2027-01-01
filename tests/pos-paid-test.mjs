@@ -33,7 +33,8 @@ globalThis.Deno = { env: { get: k => env[k] }, serve: f => { fns[cur] = f; } };
 for (const n of ['pos-api', 'shopify-sync', 'push-send']) {
   cur = n;
   const shared = f => { fs.copyFileSync(path.join(ROOT, 'supabase/functions/_shared', f), path.join(TMP, f.replace('.js', '.mjs'))); return '"./' + f.replace('.js', '.mjs') + '"'; };
-  const src = fs.readFileSync(path.join(ROOT, 'supabase/functions', n, 'index.ts'), 'utf8').replace(/"npm:@supabase[^"]*"/, '"./sb.mjs"').replace(/"npm:web-push[^"]*"/, '"./wp.mjs"').replace(/"\.\.\/_shared\/(\w+\.js)"/g, (m, f) => shared(f));
+  const src = fs.readFileSync(path.join(ROOT, 'supabase/functions', n, 'index.ts'), 'utf8').replace(/"npm:@supabase[^"]*"/, '"./sb.mjs"').replace(/"npm:web-push[^"]*"/, '"./wp.mjs"').replace(/"\.\.\/_shared\/(\w+\.js)"/g, (m, f) => shared(f)).replace('"../_shared/shopify-token.ts"', '"./token.mts"');
+  fs.copyFileSync(path.join(ROOT, 'supabase/functions/_shared/shopify-token.ts'), path.join(TMP, 'token.mts'));
   fs.writeFileSync(path.join(TMP, n + '.mts'), src);
   await import(path.join(TMP, n + '.mts'));
 }

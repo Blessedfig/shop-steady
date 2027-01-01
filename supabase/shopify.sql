@@ -56,6 +56,13 @@ create table if not exists public.shopify_conn (
 insert into public.shopify_conn (id) values (1) on conflict do nothing;
 alter table public.shopify_conn enable row level security;
 revoke all on public.shopify_conn from anon, authenticated;
+-- Apps made since December 1, 2026 get access that lasts an hour, with a key that renews it (the functions do that:
+-- functions/_shared/shopify-token.ts). A link made before has all of these empty and is used as it is, with no end.
+alter table public.shopify_conn add column if not exists refresh_token text;
+alter table public.shopify_conn add column if not exists token_expires_at timestamptz;    -- when the access ends
+alter table public.shopify_conn add column if not exists refresh_expires_at timestamptz;  -- when the renewal key ends
+alter table public.shopify_conn add column if not exists refreshing_at timestamptz;       -- a function is renewing it now
+alter table public.shopify_conn add column if not exists relink_at timestamptz;           -- Shopify refused: connect again
 
 create table if not exists public.shopify_variants (
   variant_id        bigint primary key,
@@ -171,7 +178,7 @@ grant select on public.shopify_sales_day to authenticated;
 create or replace function public.shopify_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select case when public.role_rank(public.my_role()) >= 3 then jsonb_build_object(
-    'shop', shop, 'connected', access_token is not null, 'scope', scope, 'installed_at', installed_at,
+    'shop', shop, 'connected', access_token is not null, 'relink', relink_at is not null, 'scope', scope, 'installed_at', installed_at,
     'full_at', full_at, 'orders_at', orders_at, 'bulk_running', bulk_id is not null,
     'variants', (select count(*) from public.shopify_variants),
     'last', (select jsonb_build_object('at', at, 'ok', ok, 'note', note) from public.shopify_sync_log order by id desc limit 1))

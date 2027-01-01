@@ -38,6 +38,7 @@
 // Rules: supabase/functions/_shared/orderrules.js, generated from app/listorder.js + app/wantbook.js.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { FO, LO, WB } from "../_shared/orderrules.js";
+import { freshToken, noToken } from "../_shared/shopify-token.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -138,10 +139,10 @@ async function handle(req: Request): Promise<Response> {
     return p;
   }
   async function planLive(): Promise<string> {
-    const { data: c } = await admin.from("shopify_conn").select("access_token").eq("id", 1).single();
-    if (!c?.access_token) return "free";
+    const { data: c } = await admin.from("shopify_conn").select("*").eq("id", 1).single(), token = await freshToken(admin, c);
+    if (!token) return "free";
     try {
-      const r = await fetch(`https://${who!.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": c.access_token },
+      const r = await fetch(`https://${who!.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
         body: JSON.stringify({ query: "{ currentAppInstallation { activeSubscriptions { name status } } }" }), signal: AbortSignal.timeout(8000) });
       const j = await r.json();
       // deno-lint-ignore no-explicit-any
@@ -379,8 +380,9 @@ async function handle(req: Request): Promise<Response> {
   if (action === "order") {
     const id = String(body.id ?? "").replace(/\D/g, "").slice(0, 20);
     if (!id) return json({ error: "no-order" }, 400);
-    const { data: c } = await admin.from("shopify_conn").select("access_token").eq("id", 1).single();
+    const { data: c } = await admin.from("shopify_conn").select("*").eq("id", 1).single(), token = await freshToken(admin, c);
     if (!c?.access_token) return json({ error: "not-connected" }, 409);
+    if (!token) return json({ error: noToken(c) }, 409);
     const money = "amountSet { shopMoney { amount } }";
     const Q = `query($id: ID!) { order(id: $id) { name createdAt displayFinancialStatus
       lineItems(first: 60) { nodes { title variantTitle sku quantity refundableQuantity originalUnitPriceSet { shopMoney { amount } } } }
@@ -389,7 +391,7 @@ async function handle(req: Request): Promise<Response> {
     // deno-lint-ignore no-explicit-any
     let o: any = null;
     try {
-      const r = await fetch(`https://${who.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": c.access_token },
+      const r = await fetch(`https://${who.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
         body: JSON.stringify({ query: Q, variables: { id: "gid://shopify/Order/" + id } }), signal: AbortSignal.timeout(4000) });
       const j = await r.json();
       o = j?.data?.order ?? null;

@@ -31,6 +31,7 @@
 // "Verify JWT with legacy secret" must be OFF: the timer has no sign-in; this code checks the key or the person.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { WB } from "../_shared/orderrules.js";
+import { freshToken, noToken } from "../_shared/shopify-token.ts";
 
 const API = Deno.env.get("SHOPIFY_API_VERSION") ?? "2026-07";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
@@ -128,6 +129,8 @@ Deno.serve(async req => {
     who = u.user.email.toLowerCase();
   }
   if (!conn?.access_token || !conn.shop) return json({ error: "not-connected" }, 409);
+  const token = await freshToken(admin, conn); // some links last an hour and are renewed here
+  if (!token) return json({ error: noToken(conn) }, 409);
   const log = (kind: string, ok: boolean, note: string) =>
     admin.from("shopify_sync_log").insert({ kind, ok, note: note.slice(0, 500) });
 
@@ -135,7 +138,7 @@ Deno.serve(async req => {
   async function gql(query: string, variables: Record<string, unknown> = {}, tries = 0): Promise<any> {
     const r = await fetch(`https://${conn.shop}/admin/api/${API}/graphql.json`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": conn.access_token },
+      headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
       body: JSON.stringify({ query, variables }),
     });
     if (r.status === 401 || r.status === 403)
