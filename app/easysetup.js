@@ -92,7 +92,9 @@
       line: 'Opening and closing lists show at the right time, and the schedule knows your open days.',
       already: Object.values(fact('hours.week') || {}).some(Boolean), // w22: regular closed days alone are not hours
       ready: () =>
-        ask.days.length && ask.from < ask.to ? '' : 'Pick your open days, with closing time after opening.',
+        ask.days.length && ask.from && ask.to && ask.from < ask.to
+          ? ''
+          : 'Pick your open days and hours, with closing time after opening.',
       run: async () => {
         const w = weekOf(ask.days, ask.from, ask.to);
         if (A.facts && (A.demo || A.facts.ready())) await A.facts.set('hours.week', w);
@@ -236,6 +238,7 @@
   const MARK = { true: ['✅', 'done'], false: ['🛠️', 'not on yet'], null: ['⏳', 'checking'] };
 
   // ---------- the screen ----------
+  const typedHours = {}; // {site: {days, from, to}}: days and hours picked and not yet saved, kept when a sync redraws
   function view(v) {
     v.append(
       head(
@@ -255,12 +258,9 @@
           state: A.taxState && A.taxState().wi ? 'WI' : '',
         })
       : [];
-    const ask = {
-      days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
-      from: '10:00',
-      to: '18:00',
-      tax: String(A.storeTax() ?? ''),
-    };
+    // hours are asked, never guessed: a cafe does not open at 10
+    const ask = (typedHours[site()] = typedHours[site()] || { days: [], from: '', to: '' });
+    ask.tax = String(A.storeTax() ?? '');
     const off = new Set();
     const main = h('div', { class: 'grid' });
     const ours = h('div', { class: 'card' });
@@ -339,7 +339,7 @@
       if (need('hours')) {
         const time = (k, label) => {
           const i = h('input', { type: 'time', value: ask[k], 'aria-label': label });
-          i.addEventListener('change', () => (ask[k] = i.value));
+          i.addEventListener('input', () => (ask[k] = i.value));
           return h('label', { class: 'f' }, label, i);
         };
         box.append(
@@ -531,6 +531,9 @@
   }
 
   function yours() {
+    // a team or a register the owner already gave is not asked for again
+    const hasTeam = A.teamNow && A.teamNow().some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n)),
+      hasRegister = A.registerPicked && A.registerPicked();
     const row = (t, line, href, act) =>
       h('li', null, h('b', null, t), h('div', { class: 'small' }, line), h('a', { class: 'btn ghost sm', href }, act));
     return h(
@@ -545,18 +548,22 @@
       h(
         'ul',
         { class: 'plainlist' },
-        row(
-          'Say what rings up your sales',
-          'Shopify asks you to approve once. With no register, ring up sales right here.',
-          '#/register',
-          'Pick it',
-        ),
-        row(
-          'Add your team',
-          'A name and a PIN each, so they can clock in on the store tablet.',
-          '#/team',
-          'Add people',
-        ),
+        hasRegister
+          ? null
+          : row(
+              'Say what rings up your sales',
+              'Shopify asks you to approve once. With no register, ring up sales right here.',
+              '#/register',
+              'Pick it',
+            ),
+        hasTeam
+          ? null
+          : row(
+              'Add your team',
+              'A name and a PIN each, so they can clock in on the store tablet.',
+              '#/team',
+              'Add people',
+            ),
         row(
           'Coming from another system?',
           'Drop in the file it gives you: team, shifts, hours, customers, items or sales.',

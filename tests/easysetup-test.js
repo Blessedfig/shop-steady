@@ -148,7 +148,9 @@ delete global.window;
       tag + ' B. without a tax rate nothing is set',
     );
     await p.fill('main input[type=number]', '7.25');
-    await p.locator('.easyday', { hasText: 'Mon' }).click();
+    for (const d of ['Tue', 'Wed', 'Thu', 'Fri', 'Sat']) await p.locator('.easyday', { hasText: d }).click();
+    await p.fill('main input[aria-label="Opens"]', '10:00');
+    await p.fill('main input[aria-label="Closes"]', '18:00');
     t = await p.tap('Set it all up');
     const got = await p.evaluate(() => {
       const s = SSApp.state(),

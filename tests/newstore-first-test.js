@@ -120,11 +120,14 @@ const OUT = process.argv[2] || '',
   });
   await go('#/easysetup');
   await p.fill('main input[type=number]', '6');
+  await p.locator('main .easyday', { hasText: 'Mon' }).click();
+  await p.fill('main input[aria-label="Opens"]', '10:00');
+  await p.fill('main input[aria-label="Closes"]', '18:00');
   await p.locator('main button', { hasText: 'Set it all up' }).first().click();
   await p.waitForTimeout(2500);
   t = await go('#/easysetup');
   await shot('e');
-  ok(!/0 store rules/.test(t) && !/Set it all up/.test(t), 'E. after it ran, there is no "0 store rules" to set up');
+  ok(!/\b0 store rules/.test(t) && !/Set it all up/.test(t), 'E. after it ran, there is no "0 store rules" to set up');
   t = await go('#/home');
   ok(/Zed Books/i.test(t) && (await p.locator('main .head').count()) > 0, 'E. Today opens');
   ok(!x.errs.length, 'E. no page errors ' + x.errs.slice(0, 2).join(' | '));
