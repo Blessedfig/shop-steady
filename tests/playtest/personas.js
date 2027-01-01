@@ -3633,6 +3633,10 @@ Object.assign(module.exports, {
   p07: {port:48243, email:'mgr@test.local', device:laptop, seed:'lived', db:'pt_p07', clock:'16:00', group:'book', expert:true,
     who:'Dee, 45, veteran bookstore manager of 15 years; switches the app to Expert mode at once; hates hand-holding and wants speed and keyboard use.',
     week:['Turn on Expert mode and set up her own fast routine.','Build next week\'s schedule quickly.','Check in a big shipment fast.','Review drawer counts and fix a staff time error.','Find anything the app still over-explains in Expert mode.']},
+  // Jan 1 pass 3 angle: p08 holiday gift cards + book club night (new features).
+  p08: {port:48244, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p08', clock:'15:00', group:'book',
+    who:'Nell, 52, owner of a small used-and-new bookstore; busy after the holidays with people spending gift cards; runs a monthly book club; not patient with screens.',
+    week:['Type in the three old paper gift cards from the drawer.','Sell a $25 gift card and later let a customer spend $18 of it.','Buy a box of used books from a seller for store credit and let them spend part of it.','Plan next month\'s book club night with sign-ups and send reminders.','See how much the store owes on gift cards and store credit.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
