@@ -1382,14 +1382,16 @@
               h('a', { href: '#/payrollpaid' }, 'check them'),
             )
           : null
-        : beforeAsk(y)
-          ? h('b', { class: 'small' }, ' Not final until "Before this pay run" above is answered.')
-          : h(
-              'span',
-              { class: 'small muted' },
-              ' May be high: ',
-              h('a', { href: '#/payrollpaid' }, 'add wages paid before the app'),
-            );
+        : samePay(run).length && onlySame(run, samePay(run))
+          ? null // asked on the saved run, not as pay from before the app
+          : beforeAsk(y)
+            ? h('b', { class: 'small' }, ' Not final until "Before this pay run" above is answered.')
+            : h(
+                'span',
+                { class: 'small muted' },
+                ' May be high: ',
+                h('a', { href: '#/payrollpaid' }, 'add wages paid before the app'),
+              );
     return card(
       'What it costs the store',
       h(

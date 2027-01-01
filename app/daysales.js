@@ -260,6 +260,14 @@
     });
     if (d <= end) out.gaps.push([d, end]);
     out.runs = ex.length;
+    // a saved run whose pay is in Expenses already: what that expense leaves out (the employer taxes) until it is marked paid
+    runs
+      .filter(r => r.status !== 'paid')
+      .forEach(r => {
+        const gross = (r.rows || []).reduce((a, x) => a + (+x.gross || 0), 0),
+          got = ex.filter(x => x.src === 'payroll:' + r.id).reduce((a, x) => a + (+x.amt || 0), 0);
+        out.cost = r2(out.cost + Math.max(0, A.withTax(gross) - got));
+      });
     const lds = out.gaps.map(([a, b]) => laborSafe(a, b)).filter(Boolean);
     lds.forEach(ld => {
       out.cost = r2(out.cost + ld.cost);

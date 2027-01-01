@@ -5111,7 +5111,13 @@
         isPay =
           words.some(w => ['wage', 'wages', 'payroll', 'paycheck', 'salary', 'helper'].includes(w)) ||
           (((S().shifts || {}).team || {})[S().site] || []).some(
-            p => p.tier !== 'owner' && words.includes(String(p.n || '').split(' ')[0].toLowerCase()),
+            p =>
+              p.tier !== 'owner' &&
+              words.includes(
+                String(p.n || '')
+                  .split(' ')[0]
+                  .toLowerCase(),
+              ),
           ),
         cat = h(
           'select',
