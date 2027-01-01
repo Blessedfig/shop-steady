@@ -208,7 +208,10 @@
       open: true,
       sheet: 'list',
       site: q => 'https://www.faire.com/search?q=' + encodeURIComponent(q),
-      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API.",
+      // Dec 26 2026: an order went in about $32 short of free shipping. Each Faire shop sets its own free-shipping line
+      // (one at $300, another at $200, another free at about $100), so there is no single default: the group says to
+      // check the shop's line unless the owner typed one under Your ordering rules.
+      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API. Check each shop's free-shipping line before you order.",
     },
     ssd: {
       t: 'Simon & Schuster (direct)',
@@ -2158,9 +2161,13 @@
       };
       list.push(c);
     }
-    if (c) c.orders = c.orders || [];
-    // the phone or email from the counter request, so there is a way to tell them it's in
-    if (c && x.contact && !c.phone && !c.email) c[/@/.test(x.contact) ? 'email' : 'phone'] = x.contact;
+    if (c) {
+      c.orders = c.orders || [];
+      // the phone or email from the counter request, so there is a way to tell them it's in
+      if (x.contact && !c.phone && !c.email) c[/@/.test(x.contact) ? 'email' : 'phone'] = x.contact;
+      // Dec 31 2026: "call only" from Order a book, so "Tell the customer" shows Call instead of Text
+      if (x.reach) c.reach = x.reach;
+    }
     return c;
   }
   const itemText = l => (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (l.forWho ? ' for ' + l.forWho : '');
@@ -2472,7 +2479,9 @@
               ? ' · free shipping at ' +
                 money(gr.ship) +
                 (gr.toShip ? ': ' + money(gr.toShip) + ' to go' : ' reached ✓')
-              : ''),
+              : gr.ch === 'faire'
+                ? " · free shipping: each shop has its own line, so check the shop's before you order"
+                : ''),
         ),
         gr.toMin || gr.toShip
           ? h(

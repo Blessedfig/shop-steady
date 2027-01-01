@@ -213,7 +213,10 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       open: true,
       sheet: 'list',
       site: q => 'https://www.faire.com/search?q=' + encodeURIComponent(q),
-      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API.",
+      // Dec 26 2026: an order went in about $32 short of free shipping. Each Faire shop sets its own free-shipping line
+      // (one at $300, another at $200, another free at about $100), so there is no single default: the group says to
+      // check the shop's line unless the owner typed one under Your ordering rules.
+      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API. Check each shop's free-shipping line before you order.",
     },
     ssd: {
       t: 'Simon & Schuster (direct)',
@@ -2163,9 +2166,13 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       };
       list.push(c);
     }
-    if (c) c.orders = c.orders || [];
-    // the phone or email from the counter request, so there is a way to tell them it's in
-    if (c && x.contact && !c.phone && !c.email) c[/@/.test(x.contact) ? 'email' : 'phone'] = x.contact;
+    if (c) {
+      c.orders = c.orders || [];
+      // the phone or email from the counter request, so there is a way to tell them it's in
+      if (x.contact && !c.phone && !c.email) c[/@/.test(x.contact) ? 'email' : 'phone'] = x.contact;
+      // Dec 31 2026: "call only" from Order a book, so "Tell the customer" shows Call instead of Text
+      if (x.reach) c.reach = x.reach;
+    }
     return c;
   }
   const itemText = l => (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (l.forWho ? ' for ' + l.forWho : '');
@@ -2477,7 +2484,9 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
               ? ' · free shipping at ' +
                 money(gr.ship) +
                 (gr.toShip ? ': ' + money(gr.toShip) + ' to go' : ' reached ✓')
-              : ''),
+              : gr.ch === 'faire'
+                ? " · free shipping: each shop has its own line, so check the shop's before you order"
+                : ''),
         ),
         gr.toMin || gr.toShip
           ? h(
@@ -4755,6 +4764,12 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     ta.addEventListener('input', () => (d.ask = ta.value));
     name.addEventListener('input', () => (d.name = name.value));
     contact.addEventListener('input', () => (d.contact = contact.value));
+    // Dec 31 2026 counter lesson: a phone-only customer asked for a call, not a text, when the book comes in.
+    const reach = h(
+      'select',
+      { 'aria-label': 'How they want to hear it came in', onchange: e => (d.reach = e.target.value) },
+      REACH.map(([v, t]) => h('option', { value: v, selected: (d.reach || 'text') === v }, t)),
+    );
     const file = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
     const cam = h('div', { class: 'camwrap' });
     const status = h('p', { class: 'small muted', 'aria-live': 'polite' });
@@ -4907,7 +4922,13 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         heardLine(d, ta, redraw),
         (() => {
           // council r94: say what this customer already has while typing, before anything is saved
-          const g = h('div', { class: 'grid g2' }, name, contact);
+          const g = h(
+            'div',
+            { class: 'grid g2' },
+            name,
+            contact,
+            h('label', { class: 'f small' }, 'When it comes in', reach),
+          );
           const hint = A.dupHint ? A.dupHint(g, () => [ta.value, name.value, contact.value]) : '';
           if (A.dupHint) ta.addEventListener('input', () => g.dispatchEvent(new Event('input')));
           return [g, hint];
@@ -5912,7 +5933,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
             },
             'Copy message',
           ),
-          phone.length >= 10
+          phone.length >= 10 && d.reach !== 'call'
             ? h('a', { class: 'btn quiet', href: 'sms:' + phone + '?&body=' + encodeURIComponent(text) }, 'Text it')
             : null,
           email
@@ -6085,12 +6106,19 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       h('label', { class: 'f' }, 'Deposit taken ($)', got),
     );
   }
+  const REACH = [
+    ['text', 'Text them'],
+    ['call', 'Call only (no texts)'],
+    ['email', 'Email them'],
+  ];
+  const reachSay = r => (r === 'call' ? ' (call only)' : r === 'email' ? ' (email)' : '');
   // council r50 (zv137): the confirmation repeats what was saved, so nobody wonders whether the phone or deposit stuck
   const savedSay = x =>
     ' Saved for ' +
     (x.name || 'no name') +
     ' · Phone: ' +
     (x.contact || 'none given') +
+    reachSay(x.reach) +
     ' · Deposit: ' +
     (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none') +
     '.';
@@ -6126,6 +6154,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       text: d.ask || d.title,
       name: d.name,
       contact: d.contact,
+      ...(d.reach && d.reach !== 'text' ? { reach: d.reach } : {}),
       status,
       title: d.title,
       author: d.author,
@@ -6199,7 +6228,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           [
             x.name ? 'for ' + x.name : '',
             // round 26 (zv137, council r50): the phone and the deposit are on the line, so a later look shows they saved
-            'Phone: ' + (x.contact || 'none given'),
+            'Phone: ' + (x.contact || 'none given') + reachSay(x.reach),
             'Deposit: ' + (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none'),
             x.needBy ? 'needed by ' + A.fmtDate(x.needBy) : 'no rush',
             p.t ? 'from ' + p.t : '',
@@ -6462,6 +6491,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       by: A.me(),
       cust: x.name || 'Counter customer',
       contact: x.contact || '',
+      ...(x.reach ? { reach: x.reach } : {}),
       needBy: x.needBy || '',
       paid: +x.paid || 0,
       lines: [line],

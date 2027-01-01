@@ -77,7 +77,9 @@ const ok = (c, m) => {
     const t = SSApp.isoDay(new Date()),
       dow = new Date(t + 'T12:00:00').getDay(),
       sun = SSApp.addDays(t, -dow);
-    return { today: t, start: sun, end: SSApp.addDays(sun, 13), lag: 5, mon: SSApp.addDays(sun, 1) };
+    // lag 13: the last period's payday (its Saturday + 13) is always today or later, so the period to pay now is the
+    // empty last one on any weekday (with lag 5 the test failed on Fridays and Saturdays, when that payday had passed)
+    return { today: t, start: sun, end: SSApp.addDays(sun, 13), lag: 13, mon: SSApp.addDays(sun, 1) };
   });
 
   // ---------- B. the pay schedule wording ----------

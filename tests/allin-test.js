@@ -49,7 +49,7 @@ const A = {
   go: () => {},
   param: () => '',
   site: () => ({ name: 'Test' }),
-  h: () => ({}),
+  h: (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids }),
   head: () => ({}),
   toast: () => {},
   fmtDate: d => d,
@@ -335,7 +335,12 @@ ok(
   'Faire order page pasted: the expected box now lists all 9 items, and the email items are not counted twice',
 );
 ok(X.check().back.length === 0, 'Faire shipped whole: nothing shows as backordered');
-X.addNotices(X.readNotices(fx('prh-asn-dolly.html')), 'test');
+// The fixture's notice is dated Dec 3 2026, and the expected list drops boxes older than 21 days, so the test dates it
+// today: this check is about the ISBN and quantity, not the age.
+X.addNotices(
+  X.readNotices(fx('prh-asn-dolly.html')).map(n => Object.assign(n, { date: new Date().toISOString().slice(0, 10) })),
+  'test',
+);
 ex = X.expected();
 const prhBox = ex.find(e => /penguin|prh/i.test(e.ven));
 ok(
@@ -352,6 +357,21 @@ ok(
   X.linesFor(ex.find(e => e.ven === 'Faire').sh.id).length === 3,
   'a check-in started from the partial email can pick up the full list later',
 );
+
+// Dec 31 2026 counter lesson: "call only" customers get a Call button, never a text
+{
+  const mk = reach => ({
+    c: { n: 'Pat Sample', phone: '715-555-0100', reach },
+    o: { price: 20, paid: 20 },
+    line: { t: 'A Book' },
+  });
+  const call = X.tellSpecial(mk('call')),
+    text = X.tellSpecial(mk(undefined));
+  ok(
+    /^tel:/.test(call.kids[0].attrs.href) && /^sms:/.test(text.kids[0].attrs.href),
+    'came in: a call-only customer gets Call (tel:), everyone else gets Text (sms:)',
+  );
+}
 
 // D
 ok(X.claimDays('Penguin Random House').days === 10, 'PRH reminds at 10 days');
