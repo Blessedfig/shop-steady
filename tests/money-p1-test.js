@@ -288,9 +288,10 @@ const flat = x =>
     const q4 = await page.evaluate(() => SSApp.books.incSplit(3515));
     ok(!!top && !!row, '6. both the top split and the Apr 15 row: ' + (top || [''])[0] + ' | ' + (row || [''])[0] + (top && row ? '' : t.slice(t.indexOf('Quarterly'), t.indexOf('Quarterly') + 1500)));
     if (top && row) {
-      // the other quarters are unpaid: their shares go by the rate; Apr 15 keeps its own (mostly Wisconsin)
-      ok(n(top[2]) > n(row[3]), '6. Wisconsin at the top includes all of Apr 15\'s Wisconsin part (' + top[2] + ' vs ' + row[3] + ')');
-      ok(/what each payment still needs/.test(t), '6. said how it is split');
+      // fixp13 (p28): Jan 15's figure is its own share only ("if the earlier ones were paid"), so Apr 15's short part
+      // is not in it: the rate's shares (Apr 15's short row keeps its own split, mostly Wisconsin)
+      ok(!!q4 && Math.abs(n(top[1]) - q4.fed) <= 1 && Math.abs(n(top[2]) - q4.st) <= 1, '6. Jan 15 alone goes by the rate (' + top[0] + ' vs ' + (q4 && q4.fed) + ' / ' + (q4 && q4.st) + ')');
+      ok(/the same shares as your rate/.test(t) && n(row[3]) > n(row[2]), '6. said how it is split; the short row keeps its own');
     }
     ok(!!q4, '6. the state split is known');
     ok(/whole 2025 tax/.test(t) && (await page.locator('main a[href="https://www.irs.gov/instructions/i2210"]').count()) > 0, '6. prior-year safe harbor next to "short", with the IRS Form 2210 link');
