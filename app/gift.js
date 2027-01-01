@@ -91,7 +91,11 @@
         .split(/\s+/)
         .filter(Boolean);
     if (!n) return [];
-    const byNo = cards.filter(c => norm(c.no) === n || (/^\d{4,}$/.test(n) && norm(c.no).replace(/\D/g, '') === n));
+    // fixp8 (p17): "088" finds card 88, the way the type-in box already matches them (noKey)
+    const k = noKey(q),
+      byNo = cards.filter(
+        c => norm(c.no) === n || noKey(c.no) === k || (/^\d{4,}$/.test(n) && norm(c.no).replace(/\D/g, '') === n),
+      );
     if (byNo.length || !/[a-z]/i.test(q) || n.length < 3) return byNo;
     return cards.filter(c => {
       const nm = nameOf(c),
@@ -121,8 +125,19 @@
     credit: owed(cards.filter(c => c.kind === 'credit')),
   });
   // fixp4 (p09): what was owed at the end of a day, from each card's start and its dated lines (the month-end figure)
+  // fixp8 (p17): a paper card typed in with no date on it starts the day it was typed (c.nodate; before pass 8, a card
+  // whose date is its typing day). The owner can say it was owed on an earlier month end: c.owedFrom = that day.
+  const localDay = at => {
+    const x = new Date(at);
+    return isNaN(x)
+      ? ''
+      : x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  };
+  const undated = c =>
+    c.from === 'paper' && (c.nodate === true || (c.nodate == null && !!c.at && c.day === localDay(c.at)));
+  const startOf = c => c.owedFrom || c.day || '';
   const balOn = (c, d) =>
-    (c.day || '') > d
+    startOf(c) > d
       ? 0
       : r2((+c.amt || 0) + (c.hist || []).filter(x => (x.day || '') <= d).reduce((a, x) => a + (+x.amt || 0), 0));
   const owedOn = (cards, d) => {
@@ -136,8 +151,22 @@
       credit: one(cards.filter(c => c.kind === 'credit')),
     });
   };
+  // fixp8 (p17): undated paper cards typed in after month end d, not answered yet: were they owed on d?
+  const lateOn = (cards, d) =>
+    (cards || []).filter(
+      c =>
+        undated(c) &&
+        !c.owedFrom &&
+        c.owedNo !== d &&
+        (c.day || '') > d &&
+        !removedLine(c) &&
+        !(c.hist || []).some(x => x.void) &&
+        +c.amt > 0,
+    );
   const api = {
     bal,
+    undated,
+    lateOn,
     norm,
     noKey,
     removedLine,
@@ -414,6 +443,66 @@
     const L = ((S().gift || {})[S().site] || {}).cards || [];
     return L.length ? owedOn(L, d) : null;
   };
+  // fixp8 (p17): paper cards typed in after month end `end` with no date on them count from their typing day, so the
+  // month-end figure leaves them out. One line asks; the owner's "Yes, count them" saves owedFrom on each (the database
+  // keeps a card as first saved below the owner's login, so only the owner answers).
+  A.giftLateAsk = end => {
+    if (!isMgr()) return null;
+    const L = lateOn(cards(), end),
+      day = A.fmtDate(end).replace(/, \d{4}$/, '');
+    if (!L.length) return null;
+    const sum = r2(L.reduce((a, c) => a + (+c.amt || 0), 0)),
+      set = (k, v) => {
+        L.forEach(c => (v == null ? delete c[k] : (c[k] = v)));
+        A.save();
+        A.route();
+      };
+    return h(
+      'div',
+      { class: 'small gclate' },
+      h(
+        'p',
+        null,
+        L.length +
+          (L.length === 1 ? ' paper card' : ' paper cards') +
+          ' typed in after ' +
+          day +
+          ' with no date on ' +
+          (L.length === 1 ? 'it' : 'them') +
+          ' (' +
+          money(sum) +
+          '): ' +
+          (L.length === 1 ? 'was it' : 'were they') +
+          ' owed on ' +
+          day +
+          '? ',
+        ownerNow() ? '' : 'The owner answers this on their login.',
+      ),
+      ownerNow()
+        ? h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              {
+                class: 'btn sm gclateyes',
+                type: 'button',
+                onclick: () => {
+                  set('owedFrom', end);
+                  A.undoToast('Counted: ' + money(sum) + ' more owed on ' + day + '.', () => set('owedFrom', null));
+                },
+              },
+              L.length === 1 ? 'Yes, count it' : 'Yes, count them',
+            ),
+            h(
+              'button',
+              { class: 'btn quiet sm gclateno', type: 'button', onclick: () => set('owedNo', end) },
+              L.length === 1 ? 'No, it was new' : 'No, they were new',
+            ),
+          )
+        : null,
+    );
+  };
   A.giftOwedCard = () => {
     if (!isMgr()) return null;
     fromOld();
@@ -651,9 +740,12 @@
                   (isMgr() ? 'Type it in below.' : 'A manager types it in first.'),
               ),
             ]),
-        f.length > 1 && f.some(c => nameOf(c))
-          ? h('p', { class: 'small' }, 'More than one card: check the number with them.')
-          : '',
+        // fixp8 (p17): two cards with one number (a gift card and a credit slip both #88): the number can't tell them apart
+        f.length > 1 && new Set(f.map(c => noKey(c.no))).size === 1
+          ? h('p', { class: 'small gcsameno' }, f.length + ' cards have this number: check the name or the kind.')
+          : f.length > 1 && f.some(c => nameOf(c))
+            ? h('p', { class: 'small' }, 'More than one card: check the number with them.')
+            : '',
       );
       if (go === true)
         setTimeout(() => {
@@ -720,7 +812,7 @@
         'div',
         Object.assign({ class: 'msg gcsold' }, fresh(d.sold.at) ? { role: 'status' } : {}),
         h('b', null, 'Saved: ' + c.no + ', ' + money(c.amt) + '. '),
-        'Write ' + c.no + ' on the card.',
+        d.sold.made ? 'Write ' + c.no + ' on the card.' : '', // fixp8 (p17): only a number the app made
         c.from === 'free'
           ? ' Given free: nothing to ring up.'
           : h(
@@ -757,15 +849,19 @@
       // fixp7 (p18): the last card's green "Saved" box goes first, so it never sits under "Not saved"
       if (typed && cards().some(c => norm(c.no) === norm(typed))) {
         D().sold = null;
-        out.replaceChildren(
-          h('p', { class: 'msg warn gcdup' }, 'Not saved: ' + typed + ' is already on the list. Look it up above.'),
+        // fixp8 (p18): one box (a toast here drew a second "Not saved" box by the button)
+        return out.replaceChildren(
+          h(
+            'p',
+            { class: 'msg err gcdup', role: 'alert' },
+            'Not saved: ' + typed + ' is already on the list. Look it up above.',
+          ),
         );
-        return toast('That number is already on the list. Look it up above.', { mood: 'thinking' });
       }
       okFirst(btn.parentNode, a > L.add, 'Over ' + money(L.add) + ': a manager OKs a new card this big.', ok => {
         const c = make({ kind: 'gift', amt: a, no: typed, who: who.value, from: canBoss() ? from.value : 'sold', ok });
         if (c.from === 'sold') c.paid = paid.value;
-        D().sold = { id: c.id, at: c.at };
+        D().sold = { id: c.id, at: c.at, made: !typed };
         D().sell = true;
         A.save();
         amt.value = no.value = who.value = '';
@@ -1108,9 +1204,16 @@
       });
       if (o > a) c.orig = r2(o);
       if (exp.value.trim()) c.exp = exp.value.trim().slice(0, 40);
+      c.nodate = !day.value; // fixp8 (p17): owed from its typing day, unless the owner says it was owed before
       A.save();
+      // fixp8 (p17): "Write 88 on the paper card" only when the app made the number (88 is on it already)
       A.undoToast(
-        'Typed in: ' + c.no + ', ' + money(c.amt) + '. Write ' + c.no + ' on the paper card.',
+        'Typed in: ' +
+          c.no +
+          ', ' +
+          money(c.amt) +
+          '.' +
+          (no.value.trim() ? '' : ' Write ' + c.no + ' on the paper card.'),
         () => {
           voidCard(c);
           A.save();
@@ -1229,19 +1332,25 @@
     const w = (((S().gift || {})[S().site] || {}).set || {}).reg;
     return w === 'discount' || w === 'payment' ? w : '';
   };
+  // fixp8 (p17): the owner was told to "ask the owner": they get a link to where they pick
   const regSay = (c, use, more) => {
     const nm = '"' + (c.kind === 'credit' ? 'Store credit ' : 'Gift card ') + c.no + '"',
-      w = regWay();
-    return (
+      w = regWay(),
+      rest = more > 0 ? ', the rest (' + money(more) + ') in cash or card.' : '. Nothing more to take.';
+    return [
       'ring the sale, take ' +
-      money(use) +
-      (w === 'discount'
-        ? ' off as a custom discount named ' + nm
-        : w === 'payment'
-          ? ' as a custom payment named ' + nm
-          : ' off as a custom discount or a payment named ' + nm + ' (ask the owner which way your register does it)') +
-      (more > 0 ? ', the rest (' + money(more) + ') in cash or card.' : '. Nothing more to take.')
-    );
+        money(use) +
+        (w === 'discount'
+          ? ' off as a custom discount named ' + nm + rest
+          : w === 'payment'
+            ? ' as a custom payment named ' + nm + rest
+            : ' off as a custom discount or a payment named ' +
+              nm +
+              (ownerNow() ? ' (' : ' (ask the owner which way your register does it)' + rest)),
+      !w && ownerNow()
+        ? [h('a', { class: 'gcregpick', href: '#/giftlist/reg' }, 'Pick which way on Gift cards ›'), ')' + rest]
+        : '',
+    ];
   };
   // Ring up a sale's gift card step (frontdesk.js), once the owner picked; null keeps its own words
   A.giftRegStep = () =>
@@ -1262,8 +1371,10 @@
         kindWord(c),
         c.no + ' · ' + money(b),
         (nameOf(c) ? nameOf(c) + ' · ' : '') +
-          (c.from === 'paper' ? paperSay(c) + ' · dated ' : 'started ' + money(c.amt) + ' on ') +
-          A.fmtDate(c.day),
+          (c.from !== 'paper'
+            ? 'started ' + money(c.amt) + ' on ' + A.fmtDate(c.day)
+            : paperSay(c) +
+              (undated(c) ? ' on ' + A.fmtDate(c.day) + ' (no date on it)' : ' · dated ' + A.fmtDate(c.day))),
       ),
       h(
         'p',
@@ -1285,7 +1396,8 @@
           Object.assign({ class: 'msg gcdone' }, fresh(dn.at) ? { role: 'status' } : {}),
           h('b', null, 'Used ' + money(dn.use) + ' at ' + hm(dn.at) + '. Left on the card: ' + money(b) + '. '),
           h('b', null, 'On the register: '),
-          regSay(c, dn.use, dn.more) + ' ',
+          regSay(c, dn.use, dn.more),
+          ' ',
           h('a', { href: '#/ringup/credit' }, 'All the steps ›'),
           boxBtns(
             dn.at,
@@ -1446,10 +1558,11 @@
         h(
           'ol',
           { class: 'small gchistlist' },
+          // fixp8 (p17): a paper card's line is the day it was typed in; the date on the card is a note
           h(
             'li',
             { 'data-id': c.id },
-            A.fmtDate(c.day) +
+            A.fmtDate(c.from === 'paper' && c.at ? localDay(c.at) : c.day) +
               ' · +' +
               money(c.amt) +
               ' · ' +
@@ -1457,7 +1570,12 @@
               ' · ' +
               c.by +
               (c.ok ? ' (OK: ' + c.ok + ')' : '') +
-              (c.from === 'paper' ? ' · ' + paperSay(c) : '') +
+              (c.from === 'paper'
+                ? ' · ' +
+                  paperSay(c) +
+                  (undated(c) ? ' · no date on it' : ' · dated ' + A.fmtDate(c.day)) +
+                  (c.owedFrom ? ' · counted as owed from ' + A.fmtDate(c.owedFrom) : '')
+                : '') +
               (c.exp ? ' · expires (as written): ' + c.exp : '') +
               (c.note ? ' · ' + c.note : ''),
           ),
@@ -1615,6 +1733,12 @@
       old = open.filter(c => idle(c, today())),
       ts = A.taxState ? A.taxState() : {};
     v.append(head('Money · ' + A.site().name, 'Gift cards and store credit', null));
+    // fixp8 (p17): #/giftlist/reg opens at "On the register, a card pays…"
+    if (A.param && A.param() === 'reg')
+      setTimeout(() => {
+        const el = document.querySelector('main .gcregway');
+        if (el) el.scrollIntoView({ block: 'center' });
+      }, 60);
     const row = c =>
       h(
         'a',
@@ -1656,13 +1780,14 @@
           const me = addDaysIso(today().slice(0, 8) + '01', -1),
             oe = owedOn(all, me);
           return h(
-            'p',
+            'div',
             { class: 'small gcmonthend' },
             'Owed on ' +
               A.fmtDate(me).replace(/, \d{4}$/, '') +
               ': ' +
               money(oe.sum) +
               ' (for your books at month end).',
+            A.giftLateAsk(me),
           );
         })(),
         h(

@@ -2196,7 +2196,7 @@
       // Wave 5 (zv289): a cash refund logged on Need a decision? had to be remembered at count-out. Cash refunds
       // logged since this drawer was counted in fill the box (still editable). Not with the app's own register (it
       // fills both boxes). Wave 6 (zv300): a Shopify reading no longer puts it back to 0 (see till_cash above).
-      const cr = own
+      const crAll = own
         ? []
         : (((S().handbook || {})[S().site] || {}).awayLog || []).filter(
             x =>
@@ -2210,6 +2210,18 @@
               (x.at >= cashFrom ||
                 (x.at >= dayStart() && !st.sessions.some(y => y.closeAt && y.closeAt > x.at && y.closeAt <= cashFrom))),
           );
+      // fixp8 (p18): a refund written down while the cash waited (wait set) counts once it was handed over (gave)
+      const cr = crAll.filter(x => !x.wait || x.gave),
+        notGiven = crAll.filter(x => x.wait && !x.gave),
+        ngLine = notGiven.length
+          ? ' Not handed over yet, left out: ' +
+            money(r2(notGiven.reduce((a, x) => a + (+x.amt || 0), 0))) +
+            ' (' +
+            notGiven.map(x => 'written down ' + A.clockAt(x.at)).join(', ') +
+            ').'
+          : '';
+      if (!cr.length && ngLine && !typed.has(refunds))
+        refunds.closest('label').after(h('p', { class: 'small muted crfill crleft' }, ngLine.trim()));
       if (cr.length && !typed.has(refunds) && amt(refunds) === 0) {
         const n = r2(cr.reduce((a, x) => a + (+x.amt || 0), 0));
         refunds.value = n.toFixed(2);
@@ -2226,7 +2238,8 @@
                 (cr.length > 1 ? 's' : '') +
                 ' (' +
                 cr.map(x => money(x.amt) + ' at ' + A.fmtTime(x.at)).join(', ') +
-                "). The register's cash sales leave out refunds for older sales, so they go here. Refunded a sale from this same shift? Take that one off.",
+                "). The register's cash sales leave out refunds for older sales, so they go here. Refunded a sale from this same shift? Take that one off." +
+                ngLine,
             ),
           );
       }
@@ -3171,7 +3184,15 @@
   A.cashTrainSize = () => ({ cards: LESSONS.length, qs: QUIZ.length }); // fixp1 (p01): the tip counts the real cards
   function train(v) {
     const me = actor();
-    v.append(h('a', { class: 'small', href: '#/training' }, '← All training'));
+    v.append(
+      /^refund\.\w+$/.test((A.param && A.param()) || '')
+        ? h(
+            'a',
+            { class: 'small', href: '#/away/' + A.param() },
+            '← Back to the refund (you come back to it after you pass)',
+          )
+        : h('a', { class: 'small', href: '#/training' }, '← All training'),
+    );
     v.append(
       head(
         'Training',
@@ -3289,8 +3310,11 @@
       T();
       S().till.trained[me.n] = new Date().toISOString();
       A.save();
-      toast('Passed. You can run the register now.');
-      A.go('till');
+      // fixp8 (p18): opened from a refund whose cash waited for the training: back to that refund
+      const back = /^refund\.\w+$/.test((A.param && A.param()) || '') ? A.param() : '';
+      toast(back ? 'Passed. Back to the refund.' : 'Passed. You can run the register now.');
+      if (back) location.hash = '#/away/' + back;
+      else A.go('till');
     });
     v.append(f);
     if (MGR.includes(S().tier)) {

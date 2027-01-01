@@ -1201,7 +1201,9 @@
   function seeAnswers(mine){ const ids = mine.filter(a => a.done).map(a => a.id || a.at); try { localStorage.setItem(seenKey(), JSON.stringify(ids.slice(0, 50))); } catch(e){} }
   // Round 39 (zv181, zv184, zv190; council r82): Home never said a question was waiting or answered.
   A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
-    const seen = seenIds(), fresh = mine.filter(a => a.done && !a.back && !a.fyi && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done && !a.fyi).length;
+    // fixp8 (p18): your own "Solved it myself" (or "I gave the cash") is not a new answer for you
+    const self = a => !!a.repliedBy && A.samePerson(a.repliedBy, A.me());
+    const seen = seenIds(), fresh = mine.filter(a => a.done && !a.back && !a.fyi && !self(a) && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done && !a.fyi).length;
     // Anchor 7 (a11): "2 questions waiting" read as waiting for me. They are mine, sent and waiting; time fixes say so.
     // Dec 27 anchor 11 (a10): a note about someone else's open clock-in ("Told by …") is not your own time fix
     const fxs = mine.filter(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '')), abt = fxs.map(a => (/^(?:TODAY: )?TIME FIX: (.+?)(?:'s clock-in from| is still clocked in at closing) .*Told by /.exec(a.q) || [])[1]).filter(Boolean);
