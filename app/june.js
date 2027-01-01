@@ -98,6 +98,40 @@
   }
   const monthName = mk => new Date(mk + '-15T12:00:00').toLocaleString('en-US', {month:'long'})+(mk.slice(0, 4) === A.isoDay(new Date()).slice(0, 4) ? '' : ' '+mk.slice(0, 4));
   const HOWTO = /\bhow (do|to|can|should) (i|we|you)\b|\bwhat do i do\b/;
+  // fixp16 (p36 #6): "remind me in 60 days to check spring sales": the owner's own dated to-do (Owner duties, owner
+  // only), on their Today that day. Asked first, never set without a tap.
+  const NUMW = {a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, twelve:12, thirty:30, sixty:60, ninety:90};
+  function remindWhen(s){
+    const t0 = A.isoDay(new Date()), m = s.match(/\bin (\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve|thirty|sixty|ninety) (days?|weeks?|months?)\b/);
+    if (m){ const n = /^\d+$/.test(m[1]) ? +m[1] : NUMW[m[1]]; return /^day/.test(m[2]) ? A.addDays(t0, n) : /^week/.test(m[2]) ? A.addDays(t0, 7 * n) : A.addMonths(t0, n); }
+    if (/\btomorrow\b/.test(s)) return A.addDays(t0, 1);
+    const d = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})\b/);
+    if (d){ const mo = MONS.indexOf(d[1]) + 1, y = +t0.slice(0, 4); let x = y+'-'+String(mo).padStart(2, '0')+'-'+String(+d[2]).padStart(2, '0');
+      if (x <= t0) x = (y + 1)+x.slice(4); return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x) ? x : null; }
+    return null;
+  }
+  function remindReply(q, s){
+    if (S().tier !== 'owner' || !window.SSDuties || !SSDuties.addTodo || !A.viewOn('duties'))
+      return {t:'Private reminders are the owner\'s (Owner duties). For something the team should see, put it on the Store calendar.', acts:A.viewOn('calendar') ? [['Store calendar', '#/calendar/list']] : []};
+    const due = remindWhen(s), what = (q.match(/\bto (.{3,140})$/i) || [])[1];
+    const t = String(what || q.replace(/^\s*(please |can you |could you )?(remind me|set (a |me a )?reminder)\s*/i, '')).replace(/\s*\b(in \S+ (days?|weeks?|months?)|tomorrow|on \w+\.? \d{1,2})\b\s*/ig, ' ').replace(/[?.!]+$/, '').trim();
+    if (!due) return {t:'⏰ When? Say it like: "remind me in 60 days to check spring sales" or "remind me on March 2 to call the rep".', acts:[['Owner duties', '#/duties']]};
+    const text = (t || 'Reminder').charAt(0).toUpperCase() + (t || 'Reminder').slice(1);
+    return {t:'⏰ Remind you on '+A.fmtDate(due)+': "'+text+'"?\nOnly you see it. It shows on your Today that day, and under Owner duties › My to-dos.',
+      acts:[['Yes, remind me on '+A.fmtDate(due), () => { SSDuties.addTodo(text, due, 'From Ask the app'); toast('Reminder set for '+A.fmtDate(due)+' ✓ Only you see it.'); }], ['Owner duties', '#/duties']]};
+  }
+  // fixp16 (p36 #7): best and worst sellers, by section: honest about where that comes from
+  const SELLERS = /\b(best|worst|top|bottom|slowest|fastest)[- ]?(sell\w*|sections?|categor\w*|departments?|genres?)\b|\bsold (the )?(most|least|best|worst)\b|\b(books?|stock|titles?) that (sat|didn'?t sell|don'?t sell|won'?t sell)\b|\bsales by (section|category|genre)\b/;
+  function sellersReply(){
+    if (A.RANK[S().tier] < A.RANK.manager) return {t:'Sales by section are for the owner and managers.', acts:[]};
+    const x = A.sectionSales && A.sectionSales(), sat = ['Books that sat: what to do', '#/buybudget/sat'];
+    if (x){ const f = r => r.n+' '+A.money(r.s).replace(/\.\d\d$/, '')+' ('+r.share+'%)';
+      return {t:'📊 '+(x.y ? x.y+' ' : '')+'by section, from the register report you loaded:\nBest: '+x.rank.best.map(f).join(' · ')+(x.rank.worst.length ? '\nWorst: '+x.rank.worst.map(f).join(' · ') : ''),
+        acts:[['Sales by section', '#/buybudget/sections'], sat]}; }
+    const shop = !A.usesShopify || A.usesShopify();
+    return {t:'📊 Best and worst sellers need sales by section or by title. '+(shop ? 'Shopify sends those once it is connected. Without it, load' : 'Load')+' last year\'s sales by category from your register (a CSV file from Square, Lightspeed or any other) and this shows your best and worst sections.\nBooks that sat: the steps to get money back are in "Books that sat".',
+      acts:[['Load last year\'s sales by section', '#/buybudget/sections'], sat].concat(shop && S().tier === 'owner' && A.viewOn('shopify') ? [['Connect Shopify', '#/shopify']] : [])};
+  }
   function evMonthSay(g, mk){
     const nm = monthName(mk), L = g.ev.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     if (!L.length) return '🎤 No events logged in '+nm+'.'+(g.plans ? ' '+g.plans+(g.plans === 1 ? ' planned one was' : ' planned ones were')+' not logged: open it on Events and fill in "How did it go?".' : '');
@@ -176,6 +210,8 @@
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     { const u = A.fairAsk && A.fairAsk(q); if (u) return u; } // fixp16 (p35): a book fair or other off-site sale, before buying books
+    if (/^\s*(please |can you |could you )?(remind me|set (a |me a )?reminder)\b/.test(s)) return remindReply(q, s); // fixp16 (p36 #6)
+    if (SELLERS.test(s) && A.VIEWS.buybudget) return sellersReply(); // fixp16 (p36 #7)
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
     // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
     // fixp15 (p31 #2, #3): "who on my staff gets told" and "how many online orders this week" get a sentence, not links

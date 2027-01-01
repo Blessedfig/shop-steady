@@ -27,6 +27,11 @@
     const m = Object.assign({ book: 0.5, game: 0.4 }, input.margins || {});
     const targetFor = input.targetFor || (() => null), onOrder = input.onOrder || (() => 0), queued = input.queued || (() => 0);
     let sales = 0, cogsAll = 0, cogsNew = 0, usedSold = 0, full = 0, est = 0;
+    // fixp16 (p36): no Shopify: the sales typed on Today's sales, at the store's cost share (Can I pay my bills?'s).
+    // input.typed = {net, pct}: no titles, so nothing to put back line by line; the money is still there.
+    const ty = input.typed;
+    let tyCost = 0;
+    if (ty && +ty.net > 0) { tyCost = r2(+ty.net * Math.max(0, Math.min(100, +ty.pct || 0)) / 100); sales += +ty.net; cogsAll += tyCost; cogsNew += tyCost; }
     const lines = [];
     (input.sold || []).forEach(s => {
       const qty = Math.max(0, +s.qty || 0);
@@ -75,6 +80,8 @@
       else if (!stopped) { stopped = true; const fit = Math.floor((room2 - reserved + 1e-9) / l.cost);
         if (fit > 0) { l.inReserve = true; l.cut = l.reserveQty - fit; l.qty = Math.max(0, fit - l.queued); } }
       reserved += l.reserve; });
+    // typed sales: what sold at cost is kept for restocking, though no title list comes with it
+    if (tyCost) reserved += Math.min(putBack, tyCost * k30 * adj);
     reserved = r2(reserved);
     const planned = Math.max(0, +input.planned || 0), committed = Math.max(0, +input.committed || 0);
     const free = r2(Math.max(0, budget - reserved - planned - committed));
@@ -133,7 +140,56 @@
     });
     return { groups: gs, spent: r2((free || 0) - left), left };
   }
-  const PURE = { plan, effects, fillBoxes, debtFree, isGame, isUsed, TIER };
+  // fixp16 (p36 #2): "last year's sales by section" from any register's CSV (Square, Lightspeed, Shopify, a sheet).
+  // Forgiving: comma, tab or semicolon; a header row anywhere in the first 10 lines; $ and commas in numbers; item rows
+  // with a section column are added up by section; "Total" rows are left out. -> {rows:[{n, u, s}], skipped, cols} or null.
+  function parseSections(text) {
+    const raw = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+    if (!raw.length) return null;
+    const sep = [',', '\t', ';'].map(c => [c, raw.slice(0, 10).reduce((a, l) => a + l.split(c).length - 1, 0)]).sort((a, b) => b[1] - a[1])[0][0];
+    const cells = l => { const out = []; let cur = '', q = false;
+      for (let i = 0; i < l.length; i++) { const ch = l[i];
+        if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+        else if (ch === '"') q = true; else if (ch === sep) { out.push(cur.trim()); cur = ''; } else cur += ch; }
+      out.push(cur.trim()); return out; };
+    const rows = raw.map(cells);
+    const num = v => { const t = String(v == null ? '' : v).replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1'); return /^-?\d+(\.\d+)?$/.test(t) ? +t : null; };
+    const NAME = /^(section|sections|category|categories|department|dept|collection|genre|type|product type|group|reporting category)$/i;
+    const UNITS = /^(units?( sold)?|qty|quantity( sold)?|items?( sold)?|count|sold|copies)$/i;
+    const SALES = /^(net sales|sales|gross sales|total sales|revenue|amount|total|net|sales \$|net revenue|gross)$/i;
+    const clean = t => String(t || '').toLowerCase().replace(/[^a-z$ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    let hi = -1, ci = { n: -1, u: -1, s: -1 };
+    for (let i = 0; i < Math.min(10, rows.length) && hi < 0; i++) {
+      const hs = rows[i].map(clean), n = hs.findIndex(x => NAME.test(x)), sl = hs.findIndex(x => SALES.test(x));
+      if (n >= 0 && sl >= 0) { hi = i; ci = { n, u: hs.findIndex(x => UNITS.test(x)), s: sl };
+        const better = hs.findIndex(x => /^net sales$/.test(x)); if (better >= 0) ci.s = better; }
+    }
+    const body = hi >= 0 ? rows.slice(hi + 1) : rows;
+    const by = {}; let skipped = 0;
+    body.forEach(r => {
+      let n, u, s2;
+      // "$3,100" written without quotes splits in two: the last column takes what runs past the header
+      if (hi >= 0) { const w = rows[hi].length, sv = ci.s === w - 1 && r.length > w ? r.slice(ci.s).join('') : r[ci.s];
+        n = r[ci.n]; u = ci.u >= 0 ? num(r[ci.u]) : null; s2 = num(sv); }
+      else { const nums = r.map(num), k = nums.map((x, i) => (x == null ? -1 : i)).filter(i => i >= 0);
+        n = r.find((x, i) => num(x) == null && x); s2 = k.length ? nums[k[k.length - 1]] : null; u = k.length > 1 ? nums[k[0]] : null; }
+      n = String(n || '').trim();
+      if (!n || s2 == null || /^(grand )?totals?\b|^all\b/i.test(n)) { skipped++; return; }
+      const x = (by[n.toLowerCase()] = by[n.toLowerCase()] || { n, u: 0, s: 0 });
+      x.s = r2(x.s + s2); if (u != null) x.u += u;
+    });
+    const out = Object.values(by).filter(x => x.s !== 0 || x.u).sort((a, b) => b.s - a.s);
+    return out.length ? { rows: out, skipped, cols: hi >= 0 } : null;
+  }
+  // best and worst by sales, with each one's share: {total, best:[], worst:[]} (worst never repeats a best one)
+  function sectionRank(rows, n) {
+    n = n || 3; const rs = (rows || []).slice().sort((a, b) => b.s - a.s), total = r2(rs.reduce((a, x) => a + x.s, 0));
+    const share = x => (total > 0 ? Math.round((x.s / total) * 1000) / 10 : 0);
+    const best = rs.slice(0, n).map(x => Object.assign({ share: share(x) }, x));
+    const worst = rs.slice(Math.max(n, rs.length - n)).reverse().map(x => Object.assign({ share: share(x) }, x));
+    return { total, best, worst };
+  }
+  const PURE = { plan, effects, fillBoxes, debtFree, isGame, isUsed, TIER, parseSections, sectionRank };
 
   const A = W.SSApp;
   if (!A || !A.h) { W.SSBuyBudget = PURE; return; }
@@ -211,6 +267,44 @@
     return Math.max(0, low.bal - (c.cushion != null ? +c.cushion : 1000));
   }
 
+  // fixp16 (p36 #1): Shopify isn't connected: the sales typed (or rung up here) on Today's sales for the same days, at
+  // the restocking share Can I pay my bills? uses (55% for a bookstore until the owner types their own). {net, n, pct}
+  function typedSales(days) {
+    const D = A.daySales; if (!D || !D.typed) return { net: 0, n: 0, pct: 0 };
+    const t = today(), list = D.typed(A.addDays(t, 1 - days), A.addDays(t, 1), site()), c = A.cashNumbers ? A.cashNumbers() : null;
+    return { net: r2(list.reduce((a, x) => a + (+x.net || 0), 0)), n: new Set(list.map(x => x.d)).size, pct: c && +c.restockPct > 0 ? +c.restockPct : 0 };
+  }
+  async function shopLive() { if (!A.daySales || !A.daySales.shopOn) return true; try { return !!(await A.daySales.shopOn()); } catch (e) { return false; } }
+  // stock bought, typed in Expenses (Inventory purchases), from `from` up to (not including) `to`: {amt, n}
+  const STOCK_CATS = ['Inventory purchases', 'Food and ingredients'];
+  function stockBought(from, to) {
+    const ex = (S().exp || []).filter(x => x.site === site() && !x.notStore && STOCK_CATS.includes(x.cat) && x.date >= from && x.date < to);
+    return { amt: r2(ex.reduce((a, x) => a + (+x.amt || 0), 0)), n: ex.length };
+  }
+  // fixp16 (p36 #1, #5): the owner's or manager's saved "Spring buying budget: $X", kept in the cash forecast's area
+  // (cashflow.<location>.spring: managers and the owner only, as the forecast is). {amt, at, by, on}
+  const spring = () => { const c = ((S().cashflow || {})[site()]) || {}; return c.spring && +c.spring.amt > 0 ? c.spring : null; };
+  function saveSpring(amt, on) { const c = CF(); c.spring = { amt: Math.round(+amt), at: today(), by: A.me(), on: on || '' }; A.save(); }
+  // fixp16 (p36 #3): the running order list in dollars, per vendor: each line's cost, or list price x the vendor's
+  // discount when the list price is known. Reads the list; changes nothing.
+  function orderTotals() {
+    if (!U() || !LO().queueGroups || !U().gather) return null;
+    const st = U().set(); let viaList = 0;
+    const items = U().gather().map(it => { if (+it.cost > 0) return it;
+      const k = LO().costOf ? LO().costOf({ costTyped: null, ch: it.ch, list: it.list, checks: it.checks }, st) : {};
+      if (+k.cost > 0) { viaList++; return Object.assign({}, it, { cost: k.cost }); } return it; });
+    const groups = LO().queueGroups(items, st);
+    return { groups, lines: items.length, viaList, total: r2(groups.reduce((a, g) => a + g.cost, 0)), unpriced: groups.reduce((a, g) => a + g.unpriced, 0) };
+  }
+  // the 60-day "how is it selling?" reminder: the owner's own to-do (Owner duties, owner-only area), on Today that day
+  const canRemind = () => isOwner() && !!(W.SSDuties && W.SSDuties.addTodo) && A.viewOn('duties');
+  function remindIn(days, t) {
+    const due = A.addDays(today(), days);
+    if (!confirm('Remind you on ' + A.fmtDate(due) + ': "' + t + '"? Only you see it. It shows on your Today that day.')) return;
+    W.SSDuties.addTodo(t, due, 'From Buying budget'); toast('Reminder set for ' + A.fmtDate(due) + ' ✓ Only you see it.');
+  }
+  const SAT_T = 'Books that sat: what to do';
+
   // Faire is one site but every publisher is its own shop with its own minimum and free-shipping line
   const SHOP = { viz: 'ss', ss: 'ss', yen: 'hachette', hachette: 'hachette', harper: 'harper', scholastic: 'scholastic', macmillan: 'macmillan', sourcebooks: 'sourcebooks', prh: 'prh' };
   const SHOPNAME = { ss: 'Simon & Schuster shop (VIZ)', hachette: 'Hachette shop (Yen)', harper: 'HarperCollins shop', scholastic: 'Scholastic shop', macmillan: 'Macmillan shop', sourcebooks: 'Sourcebooks shop', prh: 'Penguin Random House shop', other: 'other shop' };
@@ -227,9 +321,64 @@
     return { min: own.min != null ? +own.min : k.min != null ? k.min : +c.min || 0, ship: own.ship != null ? +own.ship : k.ship != null ? k.ship : +c.ship || 0,
       freeAlways: !!k.freeAlways, note: k.note || (/^faire:/.test(key) && !own.min && !own.ship ? FAIRE_NOTE : '') };
   }
+  // ---------- fixp16 (p36 #2): last year's sales by section, from any register's CSV ----------
+  function sectionsView(v) {
+    v.append(head('Stock · ' + A.site().name, 'Last year\'s sales by section', 'Your best and worst sections from your register\'s report, for spring buying. Works with any register.'));
+    if (!isMgr()) { v.append(h('div', { class: 'card' }, 'A manager or the owner loads this.')); return; }
+    v.append(h('p', { class: 'small' }, h('a', { href: '#/buybudget' }, '← Buying budget')));
+    const c = CF(), sx = c.secs && (c.secs.rows || []).length ? c.secs : null;
+    const li = x => h('li', null, h('b', null, x.n), ': ' + whole(x.s) + ' (' + x.share + '%)' + (x.u ? ', ' + x.u.toLocaleString() + ' sold' : ''));
+    if (sx) { const k = sectionRank(sx.rows, 3);
+      v.append(h('div', { class: 'card secsales' }, h('h2', null, (sx.y ? sx.y + ' ' : '') + 'by section: ' + whole(k.total)),
+        h('p', { class: 'small muted' }, 'Loaded ' + A.fmtDate(sx.at) + (sx.by ? ' by ' + sx.by : '') + (sx.file ? ' from ' + sx.file : '') + '. Managers and the owner see this.'),
+        h('h3', null, 'Best'), h('ul', { class: 'small' }, k.best.map(li)),
+        k.worst.length ? [h('h3', null, 'Worst'), h('ul', { class: 'small' }, k.worst.map(li))] : null,
+        h('details', null, h('summary', null, 'All ' + sx.rows.length + ' sections'),
+          h('table', { class: 'tbl small' }, h('thead', null, h('tr', null, h('th', null, 'Section'), h('th', null, 'Sold'), h('th', null, 'Sales'))),
+            h('tbody', null, sx.rows.map(x => h('tr', null, h('td', null, x.n), h('td', null, x.u ? x.u.toLocaleString() : ''), h('td', null, whole(x.s))))))),
+        h('p', { class: 'small' }, 'For the worst ones: buy fewer this spring, test new titles with 1 or 2 copies, and see ', h('a', { href: '#/buybudget/sat' }, SAT_T.toLowerCase() + ' ›')),
+        h('button', { class: 'linkbtn small', type: 'button', onclick: () => { if (!confirm('Remove the loaded sales by section?')) return; delete c.secs; A.save(); A.route(); } }, 'Remove it')));
+    }
+    const yr = h('input', { type: 'number', min: '2000', max: '2100', value: String((sx && sx.y) || +today().slice(0, 4) - 1), style: 'width:6em', 'aria-label': 'Year of the report' });
+    const file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,text/csv', 'aria-label': 'Sales by section file (CSV)' });
+    const paste = h('textarea', { rows: '4', placeholder: 'Or paste it here, one section a line:\nSection, Units, Sales', 'aria-label': 'Paste sales by section' });
+    const say = h('p', { class: 'small', role: 'status' });
+    const load = (text, name) => { const r = parseSections(text);
+      if (!r) { say.textContent = 'Couldn\'t find a section and a sales amount. Each row needs a section (or category) name and a sales number.'; return; }
+      c.secs = { y: +yr.value || null, at: today(), by: A.me(), file: String(name || '').slice(0, 60), rows: r.rows.slice(0, 200).map(x => ({ n: String(x.n).slice(0, 60), u: x.u, s: x.s })) };
+      paste.value = ''; A.save(); toast('Loaded ' + r.rows.length + ' section' + (r.rows.length === 1 ? '' : 's') + ' ✓'); A.route(); };
+    file.addEventListener('change', async () => { const f = file.files && file.files[0]; if (f) load(await f.text(), f.name); });
+    v.append(h('div', { class: 'card' }, h('h2', null, sx ? 'Load a new report' : 'Load last year\'s sales by section'),
+      h('ol', { class: 'small' }, h('li', null, 'On your register, open the sales report by category (or department) for last year, Jan 1 to Dec 31.'),
+        h('li', null, 'Download it as a CSV file (Export or Download).'), h('li', null, 'Choose the file here, or paste the rows.')),
+      h('p', { class: 'small muted' }, 'Any register works: Square, Lightspeed, Clover, Shopify or a sheet you typed. It needs a section (or category) column and a sales column. Units are optional. Total rows are left out.'),
+      h('label', { class: 'f' }, 'Year ', yr), h('label', { class: 'f' }, 'File ', file), paste,
+      h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => load(paste.value, '') }, 'Load what I pasted')), say));
+  }
+  // ---------- fixp16 (p36 #2): a short lesson on books that didn't sell (trade practice, kept general) ----------
+  function satView(v) {
+    v.append(head('Stock · ' + A.site().name, SAT_T, 'Books that sat for months are money on a shelf. Get some of it back, then buy fewer like them.'));
+    v.append(h('p', { class: 'small' }, h('a', { href: '#/buybudget' }, '← Buying budget'), ' · ', h('a', { href: '#/inventory' }, 'Inventory')));
+    v.append(h('div', { class: 'card booksat' }, h('h2', null, 'In this order'),
+      h('ol', null,
+        h('li', null, h('b', null, 'Find them. '), 'Walk each section and pull books you have seen on the shelf since last season (6 months or more, no sale). With Shopify, Inventory lists them.'),
+        h('li', null, h('b', null, 'Return what you can. '), 'Most publishers and wholesalers take back new books for credit, inside their return window. Check each vendor\'s terms for the window and whether you need a return number first. Credit back is usually better than a markdown.'),
+        h('li', null, h('b', null, 'Mark down the rest. '), 'Start small, then cut more if it still sits. Put a sticker on it, and change the price on the register too.'),
+        h('li', null, h('b', null, 'Use a sale table. '), 'A bargain cart or table near the door sells what the shelf didn\'t.'),
+        h('li', null, h('b', null, 'Remainder it. '), 'Some dealers buy leftover stock in bulk for a small share of the price. Little money, but the shelf space comes back.'),
+        h('li', null, h('b', null, 'Donate what\'s left. '), 'A library, school or shelter. Keep a receipt with the count and date, and ask your tax preparer how to record it.'),
+        h('li', null, h('b', null, 'Buy fewer next time. '), 'For the sections that sat, order 1 or 2 copies to test, and reorder only what sells.')),
+      h('p', { class: 'small muted' }, 'This is common trade practice, not research. Return rules differ by vendor: your terms sheet says what counts.'),
+      h('p', { class: 'small' }, h('a', { href: '#/buybudget/sections' }, 'Your best and worst sections ›'))));
+  }
+
   async function view(v) {
+    // fixp16 (p36 #2): the two pages that go with buying, under this screen
+    if (A.param && A.param() === 'sections') return sectionsView(v);
+    if (A.param && A.param() === 'sat') return satView(v);
     v.append(head('Stock · ' + A.site().name, 'Buying budget', 'What sold comes back first. Then you see what is left to spend on new stock, and what that spending really does.'));
     if (!isMgr()) { v.append(h('div', { class: 'card' }, 'A manager or the owner plans the buying money.')); return; }
+    v.append(h('p', { class: 'small bblinks' }, h('a', { href: '#/buybudget/sections' }, 'Last year\'s sales by section ›'), ' · ', h('a', { href: '#/buybudget/sat' }, SAT_T + ' ›')));
     // The owner's set amount for the month (moneymap.js) leads: it is a limit, the rest of this screen is a suggestion.
     const sm = A.stockMoney && A.stockMoney();
     if (sm && sm.set) v.append(h('p', { class: sm.left < 0 ? 'msg warn' : 'msg' }, h('b', null, sm.left < 0 ? whole(-sm.left) + ' over your stock money this month. ' : whole(sm.left) + ' of your stock money left this month. '),
@@ -240,9 +389,12 @@
       : 'The owner hasn’t set how much you may order each month without asking. Ask before placing an order.'));
     const set = B();
     const out = h('div', null, h('p', { class: 'small muted' }, 'Adding up what sold…')); v.append(out);
-    const [sd] = await Promise.all([soldRows(+set.days || 30), slowShare()]);
+    const [sd, live] = await Promise.all([soldRows(+set.days || 30), shopLive(), slowShare()]);
+    // fixp16 (p36 #1): no Shopify: the typed sales, at the store's cost share, instead of $0
+    const ty = live ? null : typedSales(+set.days || 30);
     const listed = openQ();
-    const base = { sold: sd.rows, days: +set.days || 30, targetFor, onOrder: guard, queued: queuedFor, margins: rules(), cashRoom: cashRoom() };
+    const base = { sold: ty ? [] : sd.rows, days: +set.days || 30, targetFor, onOrder: guard, queued: queuedFor, margins: rules(), cashRoom: cashRoom(),
+      typed: ty && ty.pct ? { net: ty.net, pct: ty.pct } : null };
     const debtMonthly = () => (set.debtEvery === 'week' ? Math.round(+set.debtPay * 52 / 12) : +set.debtPay);
     const knobs = () => ({ growPct: +set.grow, salesAdj: +set.adj, holdPct: +set.hold, debtPay: debtMonthly(), committed: committedNow().total, margins: rules() });
     const calc = () => { const p0 = plan(Object.assign({}, base, knobs(), { planned: 0 }));
@@ -250,16 +402,24 @@
       const planned = r2(listed.filter(x => !p0.lines.some(l => sameLine(x, l))).reduce((a, x) => a + (+x.cost > 0 ? +x.cost * (+x.qty || 1) : 0), 0));
       return plan(Object.assign({}, base, knobs(), { planned })); };
     out.replaceChildren();
-    if (sd.src === 'missing') out.append(h('div', { class: 'card warn why' }, h('h2', null, 'Sales aren\'t reaching this screen yet'),
+    const cfLink = t => h('a', { href: '#/cashflow' }, t || 'Can I pay my bills?');
+    if (ty && !(ty.net > 0)) out.append(h('div', { class: 'card warn why bbnosales' }, h('h2', null, 'No sales reach this screen yet'),
+      h('p', null, 'Shopify isn\'t connected and no sales are typed for the last ' + (+set.days || 30) + ' days, so the buying money below is $0. Type each day\'s total from your register\'s end-of-day report on Today\'s sales, or connect Shopify.'),
+      h('p', { class: 'small' }, h('a', { href: '#/sales' }, 'Today\'s sales'), ' · ', h('a', { href: '#/shopify' }, 'Connect Shopify'), ' · ', cfLink())));
+    else if (ty) out.append(h('p', { class: 'msg bbtyped' }, h('b', null, 'From the sales you typed: '),
+      whole(ty.net) + ' in the last ' + (+set.days || 30) + ' days (' + ty.n + ' day' + (ty.n === 1 ? '' : 's') + ' typed on Today\'s sales). Shopify isn\'t connected. ',
+      ty.pct ? 'Stock costs you ' + ty.pct + '% of sales, the same share ' : 'Type what stock costs you per $1 of sales on ', cfLink(), ty.pct ? ' uses.' : ' and the money shows here.',
+      ' No titles come in this way, so there is no list of books to put back.'));
+    else if (sd.src === 'missing') out.append(h('div', { class: 'card warn why' }, h('h2', null, 'Sales aren\'t reaching this screen yet'),
       h('p', null, 'This screen reads what rang up in Shopify. It needs supabase/buybudget.sql (part of the one-paste database file) and Shopify connected.'),
       h('p', { class: 'small' }, h('a', { href: '#/shopify' }, 'Open Shopify'), ' · ', h('a', { href: '#/golive' }, 'Finish setup'))));
-    if (sd.src === 'sample') out.append(h('p', { class: 'small muted' }, 'Sample store: the sales are made up. Signed in, this reads every item rung up in Shopify.'));
+    if (sd.src === 'sample' && !ty) out.append(h('p', { class: 'small muted' }, 'Sample store: the sales are made up. Signed in, this reads every item rung up in Shopify.'));
 
     // ---------- 1. the money ----------
-    const money1 = h('div', { class: 'card' }), sliders = h('div', { class: 'card' });
+    const money1 = h('div', { class: 'card' }), springBox = h('div', { class: 'card bbspring' }), sliders = h('div', { class: 'card' });
     const rest = h('div'), boxes = h('div', { class: 'card' }), freeBox = h('div', { class: 'card' });
     const debtBox = h('div', { class: 'card' }), cashBox = h('div', { class: 'card' });
-    out.append(money1, sliders, debtBox, cashBox, rest, boxes, freeBox);
+    out.append(money1, springBox, sliders, debtBox, cashBox, rest, boxes, freeBox);
     // top-up candidates: new volumes in series you carry and refills from Reorder and reinvest (vendor title lists)
     let extra = [];
     try { const X = W.SSReinvest; if (X && X.releases && X.settings) { const rs = X.settings(), rel = await X.releases(rs);
@@ -323,7 +483,32 @@
           p.cashRoom == null ? h('p', { class: 'small muted' }, 'Type today\'s bank balance on ', h('a', { href: '#/cashflow' }, 'Can I pay my bills?'), ' and this checks the growth money against your cash cushion too.') : null,
         p.short ? h('p', { class: 'small guard-line' }, '⚠ Putting back what sold needs ' + whole(p.short) + ' more than this month\'s money. Lines are kept in order (Keep in stock, Core first); the last ones say "Next month".') : null,
         p.est ? h('p', { class: 'small muted' }, p.est + ' sold item' + (p.est === 1 ? ' has' : 's have') + ' no cost in Shopify, so their cost is estimated from your margin rule. Receiving fills real costs in.') : null);
-      drawDebt(p, df, when); drawRestock(p); drawBoxes(p); drawFree(p);
+      drawSpring(p); drawDebt(p, df, when); drawRestock(p); drawBoxes(p); drawFree(p);
+    }
+
+    // ---------- fixp16 (p36 #1, #3, #5, #6): the spring buying budget and the order against it ----------
+    function drawSpring(p) {
+      const sp = spring(), ot = orderTotals();
+      const amt = h('input', { type: 'number', min: '0', step: '100', value: sp ? String(sp.amt) : '', placeholder: 'e.g. 6000', style: 'width:8em', 'aria-label': 'Spring buying budget, dollars' });
+      const saveB = h('button', { class: 'btn sm', type: 'button', onclick: () => {
+        if (!(+amt.value > 0)) return toast('Type the amount first');
+        saveSpring(+amt.value); toast('Spring buying budget saved: ' + whole(+amt.value) + ' ✓'); draw(); } }, sp ? 'Save the change' : 'Save as my spring budget');
+      const left = sp && ot ? r2(sp.amt - ot.total) : null;
+      put(springBox, h('h2', null, sp ? 'Spring buying budget: ' + whole(sp.amt) : 'Spring buying budget'),
+        sp ? h('p', { class: 'small muted' }, 'Saved ' + A.fmtDate(sp.at) + (sp.by ? ' by ' + sp.by : '') + '. A one-time amount, apart from this month\'s money above.')
+          : h('p', { class: 'small' }, 'For one big buy (spring, the holidays). Check the amount first: on ', h('a', { href: '#/cashflow', onclick: () => { A.cfBuyPre = +amt.value || null; } }, 'Can I pay my bills?'),
+            ', type it as a one-time purchase and see your lowest cash point. Then save it here.'),
+        ot && ot.lines ? [h('p', { class: 'bbspring-sum' }, h('b', null, 'On the running order list: ' + whole(ot.total) + (sp ? ' of ' + whole(sp.amt) : '')),
+            left == null ? '' : left < 0 ? ' · ' + whole(-left) + ' over' : ' · ' + whole(left) + ' left'),
+          h('ul', { class: 'small' }, ot.groups.map(g => h('li', null, g.t + ': ' + money(g.cost) + (g.unpriced ? ' (+ ' + g.unpriced + ' not priced yet)' : '') + (g.open ? '' : ' · waiting: ' + g.why)))),
+          ot.unpriced ? h('p', { class: 'small guard-line' }, '⚠ ' + ot.unpriced + ' line' + (ot.unpriced === 1 ? ' has' : 's have') + ' no cost yet, so the real total is higher.') : null,
+          ot.viaList ? h('p', { class: 'small muted' }, ot.viaList + ' priced from the list price and the vendor\'s discount.') : null]
+          : h('p', { class: 'small muted' }, 'Nothing on the running order list yet.'),
+        h('div', { class: 'row' }, h('label', { class: 'small' }, 'Amount $ ', amt), saveB,
+          sp ? h('button', { class: 'linkbtn small', type: 'button', onclick: () => { const c = CF(), was = c.spring; delete c.spring; A.save(); draw();
+            if (A.undoToast) A.undoToast('Spring budget cleared.', () => { CF().spring = was; A.save(); A.route(); }); } }, 'Clear it') : null),
+        h('p', { class: 'small' }, h('a', { href: '#/tobuy' }, 'Open the running order list ›'), sp ? [' · ', h('a', { href: '#/cashflow', onclick: () => { A.cfBuyPre = sp.amt; } }, 'See it on Can I pay my bills? ›')] : null,
+          canRemind() ? [' · ', h('button', { class: 'linkbtn small', type: 'button', onclick: () => remindIn(60, 'Check how the spring order is selling: mark down or return what sat') }, 'Remind me in 60 days')] : null));
     }
 
     // ---------- debt and money already spent ----------
@@ -368,7 +553,8 @@
           (p.full ? ' ' + p.full + ' item' + (p.full === 1 ? '' : 's') + ' sold but still ha' + (p.full === 1 ? 's' : 've') + ' enough on the shelf.' : '') +
           (p.usedSold ? ' ' + p.usedSold + ' used book' + (p.usedSold === 1 ? '' : 's') + ' sold: those come from buying used, not a reorder.' : '')));
       rest.append(card);
-      if (!p.lines.length) { add(card, h('p', null, sd.rows.length ? 'Everything that sold still has enough on the shelf. 🎉' : 'No sales in this window yet.')); return; }
+      if (!p.lines.length) { add(card, h('p', null, ty && ty.net > 0 ? 'Your sales come in as day totals, so there are no titles to list. ' + whole(p.reserved) + ' is kept to put back what sold: walk the shelves and reorder what is gone.'
+        : sd.rows.length && !ty ? 'Everything that sold still has enough on the shelf. 🎉' : 'No sales in this window yet.')); return; }
       Object.keys(TIER).forEach(k => {
         const ls = p.lines.filter(l => l.tier === k); if (!ls.length) return;
         add(card, h('h3', null, TIER[k].t + (k === 'once' ? '' : ' · ' + whole(ls.reduce((a, l) => a + l.reserve, 0)))));
@@ -485,5 +671,10 @@
   // The month's money rules as set on this screen, and the already-ordered checks, for the one-list Restock screen (restock.js)
   const money30 = () => { const b = B(); return { margins: rules(), cashRoom: cashRoom(), growPct: +b.grow, salesAdj: +b.adj, holdPct: +b.hold, committed: committedNow().total,
     debtPay: b.debtEvery === 'week' ? Math.round(+b.debtPay * 52 / 12) : +b.debtPay }; };
-  W.SSBuyBudget = Object.assign({}, PURE, { soldRows, money30, targetFor, guard, queuedFor });
+  W.SSBuyBudget = Object.assign({}, PURE, { soldRows, money30, targetFor, guard, queuedFor, typedSales, orderTotals, spring });
+  // fixp16 (p36): for Can I pay my bills? (save the what-if as the spring budget), Purchase history and Ask
+  A.springBudget = spring;
+  A.saveSpring = saveSpring;
+  A.stockBought = stockBought;
+  A.sectionSales = () => { const c = ((S().cashflow || {})[site()]) || {}; return isMgr() && c.secs && (c.secs.rows || []).length ? Object.assign({ rank: sectionRank(c.secs.rows, 3) }, c.secs) : null; };
 })();

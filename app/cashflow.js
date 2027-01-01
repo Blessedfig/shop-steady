@@ -806,6 +806,11 @@
       );
     // what-if state (not saved)
     const st = (view.st = view.st || { salesAdj: 0, buy: 0, buyOn: addDays(today(), 7) });
+    // fixp16 (p36 #5): Buying budget's "Try it on Can I pay my bills?" brings its amount
+    if (A.cfBuyPre > 0) {
+      st.buy = Math.round(+A.cfBuyPre);
+      A.cfBuyPre = null;
+    }
     const box = h('div');
     const draw = () => {
       const f = forecast(Object.assign({}, o, st)),
@@ -998,14 +1003,53 @@
       placeholder: 'e.g. 2500',
       'aria-label': 'One-time purchase amount',
     });
-    const buyOn = h('input', { type: 'date', value: st.buyOn, 'aria-label': 'When you would pay it' });
+    // fixp16 (p36 #5): a typed date counts as soon as it is a whole date (not only on change), inside the 90 days shown
+    const buyOn = h('input', {
+      type: 'date',
+      value: st.buyOn,
+      min: today(),
+      max: addDays(today(), 90),
+      'aria-label': 'When you would pay it',
+    });
+    const buySay = h('span', { class: 'small muted cfbuysay', role: 'status' });
+    const spSay = h('p', { class: 'small cfspring' });
+    const sayBuy = () => {
+      buySay.textContent = st.buy > 0 ? whole(st.buy) + ' on ' + A.fmtDate(st.buyOn) : '';
+      const sp = A.springBudget && A.springBudget();
+      spSay.replaceChildren(
+        ...(sp
+          ? ['Your spring buying budget: ' + whole(sp.amt) + '. ', h('a', { href: '#/buybudget' }, 'Buying budget ›')]
+          : []),
+      );
+    };
     const upd = () => {
-      st.buy = +buyIn.value || 0;
-      st.buyOn = buyOn.value || st.buyOn;
+      st.buy = A.amt ? A.amt(buyIn.value) || 0 : +buyIn.value || 0;
+      const d = buyOn.value;
+      if (/^\d{4}-\d\d-\d\d$/.test(d) && d >= today() && d <= addDays(today(), 90)) st.buyOn = d;
+      sayBuy();
       draw();
     };
     buyIn.addEventListener('input', upd);
+    buyOn.addEventListener('input', upd);
     buyOn.addEventListener('change', upd);
+    const spBtn =
+      isMgr() && A.saveSpring
+        ? h(
+            'button',
+            {
+              class: 'btn ghost sm',
+              type: 'button',
+              onclick: () => {
+                if (!(st.buy > 0)) return toast('Type the purchase amount first');
+                A.saveSpring(st.buy, st.buyOn);
+                toast('Saved as your spring buying budget: ' + whole(st.buy) + ' ✓');
+                sayBuy();
+              },
+            },
+            'Save this as my spring budget',
+          )
+        : null;
+    sayBuy();
     v.append(
       box,
       h(
@@ -1017,9 +1061,17 @@
           'div',
           { class: 'f' },
           h('span', null, 'Can I afford a one-time purchase? (a big order, equipment, a repair)'),
-          h('div', { class: 'row' }, buyIn, buyOn),
+          h('div', { class: 'row' }, buyIn, buyOn, buySay),
         ),
-        h('p', { class: 'small muted' }, "These don't save anything. Move them and watch the lowest point."),
+        spBtn ? h('div', { class: 'row' }, spBtn) : null,
+        spSay,
+        h(
+          'p',
+          { class: 'small muted' },
+          spBtn
+            ? 'Moving these saves nothing. Save this as my spring budget keeps the amount for Buying budget.'
+            : "These don't save anything. Move them and watch the lowest point.",
+        ),
       ),
     );
     setSales();

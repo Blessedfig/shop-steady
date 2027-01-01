@@ -45,6 +45,8 @@
   }
   function inventory(v){
     v.append(head('Stock · '+A.site().name, 'Inventory and reorders', 'What you have, what is running low, and a suggested order per vendor.'+(A.demo ? ' Demo: made-up stock.' : '')));
+    // fixp16 (p36 #2): what to do with stock that didn't sell (return, mark down, sale table), with or without Shopify
+    if (A.VIEWS.buybudget && A.viewOn('buybudget') && (A.RANK[S().tier] || 0) >= A.RANK.manager) v.append(h('p',{class:'small invsat'}, h('a',{href:'#/buybudget/sat'}, (A.words && A.words().isBook ? 'Books' : 'Stock')+' that sat: what to do ›')));
     const days = S().cover || 14;
     const list = items();
     // A real store with nothing in yet: no wall of zeros, just what fills it (the card above, fillin.js) and the

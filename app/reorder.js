@@ -379,8 +379,11 @@
         h(
           'p',
           { class: 'small' },
-          st.auto.on
-            ? 'On. ' +
+          // fixp16 (p36 #4): a Shopify store whose Shopify isn't connected yet: nothing can sell down, so no "Last check"
+          st.auto.on && A.usesShopify && A.usesShopify() && A.daySales && A.daySales.noSync && A.daySales.noSync()
+            ? "On, but waiting for Shopify: it isn't connected, so no sales come in to refill from. Nothing is added until it is."
+            : st.auto.on
+              ? 'On. ' +
                 // p5 (p12): a store without Shopify refills from its own Inventory counts
                 (A.usesShopify && !A.usesShopify()
                   ? 'Every time your Inventory counts change'
@@ -389,7 +392,7 @@
                 (lastRun || st.auto.last
                   ? ' Last check ' + A.fmtTime(lastRun || st.auto.last) + (n ? ': ' + n + ' new.' : '.')
                   : '')
-            : 'Off. Turn it on to add sold-down titles here by themselves.',
+              : 'Off. Turn it on to add sold-down titles here by themselves.',
         ),
         h('label', { class: 'checkrow' }, on, 'Refill from Keep in stock'),
         h('label', { class: 'checkrow' }, m12, 'Manga: always reorder vol 1 and 2 when later volumes are on the shelf'),
