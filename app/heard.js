@@ -1219,7 +1219,15 @@
         value: (aims()[i] || {}).t || '',
         'aria-label': 'Aim ' + (i + 1),
         placeholder: [
-          'Example: customers leave with the right book',
+          A.forKind(
+            {
+              bookstore: 'Example: customers leave with the right book',
+              games: 'Example: new players feel welcome at the tables',
+              cafe: 'Example: the line keeps moving and people still feel greeted',
+              nocounter: 'Example: every house looks the same on every visit',
+            },
+            'Example: customers leave with what they came for',
+          ),
           'Example: nobody closes alone',
           'Example: keep the lights paid',
         ][i],

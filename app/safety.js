@@ -186,7 +186,7 @@
   const AREA = k => ({shifts:'Schedule and clock', pay:'Pay', payroll:'Payroll', exp:'Expenses', inv:'Inventory', people:'Customers', notes:'Notes', hr:'People files', custmem:'Customer memory', setup:'Setup', mods:'Modules', tax:'Tax records', safe:'Safe', till:'Till', receiving:'Receiving', handbook:'Handbook', training:'Training',
     // Wave 11 (zv344 #5): every shared area has a plain name in the Undo list
     voice:'Team posts', scans:'Scan counts', writeoffs:'Write-offs', trips:'Trips', costs:'Costs', staffnotes:'Staff notes', decisions:'Decisions', requests:'Requests', events:'Events',
-    opps:'Opportunities', wants:'Wanted books', social:'Social posts', quests:'Quests', cal:'Calendar', ramp:'First days plans', handmoney:'Handover money', handoff:'Shift handoff',
+    opps:'Opportunities', get wants(){ return A.words().isBook ? 'Wanted books' : 'Customer wants'; }, social:'Social posts', quests:'Quests', cal:'Calendar', ramp:'First days plans', handmoney:'Handover money', handoff:'Shift handoff',
     skills:'Skill levels', cashflow:'Cash flow', arrivals:'Arrivals', keep:'Keep in stock', listorders:'Customer lists and reorders', knowhow:'Know-how', guideReports:'Guide reports',
     trends:'What will sell', compare:'Compare', checkup:'Checkup', duties:'Owner duties', upkeep:'Upkeep', stays:'Rentals', aimport:'AI chat imports', bookmix:'Book mix', usedin:'Used books in',
     oneoff:'One-off items', intake:'Book intake', staysafe:'Staying safe', changeline:'Changing what you sell', posguide:'Register guide', household:'Household money',

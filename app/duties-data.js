@@ -91,7 +91,7 @@
       why:'One sitting a week means bigger orders, fewer shipping charges, and no customer\'s book forgotten.',
       auto:'"To buy" builds one list per vendor from what sold, what\'s low and what customers asked for.', next:'Placing orders stays yours: vendors have no ordering API the app may use, and the app never buys.',
       steps:['Open the Running order list.','Go vendor by vendor; order on their site.','Mark each list ordered.'], href:'#/tobuy'},
-    {id:'customers', area:'store', every:'week', due:{wd:2}, t:'Customers: call back, hold-shelf, special orders that are late', level:'half', show:c => c.sells,
+    {id:'customers', area:'store', every:'week', due:{wd:2}, get t(){ const A = window.SSApp; return A && A.noCounter && A.noCounter() ? 'Customers: call back, and check in on the regulars' : A && A.words && !A.words().isBook ? 'Customers: call back, and orders that are late' : 'Customers: call back, hold-shelf, special orders that are late'; }, level:'half', show:c => c.sells,
       why:'A customer who hears from you before they have to ask comes back.',
       auto:'Which box is whose matches arrivals to waiting orders and writes the text for you.', next:'Texting stays one tap per person (no texting service is connected).',
       steps:['Open Are my orders all in?','Text everyone whose book is in.','Call anyone waiting more than 2 weeks.'], href:'#/allin'},

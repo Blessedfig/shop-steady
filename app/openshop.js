@@ -82,7 +82,34 @@
       week: burn > 0 && m > 0 && m < 100 ? Math.ceil(burn / (m / 100) / 4.33) : null,
     };
   };
-  const api = { BUD, budget, progress, afford };
+  // Jan 1 2027 (k05, k09): no dollar ranges, so each line says how to get a real number. Keys as in BUD; `away` = work
+  // done at the customer's place (cleaning, lawn, contractor): its own labels, and no build-out line.
+  const HOW = {
+    stock: 'Write the first order line by line with a supplier, then add freight.',
+    fixtures: 'Measure first. Price it new and used: closing stores sell theirs for much less.',
+    pos: "The register company's site lists the price of each piece.",
+    deposit: 'Ask the landlord: deposit, first month, and what you pay on top of rent.',
+    build: 'Get two written quotes. Ask the landlord what they will pay for.',
+    signs: 'Ask one sign shop for a price, and the city if the sign needs a permit.',
+    ins: 'Ask two local agents for a quote. Tell them rent, stock value and number of people.',
+    legal: "Add up the fees in Start or register a business. Ask a lawyer's price for reading the lease.",
+    other: 'List them one by one. Small things add up.',
+    reserve: 'Monthly costs times 3 is a common goal.',
+  };
+  const AWAY = {
+    stock: ['Supplies to start', 'Write what one crew uses in a month and price it at one store.'],
+    fixtures: ['Tools and equipment', 'List what one crew carries. Price it new and used.'],
+    pos: ['Taking payment (card reader, invoices)', 'Often free to start. Look up the fee on each payment.'],
+    deposit: ['Car, van or trailer', 'Repairs, racks, or a down payment. Ask your insurer what work use adds.'],
+    signs: ['Signs and shirts', 'Ask one print shop for car magnets and shirts.'],
+    ins: [
+      'Insurance and bond (first payment)',
+      "Ask two local agents for liability, a bond and the work vehicle. Workers' comp too if you hire.",
+    ],
+    legal: ['Legal, permits and fees', 'Add up the fees in Start or register a business.'],
+    other: ['Other (website, flyers, phone)', HOW.other],
+  };
+  const api = { BUD, HOW, AWAY, budget, progress, afford };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     return;
@@ -156,89 +183,452 @@
     const w = W(),
       book = !!w.isBook && picked(),
       kind = ((S().setup || {})[site()] || {}).type || 'bookstore';
-    const list = [
+    const cafe = A.suits({ only: ['cafe'] }),
+      games = A.suits({ only: ['games'] });
+    const list = A.noCounter()
+      ? awayStages(kind)
+      : [
+          {
+            t: 'Is it for you?',
+            not: "When not to: don't quit your job or sign anything before you know the sales you need each week.",
+            steps: [
+              s(
+                'what',
+                'Read what it takes to run one',
+                'A normal day, the money and what trips new owners, on one page.',
+                '#/whatittakes/' + (A.D.BUSINESS_TYPES[kind] ? kind : 'bookstore'),
+                null,
+                { visit: true },
+              ),
+              s(
+                'hours',
+                'Count the hours',
+                'Most small stores open 6 days a week. Write who covers the days you are sick or away.',
+              ),
+              s(
+                'moneypic',
+                'Can I afford it?',
+                'Your savings, opening costs, monthly costs and your own pay. The app turns them into months covered and the sales you need each week.',
+                '#/openshop/afford',
+                AUTO.afford,
+              ),
+              s(
+                'margin',
+                'See how prices and margins work',
+                'A $20 ' + w.thing + ' might leave you $8. This shows where the rest goes.',
+                '#/ripple/price',
+              ),
+              s(
+                'decide',
+                'Plan the decision to open',
+                'Opening costs, monthly costs and your pay: the sales you need, and what is deducted when.',
+                '#/decide/open',
+                AUTO.decided,
+              ),
+              s(
+                'talk',
+                book
+                  ? 'Talk to two bookstore owners, or work a week in one'
+                  : 'Talk to two owners of a store like yours',
+                'Ask what surprised them in year one. Most say the hours.',
+              ),
+            ],
+          },
+          {
+            t: 'Where',
+            not: "When not to: don't sign a lease before you know your numbers (stage 1) and the zoning says yes.",
+            steps: [
+              s(
+                'lease',
+                'Learn the lease words before you look',
+                'Gross, triple net, CAM: what each one costs you.',
+                '#/lesson/property',
+                lesson('property'),
+              ),
+              s(
+                'zoning',
+                'Check the zoning allows a store there',
+                'One call or email to the city. The step says who to ask.',
+                '#/govpath',
+                gov('zoning'),
+              ),
+              s(
+                'building',
+                'Your building: what it needs',
+                'Heat, roof, exits, restroom: what to check before you sign.',
+                '#/building',
+                AUTO.building,
+              ),
+              s(
+                'space',
+                'Sketch your space',
+                'Where the counter, shelves and events go, before you buy fixtures.',
+                '#/space',
+                AUTO.space,
+              ),
+              s(
+                'permits',
+                'Ask about build-out and sign permits',
+                'The city may want a permit for remodeling or a sign.',
+                '#/govpath',
+                gov('signpermit'),
+              ),
+            ],
+          },
+          {
+            t: 'Papers',
+            not: "When not to: don't pay a service to file free forms. Each form's real price is on the government page.",
+            steps: [
+              s(
+                'structure',
+                'Pick your business structure (LLC or sole owner)',
+                'It decides your taxes and what is at risk.',
+                '#/lesson/structure',
+                () => lesson('structure')() || gov('llc')(),
+              ),
+              s(
+                'ein',
+                'Get your EIN (federal tax number)',
+                'Free from the IRS, about 10 minutes online.',
+                '#/govpath',
+                gov('ein'),
+              ),
+              cafe
+                ? s(
+                    'food',
+                    'Ask the health department what your food license needs',
+                    'Before you build: they look at the plan, the sinks and the fridges.',
+                    '#/govpath',
+                  )
+                : null,
+              s('permit', "Get your seller's permit", 'It lets you collect sales tax.', '#/govpath', gov('permit')),
+              s(
+                'resale',
+                'Fill in a resale certificate for each vendor',
+                "So you don't pay sales tax on stock you resell.",
+                '#/papers/s211', // fixp5 (p11): the papers kit has every state's form; Start or register may not
+                gov('s211'),
+              ),
+              book
+                ? s(
+                    'used',
+                    'Used books: check the secondhand dealer rule',
+                    'Some towns want a license to buy used goods from the public.',
+                    '#/govpath',
+                    gov('secondhand'),
+                  )
+                : null,
+              s(
+                'papers',
+                'Gather your business papers',
+                'EIN letter and resale certificate in one place; storefront photos once you have a space. Vendors ask for them.',
+                '#/papers',
+              ),
+            ],
+          },
+          {
+            t: 'Money',
+            not: "When not to: don't borrow for everything, and never count the reserve as stock money.",
+            steps: [
+              s(
+                'budget',
+                'Fill in your startup budget',
+                'The budget card below. Three lines or more ticks this.',
+                '#/openshop/budget',
+                AUTO.budget,
+              ),
+              s(
+                'cash',
+                'Learn cash flow and a safety cushion',
+                'Profitable stores still close when the cash runs out.',
+                '#/lesson/cash',
+                lesson('cash'),
+              ),
+              s(
+                'bank',
+                'Open a business bank account',
+                "Keep the store's money apart from yours. Bring your EIN letter and your LLC papers.",
+              ),
+              s(
+                'plan',
+                'Write the business plan',
+                'The app teaches each part while you fill it in.',
+                '#/bizplan',
+                AUTO.bizplan,
+              ),
+              s(
+                'loan',
+                'Get loan-ready (only if you borrow)',
+                'What a lender checks, and your answers in one package.',
+                '#/loanready',
+                AUTO.loanready,
+              ),
+              s(
+                'grants',
+                'Look for grants and local loans',
+                'Small towns often set money aside for new downtown stores.',
+                '#/opps',
+              ),
+            ],
+          },
+          {
+            t: 'Vendors',
+            not: "When not to: don't buy all your stock on terms. Net 30 comes due before most opening stock sells.",
+            steps: [
+              s(
+                'vb',
+                'Learn how vendor accounts work',
+                'Terms, minimums, discounts and returns, in plain words.',
+                '#/vendorbasics',
+              ),
+              book
+                ? s(
+                    'wholesale',
+                    'Open a wholesaler account',
+                    "One account for many publishers and small orders. Most stores use a national book wholesaler (Bookazine has a guide here). The booksellers' association is an option: members share vendor tips.",
+                    '#/guide/bookazine',
+                    guide('bookazine'),
+                  )
+                : s(
+                    'wholesale',
+                    A.suits({ only: ['games'] })
+                      ? 'Open your first distributor account'
+                      : 'Open your first wholesale account',
+                    A.suits({ only: ['games'] })
+                      ? 'One game distributor to start (Universal, ACD or PHD): many publishers on one order. Ask about minimums and allocations.'
+                      : A.suits({ only: ['cafe'] })
+                        ? 'A roaster, a dairy or grocery supplier, and one foodservice distributor for cups and dry goods.'
+                        : 'Each guide says where to click and what they ask for.',
+                    A.suits({ only: ['games', 'cafe'] }) ? '#/vendors' : '#/guides',
+                  ),
+              book
+                ? s(
+                    'publisher',
+                    'Open your first publisher account',
+                    'Better discount, with a minimum. Penguin Random House is a common first one.',
+                    '#/guide/prh',
+                    guide('prh'),
+                  )
+                : null,
+              A.suits({ not: ['cafe', 'nocounter'] }) &&
+                s(
+                  'faire',
+                  games ? 'Open a Faire account for the extras' : 'Open a Faire account for gifts',
+                  (games ? 'Dice, mugs and gifts from small makers' : 'Small makers') +
+                    ', small first orders, terms at checkout.',
+                  '#/guide/faire',
+                  guide('faire'),
+                ),
+              book
+                ? s(
+                    'usedsrc',
+                    'Plan where used books come from',
+                    'Buying from the public: what to take and what to offer.',
+                    '#/lesson/buyused',
+                    lesson('buyused'),
+                  )
+                : null,
+              s(
+                'vendors',
+                'Add your vendors in the app',
+                'Tick the ones you use and how each takes orders.',
+                '#/handover/vendors',
+                ho('vendors'),
+              ),
+            ],
+          },
+          {
+            t: 'First stock',
+            not: "When not to: don't take a vendor's starter list without checking it line by line.",
+            steps: [
+              s(
+                'choose',
+                'Choose what to sell first',
+                'Compare a few lines, then test one.',
+                '#/firststock',
+                AUTO.firststock,
+              ),
+              s(
+                'test',
+                'Test one line before the big order',
+                'A small order, sold to real customers, tells you more than a guess.',
+                '#/firststock',
+              ),
+              book
+                ? s('mix', 'Decide your book mix', 'New, used, kids, local: how much shelf each one gets.', '#/bookmix')
+                : null,
+              s(
+                'order',
+                'Size the opening order and keep money back',
+                'Order wide first, then deeper once something sells. Keep about 30% of your stock money back for reorders (rough guide: no study sets that number).',
+              ),
+              s(
+                'keep',
+                cafe ? 'List what you never want to run out of' : 'List what should always be on the shelf',
+                'The app tells you when one runs low.',
+                '#/keepstock',
+              ),
+            ],
+          },
+          {
+            t: 'Set up the store',
+            not: "When not to: don't hire before you know your busy hours. Run the first weeks yourself if you can.",
+            steps: [
+              s(
+                'reg',
+                'Pick your register',
+                'Shopify POS or another: the app follows your pick.',
+                '#/register',
+                AUTO.register,
+              ),
+              s(
+                'fixtures',
+                cafe ? 'Equipment, tables and signs' : 'Shelves, fixtures and signs',
+                'Walk the store as a customer: can you see the counter and the ' +
+                  (book ? 'new releases' : cafe ? 'menu' : 'best sellers') +
+                  ' from the door?',
+              ),
+              s(
+                'insure',
+                'Insurance before the doors open',
+                'Stock, fixtures and a customer who slips. The landlord will ask.',
+                '#/lesson/insurance',
+                lesson('insurance'),
+              ),
+              s(
+                'team',
+                'Add your team (if you hire)',
+                'Each person gets a PIN for the store tablet.',
+                '#/team',
+                AUTO.team,
+              ),
+              s(
+                'lists',
+                'Write your opening and closing checklists',
+                'Your team taps through these every day.',
+                '#/checklists',
+                AUTO.lists,
+              ),
+              s(
+                'tablet',
+                'Set up the cash drawer and store tablet',
+                'Open the app on the counter tablet and tap Store mode.',
+                '#/kiosk',
+              ),
+            ],
+          },
+          {
+            t: 'Opening week and the first 90 days',
+            not: "When not to: don't judge the store by opening week. Judge it by weeks 6 to 12.",
+            steps: [
+              s(
+                'soft',
+                'Soft open a few days before the big day',
+                'Friends and neighbors first. Fix what they trip on.',
+              ),
+              s(
+                'event',
+                'Plan an opening event',
+                games
+                  ? 'An open table day: free demo games and someone to teach them.'
+                  : 'Small towns show up for a ribbon cutting and cookies.',
+                '#/events',
+                AUTO.event,
+              ),
+              book
+                ? s(
+                    'club',
+                    'Start your first book club',
+                    'One night a month. A book club copy sold ahead is a regular.',
+                    '#/events',
+                  )
+                : games
+                  ? s(
+                      'club',
+                      'Start a weekly game night',
+                      'The same night every week, so players can plan on it.',
+                      '#/events',
+                    )
+                  : s(
+                      'club',
+                      'Plan one regular event',
+                      'The same night each month, so people can plan on it.',
+                      '#/events',
+                    ),
+              s('post', "Tell the town you're open", 'A photo of the front door is enough.', '#/socialhub'),
+              s(
+                'weekly',
+                'Each week: read the weekly summary',
+                'Sales, costs and what is left over, every Monday.',
+                '#/week',
+              ),
+              s(
+                'day90',
+                'Day 90: check cash against your plan',
+                'What came in, what went out, and how many months the cushion has left.',
+                '#/cashflow',
+              ),
+            ],
+          },
+        ];
+    // A step whose screen is off for this store stays as a plain tick (no dead link).
+    list.forEach(st => {
+      st.steps = st.steps.filter(Boolean).map(x => {
+        const v = (x.href.match(/^#\/([a-z]+)/) || [])[1];
+        return v && v !== 'openshop' && !(A.VIEWS[v] && A.viewOn(v)) ? Object.assign({}, x, { href: '' }) : x;
+      });
+    });
+    return list;
+  }
+  // Jan 1 2027 (k05): work done at the customer's place has no shelves, lease or register. Same step ids where the step
+  // is the same, so a tick stays if the kind changes.
+  function awayStages(kind) {
+    return [
       {
         t: 'Is it for you?',
-        not: "When not to: don't quit your job or sign anything before you know the sales you need each week.",
+        not: "When not to: don't quit your job before you know how many jobs you need each week.",
         steps: [
           s(
             'what',
             'Read what it takes to run one',
             'A normal day, the money and what trips new owners, on one page.',
-            '#/whatittakes/' + (A.D.BUSINESS_TYPES[kind] ? kind : 'bookstore'),
+            '#/whatittakes/' + kind,
             null,
             { visit: true },
           ),
-          s(
-            'hours',
-            'Count the hours',
-            'Most small stores open 6 days a week. Write who covers the days you are sick or away.',
-          ),
+          s('hours', 'Count the hours', 'Driving and quotes count too. Write who covers the days you are sick.'),
           s(
             'moneypic',
             'Can I afford it?',
-            'Your savings, opening costs, monthly costs and your own pay. The app turns them into months covered and the sales you need each week.',
+            'Your savings, opening costs, monthly costs and your own pay, turned into months covered.',
             '#/openshop/afford',
             AUTO.afford,
           ),
           s(
-            'margin',
-            'See how prices and margins work',
-            'A $20 ' + w.thing + ' might leave you $8. This shows where the rest goes.',
-            '#/ripple/price',
-          ),
-          s(
             'decide',
             'Plan the decision to open',
-            'Opening costs, monthly costs and your pay: the sales you need, and what is deducted when.',
+            'Opening costs, monthly costs and your pay: the sales you need.',
             '#/decide/open',
             AUTO.decided,
           ),
-          s(
-            'talk',
-            book ? 'Talk to two bookstore owners, or work a week in one' : 'Talk to two owners of a store like yours',
-            'Ask what surprised them in year one. Most say the hours.',
-          ),
+          s('talk', 'Talk to two owners who do this work', 'Ask what surprised them in year one.'),
         ],
       },
       {
-        t: 'Where',
-        not: "When not to: don't sign a lease before you know your numbers (stage 1) and the zoning says yes.",
+        t: 'Where you work from',
+        not: "When not to: don't rent an office before the work needs one.",
         steps: [
           s(
-            'lease',
-            'Learn the lease words before you look',
-            'Gross, triple net, CAM: what each one costs you.',
-            '#/lesson/property',
-            lesson('property'),
-          ),
-          s(
             'zoning',
-            'Check the zoning allows a store there',
-            'One call or email to the city. The step says who to ask.',
+            'Ask the city about a business run from home',
+            'Some cities want a permit. One call or email answers it.',
             '#/govpath',
             gov('zoning'),
           ),
           s(
-            'building',
-            'Your building: what it needs',
-            'Heat, roof, exits, restroom: what to check before you sign.',
-            '#/building',
-            AUTO.building,
-          ),
-          s(
-            'space',
-            'Sketch your space',
-            'Where the counter, shelves and events go, before you buy fixtures.',
-            '#/space',
-            AUTO.space,
-          ),
-          s(
-            'permits',
-            'Ask about build-out and sign permits',
-            'The city may want a permit for remodeling or a sign.',
-            '#/govpath',
-            gov('signpermit'),
+            'car',
+            'Pick the car or van, and what rides in it',
+            'Ask your insurer first: a personal policy may not cover work.',
           ),
         ],
       },
@@ -260,34 +650,19 @@
             '#/govpath',
             gov('ein'),
           ),
-          s('permit', "Get your seller's permit", 'It lets you collect sales tax.', '#/govpath', gov('permit')),
           s(
-            'resale',
-            'Fill in a resale certificate for each vendor',
-            "So you don't pay sales tax on stock you resell.",
-            '#/papers/s211', // fixp5 (p11): the papers kit has every state's form; Start or register may not
-            gov('s211'),
+            'permit',
+            'Ask your state if your service is taxed',
+            "Some states tax this work and some don't. If yours does, you need a permit before the first job.",
+            '#/govpath',
+            gov('permit'),
           ),
-          book
-            ? s(
-                'used',
-                'Used books: check the secondhand dealer rule',
-                'Some towns want a license to buy used goods from the public.',
-                '#/govpath',
-                gov('secondhand'),
-              )
-            : null,
-          s(
-            'papers',
-            'Gather your business papers',
-            'EIN letter and resale certificate in one place; storefront photos once you have a space. Vendors ask for them.',
-            '#/papers',
-          ),
+          s('papers', 'Gather your business papers', 'EIN letter and proof of insurance in one place.', '#/papers'),
         ],
       },
       {
         t: 'Money',
-        not: "When not to: don't borrow for everything, and never count the reserve as stock money.",
+        not: "When not to: don't borrow for everything, and never spend the reserve on gear.",
         steps: [
           s(
             'budget',
@@ -299,15 +674,11 @@
           s(
             'cash',
             'Learn cash flow and a safety cushion',
-            'Profitable stores still close when the cash runs out.',
+            'Businesses with plenty of work still close when the cash runs out.',
             '#/lesson/cash',
             lesson('cash'),
           ),
-          s(
-            'bank',
-            'Open a business bank account',
-            "Keep the store's money apart from yours. Bring your EIN letter and your LLC papers.",
-          ),
+          s('bank', 'Open a business bank account', 'Keep the business money apart from yours. Bring your EIN letter.'),
           s(
             'plan',
             'Write the business plan',
@@ -322,175 +693,65 @@
             '#/loanready',
             AUTO.loanready,
           ),
+        ],
+      },
+      {
+        t: 'Supplies and first customers',
+        not: "When not to: don't buy gear for a second crew before the first one is full.",
+        steps: [
+          s('gear', 'Buy supplies and tools for one crew', 'Keep the label and the safety sheet for every product.'),
           s(
-            'grants',
-            'Look for grants and local loans',
-            'Small towns often set money aside for new downtown stores.',
-            '#/opps',
+            'price',
+            'Work out your price for one job',
+            'People times hours, plus the drive, times what an hour really costs you. Add supplies and what you want to keep.',
+          ),
+          s(
+            'visit',
+            'Write what a normal visit covers, and what costs extra',
+            'One page. Hand it over with the price.',
+          ),
+          s(
+            'trial',
+            'Do two or three jobs for people you know',
+            'Time each one. Fix your price before you take on more.',
           ),
         ],
       },
       {
-        t: 'Vendors',
-        not: "When not to: don't buy all your stock on terms. Net 30 comes due before most opening stock sells.",
+        t: 'Set up the crew',
+        not: "When not to: don't hire before your own week is full.",
         steps: [
-          s(
-            'vb',
-            'Learn how vendor accounts work',
-            'Terms, minimums, discounts and returns, in plain words.',
-            '#/vendorbasics',
-          ),
-          book
-            ? s(
-                'wholesale',
-                'Open a wholesaler account',
-                "One account for many publishers and small orders. Most stores use a national book wholesaler (Bookazine has a guide here). The booksellers' association is an option: members share vendor tips.",
-                '#/guide/bookazine',
-                guide('bookazine'),
-              )
-            : s(
-                'wholesale',
-                A.suits({ only: ['games'] })
-                  ? 'Open your first distributor account'
-                  : 'Open your first wholesale account',
-                A.suits({ only: ['games'] })
-                  ? 'One game distributor to start (Universal, ACD or PHD): many publishers on one order. Ask about minimums and allocations.'
-                  : A.suits({ only: ['cafe'] })
-                    ? 'A roaster, a dairy or grocery supplier, and one foodservice distributor for cups and dry goods.'
-                    : 'Each guide says where to click and what they ask for.',
-                A.suits({ only: ['games', 'cafe'] }) ? '#/vendors' : '#/guides',
-              ),
-          book
-            ? s(
-                'publisher',
-                'Open your first publisher account',
-                'Better discount, with a minimum. Penguin Random House is a common first one.',
-                '#/guide/prh',
-                guide('prh'),
-              )
-            : null,
-          A.suits({ not: ['cafe', 'nocounter'] }) &&
-            s(
-              'faire',
-              'Open a Faire account for gifts',
-              'Small makers, small first orders, terms at checkout.',
-              '#/guide/faire',
-              guide('faire'),
-            ),
-          book
-            ? s(
-                'usedsrc',
-                'Plan where used books come from',
-                'Buying from the public: what to take and what to offer.',
-                '#/lesson/buyused',
-                lesson('buyused'),
-              )
-            : null,
-          s(
-            'vendors',
-            'Add your vendors in the app',
-            'Tick the ones you use and how each takes orders.',
-            '#/handover/vendors',
-            ho('vendors'),
-          ),
-        ],
-      },
-      {
-        t: 'First stock',
-        not: "When not to: don't take a vendor's starter list without checking it line by line.",
-        steps: [
-          s(
-            'choose',
-            'Choose what to sell first',
-            'Compare a few lines, then test one.',
-            '#/firststock',
-            AUTO.firststock,
-          ),
-          s(
-            'test',
-            'Test one line before the big order',
-            'A small order, sold to real customers, tells you more than a guess.',
-            '#/firststock',
-          ),
-          book
-            ? s('mix', 'Decide your book mix', 'New, used, kids, local: how much shelf each one gets.', '#/bookmix')
-            : null,
-          s(
-            'order',
-            'Size the opening order and keep money back',
-            'Order wide first, then deeper once something sells. Keep about 30% of your stock money back for reorders (rough guide: no study sets that number).',
-          ),
-          s('keep', 'List what should always be on the shelf', 'The app tells you when one runs low.', '#/keepstock'),
-        ],
-      },
-      {
-        t: 'Set up the store',
-        not: "When not to: don't hire before you know your busy hours. Run the first weeks yourself if you can.",
-        steps: [
-          s(
-            'reg',
-            'Pick your register',
-            'Shopify POS or another: the app follows your pick.',
-            '#/register',
-            AUTO.register,
-          ),
-          s(
-            'fixtures',
-            'Shelves, fixtures and signs',
-            'Walk the store as a customer: can you see the counter and the ' +
-              (book ? 'new releases' : 'best sellers') +
-              ' from the door?',
-          ),
           s(
             'insure',
-            'Insurance before the doors open',
-            'Stock, fixtures and a customer who slips. The landlord will ask.',
+            'Insurance before the first job',
+            "Damage in a customer's home, a bond, the work vehicle, and workers' comp if you hire.",
             '#/lesson/insurance',
             lesson('insurance'),
           ),
-          s('team', 'Add your team (if you hire)', 'Each person gets a PIN for the store tablet.', '#/team', AUTO.team),
+          s(
+            'reg',
+            'Say how customers pay you',
+            'Cash, checks, card or an invoice: the app follows your pick.',
+            '#/register',
+            AUTO.register,
+          ),
+          s('team', 'Add your helpers (if you hire)', 'Each person clocks in on their own phone.', '#/team', AUTO.team),
           s(
             'lists',
-            'Write your opening and closing checklists',
-            'Your team taps through these every day.',
+            'Write your start and end of day checklists',
+            'What to load, what to check before you leave a place.',
             '#/checklists',
             AUTO.lists,
-          ),
-          s(
-            'tablet',
-            'Set up the cash drawer and store tablet',
-            'Open the app on the counter tablet and tap Store mode.',
-            '#/kiosk',
           ),
         ],
       },
       {
-        t: 'Opening week and the first 90 days',
-        not: "When not to: don't judge the store by opening week. Judge it by weeks 6 to 12.",
+        t: 'The first 90 days',
+        not: "When not to: don't judge it by the first week. Judge it by weeks 6 to 12.",
         steps: [
-          s('soft', 'Soft open a few days before the big day', 'Friends and neighbors first. Fix what they trip on.'),
-          s(
-            'event',
-            'Plan an opening event',
-            'Small towns show up for a ribbon cutting and cookies.',
-            '#/events',
-            AUTO.event,
-          ),
-          book
-            ? s(
-                'club',
-                'Start your first book club',
-                'One night a month. A book club copy sold ahead is a regular.',
-                '#/events',
-              )
-            : s('club', 'Plan one regular event', 'The same night each month, so people can plan on it.', '#/events'),
-          s('post', "Tell the town you're open", 'A photo of the front door is enough.', '#/socialhub'),
-          s(
-            'weekly',
-            'Each week: read the weekly summary',
-            'Sales, costs and what is left over, every Monday.',
-            '#/week',
-          ),
+          s('post', "Tell people you're open", 'One good photo and the towns you cover.', '#/socialhub'),
+          s('review', 'Ask each happy customer for a short review', 'Ask the same day, while they are glad.'),
+          s('weekly', 'Each week: read the weekly summary', 'Sales, costs and what is left over.', '#/week'),
           s(
             'day90',
             'Day 90: check cash against your plan',
@@ -500,14 +761,6 @@
         ],
       },
     ];
-    // A step whose screen is off for this store stays as a plain tick (no dead link).
-    list.forEach(st => {
-      st.steps = st.steps.filter(Boolean).map(x => {
-        const v = (x.href.match(/^#\/([a-z]+)/) || [])[1];
-        return v && v !== 'openshop' && !(A.VIEWS[v] && A.viewOn(v)) ? Object.assign({}, x, { href: '' }) : x;
-      });
-    });
-    return list;
   }
   const autoOn = x => {
     try {
@@ -539,7 +792,8 @@
   const opening = () => isOwner() && A.viewOn('openshop') && !peek().hide && notSelling();
   // k09 (Jan 1 2027): a new account read "Opening a bookstore" before it said what it is. Neutral until a kind is picked.
   const picked = () => A.demo || !!((S().setup || {})[site()] || {}).type;
-  const title = () => (W().isBook && picked() ? 'Opening a bookstore' : 'Opening your store');
+  const title = () =>
+    W().isBook && picked() ? 'Opening a bookstore' : A.noCounter() ? 'Starting your business' : 'Opening your store';
   A.openShopCard = first => {
     if (!opening()) return null;
     const p = where();
@@ -593,7 +847,7 @@
     });
     return h(
       'li',
-      { class: 'os-step' + (on ? ' done' : '') },
+      { class: 'os-step' + (on ? ' done' : ''), 'data-step': x.id },
       h(
         'div',
         { class: 'row' },
@@ -604,7 +858,12 @@
               {
                 href: x.href,
                 // fixp4 (p11): a reading step ticks itself once it was opened from here
-                onclick: x.visit && !on ? () => ((OP().tick[x.id] = today()), A.save()) : null,
+                onclick: () => {
+                  try {
+                    sessionStorage.setItem('ss-os-left', x.id); // k09: coming back lands on the step you left
+                  } catch (e) {}
+                  if (x.visit && !on) ((OP().tick[x.id] = today()), A.save());
+                },
               },
               x.t + ' ›',
             )
@@ -644,11 +903,13 @@
           : h('p', { class: 'small muted' }, 'Type your monthly costs to see how many months the reserve covers.'),
       );
     };
+    const away = A.noCounter() ? AWAY : {};
     const box = (k, label, val, set) =>
       h(
         'label',
         { class: 'f' },
         label,
+        HOW[k] ? h('span', { class: 'small muted', style: 'display:block' }, (away[k] || [])[1] || HOW[k]) : null,
         h('input', {
           type: 'text',
           inputmode: 'decimal',
@@ -668,11 +929,18 @@
           onchange: () => A.save(),
         }),
       );
-    const lines = BUD.map(([k, bk, other]) =>
-      box(k, k === 'stock' && !w.isBook ? other + ' (' + w.things + ')' : bk, b[k], n => {
-        if (n === undefined) delete OP().bud[k];
-        else OP().bud[k] = n;
-      }),
+    const cafeFix = A.suits({ only: ['cafe'] }) ? 'Equipment, tables and fixtures' : null;
+    const lines = BUD.filter(([k]) => k !== 'build' || !A.noCounter() || b[k] > 0).map(([k, bk, other]) =>
+      box(
+        k,
+        (away[k] || [])[0] ||
+          (k === 'stock' && !w.isBook ? other + ' (' + w.things + ')' : (k === 'fixtures' && cafeFix) || bk),
+        b[k],
+        n => {
+          if (n === undefined) delete OP().bud[k];
+          else OP().bud[k] = n;
+        },
+      ),
     );
     const mo = box('mo', 'Monthly costs once open (rent, pay, bills)', o.mo, n => {
       if (n === undefined) delete OP().mo;
@@ -686,8 +954,8 @@
         'p',
         { class: 'small muted' },
         'Type what each line costs you: a quote, a price you found, or your best guess. We found no solid study of what a new ' +
-          (w.isBook ? 'bookstore' : 'store') +
-          ' costs, so the app gives no dollar ranges here.',
+          (w.isBook ? 'bookstore' : A.noCounter() ? 'business like yours' : 'store') +
+          ' costs, so the app gives no dollar ranges here. Each line says how to get a real number.',
       ),
       h('div', { class: 'os-budlines' }, lines, mo),
       out,
@@ -829,7 +1097,7 @@
       o = peek();
     v.append(
       A.head(
-        'Opening a store',
+        A.noCounter() ? 'Starting out' : 'Opening a store',
         title(),
         'From the idea to your first 90 days, in order. Each step opens the screen that does it, or says how, with a tick box.',
       ),
@@ -882,7 +1150,12 @@
     );
     // fixp4 (p11): the stages someone opened stay open when they come back (this device, per person)
     const OPEN = A.personKey ? A.personKey('ss-os-open:' + site()) : 'ss-os-open:' + site();
-    let opened = null;
+    let opened = null,
+      left0 = null;
+    try {
+      left0 = sessionStorage.getItem('ss-os-left');
+      sessionStorage.removeItem('ss-os-left');
+    } catch (e) {}
     try {
       opened = JSON.parse(localStorage.getItem(OPEN) || 'null');
     } catch (e) {}
@@ -892,7 +1165,10 @@
         'details',
         {
           class: 'card os-stage',
-          open: (opened ? opened.includes(i) : i + 1 === p.stage && p.next) ? true : null,
+          open:
+            x.steps.some(y => y.id === left0) || (opened ? opened.includes(i) : i + 1 === p.stage && p.next)
+              ? true
+              : null,
         },
         h(
           'summary',
@@ -927,15 +1203,14 @@
         { class: 'small' },
         'Every lesson in one place: ',
         h('a', { href: '#/basics' }, 'How business works ›'),
-        w.isBook
-          ? null
-          : h(
-              'span',
-              { class: 'muted' },
-              ' The steps are written for bookstores first; your kind of store has its own page under What it takes.',
-            ),
+        w.isBook ? null : h('span', null, ' · ', h('a', { href: '#/whatittakes' }, 'What it takes to run one ›')),
       ),
     );
+    if (left0 && !A.param())
+      setTimeout(() => {
+        const el = v.querySelector('[data-step="' + left0 + '"]');
+        if (el) el.scrollIntoView({ block: 'center' });
+      }, 0);
     if (A.param() === 'budget' || A.param() === 'afford')
       setTimeout(() => {
         const el = document.getElementById('os-' + A.param());
@@ -984,7 +1259,9 @@
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => {
     if (t.modules && !t.modules.includes('openshop')) t.modules.push('openshop');
     if (t.base !== 'bookstore' && !t.usesIsbn)
-      t.titles = Object.assign({}, t.titles, { openshop: 'Opening your store' });
+      t.titles = Object.assign({}, t.titles, {
+        openshop: t.fam === 'away' ? 'Starting your business' : 'Opening your store',
+      });
   });
   const B = window.SSBasicsData;
   if (B) B.learnAt = Object.assign(B.learnAt || {}, { openshop: ['cash', 'property', 'structure', 'insurance'] });

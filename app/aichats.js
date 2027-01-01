@@ -207,7 +207,7 @@
   // ---------- Ideas and town notes (#/ideas) ----------
   function noteList(kind){
     const L = kind === 'town' ? X().town : X().ideas, mine = L.filter(x => x.site === site());
-    const inp = h('input',{type:'text', maxlength:'400', 'aria-label':kind === 'town' ? 'New town note' : 'New idea', placeholder:kind === 'town' ? 'e.g. The farmers market ends the first weekend of October' : 'e.g. Priced books on the shelves in the upstairs rentals'});
+    const inp = h('input',{type:'text', maxlength:'400', 'aria-label':kind === 'town' ? 'New town note' : 'New idea', placeholder:kind === 'town' ? 'e.g. The farmers market ends the first weekend of October' : A.forKind({bookstore:'e.g. Priced books on the shelves in the upstairs rentals', games:'e.g. A beginner night once a month', cafe:'e.g. A punch card for the morning regulars', nocounter:'e.g. A move-out clean as its own price'}, 'e.g. A late opening once a month')});
     const add = () => { const t = inp.value.trim(); if (!t) return; if (AD.looksSecret(t)) return toast('That looks like a password or number that shouldn\'t be kept here.');
       L.unshift({id:uid(), site:site(), t, from:'typed', at:now(), by:A.me()}); A.save(); A.route(); };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); add(); } });

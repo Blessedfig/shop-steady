@@ -11,6 +11,16 @@
 (function () {
   const A = window.SSApp,
     P = window.SSPapers;
+  // Jan 1 2027 (k01, k04, k08): book publishers are named only to a bookstore
+  const plainWhy = t =>
+    !A.words || A.words().isBook
+      ? t
+      : t
+          .replace(' (S&S, Scholastic, Bookazine, Macmillan)', '')
+          .replace('(comics distributors like Lunar, Faire, some publishers)', '(Faire, distributors)')
+          .replace('Some publishers ask', 'Some vendors ask')
+          .replace(' Book publishers rarely ask.', '')
+          .replace(" (Scholastic above $5,000, Bookazine's credit section)", '');
   if (!A || !P) return;
   const { h, head, toast } = A;
   const S = () => A.state();
@@ -403,7 +413,7 @@
     );
     const body = h('div', { class: 'grid' });
     body.append(
-      h('p', { class: 'small' }, h('b', null, 'Why vendors ask: '), p.why),
+      h('p', { class: 'small' }, h('b', null, 'Why vendors ask: '), plainWhy(p.why)),
       h('p', { class: 'small' }, h('b', null, 'Why it helps you: '), p.mine),
     );
     if (!expert || st === 'missing') body.append(h('p', { class: 'small' }, h('b', null, 'Where to get it: '), p.get));

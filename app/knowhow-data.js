@@ -91,5 +91,41 @@
     {only:['nocounter'], names:{open:['🔑', 'Before the first job'], counter:['🏠', 'At the client\'s place'], customers:['😊', 'Talking with clients'], receive:['📦', 'Supplies'], orders:['📅', 'Bookings and requests'], floor:['🧹', 'Cleaning and the work itself'], close:['🌙', 'End of the day']}},
     {only:['cafe'], names:{counter:['☕', 'At the counter and bar'], orders:['🧁', 'Orders and pickups'], floor:['🍳', 'Kitchen, tables and cleaning']}},
     {not:['bookstore'], names:{orders:['📋', 'Orders and pickups']}}];
-  window.SSKnowData = {AREAS, STARTERS, ASK, PLACES, PLACES_FOR, AREA_NAMES};
+  // Jan 1 2027: starters that don't fit a kind: [fits (A.suits), ids]
+  const NOT_ASKED = [
+    [{not:['bookstore']}, ['jargift', 'describebook', 'paidorder']],
+    [{only:['cafe']}, ['find', 'shelving', 'dusting', 'kidsreset']],
+    [{only:['nocounter']}, ['drawerin', 'openchecks', 'greet', 'ringup', 'returns', 'sellgift', 'addons', 'find', 'kids', 'checkin', 'shelving', 'gearfix', 'pickup', 'dusting', 'kidsreset', 'display', 'drawerout', 'theft']]];
+  // ...and the ones that need their own words there: [fits, id, [title, question, example]]
+  const SAY_FOR = [
+    [{only:['nocounter']}, 'unlock', ['Get ready for the day', 'Walk me through the start of a day. What do you do before the first job?', 'Look at today\'s jobs and addresses. Load the car: clean cloths, mop heads, bottles filled. Text the first customer "on my way".']],
+    [{only:['nocounter']}, 'outof', ['When a supply runs low', 'What should people do when a bottle or the cloths run low?', 'Write it in the running-low list when you OPEN the last one, not when it is empty.']],
+    [{only:['nocounter']}, 'discounts', ['Discounts', 'Who can give a discount, and when?', 'Only the owner. Say: "Let me ask and call you back today."']],
+    [{only:['nocounter']}, 'phone', ['Answering the phone', 'How should the phone be answered, and what do people usually call about?', '"Thanks for calling (business name), this is ___." Most calls are prices and changing a day. Take a name, number and address; the owner gives the price.']],
+    [{only:['nocounter']}, 'regulars', ['Your regular customers', 'What do you do for your regulars that you don\'t do for everyone?', 'Same person every visit. Know where they like things put back.']],
+    [{only:['nocounter']}, 'cleaning', ['Looking after the gear', 'What gets cleaned at the end of a day, and how?', 'Cloths in the wash, hot. Empty the vacuum and wipe the filter. Rinse the mop bucket.']],
+    [{only:['nocounter']}, 'lockup', ['Leaving a customer\'s home', 'Walk me through leaving. What\'s the last thing you do?', 'Walk every room, lights how they were, lock the door, try the handle, put the key back in the key bag.']],
+    [{only:['nocounter']}, 'broken', ['Something breaks on a job', 'What breaks most often, and what should people do?', 'Theirs: take a photo and call the owner before you leave. Ours: finish by hand and write it down.']],
+    [{only:['nocounter']}, 'emergency', ['Emergencies', 'What should people do in an emergency at a customer\'s home?', 'Get out if it isn\'t safe. 911 first, then the owner. First aid kit is in the car.']],
+    [{only:['nocounter']}, 'handoff', ['Leaving a note for the next visit', 'What should the next person know about this customer?', 'Anything promised, anything broken, anything they asked for next time.']],
+    [{only:['nocounter']}, 'schedule', ['Making the schedule', 'How do you build the schedule? Which days fill up first?', 'Fridays fill first. Group houses by side of town. Posted a week ahead.']],
+    [{only:['nocounter']}, 'ordering', ['Buying supplies', 'How do you decide what to buy, and where from?', 'Monday: check the running-low list. Supply house for bottles, the hardware store for anything urgent.']],
+    [{only:['cafe']}, 'ordering', ['Placing the weekly order', 'How do you decide what to order each week, and where from?', 'Monday: count milk, beans and cups, then order up to the numbers on the shelf labels.']],
+    [{only:['cafe']}, 'ringup', ['Ringing up a sale', 'How do you ring up a sale here? Anything special about our register?', 'Tap the drink, the size, then the milk. Ask for a name for the cup.']],
+    [{only:['cafe']}, 'returns', ['When a drink or a plate isn\'t right', 'What do you do when someone says it isn\'t right?', 'Say sorry, make it again, no questions. Still not happy: give the money back.']],
+    [{only:['cafe']}, 'display', ['The pastry case and the counter', 'How should the case look, and who changes it?', 'Full at 7, tidied every hour, labels straight. Anything from yesterday comes out before opening.']],
+    [{only:['cafe']}, 'addons', ['Small things at checkout', 'What small things do you offer at the register, and how do you say it without being pushy?', 'Once per order: "Anything to eat with that?"']]];
+  // Three starter drink cards for a coffee shop: general starting points with the source of every number, for the owner to
+  // change. Not a recipe book and not a course. Tea and cold brew are left out: no official source was found to check them against.
+  const DRINKS = [
+    {task:'drink-espresso', t:'Espresso shot (starter)', src:['espresso: Clive Coffee', 'https://clivecoffee.com/blogs/learn/espresso-extraction-time-ratio-a-complete-guide-clive-coffee'],
+      steps:['Put 18 grams of ground coffee in the basket.', 'Level it, then press it flat and firm.', 'Lock it in and start the shot and the timer together.', 'Stop at about 36 grams in the cup.', 'Look at the timer: 25 to 30 seconds is right.'],
+      why:'Same weight in, same weight out, same time: every cup tastes the same whoever makes it.', check:'About 36 grams in 25 to 30 seconds.', whatif:'Too fast and sour: grind finer. Too slow and bitter: grind coarser. Change one thing at a time.'},
+    {task:'drink-latte', t:'Steam milk for a latte (starter)', src:['milk: Seattle Coffee Gear', 'https://www.seattlecoffeegear.com/blogs/learning-center/how-to-steam-milk-for-espresso'],
+      steps:['Start with cold milk in a cold pitcher.', 'Blow the steam wand out once, away from people.', 'Put the tip just under the top of the milk and turn the steam on. Let in a little air while the milk is still cold.', 'Lower the tip so the milk spins.', 'Stop between 140 and 155°F.', 'Wipe the wand and blow it out right away.', 'Pour over the espresso.'],
+      why:'Milk that gets too hot tastes burnt. A wand that isn\'t wiped gets crusted and dirty.', check:'Smooth and shiny like wet paint, with no big bubbles.', whatif:'Big bubbles: tap the pitcher and swirl. Too hot: pour it out and start again with cold milk. Someone has an allergy: ask before you start.'},
+    {task:'drink-drip', t:'Batch drip coffee (starter)', src:['drip: Specialty Coffee Association', 'https://sca.coffee/s/SCA_Standard_310-2021.pdf'],
+      steps:['Put a new paper filter in.', 'Weigh 55 grams of ground coffee for every liter of water.', 'Level the coffee and start the brewer.', 'Wait until it stops dripping before you move the pot.', 'Write the time on the pot.'],
+      why:'Weighing it means the first pot and the last pot taste the same.', check:'The brewer\'s water should be 195 to 205°F; the person who looks after the machine checks that.', whatif:'Weak: use a little more coffee. Been sitting a long time: pour it out and make a new one.'}];
+  window.SSKnowData = {NOT_ASKED, SAY_FOR, DRINKS, AREAS, STARTERS, ASK, PLACES, PLACES_FOR, AREA_NAMES};
 })();

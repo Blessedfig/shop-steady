@@ -502,11 +502,17 @@
               'p',
               { class: 'muted' },
               can()
-                ? A.words().isBook
-                  ? 'Nothing on the calendar yet. Add the next story time, a school visit or a delivery day below.'
-                  : A.noCounter()
-                    ? 'Nothing on the calendar yet. Add the next customer visit below.'
-                    : 'Nothing on the calendar yet. Add the next event, a delivery or a closed day below.'
+                ? 'Nothing on the calendar yet. Add ' +
+                    A.forKind(
+                      {
+                        bookstore: 'the next story time, a school visit or a delivery day',
+                        games: 'the next game night, a release day or a delivery day',
+                        cafe: 'the next big order, a music night or a delivery day',
+                        nocounter: 'the next visit, a day off or a supply run',
+                      },
+                      'the next event, a visit or a delivery day',
+                    ) +
+                    ' below.'
                 : 'Nothing on the calendar yet.',
             ),
         ahead.length

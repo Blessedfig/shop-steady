@@ -708,7 +708,7 @@
     v.append(h('div',{class:'card factsum'}, h('div',{class:'row'},
       h('div',null, h('span',{class:'small muted'},'Whole building'), h('b',{class:'big'}, show('building.total_sqft', tot.val))),
       h('div',null, h('span',{class:'small muted'},'Selling floor'), h('b',{class:'big'}, show('building.sales_floor_sqft', sales.val))),
-      h('div',null, h('span',{class:'small muted'},'Feet of shelf'), h('b',{class:'big'}, shelf.val != null ? Math.round(shelf.val) + ' ft' : '—'))),
+      A.noCounter && A.noCounter() ? null : h('div',null, h('span',{class:'small muted'},'Feet of shelf'), h('b',{class:'big'}, shelf.val != null ? Math.round(shelf.val) + ' ft' : '—'))),
       get('building.sqft_by_use') ? h('p',{class:'small'}, show('building.sqft_by_use', get('building.sqft_by_use'))) : null,
       canSee('building.sqft_by_tax_use') && get('building.sqft_by_tax_use') ? h('p',{class:'small'}, h('b',null,'For the tax split: '), show('building.sqft_by_tax_use', get('building.sqft_by_tax_use')), h('span',{class:'muted'},' (ask your tax preparer before you rely on it)')) : null,
       usedLine('building.sales_floor_sqft', 'facts')));

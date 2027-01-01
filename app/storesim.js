@@ -98,6 +98,19 @@
       ['Photo the crushed box before opening, check the packing slip against what\'s inside, and note anything damaged (Report damage) so the store can claim it.', 10, 0, 0, 'Claims need photos and a slip check, and they have deadlines.'],
       ['Shelve everything quickly; the line is waiting.', 0, 0, -30, 'No count, no damage claim, and the stock numbers go wrong.'],
       ['Leave the boxes for the owner.', 5, 0, 0, 'OK if you\'re busy, but snap the crushed box now while it shows.']], 'damage'),
+    // k09, k12: a game shop's own moments (kept for that kind only, see LEVELS gev)
+    gamenight: () => C('gamenight', '🎲', 'Friday night: 24 seats, and player number 27 walks in with a friend for the tournament.', [
+      ['Say it kindly: the seats are full. Take their names for the waiting list, and show them an open table or a demo game.', 10, 5, 0, 'They stay, they play, and the seat count stays true.'],
+      ['Squeeze them in; more players is better.', 5, 2, 0, 'Kind, but rounds run late and the prizes were planned for 24.'],
+      ['"We\'re full." and back to the register.', 0, -8, 0, 'True, but they drove here. Offer the list or an open table.']], 'gamenight'),
+    openpack: () => C('openedpacks', '🃏', 'A parent brings back a box of card packs. Two packs are open. "My son already has this set."', [
+      ['Say once packs are open we can\'t take them back. Still-sealed packs: check the return rule.', 10, 2, 0, 'Nobody can tell what was in an opened pack.'],
+      ['Take it all back for a full refund.', 0, 5, -40, 'Opened packs can\'t be sold again.'],
+      ['Take it all back for store credit.', 5, 3, -20, 'Kinder than no, but the open packs are still a loss.']]),
+    sellcards: () => C('buycards', '💼', 'Someone puts a binder of cards on the counter: "What will you give me for these?"', [
+      ['Don\'t name a price. Take their name, number and photos of the best ones for the person who prices cards.', 10, 3, 0, 'The owner decides what we buy and what we pay.'],
+      ['Look one up on your phone and offer half.', 0, 2, -30, 'One wrong price on a good card costs more than a day of sales.'],
+      ['"We don\'t buy cards."', 0, -6, 0, 'The store might want them. Let the owner look.']]),
     registerdown: () => C('registerdown', '🖥️', 'The tablet freezes in the middle of a sale. A customer is waiting with cash.', [
       ['Check the plug, hold power to restart. Still down: take cash and write the sale on paper (title, price, time) to ring in later. Text the owner.', 10, 3, 0, 'Keep selling on paper; never write card numbers down.'],
       ['Close the store until it works.', 0, -10, -60, 'You lose every sale while it\'s down.'],
@@ -118,6 +131,7 @@
   };
   // Owner rules that aren't on Store rules (kept here, plain).
   const OWN = {
+    gamenight: 'Seats are limited, so the count stays true. Full? Take names for a waiting list and offer an open table.',
     bigbills: 'Mornings the drawer is short on change. Ask if they have smaller or a card, but try to make it work. Check $50s and $100s (feel, tilt, strip), and keep the bill on top until the change is counted back.',
     damage: 'Photo damage before you open the box, check the packing slip, and log it under Report damage. Claims have deadlines.',
     margin: 'Customer orders need at least 50% margin, and must be new copies (no used, overstock or remainders).',
@@ -125,15 +139,17 @@
     oddchange: 'Customers sometimes hand an odd amount (like $20.25 on a $15.25 total) so they get an even $5 or $10 back. Take it, and the register shows the even change. Odd change is OK sometimes, but keep the small bills the day needs.',
   };
   const ruleFor = id => { const r = ruleSay(id); return r.text ? r : { text: OWN[id] || '', own: false }; };
-  const AWAY = ['giftwrap', 'declined', 'holds', 'check', 'taxexempt', 'returns', 'upset', 'lostchild', 'special', 'registerdown', 'buyused'];
+  const AWAY = ['openedpacks', 'buycards', 'giftwrap', 'declined', 'holds', 'check', 'taxexempt', 'returns', 'upset', 'lostchild', 'special', 'registerdown', 'buyused'];
 
   const LEVELS = [
     { id: 1, t: 'A quiet Tuesday', ic: '☕', story: 'A slow morning to learn the counter. A few sales, a gift, a hold.', ev: ['sale', 'sale', 'giftwrap', 'hold', 'phone'] },
     { id: 2, t: 'Saturday rush', ic: '🛍️', story: 'Families, a line, and money trouble at the register.', ev: ['bigbill', 'sale', 'declined', 'odd', 'returns', 'sale', 'upset'] },
-    { id: 3, t: 'Holiday week', ic: '🎄', story: 'Teachers, gifts, a surprise delivery, and a check.', ev: ['sale', 'taxexempt', 'delivery', 'check', 'giftwrap', 'odd', 'phone', 'returns'] },
+    { id: 3, t: 'Holiday week', ic: '🎄', story: 'Teachers, gifts, a surprise delivery, and a check.', ev: ['sale', 'taxexempt', 'delivery', 'check', 'giftwrap', 'odd', 'phone', 'returns'], games: { t: 'Game night', ic: '🎲', story: 'A full tournament, a binder of cards, and a box of opened packs.', ev: ['sale', 'gamenight', 'sellcards', 'openpack', 'odd', 'bigbill', 'phone', 'sale'] } },
     { id: 4, t: 'The owner is away', ic: '🧭', story: 'You run it alone. Each call to the owner costs points, so lean on the store\'s rules.', ev: ['sale', 'registerdown', 'lostchild', 'buyused', 'declined', 'hold', 'odd', 'upset'], alone: true },
     { id: 5, t: 'Owner for a day', ic: '🗝️', story: 'Your turn to make the owner\'s calls: margins, vendors, and the counter still needs you.', ev: ['margin', 'vendor', 'sale', 'returns', 'check', 'delivery'] },
   ];
+  // a kind's own version of a day (k12: no game night in a game shop's pretend week)
+  LEVELS.forEach(L => { if (!L.games) return; const own = Object.assign({}, L); ['t', 'ic', 'story', 'ev'].forEach(k => Object.defineProperty(L, k, { enumerable: true, get: () => (A.suits({ only: ['games'] }) ? L.games[k] : own[k]) })); });
   const evOf = L => (A.words().isBook ? L.ev : L.ev.filter(k => k !== 'buyused')); // buying used books is a bookstore's moment
   const stars = pct => pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
   const unlocked = (save, id) => id === 1 || ((save.best || {})[id - 1] || {}).stars >= 2;

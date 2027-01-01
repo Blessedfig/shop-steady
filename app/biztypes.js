@@ -68,7 +68,7 @@
       h('p',{class:'small'}, 'The app\'s levels for this kind: ' + ['staff','lead','manager','owner'].map(k => tiers[k]).filter(Boolean).join(', ') + '. You can rename them.')), fold));
     if (p.hard && p.hard.length) v.append(sect('What trips new owners', list(p.hard)));
     const on = Object.keys(D.MODULES).filter(m => (t.modules || []).includes(m) && !(t.hide || []).includes(m)).length;
-    const off = (t.hide || []).map(m => (D.MODULES[m] || {}).name).filter(Boolean);
+    const off = (t.hide || []).map(m => m === 'shelfcount' ? 'Counting from photos of book spines' : (D.MODULES[m] || {}).name).filter(Boolean);
     v.append(sect('What Stube sets up for it', h('div',null,
       h('p',null, on + ' tools start on' + (t.checklists ? ', with today\'s checklist already written for it' : '') + '.'),
       off.length ? h('p',{class:'small muted'}, 'Off to start, because they\'re for bookstores or shop shelves: ' + off.join(', ') + '. Any of them can be turned on under Modules.') : null), expert()));

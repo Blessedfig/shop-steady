@@ -124,7 +124,7 @@
 
     compare: {t:'How you compare', sources:[['shopify','Your sales and margin'], ['history','Earlier months'], ['expenses','Your costs'], ['clock','Your payroll']],
       tip:'Your numbers next to stores like yours, so you know what is normal and what is worth fixing.',
-      short:['A number alone says little. 46% margin is fine for books and thin for gifts. Seeing yours beside similar stores tells you where to look first, and where you are already doing well.'],
+      short:[(window.SSApp && SSApp.words && !SSApp.words().isBook ? 'A number alone says little. A margin that is fine for one kind of business is thin for another.' : 'A number alone says little. 46% margin is fine for books and thin for gifts.') + ' Seeing yours beside similar stores tells you where to look first, and where you are already doing well.'],
       good:[['Gross margin', 'Near or above the typical store'], ['Months in', 'Six or more for a fair picture']],
       deep:['Benchmarks are a starting point, not a grade. A store run by its owner alone has almost no payroll, so it looks "better" there without doing anything different.'],
       ev:[['In ABACUS-18 (2018 data, 300+ stores) the typical independent bookstore\'s gross margin was 46.6% and payroll 24.0% of sales.', ...ABA]],

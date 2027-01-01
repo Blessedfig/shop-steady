@@ -160,7 +160,7 @@
     const inside = !!(lab && lab.parentNode && lab.parentNode.classList && lab.parentNode.classList.contains('grid')), host = lab || el;
     let m = inside ? lab.querySelector('.needmsg') : host.nextElementSibling;
     if (!m || !m.classList.contains('needmsg')){ m = h('p',{class:'msg err small needmsg',role:'alert'}); if (inside) lab.append(m); else host.after(m); }
-    m.textContent = t; el.addEventListener('input', () => m.remove(), {once:true}); saveTap = null;
+    m.textContent = t; (el.type === 'radio' ? el.closest('fieldset') || f : el).addEventListener('input', () => m.remove(), {once:true}); saveTap = null; // k08, k12: any answer to the question clears its line
     if (el.offsetParent === null) toast(t); else if (el.focus) el.focus(); }, true);
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
   // Wave 2 (zv270, zv266; council r120): two saves showed two messages in one stack, each with an Undo, and a tap on
@@ -416,14 +416,18 @@
   const kindNames = () => { const t = btype(); return [t.id || site().type, t.base].concat(noCounter() ? ['nocounter'] : []); };
   const suits = x => { const k = kindNames(), has = l => l.some(n => k.includes(n));
     return !x || ((!x.only || has(x.only)) && (!x.not || !has(x.not))); };
+  // one line per kind: forKind({bookstore:'..', games:'..', nocounter:'..'}, 'everyone else'); the first name that fits wins
+  const forKind = (o, other) => (Object.entries(o).find(([k]) => suits({only:[k]})) || [0, other])[1];
+  // k01, k02 (Jan 1 2027): "your books" (the accounts), "a master copy" and "ready to copy" are not stock: never swapped
+  const KEEP = /\b(?:from your(?: own)? books|master copy|ready to copy)\b/g, keepPut = s => s.replace(KEEP, x => '\u0001' + KEEPS.indexOf(x) + '\u0001'), keepGet = s => s.replace(/\u0001(\d)\u0001/g, (_, i) => KEEPS[+i]), KEEPS = ['from your books', 'from your own books', 'master copy', 'ready to copy'];
   // Book words in a shared lesson line, swapped for this store's words (a bookstore gets the line untouched).
   const ownWords = s => { const w = words(); if (w.isBook || typeof s !== 'string') return s;
     if (w.kind === 'services') s = s.replace(/\bevery shelf\b/g, 'every room'); // w37 (a03): a salon's backup tip
     if (w.who !== 'customer') s = s.replace(/\bcustomers\b/g, w.whos).replace(/\bcustomer\b/g, w.who).replace(/\bCustomers\b/g, w.Who + 's').replace(/\bCustomer\b/g, w.Who);
-    return s.replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name); };
+    return keepGet(keepPut(s).replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name)); };
   // Stock screens (boxes, counts, claims) say item, whatever the kind sells: a café's box has items in it, not dishes.
-  const stockWords = s => words().isBook || typeof s !== 'string' ? s : ownWords(s.replace(/\b(?:book|title)s\b/g, 'items').replace(/\b(?:Book|Title)s\b/g, 'Items').replace(/\ba (?:book|title|copy)\b/g, 'an item').replace(/\bA (?:book|title|copy)\b/g, 'An item').replace(/\b(?:book|title)\b/g, 'item')
-    .replace(/\bcopies\b/g, 'items').replace(/\bcopy of\b/g, 'of').replace(/\bcopy\b/g, 'item').replace(/\bISBNs\b/g, 'item numbers').replace(/\bISBN\b/g, 'item number').replace(/\bitems and items\b/g, 'items'));
+  const stockWords = s => words().isBook || typeof s !== 'string' ? s : keepGet(ownWords(keepPut(s).replace(/\b(?:book|title)s\b/g, 'items').replace(/\b(?:Book|Title)s\b/g, 'Items').replace(/\ba (?:book|title|copy)\b/g, 'an item').replace(/\bA (?:book|title|copy)\b/g, 'An item').replace(/\b(?:book|title)\b/g, 'item')
+    .replace(/\bcopies\b/g, 'items').replace(/\bcopy of\b/g, 'of').replace(/\bcopy\b/g, 'item').replace(/\bISBNs\b/g, 'item numbers').replace(/\bISBN\b/g, 'item number').replace(/\bitems and items\b/g, 'items')));
   // Screen names in the kind's words (titles in biztypes-data.js); the screen's own name comes back for other kinds.
   // Wave 8 (zv316): a book icon (Inventory, Keep in stock) reads as a box for any other kind.
   const retitle = () => { const t = btype().titles || {}, book = words().isBook; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0;
@@ -622,6 +626,17 @@
     if (S.tier === 'owner') ownerHooks.forEach(f => { try { f(v); } catch(e){ console.error(e); } });
   };
   VIEWS.modules = {t:'Modules', ic:'🧩'};
+  // k01, k04, k08: what a tool does, for a store that isn't a bookstore (a bookstore reads the tool's own line)
+  const MODWHAT = {
+    catalog:'One search across every vendor\u2019s item list with stock, cost, margin and special-order price; managers load vendor item lists (CSV), Faire exports and stock files.',
+    orders:'One order per vendor, with stock per line; send by upload file, email or the vendor\u2019s site, then it waits in Receiving.',
+    receiving:'Track orders from Faire, Amazon and your other vendors; read invoices and packing slips; check shipments in and update your counts.',
+    keepstock:'How many of each item to keep, the log of every order you placed, and the "already ordered" warning on every reorder.',
+    reinvest:'Where the next money for stock should go: refills first, then what sells fastest, filled to a budget.',
+    series:'For things sold in numbered sets: gaps, sold-out ones that were selling, what to order and who asked.',
+    trends:'What is popular now, mixed with your own sales and what customers ask for, with how sure the call is.',
+    listorder:'Order a whole customer list: shelf first, margin per item with the price that hits your target, arrival vs needed-by, one order sheet per vendor.',
+    testbuys:'A monthly budget for trying new items, with a keep-or-stop scorecard.'};
   R.modules = v => {
     v.append(head('Owner', 'Modules and who sees them', 'Sell or switch on each module separately, or as a bundle. Changes apply to this store.'));
     if (S.tier !== 'owner'){ v.append(needLevel('owner', 'Changing modules')); return; }
@@ -631,11 +646,11 @@
     const bookTools = words().isBook ? null : h('details',{class:'card modbooks'}, h('summary',null, h('b',null,'Made for bookstores'), ' (off for this store)'));
     for (const m in D.MODULES){
       if (m === 'setup') continue; // always on for the owner
-      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},stockWords(D.MODULES[m].what)), D.PAUSED && D.PAUSED[m] ? h('p',{class:'small'},D.PAUSED[m]) : null);
+      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},!words().isBook && MODWHAT[m] || stockWords(D.MODULES[m].what)), D.PAUSED && D.PAUSED[m] ? h('p',{class:'small'},D.PAUSED[m]) : null);
       const set = () => { S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][m] = st; save(); renderNav(current); };
       card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.on,onchange:e=>{st.on = e.target.checked; set();}}), 'On for this store'));
       D.TIERS.forEach(t => card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.tiers.includes(t.id),onchange:e=>{st.tiers = e.target.checked ? [...new Set([...st.tiers,t.id])] : st.tiers.filter(x=>x!==t.id); set();}}), tierName(t.id))));
-      (bookTools && !st.on && ((D.BIZ || {}).BOOKISH || []).includes(m) ? bookTools : v).append(card);
+      (bookTools && !st.on && ((D.BIZ || {}).BOOKISH || []).concat('bookintake', 'series').includes(m) ? bookTools : v).append(card);
     }
     if (bookTools && bookTools.children.length > 1) v.append(bookTools);
   };
@@ -1344,7 +1359,7 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {hiName, fits, stockWords, D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, suits, noCounter, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {forKind, hiName, fits, stockWords, D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, suits, noCounter, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

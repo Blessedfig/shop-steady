@@ -69,11 +69,14 @@
   // Jan 1 2027 (k08: a cleaner's first day read "Counter and cash"): work done at the customer's place has its own seven
   // days. Each one below carries an away:{...} with its words, and its jobs say not / only (ramp.js drops what doesn't fit).
   const AWAY = { only: ['nocounter'] }, SHOP = { not: ['nocounter'] };
+  // k08: opening the screen said "Day 3 done" before anything was typed; now it ticks once this person saved one
+  const outSaved = c => (Array.isArray(S().requests) ? S().requests : []).some(x => x.site === S().site && x.by && A.samePerson(x.by, c.who) && String(x.at || '').slice(0, 10) >= c.plan.start);
   const DAYS = [
     { t: 'Counter and cash', away: { t: 'Your first job', say: ['june', 'Watch one job from start to finish. Then do the next one with someone beside you. Ask why, every time.'], pass: 'Did one full job with no help, and the walk-through at the end found nothing missed.', count: 'Jobs done alone', skills: ['job'] }, say: ['june', 'Every sale is a few taps. Do five with me beside you, then five on your own. Count the drawer the same way every time and it can never be blamed on you.'],
       get pass() { return !DR() ? 'Rang 5 sales with no help, with the right change every time.' : 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit, or (up to 4 times the limit) wrote down honestly why it was off (shown on Cash drawer).'; }, count: 'Sales rung alone', get skills() { return DR() ? ['drawer'] : null; },
       tasks: [
-        T('wjob0', 'Do one job with someone beside you', 'Then one on your own, with the walk-through together at the end.', '', 60, AWAY),
+        T('wjob0', 'Do one job with someone beside you', 'Then one on your own, with the walk-through together at the end.', '#/turnover', 60, { ...AWAY, only: ['cleaning'] }),
+        T('wjob1', 'Do one job with someone beside you', 'Then one on your own, with the walk-through together at the end.', '', 60, { ...AWAY, not: ['cleaning'] }),
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
         T('wpos', 'The register', 'Ringing up cash and card sales on the register.', '#/course/pos', 3, { auto: trained('pos') }),
         T('wcash', 'Cash training', 'Pass it and the cash drawer opens for you.', '#/cashtrain', 5, { auto: cashOk }),
@@ -94,7 +97,7 @@
     { t: 'Stock and receiving', away: { t: 'Supplies and gear', say: ['augustus', 'The last bottle is not the time to say we\'re out of it. Say it when you open it.'], pass: 'Checked the supplies at the end of a day and wrote down what was running low before it ran out.', skills: null }, say: ['augustus', 'A box you didn\'t check is a box you might pay for twice. Count it against the slip before anybody signs anything.'],
       pass: 'Checked in a delivery against the slip with nothing missed, and shelved it in the right sections.', skills: ['receiving'],
       tasks: [
-        T('wsup', 'Write down one thing that is running low', 'The person who orders sees the list.', '#/out', 5, { ...AWAY, visit: true }),
+        T('wsup', 'Write down one thing that is running low', 'The person who orders sees the list.', '#/out', 5, { ...AWAY, auto: outSaved }),
         T('wcheckin', 'Check in a delivery', 'Count the boxes against the slip and tap what came.', '#/checkin', 10, { ...SHOP, visit: true }),
         T('wshelve', 'Shelve it where it goes', 'Ask where a section is once; after that it\'s yours.', '', 20, SHOP),
         T('wcount', 'Count one section', 'Scan everything on one shelf. You\'ll learn the stock faster than any tour.', '#/count', 20, { ...SHOP, visit: true }),
@@ -224,7 +227,7 @@
   function view(v) {
     const list = weekPlans(), pick = A.param() && list.find(p => p.id === A.param());
     const p = pick || myWeek();
-    v.append(head('Training', 'Run the store in a week', 'One part of the store a day, a check to pass each day, and on day 7 you run it alone. Pass it and anyone you hand the store to can do the same.'));
+    v.append(head('Training', A.VIEWS.runweek.t, 'One part of the store a day, a check to pass each day, and on day 7 you run it alone. Pass it and anyone you hand the store to can do the same.'));
     if (p) v.append(leftCard(p));
     v.append(h('div', { class: 'card rw-test' }, h('b', null, 'The test: '), 'if someone coming in with no experience can run the store with this app, the store no longer depends on one person.'));
     if (p) planCard(v, p);
@@ -563,7 +566,7 @@
   // ---------- results card and certificate ----------
   function findPlan() { const id = A.param(); return weekPlans().concat(R.plans().filter(p => p.track === 'week')).find(p => p.id === id) || myWeek(); }
   function cardView(v) {
-    const p = findPlan(); if (!p) { v.append(head('Training', 'Results card', 'Start a week first.'), h('a', { class: 'btn', href: '#/runweek' }, 'Run the store in a week')); return; }
+    const p = findPlan(); if (!p) { v.append(head('Training', 'Results card', 'Start a week first.'), h('a', { class: 'btn', href: '#/runweek' }, A.VIEWS.runweek.t)); return; }
     const sc = score(p), store = A.site().name;
     v.append(head('Training', 'Results card', 'For sharing. ' + (wk(p).share.name ? 'Shows ' + p.who + '\'s name (they said yes).' : 'No name on it unless they say yes on the challenge page.')));
     const card = h('div', { class: 'card rw-card' }, h('span', { class: 'eyebrow' }, 'Run the store in a week · ' + store), h('h2', null, shownName(p)),
@@ -602,7 +605,7 @@
   // Today needs nothing extra: "Do this next" already shows the week's next job (Day N of 7) from the First days track.
 
   A.register({ id: 'handover', views: {
-    runweek: { t: 'Run the store in a week', ic: '🏁', render: view, area: 'people', group: 'Training and files' },
+    runweek: { get t() { return A.noCounter && A.noCounter() ? 'Run a day alone in a week' : 'Run the store in a week'; }, ic: '🏁', render: view, area: 'people', group: 'Training and files' },
     room: { t: 'Practice room', ic: '🌙', render: roomView, hidden: true },
     weekcard: { t: 'Results card', ic: '🏁', render: cardView, hidden: true },
     weekcert: { t: 'Certificate', ic: '🏁', render: certView, hidden: true },

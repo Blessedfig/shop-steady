@@ -3211,7 +3211,7 @@
       [
         'Start anyway and fix it at the end',
         'Note it in the app before your first sale',
-        'Add money from the tips jar',
+        'Add money of your own to match',
       ],
       1,
     ],
@@ -3238,7 +3238,7 @@
       [
         'Drop the extra large bills in a marked envelope, log it, put it in the safe',
         'Leave it until closing',
-        'Put the extra in your apron',
+        'Put the extra in your pocket for now',
       ],
       0,
     ],

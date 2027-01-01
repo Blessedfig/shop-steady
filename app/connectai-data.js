@@ -32,7 +32,7 @@
   const TRY = [
     [1, 'What\'s on today?'], [1, 'Do we have the new Wings of Fire, and who has it in stock?'], [1, 'What time do we open Sunday?'],
     [1, 'A customer named Cal wants a puzzle of Antigo. Note it.'],
-    [2, 'What needs reordering? Group it by vendor.'], [2, 'Who\'s the lady who orders the dragon books? Is her order in?'],
+    [2, 'What needs reordering? Group it by vendor.'], [2, window.SSApp && SSApp.words && !SSApp.words().isBook ? 'Which customers are waiting for a call back?' : 'Who\'s the lady who orders the dragon books? Is her order in?'],
     [2, 'Add two of Chainsaw Man 19 to the order list for Viz.'],
     [3, 'Here\'s a photo of a Menards receipt. Log it as an expense.'], [3, 'What did we spend on supplies this month?'],
     [3, 'How were sales this week compared with last week?']];
