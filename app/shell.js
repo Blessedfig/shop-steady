@@ -419,6 +419,9 @@
     if (w.kind === 'services') s = s.replace(/\bevery shelf\b/g, 'every room'); // w37 (a03): a salon's backup tip
     if (w.who !== 'customer') s = s.replace(/\bcustomers\b/g, w.whos).replace(/\bcustomer\b/g, w.who).replace(/\bCustomers\b/g, w.Who + 's').replace(/\bCustomer\b/g, w.Who);
     return s.replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name); };
+  // Stock screens (boxes, counts, claims) say item, whatever the kind sells: a café's box has items in it, not dishes.
+  const stockWords = s => words().isBook || typeof s !== 'string' ? s : ownWords(s.replace(/\b(?:book|title)s\b/g, 'items').replace(/\b(?:Book|Title)s\b/g, 'Items').replace(/\ba (?:book|title|copy)\b/g, 'an item').replace(/\bA (?:book|title|copy)\b/g, 'An item').replace(/\b(?:book|title)\b/g, 'item')
+    .replace(/\bcopies\b/g, 'items').replace(/\bcopy of\b/g, 'of').replace(/\bcopy\b/g, 'item').replace(/\bISBNs\b/g, 'item numbers').replace(/\bISBN\b/g, 'item number').replace(/\bitems and items\b/g, 'items'));
   // Screen names in the kind's words (titles in biztypes-data.js); the screen's own name comes back for other kinds.
   // Wave 8 (zv316): a book icon (Inventory, Keep in stock) reads as a box for any other kind.
   const retitle = () => { const t = btype().titles || {}, book = words().isBook; for (const v in VIEWS){ const x = VIEWS[v]; if (x.t0 == null) x.t0 = x.t; x.t = t[v] || x.t0;
@@ -608,14 +611,17 @@
     if (S.tier !== 'owner'){ v.append(needLevel('owner', 'Changing modules')); return; }
     // fixp14 (p31): online orders, pickup and delivery are not a module here: Shopify does them. Say so where an owner looks.
     v.append(h('div',{class:'card soft modonline'}, h('p',{class:'small'}, h('b',null,'Online orders, pickup and local delivery'), ' are not a module here: you set them up in Shopify. ', h('a',{href:'#/guide/online'},'What this app sees of them ›'))));
+    // Jan 1 2027 (k01-k12): book tools that start off for this kind sit folded at the end, not between its own
+    const bookTools = words().isBook ? null : h('details',{class:'card modbooks'}, h('summary',null, h('b',null,'Made for bookstores'), ' (off for this store)'));
     for (const m in D.MODULES){
       if (m === 'setup') continue; // always on for the owner
-      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},D.MODULES[m].what), D.PAUSED && D.PAUSED[m] ? h('p',{class:'small'},D.PAUSED[m]) : null);
+      const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},stockWords(D.MODULES[m].what)), D.PAUSED && D.PAUSED[m] ? h('p',{class:'small'},D.PAUSED[m]) : null);
       const set = () => { S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site][m] = st; save(); renderNav(current); };
       card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.on,onchange:e=>{st.on = e.target.checked; set();}}), 'On for this store'));
       D.TIERS.forEach(t => card.append(h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:st.tiers.includes(t.id),onchange:e=>{st.tiers = e.target.checked ? [...new Set([...st.tiers,t.id])] : st.tiers.filter(x=>x!==t.id); set();}}), tierName(t.id))));
-      v.append(card);
+      (bookTools && !st.on && ((D.BIZ || {}).BOOKISH || []).includes(m) ? bookTools : v).append(card);
     }
+    if (bookTools && bookTools.children.length > 1) v.append(bookTools);
   };
 
   function renderNav(view){
@@ -1322,7 +1328,7 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, suits, noCounter, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, suits, noCounter, word, words, ownWords, stockWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

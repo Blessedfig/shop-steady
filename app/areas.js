@@ -215,9 +215,9 @@
   function tiles(area){
     const sc = screens(area), top = (TOP[area] || []).filter(k => Object.values(sc).some(l => l.includes(k)));
     // fixp11 (p26): a manager never found Series on the shelf (tile 18 of 24 under Ordering) when setting up a regular's holds
-    const hold = area === 'stock' && Object.values(sc).some(l => l.includes('series')) && forMe(['series']).length ? h('p',{class:'small banklink'}, 'Regulars who collect a series? ', h('a',{href:'#/series'}, 'Series on the shelf and holds ›')) : null;
+    const hold = area === 'stock' && A.viewOn('series') && Object.values(sc).some(l => l.includes('series')) && forMe(['series']).length ? h('p',{class:'small banklink'}, 'Regulars who collect a series? ', h('a',{href:'#/series'}, 'Series on the shelf and holds ›')) : null;
     // fixp12 (p27): a gift side (candles, cards, snacks) priced from the case cost: "New gift line" on Add a one-off item
-    const gift = area === 'stock' && forMe(['oneoff']).length && isMgr() ? h('p',{class:'small banklink giftline'}, 'Candles, cards or snacks by the case? ', h('a',{href:'#/oneoff/line'}, 'New gift line ›'),
+    const gift = area === 'stock' && forMe(['oneoff']).length && isMgr() && A.suits({only:['bookstore', 'retail'], not:['games']}) ? h('p',{class:'small banklink giftline'}, 'Candles, cards or snacks by the case? ', h('a',{href:'#/oneoff/line'}, 'New gift line ›'),
       Object.values(sc).some(l => l.includes('changeline')) && forMe(['changeline']).length ? [' · Adding a new side or dropping one? ', h('a',{href:'#/changeline'}, 'Changing what you sell ›')] : null) : null; // fixp13 (p27)
     if (hold || gift) return h('div',null, hold, gift, groupTiles(sc, area));
     if (top.length < 2) return groupTiles(sc, area);

@@ -13,6 +13,8 @@
   const DAY = 864e5;
 
   // ---------- words ----------
+  // k11: items, not books and copies, outside a bookstore (plain node in tests: unchanged)
+  const sw = s => (W.SSApp && W.SSApp.stockWords ? W.SSApp.stockWords(s) : s);
   const norm = t =>
     String(t || '')
       .normalize('NFD')
@@ -382,18 +384,18 @@
       );
     if (r) {
       const many = r.people.length > r.qty ? ' ' + r.people.length + ' people are waiting for ' + r.qty + '.' : '';
-      const maybe = it.sure ? '' : ' It matches by title only, so check that this copy is theirs.' + many;
+      const maybe = it.sure ? '' : sw(' It matches by title only, so check that this copy is theirs.') + many;
       if (r.state === 'delivered') {
         return v(
           'amber',
-          (r.qty > 1 ? r.qty + ' copies' : 'A copy') +
+          (r.qty > 1 ? r.qty + sw(' copies') : sw('A copy')) +
             ' came from ' +
             from +
             on(r.arrivedOn) +
             ', but their order is still open.' +
             maybe,
           it.sure ? 'It looks like it came in. Let me find it and call you back today.' : CHECKING,
-          'Find the book, put their name on it, then tell them.',
+          sw('Find the book, put their name on it, then tell them.'),
         );
       }
       if (r.state === 'shipped') {
@@ -549,7 +551,7 @@
     };
   }
   function boxSays(r) {
-    const n = r.qty > 1 ? r.qty + ' copies' : '1 copy',
+    const n = r.qty > 1 ? r.qty + sw(' copies') : sw('1 copy'),
       from = r.ven + (r.order ? ' (order ' + r.order + ')' : ''),
       whose = r.people.length
         ? ' Waiting for it: ' + r.people.map(p => p.who || 'someone with no name written down').join(', ') + '.'
@@ -865,7 +867,9 @@
         price = ((shelf || []).find(x => x.price > 0) || {}).price;
       if (!price)
         return say(
-          'Shopify has no price for this book yet, so there is nothing to match a sale to. Check the hold slips and ask who took the order.',
+          sw(
+            'Shopify has no price for this book yet, so there is nothing to match a sale to. Check the hold slips and ask who took the order.',
+          ),
         );
       const end = r.arrivedOn || isoDay(new Date());
       const l = await A.sb
@@ -1189,8 +1193,9 @@
     A.addScreenTips({
       trace:
         'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
-      neworder:
+      neworder: sw(
         'One line per book, with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
+      ),
     });
   // "Orders all in?" already warns about paid-not-ordered and cancelled orders, so this adds the other broken promises.
   const elsewhere = x => ['paid', 'cancelled'].includes(x.verdict.code);

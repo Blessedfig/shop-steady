@@ -33,7 +33,11 @@
   // Tools that only make sense for books (ISBN search, edition picker, manga test buys, spine reading, book mix).
   const BOOKISH = ['listorder', 'wantbook', 'testbuys', 'trends', 'shelfcount', 'bookmix', 'usedbooks', 'intake', 'stackprice'];
   // Screens inside shared tools that are about books (ISBN title search, publisher catalog imports); Vendor setup stays.
-  const BOOK_VIEWS = ['titles', 'catalogs'];
+  // Series on the shelf (k01-k12: a café and a game shop were asked about "regulars who collect") is for book series too.
+  const BOOK_VIEWS = ['titles', 'catalogs', 'series'];
+  // Work done at the customer's place (cleaning, lawn, contractor): nothing on shelves and no boxes to check in, so Stock
+  // starts with Vendors and cameras only. Any of these opens by link, and the owner can turn it on there.
+  const SHELF_VIEWS = ['count', 'shelf', 'keepstock', 'receiving', 'damage', 'checkin', 'allin', 'orders', 'orderlog', 'restock', 'pricing', 'oneoff', 'productfix', 'onlinestore', 'buybudget', 'reinvest', 'firststock', 'changeline', 'neworder', 'fast', 'tobuy', 'trace', 'inventory'];
   // Shelf tools a business without a shop floor doesn't need on day one.
   const NO_SHELF = ['count', 'keepstock', 'receiving'];
   const NO_COUNTER = ['till', 'register', 'shopify'];
@@ -184,7 +188,7 @@
   const out = {};
   ORDER.forEach(id => { const k = K[id], b = base[k.base] || base.retail;
     out[id] = Object.assign({}, b, k, {id, name:k.name || (base[id] && base[id].name) || id, tiers:k.tiers || b.tiers,
-      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:(id === 'bookstore' ? [] : BOOK_VIEWS).concat(k.hideViews || []), titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
+      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:(id === 'bookstore' ? [] : BOOK_VIEWS).concat(k.fam === 'away' && (k.hide || []).includes('till') ? SHELF_VIEWS : [], k.hideViews || []), titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
   Object.keys(BT).forEach(id => delete BT[id]);
   ORDER.forEach(id => { BT[id] = out[id]; });
 

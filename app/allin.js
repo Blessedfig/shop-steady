@@ -12,6 +12,7 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast, isoDay, uid} = A;
+  const say = s => (A.stockWords ? A.stockWords(s) : s); // k11: items, not books and copies, outside a bookstore
   const S = () => A.state();
   const LEAD = ['lead','manager','owner'];
   const can = () => LEAD.includes(S().tier);
@@ -407,7 +408,7 @@
     if (!n) return here().length ? 'Yes. Everything the vendors said they sent is in.' : 'Nothing to check yet. Add your vendor emails below.';
     const units = a => a.reduce((s, x) => s + (x.qty || 0), 0);
     return 'Not yet: '+[r.tocheck.length ? r.tocheck.length+' box'+(r.tocheck.length>1?'es':'')+' to check' : '', r.after.length ? r.after.length+' box'+(r.after.length>1?'es':'')+' to finish up' : '', r.ontheway.length ? r.ontheway.length+' on the way' : '',
-      r.waiting.length ? units(r.waiting)+' book'+(units(r.waiting)>1?'s':'')+' ordered, waiting' : '', r.late.length ? units(r.late)+' book'+(units(r.late)>1?'s':'')+' late' : '', r.cancelled.length ? r.cancelled.length+' cancelled by the vendor' : '', r.payments.length ? r.payments.length+' payment problem'+(r.payments.length>1?'s':'') : ''].filter(Boolean).join(', ')+'.'; };
+      r.waiting.length ? units(r.waiting)+say(' book')+(units(r.waiting)>1?'s':'')+' ordered, waiting' : '', r.late.length ? units(r.late)+say(' book')+(units(r.late)>1?'s':'')+' late' : '', r.cancelled.length ? r.cancelled.length+' cancelled by the vendor' : '', r.payments.length ? r.payments.length+' payment problem'+(r.payments.length>1?'s':'') : ''].filter(Boolean).join(', ')+'.'; };
 
   // ---------- Shopify counts, after someone counted the box ----------
   // Only what was counted at check-in (got minus damaged), never what the email said. One press per box and title:
@@ -419,7 +420,7 @@
   }
   async function toShopify(x, btn){
     const lines = countedLines(x), skipped = x.stock.length - lines.length;
-    if (!lines.length) return toast('Nothing counted with an ISBN in this box. Check it in first, or use the Shopify file.');
+    if (!lines.length) return toast(say('Nothing counted with an ISBN in this box. Check it in first, or use the Shopify file.'));
     if (!confirm('Add these to Shopify\'s counts now?\n\n' + lines.map(l => '+' + l.qty + '  ' + (l.t || l.code)).join('\n') + (skipped ? '\n\n(' + skipped + ' without an ISBN or not counted are left out.)' : ''))) return;
     btn.disabled = true; btn.textContent = 'Adding…';
     try {
@@ -500,7 +501,7 @@
     { // first: the mistakes that break a promise to a customer
       const k = orderRisks(), rows = [...k.paid.map(x => ['paid', x]), ...k.cancelled.map(x => ['cancelled', x])];
       if (rows.length) v.append(h('div',{class:'card warn','data-risk':'orders'}, h('h2',null,'Fix these first: a customer is counting on them'),
-        h('p',{class:'small'},'The customer paid or was promised a date, but the book is not on its way. Order it now (or tell them today), then mark it Ordered with the order number on Customers.'),
+        h('p',{class:'small'},say('The customer paid or was promised a date, but the book is not on its way. Order it now (or tell them today), then mark it Ordered with the order number on Customers.')),
         h('div',{class:'list'}, rows.map(([kind, x]) => h('div',{class:'item'}, h('b',null, x.o.item+' · for '+x.c.n),
           h('span',{class:'small muted'}, kind === 'paid' ? 'Paid $'+(+x.o.paid).toFixed(2)+(x.age ? ' · '+x.age+' day'+(x.age>1?'s':'')+' ago' : ' · today')+' · nothing ordered'
             : x.n.ven+' cancelled order '+(x.n.order || x.n.po || '')+(x.n.why ? ' ('+x.n.why+')' : '')),
@@ -590,7 +591,7 @@
       h('label',{class:'f'},'Order or PO number', h('input',{type:'text',name:'po',maxlength:'40'})),
       h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:today()})),
       h('label',{class:'f'},'Tracking number (if shipped)', h('input',{type:'text',name:'trk',maxlength:'40'})),
-      h('label',{class:'f'},'Items: one per line, ISBN or code then quantity', h('textarea',{name:'lines',rows:'3',placeholder:'9780593853979 3'})),
+      h('label',{class:'f'},say('Items: one per line, ISBN or code then quantity'), h('textarea',{name:'lines',rows:'3',placeholder:'9780593853979 3'})),
       h('button',{class:'btn',type:'submit'},'Add'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
       const lines = String(d.get('lines')||'').split(/\n/).map(s => s.trim()).filter(Boolean).map(s => { const m = /^([0-9X-]{8,17}|\S+)\s*[,x×\t ]\s*(\d+)\s*(.*)$/i.exec(s); return m ? {code:m[1].replace(/-/g,''), qty:+m[2], t:title(m[3])} : {code:s.split(/\s/)[0], qty:1, t:''}; });
@@ -598,7 +599,7 @@
       const trk = String(d.get('trk')||'').trim().replace(/\s/g,'');
       addNotices([{kind:d.get('kind'), ven:String(d.get('ven')).trim(), po:String(d.get('po')||'').trim(), order:'', date:String(d.get('date')||''), tracking:trk, carrier:carrierOf(trk), lines}], 'manual'); toast('Added'); A.route(); });
     return h('div',{class:'card grid'}, h('h2',null,'Add what the vendor told you'),
-      h('p',{class:'small muted'},'Paste an order email and the app reads it: Penguin Random House (ship notice, order confirmation, order change, cancelled orders), Amazon (ordered, shipped, delivered, cancelled), eBay, AbeBooks and Faire. Open the email, select all, copy, paste here. Other vendors: add by hand or a PDF.'),
+      h('p',{class:'small muted'},'Paste an order email and the app reads it: '+(!A.words || A.words().isBook ? 'Penguin Random House (ship notice, order confirmation, order change, cancelled orders), Amazon (ordered, shipped, delivered, cancelled), eBay, AbeBooks and Faire.' : 'Amazon (ordered, shipped, delivered, cancelled), eBay and Faire.')+' Open the email, select all, copy, paste here. Other vendors: add by hand or a PDF.'),
       ta, h('label',{class:'f'},'Or add the email saved as a file, the confirmation PDF, or a saved list (.json)', fi), out, f,
       here().length ? h('p',null, h('button',{class:'linkbtn small',type:'button',onclick:()=>A.download('orders-all-in-'+today()+'.json','application/json', JSON.stringify({notices:here()}, null, 1))},'Download everything here (.json)')) : null);
   }

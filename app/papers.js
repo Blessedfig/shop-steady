@@ -372,7 +372,9 @@
       g =>
         (g.needs || []).includes(id) &&
         (!g.types || !site().type || g.types.includes(site().type)) &&
-        !(grp && ['books', 'games'].includes(g.group) && g.group !== grp),
+        !(grp && ['books', 'games'].includes(g.group) && g.group !== grp) &&
+        // Jan 1 2027: a game shop's or café's papers named Scholastic and Bookazine
+        !(site().type && site().type !== 'bookstore' && g.group === 'books'),
     );
   };
   function paperCard(p, redraw, openId) {
