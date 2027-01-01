@@ -3650,6 +3650,13 @@ Object.assign(module.exports, {
   p12: {port:48248, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p12', clock:'14:00', group:'book',
     who:'Kenji, 29, manager who runs the manga section; knows the series cold; wants to stop running out of volume 2s.',
     week:['See which manga series have gaps.','Find which series readers keep going with and which stall at volume 1.','Order what is missing without doubling an order already placed.','Note the next volume release date for two series.','See who asked for a series so he can call them when it comes in.']},
+  // Jan 1 pass 5 angles: p13 owner away a week, p14 large text.
+  p13: {port:48249, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p13', clock:'09:30', group:'book',
+    who:'Dana, 41, bookstore manager covering while the owner is away for a week with bad phone reception; has to make calls she normally would not.',
+    week:['See what the owner left for her and what is due this week.','Handle a refund over her limit and a customer complaint without reaching the owner.','Pay a vendor bill that is due.','Fix a staff schedule when someone calls in sick.','Leave the owner one clear summary of the week.']},
+  p14: {port:48250, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p14', clock:'10:00', group:'book', bigText:true,
+    who:'Walt, 68, retired teacher working two days a week at the bookstore; uses the phone with the largest text size and reading glasses; slow, careful, easily flustered by small buttons.',
+    week:['Clock in and open.','Sell a gift card and let someone spend one.','Save a hold for a regular.','Look up whether a book is in.','Count the drawer out.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
