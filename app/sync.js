@@ -111,8 +111,12 @@
   function status(t, err){ lastErr = err ? t : ''; if (statusEl){ statusEl.textContent = t; statusEl.className = 'syncst'+(err ? ' err' : ''); }
     try { document.dispatchEvent(new Event('ss-sync')); } catch(e){} } // the offline banner in shell.js listens
   // Parts of the app with changes this device has not sent yet (for the offline banner).
+  // The database already had exactly this and kept part of it as it was (keptAs, below). Often a screen's own starting values,
+  // put in again each time it is drawn: sending them again would only get the same answer.
+  const keptAs = {};
+  const answered = k => !!keptAs[k] && keptAs[k].ver === ver[k] && same(A.state()[k], keptAs[k].sent);
   function mine(k){ const S = A.state();
-    if (S[k] === undefined || same(S[k], base[k])) return false;
+    if (S[k] === undefined || same(S[k], base[k]) || answered(k)) return false;
     const role = A.loginRole || A.myRole; // the login's own level (a clerk tapped in on the owner's tablet still sends)
     if ((k === 'setup' || k === 'mods') && role !== 'owner') return false;
     if (PRIVATE.includes(k) && !(role === 'owner' || role === 'manager')) return false;
@@ -176,7 +180,7 @@
     (data || []).forEach(row => remote[row.key] = row);
     for (const k of SHARED){
       const row = remote[k]; if (!row) continue;
-      if (have[k] === row.version) continue; // the same (its contents were left out)
+      if (String(have[k]) === String(row.version)) continue; // the same (its contents were left out; 5 and "5" are the same version)
       if ((ver[k] == null ? null : ver[k]) !== have[k]) continue; // saved from here while this was on its way: this answer is older
       const merged = ver[k] == null ? mergeFirst(S[k], row.data) : merge(base[k], S[k], row.data);
       if (!same(merged, S[k])){ S[k] = adopt(S[k], merged); changed = true; }
@@ -228,9 +232,10 @@
     pay:[['the pay schedule', 4, d => d.period]]};
   function sayKept(k, was, sent, there){
     const role = RANK[A.loginRole || A.myRole] || 1, get = (f, d) => f(isObj(d) ? d : {});
-    const L = (LOCKED[k] || []).filter(([, min, f]) => { if (role >= min) return false; const [b, l] = trim(get(f, was), get(f, sent)); if (empty(b) && empty(l)) return false;
+    const L = (LOCKED[k] || []).filter(([, min, f]) => { if (role >= min) return false; const [b, l] = trim(get(f, was), get(f, sent)); if (empty(b) && (k !== 'shifts' || empty(l))) return false; // only added: a screen's starting values
       const [x, y] = trim(get(f, was), get(f, there)); return empty(x) && empty(y); });
     if (L.length) toast('Not changed: '+L.map(x => x[0]).join(' and ')+'. It takes '+(L.some(x => x[1] > 3) ? 'the owner' : 'a manager')+', signed in on their own phone.');
+    return L.length > 0;
   }
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
@@ -241,6 +246,8 @@
       const S = A.state(), punchFixed = {}, mark = epoch;
       for (const k of SHARED){
         if (mark !== epoch) return;
+        // the same change made again after it was put back: put it back again, and say so again
+        if (answered(k) && sayKept(k, base[k], S[k], base[k])){ S[k] = adopt(S[k], clone(base[k])); sentAny = true; }
         if (!mine(k)) continue;
         for (let tries = 0; tries < 4; tries++){
           status('Saving…');
@@ -275,7 +282,7 @@
           if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; sentAny = true;
             const punched = k === 'shifts' && !same((was || {}).punches, snap.punches);
             if (there){ // what this device shows is what is there (anything typed since stays)
-              S[k] = adopt(S[k], merge(snap, S[k], there.data)); base[k] = clone(there.data); sayKept(k, was, snap, there.data); if (punched) clockSay(was || {}, snap, there.data); }
+              S[k] = adopt(S[k], merge(snap, S[k], there.data)); base[k] = clone(there.data); keptAs[k] = {ver:nv, sent:snap}; sayKept(k, was, snap, there.data); if (punched) clockSay(was || {}, snap, there.data); }
             IDB.put(k, base[k]);
             if (punched && !exact) await clockHeld(was || {}, snap, mark);
             break; }

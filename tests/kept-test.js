@@ -104,6 +104,33 @@ const docs = () => ({
   const s = await p.evaluate(() => { const s = SSApp.state().shifts; return [s.sched.main.length, s.lists.main.open[0]]; });
   ok(JSON.stringify(s) === '[1,"Lights on"]', 'C. the shift is back on the screen, the rest is kept: ' + JSON.stringify(s));
   ok(/Not changed: the schedule\. It takes a manager/.test(await p.evaluate(() => window.__said)) && /Lights on/.test(JSON.stringify(db.docs.shifts.data)), 'C. and it says so');
+  const again = () => p.evaluate(() => { window.__said = ''; SSApp.state().shifts.sched.main = []; SSApp.save(); });
+  await again();
+  for (let i = 0; i < 50 && !(await p.evaluate(() => SSApp.state().shifts.sched.main.length)); i++) await p.waitForTimeout(100);
+  ok(await p.evaluate(() => SSApp.state().shifts.sched.main.length === 1 && /Not changed: the schedule/.test(window.__said)), 'C. the same the second time');
+  await p.evaluate(() => { window.__said = ''; });
+  // a screen that puts its own starting values in each time it is drawn
+  db.docs.handbook = { version: 1, data: { main: { know: [] } } };
+  const real = db.rpc.save_doc_kept;
+  let hb = 0;
+  db.rpc.save_doc_kept = a => {
+    if (a.p_key !== 'handbook') return real(a);
+    hb++;
+    const v = db.docs.handbook.version;
+    if (v !== a.p_base) return { v: -v };
+    db.docs.handbook.version++;
+    return { v: v + 1, kept: true, data: db.docs.handbook.data };
+  };
+  await p.evaluate(() => {
+    const put = () => { const s = SSApp.state(); s.handbook = s.handbook || {}; s.handbook.main = Object.assign({ know: [] }, s.handbook.main, { away: { lim: { refund: 25 } } }); };
+    put(); setInterval(put, 100); SSApp.save();
+  });
+  await p.waitForTimeout(2500);
+  for (let i = 0; i < 3; i++) { await p.evaluate(() => SSApp.sync.push()); await p.waitForTimeout(400); }
+  ok(hb > 0 && hb < 3 && !/Not changed/.test(await p.evaluate(() => window.__said)), 'C. starting values a screen fills in are not sent over and over, and nothing is said: ' + hb);
+  db.rpc.read_new_docs = a => Object.keys(a.p_have).filter(k => db.docs[k] && k !== 'handbook').map(k => ({ key: k, data: db.docs[k].version === a.p_have[k] ? null : db.docs[k].data, version: String(db.docs[k].version) }));
+  await p.evaluate(() => SSApp.sync.pull());
+  ok(await p.evaluate(() => SSApp.state().shifts && SSApp.state().shifts.sched.main.length === 1), 'C. the next check changes nothing, also when a version comes as text');
   const n = asks;
   await p.waitForTimeout(1800);
   ok(asks === n, 'C. it does not keep sending the same thing');
