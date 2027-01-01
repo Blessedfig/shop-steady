@@ -1595,6 +1595,7 @@
                 ),
               )
             : h('p', { class: 'small muted' }, 'No paid-outs or drops yet.'),
+          A.drawerPaidBox(A.isoDay(new Date(o.inAt)), A.isoDay(new Date()), () => A.route()),
         ),
       );
       if (!mine && !isMgr()) {
@@ -1735,10 +1736,10 @@
       // Dec 27 anchor 14 (a10): one wording for the cash sales, from the same start time the expected cash uses
       const fromT = cashFrom >= dayStart() ? A.clockAt(cashFrom) : A.fmtTime(cashFrom),
         salesWord = !o.closingIn
-          ? 'Cash sales for your shift, since ' + fromT + ' ($)'
+          ? 'Cash sales for your shift, since ' + fromT + ' ($), sales tax included'
           : cashFrom === dayStart()
-            ? 'Cash sales for the whole day ($)'
-            : 'Cash sales since ' + fromT + ' ($)';
+            ? 'Cash sales for the whole day ($), sales tax included'
+            : 'Cash sales since ' + fromT + ' ($), sales tax included';
       // Dec 27 anchor 14 (a10): the boxes first. How to read the register folds under one line.
       const outCard = h(
         'div',
@@ -2428,7 +2429,7 @@
       'form',
       { class: 'grid quickform' },
       h('label', { class: 'f' }, 'Cash in the envelope ($)', env),
-      h('label', { class: 'f' }, 'Cash sales on the register ($)', sales),
+      h('label', { class: 'f' }, 'Cash sales on the register ($), sales tax included', sales),
       own ? null : whereCash(regKind),
       say,
       h(
@@ -3792,6 +3793,9 @@
       v.append(A.needLevel('manager', 'Drawer counts'));
       return;
     }
+    v.append(
+      h('p', { class: 'small tocount' }, 'To count a drawer now: ', h('a', { href: '#/till' }, 'Cash drawer ›')),
+    );
     seedDemo();
     const st = T(),
       all = st.sessions.filter(x => x.closeAt).reverse(),
@@ -4795,6 +4799,131 @@
       const it = drawerNeed();
       return it ? [it] : [];
     });
+  // Cash paid out of the drawer is spending too, but a paid-out is not an expense until a manager says so: one tap adds
+  // it, and the expense keeps the paid-out's id (src), so it counts once. One that looks logged by hand asks first.
+  const isBack = t => /\b(refund\w*|return\w*|money back)\b/i.test(String(t || ''));
+  function drawerPaid(from, to) {
+    if (!isMgr()) return [];
+    const have = new Set((S().exp || []).map(x => x.src).filter(Boolean));
+    return (T().sessions || [])
+      .flatMap(x => x.events || [])
+      .filter(e => {
+        const d = A.isoDay(new Date(e.at));
+        return (
+          e.k === 'payout' &&
+          e.amt > 0 &&
+          !e.notCost &&
+          !isBack(e.note) &&
+          d >= from &&
+          d <= to &&
+          !have.has('payout:' + e.id)
+        );
+      });
+  }
+  A.drawerPaidBox = (from, to, redo) => {
+    const l = A.drawerOn() ? drawerPaid(from, to) : [];
+    if (!l.length) return '';
+    const line = e => {
+      const day = A.isoDay(new Date(e.at)),
+        src = 'payout:' + e.id,
+        twin = (S().exp || []).find(
+          x =>
+            x.site === S().site &&
+            !x.src &&
+            r2(x.amt) === r2(e.amt) &&
+            x.date >= A.addDays(day, -3) &&
+            x.date <= A.addDays(day, 3),
+        ),
+        done = t => {
+          A.save();
+          toast(t);
+          redo();
+        },
+        cat = h(
+          'select',
+          { 'aria-label': 'Kind of expense' },
+          A.D.EXP_CATS.map(c => h('option', { value: c, selected: c === 'Supplies' ? '' : null }, c)),
+        ),
+        add = () => [
+          cat,
+          ' ',
+          h(
+            'button',
+            {
+              class: 'btn sm paidadd',
+              type: 'button',
+              onclick: () => {
+                S().exp.push({
+                  id: uid(),
+                  site: S().site,
+                  date: day,
+                  cat: cat.value,
+                  amt: r2(e.amt),
+                  payee: '',
+                  note: String(e.note || '') + ' (cash from the drawer)',
+                  src,
+                });
+                if (A.closedChange) A.closedChange(day, r2(e.amt), 'expense');
+                done('Added to Expenses: ' + money(e.amt) + '.');
+              },
+            },
+            'Add to expenses',
+          ),
+          ' ',
+          h(
+            'button',
+            {
+              class: 'linkbtn small paidnot',
+              type: 'button',
+              onclick: () => {
+                e.notCost = true;
+                done('Left out of Expenses.');
+              },
+            },
+            'Not a store cost',
+          ),
+        ],
+        act = h('span', { class: 'row small' });
+      act.append(
+        ...(twin
+          ? [
+              'Expenses already has ' +
+                money(twin.amt) +
+                ' (' +
+                (twin.payee || twin.note || twin.cat) +
+                ', ' +
+                A.fmtDate(twin.date) +
+                '). The same one? ',
+              h(
+                'button',
+                {
+                  class: 'btn sm paidsame',
+                  type: 'button',
+                  onclick: () => {
+                    twin.src = src;
+                    done('Counted once.');
+                  },
+                },
+                'Yes, the same',
+              ),
+              ' ',
+              h(
+                'button',
+                { class: 'btn sm ghost', type: 'button', onclick: () => act.replaceChildren(...add()) },
+                'No',
+              ),
+            ]
+          : add()),
+      );
+      return h('li', null, (e.note || 'Paid out') + ': ' + money(e.amt) + ', ' + A.fmtDate(day) + '. ', act);
+    };
+    return h(
+      'div',
+      { class: 'small drawerpaid' },
+      h('b', null, 'Paid from the drawer, not in Spent yet:'),
+      h('ul', null, l.map(line)),
+    );
+  };
   // any: Money > Cash shows it for one day too; Today only with 2+ days not counted
   A.drawerTop = any => {
     const it = A.drawerOn() ? drawerNeed() : null;
@@ -4804,7 +4933,9 @@
       { class: 'msg small drawertop' },
       h('b', null, it.t + '. '),
       any ? 'Fix each day on Drawer counts, above.' : h('a', { href: '#/drawerlog' }, 'Drawer counts ›'),
-      " To count today's drawer, count on Cash drawer.",
+      " To count today's drawer, count on ",
+      h('a', { href: '#/till' }, 'Cash drawer'),
+      '.',
     );
   };
   A.ownerHooks.push(v => {
