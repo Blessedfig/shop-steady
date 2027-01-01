@@ -121,7 +121,7 @@
   function guideText(g){
     const st = o => typeof o === 'string' ? o : o.t;
     return [g.what, ...(g.fields || []).map(([f, w]) => 'The form asks for '+f+': '+w), 'Steps:', ...(g.steps || []).map((o, i) => (i+1)+'. '+st(o)),
-      ...(g.more || []).map(m => m.t+': '+(m.steps || []).map(st).join(' ')+(m.p ? ' '+m.p : '')), ...(g.expect || []), g.keep || '', ...(g.unsure || []).map(x => 'Not confirmed: '+x)].filter(Boolean).join('\n'); }
+      ...(g.more || []).map(m => m.t+': '+(m.steps || []).map(st).join(' ')+(m.p ? ' '+m.p : '')), ...(g.always || []).map(m => m.t+': '+m.p), ...(g.expect || []), g.keep || '', ...(g.unsure || []).map(x => 'Not confirmed: '+x)].filter(Boolean).join('\n'); }
   function body(g, opts){
     opts = opts || {};
     // fixp4 (p11): the S-211 is Wisconsin's: another state's store reads "resale certificate" (facts.js A.resaleFix)
@@ -133,8 +133,12 @@
       out.append(h('div',{class:'msg'}, 'This guide is for Wisconsin\'s form. ' + (ts.picked ? ts.label : 'Your state') + ' has its own resale certificate: get it from ' + (ts.picked ? ts.label + '\'s' : 'your state\'s') + ' tax department. ',
         x.site ? ext(x.site, (x.label || 'Your state') + '\'s tax department') : 'Or ask your accountant.')); }
     if (g.what && !expert) out.append(h('p',{class:'small'}, g.what));
+    // fixp14 (p31): a guide can add one line from the store's own facts (online: the local delivery area, fee and driver)
+    { const lv = g.live && g.live(); if (lv) out.append(h('p',{class:'msg small glive'}, lv)); }
     const part = expert && r !== 'customer' ? (partFor(g, r) ? h('p',{class:'small'}, h('b',null,'Your part: '), partFor(g, r)) : null) : yourPart(g, r);
     if (part) out.append(part);
+    // fixp14: what the app does and doesn't do stays in sight at every help level and for every job (not in the fine print)
+    (g.always || []).forEach(x => out.append(h('h3',null, x.t), h('p',{class:'small galways'}, x.p)));
     // the guide's comic still (sitcom-guides.js), on the guide's own page only
     const still = opts.page && A.sitcomAt ? A.sitcomAt('guide:'+g.id, 'now') : null; if (still) out.append(still);
     if (r === 'customer') return out; // customers see their part only

@@ -153,12 +153,19 @@
     return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt ? '\n'+txt : ''),
       acts:(away ? [['Open the full answer','#/away/'+k]] : []).concat(les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
   }
+  const ONLINE = /\b(online (orders?|store|shop|sales?|ordering)|orders? (placed |made )?online|(buy|order|ordering|shop|shopping|bought|ordered) online|pick ?-?ups? in[- ]store|in[- ]store pick ?-?ups?|curbside|local deliver(y|ies)|we deliver\b|deliver (books |orders |it |them )?to (customers|people|their homes?|homes?)|deliver(y|ies) (area|zone|radius|fee|charge)s?|(ship|shipping) (orders )?to customers|e-?commerce)\b/;
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
+    // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
+    // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
+    if (ONLINE.test(s) && !/\b(products?|listings?|publish\w*|rules?|photos?)\b/.test(s)){ const dl = A.deliveryLine ? A.deliveryLine() : '';
+      return {t:'Online orders, pickup in store and local delivery happen in Shopify, not in this app. The owner sets them up in Shopify (Settings › Shipping and delivery: Pickup in store, Local delivery), including the delivery area and fee.'
+        + '\nThis app counts Shopify online orders in sales once Shopify is connected. It does not list them in Customer pickup: that list is for special orders and holds made here.' + (dl ? '\n' + dl : ''),
+        acts:[['Online orders, pickup and delivery', '#/guide/online']].concat(A.viewOn('pickup') ? [['Customer pickup', '#/pickup']] : [])}; }
     if (S().tier === 'owner' && A.viewOn('yearpack') && /\b(accountant|cpa|bookkeeper|year[- ]?end (package|packet|pack|papers))\b/.test(s) && /\b(send|give|package|packet|pack|everything|files?|ready|needs?|wants?|year[- ]?end|papers)\b/.test(s)) return {t:'Year-end for your accountant: one list of what is done and what is missing for the year, and one download (zip) to send yourself.', acts:[['📦 Year-end for your accountant', '#/yearpack']]}; // fixp12 (p28)
     // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
     if (A.askCharged && A.askCharged(q) && A.askLocal){ const l = A.askLocal(q); if (l) return {t:l.say(), acts:[['Open Stuck? on Ring up a sale', l.href]].concat(toOwner)}; }

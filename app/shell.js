@@ -598,6 +598,8 @@
   R.modules = v => {
     v.append(head('Owner', 'Modules and who sees them', 'Sell or switch on each module separately, or as a bundle. Changes apply to this store.'));
     if (S.tier !== 'owner'){ v.append(needLevel('owner', 'Changing modules')); return; }
+    // fixp14 (p31): online orders, pickup and delivery are not a module here: Shopify does them. Say so where an owner looks.
+    v.append(h('div',{class:'card soft modonline'}, h('p',{class:'small'}, h('b',null,'Online orders, pickup and local delivery'), ' are not a module here: you set them up in Shopify. ', h('a',{href:'#/guide/online'},'What this app sees of them ›'))));
     for (const m in D.MODULES){
       if (m === 'setup') continue; // always on for the owner
       const st = modState(m), card = h('div',{class:'card'}, h('h2',null,D.MODULES[m].name), h('p',{class:'small muted'},D.MODULES[m].what), D.PAUSED && D.PAUSED[m] ? h('p',{class:'small'},D.PAUSED[m]) : null);

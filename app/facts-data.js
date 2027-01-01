@@ -40,6 +40,11 @@
     'business.zip':         {g:'business', t:'ZIP', kind:'text', see:'staff', say:['zip']},
     'business.county':      {g:'business', t:'County', kind:'text', see:'staff', say:['county']},
     'business.downtown':    {g:'business', t:'Inside the downtown district?', kind:'choice', opts:YN, see:'staff', def:'unsure', say:['downtown']},
+    // fixp14 (p31): local delivery the store does itself (Shopify takes the orders and the fee). Said once, shown on the
+    // "Online orders, pickup and delivery" guide and in Ask the app. No money logic reads these.
+    'delivery.area':        {g:'business', t:'Local delivery: where you deliver', kind:'text', see:'staff', help:'For example: within 5 miles of the store. Set the same area in Shopify so customers see it at checkout.', say:['deliver within','delivery area']},
+    'delivery.fee':         {g:'business', t:'Local delivery: fee', kind:'money', see:'staff', min:0, max:1000, help:'What a customer pays for delivery. Set the same price in Shopify. 0 means free.', say:['delivery fee']},
+    'delivery.who':         {g:'business', t:'Local delivery: who drives, and when', kind:'text', see:'staff', help:'For example: Sam drives on Saturdays.', say:['drives','delivers']},
     'business.legal':       {g:'business', t:'Legal name, EIN, seller\'s permit, SAN', tAny:'Legal name, EIN, seller\'s permit', kind:'text', see:'owner', linked:'#/bizinfo', secret:true, help:'Kept in Business details, owner only, for vendor forms.'},
 
     // ---------- building ----------
@@ -85,6 +90,7 @@
     'business.county':['compare','heading','opps'],
     'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.downtown':['opps','bizplan'],
+    'delivery.area':['facts','guide','guides'], 'delivery.fee':['facts','guide','guides'], 'delivery.who':['facts','guide','guides'],
     'business.street':['okay','bizinfo','govpath','website'], 'business.zip':['okay','bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
     'business.store_type':['bizinfo','aichats','bizplan','website','firststock'], 'business.year_started':['bizinfo','bizplan','books','sales'],
     'building.ownership':['opps','building'],

@@ -240,8 +240,14 @@
     const url = h('input',{type:'url',maxlength:'200',value:c.url,placeholder:'https://www.yourstore.com','aria-label':'Website address'});
     const repo = h('input',{type:'text',maxlength:'200',value:c.repo,placeholder:'owner/repository','aria-label':'Repository'});
     const br = h('input',{type:'text',maxlength:'100',value:c.branch || 'main','aria-label':'Branch',style:'max-width:9rem'});
-    const f = h('form',{class:'grid'}, h('label',{class:'f'},'Built with', kind), h('label',{class:'f'},'Address', url),
-      h('label',{class:'f'},'GitHub repository (sites built from their own files)', repo), h('label',{class:'f'},'Branch', br),
+    // fixp14 (p31): picking "Shopify online store" showed only the GitHub boxes. The GitHub boxes show for GitHub sites
+    // only, and a Shopify site gets one line on online orders, pickup and delivery.
+    const gh = [h('label',{class:'f'},'GitHub repository (sites built from their own files)', repo), h('label',{class:'f'},'Branch', br)];
+    const kindSay = h('p',{class:'small webkindsay'});
+    const showKind = () => { const k = kind.value; gh.forEach(x => { x.style.display = k === 'github' ? '' : 'none'; });
+      kindSay.replaceChildren(...(k === 'shopify' ? ['Online orders, pickup in store and local delivery are set up in Shopify. ', h('a',{href:'#/guide/online'},'What this app sees of them ›')] : [])); kindSay.style.display = k === 'shopify' ? '' : 'none'; };
+    kind.addEventListener('change', showKind); showKind();
+    const f = h('form',{class:'grid'}, h('label',{class:'f'},'Built with', kind), kindSay, h('label',{class:'f'},'Address', url), ...gh,
       h('button',{class:'btn sm',type:'submit'},'Save'));
     f.addEventListener('submit', e => { e.preventDefault(); const u = url.value.trim();
       if (u && !okUrl(u)) return toast('The address should start with https://');
@@ -268,7 +274,7 @@
     v.append(head('Grow · ' + A.site().name, 'Website', none && !A.demo ? 'Your store on the web: start with one simple page, or connect the site you have.' : 'Is it up, what the home page shows, and the line at the top. Your social media is one tap away.'));
     if (!a.see && !a.site){ v.append(h('div',{class:'card'}, h('p',null, a.why || 'The owner picks who looks after the website.'))); return; }
     const c0 = web(); if (A.demo && !c0.kind && !c0.url) Object.assign(c0, {kind:'github', url:'https://www.example.com', repo:'samplebookshop/website', branch:'main'});
-    v.append(h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/socialhub'},'📣 Social media')));
+    v.append(h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/socialhub'},'📣 Social media'), h('a',{class:'btn ghost sm',href:'#/guide/online'},'🛒 Online orders and pickup')));
     const c = web();
     if (c.url && lookFor !== c.url && !looking) check().then(() => { if (v.isConnected) A.route(); });
     if (!c.url || c.kind === 'none') v.append(noSiteCard());

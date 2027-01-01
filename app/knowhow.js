@@ -359,6 +359,8 @@
         .map(name => ({id:(old.find(p => p.name.toLowerCase() === name.toLowerCase()) || {}).id || 'p'+uid(), name})); A.save(); toast('Saved'); A.route(); }},'Save places'));
   }
 
+  const zoneHeld = {}; // lesson id -> place tapped on the "where" question, not saved yet (dropped on ss-lock)
+  document.addEventListener('ss-lock', () => Object.keys(zoneHeld).forEach(k => delete zoneHeld[k]));
   // One question per screen: 0 steps (and title), 1 why, 2 where, 3 how they know it's right, 4 what if, 5 check it and finish.
   function capture(v){
     if (!isMgr()){ v.append(A.needLevel('manager','Teaching the store')); return; }
@@ -391,14 +393,16 @@
     const f = h('form',{class:'card grid'}, h('h2',null, q), h('p',{class:'small muted'}, hint));
     if (key === 'where'){
       const ps = places(), pick = h('div',{class:'chips',role:'radiogroup','aria-label':'Place'});
-      let zone = x.where && x.where.zone || '';
-      const draw = () => pick.replaceChildren(...ps.map(p => h('button',{type:'button',role:'radio','aria-checked':String(zone === p.id),class:'chip'+(zone === p.id ? ' on' : ''),onclick:() => { zone = zone === p.id ? '' : p.id; draw(); }}, p.name)));
+      // fixp14 (p31): a place tapped and then a redraw (a sync) came back unpicked, so only "Exactly where" was kept. The tap
+      // is held for this lesson until Next saves it, and the picked chip says so in words too.
+      let zone = x.id in zoneHeld ? zoneHeld[x.id] : x.where && x.where.zone || '';
+      const draw = () => pick.replaceChildren(...ps.map(p => h('button',{type:'button',role:'radio','aria-checked':String(zone === p.id),class:'chip'+(zone === p.id ? ' on' : ''),onclick:() => { zone = zone === p.id ? '' : p.id; zoneHeld[x.id] = zone; draw(); }}, (zone === p.id ? '✓ ' : '') + p.name)));
       draw();
       const txt = h('input',{type:'text',maxlength:'120','aria-label':'Exactly where',placeholder:'Exactly where (e.g. "bottom shelf, left of the sink")',value:x.where && x.where.text || ''});
       const ph = h('div',null, x.photo ? h('img',{src:x.photo, alt:'Photo of the spot', class:'knowphoto'}) : null);
       const cam = A.scanner && A.scanner.photo ? h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const d = await A.scanner.photo({max:480}); if (!d) return; x.photo = d; A.save(); ph.replaceChildren(h('img',{src:d, alt:'Photo of the spot', class:'knowphoto'})); }}, x.photo ? '📸 New photo' : '📸 Photo of the spot') : null;
       f.append(pick, txt, h('div',{class:'row'}, cam, x.photo ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { x.photo = ''; A.save(); A.route(); }},'Remove photo') : null), ph, nav(null, true));
-      f.addEventListener('submit', e => { e.preventDefault(); x.where = {zone, text:txt.value.trim()}; x.upd = now(); A.save(); toFacts(x); go(3); });
+      f.addEventListener('submit', e => { e.preventDefault(); x.where = {zone, text:txt.value.trim()}; delete zoneHeld[x.id]; x.upd = now(); A.save(); toFacts(x); go(3); });
     } else {
       const box = h('textarea',{rows:'4','aria-label':q}, x[key] || '');
       f.append(box, h('div',{class:'row'}, mic(box)), nav(null, true));
