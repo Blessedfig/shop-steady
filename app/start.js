@@ -274,7 +274,7 @@
         h('div',{class:'qstypes'},
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify'; reg('shopify'); A.save(); location.hash = '#/shopify'; Q().step = 4; A.save(); }}, h('span',{class:'ic','aria-hidden':'true'},'🟢'), 'Shopify POS', h('span',{class:'small'},'Connect it now (2 minutes)')),
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify-later'; reg('shopify'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'⏳'), 'Shopify, but later'),
-          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('none'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧾'), 'No register yet', h('span',{class:'small'},'Ring up sales in this app, with any card reader')),
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('none'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧾'), 'No register yet', h('span',{class:'small'},'Cash, checks or any card reader: ring up sales in this app')),
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('other'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧮'), 'Another register', h('span',{class:'small'},'The app still runs the schedule, time clock, checklists and training'))),
         h('p',{class:'small muted'},'The app never handles card numbers: your register or card reader does that. With Shopify connected, sales and stock show up here by themselves.'));
     }

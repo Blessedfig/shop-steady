@@ -292,7 +292,7 @@
   // (managers and the owner, who can type sales). It ticks itself when today's sales are saved. Never saved into the
   // store's own list (the editor reads baseLists), and added last so no other step's tick moves.
   const REG_STEP = 'Type today\'s register total on Today\'s sales', REG_RE = /register total/i;
-  const regStep = () => isMgr() && !!(A.daySales && A.daySales.noSync && A.daySales.noSync());
+  const regStep = () => isMgr() && !(A.books && A.books.notOpenYet && A.books.notOpenYet()) && !!(A.daySales && A.daySales.noSync && A.daySales.noSync());
   const lists = () => { const L = baseLists(); if (!regStep() || (L.close || []).some(t => REG_RE.test(t) || /\b(type|enter)\b.*\bsales\b/i.test(t))) return L;
     return {open:L.open || [], close:(L.close || []).concat([REG_STEP])}; };
   const person = n => team().find(p => p.n === n);
@@ -1898,7 +1898,7 @@
       h('div',{class:'row'},
         send ? h('button',{class:'btn quiet sm',type:'button',onclick:async e => { const b = e.currentTarget; b.disabled = true;
           const r = await A.sendInvite(em); b.disabled = false;
-          if (r && r.ok) toast(r.existed ? nm+' already has a login and can sign in now.' : 'Invite sent again to '+em+'.');
+          if (r && r.ok) toast(r.existed ? nm+' already has a login, so no email went out. Tap Copy invite message and text it: it says how to get in with an emailed code.' : 'Invite sent again to '+em+'.');
           else if (A.showInviteTrouble) A.showInviteTrouble(em, nm); }},'Send invite again') : null,
         A.inviteText ? h('button',{class:'btn quiet sm',type:'button',onclick:e => A.copy(A.inviteText(em, nm), e.currentTarget)},'Copy invite message') : null));
   }

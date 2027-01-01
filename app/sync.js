@@ -574,7 +574,8 @@
   // Plain words, Try again, and a message the owner can text them. The Supabase pointer sits behind a small line.
   const appUrl = () => A.storeLink(); // with the store code, so a new phone opens this store
   const inviteText = (email, name) => 'Hi'+(name ? ' '+String(name).split(' ')[0] : '')+', I added you to our store app.\n'
-    +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
+    +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.'
+    +(window.STUBE && window.STUBE.other ? '\nIf it ever asks for a store code, it is '+window.STUBE.code+'.' : '');
   function inviteTrouble(email, name, retry, onDone){
     const card = h('section',{class:'card soft invitetrouble',role:'alert','aria-label':'Invite did not go out'},
       // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the "For whoever set up your app" fold.
@@ -584,7 +585,7 @@
       h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy the invite link'),
         h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
-          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
+          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login, so no email went out. They open the store\'s link, type their email and tap "Email me a sign-in code".' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')));
     return card;
   }
@@ -661,7 +662,7 @@
       const r = await makeLogin({email, role:String(d.get('role')), name});
       if (r.step === 'login') return toast(r.error);
       A.route();
-      if (r.ok) toast(r.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited');
+      if (r.ok) toast(r.existed ? 'Added. They already have a login, so no email went out. They open the store\'s link, type their email and tap "Email me a sign-in code".' : 'Added and invited');
       else showInviteTrouble(email, name); });
     v.append(f, h('div',{class:'card'}, h('h2',null,'People with access'), list));
     sb.rpc('list_members').then(({data, error}) => {

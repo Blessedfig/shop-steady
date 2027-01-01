@@ -213,7 +213,14 @@
     document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && (t.dataset.strict || Date.now() - +t.dataset.at > (t.dataset.keep ? 4000 : 1500))) t.remove(); }); });
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
-    try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
+    // A browser that refuses to copy used to say "Select the text and copy it" with no text on the screen: show the words.
+    const show = () => { document.querySelectorAll('.copybox').forEach(x => x.remove());
+      const t = h('textarea',{readonly:true,rows:'6','aria-label':'Words to copy'}), d = h('dialog',{class:'copybox card grid','aria-label':'Copy these words'}, h('h2',null,'Copy these words'),
+        h('p',{class:'small muted'},'This browser would not copy by itself. Press and hold the words (or Ctrl+C, Cmd+C), then paste them where you need them.'), t,
+        h('button',{class:'btn',type:'button',onclick:() => d.close()},'Done'));
+      t.value = text; d.addEventListener('close', () => d.remove()); document.body.append(d);
+      if (d.showModal) d.showModal(); else d.setAttribute('open', ''); t.focus(); t.select(); };
+    try { navigator.clipboard.writeText(text).then(done, show); } catch(e){ show(); }
   }
   function head(eyebrow, title, lede){ return h('div',{class:'head'}, h('span',{class:'eyebrow'},eyebrow), h('h1',null,title), lede ? h('p',{class:'muted'},lede) : null); }
 
@@ -1380,6 +1387,11 @@
     return;
   }
   let user = null, how = '';
+  // An emailed link that was used already or ran out lands here with its reason in the address. It opened a plain sign-in
+  // screen with no word about it, so people tapped the same link again. Read before the sign-in part clears the address.
+  const deadLink = (() => { const q = new URLSearchParams(location.hash.replace(/^#\/?/, '')); if (!q.get('error_code') && !q.get('error_description')) return '';
+    try { history.replaceState(null, '', location.pathname+location.search); } catch(e){}
+    return 'That link was used already or ran out (each one works once, for a short time). You don\'t need a new invitation: type your email below and tap "Email me a sign-in code".'; })();
   // The sign-in part did not download: say so. (It used to open as the demo, over this device's real copy.)
   if (!window.supabase){ gate('The app didn\'t finish loading. Check the internet and reload this page. Nothing on this device was lost.', true);
     document.querySelectorAll('#gate form, #gate .card.soft').forEach(x => { x.hidden = true; }); const fl = $('firstload'); if (fl) fl.remove(); return; }
@@ -1394,16 +1406,22 @@
   const nm = known();
   const gEye = document.querySelector('#gate .eyebrow'); if (gEye && nm) gEye.textContent = nm; // fixw22: the store's own name once known
   if (gs && T) gs.append(nm ? 'This sign-in is for '+nm+'. ' : '', T.other ? 'Store code: '+T.code+'. ' : '', h('a',{href:'store.html'},'Not your store?'));
+  // The plain address (the website's Sign in) opens the first store: on a device that never picked one, staff of another
+  // store typed the right email and password and were only told it was wrong. Say where theirs opens, first and on a miss.
+  const unsure = () => !!T && !T.other && !known();
+  const codeWay = () => h('p',{class:'msg storeway'}, h('b',null,'Were you given a store code? '), 'Use it first, once on each device. ', h('a',{href:'store.html'},'Open your store with its code ›'));
+  if (gs && unsure()) gs.before(codeWay());
+  const notHere = () => T && T.other ? ' This page signs you in to the store with code '+T.code+'.' : unsure() ? ' If your store gave you a store code, open your store with it first (the link is below).' : '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
     e.preventDefault(); gate(''); how = 'password';
     const msg = window.SSPw ? await SSPw.signIn(sb, emailVal(), $('password').value) : 'Password sign-in is not available. Use the email code.';
-    if (msg){ gate(msg, true); $('password').value = ''; }
+    if (msg){ gate(msg + (/match|wrong|incorrect|password/i.test(msg) ? notHere() : ''), true); $('password').value = ''; }
   });
   $('sendBtn').addEventListener('click', async () => {
     const email = emailVal(); if (!email){ gate('Type your email above first.', true); return; }
     const {error} = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
-    if (error) return gate(/signups? not allowed|not found/i.test(error.message) ? 'That email is not set up yet. Ask the owner to add you.' : 'Could not send the email: '+error.message, true);
+    if (error) return gate(/signups? not allowed|not found/i.test(error.message) ? 'That email is not set up yet. Ask the owner to add you.' + notHere() : 'Could not send the email: '+error.message, true);
     if (window.SSLink) SSLink.asked(email); // their own link then signs them in with one tap (lib/linkask.js)
     gate('Check '+email+' for a sign-in email. Type the code below, or tap the link.'); $('codeForm').hidden = false; $('code').focus();
   });
@@ -1471,7 +1489,7 @@
       // Signed out: here, by the 12-hour limit, or from another phone ("Sign out other devices"). The copy comes off;
       // changes that were never sent are kept aside for the same person (sync.js wipe).
       let bye = false; try { bye = sessionStorage.getItem('ss-signed-out') === '1'; sessionStorage.removeItem('ss-signed-out'); } catch(e){}
-      user = null; renewing(false); gate(offMsg || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!offMsg);
+      user = null; renewing(false); gate(offMsg || deadLink || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!(offMsg || deadLink));
       if (here && sy && sy.wipe){ if (window.SSApp.pushStop) await window.SSApp.pushStop(); try { await sy.wipe(); } catch(e){ console.error(e); } }
       return; }
     if (user && user.id === session.user.id){ if (sy && sy.failing && sy.failing()) sy.push(); return; } // pass 3 (p05): renewed: send what waited
