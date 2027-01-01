@@ -151,8 +151,9 @@
         : 'To see if we have '+W.a+':\n1. '+(A.REG_LOOKUP || 'Look it up on the register (search the title, check the count).')+'\n2. Check the shelf where it should be.\n3. Not here? '+notHere), acts}; }
     if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
     // The first-day questions ("clock out", "did I make money today") have one plain answer each (ask.js). The store's own
-    // written answer still wins.
-    { const day = A.askEveryday && A.askEveryday(q); if (day && !search(q).some(x => x.own)) return {t:day.say(), acts:day.href ? [['Open '+day.t, day.href]] : []}; }
+    // written answer still wins when its title is about the same thing; never over someone hurt.
+    { const day = A.askEveryday && A.askEveryday(q), qw = wordsOf(q);
+      if (day && (day.urgent || !search(q).some(x => x.own && wordsOf(x.t).some(w => qw.includes(w))))) return {t:day.say(), acts:day.href ? [['Open '+day.t, day.href]] : []}; }
     // Wave 7 (zv309 #1): "when i work this week how many hours" got the store's hours. "I / my" means your own schedule.
     if (/\bmy (hours|shifts?|schedule)\b|\bwhen (do |am |will )?i (work|start|on)\b|\bhow many hours (do|did|have|will) i\b|\b(do|am) i work\b/.test(s) && A.myShiftsText){
       const t = A.myShiftsText(); if (t) return {t, acts:[['My hours and pay','#/myhours']].concat(A.VIEWS.schedule ? [['My schedule','#/schedule']] : [])}; }

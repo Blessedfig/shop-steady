@@ -306,6 +306,7 @@
       re: /\b(?:customers?|someone|somebody|kid|child|person|man|woman|lady|guy|coworker|employee|he|she|they)\b[^?]{0,15}\b(?:hurt|injured|fell|fainted)\b(?!.*\bfeelings?\b)/,
       v: 'away',
       go: 'hurt',
+      urgent: true,
       say: () =>
         'If it could be serious, or you are not sure, call 911 first. Then open this: what to do, step by step.',
     },
@@ -419,7 +420,12 @@
     const view = [x.v, x.or].find(canSee);
     if (x.min && rank() < A.RANK[x.min]) return { t: '', say: () => x.no };
     if (x.v && !view) return null; // that screen is off for this store: let the other answers try
-    return { t: view ? A.VIEWS[view].t : '', href: view ? '#/' + view + (x.go ? '/' + x.go : '') : '', say: x.say };
+    return {
+      t: view ? A.VIEWS[view].t : '',
+      href: view ? '#/' + view + (x.go ? '/' + x.go : '') : '',
+      say: x.say,
+      urgent: !!x.urgent,
+    };
   };
   A.askEveryday = everyday;
   // Round 30 (zv154 flyers -> "Tap Checkout", round 29 zv147 used comics -> refunds; council r61): a "can they / do we"
