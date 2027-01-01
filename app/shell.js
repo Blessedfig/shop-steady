@@ -1400,19 +1400,36 @@
     if (!session){
       mfaStep(false);
       // The sign-in ran out while there was no internet (or the server was down): it renews by itself, so keep everything.
-      if (here && keptSignIn()){ if (!user) gate('Can\'t reach the server right now, so your sign-in could not be renewed. The app opens by itself once you\'re back online. Everything on this device is kept.'); return; }
+      if (here && keptSignIn()){ if (!user){ gate('Can\'t reach the server right now, so your sign-in could not be renewed. The app opens by itself once you\'re back online. Everything on this device is kept.'); renewing(true); } return; }
       // Signed out: here, by the 12-hour limit, or from another phone ("Sign out other devices"). The copy comes off;
       // changes that were never sent are kept aside for the same person (sync.js wipe).
       let bye = false; try { bye = sessionStorage.getItem('ss-signed-out') === '1'; sessionStorage.removeItem('ss-signed-out'); } catch(e){}
-      user = null; gate(offMsg || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!offMsg);
+      user = null; renewing(false); gate(offMsg || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!offMsg);
       if (here && sy && sy.wipe){ if (window.SSApp.pushStop) await window.SSApp.pushStop(); try { await sy.wipe(); } catch(e){ console.error(e); } }
       return; }
-    if (user && user.id === session.user.id) return;
+    if (user && user.id === session.user.id){ if (sy && sy.failing && sy.failing()) sy.push(); return; } // pass 3 (p05): renewed: send what waited
     // Supabase says "signed in" twice at every start. Opening twice side by side mixed up unsent changes being put back.
     if (opening === session.user.id) return; opening = session.user.id;
     try { await openFor(session, sy, here); } finally { opening = null; }
   }
   let opening = null;
+  // pass 3 (p05): "opens by itself" didn't: after a failed renewal the sign-in library waits a minute before it tries again.
+  // Back online, every 10 s while this waits, and on "Try again now": renew with the same kept sign-in and open the app.
+  // No new session rule: nothing opens without the server renewing the sign-in.
+  let renewT = null;
+  async function renewSignIn(){
+    if (sb.auth.lastRefreshFailure){ // the library's one-minute wait after a failed try: skipped only once the server answers
+      try { await fetch(cfg.supabaseUrl + '/auth/v1/health', {headers:{apikey:cfg.supabaseKey}, cache:'no-store'}); } catch(e){ return false; }
+      sb.auth.lastRefreshFailure = null; }
+    let s = null; try { s = (await sb.auth.getSession()).data.session; } catch(e){}
+    if (s && !user) onSession(s);
+    return !!s; }
+  window.SSApp.renewSignIn = renewSignIn;
+  function renewing(on){ clearInterval(renewT); renewT = on ? setInterval(() => { if (user) renewing(false); else if (navigator.onLine !== false) renewSignIn(); }, 10000) : null;
+    let b = $('renewBtn'); if (on && !b) $('gateMsg').after(b = h('button',{id:'renewBtn',class:'btn',type:'button',onclick:async () => { b.disabled = true;
+      if (!await renewSignIn()) gate('Still can\'t reach the server. Check the wifi; the app keeps trying by itself every 10 seconds.', true); b.disabled = false; }},'Try again now'));
+    if (b) b.hidden = !on; }
+  window.addEventListener('online', () => { if (renewT || user) renewSignIn(); });
   async function openFor(session, sy, here){
     let r; try { r = await sb.rpc('is_desk_member'); } catch(e){ r = {error:e}; }
     const mine = !!here && !!sy && !!sy.tag && here === sy.tag(session.user.email);
@@ -1429,7 +1446,7 @@
     // Two-step sign-in: a login with an authenticator app set up types its code before the app opens.
     try { const {data:al} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}
-    mfaStep(false);
+    mfaStep(false); renewing(false);
     user = session.user;
     if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search+'#/home');
     window.SSApp.myEmail = (user.email || '').toLowerCase();

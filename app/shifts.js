@@ -328,7 +328,7 @@
     // Wave 2 (zv267): clocking in at 8:46 PM ticked the Opening list. Clock-in credits it only in the opening part of the
     // day (before 2 PM, as the checklist shows it) or when the store has no closing list. (A closing count: till.js.)
     if (partNow() === 'open' || !(lists().close || []).length) autoTick('open', /\bclock in\b/i, per.n);
-    A.save(); return '';
+    if (A.offline) A.offline.label('Clock-in'); A.save(); return '';
   }
   // Wave 3 (zv274, council r121 #2): with your drawer still counted in, Clock out asks first (DRAWER) instead of
   // blocking; "Clock out anyway" (anyway) goes ahead and marks the drawer, so Today says it is still open.
@@ -339,7 +339,7 @@
     if (holds && !anyway) return DRAWER;
     leftNote(per, self); if (holds) A.tillLeftOpen(per.n, self);
     const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now;
-    open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; autoTick('close', /\bclock out\b/i, per.n); A.save();
+    open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; autoTick('close', /\bclock out\b/i, per.n); if (A.offline) A.offline.label('Clock-out'); A.save();
     // Wave 4 (zv284): on a shared device, My schedule and pay stayed open for the next person after a clock out.
     return '';
   }
@@ -2620,6 +2620,9 @@
   function checklistCard(who, noStill){ // noStill: the clock card above already says who is still on the clock
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
     if (regStep() && A.daySales.typed(d, addDays(d, 1), S().site).length) autoTick('close', REG_RE, who);
+    // pass 3 (p05): a clock-in kept on the device and turned down later (clock looked off) kept its "Clock in" tick. The
+    // tick follows the real punch: no clock-in today for that person, no tick (a time fix sent keeps it, marked fix).
+    Object.keys(done).forEach(k => { const t = done[k]; if (t && t.auto && !t.fix && /\bclock in\b/i.test(t.t || '') && !punches().some(p => dayOf(p.in) === d && (A.samePerson ? A.samePerson(p.who, t.by) : p.who === t.by))){ delete done[k]; A.save(); } });
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
     const card = h('div',{class:'card'}, h('h2',null,'Today\'s checklist'));
     const needPhoto = !!(person(who) || {}).photoProof; // on only for someone with a documented performance issue
@@ -2636,7 +2639,7 @@
     { const di = steps.findIndex(t => !stepOff(t) && DRAWER_STEP.test(t)), per = person(who);
       if (di >= 0 && !done[tickId(done, part, di)] && !isMgr() && A.tillTrainBadge && A.tillTrainBadge(who, (per || {}).tier))
         list.append(h('p',{class:'cl-train',style:'margin:.4rem 0'}, h('a',{class:'btn sm',href:'#/cashtrain'},'Take the 5-min cash quiz now (needed before you count the drawer) ›'))); }
-    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')+(x.fix ? ' · time fix sent ✓' : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
+    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
     const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
       if (b) b.textContent = doneText(k); if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
       card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
@@ -2646,7 +2649,7 @@
       // whole screen between finger-down and finger-up. A tick now changes only its own row and the counts, and ticks
       // tapped fast run one after another, in order. A save this device can't keep says so on the row.
       const row = h('label',{class:'checkrow'+(x ? ' done' : '')}), meta = h('span',{class:'small muted cl-by'}, x ? metaText(x) : '');
-      const saved = () => { const okSave = A.save() !== false; const was = row.querySelector('.cl-fail'); if (was) was.remove();
+      const saved = () => { if (A.offline) A.offline.label('Tick', task, true); const okSave = A.save() !== false; const was = row.querySelector('.cl-fail'); if (was) was.remove();
         if (!okSave){ const now = X().checks[key] || {}; delete now[id]; tick.checked = false;
           row.querySelector('span').append(h('span',{class:'small cl-fail',role:'alert'},' ⚠️ Not saved: this device could not keep it. Tap the step again to try once more.')); }
         paint(); return okSave; };

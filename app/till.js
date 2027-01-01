@@ -332,7 +332,11 @@
       return h(
         'p',
         { class: 'small', role: 'status' },
-        "✓ Today's numbers passed on. The owner and the next shift see them on Today." +
+        (A.offline && A.offline.notSent('handoff', x.sharedId) // pass 3 (p05): not sent yet is said so
+          ? "Today's numbers are saved on " +
+            A.offline.where() +
+            '. The owner and the next shift see them once they send.'
+          : "✓ Today's numbers passed on. The owner and the next shift see them on Today.") +
           (seen.length ? ' Seen by ' + seen.join(', ') + '.' : ' Not seen yet.'),
       );
     }
@@ -386,6 +390,7 @@
               if (!n) return toast("Couldn't pass them on. Try again, or write them in Note for next shift.");
               live.shared = new Date().toISOString();
               live.sharedId = n.id;
+              if (A.offline) A.offline.label("Today's numbers");
               if (A.runWeek && A.runWeek.tickJob) A.runWeek.tickJob('wnum');
               A.save();
             }

@@ -941,6 +941,7 @@
     // council r82 (zv181 asked twice): the same question already waiting isn't added again, unless it's now needed today
     const norm = x => String(x || '').replace(/^TODAY: /, '').trim().toLowerCase();
     if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting under Asked of you. The answer shows up under My questions on I need the owner.'); return true; }
+    if (A.offline){ const st = /I stopped at (\d{1,2}:\d\d [AP]M)/.exec(q); A.offline.label(st ? 'Stop time ' + st[1] : /^TIME FIX/.test(q) ? 'Time fix' : /^FYI|^Rough moment/.test(q) ? 'Note to the owner' : 'Question for the owner'); } // pass 3 (p05): the waiting list names it
     const joined = A.knowAsk && A.knowAsk((urgent ? 'TODAY: ' : '') + q, more || undefined) === 'joined'; // Dec 27 (a12): one time fix a day
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : more && more.fyi ? 'A note for the owner' : 'A question for the owner', q.slice(0, 120), '#/teach');
@@ -1137,7 +1138,7 @@
     const fxs = mine.filter(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '')), abt = fxs.map(a => (/^(?:TODAY: )?TIME FIX: (.+?)(?:'s clock-in from| is still clocked in at closing) .*Told by /.exec(a.q) || [])[1]).filter(Boolean);
     const fx = fxs.length - abt.length, qs = wait - fxs.length;
     const notes = abt.length ? (abt.length === 1 ? '1 note about '+abt[0]+'\'s clock-in' : abt.length+' notes about other people\'s clock-ins') : '';
-    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:[qs ? plural(qs, 'question', 'questions') : '', fx ? plural(fx, 'time fix', 'time fixes') : '', notes].filter(Boolean).join(' and ')+' sent, waiting for the owner'} : null; };
+    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:[qs ? plural(qs, 'question', 'questions') : '', fx ? plural(fx, 'time fix', 'time fixes') : '', notes].filter(Boolean).join(' and ')+(A.offline && mine.some(a => !a.done && A.offline.notSent('knowhow', a.id)) ? ' saved on '+A.offline.where()+', not sent yet' : ' sent, waiting for the owner')} : null; }; // pass 3 (p05)
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
   A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => HERE.includes(o.status)).length, 0);
