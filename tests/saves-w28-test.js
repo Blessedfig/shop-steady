@@ -71,8 +71,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 3. Tax year months ----------
   await step('3', async () => {
+    const last = new Date().getFullYear() - 1, before = last - 1; // the list goes back two years, so typed years ran out on Jan 1
     await go('#/books', 900);
-    await page.locator('main select.bkyear').selectOption('2025'); await page.waitForTimeout(1200);
+    await page.locator('main select.bkyear').selectOption(String(last)); await page.waitForTimeout(1200);
     const snap = () => page.evaluate(() => { const t = document.getElementById('salesbymonth'), r = [...t.querySelectorAll('tbody tr')].find(x => /^Mar/.test(x.cells[0].innerText));
       return { labels: [...t.querySelectorAll('input')].map(i => i.getAttribute('aria-label')).join('|'), h: Math.round(r.getBoundingClientRect().height) }; });
     const a = await snap();
@@ -83,9 +84,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     const b2 = await snap();
     ok(a.labels === b2.labels && a.h === b2.h, '3. after the save no box moved and the row kept its height (' + a.h + ' → ' + b2.h + ')');
     const tot = await page.evaluate(() => { const r = [...document.querySelectorAll('#salesbymonth tbody tr')].pop(); return r.innerText.replace(/\s+/g, ' '); });
-    ok(/^Total 2025 .*\$28,000\.00/i.test(tot), '3. a total row adds up each column (' + tot.slice(0, 60) + ')');
-    await page.evaluate(() => { SSApp.books.DB.sales = async () => []; const s = SSApp.state(); s.tax = s.tax || {}; s.tax.opened = '2024-04-12'; SSApp.save(); });
-    await page.locator('main select.bkyear').selectOption('2024'); await page.waitForTimeout(1200);
+    ok(new RegExp('^Total ' + last + ' .*\\$28,000\\.00', 'i').test(tot), '3. a total row adds up each column (' + tot.slice(0, 60) + ')');
+    await page.evaluate(y => { SSApp.books.DB.sales = async () => []; const s = SSApp.state(); s.tax = s.tax || {}; s.tax.opened = y + '-04-12'; SSApp.save(); }, before);
+    await page.locator('main select.bkyear').selectOption(String(before)); await page.waitForTimeout(1200);
     const pre = await page.evaluate(() => [...document.querySelectorAll('#salesbymonth tbody tr.bkpre')].map(r => r.innerText.replace(/\s+/g, ' ')));
     ok(pre.length === 3 && /^Jan Before you opened$/.test(pre[0]), '3. months before the opening day read "Before you opened" (' + pre.join(', ') + ')');
     ok((await page.locator('#salesbymonth input[aria-label="Sales typed for Feb"]').count()) === 0, '3. and have no boxes');
