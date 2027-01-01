@@ -212,6 +212,9 @@
   const TOP = {money:['sales','expenses','week','books']};
   function tiles(area){
     const sc = screens(area), top = (TOP[area] || []).filter(k => Object.values(sc).some(l => l.includes(k)));
+    // fixp11 (p26): a manager never found Series on the shelf (tile 18 of 24 under Ordering) when setting up a regular's holds
+    const hold = area === 'stock' && Object.values(sc).some(l => l.includes('series')) && forMe(['series']).length ? h('p',{class:'small banklink'}, 'Regulars who collect a series? ', h('a',{href:'#/series'}, 'Series on the shelf and holds ›')) : null;
+    if (hold) return h('div',null, hold, groupTiles(sc, area));
     if (top.length < 2) return groupTiles(sc, area);
     const rest = {}; let n = 0;
     for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += forMe(l).length; } }

@@ -235,7 +235,10 @@
     // p5: cover[v] = copies already on order or on the list for a volume that needs nothing more
     let order = null;
     const cover = {};
-    if (g.keep && !counted) order = { unknown: true, lines: [], already: [], qty: 0 };
+    // fixp11 (p26): a row made only for a customer's series hold (keep 0 and 0) has no keep numbers to order to
+    const holdOnly = g.keep && g.keep.holdOnly && !(+g.keep.v1 || 0) && !(+g.keep.other || 0);
+    if (holdOnly) order = null;
+    else if (g.keep && !counted) order = { unknown: true, lines: [], already: [], qty: 0 };
     else if (g.keep) {
       const lines = [],
         already = [],
@@ -468,7 +471,13 @@
     }));
   }
   const onOrder = l => (K() && K().alreadyFor ? K().alreadyFor({ code: l.isbn, title: l.title }) : []);
-  const queued = l => (W.SSBuyBudget && W.SSBuyBudget.queuedFor ? W.SSBuyBudget.queuedFor(l) : 0);
+  // fixp11: copies on the list for a customer's series hold are spoken for: they don't fill the shelf's keep numbers
+  const holdQ = l =>
+    ((W.SSListOrder && W.SSListOrder.ui && W.SSListOrder.ui.Q()) || [])
+      .filter(x => x.hold && !x.placed && !x.gone && ((l.isbn && x.isbn === l.isbn) || norm(x.title) === norm(l.title)))
+      .reduce((a, x) => a + (+x.qty || 0), 0);
+  const queued = l =>
+    W.SSBuyBudget && W.SSBuyBudget.queuedFor ? Math.max(0, W.SSBuyBudget.queuedFor(l) - holdQ(l)) : 0;
 
   // ---------- the screen ----------
   // p5: the message names the vendor, and says so when that vendor's account isn't open (the books wait there)
@@ -740,6 +749,151 @@
     const box = card.querySelector('input[type=number]');
     if (box) box.focus({ preventScroll: true });
   }
+  // ---------- series holds (standing orders), fixp11 (p26) ----------
+  // A regular's "Hold every new volume" lives in the private customer memory (custmem.js). The keep row carries only
+  // the count (k.held), so a shift lead sees "Held for 2 regulars" and never a name.
+  const CH = () => A.custHolds;
+  function addHolds(r, due, btn) {
+    const LO = W.SSListOrder;
+    if (!LO || !LO.ui) return toast("The order list isn't ready yet. Try again in a moment.");
+    const st = LO.ui.set(),
+      by = {},
+      ids = [];
+    due.forEach(o => (by[o.v] = (by[o.v] || 0) + 1));
+    Object.keys(by).forEach(v => {
+      const x = r.vols.find(y => y.v === +v) || {},
+        id = uid(),
+        isbn = x.isbn || '';
+      ids.push(id);
+      LO.ui.Q().push({
+        id,
+        at: today(),
+        by: A.me(),
+        isbn,
+        title: x.title || r.series + ', Vol. ' + v,
+        qty: by[v],
+        ch: LO.preferred(isbn, '', st),
+        src: 'Series hold',
+        status: 'Order',
+        note: 'held for ' + by[v] + (by[v] === 1 ? ' regular' : ' regulars'),
+        hold: true,
+      });
+    });
+    due.forEach(o => ((o.x.listed = o.x.listed || {})[o.v] = today()));
+    A.save();
+    btn.disabled = true;
+    btn.textContent = 'On the order list ✓';
+    A.undoToast(due.length + ' of ' + r.series + ' on the order list for holds. Nothing is bought yet.', () => {
+      LO.ui.Q().forEach(x => {
+        if (ids.includes(x.id) && !x.placed) x.gone = true;
+      });
+      due.forEach(o => delete o.x.listed[o.v]);
+      A.save();
+      A.route();
+    });
+  }
+  function holdCard(r) {
+    const k = r.keep,
+      n = (k && k.held && k.held.n) || 0;
+    if (!n && !isMgr()) return null;
+    const say = n ? 'Held for ' + n + (n === 1 ? ' regular' : ' regulars') : '';
+    if (!isMgr() || !CH()) return n ? h('p', { class: 'small sr-held' }, '📌 ' + say + '.') : null;
+    // a series with no Keep in stock row yet gets one (keep 0 and 0) with its first hold
+    const mine = k
+        ? CH()
+            .holds()
+            .filter(x => !x.off && x.keepId === k.id)
+        : [],
+      top = r.vols.length ? r.vols[r.vols.length - 1].v : 0,
+      due = k ? CH().due(k.id, top) : [];
+    const q = h('input', {
+        type: 'search',
+        autocomplete: 'off',
+        maxlength: '60',
+        placeholder: 'Customer name',
+        'aria-label': 'Customer to hold ' + r.series + ' for',
+      }),
+      has = h('input', {
+        type: 'number',
+        min: '0',
+        max: '300',
+        style: 'width:5em',
+        'aria-label': 'They have up to vol',
+      }),
+      hits = h('div', { class: 'list' });
+    const find = () => {
+      const t = q.value.trim(),
+        L = t && W.SSCustMem ? W.SSCustMem.search(t).slice(0, 5) : [];
+      hits.replaceChildren(
+        ...L.map(({ c }) =>
+          h(
+            'button',
+            {
+              class: 'btn ghost sm',
+              type: 'button',
+              onclick: () => {
+                const x = CH().add(c.id, r.series, parseInt(has.value, 10) || 0);
+                if (!x) return toast('Not saved');
+                toast('Holding every new ' + x.series + ' for ' + c.n + ', from vol ' + ((+x.has || 0) + 1) + '.');
+                A.route();
+              },
+            },
+            'Hold for ' + c.n,
+          ),
+        ),
+        t && !L.length
+          ? h('p', { class: 'small muted' }, 'No customer by that name. Add them in Who\u2019s this? first.')
+          : '',
+      );
+    };
+    q.addEventListener('input', find);
+    return h(
+      'div',
+      { class: 'sr-holds' },
+      mine.length
+        ? h(
+            'details',
+            { class: 'small' },
+            h('summary', null, '📌 ' + say),
+            h(
+              'ul',
+              null,
+              mine.map(x => {
+                const c = CH().byId(x.cust);
+                return h(
+                  'li',
+                  null,
+                  h(
+                    'a',
+                    { href: '#/regular/' + encodeURIComponent(x.cust) },
+                    (c ? c.n : 'A customer') + ' (has ' + (+x.has || 0) + ', next vol ' + ((+x.has || 0) + 1) + ')',
+                  ),
+                );
+              }),
+            ),
+          )
+        : null,
+      due.length
+        ? h(
+            'button',
+            { class: 'btn sm', type: 'button', onclick: e => addHolds(r, due, e.target) },
+            'Add ' + due.length + ' to the order list for holds ›',
+          )
+        : null,
+      h(
+        'details',
+        { class: 'small sr-holdadd' },
+        h('summary', null, 'Hold every new volume for a customer'),
+        h('div', { class: 'row' }, q, h('label', { class: 'small' }, 'They have up to vol ', has)),
+        hits,
+        h(
+          'p',
+          { class: 'small muted' },
+          'Each new volume goes on the order list for them, and check-in tells you when it comes. Names stay with managers and the owner.',
+        ),
+      ),
+    );
+  }
   function rowCard(r, d) {
     const t = today(),
       nx = nextSay(r.keep, t);
@@ -841,18 +995,22 @@
                     type: 'button',
                     onclick: () => {
                       const list = (S().keep = S().keep || []);
-                      list.push({
-                        id: uid(),
-                        site: site(),
-                        series: r.series.slice(0, 120),
-                        v1: 2,
-                        other: 1,
-                        tier: 'Carry',
-                        why: 'from Series on the shelf',
-                        through: '',
-                        reviewed: t,
-                        by: A.me(),
-                      });
+                      if (r.keep) {
+                        Object.assign(r.keep, { v1: 2, other: 1, reviewed: t, by: A.me() });
+                        delete r.keep.holdOnly;
+                      } else
+                        list.push({
+                          id: uid(),
+                          site: site(),
+                          series: r.series.slice(0, 120),
+                          v1: 2,
+                          other: 1,
+                          tier: 'Carry',
+                          why: 'from Series on the shelf',
+                          through: '',
+                          reviewed: t,
+                          by: A.me(),
+                        });
                       A.save();
                       toast(r.series + ': keep 2 of vol 1, 1 of the others. Change it in Keep in stock.');
                       A.route();
@@ -863,6 +1021,7 @@
               )
             : null,
       fanLine(r),
+      holdCard(r),
       r.keep && isMgr() ? nextForm(r) : null,
     );
   }
@@ -1191,6 +1350,7 @@
         .map(k => {
           const asked = build({ now: t, keep: [k], wants, lists, cust, live: false })[0],
             n = asked ? asked.fans.length : 0,
+            held = (k.held && k.held.n) || 0,
             keep = keepOf(k, +k.next.vol);
           return {
             t:
@@ -1200,7 +1360,8 @@
               ' out ' +
               (k.next.on === t ? 'today' : dayName(k.next.on)) +
               (n ? ': ' + n + ' asked' : '') +
-              (keep ? (n ? ', ' : ': ') + 'keep ' + keep : ''),
+              (held ? (n ? ', ' : ': ') + held + ' held' : '') +
+              (keep ? (n || held ? ', ' : ': ') + 'keep ' + keep : ''),
             href: '#/series',
             area: 'stock',
           };

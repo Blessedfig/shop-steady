@@ -338,9 +338,15 @@
       const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0);
       // w28 (a12): a box nobody expected says who it was from and what to do with the slip
       const c = totals().c, from = x.surprise && x.ven && x.ven !== 'Box with no order yet' ? ' from '+x.ven : '';
-      toast(x.surprise ? 'Checked in '+c+' item'+(c === 1 ? '' : 's')+from+'. '+(bad ? bad+' damaged, set aside. ' : '')+(bossTier() ? 'Keep the packing slip with the invoice.' : 'Set the packing slip aside for the owner.')
-        : 'Thanks! Checked in: '+cp(c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+(isLead ? 'Finish it below.' : 'A manager will finish it.'));
-      if (isLead){ draw(); return doneBox.scrollIntoView({block:'nearest'}); }
+      // fixp11 (p26): books for a customer's series hold or "Tell them when it's in". A manager sees who below; anyone
+      // else gets a count (no names) and the managers get a note once.
+      const mgrNow = ['manager','owner'].includes(S().tier), forCust = mgrNow ? (A.custArrivedIn ? A.custArrivedIn(x.lines, x.ven) : 0) : (A.custHeldIn ? A.custHeldIn(x.lines) : 0);
+      if (forCust && !mgrNow && !x.heldNote && A.ownerAsk){ x.heldNote = forCust; A.save();
+        A.ownerAsk('FYI: '+forCust+' of the books checked in'+(x.ven ? ' from '+x.ven : '')+' are held for customers (series holds). A manager: put them on the hold shelf and text them. Open the delivery under Check in a delivery to see who.', false, false, {fyi:true, quiet:true}); }
+      const heldSay = forCust ? (mgrNow ? forCust+' for customers: see below. ' : (forCust === 1 ? '1 is held for a customer' : forCust+' are held for customers')+': a manager will text them. ') : '';
+      toast(x.surprise ? 'Checked in '+c+' item'+(c === 1 ? '' : 's')+from+'. '+(bad ? bad+' damaged, set aside. ' : '')+heldSay+(bossTier() ? 'Keep the packing slip with the invoice.' : 'Set the packing slip aside for the owner.')
+        : 'Thanks! Checked in: '+cp(c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+heldSay+(isLead ? 'Finish it below.' : 'A manager will finish it.'));
+      if (isLead){ draw(); return (holdSlot.firstChild ? holdSlot : doneBox).scrollIntoView({block:'nearest'}); }
       location.hash = '#/checkin'; }
     // fixp2 (p07): Done at box 2 of 6 said nothing. Boxes after this one, and this one if nothing in it is counted yet.
     const boxesLeft = () => { const n = +x.boxes || 0; if (!x.surprise || n < 2) return 0; const on = Math.min(+x.boxOn || 1, n), cur = (x.boxGot || {})[String(on)] || (on === 1 ? totals().c : 0); return n - on + (cur ? 0 : 1); };
@@ -351,9 +357,14 @@
       return h('div',{class:'card cifinish'}, h('h2',null,'Finish it'), h('p',{class:'small teach'}, 'This sets the claim date for anything short or damaged, and makes the Shopify file. To type what was ordered or the costs first, open it in Receiving (link at the top).'),
         mgr && costs ? h('label',{class:'checkrow'}, toExp, 'Add this invoice to Expenses (Inventory purchases)') : null,
         h('div',{class:'row'}, big('Finish this delivery', () => { fresh(); if (!A.shipFinish) return toast('Still loading. Try again in a moment.'); A.shipFinish(x, mgr && costs && toExp.checked); toast('Finished'); location.hash = '#/shipment/'+x.id; }))); };
+    // fixp11 (p26): who these are for (manager or owner), or how many are held (anyone else, no names)
+    const holdSlot = h('div',{class:'ciholds'}); // above the sticky Done bar, so a long list never covers the screen
+    const holdBit = () => { if (['manager','owner'].includes(S().tier)) return (A.custArrivalCard && A.custArrivalCard(x.lines)) || '';
+      const n = A.custHeldIn ? A.custHeldIn(x.lines) : 0;
+      return n ? h('p',{class:'msg small cihold',role:'status'}, (n === 1 ? '1 is held for a customer' : n+' are held for customers')+': a manager will text them. Set '+(n === 1 ? 'it' : 'them')+' aside for the hold shelf.') : ''; };
     // Dec 27 (a12): a long list has Done checking in at the top too
     const topDone = h('div',{class:'cidonetop'});
-    function drawDone(ask){ const t = totals(); if (ask === undefined) ask = pend;
+    function drawDone(ask){ const t = totals(); if (ask === undefined) ask = pend; holdSlot.replaceChildren(x.desk && !editing ? holdBit() : '');
       if ((x.desk && !editing) || (ask === 'boxes' && !boxesLeft()) || (ask === true && t.c)) ask = null; pend = ask || null;
       topDone.replaceChildren(!ask && !(x.desk && !editing) && x.lines.length >= 6 ? h('div',{class:'row'}, big('Done checking in', doneTap(() => { doneGo(); if (doneBox.querySelector('[role=alert]')) doneBox.scrollIntoView({block:'nearest'}); }), 'ghost')) : '');
       const askSay = ask === 'boxes' ? boxesLeft()+' of '+(+x.boxes)+' boxes not scanned. Done anyway?' : 'No copies counted yet. Finish anyway?';
@@ -405,7 +416,7 @@
       askSlot, h('div',{class:'row'}, sf.cam), sf.box,
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); const was = counts(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); logFix(was); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, sofar, box),
-      doneBox,
+      holdSlot, doneBox,
       tip(x.surprise ? (isLead ? 'A box nobody expected: keep the packing slip with it. Damaged items go in the back.' : 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.')
         : 'Shelve what came in. Damaged items go in the back for the manager to send back.'));
     // a redraw while a title is typed puts the person back in that box (shell.js): the scan box doesn't take it away
