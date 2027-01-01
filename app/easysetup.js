@@ -118,7 +118,8 @@
         id: 'rules',
         t: picked.length + ' store rules, each with the reason',
         line: 'Late, sick, drawer counts, an upset customer, an injury, a dead register. Your team gets your answer, not a guess.',
-        already: !rules.length,
+        // only the ones stores differ on are left (they start unticked): not a "0 store rules" line to set up
+        already: rules.every(r => YOUR_CALL.includes(r.sid)),
         done: 'Your store rules are written.',
         ready: () => (picked.length ? '' : 'Tick at least one rule, or untick this line.'),
         run: async () => {
@@ -153,7 +154,8 @@
         },
       });
     }
-    const shut = own(own(own(S(), 'shifts'), 'closed'), site());
+    // read only: making an empty schedule here (an owner who skipped "You" has none yet) left Today blank
+    const shut = ((S().shifts || {}).closed || {})[site()] || {};
     const days = closedDays(isoDay(new Date())).filter(([d]) => !shut[d]);
     list.push({
       id: 'closed',
@@ -161,7 +163,9 @@
       line: days.map(([d, n]) => n + ' (' + A.fmtDate(d) + ')').join(', ') + '.',
       already: !days.length,
       run: async () => {
-        days.forEach(([d]) => (shut[d] = true));
+        if (W.SSShifts && W.SSShifts.ensure) await W.SSShifts.ensure();
+        const now = own(own(own(S(), 'shifts'), 'closed'), site());
+        days.forEach(([d]) => (now[d] = true));
         return { k: 'closed', days: days.map(x => x[0]) };
       },
     });
