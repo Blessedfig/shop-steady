@@ -208,7 +208,7 @@ const ok = (c, m) => {
     await page.waitForTimeout(400);
     const t = await txt();
     const c1 = (await gift()).find(x => x.from === 'lot');
-    ok(c1 && c1.kind === 'credit' && c1.amt === 30 && /^SC-\d{4}$/.test(c1.no) && !c1.who, 'D. store credit made: $30, books bought as a lot, no name in the shared list');
+    ok(c1 && c1.kind === 'credit' && c1.amt === 30 && /^SC-\d{4}-\d{4}$/.test(c1.no) && !c1.who, 'D. store credit made: $30, books bought as a lot, no name in the shared list');
     ok(new RegExp('Give the customer the number ' + (c1 || {}).no).test(t) && /Price the books later ›/.test(t), 'D. says the number to give, with "Price the books later ›"');
     const priv = await page.evaluate(id => { const S = SSApp.state(); return { p: (((S.custmem || {})[S.site] || {}).gcc || {})[id], pub: JSON.stringify(S.gift) }; }, c1 && c1.id);
     ok(priv.p && priv.p.n === 'Lee Sample' && priv.p.ph === '555-0142' && !/Lee Sample|555-0142/.test(priv.pub), 'D. name and phone in the private area only');
