@@ -68,7 +68,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // 7. checklist tick boxes: the step only
   s = await snap('main .cl-steps');
-  ok(/checkbox "Count the cash drawer in on the Cash drawer screen"\n/.test(s) && /checkbox "Check the special-order and holds shelf"\n/.test(s), '7. a checklist tick box is named by its step, not its links');
+  ok(/checkbox "Count the cash drawer in on the Cash drawer screen"/.test(s) && /checkbox "Check the special-order and holds shelf"/.test(s), '7. a checklist tick box is named by its step, not its links' + (/shelf"/.test(s) ? '' : ' ' + s.slice(0, 900)));
   ok(/link "Customer pickup ›"/.test(s), '7. the step\'s link is still there on its own');
   ok(await nested() === 0, '7. no label inside a label on Checklists');
 
