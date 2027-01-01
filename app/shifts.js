@@ -2813,9 +2813,12 @@
   // w28 (a11): the closer clocking out with closing steps not ticked heard only about the refund. Before the clock-out,
   // the steps not done are listed, each with Done or Left for the owner (sent like a report). It never stops the clock-out.
   const leftToday = task => (X().reports || []).some(r => r.left && r.site === S().site && r.date === today() && r.task === task);
+  // p11 (p25): a closer who clocked out before 2 PM (short Saturday) heard nothing about "Lights off, doors locked".
+  // Ticking a closing step yourself today also makes you the closer.
   function stepsOpen(per){ const alone = !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
-    if (partNow() !== 'close' || !closesNow(per) || !alone) return [];
     const key = S().site+':'+today(), done = X().checks[key] || {};
+    const began = Object.keys(done).some(k => k.startsWith('close') && done[k] && !done[k].auto && done[k].by && A.samePerson(done[k].by, per.n));
+    if (!(began || partNow() === 'close' && closesNow(per)) || !alone) return [];
     return (lists().close || []).map((t, i) => [t, i]).filter(([t, i]) => !stepOff(t) && !tickId(done, 'close', i) && !/\bclock out\b/i.test(t) && !leftToday(t)); }
   function stepsAsk(where, per, L, after){
     document.querySelectorAll('.stepsask').forEach(x => x.remove());

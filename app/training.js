@@ -29,7 +29,11 @@
       ['Customer pickup', 'Open Customer pickup, type part of their name or phone number and you will see what is waiting. Hand it over, ring it up on the register, then tap Picked up.', "Tapping Picked up means nobody calls them tomorrow asking if they still want it, and nobody asks you where their order went.", "Paid-for orders leave the hold shelf, and the pickup list stays true."],
       ['Check in a delivery', 'Open Check in a delivery, pick the shipment that matches the packing slip and scan each item. Tap Mark 1 damaged for anything bent, torn or wet and set it aside. Tap Done checking in when the box is empty.', "The box only gets checked once. Whatever you catch now, the vendor credits. Whatever you miss turns into someone hunting for something that never came.", "Vendors only credit shortages and damage reported soon after delivery. This step is real money."],
       ['We\'re out of…', 'When something runs out or runs low, scan it or type it in We\'re out of… and tap Out or Running low. Tick "A customer asked" if someone wanted it. The manager sees the list.', "Five seconds now means next time a customer asks, you get to say \"it's right here\" instead of apologizing.", "Empty shelves are sales nobody sees you lose. This list is how they get seen."],
-      ['When you are not sure', 'Use Ask a question in the app, or ask the shift lead. It is always fine to tell a customer "Let me find out for you."', "Nobody expects you to know everything in your first weeks. A wrong guess is what gets you in trouble; \"let me find out\" never does.", "One wrong promise costs more than one minute of a customer waiting."]],
+      // fixp11 (p25 #7): the three things a new hire did on day one, each with a link to its screen (5th item)
+      ['Special orders', '1. Open Order a book for a customer. 2. Type what they want, their name and phone. 3. Save it. The owner orders it.', "The app tells you what to say and about any deposit, so you don't have to guess.", "A saved order with a phone number is a sale that comes back.", '#/wantbook'],
+      ['Gift cards', '1. Open Gift card or store credit. 2. To sell one: tap + Sell a new gift card, type the amount, tap Save the card. 3. To use one: type its number, tap Find. The store\'s rules (expires? online?) are under Sell a new gift card.', "The app keeps every balance, so you never do the math.", "Each card is money the store owes until it is used.", '#/gift'],
+      ['Returns', '1. Open Return. 2. Tap the answers (bought here? receipt? how they paid?). 3. The app says what to do and what to say. Not sure? It sends it to the owner.', "You never have to decide a hard return alone.", "The same rule for every customer, whoever is working.", '#/away/refund'],
+      ['When you are not sure', 'Use Ask the app on Today, or ask the shift lead. It is always fine to tell a customer "Let me find out for you."', "Nobody expects you to know everything in your first weeks. A wrong guess is what gets you in trouble; \"let me find out\" never does.", "One wrong promise costs more than one minute of a customer waiting."]],
       quiz:[
       ['A customer walks in while you are on the phone. What do you do?', ['Ignore them until the call ends','Smile or wave so they know you saw them','Hang up right away'], 1],
       ['A box arrives with one book bent. What do you do?', ['Shelve it anyway','Tap Mark 1 damaged on its line and set it aside','Throw it away'], 1],
@@ -125,6 +129,7 @@
       r && r.t ? h('p',{class:'small trmine'}, h('b',null,'Why we do it this way'+(r.by ? ' · '+r.by : '')+': '), r.t) : null,
       isOwner() && !(r && (r.t || r.ok)) ? h('a',{class:'small',href:'#/reasons/'+encodeURIComponent(rkey(c, t))},'✍️ Add your own reason') : null);
   }
+  const goLink = (go, t) => { const v = go && go.split('/')[1]; return v && A.VIEWS[v] && A.viewOn(v) ? h('p',{class:'small'}, h('a',{class:'trgo',href:go}, 'Open '+t+' ›')) : null; };
   // Every step the owner can explain, in course order.
   // Training steps first, then every screen in the app (why.js), so the owner's reasoning covers the whole store.
   const SCREENC = {id:'screen', ic:'🧭', t:'Screens in the app'};
@@ -210,7 +215,7 @@
     const me = actor(), p = passed(c, me.n);
     v.append(head('Training', c.t, (c.quiz||[]).length ? 'Read it through, then answer '+c.quiz.length+' question'+(c.quiz.length > 1 ? 's' : '')+'.' : 'Read it through, then tap I\'ve read it.'));
     if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(String(p).slice(0,10))+'. You can read it again any time.'));
-    v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), whyBox(c, t, why, store))))));
+    v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store,go]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), goLink(go, t), whyBox(c, t, why, store))))));
     // The research and owners' stories come AFTER the quick check (rounds 4-6: every bot scrolled past German banks
     // and Bain figures to reach the quiz). Still one tap away for anyone who wants the why.
     const later = () => { if (A.researchBox) v.append(A.researchBox('course:'+c.id, ['owner','manager'].includes(A.state().tier)));

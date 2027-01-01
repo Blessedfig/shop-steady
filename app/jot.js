@@ -2837,10 +2837,12 @@
   A.jotSplit = split; // for tests
   // fixp4 (p10): requests and special orders saved today that still need a call (Pass on today's numbers)
   // fixp5 (p14): a hold sits behind the counter until picked up: no call to make, so it is not counted
+  // fixp11 (p25 #9): an order saved for the owner's order list said "Not needed. The owner will see it": not counted
   A.jotCallsToday = () =>
     here().filter(
       x =>
         (x.status === 'new' || x.status === 'special') &&
+        x.via !== 'order request' &&
         !x.hold &&
         x.contact &&
         new Date(x.at).toDateString() === new Date().toDateString(),

@@ -38,7 +38,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // A. staff
     await view(page, 'staff', '#/course/frontdesk');
     let t = await txt(page);
-    ok((t.match(/Why this helps you:/g) || []).length === 5, tag + ': staff see "Why this helps you" on all 5 front desk steps');
+    ok((t.match(/Why this helps you:/g) || []).length === 8, tag + ': staff see "Why this helps you" on all 8 front desk steps (p11: special orders, gift cards, returns)');
     ok(!/Why it helps the store/.test(t), tag + ': staff are not shown the store-side line');
     ok(/Owners who lived this/.test(t) && /beat Amazon/.test(t), tag + ': the research behind the course is linked');
     if (tag === 'phone') await shot(page, '1-staff-course-phone');

@@ -768,7 +768,7 @@
     );
     v.append(
       hint(
-        "Shopify doesn't keep gift card balances yet, so this list does. Use the card here first, then ring the sale.",
+        "The register (Shopify) doesn't keep gift card balances, so this app does. Use the card here first, then ring the sale on the register.",
       ),
     );
     // lookup
@@ -985,6 +985,7 @@
       canBoss() ? h('label', { class: 'f' }, 'How did they get it?', from) : '',
       h('label', { class: 'f gcpaid' }, 'Paid with', paid),
       h('div', { class: 'row' }, btn),
+      rulesBox(),
       hint(
         'Over ' +
           money(L.add) +
@@ -1506,6 +1507,77 @@
     const w = (((S().gift || {})[S().site] || {}).set || {}).reg;
     return w === 'discount' || w === 'payment' ? w : '';
   };
+  // fixp11 (p25 #2): "does it expire? online? events? cash back?" had no answer at the counter. The owner's rules
+  // (gift[site].set.rules), starter answers until saved: shown under Sell a new gift card and in Ask the app.
+  const RULES = [
+    [
+      'exp',
+      'Expires?',
+      [
+        ['never', 'Never expires'],
+        ['5y', 'Expires 5 years after it was sold'],
+      ],
+    ],
+    [
+      'online',
+      'Online?',
+      [
+        ['no', 'In the store only, not online'],
+        ['yes', 'Works in the store and online'],
+      ],
+    ],
+    [
+      'events',
+      'Events?',
+      [
+        ['yes', 'Works for store events'],
+        ['no', 'Not for store events'],
+      ],
+    ],
+    [
+      'cash',
+      'Cash back?',
+      [
+        ['no', 'No cash back for what is left'],
+        ['small', 'Cash back when only a little is left'],
+      ],
+    ],
+    [
+      'ret',
+      'Refunds?',
+      [
+        ['no', 'No refunds on a sold card'],
+        ['yes', 'An unused card can be refunded'],
+      ],
+    ],
+  ];
+  const ASK = {
+    exp: /\bexpir\w*/,
+    online: /\bonline\b|\bweb ?site\b|\binternet\b/,
+    events: /\bevents?\b|\bsign[- ]?ups?\b/,
+    cash: /\bcash (back|out)\b|\bchange back\b/,
+    ret: /\b(return|refund)\w*/,
+  };
+  const rulesOf = () => {
+    const r = (((S().gift || {})[S().site] || {}).set || {}).rules || {};
+    return { r, ok: !!r.ok, lines: RULES.map(([k, , o]) => (o.find(x => x[0] === r[k]) || o[0])[1]) };
+  };
+  // q: a question ("does it expire?"): only the lines it asks about (all when none match)
+  A.giftRules = q => {
+    const g = rulesOf(),
+      hit = q ? RULES.map((x, i) => (ASK[x[0]].test(q) ? g.lines[i] : '')).filter(Boolean) : [];
+    return Object.assign(g, { hit: hit.length ? hit : g.lines });
+  };
+  const rulesBox = () => {
+    const g = rulesOf();
+    return h(
+      'p',
+      { class: 'small gcrules' },
+      h('b', null, 'Gift card rules: '),
+      g.lines.join(' · ') + '.',
+      g.ok ? '' : " (Starter rules: the owner hasn't checked them yet.)",
+    );
+  };
   // fixp8 (p17): the owner was told to "ask the owner": they get a link to where they pick
   const regSay = (c, use, more) => {
     const nm = '"' + (c.kind === 'credit' ? 'Store credit ' : 'Gift card ') + c.no + '"',
@@ -1969,9 +2041,9 @@
       ts = A.taxState ? A.taxState() : {};
     v.append(head('Money · ' + A.site().name, 'Gift cards and store credit', null));
     // fixp8 (p17): #/giftlist/reg opens at "On the register, a card pays…"
-    if (A.param && A.param() === 'reg')
+    if (A.param && (A.param() === 'reg' || A.param() === 'rules'))
       setTimeout(() => {
-        const el = document.querySelector('main .gcregway');
+        const el = document.querySelector(A.param() === 'rules' ? 'main .gcruleset' : 'main .gcregway');
         if (el) el.scrollIntoView({ block: 'center' });
       }, 60);
     const row = c =>
@@ -2201,6 +2273,57 @@
               ),
             );
           })(),
+        ),
+      );
+      // fixp11 (p25 #2): the owner's gift card rules, starter answers until saved
+      const rs = (G().set.rules = G().set.rules || {}),
+        keep = t => {
+          rs.ok = true;
+          A.save();
+          toast('Saved: ' + t + '.');
+          A.route();
+        };
+      v.append(
+        h(
+          'div',
+          { class: 'card gcruleset' },
+          h('h2', null, 'Your gift card rules'),
+          h(
+            'p',
+            { class: 'small muted' },
+            "Staff see these when they sell a card, and Ask the app answers from them. Check your state's rules: some states set how long a card must last or make you give cash back when a little is left.",
+          ),
+          ...RULES.map(([k, t, o]) =>
+            h(
+              'label',
+              { class: 'f' },
+              t,
+              h(
+                'select',
+                {
+                  onchange: e => {
+                    rs[k] = e.target.value;
+                    keep(o.find(x => x[0] === rs[k])[1]);
+                  },
+                },
+                ...o.map(([val, say]) =>
+                  h('option', { value: val, selected: (rs[k] || o[0][0]) === val ? '' : null }, say),
+                ),
+              ),
+            ),
+          ),
+          rs.ok
+            ? h('p', { class: 'small' }, '✓ Staff see your rules.')
+            : h(
+                'div',
+                { class: 'row' },
+                h('span', { class: 'small' }, 'Starter rules until you save. '),
+                h(
+                  'button',
+                  { class: 'btn ghost sm', type: 'button', onclick: () => keep('these rules') },
+                  'These are right',
+                ),
+              ),
         ),
       );
     }

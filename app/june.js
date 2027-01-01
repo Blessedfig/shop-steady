@@ -191,6 +191,10 @@
           acts:[['👥 People','#/people']].concat(ts, A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : [], sold && A.viewOn('sales') ? [['Today\'s sales','#/sales']] : [])}; }
       if (ts.length && /\bhow (many|much) hours\b|\bhours (worked|this week|last week)\b|\b(team|staff|their|his|her)(?:'s)? hours\b/.test(s))
         return {t:'Everyone\'s hours, week by week, are on Timesheets.', acts:ts}; }
+    // fixp11 (p25 #2): "does the gift card expire / work online / give cash back": the owner's gift card rules (gift.js)
+    if (A.giftRules && A.viewOn('gift') && /\bgift ?cards?\b/.test(s) && (/\b(expir\w*|online|web ?site|internet|events?|cash (back|out)|change back|good for|use (it|them) for|used for)\b/.test(s) || /\b(return|refund)\w* (a |the |their |my )?gift ?cards?\b|\bgift ?cards?\b[^?.]{0,20}\b(returned|refunded|refundable|returnable)\b/.test(s))){
+      const g = A.giftRules(s);
+      return {t:'🎁 '+g.hit.join('.\n')+'.'+(g.ok ? '' : '\n(Starter rules: the owner hasn\'t checked them yet.)')+'\nAll the rules are under Sell a new gift card.', acts:[['🎁 Gift card or store credit','#/gift/new']].concat(S().tier === 'owner' ? [['Change the rules','#/giftlist/rules']] : [])}; }
     // w24 (a06, a08): "we were closed on Christmas, how do I tell it" got nothing useful; "sales today" got the deposit rule
     if (/\bclosed\b/.test(s) && /\b(tell|mark\w*|log|record|missing|were closed|christmas|thanksgiving|holiday|new year'?s|easter|that day|all day)\b/.test(s) && !/\b(drawer|safe|door|alarm)\b/.test(s)) return closedReply(s);
     if (/\bsales (so far )?(for )?today\b|\b(sold|made|taken|took in|brought in) (so far )?today\b|\btoday'?s sales\b(?!.*\b(share|send|tell)\b)/.test(s) && !/\b(share|send)\b/.test(s)) return salesTodayReply();
