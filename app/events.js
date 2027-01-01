@@ -2421,6 +2421,21 @@
             href: (A.viewOn('events') ? '#/events/' : '#/signups/') + encodeURIComponent(x.id),
           }))
       : [];
+  // fixp13 (p29): today's events and who signed up, for the weather card (shifts.js). Phones for managers and the owner only.
+  A.evTodayPeople = () =>
+    A.modOn('events')
+      ? door()
+          .filter(x => x.plan && x.kind !== 'sale' && x.date <= today() && lastDay(x) >= today())
+          .map(x => ({
+            t: x.title,
+            start: x.start || '',
+            L: (x.signups || []).map(s => ({
+              n: s.n || '',
+              q: qtyOf(s),
+              ph: seeContacts() ? String((contactOf(s.id) || {}).ph || '').replace(/[^\d+]/g, '') : '',
+            })),
+          }))
+      : [];
   // the header line is words (calendar.js "Today at the store: 7 pm Author night"): each title in it becomes a link
   A.evTodayLink = p => {
     const W = 'Today at the store: ';

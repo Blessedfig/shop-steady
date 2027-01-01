@@ -1033,7 +1033,10 @@
                 h(
                   'li',
                   null,
-                  "Text the owner that you're open and haven't done the cash training yet. They tell you what to do about cash today: ",
+                  // fixp13 (p29): the owner may be away: the manager working now, or who is in charge today, too
+                  'Text the owner' +
+                    (A.dutyWho && A.dutyWho() ? ' or ' + A.dutyWho() : '') +
+                    " that you're open and haven't done the cash training yet. They tell you what to do about cash today: ",
                   A.viewOn && A.viewOn('needowner')
                     ? h(
                         'a',
@@ -3382,7 +3385,15 @@
                 { class: 'small muted' },
                 'Someone already knows how to count a drawer? Tap Already trained, and the training no longer stops them. Your name and the date are kept.',
               )
-            : h('p', { class: 'small muted' }, 'The owner can mark someone as already trained here.'),
+            : // fixp13 (p29): a manager can't mark it: the database keeps "already trained" the owner's (secure.sql)
+              h(
+                'p',
+                { class: 'small muted' },
+                'Only the owner can mark someone as already trained. Someone you know can count a drawer? Tell the owner: ',
+                A.viewOn && A.viewOn('needowner')
+                  ? h('a', { href: '#/needowner' }, 'I need the owner ›')
+                  : 'call or text them',
+              ),
         ),
       );
     }

@@ -997,10 +997,10 @@ begin
     -- clock settings (phone clock-in, tablet lock time) are a manager's
     if r < 3 then new.data := (new.data - 'opts') || coalesce((select jsonb_build_object('opts', was -> 'opts') where was ? 'opts'), '{}'::jsonb); end if;
     -- so are the schedule, its closed days and "Opening alone" (staff ask on their phone, and a manager answers), and who was out
-    -- sick or off: its paid hours are pay (Dec 31)
+    -- sick or off: its paid hours are pay (Dec 31); and who is in charge today (Jan 1 2027, app/shifts.js chargePick)
     if r < 3 then
-      new.data := (new.data - array['away','closed','openNote','sched']) || case when new.data ? 'sched' then '{"sched":{}}'::jsonb else '{}'::jsonb end
-        || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(was) where key in ('away','closed','openNote','sched'));
+      new.data := (new.data - array['away','closed','openNote','sched','charge']) || case when new.data ? 'sched' then '{"sched":{}}'::jsonb else '{}'::jsonb end
+        || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(was) where key in ('away','closed','openNote','sched','charge'));
     elsif new.data ? 'away' or was ? 'away' then
       ot := case when jsonb_typeof(was -> 'away') = 'object' then was -> 'away' else '{}'::jsonb end; pun := case when jsonb_typeof(new.data -> 'away') = 'object' then new.data -> 'away' else '{}'::jsonb end;
       select coalesce(jsonb_object_agg(z.k, public.away_keep(ot -> z.k, pun -> z.k, nt -> z.k, mine, names)), '{}'::jsonb) into pun from (select jsonb_object_keys(ot) k union select jsonb_object_keys(pun)) z;

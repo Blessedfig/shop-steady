@@ -28,7 +28,7 @@ delete from public.desk_pin_fails; delete from public.desk_pins; delete from pub
 insert into public.desk_members (email, role, name) values ('owner@test.local','owner','Olive'), ('mgr@test.local','manager','Max'), ('lead@test.local','lead','Lou'), ('kay@test.local','staff','Kay'), ('lee@test.local','staff','Lee'), ('desk@test.local','staff','Front desk');
 select public.t_put('pay', '{"people":{"p1":{"rate":15,"email":"kay@test.local"},"p2":{"rate":16,"email":"lee@test.local","hist":[{"rate":14,"from":""},{"rate":16,"from":"2026-01-01"}],"log":[{"at":"L1","by":"Olive","was":14,"now":16}]},"m1":{"rate":20,"email":"mgr@test.local"},"l1":{"rate":17,"email":"lead@test.local"}}}');
 select public.t_put('shifts', '{"v":1,"team":{"main":[{"id":"o1","n":"Olive","tier":"owner"},{"id":"m1","n":"Max","tier":"manager"},{"id":"l1","n":"Lou","tier":"lead"},{"id":"p1","n":"Kay","tier":"staff"},{"id":"p2","n":"Lee","tier":"staff"},{"id":"p3","n":"Pat","tier":"staff"},{"id":"p4","n":"Quinn","tier":"staff"}]},
-  "sched":{"2026-12-28":{"p1":[{"s":"10:00","e":"14:00"}]}},"closed":{"main":["2026-12-25"]},"openNote":{"main":"Alarm first"},"tell":{},
+  "sched":{"2026-12-28":{"p1":[{"s":"10:00","e":"14:00"}]}},"closed":{"main":["2026-12-25"]},"openNote":{"main":"Alarm first"},"charge":{"main":{"2026-12-28":{"n":"Lou","pid":"l1"}}},"tell":{},
   "away":{"main":[{"id":"w1","who":"Kay","pid":"p1","date":"2026-12-20","why":"sick","hours":4,"by":"Max"},{"id":"w2","who":"Max","pid":"m1","date":"2026-12-21","why":"off","by":"Max"}]}}');
 
 -- ---------- 1. time off and the schedule ----------
@@ -36,13 +36,15 @@ do $$ declare w text; was jsonb := public.t_doc('shifts'); k text; begin
   foreach w in array array['kay','desk','lead'] loop
     perform public.t_set(w, 'shifts', '{away,main}', '[{"id":"w9","who":"Kay","pid":"p1","date":"2026-12-22","why":"sick","hours":40}]'); perform public.t_set(w, 'shifts', '{away}', null);
     perform public.t_set(w, 'shifts', '{sched}', '{"2026-12-28":{"p1":[{"s":"01:00","e":"23:00"}]}}'); perform public.t_set(w, 'shifts', '{closed}', '{"main":[]}'); perform public.t_set(w, 'shifts', '{openNote,main}', '"Never mind"');
-    foreach k in array array['away','sched','closed','openNote'] loop perform public.t_is(public.t_doc('shifts', '{' || k || '}'), was -> k, w || ' changed ' || k); end loop;
+    perform public.t_set(w, 'shifts', '{charge,main}', '{"2026-12-28":{"n":"Kay","pid":"p1"}}'); -- naming themselves in charge (Jan 1 2027)
+    foreach k in array array['away','sched','closed','openNote','charge'] loop perform public.t_is(public.t_doc('shifts', '{' || k || '}'), was -> k, w || ' changed ' || k); end loop;
     -- the rest of the same save goes in
     perform public.t_set(w, 'shifts', '{tell}', jsonb_build_object(w, 'seen')); perform public.t_is(public.t_doc('shifts', '{tell}'), jsonb_build_object(w, 'seen'), 'a note they had seen was lost');
   end loop;
   -- a manager marks someone sick with paid hours, changes the schedule and takes one off again
   perform public.t_set('mgr', 'shifts', '{away,main}', '[{"id":"w3","who":"Lee","pid":"p2","date":"2026-12-22","why":"sick","hours":6}]' || (was #> '{away,main}')); perform public.t_is(public.t_row('shifts', '{away,main}', 'w3') ->> 'hours', '6', 'a manager gives sick pay');
   perform public.t_set('mgr', 'shifts', '{away,main}', was #> '{away,main}'); perform public.t_is(public.t_row('shifts', '{away,main}', 'w3'), null, 'a manager takes it back');
+  perform public.t_set('mgr', 'shifts', '{charge,main}', '{"2026-12-28":{"n":"Kay","pid":"p1"}}'); perform public.t_is(public.t_doc('shifts', '{charge,main,2026-12-28,n}'), '"Kay"'::jsonb, 'a manager names who is in charge today');
   perform public.t_set('mgr', 'shifts', '{closed,main}', '["2026-12-25","2027-01-01"]'); perform public.t_is(jsonb_array_length(public.t_doc('shifts', '{closed,main}')), 2, 'a manager closes a day');
   -- their own paid hours wait for the owner, in every way they could be written; a day off without pay is theirs
   perform public.t_set('mgr', 'shifts', '{away,main}', '[{"id":"n1","who":"Max","pid":"m1","date":"2026-12-23","why":"sick","hours":8},{"id":"n2","who":" max ","date":"2026-12-23","why":"off","hours":8},{"id":"n3","who":"Max","pid":"m1","date":"2026-12-24","why":"off"},{"id":"w1","who":"Max","pid":"m1","date":"2026-12-20","why":"sick","hours":4},{"id":"w2","who":"Max","pid":"m1","date":"2026-12-21","why":"off","hours":8}]');
