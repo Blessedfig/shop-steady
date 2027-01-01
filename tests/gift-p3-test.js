@@ -255,7 +255,7 @@ const ok = (c, m) => {
     ok(!/Now in |Give them a gift card/.test(res), 'E. the register steps are gone (' + res.slice(0, 160) + ')');
     ok(!(await page.locator('main .chkbtn').isVisible()), 'E. Check my limit is hidden');
     ok(!/Add their name/.test(res), 'E. front desk: no "Add their name" (no name box there)');
-    const undos = (await page.locator('main .awayres button', { hasText: /Undo/ }).count()) + (await page.locator('#toasttray button', { hasText: 'Undo' }).count());
+    const undos = (await page.locator('main .awayres button', { hasText: /Undo/ }).count()) + (await page.locator('#toasttray .toast', { hasText: cr ? cr.no : '$$$' }).locator('button', { hasText: 'Undo' }).count()); // an earlier step's toast may still sit in the tray
     ok(undos === 1, 'E. one Undo (' + undos + ')');
     await shot('gift-p3-3-return');
     // after a redraw it stays the same
