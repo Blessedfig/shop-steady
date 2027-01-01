@@ -307,7 +307,7 @@
       class: 'sitename',
       maxlength: '60',
       value: dr.bname != null ? dr.bname : here.named ? here.name : first ? given : '',
-      placeholder: first ? 'For example: Main Street Books' : 'For example: Main Street Gifts',
+      placeholder: first ? 'For example: Main Street Market' : 'For example: Main Street Gifts',
       'aria-label': first ? 'Your store’s name' : 'Name of this location',
     });
     name.addEventListener('input', () => (dr.bname = name.value));
