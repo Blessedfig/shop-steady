@@ -1607,10 +1607,15 @@
         .filter(a => a.due)
         .map(a => String(a.who || a.name).toLowerCase()),
       groups = {};
-    (S().exp || [])
-      .filter(x => x.site === S().site && x.date && +x.amt > 0 && !x.notStore && key(x))
-      .forEach(x => (groups[key(x).toLowerCase()] = groups[key(x).toLowerCase()] || []).push(x));
-    const out = [];
+    const lc = v =>
+        String(v || '')
+          .trim()
+          .toLowerCase(),
+      mine = (S().exp || []).filter(x => x.site === S().site && x.date && +x.amt > 0 && !x.notStore);
+    mine.filter(key).forEach(x => (groups[key(x).toLowerCase()] = groups[key(x).toLowerCase()] || []).push(x));
+    const out = [],
+      repeat = g =>
+        !!groups[g] && new Set(groups[g].map(x => x.date.slice(0, 7)).filter(m => last3.includes(m))).size >= 2;
     Object.entries(groups).forEach(([k, L]) => {
       if (known.includes(k)) return;
       const old = L.filter(x => last3.includes(x.date.slice(0, 7)));
@@ -1622,11 +1627,24 @@
       if (!best) return;
       const on = m =>
         m + '-' + String(Math.min(best.d, new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate())).padStart(2, '0');
-      const paid = L.some(x => x.date.slice(0, 7) === k0 && Math.abs(day(x) - best.d) <= 3);
-      const due = paid || on(k0) < addDays(t0, -3) ? on(mk(1)) : on(k0);
-      if (due > addDays(t0, 7)) return;
+      // fixp6 (p13): rent logged this month under another payee ("Pine St Properties") still left "Rent around Jan 1".
+      // An expense with the same payee, or the same category (unless another repeat payee's), dated that month, in the
+      // 10 days before the day, or covering that month, counts as paid.
+      const cats = new Set(L.map(x => x.cat).filter(c => c && c !== 'Other' && !SKIPCAT.includes(c))),
+        pays = new Set(L.map(x => lc(x.payee)).filter(Boolean));
+      const paidFor = d =>
+        mine.some(
+          x =>
+            (pays.has(lc(x.payee)) || (cats.has(x.cat) && !(lc(x.payee) !== k && repeat(lc(x.payee))))) &&
+            (x.date.slice(0, 7) === d.slice(0, 7) ||
+              x.covers === d.slice(0, 7) ||
+              (x.date >= addDays(d, -10) && x.date <= d)),
+        );
+      let due = on(k0) < addDays(t0, -3) ? on(mk(1)) : on(k0);
+      if (paidFor(due)) due = due.slice(0, 7) === k0 ? on(mk(1)) : '';
+      if (!due || paidFor(due) || due > addDays(t0, 7)) return;
       const last = L.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
-      out.push({ name: key(last), due, last: +last.amt });
+      out.push({ name: key(last), due, last: +last.amt, cat: last.cat || '', payee: last.payee || '' });
     });
     return out.sort((a, b) => a.due.localeCompare(b.due));
   };

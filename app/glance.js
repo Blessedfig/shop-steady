@@ -128,8 +128,12 @@
       (c.billNotes || []).filter(x => !x.done).forEach(x => add({kind:'problem', from:'Bills', href:'#/bills', t:x.t || 'A payment was declined', sub:x.note || ''}));
     }
     // fixp5 (p13): repeat bills guessed from Expenses (bills.js), said as a guess
-    if (A.usualBills) A.usualBills().forEach(u => add({kind:'info', due:u.due < t0 ? t0 : u.due, from:'Bills (a guess)', href:A.VIEWS.bills && A.viewOn('bills') ? '#/bills' : '#/expenses',
-      t:'Usually due: '+u.name+' around '+A.fmtDate(u.due).replace(/, \d{4}$/, '')+' (last '+whole(u.last)+')', sub:'A guess from Expenses. Add it on Bills to get a reminder.'}));
+    // fixp6 (p13): a tap opens Add expense filled in (payee, category, last amount); Bills stays one tap away
+    const onBills = A.VIEWS.bills && A.viewOn('bills');
+    if (A.usualBills) A.usualBills().forEach(u => add({kind:'info', due:u.due < t0 ? t0 : u.due, from:'Bills (a guess)', href:'#/expenses',
+      tap:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({date:t0, amt:u.last, payee:u.payee, cat:u.cat, covers:u.due.slice(0, 7), from:'usual'})); } catch(e){} },
+      t:'Usually due: '+u.name+' around '+A.fmtDate(u.due).replace(/, \d{4}$/, '')+' (last '+whole(u.last)+')', sub:'A guess from Expenses. Paid it? Tap to log it.',
+      acts:onBills ? [h('a',{class:'btn ghost sm',href:'#/bills'},'Add it on Bills')] : []}));
     // room bookings
     const st = (S().stays || {})[S().site];
     if (st && isMgr()) (st.inc || []).filter(r => (r.kind || 'stay') === 'stay' && !r.cancelled && r.checkIn && r.checkOut >= t0).forEach(r => {
@@ -199,7 +203,7 @@
     const markSeen = x.kind === 'new' && x.rec ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { x.rec.seen = true; A.save(); toast('Got it'); A.route(); }},'Got it') : null;
     const acts = (x.acts || []).concat(markSeen ? [markSeen] : []);
     return h('li',{class:'glrow'+(x.kind === 'problem' || x.kind === 'new' ? ' hot' : '')},
-      h('a',{href:x.href || '#/glance'}, h('span',{class:'gltext'}, x.from ? h('span',{class:'glfrom'}, x.from) : null, h('b',null,x.t), x.sub ? h('span',{class:'small muted'}, x.sub) : null),
+      h('a',{href:x.href || '#/glance',onclick:x.tap || null}, h('span',{class:'gltext'}, x.from ? h('span',{class:'glfrom'}, x.from) : null, h('b',null,x.t), x.sub ? h('span',{class:'small muted'}, x.sub) : null),
         h('span',{class:'glgo','aria-hidden':'true'}, '›')),
       acts.length ? h('div',{class:'row glacts'}, acts) : null);
   }

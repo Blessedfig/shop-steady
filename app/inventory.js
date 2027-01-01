@@ -237,9 +237,9 @@
     if (fromBill && !pre){ form.date.value = fromBill.date || form.date.value; amt.value = fromBill.amt || ''; form.payee.value = fromBill.payee || ''; form.note.value = fromBill.note || '';
       if (D.EXP_CATS.includes(fromBill.cat)) cat.value = fromBill.cat;
       // v404: a bill being logged keeps its month (the one it was paid in) picked, so it still saves in one tap; it can be changed
-      if (fromBill.bill && COVER.includes(cat.value)){ covUpd(); covSel.value = String(form.date.value || '').slice(0, 7); }
+      if ((fromBill.bill || fromBill.covers) && COVER.includes(cat.value)){ covUpd(); covSel.value = fromBill.covers || String(form.date.value || '').slice(0, 7); }
       // Wave 8 (zv319 #1): Money's "Add stock bought" lands here, the one home for stock bought
-      pre = h('p',{class:'msg small'}, fromBill.from === 'stock' ? '📦 Stock bought: what you paid a supplier for '+(A.words && A.words().kind === 'food' ? 'food you cook and sell' : 'things you resell')+'. Type the amount and who you paid, then press Add expense. Money and the Weekly summary count it the week you pay; Tax year counts it when it sells.'
+      pre = h('p',{class:'msg small'}, fromBill.from === 'usual' ? '🧾 Filled in from last time (a guess from Expenses). Check the amount and date, then press Add expense.' /* fixp6 (p13) */ : fromBill.from === 'stock' ? '📦 Stock bought: what you paid a supplier for '+(A.words && A.words().kind === 'food' ? 'food you cook and sell' : 'things you resell')+'. Type the amount and who you paid, then press Add expense. Money and the Weekly summary count it the week you pay; Tax year counts it when it sells.'
         : '🧾 From the bill you marked paid. Check the category and amount, add the receipt if you have one, then press Add expense.'); } else fromBill = null;
     if ((fromBill || pre) && payBox) payBox.remove(); // a bill being paid, or a purchase being made: it is paid
     const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;

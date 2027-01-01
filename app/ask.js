@@ -253,6 +253,16 @@
       say: () =>
         'Ring it up, tap Checkout, then Cash and type only the cash part. The register shows what is left: tap Card for that. Only the cash part goes in the drawer.',
     },
+    // fixp6 (p13): "owner is away, who decides refunds over my limit?" got the refund answer with no word about the away.
+    // It says what the owner set (dates, who's in charge, their note). Over a limit it is still the owner's call.
+    {
+      re: /\b(owner|boss)\b.*\b(away|gone|out of town|on vacation|not here|unreachable)\b|\bwho('s| is)? (decides|in charge|approves)\b/i,
+      href: '#/away',
+      t: 'Need a decision?',
+      say: () =>
+        (A.awayLine ? A.awayLine() : '') +
+        "Inside your limits, you decide: Need a decision? shows them. Over a limit it's still the owner's call: send it to them there and tell the customer when to expect an answer.",
+    },
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
       // "do we buy used comics for store credit?" is about buying from people, not about returns

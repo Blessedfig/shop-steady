@@ -108,6 +108,9 @@
   const awayNow = () => { const a = AW(); return !!(a.on && (!a.from || a.from <= today()) && (!a.until || a.until >= today())); };
   const awaySoon = () => { const a = AW(); return !!(a.on && a.from && a.from > today() && (!a.until || a.until >= a.from)); };
   const owner = () => AW().who || 'The owner';
+  // fixp6 (p13): expenses someone else logged from the day the owner left (to the day back), not looked over yet
+  const expAway = () => { const a = AW(), f = a.from || (a.on && a.at ? isoDay(new Date(a.at)) : ''); if (!isOwner() || !f) return [];
+    return (S().exp || []).filter(x => x.by && !x.seen && x.at && x.site === S().site && isoDay(new Date(x.at)) >= f && (!a.until || isoDay(new Date(x.at)) <= a.until)); };
   const inCharge = () => AW().charge || 'the person in charge';
   // fixp5 (p13): over a limit while the owner is away, one plain line with their note (no new approver: policy stays theirs)
   const awaySay = () => { if (!awayNow()) return null; const a = AW();
@@ -677,9 +680,12 @@
       A.VIEWS.independence ? h('p',{class:'small'}, h('a',{href:'#/independence'},'Could the store run without you? The full check')) : null);
   }
   function review(){
-    const L = HB().awayLog, open = L.filter(x => !x.seen);
-    const c = h('div',{class:'card'}, h('h2',null,'While you were away'+(open.length ? ' · '+open.length+' to look over' : '')));
-    if (!L.length){ c.append(h('p',{class:'small muted'},'Nothing yet. Every decision staff make here shows up in this list.')); return c; }
+    const L = HB().awayLog, open = L.filter(x => !x.seen), ex = expAway(), nOpen = open.length + ex.length;
+    const c = h('div',{class:'card'}, h('h2',null,'While you were away'+(nOpen ? ' · '+nOpen+' to look over' : '')));
+    // fixp6 (p13): expenses someone else logged while the owner was away wait here too (Looked over = the Expenses one)
+    if (ex.length) c.append(h('div',{class:'list awayexp'}, ex.map(x => h('div',{class:'item'}, h('p',null, 'Expense: '+money(+x.amt)+' · '+(x.payee || x.cat)+' · '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+(x.note ? ' · '+x.note : '')),
+      h('span',{class:'small muted'}, 'Paid by '+String(x.by).replace(' (sample)', '').split(/[ @]/)[0]+' · look over '), h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Looked over')))));
+    if (!L.length){ if (ex.length) return c; c.append(h('p',{class:'small muted'},'Nothing yet. Every decision staff make here shows up in this list.')); return c; }
     const sitT = id => (R.SITUATIONS.find(s => s[0] === id) || [null, '', id])[2];
     // Anchor 17 (a08): "Full refund to their card: $42.50 ⚠ over limit" read as given. Over the limit, it is an ask
     // until someone answers: "Asked: full refund to their card $42.50 (over the $25.00 limit), not given yet".
@@ -691,7 +697,7 @@
       x.ans ? h('p',{class:'small muted retans'}, 'Their answers: '+x.ans) : null,
       x.phone && isOwner() ? h('p',{class:'small retphone'}, 'Customer phone: '+x.phone) : null, // Dec 27 (a11)
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
-      open.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : '',
+      nOpen > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.concat(ex).forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : '',
       isOwner() ? h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.') : ''); // w27 (a08): the owner's tip
     return c;
   }
@@ -759,8 +765,9 @@
   // The card on Today (and the Front desk home) while the owner is away; for the owner, what waits for them.
   function card(){
     if (!A.VIEWS.away || !A.viewOn('away')) return null;
-    if (isMgr() && S().tier === 'owner' && !awayNow()){ const n = HB().awayLog.filter(x => !x.seen).length; if (!n) return null;
-      return h('div',{class:'card away'}, h('h2',null,'While you were away'), h('p',null, n+' decision'+(n > 1 ? 's' : '')+' made by the team, ready to look over.'), h('a',{class:'btn sm',href:'#/away'},'Look over')); }
+    if (isMgr() && S().tier === 'owner' && !awayNow()){ const n = HB().awayLog.filter(x => !x.seen).length, e = expAway().length; if (!n && !e) return null;
+      const say = [n ? n+' decision'+(n > 1 ? 's' : '') : '', e ? e+' expense'+(e > 1 ? 's' : '') : ''].filter(Boolean).join(' and ');
+      return h('div',{class:'card away'}, h('h2',null,'While you were away'), h('p',null, say+' from the team, ready to look over.'), h('a',{class:'btn sm',href:'#/away'},'Look over')); }
     if (!awayNow()) return null; const a = AW();
     // fixw40 (r06): the owner sees it too (it was the manager's ~115th line): who's in charge, and one tap to change it
     if (isOwner()) return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 You\'re away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
@@ -771,13 +778,25 @@
       h('a',{class:'btn sm',href:'#/away'},'Need a decision?'));
   }
   A.awayCard = card; A.awayNow = awayNow;
+  // fixp6 (p13): Ask the app (june.js, ask.js) says what the owner set: "Pat is away until Jan 8. Dana is in charge. Their note: …"
+  A.awayLine = () => { if (!awayNow()) return ''; const a = AW();
+    return owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+(a.note ? 'Their note: "'+a.note+'" ' : ''); };
   // fixp5 (p13): the day the owner left (for "Add everything since …"), and the money decisions from a day on, in words
   A.awayFrom = () => awayNow() ? AW().from || (AW().at ? isoDay(new Date(AW().at)) : '') : '';
-  A.awayDecided = d => HB().awayLog.filter(x => !x.undone && +x.amt > 0 && x.at && isoDay(new Date(x.at)) >= d && !(x.sit === 'refund' && noRef(x.how))).reverse().map(x => {
+  // fixp6 (p13): a refund sent to the owner, then asked again as store credit on Gift cards ("Instead of the $64.00 refund
+  // sent at …" in that ask): the store credit ask replaces it. Summaries say it once; My questions folds the old one.
+  const insteadOf = y => { if (y.how !== 'credit' || !y.sent || y.undone || !y.askId || !A.knowAsksAbout) return null;
+    const a = A.knowAsksAbout(z => z.id === y.askId)[0], m = a && /\(Instead of the (\$[\d,.]+) refund sent at /.exec(a.q || ''); if (!m) return null;
+    return HB().awayLog.filter(x => x !== y && x.sit === 'refund' && x.sent && x.how !== 'credit' && !x.undone && x.sent <= y.at && money(+x.amt) === m[1]).sort((p, q) => q.sent.localeCompare(p.sent))[0] || null; };
+  const replaced = () => { const m = new Map(); HB().awayLog.forEach(y => { const x = insteadOf(y); if (x) m.set(x.id, y); }); return m; };
+  A.awayAsked = id => !!id && HB().awayLog.some(x => x.askId === id); // shifts.js: asks these lines already say
+  A.awayAskReplaced = id => { const x = id && HB().awayLog.find(z => z.askId === id), y = x && replaced().get(x.id); return y ? y.askId : ''; };
+  A.awayDecided = d => { const rp = replaced(), by = new Map([...rp].map(([k, y]) => [y.id, k]));
+    return HB().awayLog.filter(x => !x.undone && !x.gc && !rp.has(x.id) && +x.amt > 0 && x.at && isoDay(new Date(x.at)) >= d && !(x.sit === 'refund' && noRef(x.how))).reverse().map(x => {
     const st = R.SITUATIONS.find(s => s[0] === x.sit) || [], who = A.samePerson(x.by, A.me()) ? '' : ' ('+String(x.by).replace(' (sample)', '').split(/[ @]/)[0]+')', n = x.note ? ' · '+String(x.note).slice(0, 80) : '';
-    const what = x.sit === 'refund' ? (x.ok ? 'Refund given: '+A.retLine(x) : 'Refund '+money(+x.amt)+(x.sent ? ' sent to you'+(ownerSaid(x) ? ' (answered)' : ' (waiting)') : ' over the limit, not sent'))
+    const what = x.sit === 'refund' ? (x.ok ? 'Refund given: '+A.retLine(x) : (x.how === 'credit' ? 'Store credit ' : 'Refund ')+money(+x.amt)+(x.sent ? ' sent to you'+(ownerSaid(x) ? ' (answered)' : ' (waiting)') : ' over the limit, not sent')+(by.has(x.id) ? ', instead of the refund' : ''))
       : (x.sit === 'comp' ? 'Made it right' : st[2] || x.sit)+': '+fmtLim(st[4], x.amt)+(x.ok ? '' : x.sent ? ' (over the limit, sent to you)' : ' (over the limit, not given)');
-    return what+who+n; });
+    return what+who+n; }); };
   // fixw40 (r06): while the owner is away, the card leads Today for everyone (areas.js), not folded under More
   A.awayPin = () => awayNow() ? card() : null;
   // Anchor 10 (a08): Store rules named no dollar limit. The money limits in one line at its top.
