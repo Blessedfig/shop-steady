@@ -186,6 +186,23 @@
     missing: ['○', 'amber', 'Not on file yet'],
     ink: ['✍️', 'amber', 'Sign by hand in ink'],
   };
+  // fixp4 (p11): the S-211 is Wisconsin's. Another state's store gets its own state's resale certificate and tax department.
+  const stateP = p => {
+    const ts = A.taxState ? A.taxState() : { wi: true };
+    if (!p || p.id !== 's211' || ts.wi) return p;
+    const x = (A.stateTaxHelp && ts.code && A.stateTaxHelp(ts.code)) || {},
+      nm = ts.picked ? ts.label + "'s" : "your state's";
+    return Object.assign({}, p, {
+      name: 'Signed resale certificate, one per vendor',
+      short: 'Resale certificate',
+      get:
+        'Each state has its own resale certificate. Get ' +
+        nm +
+        ' form from its tax department (or ask your accountant), name the vendor, sign it and save the PDF.',
+      links: x.site ? [[(x.label || 'Your state') + "'s tax department", x.site]] : [],
+      guide: null,
+    });
+  };
   const vendorOf = g => g.vendor || String(g.name || '').replace(/\s*\(.*$/, '');
   A.papersPanel = g => {
     const needs = (g.needs || []).filter(k => P.byId[k] && applies(P.byId[k]));
@@ -199,7 +216,7 @@
         'ul',
         { class: 'plist' },
         needs.map(k => {
-          const p = P.byId[k],
+          const p = stateP(P.byId[k]),
             ink = (g.needsInk || []).includes(k),
             st = own && rows ? (ink ? 'ink' : status(k, vendor, g)) : null,
             ic = st && ICON[st];
@@ -233,29 +250,24 @@
           );
         }),
       );
+      // fixp4 (p11): count only papers she has. Optional ones, credit-only ones while prepaying and ink signatures
+      // are left out of both numbers (they read "2 of 5 ready" with nothing on file).
+      const counted = needs.filter(k => !opt(k) && !(P.byId[k].credit && prepay()) && !(g.needsInk || []).includes(k));
       const ready =
-        own && rows
-          ? needs.filter(
-              k =>
-                ['file', 'paper', 'skip'].includes(status(k, vendor, g)) ||
-                (P.byId[k].credit && prepay()) ||
-                opt(k) ||
-                (g.needsInk || []).includes(k),
-            ).length
-          : null;
+        own && rows ? counted.filter(k => ['file', 'paper', 'skip'].includes(status(k, vendor, g))).length : null;
       box.replaceChildren(
         h('h3', null, g.group === 'docs' ? 'Have these first' : 'Papers this vendor needs'),
         ready != null
           ? h(
               'p',
               { class: 'small' },
-              ready === needs.length
+              ready === counted.length
                 ? g.group === 'docs'
                   ? '✓ You have these.'
                   : '🎉 You have everything this vendor asks for.'
                 : ready +
                     ' of ' +
-                    needs.length +
+                    counted.length +
                     ' ready.' +
                     (prepay() && needs.some(k => P.byId[k].credit)
                       ? " Credit-only papers don't count while you prepay."
@@ -354,6 +366,7 @@
     );
   };
   function paperCard(p, redraw, openId) {
+    p = stateP(p);
     const st = status(p.id),
       mine = (rows || []).filter(r => r.paper === p.id),
       ic = ICON[st === 'other' ? 'file' : st];
@@ -699,7 +712,7 @@
                 'b',
                 null,
                 '🗂️ ' +
-                  due.map(r => (P.byId[r.paper] || {}).short || r.paper).join(', ') +
+                  due.map(r => (stateP(P.byId[r.paper]) || {}).short || r.paper).join(', ') +
                   (due.some(expired) ? ' ran out' : ' runs out soon'),
               ),
               h(

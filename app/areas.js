@@ -258,10 +258,13 @@
     let drawerUp = null;
     add(seeAs()); // fixp1: the demo's first card (in place of Connect Shopify)
     add(A.awayPin && A.awayPin()); // fixw40 (r06): the owner is away: who's in charge leads Today for everyone (away.js)
+    // fixp4 (p11): "We're not open yet": the opening path leads Today; register and Shopify steps come later
+    const osFirst = isOwner() && A.books && A.books.notOpenYet && A.books.notOpenYet() && A.openShopCard ? A.openShopCard() : null;
+    add(osFirst);
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
-    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(card()); add(askLine()); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(card()); add(askLine()); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); if (!osFirst) add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
     // w33 (a08): a manager saw the ask box on the first load, then not: notes and questions that arrive with the sync
     // (and the clock card) pushed it below the fold. For a manager it sits right under those, with
     // Need a decision? (refund and discount limits) next to it.
@@ -275,7 +278,7 @@
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
     add(A.salesBtn && A.salesBtn()); // w32 (a01, a04): no register sends sales in: "Type today's sales ›" (daysales.js)
-    if (isOwner()) add(A.openShopCard && A.openShopCard()); // feature 5: opening a new store: "Stage 3 of 8 · 11 of 40 steps" until the first sale (openshop.js)
+    if (isOwner() && !osFirst) add(A.openShopCard && A.openShopCard()); // feature 5: opening a new store: "Stage 3 of 8 · 11 of 40 steps" until the first sale (openshop.js)
     let list = needsList();
     if (drawerUp) list = list.filter(x => !(x.top && x.href === '#/drawerlog')); // already in the top block
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
@@ -443,11 +446,14 @@
   let cameFrom = null;
   const fromArea = view => { const ev = window.event, here = location.hash;
     if (ev && ev.type === 'hashchange' && ev.oldURL){ const old = '#' + (ev.oldURL.split('#')[1] || ''), ov = (old.match(/^#\/([a-z]+)/) || [])[1] || 'home';
-      cameFrom = {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view))}; }
+      cameFrom = {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view)),
+        // fixp4 (p11): a step opened from the opening path goes back to it
+        path:ov === 'openshop' && view !== 'openshop' && A.VIEWS.openshop ? A.VIEWS.openshop.t : null}; }
     return cameFrom && cameFrom.to === here ? cameFrom.area : null; };
   function crumb(v, view){
     if (view === 'home' || AREAS.some(a => a.id === view)) return;
     const from = fromArea(view);
+    if (cameFrom && cameFrom.to === location.hash && cameFrom.path) return v.append(h('a',{class:'crumb',href:'#/openshop'}, '← '+cameFrom.path));
     const a = from || AREAS.find(x => x.id === areaOf(view)); if (!a) return;
     v.append(h('a',{class:'crumb',href:from ? cameFrom.hash : '#/'+a.id}, '← '+a.t));
   }

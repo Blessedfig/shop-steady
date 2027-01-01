@@ -28,6 +28,10 @@
     v.append(h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'checklists and guides made for that kind of business are coming. Money and tax numbers work the same for every store.'));
   }
 
+  // fixp4 (p11): a store in another state reads its own state's rules line and tax department, not Wisconsin's
+  const stateNote = () => { const ts = A.taxState ? A.taxState() : {wi:true}; if (ts.wi) return 'Rules shown are Wisconsin\'s; other states are coming.';
+    const x = (A.stateTaxHelp && ts.code && A.stateTaxHelp(ts.code)) || {};
+    return h('span',null, 'Permits and forms differ by state. ', x.site ? h('a',{href:x.site,target:'_blank',rel:'noopener'}, (x.label || 'Your state') + '\'s tax department ↗') : 'Your state\'s tax department has yours.'); };
   function page(v, id){
     const t = T()[id], p = t.plan || {}, fold = false; // a reading page: open for everyone
     v.append(h('p',{class:'small'}, h('a',{href:'#/whatittakes'},'‹ All kinds of business')),
@@ -36,8 +40,8 @@
       'Checklists, guides and startup numbers made for this kind of business are coming, so this page only says what we\'re sure of. Money and tax numbers in the app work the same for every store.'));
     if (p.day && p.day.length) v.append(sect('A normal day', list(p.day), fold));
     if (p.open && p.open.length || t.gov) v.append(sect('To open one', h('div',null,
-      p.open && p.open.length ? list(p.open) : null,
-      p.open && p.open.length ? h('p',{class:'small muted'},'Rules shown are Wisconsin\'s; other states are coming.') : null,
+      p.open && p.open.length ? list(A.resaleFix ? A.resaleFix(p.open) : p.open) : null,
+      p.open && p.open.length ? h('p',{class:'small muted'}, stateNote()) : null,
       t.gov ? h('p',null, h('a',{class:'btn ghost sm',href:'#/govpath'},'Every government step, in order')) : null)));
     // feature 5: someone not open yet gets the whole path, in order (openshop.js, owner only)
     if (A.viewOn('openshop') && A.openShop && A.openShop.notSelling()) v.append(h('p',{class:'card'}, 'Opening one? ', h('a',{href:'#/openshop'}, (A.VIEWS.openshop || {}).t || 'Opening a bookstore'), ': every step from the idea to your first 90 days, in order.'));
