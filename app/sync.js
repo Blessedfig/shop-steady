@@ -585,7 +585,7 @@
       h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy the invite link'),
         h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
-          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login, so no email went out. They open the store\'s link, type their email and tap "Email me a sign-in code".' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
+          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login, so no email went out. They open the store\'s link, type their email and tap "Email me a sign-in code".' : 'Invite sent to '+email, {went:true}); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')));
     return card;
   }
