@@ -26,6 +26,8 @@
     ['numbers', "Today's numbers", 'Cash sales $212.40 (14 sales); drawer balanced'],
     // w25 (a06): a "Shift log update" saved in Notes (notes.js), shown to the next shift too. No box of its own here.
     ['log', 'From the shift log', '', true],
+    // fixp7 (p17): "Tell the team ›" after a Store rule is saved (referee.js). No box of its own here.
+    ['rule', 'New store rule', '', true],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
   // Wave 6 (zv302 #1, council r124 B12): a manager covering for the owner needs a private line up. "Owner only" saves the

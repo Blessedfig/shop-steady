@@ -274,7 +274,7 @@ const ok = (c, m) => {
     await f.locator('summary').click();
     await f.getByLabel('Name on it').fill('Robin Example');
     await f.getByLabel('Amount left ($)').fill('15');
-    await f.getByLabel('Date on it').fill('2025-10-01');
+    await f.getByLabel('Date on the card').fill('2025-10-01');
     await f.getByRole('button', { name: 'Save the paper card' }).click();
     await page.waitForTimeout(400);
     const p = (await gift()).find(x => x.from === 'paper');

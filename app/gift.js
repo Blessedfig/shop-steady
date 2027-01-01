@@ -21,6 +21,28 @@
     String(s || '')
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, '');
+  // fixp7 (p17): a paper card's number the way people write it: "#088", "88" and "GC 88" are one card. Spaces, "#",
+  // a GC/SC in front, leading zeros and case don't count.
+  const noKey = s =>
+    norm(s)
+      .replace(/^(GC|SC)(?=\d)/, '')
+      .replace(/^0+(?=.)/, '');
+  // fixp7 (p17): a card typed by mistake is taken off with a line (mistake: true), never deleted (the database keeps every
+  // card); an Undo adds a line back (unmistake: that line's id). Such a card counts nowhere, not even at an old month end.
+  const removedLine = c => {
+    const hs = c.hist || [];
+    return hs.find(x => x.mistake && !hs.some(y => y.unmistake === x.id)) || null;
+  };
+  // fixp7 (p17): the list by number: numbers in number order (55, 88, 101), then the others
+  const byNo = (a, b) => {
+    const x = noKey(a.no),
+      y = noKey(b.no),
+      nx = /^\d+$/.test(x),
+      ny = /^\d+$/.test(y);
+    if (nx && ny) return +x - +y || x.length - y.length;
+    if (nx !== ny) return nx ? -1 : 1;
+    return x.localeCompare(y);
+  };
   // What the card pays of a sale and what is still to collect. Never more than the card has, never below 0.
   const useSay = (b, total) => {
     const t = r2(Math.max(0, +total || 0)),
@@ -29,7 +51,9 @@
   };
   // The last day the card was used (or started), for "unused 12+ months"
   const lastDay = c =>
-    (c.hist || []).filter(x => +x.amt < 0 && !x.void).reduce((a, x) => (x.day > a ? x.day : a), c.day || '');
+    (c.hist || [])
+      .filter(x => +x.amt < 0 && !x.void && !x.mistake)
+      .reduce((a, x) => (x.day > a ? x.day : a), c.day || '');
   const idle = (c, today) => bal(c) > 0 && !!lastDay(c) && lastDay(c) <= addDaysIso(today, -365);
   function addDaysIso(d, n) {
     const x = new Date(d + 'T12:00:00');
@@ -86,7 +110,7 @@
       const hs = c.hist || [];
       if (c.kind !== 'credit' && c.from === 'sold' && c.day === day && !hs.some(x => x.void)) sold += +c.amt || 0;
       hs.forEach(x => {
-        if (x.day === day && ((+x.amt < 0 && !x.void && !x.fix) || x.undo)) used -= +x.amt || 0;
+        if (x.day === day && ((+x.amt < 0 && !x.void && !x.fix && !x.mistake) || x.undo)) used -= +x.amt || 0;
       });
     });
     return { sold: r2(sold), used: r2(Math.max(0, used)) };
@@ -102,6 +126,7 @@
       ? 0
       : r2((+c.amt || 0) + (c.hist || []).filter(x => (x.day || '') <= d).reduce((a, x) => a + (+x.amt || 0), 0));
   const owedOn = (cards, d) => {
+    cards = cards.filter(c => !removedLine(c));
     const one = L => {
       const b = L.map(c => balOn(c, d)).filter(x => x > 0);
       return { n: b.length, sum: r2(b.reduce((a, x) => a + x, 0)) };
@@ -111,7 +136,23 @@
       credit: one(cards.filter(c => c.kind === 'credit')),
     });
   };
-  const api = { bal, norm, useSay, idle, lastDay, owed, owedBy, owedOn, makeNo, find, addDaysIso, dayAct };
+  const api = {
+    bal,
+    norm,
+    noKey,
+    removedLine,
+    byNo,
+    useSay,
+    idle,
+    lastDay,
+    owed,
+    owedBy,
+    owedOn,
+    makeNo,
+    find,
+    addDaysIso,
+    dayAct,
+  };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     return;
@@ -198,12 +239,19 @@
   });
   // fixp3 (p06, p08): the card page's back link goes where you came from; "Add their name" opens the name box
   // The hash before this screen: the shell draws on hashchange before this listener runs, so `seen` is still the old one.
+  // fixp7 (p17): a lesson opened from the card page, then Back, made "← Back" go to the lesson. A page you went to from
+  // this card (left) and came back from keeps the card's own back link.
   let came = '',
     openMgr = '',
+    seen = location.hash,
+    left = null;
+  window.addEventListener('hashchange', () => {
+    if (/^#\/gift\/./.test(seen)) left = { from: seen, to: location.hash };
     seen = location.hash;
-  window.addEventListener('hashchange', () => (seen = location.hash));
+  });
   const cameFrom = () => {
-    if (seen === location.hash || /^#\/gift\/./.test(seen)) return came;
+    if (seen === location.hash || /^#\/gift\/./.test(seen) || (left && left.from === location.hash && left.to === seen))
+      return came;
     const k = seen.replace(/^#\/?/, '').split('/')[0];
     return (came = k && k !== 'gift' && A.VIEWS && A.VIEWS[k] ? seen : '');
   };
@@ -565,7 +613,11 @@
     const res = h('div', { class: 'list gcfound', 'aria-live': 'polite' });
     // fixp5 (p14): after Find (a tap, not a redraw) the answer comes into view and its heading gets the focus
     const show = go => {
-      const f = find(cards(), d.q, nameOf);
+      const f = find(
+        cards().filter(c => !removedLine(c)),
+        d.q,
+        nameOf,
+      );
       if (!d.q.trim()) return res.replaceChildren();
       const top = h(
         'h3',
@@ -631,7 +683,7 @@
     if (d.q) show();
     v.append(sellBox(sellOpen || d.sell));
     if (canBoss())
-      v.append(creditBox(), paperBox()); // security read: names only where this login can keep them
+      v.append(creditBox(), paperBox(A.param && A.param() === 'paper')); // security read: names only where this login can keep them
     else if (isMgr()) v.append(A.ownPhone('Type in an old paper card, give store credit, a free card or a name'));
     if (isMgr())
       v.append(
@@ -870,7 +922,8 @@
               const k = A.knowMine && A.knowMine().find(x => x.q === ('TODAY: ' + q).slice(0, 1200));
               if (k) e.askId = k.id;
             }
-            if (w && A.creditReplace) A.creditReplace(w.id, 'Replaced by the store credit ask for the same customer: answer that one.');
+            if (w && A.creditReplace)
+              A.creditReplace(w.id, 'Replaced by the store credit ask for the same customer: answer that one.');
             A.save();
             d.gave = { asked: e.id, lim: L, at };
             out.replaceChildren(gaveBox());
@@ -933,64 +986,146 @@
       out,
     );
   }
-  function paperBox() {
+  // fixp7 (p17): "#088" was on the list and "88" was saved again (spent twice). The same number, written another way, is
+  // refused with the card shown; the same name and amount (and date) asks first. A card undone or removed doesn't count.
+  const shortName = n => {
+    const w = String(n || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    return w.length > 1 ? w[0] + ' ' + w[w.length - 1][0] + '.' : w[0] || '';
+  };
+  const letters = n =>
+    String(n || '')
+      .toLowerCase()
+      .replace(/[^a-z]/g, '');
+  const stillOn = () => cards().filter(c => !(c.hist || []).some(x => x.void) && !removedLine(c));
+  const cardSay = c =>
+    [(/^\d/.test(c.no) ? '#' : '') + c.no, shortName(nameOf(c)), money(bal(c)) + ' left'].filter(Boolean).join(' · ');
+  function paperBox(open) {
     const no = h('input', { type: 'text', autocomplete: 'off', placeholder: 'If the paper has one' }),
       who = h('input', { type: 'text', autocomplete: 'off' }),
       amt = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'type amount' }),
+      orig = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Optional' }),
       day = h('input', { type: 'date', max: today() }),
+      exp = h('input', {
+        type: 'text',
+        autocomplete: 'off',
+        maxlength: '40',
+        placeholder: 'Optional, like "Dec 2027"',
+      }),
       kind = h(
         'select',
         null,
         h('option', { value: 'gift' }, 'Gift card'),
         h('option', { value: 'credit' }, 'Store credit slip'),
+      ),
+      out = h('div', { class: 'gcpaperout', 'aria-live': 'polite' });
+    const open1 = c => h('a', { href: '#/gift/' + c.id }, 'Open it ›');
+    const save = force => {
+      out.replaceChildren();
+      const a = A.amt(amt.value),
+        o = orig.value.trim() ? A.amt(orig.value) : 0;
+      if (!(a > 0)) return toast('Type the amount left on the paper card.', { mood: 'thinking' });
+      if (!who.value.trim() && !no.value.trim())
+        return toast('Type the name or the number on it, so it can be found.', { mood: 'thinking' });
+      if (orig.value.trim() && !(o >= a))
+        return toast('The original amount is what the card started with: the same as or more than what is left.', {
+          mood: 'thinking',
+        });
+      const k = noKey(no.value),
+        same = k ? stillOn().filter(c => noKey(c.no) === k) : [],
+        twin = same.find(c => c.kind === (kind.value === 'credit' ? 'credit' : 'gift'));
+      if (twin)
+        return out.replaceChildren(
+          h(
+            'p',
+            { class: 'msg warn gcpaperdup', role: 'status' },
+            h('b', null, 'Already on the list: ' + cardSay(twin) + '. '),
+            'Not saved, so it can’t be spent twice. ',
+            open1(twin),
+          ),
+        );
+      if (!force) {
+        const nm = letters(who.value),
+          look =
+            same[0] ||
+            (nm &&
+              stillOn().find(
+                c =>
+                  letters(nameOf(c)) === nm &&
+                  (r2(c.amt) === r2(a) || bal(c) === r2(a)) &&
+                  (!day.value || !c.day || c.day === day.value),
+              ));
+        if (look)
+          return out.replaceChildren(
+            h(
+              'div',
+              { class: 'msg warn gcpaperask', role: 'status' },
+              h(
+                'p',
+                null,
+                h('b', null, 'Looks like the same card as ' + cardSay(look) + '. Add anyway?'),
+                ' ',
+                open1(look),
+              ),
+              h(
+                'div',
+                { class: 'row' },
+                h('button', { class: 'btn sm gcaddany', type: 'button', onclick: () => save(true) }, 'Add anyway'),
+                h(
+                  'button',
+                  { class: 'btn quiet sm', type: 'button', onclick: () => out.replaceChildren() },
+                  'No, don’t add',
+                ),
+              ),
+            ),
+          );
+      }
+      const c = make({
+        kind: kind.value,
+        amt: a,
+        no: no.value,
+        who: who.value,
+        from: 'paper',
+        day: day.value || today(),
+      });
+      if (o > a) c.orig = r2(o);
+      if (exp.value.trim()) c.exp = exp.value.trim().slice(0, 40);
+      A.save();
+      A.undoToast(
+        'Typed in: ' + c.no + ', ' + money(c.amt) + '. Write ' + c.no + ' on the paper card.',
+        () => {
+          voidCard(c);
+          A.save();
+          A.route();
+        },
+        15000,
+        null,
+        { item: 'gc' + c.id },
       );
+      A.route();
+    };
+    if (open)
+      setTimeout(() => {
+        const el = document.getElementById('gcpaper');
+        if (el) el.scrollIntoView({ block: 'start' });
+      }, 60);
     return h(
       'details',
-      { class: 'card gcpaper' },
+      Object.assign({ class: 'card gcpaper', id: 'gcpaper' }, open ? { open: '' } : {}),
       h('summary', null, h('b', null, 'Type in an old paper card')),
       h('p', { class: 'small' }, "The app can't check paper cards: type what the paper says."),
       h('label', { class: 'f' }, 'Kind', kind),
       h('label', { class: 'f' }, 'Number on it', no),
       h('label', { class: 'f' }, 'Name on it', who),
       h('label', { class: 'f' }, 'Amount left ($)', amt),
-      h('label', { class: 'f' }, 'Date on it', day),
-      h(
-        'button',
-        {
-          class: 'btn',
-          type: 'button',
-          onclick: () => {
-            const a = A.amt(amt.value);
-            if (!(a > 0)) return toast('Type the amount left on the paper card.', { mood: 'thinking' });
-            if (!who.value.trim() && !no.value.trim())
-              return toast('Type the name or the number on it, so it can be found.', { mood: 'thinking' });
-            if (no.value.trim() && cards().some(c => norm(c.no) === norm(no.value)))
-              return toast('That number is already on the list.', { mood: 'thinking' });
-            const c = make({
-              kind: kind.value,
-              amt: a,
-              no: no.value,
-              who: who.value,
-              from: 'paper',
-              day: day.value || today(),
-            });
-            A.save();
-            A.undoToast(
-              'Typed in: ' + c.no + ', ' + money(c.amt) + '. Write ' + c.no + ' on the paper card.',
-              () => {
-                voidCard(c);
-                A.save();
-                A.route();
-              },
-              15000,
-              null,
-              { item: 'gc' + c.id },
-            );
-            A.route();
-          },
-        },
-        'Save the paper card',
-      ),
+      h('label', { class: 'f' }, 'Original amount ($)', orig),
+      h('label', { class: 'f' }, 'Date on the card', day),
+      h('label', { class: 'f' }, 'Expires (as written)', exp),
+      h('p', { class: 'small muted' }, 'Gift card expiry rules differ by state: ask your accountant.'),
+      out,
+      h('button', { class: 'btn gcpapersave', type: 'button', onclick: () => save(false) }, 'Save the paper card'),
     );
   }
   // Two devices can use the same card. Get the newest balance first (4 seconds at most), and send the use right away.
@@ -1104,12 +1239,15 @@
   function cardView(v, c) {
     const b = bal(c),
       L = lim(),
-      d = D();
+      d = D(),
+      rm = removedLine(c);
     v.append(
       head(
         kindWord(c),
         c.no + ' · ' + money(b),
-        (nameOf(c) ? nameOf(c) + ' · ' : '') + 'started ' + money(c.amt) + ' on ' + A.fmtDate(c.day),
+        (nameOf(c) ? nameOf(c) + ' · ' : '') +
+          (c.from === 'paper' ? paperSay(c) + ' · dated ' : 'started ' + money(c.amt) + ' on ') +
+          A.fmtDate(c.day),
       ),
       h(
         'p',
@@ -1173,7 +1311,16 @@
           'No signal: this is what this device last saw. It can’t check if the card was used somewhere else since.',
         ),
       );
-    if (b <= 0)
+    if (rm)
+      v.append(
+        h(
+          'p',
+          { class: 'card msg gcremoved' },
+          h('b', null, 'Removed: typed by mistake. '),
+          'By ' + rm.by + ' on ' + A.fmtDate(rm.day) + '. It counts nowhere now; this page is kept as a record.',
+        ),
+      );
+    else if (b <= 0)
       v.append(
         h('p', { class: 'card msg' }, h('b', null, 'Nothing left on this card. '), 'It stays on the list as a record.'),
       );
@@ -1269,8 +1416,10 @@
       );
       redo();
     }
-    if (canBoss()) v.append(mgrBox(c));
-    else if (isMgr()) v.append(A.ownPhone('Change the name or fix the balance'));
+    if (canBoss() && !rm) v.append(mgrBox(c));
+    else if (isMgr() && !rm) v.append(A.ownPhone('Change the name or fix the balance'));
+    if (canBoss() && c.from === 'paper' && !rm && !(c.hist || []).some(x => (+x.amt < 0 && !x.fix) || x.void))
+      v.append(mistakeRow(c));
     if (isMgr()) v.append(lookBox([c]) || '');
     v.append(
       h(
@@ -1292,6 +1441,8 @@
               ' · ' +
               c.by +
               (c.ok ? ' (OK: ' + c.ok + ')' : '') +
+              (c.from === 'paper' ? ' · ' + paperSay(c) : '') +
+              (c.exp ? ' · expires (as written): ' + c.exp : '') +
               (c.note ? ' · ' + c.note : ''),
           ),
           (c.hist || []).map(x =>
@@ -1311,6 +1462,49 @@
           ),
         ),
       ),
+    );
+  }
+  // fixp7 (p17): what a paper card said when it was typed in
+  const paperSay = c =>
+    c.orig > c.amt
+      ? 'started ' + money(c.orig) + ', ' + money(c.amt) + ' left when typed in'
+      : money(c.amt) + ' when typed in';
+  // fixp7 (p17): a paper card typed by mistake could only be zeroed and stayed on the list. With no use on it, a manager
+  // or the owner takes it off: a line in its history (the card itself is kept, as the database keeps every card), off
+  // the list and the owed total, listed under "Removed: typed by mistake". Undo puts it back.
+  function mistakeRow(c) {
+    return h(
+      'p',
+      { class: 'small gcmistakerow' },
+      h(
+        'button',
+        {
+          class: 'linkbtn gcmistake',
+          type: 'button',
+          onclick: () => {
+            const ln = line(-Math.max(0, bal(c)), 'Removed: typed by mistake by ' + A.me(), { mistake: true });
+            c.hist.push(ln);
+            A.save();
+            A.undoToast(
+              'Removed ' + c.no + ': typed by mistake. It is off the list and the owed total.',
+              () => {
+                const c2 = byId(c.id) || c;
+                if (c2.hist.some(x => x.unmistake === ln.id)) return;
+                c2.hist.push(line(-ln.amt, 'Put back (not a mistake)', { unmistake: ln.id }));
+                A.save();
+                A.route();
+              },
+              15000,
+              null,
+              { item: 'gcrm' + c.id },
+            );
+            location.hash = cameFrom() || '#/giftlist';
+          },
+        },
+        'Typed by mistake: remove',
+      ),
+      ' ',
+      h('span', { class: 'muted' }, 'Only for a card never used. It stays in the history.'),
     );
   }
   // Managers and the owner: the name, a private phone for store credit, and a balance fix (kept as a line, with why).
@@ -1391,13 +1585,16 @@
   }
 
   // ---------- managers and the owner: the whole list (#/giftlist, Money > Cash) ----------
+  let listNo = false;
   function listView(v) {
     fromOld();
+    // fixp7 (p17): oldest first, or by number (55, 88, 101: numbers as numbers); cards typed by mistake in their own fold
     const all = cards()
         .slice()
-        .sort((a, b) => (a.day || '').localeCompare(b.day || '')),
+        .sort(listNo ? byNo : (a, b) => (a.day || '').localeCompare(b.day || '')),
+      mis = all.filter(removedLine),
       open = all.filter(c => bal(c) > 0),
-      gone = all.filter(c => bal(c) <= 0),
+      gone = all.filter(c => bal(c) <= 0 && !removedLine(c)),
       o = owed(all),
       old = open.filter(c => idle(c, today())),
       ts = A.taxState ? A.taxState() : {};
@@ -1434,6 +1631,10 @@
             : null;
         })(),
         h('p', { class: 'small' }, 'It is money you owe customers, not income, until they use it.'),
+        // fixp7 (p17): typing in old paper cards was only on the lookup page
+        canBoss()
+          ? h('p', { class: 'small gcpaperlink' }, h('a', { href: '#/gift/paper' }, 'Type in an old paper card ›'))
+          : null,
         // fixp4 (p09): the last month-end's figure, for the books
         (() => {
           const me = addDaysIso(today().slice(0, 8) + '01', -1),
@@ -1455,6 +1656,30 @@
             ? "Rough guide: in Wisconsin a gift card isn't taxed when sold; sales tax is charged when it buys taxable things. Check with your accountant."
             : 'Sales tax on gift cards depends on your state. Check with your accountant.',
         ),
+        open.length > 1
+          ? h(
+              'p',
+              { class: 'small row gcsort', role: 'group', 'aria-label': 'Order' },
+              [
+                [false, 'Oldest first'],
+                [true, 'By number'],
+              ].map(([k, t]) =>
+                h(
+                  'button',
+                  {
+                    class: 'btn quiet sm',
+                    type: 'button',
+                    'aria-pressed': String(listNo === k),
+                    onclick: () => {
+                      listNo = k;
+                      A.route();
+                    },
+                  },
+                  (listNo === k ? '✓ ' : '') + t,
+                ),
+              ),
+            )
+          : null,
         open.length
           ? h('div', { class: 'list' }, open.map(row))
           : h('p', { class: 'muted small' }, 'Nothing owed. New cards show here.'),
@@ -1485,6 +1710,31 @@
           { class: 'card gcgone' },
           h('summary', null, 'Used up (' + gone.length + ')'),
           h('div', { class: 'list' }, gone.map(row)),
+        ),
+      );
+    if (mis.length)
+      v.append(
+        h(
+          'details',
+          { class: 'card gcmis' },
+          h('summary', null, 'Removed: typed by mistake (' + mis.length + ')'),
+          h(
+            'div',
+            { class: 'list' },
+            mis.map(c => {
+              const x = removedLine(c);
+              return h(
+                'a',
+                { class: 'item', href: '#/gift/' + c.id },
+                h('b', null, c.no + ' · ' + money(c.amt)),
+                h(
+                  'span',
+                  { class: 'small' },
+                  ' ' + [nameOf(c), 'removed by ' + x.by + ', ' + A.fmtDate(x.day)].filter(Boolean).join(' · '),
+                ),
+              );
+            }),
+          ),
         ),
       );
     if (isOwner()) {
@@ -1575,7 +1825,15 @@
                 'text/csv',
                 toCsv(
                   [['Number', 'Kind', 'Name', 'Started', 'Start amount', 'Balance', 'From']].concat(
-                    all.map(c => [c.no, kindWord(c), nameOf(c), c.day, c.amt, bal(c), FROM[c.from] || c.from]),
+                    all.map(c => [
+                      c.no,
+                      kindWord(c),
+                      nameOf(c),
+                      c.day,
+                      c.amt,
+                      bal(c),
+                      removedLine(c) ? 'Typed by mistake (removed)' : FROM[c.from] || c.from,
+                    ]),
                   ),
                 ),
               ),
