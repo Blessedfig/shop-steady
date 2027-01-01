@@ -68,8 +68,10 @@
   // ---------- one step ----------
   const says = ([who, line]) => { const C = (window.SSHireData && window.SSHireData.CAST) || {}, m = C[who] || {name:who, role:'', ic:'💬'};
     return h('div',{class:'bas-say'}, h('span',{class:'bas-face','aria-hidden':'true'}, m.ic), h('div',null, h('b',{class:'small'}, m.name + (m.role ? ' · ' + m.role : '')), h('p',null, '“' + line + '”'))); };
+  // one town's own checklist is shown in that town only
+  const townOk = k => k !== 'antigo' || !!(local() && local().src === k);
   const sources = s => h('p',{class:'small muted'}, 'Checked ' + A.fmtDate(D.CHECKED) + ' on the official pages: ',
-    (s.src || []).map((k, i) => [i ? ' · ' : '', h('a',{href:D.SRC[k].u, target:'_blank', rel:'noopener'}, D.SRC[k].t)]));
+    (s.src || []).filter(townOk).map((k, i) => [i ? ' · ' : '', h('a',{href:D.SRC[k].u, target:'_blank', rel:'noopener'}, D.SRC[k].t)]));
   const lvChip = s => { const l = LV[s.lv]; return h('span',{class:'chip gp-' + s.lv, title:l[3]}, l[1] + ' ' + l[2]); };
   const OPEN = new Map();
 
@@ -84,7 +86,7 @@
       h('div',{class:'row gp-facts'}, s.cost ? h('span',{class:'chip grey'}, '💲 ' + s.cost) : null, s.time ? h('span',{class:'chip grey'}, '⏱️ ' + s.time) : null, s.renew ? h('span',{class:'chip grey'}, '🔁 ' + s.renew) : null),
       localLine ? h('p',{class:'small'}, h('b',null, '📍 Here: '), localLine) : null,
       s.kind === 'clear' ? null : seg, list,
-      s.url ? h('p',null, h('a',{class:'btn sm', href:s.url, target:'_blank', rel:'noopener'}, 'Open the official page ↗'), h('span',{class:'small muted'}, ' ' + s.urlT)) : null,
+      s.url && (s.url !== D.SRC.antigo.u || townOk('antigo')) ? h('p',null, h('a',{class:'btn sm', href:s.url, target:'_blank', rel:'noopener'}, 'Open the official page ↗'), h('span',{class:'small muted'}, ' ' + s.urlT)) : null,
       copyPanel(s),
       s.guide || s.paper ? h('p',{class:'small'}, s.guide ? h('a',{href:'#/guide/' + s.guide}, 'Full how-to guide') : null, s.guide && s.paper ? ' · ' : null,
         s.paper ? h('a',{href:'#/papers/' + s.paper}, 'Keep the paper in your papers kit') : null) : null,

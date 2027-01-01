@@ -130,7 +130,7 @@ window.SSCompareData = (function(){
     retail:{y1:84.2, y5:58.3, y10:41.7}, all:{y1:79.6, y5:50.6, y10:34.7}, cohort:2013};
   // What an hour of work pays nearby (for "what you pay yourself per hour"). BLS OEWS, May 2025, mean hourly wages.
   const WAGES = {
-    WI:{place:'Wausau, WI metro (nearest to Antigo)', sales:23.31, mgmt:59.40, all:28.91, src:'BLS, Occupational Employment and Wages in Wausau, May 2025', url:'https://www.bls.gov/regions/midwest/news-release/occupationalemploymentandwages_wausau.htm', year:'May 2025'},
+    WI:{place:'Wausau, WI metro', sales:23.31, mgmt:59.40, all:28.91, src:'BLS, Occupational Employment and Wages in Wausau, May 2025', url:'https://www.bls.gov/regions/midwest/news-release/occupationalemploymentandwages_wausau.htm', year:'May 2025'},
     US:{place:'United States', sales:26.43, mgmt:69.84, all:33.54, src:'BLS, Occupational Employment and Wages (national figures in the Wausau release), May 2025', url:'https://www.bls.gov/regions/midwest/news-release/occupationalemploymentandwages_wausau.htm', year:'May 2025'}
   };
   // Other directions a business of this kind can take, if the numbers say the current one won't carry it.

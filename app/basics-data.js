@@ -67,7 +67,7 @@
       numbers:[['Wisconsin seller\'s permit','$20 for two years, then $10 renewals'],['Serving food or drinks','Separate state or local food license']],
       links:[['Seller\'s permit guide','#/guide/permit'],['Store calendar','#/calendar']],
       sources:['https://www.revenue.wi.gov/Pages/FAQS/pcs-btr.aspx','https://www.sba.gov/business-guide/launch-your-business/apply-licenses-permits'],
-      unsure:['City of Antigo licensing rules are not listed here: ask the city clerk. Food rules depend on what you serve.']},
+      unsure:['Your city\'s own licensing rules are not listed here: ask the city clerk. Food rules depend on what you serve.']},
     sources:['https://www.sba.gov/business-guide/launch-your-business/apply-licenses-permits'],
     unsure:['Your city\'s licensing rules are not listed here: ask the city clerk. Food rules depend on what you serve.']},
 
@@ -106,7 +106,7 @@
         {t:'Give vendors a resale certificate so you don\'t pay tax on stock you resell.', href:'#/guide/s211'}],
       calc:'ripple:price', links:[['Resale certificate guide','#/guide/s211'],['Tax records','#/taxlog']],
       proof:['Every filed return and payment confirmation','Shopify sales tax reports for each period','Resale and exemption certificates you collected from tax-exempt customers'],
-      numbers:[['Wisconsin state rate','5%'],['Most Wisconsin counties add (Langlade does)','0.5%. Milwaukee County adds 0.9%, and the city of Milwaukee adds 2% more'],['Due','Last day of the month after the period'],['Annual return due','January 31'],['Late interest','1.5% a month (1% during an extension)']],
+      numbers:[['Wisconsin state rate','5%'],['Most Wisconsin counties add','0.5%. Milwaukee County adds 0.9%, and the city of Milwaukee adds 2% more'],['Due','Last day of the month after the period'],['Annual return due','January 31'],['Late interest','1.5% a month (1% during an extension)']],
       pro:'If you sell online to other states, or you are behind on returns: an accountant, or call the Department of Revenue at (608) 266-2776. Coming forward on your own goes better than waiting.',
       deep:[{t:'Use tax: the one people miss', p:['If you buy something the store uses itself (a printer, bags, cleaning supplies) from a seller that charged no Wisconsin tax, you owe use tax on it. It goes on the same return.']},
         {t:'Tax-exempt customers', p:['Schools, churches and nonprofits may hand you an exemption certificate. Keep a copy for every one; without it, an auditor can make you pay the tax you didn\'t collect.']}],

@@ -614,7 +614,7 @@
     {ic:'🗺️', t:'Who you buy from', counter:'Customers ask "can you get it?" The answer is usually yes: one of these vendors has it. Check Title search or ask a manager.', svg:'chain',
       p:['A shop buys from three kinds of sellers. Makers and publishers sell their own goods directly. Distributors and wholesalers buy from many makers and sell to stores, so you get many brands on one order and one bill. Marketplaces are websites where many makers list their goods and you check out once.',
         'Direct usually means the best discount and co-op money but a minimum order per maker. A distributor costs a little more per item but saves time and freight on small orders. Marketplaces are the easiest start: little paperwork, small minimums, often free returns on first orders.'],
-      books:'Publishers (PRH, Hachette, HarperCollins, Macmillan, Simon & Schuster, Scholastic) sell direct. Bookazine is a wholesaler. Faire is a marketplace for gifts and sidelines. This store does not use Ingram.',
+      books:'Publishers (PRH, Hachette, HarperCollins, Macmillan, Simon & Schuster, Scholastic) sell direct. Bookazine is a wholesaler. Faire is a marketplace for gifts and sidelines, and some publishers sell there too.',
       app:'Vendors lists who you buy from; Title search shows which vendor has a book in stock and your cost there.'},
     {ic:'📝', t:'Opening an account (the application)', art:'step-apply', counter:'Vendors and reps may call or visit. Take a message; the owner fills in applications.',
       p:['Before a vendor will sell at wholesale, you apply. Use the vendor\'s online form first; email only if they have none. Most ask for the same things, so get these ready once:'],

@@ -143,7 +143,9 @@
   function input(sales){
     const k = K(), open = k ? k.openLines() : {lines:[], partial:[]}, d = D(), t = T();
     const since = A.addDays(today(), -120);
-    return {now:today(), outside:d.SERIES, sources:d.SOURCES, routes:d.ROUTES, charts:t.charts,
+    // another store may have no account with a publisher yet: "Check a vendor", never "Can order today"
+    const routes = !(window.STUBE && window.STUBE.other) ? d.ROUTES : Object.fromEntries(Object.entries(d.ROUTES).map(([k, r]) => [k, Object.assign({}, r, {status:'check'})]));
+    return {now:today(), outside:d.SERIES, sources:d.SOURCES, routes, charts:t.charts,
       keep:(S().keep || []).filter(x => x.site === site()), sales:sales || [],
       wants:(((S().wants || {}).list) || []).filter(w => w.site === site() && String(w.at || '').slice(0, 10) >= since).map(w => ({text:w.text, at:w.at})),
       likes:t.likes.split(/\n/).map(s => s.trim()).filter(Boolean), onOrder:open.lines, partial:open.partial, outsideScale:+t.outsideScale || 1};
