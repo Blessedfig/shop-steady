@@ -141,6 +141,23 @@ do $$ declare t timestamptz; begin
   t := clock_timestamp(); perform public.t_line('kay', 'b3999', '{"id":"q","amt":-5}'); perform public.t_is(public.t_card('b3999'), 'GC-3999 10.00 6', 'a use on a long list');
   if clock_timestamp() - t > interval '5 seconds' then raise exception 'a use on 4000 cards took %', clock_timestamp() - t; end if; raise notice 'a use on 4000 cards: %', clock_timestamp() - t;
 end $$;
+-- ---------- "typed by mistake" and "given as store credit instead" come from a manager; one number written two ways ----------
+select public.t_put('gift', '{"main":{"cards":[{"id":"m1","no":"#088","kind":"gift","from":"paper","amt":40,"day":"2026-12-01","hist":[]}]}}');
+do $$ declare w text; begin
+  foreach w in array array['kay','lead'] loop
+    perform public.t_line(w, 'm1', jsonb_build_object('id', 'mk' || w, 'amt', -1, 'mistake', true, 'at', public.t_ago(0)));
+    perform public.t_is(public.t_row('gift', '{main,cards}', 'm1') -> 'hist' @> '[{"mistake":true}]', false, w || ' took a card off the list');
+  end loop;
+  perform public.t_line('mgr', 'm1', jsonb_build_object('id', 'mm', 'amt', -38, 'mistake', true, 'at', public.t_ago(0)));
+  perform public.t_is(public.t_row('gift', '{main,cards}', 'm1') -> 'hist' @> '[{"id":"mm","mistake":true}]', true, 'a manager takes one off');
+  perform public.t_new('kay', jsonb_build_object('id', 'z1', 'no', '88', 'kind', 'gift', 'from', 'sold', 'amt', 10, 'at', public.t_ago(0), 'hist', '[]'::jsonb));
+  perform public.t_new('kay', jsonb_build_object('id', 'z2', 'no', '880', 'kind', 'gift', 'from', 'sold', 'amt', 10, 'at', public.t_ago(0), 'hist', '[]'::jsonb));
+  perform public.t_is(concat_ws(' ', public.t_row('gift', '{main,cards}', 'z1') ->> 'chk', coalesce(public.t_row('gift', '{main,cards}', 'z2') ->> 'chk', '-')), 'twice -', 'the same number without its zero');
+  perform public.t_put('handbook', '{"main":{"awayLog":[{"id":"w1","sit":"refund","amt":64,"ok":false,"sent":"x","by":"Kay"}]}}');
+  perform public.t_set('kay', 'handbook', '{main,awayLog,0}', '{"id":"w1","sit":"refund","amt":64,"ok":false,"sent":"x","by":"Kay","gc":"SC-1","repl":"x","note":"hi"}');
+  perform public.t_is(concat_ws(' ', public.t_row('handbook', '{main,awayLog}', 'w1') ->> 'gc', public.t_row('handbook', '{main,awayLog}', 'w1') ->> 'repl', public.t_row('handbook', '{main,awayLog}', 'w1') ->> 'note'), 'hi', 'a refund marked as given another way');
+  perform public.t_set('mgr', 'handbook', '{main,awayLog,0,gc}', '"SC-1"'); perform public.t_is(public.t_row('handbook', '{main,awayLog}', 'w1') ->> 'gc', 'SC-1', 'a manager closes it');
+end $$;
 rollback;
 \o
 \echo 'Gift check passed: cards, uses, Undo, two tablets, new cards, managers, used-book visits, a long list.'

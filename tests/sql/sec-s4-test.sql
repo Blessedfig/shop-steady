@@ -46,6 +46,11 @@ do $$ begin
   perform public.t_is(public.t_doc('usedin', '{main,set,dayMax}'), null, 'staff or a manager set the day limit');
   perform public.t_set('owner', 'usedin', '{main,set,dayMax}', '100'); perform public.t_is(public.t_doc('usedin', '{main,set,dayMax}'), '100'::jsonb, 'the owner sets it');
   perform public.t_visit('kay', 'k5', 20); perform public.t_is(public.t_vst('k5'), 'done', 'inside the owner''s day limit');
+  -- an amount below zero, or left off a cash buy, waits for the owner and makes no room for more
+  perform public.t_visit('desk', 'd2', -500); perform public.t_visit('desk', 'd3', 20); perform public.t_visit('desk', 'd4', 20);
+  perform public.t_is(concat_ws(' ', public.t_vst('d2'), public.t_vst('d3'), public.t_vst('d4')), 'ask done done', 'an amount below zero');
+  perform public.t_visit('desk', 'd5', 25); perform public.t_visit('desk', 'd6', null); perform public.t_visit('desk', 'd7', 20);
+  perform public.t_is(concat_ws(' ', public.t_vst('d5'), public.t_vst('d6'), public.t_vst('d7')), 'done ask ask', 'the day limit counts on');
 end $$;
 
 -- ---------- 2. cash paid out for used books, with Quick close ----------
@@ -67,6 +72,18 @@ do $$ declare t jsonb; s jsonb; begin
   perform public.t_is(concat_ws(' ', public.t_row(s -> 'events', 'o1') ->> 'amt', public.t_row(s -> 'events', 'o1') ->> 'chk', public.t_row(s -> 'events', 'o2') ->> 'chk'), '10 visit', 'the payouts as kept');
   perform public.t_is(concat_ws(' ', s ->> 'expected', s ->> 'diff'), '210.00 -20.00', 'the expected cash follows them');
   perform public.t_is((select string_agg(x.value ->> 'id', ',') from jsonb_array_elements(public.t_doc('till', '{sites,main,outLater}')) x), 'o3', 'what the close left waiting');
+  -- the same visit paid again is marked too
+  perform public.t_be('kay'); select data into t from public.read_docs(array['till']);
+  s := jsonb_build_object('id', 'q2', 'who', 'Kay', 'inAt', public.t_ago(5), 'inTotal', 150, 'outTotal', 140, 'closeAt', public.t_ago(0), 'expected', 140, 'diff', 0, 'events', '[{"id":"o5","k":"payout","amt":10,"visit":"v1"}]'::jsonb);
+  perform public.save_doc('till', jsonb_set(t, '{sites,main,sessions}', (t #> '{sites,main,sessions}') || jsonb_build_array(s)), public.t_ver('till'));
+  perform public.t_is(public.t_doc('till', '{sites,main,sessions,1,events,0,chk}'), '"visit"'::jsonb, 'one visit paid twice');
+  -- cash paid out before the count-in stays as it was until a drawer has it
+  perform public.t_set('kay', 'till', '{sites,main,held}', jsonb_build_array(jsonb_build_object('id', 'h1', 'k', 'payout', 'amt', 10, 'visit', 'v1', 'held', true)));
+  perform public.t_set('kay', 'till', '{sites,main,held,0,amt}', '1'); perform public.t_set('desk', 'till', '{sites,main,held}', null);
+  perform public.t_is(public.t_doc('till', '{sites,main,held,0,amt}'), '10'::jsonb, 'held cash dropped or changed');
+  perform public.t_be('kay'); select data into t from public.read_docs(array['till']);
+  perform public.save_doc('till', jsonb_set(t, '{sites,main,sessions}', (t #> '{sites,main,sessions}') || jsonb_build_array(jsonb_build_object('id', 'q3', 'who', 'Kay', 'inAt', public.t_ago(0), 'inTotal', 150, 'events', t #> '{sites,main,held}'))) #- '{sites,main,held}', public.t_ver('till'));
+  perform public.t_is(concat_ws(' ', public.t_doc('till', '{sites,main,held}'), public.t_doc('till', '{sites,main,sessions,2,events,0,amt}')), '10', 'the count-in takes it');
 end $$;
 
 -- ---------- 3. events and sign-ups ----------
@@ -88,6 +105,14 @@ do $$ declare w text; was jsonb; e jsonb; begin
   perform public.t_save('kay', 'events', '[]'); perform public.t_set('kay', 'events', '{0,walk}', '[]'); perform public.t_set('kay', 'events', '{0,walk,0,qty}', '9'); perform public.t_set('kay', 'events', '{0,signups,1,n}', '"Zed"');
   e := public.t_doc('events', '{0}');
   perform public.t_is(concat_ws(' ', public.t_row(e -> 'signups', 's2') ->> 'here', public.t_row(e -> 'signups', 's2') ->> 'n', jsonb_array_length(e -> 'walk'), public.t_row(e -> 'walk', 'w1') ->> 'qty', public.t_row(e -> 'walk', 'w1') ? 'ph'), 'true Bo 2 2 f', 'Here and walk-ins at the door');
+  -- "Here" is a tick and the copies wanted a number; a list sent with a sign-up twice, or with one that has no id, gets no longer
+  perform public.t_set('kay', 'events', '{0,signups,1,want}', '1'); perform public.t_set('kay', 'events', '{0,signups,0,here}', to_jsonb(repeat('x', 500)));
+  e := public.t_doc('events', '{0,signups}'); perform public.t_is(concat_ws(' ', e #>> '{1,want}', e #>> '{0,here}'), '1', 'what a tick holds');
+  perform public.t_set('kay', 'events', '{0,signups}', e || e); perform public.t_set('kay', 'events', '{0,signups}', e || e);
+  perform public.t_is(jsonb_array_length(public.t_doc('events', '{0,signups}')), 3, 'a list sent twice');
+  perform public.t_set('kay', 'events', '{0,signups}', e || '[{"n":"Di"}]'); perform public.t_set('kay', 'events', '{0,title}', '"x"'); perform public.t_set('desk', 'events', '{0,signups,0,paid}', '"no"');
+  perform public.t_is(jsonb_array_length(public.t_doc('events', '{0,signups}')), 4, 'a sign-up with no id');
+  perform public.t_put('events', jsonb_set(public.t_doc('events'), '{0,signups}', e));
   -- how it went: only from the person who runs it, and only its own boxes
   perform public.t_set('kay', 'events', '{0}', public.t_doc('events', '{0}') || '{"plan":false,"people":9}');
   perform public.t_is(concat_ws(' ', public.t_doc('events', '{0,plan}'), public.t_doc('events', '{0,people}')), 'true', 'Front desk logged an event someone else runs');
@@ -121,6 +146,8 @@ do $$ declare d jsonb; begin
   perform public.t_is((select count(*) from public.app_docs where key = 'exp'), 0::bigint, 'a manager read the table around the mask');
   perform public.t_set('mgr', 'exp', '{1}', '{"id":"x3","cat":"Supplies","amt":20}'); perform public.t_set('mgr', 'exp', '{2}', '{"id":"x2","cat":"Rent","amt":1}');
   perform public.t_is(concat_ws(' ', jsonb_array_length(public.t_doc('exp')), public.t_row(public.t_doc('exp'), 'x2') ->> 'amt', public.t_row(public.t_doc('exp'), 'x3') ->> 'amt'), '3 500 20', 'a manager''s saves');
+  perform public.t_put('exp', public.t_doc('exp') || '[{"cat":"Owner draw or personal","amt":7}]'); perform public.t_save('mgr', 'exp', public.t_doc('exp'));
+  perform public.t_is(jsonb_array_length(public.t_doc('exp')), 4, 'a draw with no id, sent back by an older phone');
   perform public.t_save('mgr', 'exp', '[]'); perform public.t_is(public.t_doc('exp')::text like '%Owner draw%', true, 'a manager''s empty list');
   perform public.t_be('owner'); select data into d from public.read_docs(array['exp']); perform public.t_is(d::text like '%Owner draw%', true, 'the owner sees the draw');
 end $$;
