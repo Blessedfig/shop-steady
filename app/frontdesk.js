@@ -975,7 +975,7 @@
     return L.length ? h('nav',{class:'row rushrow','aria-label':'Quick at the counter'}, L.map(([, href, t]) => h('a',{class:'btn ghost sm',href}, t))) : null; };
   // fixp4 (p10): Pass on today's numbers (till.js) also says what the next shift has to follow up
   A.rushNums = () => { const g = A.giftCreditToday ? A.giftCreditToday() : {n:0}, w = A.refundsWaitingToday ? A.refundsWaitingToday() : 0, c = A.jotCallsToday ? A.jotCallsToday() : 0, pl = (n, t) => n+' '+t+(n === 1 ? '' : 's');
-    return (g.n ? ' Store credit given: '+A.money(g.sum)+' ('+g.n+').' : '')+(w ? ' '+pl(w, 'refund')+' waiting on the owner.' : '')+(c ? ' '+pl(c, 'request')+' saved today need a call.' : ''); };
+    return (g.n ? ' Store credit given: '+A.money(g.sum)+' ('+g.n+').' : '')+(w ? ' '+pl(w, 'refund')+' waiting on the owner.' : '')+(c ? ' '+pl(c, 'request')+' saved today '+(c === 1 ? 'needs' : 'need')+' a call.' : ''); };
   Object.defineProperty(A, 'ringSteps', {get:ring, configurable:true}); // Ask and the tests read the same steps (this store's register)
 
 

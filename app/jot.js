@@ -598,7 +598,8 @@
             : h('a', { class: 'linkbtn mysavedlink', href: '#/jot/mine' }, 'Saved by you today'),
           t.querySelector('button'),
         );
-        t.insertBefore(document.createTextNode('. '), t.querySelector('button'));
+        // fixp5 (p14): no lone "." between the two links (it sat on a line of its own with big text)
+        t.insertBefore(document.createTextNode(' '), t.querySelector('button'));
       }
       return t;
     } else toast(msg);
@@ -2179,7 +2180,7 @@
             }),
             'Open the app on this screen on this device (for a phone kept at the counter).',
           ),
-          h('a', { class: 'small', href: '#/home' }, 'Go to Home'),
+          h('a', { class: 'small tapa', href: '#/home' }, 'Go to Home'),
         ),
       );
     // preventScroll: a redraw (sync, a save) must not pull someone who scrolled down back to the box at the top.
@@ -2801,10 +2802,12 @@
     location.replace('#/jot');
   A.jotSplit = split; // for tests
   // fixp4 (p10): requests and special orders saved today that still need a call (Pass on today's numbers)
+  // fixp5 (p14): a hold sits behind the counter until picked up: no call to make, so it is not counted
   A.jotCallsToday = () =>
     here().filter(
       x =>
         (x.status === 'new' || x.status === 'special') &&
+        !x.hold &&
         x.contact &&
         new Date(x.at).toDateString() === new Date().toDateString(),
     ).length;
