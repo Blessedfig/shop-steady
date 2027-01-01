@@ -5660,6 +5660,12 @@ begin
     for s in select key from jsonb_each(nt) where lower(trim(value ->> 'email')) is distinct from lower(trim(ot -> key ->> 'email'))
         and exists (select 1 from public.desk_members m where m.role = 'owner' and m.email = lower(trim(value ->> 'email'))) loop
       nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
+    -- every other store manager's and the owner's pay is the owner's to set too (Jan 2 2027): rate, history, tips and the pay lines stay as they were
+    for s in select z.k from (select jsonb_object_keys(ot) k union select jsonb_object_keys(nt)) z where not z.k = any(mine)
+        and coalesce((select m.role in ('owner','manager') from public.desk_members m where m.email = lower(trim(ot -> z.k ->> 'email'))), -- their login's level, else Team's
+          z.k in (select t.id from public.team_rows() t where t.p ->> 'tier' in ('manager','owner'))) loop
+      nt := nt || jsonb_build_object(s, (case when jsonb_typeof(nt -> s) = 'object' then nt -> s when jsonb_typeof(ot -> s) = 'object' then ot -> s else '{}'::jsonb end) - array['rate','hist','oppUntil','tipped','log']
+        || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(case when jsonb_typeof(ot -> s) = 'object' then ot -> s else '{}'::jsonb end) where key in ('rate','hist','oppUntil','tipped','log'))); end loop;
     -- pay changed for somebody else always leaves the line the owner is told by, and nobody drops off the list (Dec 31)
     nt := public.pay_told(ot, nt, mine, coalesce(nullif(public.my_name(), ''), em));
     new.data := new.data || jsonb_build_object('people', nt);

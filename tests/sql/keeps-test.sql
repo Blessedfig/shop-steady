@@ -156,6 +156,20 @@ do $$ declare r jsonb; begin
   perform public.t_set('mgr', 'pay', '{people,p4,hist}', '[{"rate":14,"from":""},{"rate":16,"from":"2026-01-01"}]'); perform public.t_is(public.t_doc('pay', '{people,p4,log}') #> '{0}' ? 'undone', true, 'put back');
   perform public.t_set('mgr', 'pay', '{people,p4,hist}', '[{"rate":16,"from":""}]'); r := public.t_doc('pay', '{people,p4,log,0}'); perform public.t_is(concat_ws(' ', r ->> 'was', r ->> 'now'), '14 16', 'the higher rate from the start');
 end $$;
+-- a manager's own pay, another manager's and the owner's stay the owner's to set (Jan 2 2027, p30): rate, history and tips
+do $$ declare sh jsonb := public.t_doc('shifts'); py jsonb := public.t_doc('pay'); was jsonb; begin
+  perform public.t_put('shifts', jsonb_set(sh, '{team,main}', (sh #> '{team,main}') || '[{"id":"m2","n":"Mo","tier":"manager"}]'));
+  perform public.t_put('pay', '{"people":{"p1":{"rate":16,"email":"kay@test.local"},"m1":{"rate":20,"email":"mgr@test.local"},"m2":{"rate":21},"o1":{"rate":30,"email":"owner@test.local"}}}'); was := public.t_doc('pay', '{people}');
+  perform public.t_set('mgr', 'pay', '{people,m1}', '{"rate":25,"email":"mgr@test.local","tipped":true,"hist":[{"rate":20,"from":""},{"rate":25,"from":"2027-01-02"}]}');
+  perform public.t_set('mgr', 'pay', '{people,m2}', '{"rate":40,"hist":[{"rate":21,"from":""},{"rate":40,"from":"2027-01-02"}]}');
+  perform public.t_set('mgr', 'pay', '{people,o1,rate}', '5'); perform public.t_set('mgr', 'pay', '{people,o1,hist}', '[{"rate":5,"from":""}]');
+  perform public.t_set('mgr', 'pay', '{people,m2}', null);
+  perform public.t_is(public.t_doc('pay', '{people}') - 'p1', was - 'p1', 'a manager''s or the owner''s pay changed');
+  perform public.t_set('mgr', 'pay', '{people,m2,wasEmail}', '"mo@test.local"'); perform public.t_is(public.t_doc('pay', '{people,m2}'), '{"rate":21,"wasEmail":"mo@test.local"}'::jsonb, 'a leaving manager''s login line');
+  perform public.t_set('mgr', 'pay', '{people,p1,rate}', '17'); perform public.t_is(public.t_doc('pay', '{people,p1,rate}'), '17'::jsonb, 'a manager still sets staff pay');
+  perform public.t_set('owner', 'pay', '{people,m2,rate}', '22'); perform public.t_is(public.t_doc('pay', '{people,m2,rate}'), '22'::jsonb, 'the owner sets a manager''s pay');
+  perform public.t_put('shifts', sh); perform public.t_put('pay', py);
+end $$;
 
 -- ---------- 5. costs not shown, and social posts ----------
 select public.t_put('inv', '{"main":[{"id":"i1","t":"Book","price":10,"cost":6},{"id":"i2","t":"Mug","price":8,"cost":null}]}');

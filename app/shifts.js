@@ -2236,8 +2236,9 @@
           // Wave 5 (zv294): pay was a browser pop-up and the card never said who has none. An inline box, like the PIN.
           p.tier !== 'owner' && !rateOf(p) ? h('span',{class:'chip amber nopay'},'No pay yet') : null,
           oppLeft(p) ? h('span',{class:'chip oppwage '+(oppLeft(p) <= today() ? 'amber' : 'calm')}, oppLeft(p) <= today() ? 'Opportunity wage ended: pay $7.25 now' : 'Opportunity wage until '+fmtDay(addDays(oppLeft(p), -1))) : null,
-          // Wave 6 (zv296): a manager does not set their own pay; the owner does.
-          p.tier !== 'owner' && !(me && me.id === p.id && S().tier !== 'owner') ? h('button',{class:'btn quiet sm',type:'button','aria-label':(rateOf(p) ? 'Change pay for ' : 'Set pay for ')+bareN(p.n),onclick:e => {
+          // Wave 6 (zv296): a manager does not set their own pay; the owner does. p30: nor another manager's (the server keeps them too).
+          S().tier !== 'owner' && (MGR.includes(p.tier) || (me && me.id === p.id)) ? (p.tier === 'owner' ? null : h('span',{class:'small muted paymgr'},'Only the owner changes '+(MGR.includes(p.tier) ? 'a '+A.tierName(p.tier).toLowerCase()+'\'s' : 'your own')+' pay.'))
+          : p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-label':(rateOf(p) ? 'Change pay for ' : 'Set pay for ')+bareN(p.n),onclick:e => {
             const row = e.currentTarget.closest('.item'), was = row.querySelector('.paybox'); if (was) return was.querySelector('input').focus();
             const b = payBox(p); row.append(b); b.querySelector('input').focus(); }}, rateOf(p) ? 'Change pay' : 'Set pay') : null,
           p.tier === 'owner' || (me && me.id === p.id) || p.leaving ? null : h('button',{class:'btn quiet sm rolebtn',type:'button','aria-label':'Change role for '+bareN(p.n),onclick:e => {

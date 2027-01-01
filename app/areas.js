@@ -44,7 +44,8 @@
   // Screens that live in another area but get a second tile here. Wave 5 (zv292, zv294): owners look in Settings for Store rules.
   // Dec 27 (a05): Drawer counts (no tile of its own) sits next to the Safe log under Money > Cash.
   // w33 (a01): Store mode (setting up the counter tablet) was only on Today, the wizard's last screen or Ask the app
-  const ALSO = {settings:{'This store':['rules','kiosk']}, money:{'Cash':['drawerlog']}}, ALSO_HIDDEN = ['drawerlog'];
+  // p30: a store manager has no Settings tab, so Keys and access (keep it current when someone leaves) is under People too
+  const ALSO = {settings:{'This store':['rules','kiosk']}, money:{'Cash':['drawerlog']}, people:{'Training and files':['access']}}, ALSO_HIDDEN = ['drawerlog'];
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).

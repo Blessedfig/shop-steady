@@ -33,6 +33,10 @@
     return f;
   };
   const ownerView = () => S().tier === 'owner';
+  // p30: after Save review / Save entry the form folds shut and the new entry says "Saved ✓"
+  let justSaved = '';
+  window.addEventListener('hashchange', () => (justSaved = ''));
+  const savedMark = r => (r.id && r.id === justSaved ? h('span', { class: 'chip calm hrsaved' }, 'Saved ✓') : null);
   const bossFile = p => p.tier === 'owner';
   // what the person themselves may see of their file: on their own login, or the owner viewing as a store manager
   const asThem = p =>
@@ -393,6 +397,7 @@
             r.grow ? h('p', null, h('b', null, 'To work on: '), r.grow) : null,
             r.goals ? h('p', null, h('b', null, 'Goals: '), r.goals) : null,
             r.next ? h('p', { class: 'small muted' }, 'Next check-in ' + A.fmtDate(r.next)) : null,
+            savedMark(r),
             shareTick(r, p),
           ),
         ),
@@ -438,8 +443,10 @@
     rf.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(rf);
+      justSaved = uid();
+      rf.closest('details').open = false;
       f.reviews.push({
-        id: uid(),
+        id: justSaved,
         at: String(d.get('at')),
         by: A.me(),
         rating: +d.get('rating') || null,
@@ -574,6 +581,7 @@
                 'Print to sign',
               ),
             ),
+            savedMark(a),
             shareTick(a, p),
           ),
         ),
@@ -616,8 +624,10 @@
       const d = new FormData(af),
         t = String(d.get('what') || '').trim();
       if (!t) return;
+      justSaved = uid();
+      det.open = false;
       f.actions.push({
-        id: uid(),
+        id: justSaved,
         kind: String(d.get('kind')),
         at: String(d.get('at')),
         by: A.me(),
@@ -696,7 +706,13 @@
   // fixp13: the owner marks a review or coaching entry as shared with the person (a store manager sees their own only then)
   function shareTick(r, p) {
     if (!ownerView()) return r.shared ? h('p', { class: 'small muted' }, '✓ Shared with them') : null;
-    return h(
+    // p30: other store managers read every entry, shared or not (by design): say who
+    const mgrs = team()
+      .filter(x => x.tier === 'manager' && x.id !== p.id && !x.left)
+      .map(x => x.n);
+    const seeLine = () => (mgrs.length ? 'Visible to: you, ' + mgrs.concat(r.shared ? [p.n] : []).join(', ') : '');
+    const see = h('p', { class: 'small muted hrsee' }, seeLine());
+    const tick = h(
       'label',
       { class: 'checkrow small' },
       h('input', {
@@ -705,12 +721,14 @@
         onchange: e => {
           if (e.target.checked) r.shared = true;
           else delete r.shared;
+          see.textContent = seeLine();
           A.save();
           toast(e.target.checked ? p.n + ' can read this one now.' : 'Only managers and you see this one now.');
         },
       }),
       'Share with ' + p.n,
     );
+    return mgrs.length ? [tick, see] : tick;
   }
   // fixp13: notes only the owner sees, on anyone's file (f.onotes)
   function ownerNotes(p, f) {
@@ -720,7 +738,13 @@
       'div',
       { class: 'card hronotes' },
       h('h2', null, '🔒 Owner only notes'),
-      h('p', { class: 'small muted' }, 'Only you see these. Managers, and ' + p.n + ', never do.'),
+      h(
+        'p',
+        { class: 'small muted' },
+        bossFile(p)
+          ? 'Only you see these. Managers never do.'
+          : 'Only you see these. Managers, and ' + p.n + ', never do.',
+      ),
       list.length
         ? h(
             'div',
