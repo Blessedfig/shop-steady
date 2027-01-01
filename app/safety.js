@@ -220,7 +220,10 @@
   const lastCopy = () => { const l = A.lastDownload ? A.lastDownload() : {at:A.state().lastExport, here:true}, t = l && l.at;
     return t && (new Date(t) >= monday() || Date.now() - new Date(t) < 2 * 864e5) ? t : null; };
   const elsewhere = t => { const l = A.lastDownload ? A.lastDownload() : null; return l && !l.here ? 'Your copy from '+stamp(t)+' was downloaded on another device.' : ''; };
-  const NOTSET = 'The app can\'t back up by itself yet.', WEEKLY = 'Download a copy weekly; we\'ll remind you on Mondays.';
+  // A store made with tools/new-store.mjs has its database copied daily and kept 7 days (docs/STORES.md); uploads are not in it.
+  const COPIED = !!(window.STUBE && window.STUBE.other);
+  const NOTSET = COPIED ? 'Your store\'s records are copied every day, and each copy is kept for 7 days. Photos and files are not included.'
+    : 'The app can\'t back up by itself yet.', WEEKLY = 'Download a copy weekly; we\'ll remind you on Mondays.';
   // Dec 27 (a05): the two buttons on Backups make the same file; say so under this one
   const sameFile = () => h('p',{class:'small muted'},'"Download a copy now" is the full backup: one .zip with every record and upload, the same file as "Download everything".');
   const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For whoever set up your app'), ...kids);
@@ -242,7 +245,7 @@
       // Anchor 6 (a05): plain words for the owner; "not running yet" read as broken even after a download
       const off = (lead) => { const t = lastCopy();
         return [t ? h('div',{class:'card soft'}, h('p',null, elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you on Mondays.'))
-          : h('div',{class:'card warn',role:'alert'}, h('p',null, lead+' '+WEEKLY),
+          : h('div',COPIED ? {class:'card soft'} : {class:'card warn',role:'alert'}, h('p',null, lead+' '+WEEKLY),
             h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))), A.downloadCard ? sameFile() : null)]; };
       bkInfo = error || !data ? {none:true} : data;
       if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off(NOTSET)); return; }
@@ -522,11 +525,16 @@
   // w37 (a01): no bold card on the first screen; "can't back up by itself" sits by the link, "Download a copy weekly ›"
   const copyLine = () => { const t = lastCopy();
     return h('p',{class:'small muted early backupline'}, t ? (elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.')+' ' : NOTSET+' ', h('a',{href:'#/backups'}, t ? 'Backups ›' : 'Download a copy weekly ›')); };
+  // A brand-new store has nothing to lose yet, so the line waits for the first record: a sale, an expense, a customer,
+  // stock, or a person besides the owner.
+  const anyRecords = () => { const s = A.state(), some = x => !!x && Object.keys(x).length > 0, here = x => some((x || {})[s.site]), sh = s.shifts || {};
+    return some(s.exp) || some(s.sales) || here(s.inv) || here((s.people || {}).customers) || here(sh.punches) || here(sh.sched) || some(((s.cashflow || {})[s.site] || {}).days)
+      || here(s.receiving) || ((sh.team || {})[s.site] || []).some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n)); };
   A.backupLine = v => {
-    if (A.demo || !A.sb || A.myRole !== 'owner') return;
+    if (A.demo || !A.sb || A.myRole !== 'owner' || !anyRecords()) return;
     const slot = h('div'); v.append(slot);
     backupsOk().then(ok => { if (ok !== false) return;
-      if (lastCopy() || !nagNow()) return slot.replaceWith(copyLine());
+      if (COPIED || lastCopy() || !nagNow()) return slot.replaceWith(copyLine());
       const card = h('div',{class:'row early backuprow',role:'status'}, copyLine(), dlBtn(() => card.isConnected && card.replaceWith(copyLine())));
       slot.replaceWith(card); });
   };

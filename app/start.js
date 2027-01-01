@@ -90,6 +90,9 @@
       // w15 (a01): the box shows for every state, right under it. The state's own rate is only words: a county or
       // city often adds to it (Ohio's 5.75% alone collects too little), so there is no one-tap state-only rate here.
       const hint = h('span',{class:'small muted'});
+      // The town, kept with the state in Store facts (opening paperwork, grants and vendor forms read it)
+      const town0 = (A.facts && A.facts.get('business.city', here.id)) || '', town = h('input',{type:'text',class:'qstown',maxlength:'80',autocomplete:'address-level2',value:one.town != null ? one.town : town0});
+      town.addEventListener('input', () => { one.town = town.value; });
       const suggest = () => { const x = stPick.value && A.stateTaxHelp ? A.stateTaxHelp(stPick.value) : null;
         // Dec 27 (a04): the state's part stays under the box after a rate is typed, to check the total against
         const typed = rate.value !== '';
@@ -127,7 +130,7 @@
       opened.addEventListener('change', () => { one.opened = opened.value; paperSay(); });
       notYet.addEventListener('change', () => { one.notYet = notYet.checked; opened.disabled = notYet.checked; paperSay(); });
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'), ...kindPart,
-        h('h2',null,'Which state is it in?'), stPick,
+        h('h2',null,'Which state is it in?'), stPick, h('label',{class:'f'},'Town or city', town),
         h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint), look, svcQ,
         h('h2',null,'When did the store open?'), opened,
         h('label',{class:'checkrow'}, notYet, 'Not open yet'),
@@ -150,6 +153,7 @@
           const keepRate = () => { if (r !== '' && A.setStoreTax && A.storeTax(here.id) !== Math.round(+r * 1000) / 1000) A.setStoreTax(+r, here.id); };
           if (A.facts && code !== mine) A.facts.set('business.state', code, {site:here.id}).then(keepRate, e => toast(e.message || String(e)));
           keepRate();
+          if (A.facts && town.value.trim() !== town0) A.facts.set('business.city', town.value.trim() || null, {site:here.id}).catch(e => toast(e.message || String(e)));
           if (day || notYet.checked){ const s = S(); s.tax = s.tax || {};
             if (day){ s.tax.opened = day; delete s.tax.notOpen; } else { delete s.tax.opened; s.tax.notOpen = today; } }
           if (name.value.trim()) st.name = name.value.trim();
@@ -252,7 +256,12 @@
       Q().done = true; if (!Q().doneAt) Q().doneAt = A.isoDay(new Date()); A.save(true); // w35: Today folds tools for 14 days (areas.js newStore)
       const url = A.storeLink();
       const kindName = (D.BUSINESS_TYPES[here.type] || {}).name;
-      card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
+      // "Not open yet" in step 1: nothing is running, so it says what comes next
+      const notOpen = !!(A.books && A.books.notOpenYet && A.books.notOpenYet());
+      const path = A.VIEWS.openshop ? '#/openshop' : A.VIEWS.whatittakes && A.viewOn('whatittakes') ? '#/whatittakes/'+here.type : '', permits = A.VIEWS.govpath && A.viewOn('govpath');
+      card.append(h('h2',null, notOpen ? '🎉 You\'re set up. Next: opening steps' : '🎉 Your '+A.word('place')+' is running'),
+        notOpen && (path || permits) ? h('div',{class:'row qsopening'}, path ? h('a',{class:'btn',href:path},'See what it takes to open') : null,
+          permits ? h('a',{class:'btn ghost',href:'#/govpath'},'Permits and paperwork') : null) : '',
         // Wave 10 (zv337): say which kind it was set up as, with a way to change it
         kindName ? h('p',{class:'qskind'}, h('b',null,'Set up as: '), kindName+'. ', h('button',{class:'linkbtn',type:'button',onclick:() => go(0)},'Change')) : '',
         // Wave 11 (zv342): the sales tax rate typed in step 1, said back (or where to type it)
@@ -260,7 +269,7 @@
           h('button',{class:'linkbtn',type:'button',onclick:() => go(0)}, A.storeTax(here.id) != null ? 'Change' : 'Type it')),
         A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
-          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(A.aKind ? A.aKind(here.type) : 'your '+A.word('place'))+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
+          h('li',null, h('b',null, notOpen ? 'Look over the opening and closing checklist. ' : 'Open today\'s checklist. '), 'It\'s already filled in for '+(A.aKind ? A.aKind(here.type) : 'your '+A.word('place'))+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           // Wave 8 (zv317 #4): "tap Store mode" named a button hidden under "More on Today". Today now shows a
           // "Set up the store tablet" card with it, and here is the same button.
           h('li',null, h('b',null,'Set up the store tablet. '), 'First give it its own '+A.tierName('staff')+' login under ', h('a',{href:'#/logins'},'Team logins'), ' (an email you can open that nobody else signs in with). Then open this link on the tablet and sign in with that login, not yours. Store mode opens there by itself: tap "Make this the store tablet". Everyone clocks in there with their PIN. ',
@@ -298,6 +307,9 @@
   A.storeRunning = () => !!(hidden() || running());
   A.storeSetUp = () => !!(Q().done || A.storeRunning());
   A.quickStartLeft = () => { askShop(); return isOwner() && !A.storeSetUp() ? {step:Q().step || 0, of:STEPS.length} : null; };
+  // Today's "Connect Shopify" card: "Later" keeps Shopify as the register and lets Quick start lead; "another register" is kept too,
+  // so the card does not come back (ramp.js, june.js).
+  A.registerLater = other => { const st = S().setup[S().site] = S().setup[S().site] || {}; st.pos = other ? 'none' : 'shopify-later'; if (A.setRegister) A.setRegister(other ? 'other' : 'shopify'); A.save(); };
   A.ownerStart = v => {
     if (!A.quickStartLeft()) return false;
     // fixp1: not in the demo, where it only flashed while the page was still loading (See it as leads there)

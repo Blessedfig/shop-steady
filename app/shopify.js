@@ -297,6 +297,7 @@
     views:{shopify:{t:'Shopify', ic:'🛍️', render, min:'manager'}}});
   A.ownerHooks.push(v => { if (A.demo || !A.sb) return; const c = h('div',{class:'card'}, h('h2',null,'Shopify'), h('p',{class:'muted small'},'Checking…')); v.append(c);
     A.sb.rpc('shopify_status').then(({data:s}) => { c.lastChild.remove();
+      if (!(s && s.connected) && A.registerPicked && A.registerPicked() && !A.usesShopify()) return c.remove(); // another register was picked: no "Connect Shopify"
       c.append(!s || !s.connected ? h('p',null,'Not connected. ', h('a',{href:'#/shopify'},'Connect Shopify'))
         : h('p',null, (s.variants||0)+' products synced, last run '+ago(s.last && s.last.at)+'. ', s.last && !s.last.ok ? h('span',{class:'chip red'},'Problem') : null, ' ', h('a',{href:'#/shopify'},'Open'))); }); });
 })();

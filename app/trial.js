@@ -215,13 +215,13 @@
   function trialView(v) {
     v.append(
       head(
-        'Store trial',
-        'What real use is teaching us',
-        'Two weeks of everyday use at your store, before anything new gets built. Notes come from the "Something here confusing?" link at the bottom of every screen.',
+        'Settings',
+        'What people find confusing',
+        'Notes your team sends from the "Something here confusing?" link at the bottom of every screen, and which screens get used.',
       ),
     );
     if (!isMgr()) {
-      v.append(A.needLevel('manager', 'The store trial notes'));
+      v.append(A.needLevel('manager', 'The notes on confusing screens'));
       return;
     }
     const t = T(),
@@ -330,7 +330,7 @@
     const tg = h(
       'div',
       { class: 'card' },
-      h('h2', null, 'Trial targets'),
+      h('h2', null, 'Goals for the app'),
       h(
         'ul',
         { class: 'setuplist' },
@@ -387,7 +387,7 @@
             ),
           )
         : null,
-      tg,
+      window.STUBE && window.STUBE.other ? null : tg, // goals for the app's makers, not for another store's owner
       useCard,
       h(
         'div',
@@ -399,7 +399,7 @@
             type: 'button',
             onclick: () =>
               A.download(
-                'store-trial-notes.csv',
+                'confusing-screens.csv',
                 'text/csv',
                 A.toCsv(
                   [['When', 'Screen', 'Level', 'Who', 'What', 'Note', 'Fixed']].concat(
@@ -424,12 +424,19 @@
 
   A.register({
     id: 'trial',
-    name: 'Store trial',
-    what: 'A "Something here confusing?" link on every screen, private screen-use counts and trial targets, so real use decides what to fix, keep or cut.',
+    name: 'What people find confusing',
+    what: 'A "Something here confusing?" link on every screen, private screen-use counts and goals for the app, so real use decides what to fix, keep or cut.',
     tiers: ['staff', 'lead', 'manager', 'owner'],
     views: {
       // fixw40 (r06): screen-use counts and trial targets are for the app's makers, not the owner's Today: Settings
-      trial: { t: 'Store trial', ic: '🧪', render: trialView, min: 'manager', area: 'settings', group: 'This store' },
+      trial: {
+        t: 'What people find confusing',
+        ic: '😕',
+        render: trialView,
+        min: 'manager',
+        area: 'settings',
+        group: 'This store',
+      },
     },
   });
   Object.values(A.D.BUSINESS_TYPES).forEach(t => {

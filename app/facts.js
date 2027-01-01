@@ -447,6 +447,7 @@
   }
 
   // ---------- one-time move of old values into the facts ----------
+  // (said in a toast, except in a store nobody has named yet: nothing of theirs moved)
   async function migrate(){
     if (!ready()) return 0;
     const s = site0(), st = store(), mark = st.migrated[s] || {};
@@ -486,7 +487,7 @@
     sb = client;
     // a staff login never keeps a copy of facts above its level (for example after a manager used this phone)
     try { await flush(); await pull(); await flush(); } catch(e){ /* offline: the device copy keeps working */ live = !!(cache.rank); }
-    if (live){ const n = await migrate().catch(() => 0); if (n) toast('Moved ' + n + ' store fact' + (n === 1 ? '' : 's') + ' into one place. See Store facts.'); }
+    if (live){ const n = await migrate().catch(() => 0); if (n && !(A.siteUnset && A.siteUnset(site0()))) toast('Moved ' + n + ' store fact' + (n === 1 ? '' : 's') + ' into one place. See Store facts.'); }
     setInterval(() => { if (document.visibilityState === 'visible') pull().catch(() => {}); }, 60000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush().then(pull).catch(() => {}); });
     window.addEventListener('online', () => flush().then(pull).catch(() => {}));
@@ -553,6 +554,13 @@
   }
   const SRCTXT = {typed:'✎ You typed it', voice:'🎙️ From what you said', photo:'📷 From a photo', import:'📥 Imported', migrated:'↪ Moved from an older screen', records:'🗂️ From your records',
     rooms:'🏠 Added up from your rooms', linked:'🔗 Kept on its own screen', default:'Starting value', legacy:'Still on an older screen', missing:'○ Not set yet'};
+  // A value saved as typed with nobody's name on it came with the store (tools/new-store.mjs). Only managers and the owner get
+  // the name from the server, so only they can tell.
+  SRCTXT.made = 'Set when your store was made';
+  const cameWith = x => x.src === 'typed' && x.at && !x.by && !A.demo && sb && rankNow() >= 3 ? Object.assign({}, x, {src:'made'}) : x;
+  // No list of its own yet: the starter list the checklist screen shows, counted the same way.
+  const stepSay = (k, n) => { const part = {'routines.open':'open', 'routines.close':'close'}[k], SH = window.SSShifts; if (!part || n || !SH || !SH.lists) return show(k, n);
+    try { const c = SH.lists()[part].filter(t => !SH.stepOff(t)).length; return c ? show(k, c) + ' (starter list)' : show(k, n); } catch(e){ return 'Starter list'; } }; // no schedule made yet
 
   // a small editor for one fact; calls done() after saving
   function editor(k, done){
@@ -764,8 +772,8 @@
       if (!keys.length) return;
       const card = h('div',{class:'card factgroup', id:'facts-' + g.id}, h('h2',null, h('span',{'aria-hidden':'true'}, g.ic + ' '), g.t), h('p',{class:'small muted'}, g.what));
       if (g.id === 'building') card.append(h('p',null, h('a',{class:'btn ghost sm', href:A.VIEWS.space && A.viewOn('space') ? '#/space' : '#/facts/rooms'}, '🏠 Rooms and sections (' + spaces().length + ')'), ' ', h('span',{class:'small muted'}, 'Sizes below add up from your rooms.')));
-      keys.forEach(k => { const f = F[k], x = info(k), slot = h('div');
-        const value = f.secret ? h('span',{class:'muted'}, 'Kept private') : h('b',null, show(k, x.val));
+      keys.forEach(k => { const f = F[k], x = cameWith(info(k)), slot = h('div');
+        const value = f.secret ? h('span',{class:'muted'}, 'Kept private') : h('b',null, stepSay(k, x.val));
         const link = k === 'building.spaces' && A.VIEWS.space && A.viewOn('space') ? '#/space' : f.linked;
         // Wave 4 (zv280): a fact kept on another screen names that screen and links to it ("Kept on its own screen" said neither)
         const lid = (f.linked && (f.linked.match(/^#\/([a-z]+)/) || [])[1]) || '', lon = f.linked && (A.viewOn(lid) || f.linked.startsWith('#/facts'));

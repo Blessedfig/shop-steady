@@ -1,8 +1,8 @@
 // Wave 6 (zv298, zv302, zv303, zv295; council r124 B12, B13): the ? box matches loose wording to answers it has
 // ("...her gift card, can u ask <owner>" finds Gift card balance with Ask the owner first), states the no-receipt rule,
 // sends money and pay questions to the right screen instead of guessing, says "not sure" with I need the owner first and
-// no unrelated guides, and knows "time fix" means Asked of you. Managers see "Asked of you: 0 waiting" near the top of
-// Today. A note can go to the owner only (the owner and its author see it). A manager is never told their own time fix
+// no unrelated guides, and knows "time fix" means Asked of you. With nothing waiting, managers see one quiet line
+// to Asked of you on Today. A note can go to the owner only (the owner and its author see it). A manager is never told their own time fix
 // went to themself, or to text themself.
 
 // Run: node tests/ask-w6-test.js [screenshot folder]
@@ -80,11 +80,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   r = await ask('manager', 'what did staff ask me');
   ok(/Asked of you/.test(r.t) && !/rude/i.test(r.t), 'manager "what did staff ask me": Asked of you, not the rude-coworker answer');
 
-  // ---------- 2. Asked of you near the top of Today, 0 too ----------
+  // ---------- 2. Asked of you on Today, one quiet line with nothing waiting ----------
   await go('manager', '#/home', 'Max');
   const top = await page.evaluate(() => { const c = document.querySelector('main .askedempty'), e = document.querySelector('main .areagroup');
-    return !!c && !c.closest('details') && (!e || !!(c.compareDocumentPosition(e) & 4)) && /0 waiting/.test(c.textContent); });
-  ok(top, 'manager Today: "Asked of you: 0 waiting" sits near the top, not under More');
+    return !!c && !c.closest('details') && (!e || !!(c.compareDocumentPosition(e) & 4)) && /Asked of you/.test(c.textContent) && !/0 waiting/.test(c.textContent); });
+  ok(top, 'manager Today: a line to Asked of you above the tools, not under More, and no zero');
   await go('staff', '#/home');
   ok(!(await page.locator('main .askedempty, main .askedcard').count()), 'staff Today: no Asked of you');
 

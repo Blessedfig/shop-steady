@@ -303,6 +303,7 @@
     // A day marked closed (A.storeShut) never gets it (ramp.js).
     const noShifts = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).sched || {})[site()] || []).some(x => x.date === d && x.who); };
     if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && nobodyIn() && (/^Close/.test(nx.t) || (/^Open/.test(nx.t) && noShifts())) ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    if (openingTime(nx)) list.sort((x, y) => (y.t === nx.t) - (x.t === nx.t));
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
@@ -440,7 +441,7 @@
       if (id === 'people' && isOwner() && A.viewOn('away') && !(A.awayNow && A.awayNow())) v.append(h('p',{class:'small goinglink'}, 'Going away? ', h('a',{href:'#/away/going'},'Pick who\'s in charge ›'))); // fixw40 (r06)
       if (id === 'people' && A.awayPin){ const p = A.awayPin(); if (p) v.append(p); } // fixw40 (r06): away now: the card, with Change or end it
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
-      v.append(tiles(id));
+      v.append(id === 'stock' && stockEmpty() ? stockTiles() : tiles(id));
       // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked
       if (id === 'stock' && isMgr() && A.viewOn('expenses')){ const g = v.querySelector('.areagroups .tiles');
         if (g) g.append(h('a',{class:'tile buystock',href:'#/expenses',onclick:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({cat:'Inventory purchases', from:'stock'})); } catch(e){} }},
@@ -475,5 +476,33 @@
     v.append(h('a',{class:'crumb',href:from ? cameFrom.hash : '#/'+a.id}, '← '+a.t));
   }
 
-  const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
+  // Around opening time (2 hours before to 90 minutes after, on a day with open hours saved) "Open the store" is the
+  // first line of Needs you, even with no shifts typed and nobody clocked in yet: that is when it is needed.
+  const openingTime = nx => { if (!nx || nx.kind !== 'list' || !/^Open/.test(nx.t)) return false;
+    const hrs = A.handbook && A.handbook.todayHours(), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return !!hrs && m >= hrs.open - 120 && m < hrs.open + 90; };
+  // A manager arriving for work: Clock in, then who is working, come right after the greeting (they were below the fold on
+  // a phone). "Asked of you" with nothing in it is one quiet line lower down, not a card that counts zero.
+  function arriving(v){
+    if (!isMgr()) return;
+    // a store still being set up has no team to hear from: "From your team: nothing new" sat above the card that needs the owner
+    const news = v.querySelector(':scope > .teamline'); if (news && isOwner() && A.quickStartLeft && A.quickStartLeft() && !news.querySelector('a')) news.remove();
+    const head = v.querySelector(':scope > .head'), clock = v.querySelector(':scope > .myclock'), working = v.querySelector(':scope > .workingline');
+    const cs = A.clockState ? A.clockState() : null, up = !isOwner() && !!head && !!clock && !!cs && !cs.in;
+    if (up){ head.after(clock); if (working) clock.after(working); }
+    const none = v.querySelector(':scope > .askedempty'); if (!none || none.querySelector('.ownfixline')) return;
+    const line = h('p',{class:'small muted askedempty'}, 'Questions from your team come to ', h('a',{href:'#/asked'},'Asked of you ›'));
+    none.remove(); const at = up ? null : working || v.querySelector(':scope > .askline'); if (at) at.after(line);
+    else { const next = v.querySelector(':scope > .needs, :scope > .areagroup, :scope > .areadoors, :scope > details'); if (next) next.before(line); else v.append(line); }
+  }
+  // Stock with nothing in it yet (owner, no Shopify, no items, no deliveries): the few tools that get stock in, then the rest folded.
+  const STOCK_START = ['firststock', 'vendors', 'orders', 'receiving', 'inventory', 'count'];
+  const stockEmpty = () => { if (A.demo || !isOwner() || inv().length || (S().receiving || []).some(x => x.site === site())) return false;
+    try { return localStorage.getItem('stube-shopify-connected') !== S().site; } catch(e){ return false; } };
+  function stockTiles(){
+    const have = Object.values(screens('stock')).flat(), top = STOCK_START.filter(k => have.includes(k)); if (top.length < 3) return tiles('stock');
+    return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Start here'}, h('h2',null,'Start here'), tileGrid(top)),
+      h('details',{class:'areamore'}, h('summary',null,'All stock tools ('+have.length+')'), tiles('stock')));
+  }
+
+  const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today:v => { today(v); arriving(v); }, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
 })();
