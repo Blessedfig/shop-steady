@@ -249,12 +249,15 @@
       : [];
     return out;
   }
-  async function thisMonth(back) {
+  async function thisMonth(back, mk0) {
     const t = today(),
       first = t.slice(0, 8) + '01',
-      from = back ? addDays(first, -1).slice(0, 8) + '01' : first,
-      to = back ? first : addDays(t, 1),
-      end = back ? addDays(first, -1) : t,
+      // fixp10 (p24): an earlier month ('YYYY-MM') for Ask the app, counted the same way as Last month
+      any = mk0 && mk0 < first.slice(0, 7) ? mk0 + '-01' : null;
+    if (any) back = true;
+    const from = any || (back ? addDays(first, -1).slice(0, 8) + '01' : first),
+      to = any ? addDays(any, 31).slice(0, 8) + '01' : back ? first : addDays(t, 1),
+      end = back ? addDays(to, -1) : t,
       site = S().site;
     const sh = await shopDays(from, to),
       ty = typed(from, to, site, sh.days),
@@ -7458,6 +7461,8 @@
     shopOn,
     shopDays,
     thisMonth,
+    // fixp10 (p24 #5): Ask the app's "December sales": Money's own month figures (managers and the owner)
+    month: mk => (isMgr() ? thisMonth(false, mk) : Promise.resolve(null)),
     soFar,
     noSync,
     workedNoSales,

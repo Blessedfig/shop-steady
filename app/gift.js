@@ -702,6 +702,28 @@
     return { n: L.length, sum: r2(L.reduce((a, c) => a + (+c.amt || 0), 0)) };
   };
   // fixp5 (p13): store credit given from a day on (not taken back), for the note to the owner ("Add everything since")
+  // fixp10 (p22, p24): Ask the app's "what do gift cards owe" and "store credit given in December": the list's own
+  // totals (managers and the owner, like #/giftlist)
+  A.giftOwedNow = () => {
+    if (!isMgr()) return null;
+    const L = cards(),
+      old = L.filter(c => idle(c, today())),
+      old3 = old.filter(c => lastDay(c) <= addDaysIso(today(), -365 * 3)),
+      tot = x => ({ n: x.length, sum: r2(x.reduce((a, c) => a + bal(c), 0)) });
+    return Object.assign(owed(L), owedBy(L), { old: tot(old), old3: tot(old3) });
+  };
+  A.giftCreditIn = mk => {
+    if (!isMgr()) return null;
+    const L = cards().filter(
+        c =>
+          c.kind === 'credit' &&
+          String(c.day || '').slice(0, 7) === mk &&
+          !removedLine(c) &&
+          !(c.hist || []).some(x => x.void),
+      ),
+      tot = x => ({ n: x.length, sum: r2(x.reduce((a, c) => a + (+c.amt || 0), 0)) });
+    return Object.assign(tot(L), { ret: tot(L.filter(c => c.from === 'return')) });
+  };
   A.giftCreditSince = d =>
     cards().filter(c => c.kind === 'credit' && c.day >= d && c.day <= today() && !(c.hist || []).some(x => x.void));
 
