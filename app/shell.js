@@ -1406,7 +1406,8 @@
   // An invite link works once: after "No", or on a second tap of a used one, a new sign-in email is one tap away.
   const linkNo = window.SSLink && SSLink.saidNo ? SSLink.saidNo() : '', linkMail = linkNo || (deadLink && window.SSLink && SSLink.last ? SSLink.last() : '');
   if (linkMail && !$('email').value) $('email').value = linkMail;
-  if (linkNo) sb.auth.getSession().then(({data}) => { if (!data || !data.session) return gate('Nobody was signed in. That link is used up now (each one works once). Want in as '+linkNo+'? Tap "Email me a sign-in code" and we send a new one.');
+  const noSay = linkNo ? 'Nobody was signed in. That link is used up now (each one works once). Want in as '+linkNo+'? Tap "Email me a sign-in code" and we send a new one.' : '';
+  if (linkNo) sb.auth.getSession().then(({data}) => { if (!data || !data.session) return;
     setTimeout(() => undoToast('Nothing changed. That link for '+linkNo+' is used up now (each one works once).', async () => { const {error} = await sb.auth.signInWithOtp({email:linkNo, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
       toast(error ? 'The email did not go out. Ask them to open the store\'s link, type '+linkNo+' and tap "Email me a sign-in code".' : 'Sent. '+linkNo+' has a new sign-in email. Open it on their own phone.'); }, 20000, 'Email them a new one'), 1500); }, () => {});
   // Name this device's own store, never the app's built-in first store (zv301, council r124 A9). Sign-out wipes the
@@ -1503,7 +1504,7 @@
       // Signed out: here, by the 12-hour limit, or from another phone ("Sign out other devices"). The copy comes off;
       // changes that were never sent are kept aside for the same person (sync.js wipe).
       let bye = false; try { bye = sessionStorage.getItem('ss-signed-out') === '1'; sessionStorage.removeItem('ss-signed-out'); } catch(e){}
-      user = null; renewing(false); gate(offMsg || deadLink || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!(offMsg || deadLink));
+      user = null; renewing(false); gate(offMsg || deadLink || noSay || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!(offMsg || deadLink));
       if (here && sy && sy.wipe){ if (window.SSApp.pushStop) await window.SSApp.pushStop(); try { await sy.wipe(); } catch(e){ console.error(e); } }
       return; }
     if (user && user.id === session.user.id){ if (sy && sy.failing && sy.failing()) sy.push(); return; } // pass 3 (p05): renewed: send what waited

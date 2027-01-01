@@ -864,7 +864,7 @@
   // own rule of thumb, said as no law): the state's rules are one tap away.
   const teenLong = s => { const p = s.who && person(s.who); if (!p || p.tier === 'owner' || !(p.band === '16-17' || p.under16) || !s.start || !s.end) return null;
     const m = shiftMin(s), en = toMin(s.end), late = en > 22*60, early = toMin(s.start) < 6*60; if (m <= 8*60 && !late && !early) return null;
-    return h('p',{class:'small msg warn teenlong'}, h('b',null, bareN(p.n)+' is '+(p.under16 ? 'under 16' : '16 or 17')+'. '), 'This shift is '+hrs(m)+' hours'+(late ? ', until '+tShort(s.end) : early ? ', from '+tShort(s.start) : '')+'. Is that allowed where you are? ', A.teenLink ? A.teenLink() : 'Check your state\'s rules.'); };
+    return h('p',{class:'small msg warn teenlong'}, h('b',null, bareN(p.n)+' is '+(p.under16 ? 'under 16' : '16 or 17')+'. '), 'This shift is '+hrs(m)+' hours'+(late ? ', until '+tShort(s.end) : early ? ', from '+tShort(s.start) : '')+'. Is that allowed where you are? Check ', A.teenLink ? A.teenLink() : 'your state\'s rules.'); };
   const toMin = t => { const [a,b] = String(t||'0:0').split(':').map(Number); return a*60 + (b||0); };
   function laborDay(y){ const d = new Date(y, 8, 1); while (d.getDay() !== 1) d.setDate(d.getDate()+1); return isoDay(d); }
   const schoolDay = d => { const x = new Date(d+'T12:00:00'), m = x.getMonth(), w = x.getDay(); return w >= 1 && w <= 5 && (m >= 8 || m <= 4); };
@@ -3371,7 +3371,7 @@
     const nr = (p.notRealLog || []).map(x => (x.on ? 'Not a real shift (not in pay)' : 'Counted in pay again')+', by '+String(x.by || '?').replace(/ \(sample\)$/,'')+', '+A.fmtDate(x.at).replace(/, \d{4}$/,'')+(x.why ? ': '+x.why : ''));
     // a clock-out at its own start was never a real one (shutOpen): "added", not "changed: 9:50 AM to 6:05 PM" (hal)
     return ad.concat(nr, E.map((e, i) => { const was0 = e.was || {}, was = was0.out && was0.out === was0.in ? {in:was0.in, out:null} : was0, now = i + 1 < E.length ? (E[i+1].was || {}) : {in:p.in, out:p.out}, ch = [];
-      if (was.in !== now.in) ch.push(one('Clock-in', was.in, now.in, now.out || was.out));
+      if (was.in !== now.in && !(was.in && now.in && was.in.slice(0, 16) === now.in.slice(0, 16))) ch.push(one('Clock-in', was.in, now.in, now.out || was.out));
       if (was.out !== now.out) ch.push(one('Clock-out', was.out, now.out, now.in || was.in));
       return (ch.join('; ') || 'No time change')+', by '+String(e.by || '?').replace(/ \(sample\)$/,'')+', '+A.fmtDate(e.at).replace(/, \d{4}$/,'')+(e.why ? ': '+e.why : ''); }));
   }
