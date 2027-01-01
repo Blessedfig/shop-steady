@@ -190,6 +190,13 @@
   // fixw34 (anchor 22, a11): where a refund is done, with the app named first: Shopify only for Shopify stores
   A.regApp = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the Shopify POS app (the register)' : 'your register');
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
+  // Round 3 (priya 023, mabel 034, 046): gift lines and bought used books sold here too. They live on their own lists
+  // (oneoff.js, usedin.js), so each is handed over in the shape of an Inventory item; a sale or a return moves its own qty.
+  // Only where Shopify doesn't keep the counts: there, they arrive in Inventory with everything else.
+  const asItem = (l, t, cat) => ({sku:l.code, t, cat, price:+l.price || 0, cost:l.cost == null ? null : +l.cost, src:'oneoff', get have(){ return +l.qty || 0; }, set have(n){ l.qty = n; }});
+  A.alsoHere = () => { if (A.usesShopify()) return []; const s = S(), one = ((s.oneoff || {})[s.site] || {}).lines || [], u = (s.usedin || {})[s.site] || {}, ask = new Set((u.visits || []).filter(v => v.status === 'ask').map(v => v.id));
+    return one.filter(l => l.code).map(l => asItem(l, l.title, l.cat || 'One-off')).concat((u.lines || []).filter(l => l.code && ['pile', 'sent'].includes(l.status) && !(l.visit && ask.has(l.visit))).map(l => asItem(l, l.title, 'Used book'))); };
+  const sellable = () => inv().concat(A.alsoHere());
   const store = () => A.site().name;
   const who = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const today = () => dayOf(new Date());
@@ -279,10 +286,10 @@
     const res = h('div',{class:'grid'}), q = h('input',{type:'search', placeholder:'Scan, or type a title or barcode', autocomplete:'off', 'aria-label':'Find an item', style:'min-height:44px'});
     const show = list => { res.textContent = ''; list.forEach(it => res.append(h('button',{class:'btn quiet', type:'button', style:'justify-content:space-between;min-height:44px', onclick:() => { addItem(it); A.route(); }},
       h('span',null, it.t + (it.a ? ' · ' + it.a : '')), h('b',null, money(Number(it.price) || 0) + (it.have != null && !(A.notCounted && A.notCounted(it)) ? '  (' + it.have + ' here)' : ''))))); };
-    q.addEventListener('input', () => show(find(inv(), q.value)));
-    q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const hit = find(inv(), q.value); if (hit.length === 1){ addItem(hit[0]); A.route(); } else if (!hit.length) toast('Not in Inventory. Add it as a one-off line below.'); } });
-    if (A.scanner) A.scanner.listen(q, code => { const hit = find(inv(), code); if (hit.length){ addItem(hit[0]); A.route(); } else { toast('Not in Inventory: ' + code + '. Add it as a one-off line.'); if (A.scanner.beep) A.scanner.beep(false); } });
-    const cam = A.scanner && A.scanner.camButton ? A.scanner.camButton(code => { const hit = find(inv(), code); if (hit.length){ addItem(hit[0]); A.route(); } else toast('Not in Inventory: ' + code); }, h('div'), {}) : null;
+    q.addEventListener('input', () => show(find(sellable(), q.value)));
+    q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const hit = find(sellable(), q.value); if (hit.length === 1){ addItem(hit[0]); A.route(); } else if (!hit.length) toast('Not in Inventory. Add it as a one-off line below.'); } });
+    if (A.scanner) A.scanner.listen(q, code => { const hit = find(sellable(), code); if (hit.length){ addItem(hit[0]); A.route(); } else { toast('Not in Inventory: ' + code + '. Add it as a one-off line.'); if (A.scanner.beep) A.scanner.beep(false); } });
+    const cam = A.scanner && A.scanner.camButton ? A.scanner.camButton(code => { const hit = find(sellable(), code); if (hit.length){ addItem(hit[0]); A.route(); } else toast('Not in Inventory: ' + code); }, h('div'), {}) : null;
     // one-off line
     const ot = h('input',{type:'text', placeholder:'What is it?', maxlength:'120', 'aria-label':'One-off item'}), op = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', placeholder:'Price', 'aria-label':'Price', style:'max-width:7em'});
     // fixw22 (a03): a one-off line can be a service with no sales tax; service kinds start with it ticked
@@ -334,7 +341,7 @@
     const c = h('div',{class:'card grid'}, h('h2',null,'Take payment'));
     const finish = pay => {
       const st = R(), s = makeSale(cart, rate() || 0, pay, who(), new Date(), receiptNo(st.sales));
-      st.sales.push(s); moveStock(inv(), s.lines, -1); trim(st); remember(s.day); A.save();
+      st.sales.push(s); moveStock(sellable(), s.lines, -1); trim(st); remember(s.day); A.save();
       cart = null; done = {sale:s, at:Date.now()}; A.route();
     };
     // cash
@@ -428,7 +435,7 @@
         const p = picks(), a = refundFor(s, p); if (!a) return toast('Pick what comes back first');
         const backLines = s.lines.map((l, i) => Object.assign({}, l, {qty:Math.min(p[i] || 0, lf[i])}));
         const r = applyRefund(s, p, method.value, who(), why.value); if (!r) return;
-        if (shelf.checked) moveStock(inv(), backLines, 1);
+        if (shelf.checked) moveStock(sellable(), backLines, 1);
         remember(dayOf(new Date(r.at))); A.save(); open = s.id;
         toast('Give back ' + money(r.amt) + (r.method === 'Card' ? ' on ' + (R().set.reader || 'the card reader') + ' (use its Refund button)' : ' as ' + r.method) + '.'); A.route();
       }}, 'Record the return'));
@@ -437,7 +444,7 @@
   }
   function voidSale(s){
     if (!confirm('Void ' + s.no + ' for ' + money(s.total) + '? Give the money back the way it was paid (' + s.pay.method + '). The items go back on the shelf.')) return;
-    s.voided = {at:new Date().toISOString(), who:who()}; moveStock(inv(), s.lines, 1); remember(s.day); A.save(); toast('Voided. Give back ' + money(s.total) + ' as ' + s.pay.method + '.'); A.route();
+    s.voided = {at:new Date().toISOString(), who:who()}; moveStock(sellable(), s.lines, 1); remember(s.day); A.save(); toast('Voided. Give back ' + money(s.total) + ' as ' + s.pay.method + '.'); A.route();
   }
 
   A.register({id:'register', name:'Your register', what:'Pick which system rings up sales here: Shopify POS, Square, another register, or none (ring sales in this app).', tiers:['owner'],

@@ -213,7 +213,7 @@
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
     return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
-      (due > 0 ? 'The balance is '+money(due)+(A.salesTax() === 0 ? '. ' : ' plus tax. ') : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
+      (due > 0 ? 'The balance is '+SSCustomerOrder.left([o])+'. ' : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
   }
   function contactRow(c, o){
     const t = pickupText(c, o), mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your order is in')+'&body='+encodeURIComponent(t) : null,
@@ -241,10 +241,10 @@
       else if (o.owe && !o.owe.doneAt && s2 !== 'Not coming' && s2 !== 'Back to stock') delete o.owe;
       (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route(); };
     return h('div',{class:'item'}, h('b',null,o.item),
-      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
+      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+SSCustomerOrder.left([o])+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
       flag,
-      h('div',{class:'row'}, STEPS.map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, s2))),
-      OPEN.includes(st) ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',
+      h('div',{class:'row'}, STEPS.filter(s2 => !(o.make && s2 === 'Ordered')).map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, o.make ? ({'To order':'Making','Arrived':'Ready'})[s2] || s2 : s2))),
+      OPEN.includes(st) && !o.make ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',
         onchange:e=>{ o.orderRef = e.target.value.trim(); A.save(); toast('Saved'); }})) : null,
       HOLD.includes(st) ? contactRow(c, o) : null);
   }

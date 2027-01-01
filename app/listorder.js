@@ -2425,7 +2425,7 @@
       );
     customers().forEach(c =>
       (c.orders || [])
-        .filter(o => o.status === 'To order' && !o.fromList)
+        .filter(o => o.status === 'To order' && !o.fromList && !o.make)
         .forEach(o => {
           const i = (String(o.item).match(/97[89][\d-]{10,14}/) || [])[0],
             isbn = i ? isbn13(i) : '';
