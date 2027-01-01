@@ -42,6 +42,9 @@ const db = {
     await p.waitForTimeout(700);
   };
 
+  // a browser whose speech service never answers
+  await p.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = class extends EventTarget { start() {} stop() {} abort() {}
+    set onend(f) { this.addEventListener('end', f); } set onerror(f) { this.addEventListener('error', f); } set onresult(f) { this.addEventListener('result', f); } }; });
   ok(await t.start('desk@test.local', { 'shop-steady-kiosk': '1', 'shop-steady-shared': '1' }), 'store tablet signed in');
   await go('#/kiosk');
   ok(!/Write down your time/.test(await text()), 'with internet: only the PIN pad');
@@ -94,14 +97,73 @@ const db = {
   await p.evaluate(() => [...document.querySelectorAll('.offclockrow button')].find(b => b.textContent === 'Turn down').click());
   ok(await until(() => !server().offClock.main.length) && server().punches.main.length === 1, 'Turn down: nothing is added');
 
-  // the screens that can't work offline say so
+  // the screens that can't work offline say so; online first, so there is something seen last
+  await go('#/logins');
+  ok(await until(async () => /o@test\.local/.test(await text())), 'Team logins online: the list');
+  const say = {
+    logins: /showing what this (?:phone|tablet|computer|device) last saw.*(?:\n.*)*o@test\.local/i,
+    safety: /Needs the internet to look/,
+    golive: /Checking your setup needs the internet/,
+    connectai: /Connecting your own AI needs the internet/,
+    website: /./,
+    social: /./,
+    socialhub: /./,
+    phone: /The phone robot and its list needs the internet/,
+    mailwatch: /Reading your mailboxes needs the internet/,
+    meetings: /./,
+    changes: /Logins and settings changes need the internet/,
+    team: /Sam Reed/,
+  };
+  const wrong = /TypeError|Failed to fetch|Loading…|Checking…|undefined|Not on yet|aren't set up|isn't set up|not set up in the database|can't back up by itself|doesn't have AI connections|Nobody has called|Not answering/;
   await off(true);
-  for (const v of (process.env.VIEWS || 'logins,safety,golive,connectai,website,social,socialhub,phone,backups,inbox').split(',')) {
+  for (const [v, n] of [['phone', 'Phone orders'], ['meetings', 'Meeting notes']]) {
     await go('#/' + v);
-    await p.waitForTimeout(300);
-    const s = await text();
-    ok(!/TypeError|Failed to fetch|Loading…|Checking…|undefined/.test(s), '#/' + v + ' offline: no raw error, not stuck' + ((s.match(/.{0,40}(TypeError|Failed to fetch|Loading…|Checking…|undefined).{0,40}/) || [''])[0]));
+    await tap('Turn on ' + n);
   }
+  for (const bad of [false, true]) {
+    await off(true, bad);
+    for (const v of process.env.VIEWS ? process.env.VIEWS.split(',') : Object.keys(say)) {
+      await go('#/' + v);
+      if (v === 'golive') await tap('Check again'); // it keeps the last answer for ten minutes
+      await until(async () => !wrong.test(await text()) && say[v].test(await text()), 14000);
+      const s = await text(), hit = s.match(new RegExp('.{0,40}(?:' + wrong.source + ').{0,40}'));
+      ok(!hit && say[v].test(s), '#/' + v + (bad ? ' bad wifi' : ' offline') + ': says it could not look ' + (hit ? hit[0] : say[v].test(s) ? '' : s.slice(0, 500)));
+    }
+    // a login is never kept to send later, and what was typed stays
+    await go('#/logins');
+    await p.fill('main form [name=email]', 'new@test.local');
+    await p.waitForTimeout(1100);
+    await p.click('main form button[type=submit]');
+    ok(await until(() => p.evaluate(() => /the login was not added/.test(document.body.innerText) && document.querySelector('main form [name=email]').value === 'new@test.local')), 'Add a login' + (bad ? ', bad wifi' : ' offline') + ': not added, still typed');
+  }
+  await off(false);
+  ok(!db.roles['new@test.local'], 'and nothing was sent later');
+
+  // Accept on an AI suggestion: nothing goes in until the server has the yes, so a second tap can't make two
+  let answered = 0;
+  db.rpc = Object.assign(db.rpc || {}, {
+    ai_connect_get: () => ({ on: true, cap: 'owner', suggest: true }),
+    ai_drafts_list: () => (answered ? [] : [{ id: 'd1', kind: 'note', site: 'main', note_text: 'Wants a red lamp', by_name: 'Sam' }]),
+    ai_draft_decide: () => ++answered,
+  });
+  const notes = () => p.evaluate(() => ((SSApp.state().wants || {}).list || []).filter(x => x.text === 'Wants a red lamp').length);
+  await go('#/connectai');
+  ok(await until(async () => /Wants a red lamp/.test(await text())), 'a suggestion waits');
+  await off(true, true);
+  await tap('Accept');
+  await p.waitForTimeout(600);
+  ok((await notes()) === 0, 'bad wifi: Accept puts nothing in');
+  await off(false);
+  await tap('Accept');
+  ok(await until(async () => (await notes()) === 1) && answered === 1, 'Accept again: it goes in once');
+
+  // Talk: a browser that never answers lets go by itself
+  await off(true);
+  await go('#/facts');
+  await p.evaluate(() => { const b = SSApp.talkButton(Object.assign(document.createElement('input'), { id: 'tk' })); b.id = 'tkb'; document.querySelector('main').append(b); b.click(); });
+  ok(/Listening/.test(await p.textContent('#tkb')), 'Talk starts');
+  ok(await until(() => p.evaluate(() => !/Listening/.test(document.getElementById('tkb').textContent) && /Talking needs the internet here/.test(document.body.innerText)), 9000), 'no internet: it stops and says to type');
+  await off(false);
   ok(!t.errs.length, 'no page errors ' + t.errs.join(' | '));
   await t.b.close();
   end();
