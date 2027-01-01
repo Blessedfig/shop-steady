@@ -2119,8 +2119,61 @@
     }
     const open = vendors.filter(x => x.status !== 'Active' && x.status !== 'Not using');
     const card = h('div', { class: 'card' }, h('h2', null, 'Accounts in progress (' + open.length + ')'));
+    // fixp16 (p36 #4): one status. The running order list keeps its own "account open" mark per vendor; list the ones it
+    // still has as not open here, with the same "open now" button, so the two screens agree.
+    const LO = window.SSListOrder,
+      los = LO && LO.ui && LO.CHANNELS ? LO.ui.set() : null,
+      shut = los
+        ? Object.keys(LO.CHANNELS)
+            .map(k => LO.ui.chan(k))
+            .filter(c => !c.open && c.id !== 'amazon')
+        : [];
     if (!open.length)
-      card.append(h('p', { class: 'small muted' }, 'Every vendor is active. Upload notes above to start a new one.'));
+      card.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          shut.length
+            ? 'No accounts in progress here. Upload notes above to start a new one.'
+            : 'Every vendor is active. Upload notes above to start a new one.',
+        ),
+      );
+    if (shut.length) {
+      const waits = LO.queueGroups && LO.ui.gather ? LO.queueGroups(LO.ui.gather(), los) : [];
+      card.append(
+        h('h3', null, 'Not open on the running order list (' + shut.length + ')'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Books for these wait on the running order list. When an account is approved, tap Open now: both screens then say it is open.',
+        ),
+        ...shut.map(c => {
+          const g = waits.find(x => x.ch === c.id),
+            n = g ? g.items.length : 0;
+          return h(
+            'div',
+            { class: 'item row' },
+            h('b', null, c.t),
+            h('span', { class: 'small muted' }, (c.why || 'account not open') + (n ? ' · ' + n + ' waiting' : '')),
+            h(
+              'button',
+              {
+                class: 'btn quiet sm',
+                type: 'button',
+                onclick: () => {
+                  los.channels = los.channels || {};
+                  los.channels[c.id] = Object.assign(los.channels[c.id] || {}, { open: true, why: '' });
+                  A.save();
+                  toast(c.t + ': open ✓');
+                  A.route();
+                },
+              },
+              'Open now',
+            ),
+          );
+        }),
+      );
+    }
     open
       .sort((a, b) => SETUP.indexOf(a.status) - SETUP.indexOf(b.status) || a.name.localeCompare(b.name))
       .forEach(x => card.append(setupRow(x, docs || [], byVendor(x.id))));

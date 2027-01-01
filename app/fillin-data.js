@@ -165,6 +165,14 @@
       deep:['Buying by feel spreads money thin. Buying to a list, from your own sales, keeps the shelves full of what moves.'],
       theme:'outofstock'},
 
+    // fixp16 (p36): Buying budget said $0 for a store that types its sales, with no box saying why
+    buybudget: {t:'Buying budget', sources:[['sales','What sold: Shopify\'s items, or the daily totals you type'], ['bank','The cash check on the growth money']], skip:['sections', 'sat'],
+      tip:'This month\'s money for stock, from what sold: put back what sold first, then see what is left for new books.',
+      short:['Buying from what sold keeps money moving: the cost of what sold goes back on the shelf, and only part of what you kept goes to new stock. Without Shopify it works from the totals you type, at your usual cost share.'],
+      good:[['Budget', 'Set before you order, checked against your cash']],
+      deep:['Stock bought on a hunch ties up cash for months. A budget from your own sales, checked against the cash forecast, keeps a big buy from landing on the week rent is due.'],
+      theme:'cash'},
+
     bookmix: {t:'Your book mix', sources:[['shopify','What you have and what you sold']],
       tip:'Your aims by category next to what you actually order and shelve.',
       short:['A store\'s character is its mix. This shows if the orders are drifting away from the store you meant to build.'],

@@ -232,7 +232,7 @@
     const dt = h('input',{type:'date',name:'d','aria-label':'Do it by (optional)'});
     const f = h('form',{class:'row dtadd'}, inp, dt, h('button',{class:'btn sm',type:'submit'},'Add'));
     f.addEventListener('submit', e => { e.preventDefault(); if (addTodo(inp.value, dt.value)){ toast('Added to your to-dos'); A.route(); } });
-    v.append(h('div',{class:'card'}, f, h('p',{class:'small muted'}, 'Only you see your to-dos and duties: they are kept with the owner\'s private records, not shown to managers or staff.')));
+    v.append(h('div',{class:'card'}, f, h('p',{class:'small muted'}, 'Only you see your to-dos and duties: they are kept with the owner\'s private records, not shown to managers or staff. One with a date shows on your Today that day.')));
 
     if (missed.length || tdLate.length) v.append(list('Missed', [...tdLate.map(todoRow), ...missed.map(dutyRow)], '', 'Each stays until it\'s done or skipped; a duty missed more than once shows how many times. Nothing drops off by itself.'));
     v.append(list('Today', [...tdToday.map(todoRow), ...tday.map(dutyRow)], 'Nothing for today.'));
@@ -433,6 +433,11 @@
   }
   function saw(what){ const d = ST(), t = today(), l = d.seen[what] = d.seen[what] || []; if (l.includes(t)) return; l.push(t); d.seen[what] = l.slice(-14); A.save(); }
 
+  // fixp16 (p36 #6): the owner's own dated to-do ("remind me on Mar 2 …") is on the owner's Today from that day until
+  // it's done. Owner-only area, so nobody else sees it.
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isOwner() || !A.viewOn('duties')) return [];
+    const t0 = today();
+    return TD().filter(x => !x.done && x.due && x.due <= t0).slice(0, 3).map(x => ({t:'⏰ Your reminder'+(x.due < t0 ? ' (from '+A.fmtDate(x.due)+')' : '')+': '+x.t, href:'#/duties', dueOn:x.due, hiddenOk:true, area:'home'})); });
   // fixw41: Needs you (owner): a given duty that no longer reaches anyone
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isOwner() || !A.viewOn('duties')) return [];
     return givenBad().map(o => ({t:giveSay(o.st, o.x.t), href:'#/duties', hiddenOk:true, area:'home'})); });

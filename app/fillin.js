@@ -164,6 +164,7 @@
   // After a screen draws: why first, then what fills it (async; a quiet line once everything is in).
   function decorate(view, id){
     const sec = D.sections[id]; if (!sec) return;
+    if (sec.skip && A.param && sec.skip.includes(A.param())) return; // fixp16: pages under a screen that it doesn't fill
     if (!A.demo && !A.sb && !id) return;
     if ((RANK[S().tier] || 1) < 3 && id !== 'timesheets') return; // money screens are manager and owner
     const hd = view.querySelector('.head'); if (!hd) return;
