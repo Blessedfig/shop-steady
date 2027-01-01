@@ -415,12 +415,19 @@
       boxing = false;
       if (!doneBox.querySelector('[role=alert]')) drawDone(); };
     drawBoxes(); boxRedraw = drawBoxes;
+    // Round 2 (k11): a box with no slip on file had nowhere to say one was missing
+    const missingBox = () => { const nm = h('input',{type:'text',maxlength:'120',autocomplete:'off','aria-label':'What is missing'}), n = h('input',{type:'number',min:'1',max:'999',value:'1',inputmode:'numeric',style:'width:4.5rem','aria-label':'How many are missing'});
+      return h('details',{class:'small cimissing'}, h('summary',null, h('b',null,'Something is missing')), h('p',{class:'small muted'},'On the packing slip or invoice, but not in the box.'),
+        h('div',{class:'row'}, h('label',null,'What ', nm), h('label',null,'How many ', n), h('button',{class:'btn sm',type:'button',onclick:() => { const t = nm.value.trim(), k = Math.round(+n.value) || 0; if (!t || k < 1){ nm.focus(); return toast('Type what is missing and how many.'); }
+          fresh(); x.missNoted = true; const ln = x.lines.find(l => String(l.t || '').trim().toLowerCase() === t.toLowerCase());
+          if (ln) ln.qty = Math.max(ln.qty || 0, ln.got || 0) + k; else x.lines.push({id:uid(), code:'', t, a:'', qty:k, cost:null, price:null, got:0, bad:0, quote:'', check:''});
+          A.save(); nm.value = ''; n.value = '1'; draw(); toast(k + ' missing: ' + t + '. ' + (isLead ? 'Finish the delivery to get the claim text.' : 'The manager sees it.')); }},'Add to the list'))); };
     v.append(h('div',{class:'card'}, fromBox, boxLine, topDone, last,
       h('div',{class:'ciscanrow',style:'display:flex;gap:.5rem;align-items:flex-end'}, h('label',{class:'f',style:'flex:1;min-width:0;margin:0'}, 'Barcode', scan), h('label',{class:'f',style:'margin:0'}, 'Qty', qty)),
       askSlot, h('div',{class:'row'}, sf.cam), sf.box,
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); const was = counts(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); logFix(was); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost')),
       // k11 (Jan 1 2027): nothing on this screen said what to do when the slip lists more than came
-      x.surprise ? null : h('p',{class:'small cimissing'}, h('b',null,'Something missing? '), 'Count only what came. Done shows what is short. ', isLead ? h('a',{href:'#/shipment/'+x.id}, 'Type the counts ›') : 'The manager sees it.')),
+      x.surprise && !isBk ? missingBox() : x.surprise ? null : h('p',{class:'small cimissing'}, h('b',null,'Something missing? '), 'Count only what came. Done shows what is short. ', isLead ? h('a',{href:'#/shipment/'+x.id}, 'Type the counts ›') : 'The manager sees it.')),
       h('div',{class:'card'}, sofar, box),
       holdSlot, doneBox,
       tip(x.surprise ? (isLead ? 'A box nobody expected: keep the packing slip with it. Damaged items go in the back.' : 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.')

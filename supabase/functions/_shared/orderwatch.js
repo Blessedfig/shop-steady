@@ -14,6 +14,8 @@ const window = {};
 (function () {
   const W = window;
   const DAY = 864e5;
+  // k04: food is made here, not ordered in from a seller (the tests and the alert run this part with no app: false)
+  const food = () => !!(W.SSApp && W.SSApp.words && W.SSApp.words().kind === 'food');
   const cents = n => Math.round((+n || 0) * 100);
   const isDay = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
   const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
@@ -243,9 +245,11 @@ const window = {};
 
   // ---------- what we send them ----------
   const first = n =>
-    String(n || '')
-      .trim()
-      .split(/\s+/)[0] || 'there';
+    A && A.hiName
+      ? A.hiName(n)
+      : String(n || '')
+          .trim()
+          .split(/\s+/)[0] || 'there'; // k05: "Hi St"
   const list = xs => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
   const what = o =>
     String(o.item || '')
@@ -283,7 +287,7 @@ const window = {};
           ) +
           ' with tax. '
         : paid
-          ? 'Deposit paid ' + usd(paid / 100) + '. '
+          ? 'Deposit paid ' + usd(paid / 100) + '. ' + leftSay(orders, taxPct, paid)
           : 'Nothing paid yet. ') +
       (need
         ? 'You need ' +
@@ -294,7 +298,24 @@ const window = {};
         : '') +
       "We'll text you when " +
       (orders.length > 1 ? 'they are' : 'it is') +
-      ' in.'
+      (food() ? ' ready.' : ' in.')
+    );
+  }
+  // k02, k10: a deposit text left out the tax, the total and what is still due
+  function leftSay(orders, taxPct, paid) {
+    const t = checkCharge(
+      orders.map(o => o.price),
+      taxPct,
+      0,
+    );
+    if (!orders.every(o => cents(o.price) > 0) || cents(t.due) <= paid) return '';
+    return (
+      'The total is ' +
+      usd(t.due) +
+      (t.tax ? ' with tax' : '') +
+      ', so ' +
+      usd(t.due - paid / 100) +
+      ' is due at pickup. '
     );
   }
   function hereText(store, c, here, coming) {
@@ -307,7 +328,8 @@ const window = {};
       '. ' +
       list(here.map(what)) +
       (here.length > 1 ? ' are' : ' is') +
-      ' in and waiting for you at the counter. ' +
+      (food() ? ' ready' : ' in') +
+      ' and waiting for you at the counter. ' +
       (due
         ? 'The balance is ' + usd(due / 100) + ' plus tax. '
         : here.every(o => cents(o.paid) && cents(o.price))
@@ -1272,12 +1294,12 @@ const window = {};
             'p',
             null,
             h('b', null, 'Next: '),
-            'order ' + (orders.length > 1 ? 'them' : 'it') + '. ',
+            (food() ? 'make ' : 'order ') + (orders.length > 1 ? 'them' : 'it') + '. ',
             h('a', { href: '#/trace' }, 'Go to the list'),
           ),
         ),
       );
-      if (W.SSSellers) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
+      if (W.SSSellers && !food()) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
     }
     if (A.salesTax() == null)
       v.append(
@@ -1972,6 +1994,8 @@ const window = {};
   const DAY = 864e5;
 
   // ---------- words ----------
+  // k11: items, not books and copies, outside a bookstore (plain node in tests: unchanged)
+  const sw = s => (W.SSApp && W.SSApp.stockWords ? W.SSApp.stockWords(s) : s);
   const norm = t =>
     String(t || '')
       .normalize('NFD')
@@ -2303,7 +2327,7 @@ const window = {};
     const keep = W.SSCustomerOrder && W.SSCustomerOrder.keepPromise;
     items.forEach(it => {
       it.verdict = verdict(it, today);
-      if (keep) it.verdict = keep(it, it.verdict, today);
+      if (keep && !madeHere(it) && !calm(it, today)) it.verdict = keep(it, it.verdict, today);
     });
     return { items, rows, today };
   }
@@ -2313,6 +2337,12 @@ const window = {};
   const nice = d => (/^\d{4}-\d\d-\d\d$/.test(d) ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8) : String(d || ''));
   const CHECKING =
     'I want to be sure before I promise you anything, so I am checking on it now. Can I call you back today?';
+  // Round 2 (k02, k10): food is made here, so nobody "orders it today"; and an order not needed for weeks is not an alarm.
+  const words = () => (W.SSApp && W.SSApp.words ? W.SSApp.words() : { isBook: true });
+  const madeHere = it => words().kind === 'food' && it.stage === 'asked' && !it.basket && !it.ven && !it.row;
+  const daysTo = (d, today) =>
+    /^\d{4}-\d\d-\d\d$/.test(d || '') ? Math.round((Date.parse(d) - Date.parse(today)) / DAY) : null;
+  const calm = (it, today) => !words().isBook && it.stage === 'asked' && !it.basket && daysTo(it.needBy, today) > 21;
   // {level: red | amber | good | grey, now: the one sentence, say: safe to tell the customer, todo: next step}
   function verdict(it, today) {
     const r = it.row,
@@ -2341,18 +2371,18 @@ const window = {};
       );
     if (r) {
       const many = r.people.length > r.qty ? ' ' + r.people.length + ' people are waiting for ' + r.qty + '.' : '';
-      const maybe = it.sure ? '' : ' It matches by title only, so check that this copy is theirs.' + many;
+      const maybe = it.sure ? '' : sw(' It matches by title only, so check that this copy is theirs.') + many;
       if (r.state === 'delivered') {
         return v(
           'amber',
-          (r.qty > 1 ? r.qty + ' copies' : 'A copy') +
+          (r.qty > 1 ? r.qty + sw(' copies') : sw('A copy')) +
             ' came from ' +
             from +
             on(r.arrivedOn) +
             ', but their order is still open.' +
             maybe,
           it.sure ? 'It looks like it came in. Let me find it and call you back today.' : CHECKING,
-          'Find the book, put their name on it, then tell them.',
+          sw('Find the book, put their name on it, then tell them.'),
         );
       }
       if (r.state === 'shipped') {
@@ -2434,6 +2464,45 @@ const window = {};
             : "Add the vendor's order number so this can follow it.",
       );
     }
+    if (madeHere(it)) {
+      const n = daysTo(it.needBy, today);
+      return v(
+        n == null ? 'amber' : n < 0 ? 'red' : n <= 1 ? 'amber' : 'good',
+        'To make' +
+          (n == null
+            ? '. No day written down.'
+            : n < 0
+              ? '. It was for ' + nice(it.needBy) + '.'
+              : n === 0
+                ? ' today.'
+                : n === 1
+                  ? ' for tomorrow.'
+                  : ' for ' + nice(it.needBy) + '.'),
+        n != null && n < 0
+          ? CHECKING
+          : 'It is on our list. We will have it ready' +
+              (n == null ? '' : ' ' + (n === 0 ? 'today' : 'on ' + nice(it.needBy))) +
+              '.',
+        n == null
+          ? 'Ask them which day and what time.'
+          : n < 0
+            ? 'Was it picked up? Mark it. If not, call them.'
+            : n <= 1
+              ? 'Make it, then tap Made.'
+              : '',
+      );
+    }
+    if (calm(it, today))
+      return v(
+        'amber',
+        (paid ? 'Paid for' : 'Asked for') +
+          on(it.asked) +
+          '. Not ordered yet. They need it by ' +
+          nice(it.needBy) +
+          '.',
+        'It is on our list. We will tell you when it is in.',
+        'Put it on your next order to the supplier, then mark it ordered.',
+      );
     if (paid)
       return v(
         'red',
@@ -2455,13 +2524,21 @@ const window = {};
       moving = r && (r.state === 'shipped' || r.state === 'delivered');
     return [
       ['Asked', true, it.asked],
-      ['Paid', it.paid > 0, ''],
+      [it.paid > 0 && it.price > it.paid ? 'Deposit paid' : 'Paid', it.paid > 0, ''],
       ['Ordered', !it.hold && (at >= 1 || !!r), it.orderedOn || (r && r.date) || ''],
       ['Shipped', !it.hold && (at >= 2 || !!moving), (moving && r.shippedOn) || ''],
       ['Arrived', at >= 2 || !!(r && r.state === 'delivered'), it.hereOn || (r && r.arrivedOn) || ''],
       ['Told', at >= 3, it.toldOn],
       ['Picked up', at >= 4, it.doneOn],
-    ].filter(s => !(it.hold && (s[0] === 'Ordered' || s[0] === 'Shipped')));
+    ]
+      .map(s => (words().kind === 'food' && !r && s[0] === 'Arrived' ? ['Made'].concat(s.slice(1)) : s))
+      .filter(
+        s =>
+          !(
+            (it.hold || (words().kind === 'food' && !r && !it.orderedOn)) &&
+            (s[0] === 'Ordered' || s[0] === 'Shipped')
+          ),
+      );
   }
   // One order of several books, at a glance: "did we order all four?" gets one line, then every book and where it is.
   function glance(xs) {
@@ -2486,7 +2563,13 @@ const window = {};
           : ['no', 'Marked as ordered, but no order number'];
       return [
         'no',
-        it.basket ? (it.basket.mail ? 'Emailed, no order number yet' : 'In a basket, not paid for') : 'Not ordered',
+        madeHere(it)
+          ? 'To make' + (it.needBy ? ' for ' + nice(it.needBy) : '')
+          : it.basket
+            ? it.basket.mail
+              ? 'Emailed, no order number yet'
+              : 'In a basket, not paid for'
+            : 'Not ordered',
       ];
     };
     const lines = xs.map(it => {
@@ -2508,7 +2591,7 @@ const window = {};
     };
   }
   function boxSays(r) {
-    const n = r.qty > 1 ? r.qty + ' copies' : '1 copy',
+    const n = r.qty > 1 ? r.qty + sw(' copies') : sw('1 copy'),
       from = r.ven + (r.order ? ' (order ' + r.order + ')' : ''),
       whose = r.people.length
         ? ' Waiting for it: ' + r.people.map(p => p.who || 'someone with no name written down').join(', ') + '.'
@@ -2619,7 +2702,22 @@ const window = {};
       .slice(0, 5);
   }
 
-  W.SSTrace = { terms, near, sameTitle, boxLines, gather, search, steps, boxSays, waiting, whose, everyOrder, glance };
+  W.SSTrace = {
+    madeHere,
+    calm,
+    terms,
+    near,
+    sameTitle,
+    boxLines,
+    gather,
+    search,
+    steps,
+    boxSays,
+    waiting,
+    whose,
+    everyOrder,
+    glance,
+  };
 
   // ==================== the screen ====================
   const A = W.SSApp;
@@ -2647,6 +2745,50 @@ const window = {};
     const u = r && r.tracking && W.SSAllIn && SSAllIn.trackUrl(r.tracking);
     return u ? h('a', { class: 'btn ghost sm', href: u, target: '_blank', rel: 'noopener' }, 'Track it') : null;
   };
+  // k10: half paid read "Paid $68.57" with nothing about the other half
+  function paidSay(it) {
+    const left =
+      it.price > it.paid
+        ? Math.round((it.price * (1 + (+(A.salesTax && A.salesTax()) || 0) / 100) - it.paid) * 100) / 100
+        : 0;
+    return left > 0 ? 'Deposit paid ' + money(it.paid) + ', ' + money(left) + ' to collect' : 'Paid ' + money(it.paid);
+  }
+  // made here: one button, then the usual ones for when they do buy it in
+  function actionsFor(it) {
+    const acts = W.SSCustomerOrder && W.SSCustomerOrder.actions ? W.SSCustomerOrder.actions(it) : null;
+    if (!acts || !madeHere(it) || !it.o) return acts;
+    return h(
+      'div',
+      { class: 'grid' },
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              const o = it.o,
+                was = JSON.stringify(o);
+              o.status = 'Arrived';
+              (o.when = o.when || {}).Arrived = isoDay(new Date());
+              A.save();
+              A.route();
+              A.undoToast('Made. Tell them next.', () => {
+                Object.keys(o).forEach(k => delete o[k]);
+                Object.assign(o, JSON.parse(was));
+                A.save();
+                A.route();
+              });
+            },
+          },
+          'Made: it’s ready',
+        ),
+      ),
+      h('details', { class: 'small' }, h('summary', null, 'Change it, or buying it in'), acts),
+    );
+  }
   function itemCard(it, plain) {
     const v = it.verdict,
       [cls, word] = CHIP[v.level];
@@ -2657,7 +2799,7 @@ const window = {};
         'div',
         { class: 'row' },
         plain ? null : h('span', { class: 'chip ' + cls }, word),
-        it.paid > 0 ? h('span', { class: 'chip grey' }, 'Paid ' + money(it.paid)) : null,
+        it.paid > 0 ? h('span', { class: 'chip grey' }, paidSay(it)) : null,
         W.SSPayLink && W.SSPayLink.isOpen(it.o)
           ? h(
               'button',
@@ -2735,7 +2877,7 @@ const window = {};
           )
         : null,
       it.o && it.o.note ? h('p', { class: 'small muted' }, 'Staff note: ' + it.o.note) : null,
-      W.SSCustomerOrder && W.SSCustomerOrder.actions ? W.SSCustomerOrder.actions(it) : null,
+      actionsFor(it),
     );
   }
   // Books ordered together are shown together: the count and every book first, then the ones that need a hand.
@@ -2824,7 +2966,9 @@ const window = {};
         price = ((shelf || []).find(x => x.price > 0) || {}).price;
       if (!price)
         return say(
-          'Shopify has no price for this book yet, so there is nothing to match a sale to. Check the hold slips and ask who took the order.',
+          sw(
+            'Shopify has no price for this book yet, so there is nothing to match a sale to. Check the hold slips and ask who took the order.',
+          ),
         );
       const end = r.arrivedOn || isoDay(new Date());
       const l = await A.sb
@@ -3148,8 +3292,6 @@ const window = {};
     A.addScreenTips({
       trace:
         'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
-      neworder:
-        'One line per book, with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
     });
   // "Orders all in?" already warns about paid-not-ordered and cancelled orders, so this adds the other broken promises.
   const elsewhere = x => ['paid', 'cancelled'].includes(x.verdict.code);

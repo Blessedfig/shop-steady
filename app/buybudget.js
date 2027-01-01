@@ -176,10 +176,11 @@
     if (soldCache && soldCache.key === key && Date.now() - soldCache.at < 5 * 60e3) return soldCache;
     let rows = [], src = 'none';
     const inv = ((S().inv || {})[site()] || []).filter(x => x && x.t);
-    if (A.demo || !A.sb) {
-      rows = inv.filter(x => +x.sold30 > 0 && x.src !== 'supply').map(x => ({ key: x.isbn || x.sku || x.t, isbn: x.isbn || '', title: x.t, vendor: x.vendor || '', cat: x.cat || '', cond: x.cond || 'new',
-        qty: Math.round((+x.sold30 * days) / 30), net: r2(((+x.sold30 * days) / 30) * (+x.price || 0)), available: +x.have || 0, cost: x.src === 'consign' ? (+x.price || 0) * (1 - (+x.split || 0.6)) : +x.cost || 0, price: +x.price || 0 }));
-      src = A.demo ? 'sample' : 'none';
+    const own = A.ownStock && A.ownStock() && A.sold30, n30 = x => own ? A.sold30(x) : +x.sold30; // round 2 (k10): no Shopify, so the app's own stock list and sales
+    if (A.demo || !A.sb || own) {
+      rows = inv.filter(x => n30(x) > 0 && x.src !== 'supply').map(x => ({ key: x.isbn || x.sku || x.t, isbn: x.isbn || '', title: x.t, vendor: x.vendor || '', cat: x.cat || '', cond: x.cond || 'new',
+        qty: Math.round((n30(x) * days) / 30), net: r2(((n30(x) * days) / 30) * (+x.price || 0)), available: +x.have || 0, cost: x.src === 'consign' ? (+x.price || 0) * (1 - (+x.split || 0.6)) : +x.cost || 0, price: +x.price || 0 }));
+      src = A.demo ? 'sample' : own ? 'own' : 'none';
     } else {
       try {
         const r = await A.sb.rpc('buying_sold', { p_days: days });
@@ -253,6 +254,7 @@
     if (sd.src === 'missing') out.append(h('div', { class: 'card warn why' }, h('h2', null, 'Sales aren\'t reaching this screen yet'),
       h('p', null, 'This screen reads what rang up in Shopify. It needs supabase/buybudget.sql (part of the one-paste database file) and Shopify connected.'),
       h('p', { class: 'small' }, h('a', { href: '#/shopify' }, 'Open Shopify'), ' · ', h('a', { href: '#/golive' }, 'Finish setup'))));
+    if (sd.src === 'own') out.append(h('p', { class: 'small muted' }, sd.rows.length ? 'Read from your stock list: what each item sold in the last 30 days.' : 'No sales of stock items yet. They come from sales rung up in this app.'));
     if (sd.src === 'sample') out.append(h('p', { class: 'small muted' }, 'Sample store: the sales are made up. Signed in, this reads every item rung up in Shopify.'));
 
     // ---------- 1. the money ----------

@@ -85,7 +85,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await shot('svc-2-inventory');
   await page.getByLabel('Name').fill('Shampoo 12 oz'); await page.getByLabel('What it costs you ($)').fill('9'); await page.getByLabel('Price ($)').fill('22');
   await page.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(300);
-  await page.locator('main summary', { hasText: 'Add a product' }).click();
+  await page.locator('main summary', { hasText: 'Add an item' }).click();
   await page.getByLabel('Name').fill('Gift wrap'); await page.getByLabel('Price ($)').fill('0'); await page.getByLabel('Taxed?').selectOption('n');
   await page.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(300);
   const inv = await page.evaluate(() => SSApp.state().inv.main);
