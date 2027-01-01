@@ -97,6 +97,14 @@
     return yr + '-' + String(k).padStart(2, '0');
   }
   const monthName = mk => new Date(mk + '-15T12:00:00').toLocaleString('en-US', {month:'long'})+(mk.slice(0, 4) === A.isoDay(new Date()).slice(0, 4) ? '' : ' '+mk.slice(0, 4));
+  const HOWTO = /\bhow (do|to|can|should) (i|we|you)\b|\bwhat do i do\b/;
+  function evMonthSay(g, mk){
+    const nm = monthName(mk), L = g.ev.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (!L.length) return '🎤 No events logged in '+nm+'.'+(g.plans ? ' '+g.plans+(g.plans === 1 ? ' planned one was' : ' planned ones were')+' not logged: open it on Events and fill in "How did it go?".' : '');
+    return '🎤 Events in '+nm+': '+L.length+' logged · '+g.people+' came'+(g.copies ? ' · '+g.copies+(g.copies === 1 ? ' copy' : ' copies')+' sold' : '')+'.\n'
+      +L.slice(0, 6).map(x => A.fmtDate(x.date).replace(/, \d{4}$/, '')+' '+x.title+': '+(x.people || 0)+' came'+(x.copiesSold ? ', '+x.copiesSold+(x.copiesSold === 1 ? ' copy' : ' copies') : '')).join('\n')+(L.length > 6 ? '\n…and '+(L.length - 6)+' more.' : '')
+      +'\n'+(g.sales > 0 ? 'Sales typed at them: '+A.money(g.sales)+'.' : 'No sales were typed for them ("Sales at the event" is optional on How it went), so the app can\'t say what they earned.')
+      +(g.raised > 0 ? ' Raised for a cause: '+A.money(g.raised)+'.' : '')+(g.plans ? '\n'+g.plans+' more planned, not logged yet.' : ''); }
   const DAYN = d => (A.handbook ? A.handbook.DAYS : []).find(x => x[0] === d);
   function hoursReply(){
     const hrs = A.handbook && A.handbook.hoursOf(); if (!hrs) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
@@ -136,6 +144,11 @@
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
     if (A.askCharged && A.askCharged(q) && A.askLocal){ const l = A.askLocal(q); if (l) return {t:l.say(), acts:[['Open Stuck? on Ring up a sale', l.href]].concat(toOwner)}; }
+    // fixp11 (p24): "How did event nights do in December?" got the next planned one. A month named (not a how-to): that
+    // month's logged events from "How it went" (managers and the owner).
+    { const mk0 = monthAsked(s), past = mk0 && (mk0 < A.isoDay(new Date()).slice(0, 7) || /\b(did|went|came|was|were)\b/.test(s)),
+        g = past && A.eventsIn && A.eventAsk && A.eventAsk.re.test(q) && !HOWTO.test(s) ? A.eventsIn(mk0) : null;
+      if (g) return {t:evMonthSay(g, mk0), acts:[['Open Events', '#/events']].concat(A.viewOn('impact') ? [['Community impact report', '#/impact']] : [])}; }
     if (A.eventAsk && A.eventAsk.re.test(q)) return {t:A.eventAsk.say(), acts:[['Open '+A.eventAsk.t(), A.eventAsk.href()]]}; // fixp8 (p20): events before "check" or "sign"
     // p2 (p07): "expert mode" found Store mode. Expert, less help, beginner, more help: the help level, with one tap to switch.
     if (A.setHelpLevel && /\bexpert( mode)?\b|\b(less|fewer|more) (help|tips|hand-?holding)\b|\bbeginner( mode)?\b|\bi know my way\b|\bshow me around\b|\bhelp level\b/.test(s) && !/\b(tax|taxes|account\w*|lawyer|hire|hiring|pricing|appraisal)\b/.test(s)){
@@ -237,7 +250,8 @@
     // fixp9 (p22): "how much did I spend buying used books this month" got the staff how-to on sellers. An owner or
     // manager gets the month's number from Buying from the public (visits and lot credits); staff go on to the how-to.
     // fixp10 (p24): the month asked ("in December"), not always this one
-    if (A.usedMonth && mgr2 && /\bused[- ]?books?\b/.test(s) && /\b(spen[dt]|spending|bought|buy|buys|paid|cost|total|how much did)\b/.test(s) && !/\bhow much (will|do|should) (you|we|i) pay\b/.test(s)){
+    // fixp11 (p24): "used books in December" (a month named, not a how-to) is the same question
+    if (A.usedMonth && mgr2 && /\bused[- ]?books?\b/.test(s) && (/\b(spen[dt]|spending|bought|buy|buys|paid|cost|total|how much did)\b/.test(s) || (mk && !HOWTO.test(s))) && !/\bhow much (will|do|should) (you|we|i) pay\b/.test(s)){
       const m1 = mk || mkNow, t = A.usedMonth(m1) || {n:0}, nm = monthName(m1);
       return {t:t.n ? '📚 Used books bought in '+nm+': '+A.money(t.cash)+' cash · '+A.money(t.credit)+' store credit ('+t.n+(t.n === 1 ? ' visit' : ' visits')+').\nCash buys are in Expenses; store credit is owed until it is spent.'
         : '📚 No used-book buys recorded in '+nm+(m1 === mkNow ? ' yet' : '')+'. Each one is recorded on Price used books ("Record the visit").', acts:[['📚 Buying from the public','#/usedin/visits']]}; }

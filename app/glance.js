@@ -341,6 +341,10 @@
     const D = A.daySales;
     if (D && D.typed) D.typed(from, addDays(today(), 1), site).forEach(e => { if (+e.refunds > 0)
       add('ds:'+e.d, e.at, e.d, 'Refunds on the register', e.refunds, e.by || 'Today\'s sales', '#/sales/'+e.d); });
+    // fixp11 (p24): gift cards sold on the register with no number (gift.js regOn), as the header says: one row a day
+    const rg = A.giftRegOn ? A.giftRegOn(today()) : null, dd = ((s.cashflow || {})[site] || {}).days || {};
+    if (rg) rg.days.forEach(x => add('rg:'+x.d, (dd[x.d] || {}).at, x.d, 'Gift cards sold on the register (not numbered)', x.s, (dd[x.d] || {}).by || 'Today\'s sales', '#/sales/'+x.d,
+      x.app > 0 ? 'register '+A.money(x.reg)+', '+A.money(x.app)+' of it on numbered cards (their own rows)' : ''));
     return out.sort((a, b) => (b.at || b.day+'T12').localeCompare(a.at || a.day+'T12'));
   }
   // not reviewed yet, this week and last week (what the screen offers)

@@ -124,6 +124,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     ok(pos.undo && pos.top >= 0 && pos.bottom <= pos.tray, '3. with the Undo message up, Close November is on screen above it (' + Math.round(pos.top) + '-' + Math.round(pos.bottom) + ', message at ' + Math.round(pos.tray) + ')');
     await shot('w27-close-after-mark');
     await page.mouse.click(60, (pos.top + pos.bottom) / 2); await page.waitForTimeout(1500); // a tap where it is, no scrolling
+    if (await page.locator('main .closeask button').count()) { await page.locator('main .closeask button', { hasText: 'Close anyway' }).click(); await page.waitForTimeout(1500); } // fixp11: checks not done ask first
     const st = await page.evaluate(() => { const S = SSApp.state(), d = (S.duties[S.site] || {}).closed || {}, el = document.querySelector('main .monthclose .closedok'), r = el && el.getBoundingClientRect();
       return { closed: !!d['2026-11'], ok: el ? el.innerText : '', top: r ? r.top : -1, h: innerHeight }; });
     ok(st.closed, '3. one tap closes November');

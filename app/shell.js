@@ -334,7 +334,9 @@
     // fixw37 (a05): the list closed by itself when Money drew again (the tax adding up). It stays open (strayOpen, this page)
     const sk = 'stray' + (ym || ''); list.dataset.keepopen = sk; if (strayOpen[sk]) list.hidden = false;
     const b = h('button',{class:'linkbtn',type:'button','aria-expanded':String(!list.hidden),onclick:() => { list.hidden = !list.hidden; strayOpen[sk] = !list.hidden; b.setAttribute('aria-expanded', String(!list.hidden)); }},'See them and choose ›');
-    return h('div',{class:'small stray-exp'}, h('p',{class:'small'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store'+(note == null ? ' (not in Spent until moved)' : note ? ' '+note : '')+': ', b), list); }
+    // fixp11 (p24): "3 expenses have no store" next to two that read as new: a likely copy is counted as one
+    const cp = st.filter((x, i) => { const y = expTwin(x), j = y ? st.indexOf(y) : -2; return y && j < i; }).length;
+    return h('div',{class:'small stray-exp'}, h('p',{class:'small'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store'+(cp ? ' ('+cp+(cp === 1 ? ' looks' : ' look')+' like a copy)' : '')+(note == null ? ' (not in Spent until moved)' : note ? ' '+note : '')+': ', b), list); }
   async function sortStray(st, list){
     const pick = st.map(x => [x, (list.querySelector('input[name="stray-'+x.id+'"]:checked') || {}).value]).filter(p => p[1]);
     if (!pick.length) return toast('Pick This store or Not the store\'s for at least one.');

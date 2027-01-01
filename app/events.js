@@ -2396,6 +2396,22 @@
       );
     },
   };
+  // fixp11 (p24): "How did event nights do in December?": the events logged that month (managers and the owner, like the
+  // impact report), with what "How it went" keeps. Plans not logged are counted apart.
+  A.eventsIn = mk => {
+    if (!can(MGR)) return null;
+    const inM = x => String(x.date || '').startsWith(mk),
+      ev = here().filter(x => !x.plan && inM(x)),
+      sum = k => ev.reduce((a, x) => a + (+x[k] || 0), 0);
+    return {
+      ev,
+      people: sum('people'),
+      copies: sum('copiesSold'),
+      sales: Math.round(sum('sales') * 100) / 100,
+      raised: Math.round(sum('raised') * 100) / 100,
+      plans: here().filter(x => x.plan && inM(x)).length,
+    };
+  };
   A.badges.signups = () => {
     const x = soon()[0];
     if (!x) return null;
