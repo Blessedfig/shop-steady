@@ -4,7 +4,7 @@
 //   B. Front desk records a visit: ticks today's books, seller, cash inside the starter limit. Each book gets its share
 //      as cost, the cash goes on the counted-in drawer's Paid out list, and Expenses wait for a manager
 //   C. over the limit: "Send to the owner for an OK", nothing paid; the owner sees it waiting and OKs it
-//   D. store credit (owed list, "They used it") and a donation ($0 cost, donated)
+//   D. store credit (an entry on the gift card and store credit list, feature 3) and a donation ($0 cost, donated)
 //   E. the history: the owner sees sellers, money, month totals, average % of sticker and the buy-record line; the
 //      manager opening it adds the Front desk cash buy to Expenses once; Front desk sees only their own visits, no money
 //   F. Quick close (nobody counted in): the cash waits and the closing count lists it and takes it off
@@ -139,11 +139,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Buying from the public/.test(t) && /Pat Example · 555-0142/.test(t) && /3 books of 10 looked at · cash \$4\.00 · by /.test(t), 'E. the owner sees seller, phone, books and what was paid');
     ok(/This month/.test(t) && /4 visits · 6 books taken · \$34\.00 cash · \$50\.00 store credit · 1 book donated/.test(t), 'E. this month\'s totals (' + (t.match(/\d+ visits ·[^\n]*/) || [''])[0] + ')');
     ok(/On average we paid \d+% of our sticker price/.test(t), 'E. the average % of sticker');
-    ok(/Store credit owed: \$50\.00/.test(t) && /Kim Test: \$50\.00/.test(t) && /waits on the owner's pick/.test(t), 'E. store credit owed, with the note that a full list waits on the owner\'s pick');
+    ok(/Store credit owed: \$50\.00/.test(t) && /Kim Test: \$50\.00/.test(t) && /SC-\d{4}/.test(t) && !/waits on the owner's pick/.test(t), 'E. store credit owed comes from the gift card and store credit list (feature 3), with its number');
     ok(/secondhand dealer rules/.test(t), 'E. the buy-record line');
     await shot('usedbuy-2-history-owner');
-    await page.getByRole('button', { name: 'They used it' }).click(); await page.waitForTimeout(300);
-    ok(!/Store credit owed/.test(await txt()), 'E. "They used it" takes it off the owed list');
+    { const g = await page.evaluate(() => { const S = SSApp.state(); return ((S.gift || {})[S.site] || {}).cards || []; }), c = g.filter(x => x.from === 'usedbuy' && x.kind === 'credit' && x.amt === 50);
+      ok(c.length === 1 && c[0].who === 'Kim Test', 'E. the store credit visit made one entry on the store credit list (feature 3)'); }
     // a manager opening the page adds a Front desk cash buy to Expenses once
     await page.evaluate(() => { const S = SSApp.state(), u = S.usedin[S.site]; u.visits.push({ id: 'vx', at: new Date().toISOString(), day: '2026-12-31', by: 'Someone', taken: 1, brought: 1, sticker: 5, deal: 'cash', lines: [], status: 'done', drawer: 'logged', cost: { seller: 'Jo Demo', cash: 2, credit: 0, from: 'drawer' } }); SSApp.save(true); });
     await go('#/usedin/visits', 'manager');

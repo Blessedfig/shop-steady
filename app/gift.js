@@ -1,0 +1,907 @@
+// Gift cards and store credit (feature 3, Christian's pick Dec 31: "Everything in the app").
+// The store sells gift cards as a custom item in Shopify POS, which keeps no balance, and old cards are on paper. This
+// list is the balance record: one entry per card or credit slip, with every use kept as a line (never edited away; Undo
+// adds a line that puts it back). Balance = starting amount + the lines.
+// Data: 'gift' (gift[site].cards, gift[site].set). Every login reads and saves it, because the counter looks cards up by
+// number or name and records uses. Screens: the front desk gets lookup, use, sell; only managers and the owner get the
+// whole list and the totals (#/giftlist, Money > Cash). A phone number for store credit is private: it goes in the
+// 'custmem' area (custmem[site].gcc[card id]), which only manager and owner logins receive, like event sign-ups.
+// Fed by: used-book buys paid in store credit (usedin.js finish), Return or refund "Make the store credit" (away.js),
+// paper cards typed in by a manager. A front desk use over $50 or a new card over $200 needs a manager's or the owner's
+// PIN (A.pinAsk); the owner can change both numbers.
+(function () {
+  const r2 = n => Math.round((+n || 0) * 100) / 100;
+  const bal = c => r2((+c.amt || 0) + (c.hist || []).reduce((a, x) => a + (+x.amt || 0), 0));
+  const norm = s =>
+    String(s || '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+  // What the card pays of a sale and what is still to collect. Never more than the card has, never below 0.
+  const useSay = (b, total) => {
+    const t = r2(Math.max(0, +total || 0)),
+      use = r2(Math.min(Math.max(0, b), t));
+    return { use, more: r2(t - use), left: r2(Math.max(0, b) - use) };
+  };
+  // The last day the card was used (or started), for "unused 12+ months"
+  const lastDay = c =>
+    (c.hist || []).filter(x => +x.amt < 0 && !x.void).reduce((a, x) => (x.day > a ? x.day : a), c.day || '');
+  const idle = (c, today) => bal(c) > 0 && !!lastDay(c) && lastDay(c) <= addDaysIso(today, -365);
+  function addDaysIso(d, n) {
+    const x = new Date(d + 'T12:00:00');
+    x.setDate(x.getDate() + n);
+    return (
+      x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0')
+    );
+  }
+  const owed = cards => {
+    const open = cards.filter(c => bal(c) > 0);
+    return { n: open.length, sum: r2(open.reduce((a, c) => a + bal(c), 0)) };
+  };
+  // A number the app makes: GC-4821 for a gift card, SC-4821 for store credit, never one already on the list.
+  const makeNo = (kind, cards, rnd) => {
+    const have = new Set(cards.map(c => norm(c.no)));
+    for (let i = 0; i < 200; i++) {
+      const no = (kind === 'credit' ? 'SC-' : 'GC-') + String(1000 + Math.floor((rnd || Math.random)() * 9000));
+      if (!have.has(norm(no))) return no;
+    }
+    return (kind === 'credit' ? 'SC-' : 'GC-') + Date.now().toString().slice(-6);
+  };
+  // Lookup: the number (dashes and spaces don't matter) or the name (3 letters or more, every word typed starts a word
+  // of the name). A short guess lists nothing, so the counter never shows the whole list.
+  const find = (cards, q) => {
+    const n = norm(q),
+      words = String(q || '')
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (!n) return [];
+    const byNo = cards.filter(c => norm(c.no) === n || (/^\d{4,}$/.test(n) && norm(c.no).replace(/\D/g, '') === n));
+    if (byNo.length || !/[a-z]/i.test(q) || n.length < 3) return byNo;
+    return cards.filter(c => {
+      const w = String(c.who || '')
+        .toLowerCase()
+        .split(/\s+/);
+      return c.who && words.every(q1 => w.some(x => x.startsWith(q1)));
+    });
+  };
+  const api = { bal, norm, useSay, idle, lastDay, owed, makeNo, find, addDaysIso };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+    return;
+  }
+  window.SSGift = api;
+  const A = window.SSApp;
+  if (!A) return;
+  const { h, head, toast, money, uid, download, toCsv } = A;
+  const S = () => A.state();
+  const RANK = { staff: 1, lead: 2, manager: 3, owner: 4 };
+  const isMgr = () => (RANK[S().tier] || 0) >= 3;
+  const isOwner = () => S().tier === 'owner';
+  const today = () => A.isoDay(new Date());
+  const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
+  const hint = t => (newMode() ? h('p', { class: 'small muted' }, t) : '');
+  const FROM = {
+    sold: 'Sold at the counter',
+    usedbuy: 'Used-book buy',
+    return: 'Return',
+    paper: 'Paper card typed in',
+    free: 'Given free (prize or donation)',
+  };
+  const hm = at => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const kindWord = c => (c.kind === 'credit' ? 'Store credit' : 'Gift card');
+  function G() {
+    const s = S();
+    s.gift = s.gift || {};
+    const m = (s.gift[s.site] = s.gift[s.site] || {});
+    m.cards = m.cards || [];
+    m.set = m.set || {};
+    return m;
+  }
+  const cards = () => G().cards;
+  const byId = id => cards().find(c => c.id === id);
+  const lim = () => ({
+    use: +G().set.useMax > 0 ? +G().set.useMax : 50,
+    add: +G().set.newMax > 0 ? +G().set.newMax : 200,
+  });
+  // Phones stay private (custmem, manager and owner logins only), as with event sign-ups.
+  const canKeep = () => A.demo || !A.sb || (RANK[A.loginRole || A.myRole] || 0) >= RANK.manager;
+  const gcc = () => {
+    const s = S();
+    s.custmem = s.custmem || {};
+    const m = (s.custmem[s.site] = s.custmem[s.site] || {});
+    m.gcc = m.gcc || {};
+    return m.gcc;
+  };
+  const phoneOf = id => ((((S().custmem || {})[S().site] || {}).gcc || {})[id] || {}).ph || '';
+  // Drafts (what is typed) belong to the person tapped in and go on a lock, like other drafts on staff screens.
+  const whoKey = () => {
+    const kw = A.whoNow && A.whoNow();
+    return kw ? 'id:' + kw.id : A.me();
+  };
+  let dr = null;
+  document.addEventListener('ss-lock', () => {
+    dr = null;
+  });
+  const D = () => {
+    if (!dr || dr.who !== whoKey()) dr = { who: whoKey(), q: '', total: '', note: '', sell: false, done: null };
+    return dr;
+  };
+  const line = (amt, note, more) =>
+    Object.assign(
+      { id: 'g' + uid(), at: new Date().toISOString(), day: today(), amt: r2(amt), by: A.me() },
+      note ? { note: String(note).slice(0, 200) } : {},
+      more || {},
+    );
+
+  // ---------- making a card ----------
+  // o: {kind, amt, no, who, from, link, id, day, note, ok}. Returns the card. An id given (a used-book visit, a return)
+  // is kept, so the same card is never made twice, even from two devices.
+  function make(o) {
+    if (o.id && byId(o.id)) return byId(o.id);
+    const c = {
+      id: o.id || 'gc' + uid(),
+      no:
+        String(o.no || '')
+          .trim()
+          .slice(0, 40) || makeNo(o.kind, cards()),
+      kind: o.kind === 'credit' ? 'credit' : 'gift',
+      who: String(o.who || '')
+        .trim()
+        .slice(0, 80),
+      amt: r2(o.amt),
+      day: o.day || today(),
+      from: o.from || 'sold',
+      by: o.by || A.me(),
+      at: new Date().toISOString(),
+      hist: [],
+    };
+    if (o.link) c.link = o.link;
+    if (o.note) c.note = String(o.note).slice(0, 200);
+    if (o.ok) c.ok = o.ok;
+    cards().push(c);
+    return c;
+  }
+  // Undo of a new card: a line that takes its whole amount off (kept in its history).
+  const voidCard = c => {
+    const b = bal(c);
+    if (b > 0) c.hist.push(line(-b, 'Undone: card not given', { void: true }));
+  };
+
+  // A used-book buy paid in store credit (usedin.js). Returns what to tell the person.
+  A.giftFromVisit = v => {
+    const cst = v.cost || {};
+    if (!(+cst.credit > 0)) return '';
+    const had = byId('uv-' + v.id),
+      c = make({
+        id: 'uv-' + v.id,
+        kind: 'credit',
+        amt: +cst.credit,
+        who: cst.seller,
+        from: 'usedbuy',
+        link: v.id,
+        day: v.day,
+        by: v.by,
+      });
+    if (!had && cst.phone && canKeep()) gcc()[c.id] = { ph: String(cst.phone).slice(0, 30) };
+    return 'Store credit ' + c.no + ' made. Give them the number.';
+  };
+  // Once: store credit from used-book buys before this list existed (the old owed list) joins it. The card's id comes
+  // from the visit, so running it again, or on another device, adds nothing. "They used it" becomes a use line.
+  function fromOld() {
+    const u = ((S().usedin || {})[S().site] || {}).visits || [];
+    let n = 0;
+    u.forEach(v => {
+      const cst = v.cost || {};
+      if (v.status !== 'done' || !(+cst.credit > 0) || byId('uv-' + v.id)) return;
+      A.giftFromVisit(v);
+      const c = byId('uv-' + v.id);
+      if (cst.creditUsed)
+        c.hist.push(
+          Object.assign(line(-c.amt, 'Used (marked on the old owed list)'), {
+            id: 'gm-' + v.id,
+            day: cst.creditUsed,
+            by: cst.usedBy || v.by,
+          }),
+        );
+      n++;
+    });
+    if (n) A.save();
+  }
+  // Used-book buying's "Store credit owed" card (usedin.js visits page): the real list now.
+  A.giftOwedCard = () => {
+    if (!isMgr()) return null;
+    fromOld();
+    if (!cards().some(c => c.from === 'usedbuy')) return null;
+    const L = cards().filter(c => c.from === 'usedbuy' && bal(c) > 0);
+    return h(
+      'div',
+      { class: 'card ub-owed' },
+      h('h2', null, 'Store credit owed: ' + money(owed(L).sum)),
+      L.length
+        ? L.map(c =>
+            h(
+              'div',
+              { class: 'item' },
+              h('a', { href: '#/gift/' + c.id }, h('b', null, (c.who || 'Seller') + ': ' + money(bal(c)))),
+              h('span', { class: 'small' }, ' ' + c.no + ' · given ' + A.fmtDate(c.day) + ' by ' + c.by),
+            ),
+          )
+        : h('p', { class: 'small muted' }, 'None owed right now.'),
+      h(
+        'p',
+        { class: 'small' },
+        'They spend it a bit at a time at the counter (Gift card or store credit). ',
+        h('a', { href: '#/giftlist' }, 'Every gift card and store credit ›'),
+      ),
+    );
+  };
+  // Return or refund (away.js): after "Yes, as store credit", one tap makes the entry.
+  A.giftRefundBtn = entry => {
+    if (!(+entry.amt > 0) || !A.viewOn('gift')) return null;
+    const made = cards().find(c => c.link === entry.id);
+    const say = c =>
+      h(
+        'p',
+        { class: 'small gcmade' },
+        h('b', null, 'Store credit ' + c.no + ': ' + money(bal(c)) + '. '),
+        'Write the number on their receipt. ',
+        h('a', { href: '#/gift/' + c.id }, 'Add their name ›'),
+      );
+    if (made) return say(made);
+    const box = h('div', { class: 'gcret' });
+    box.append(
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const c = make({
+              id: 'rt-' + entry.id,
+              kind: 'credit',
+              amt: +entry.amt,
+              from: 'return',
+              link: entry.id,
+              note: entry.note,
+            });
+            A.save();
+            box.replaceChildren(say(c));
+            A.undoToast(
+              'Made store credit ' + c.no + ' for ' + money(c.amt) + '.',
+              () => {
+                voidCard(c);
+                A.save();
+                A.route();
+                toast('Undone. The card stays in the history at $0.');
+              },
+              15000,
+              null,
+              { item: 'gc' + c.id },
+            );
+          },
+        },
+        'Make the store credit (' + money(+entry.amt) + ')',
+      ),
+    );
+    return box;
+  };
+
+  // ---------- the counter: #/gift and #/gift/<id> ----------
+  const needPin = () => (RANK[S().tier] || 1) < RANK.manager;
+  // A front desk step over the limit waits for a manager's or the owner's PIN, under the button.
+  function okFirst(row, over, say, go) {
+    if (!over || !needPin()) return go(null);
+    if (!A.pinAsk) return toast('A manager or the owner has to do this one.');
+    A.pinAsk(row, null, [h('b', null, say + ' '), 'A manager or the owner types their PIN here.'], 'Manager PIN', go);
+  }
+  function mainView(v) {
+    const id = A.param && A.param();
+    if (id === 'new') return mainView2(v, true);
+    if (id && byId(id)) return cardView(v, byId(id));
+    return mainView2(v, false);
+  }
+  function mainView2(v, sellOpen) {
+    if (isMgr()) fromOld();
+    const d = D();
+    v.append(
+      head(
+        A.site().name,
+        'Gift card or store credit',
+        'Look up a card to see what is on it and use it, or sell a new one.',
+      ),
+    );
+    v.append(
+      hint(
+        "Shopify doesn't keep gift card balances yet, so this list does. Use the card here first, then ring the sale.",
+      ),
+    );
+    // lookup
+    const q = h('input', {
+      type: 'search',
+      autocomplete: 'off',
+      'aria-label': 'Card number or name',
+      placeholder: 'GC-4821 or a name',
+      value: d.q,
+      oninput: () => {
+        d.q = q.value;
+      },
+      onkeydown: e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          show();
+        }
+      },
+    });
+    const res = h('div', { class: 'list gcfound', 'aria-live': 'polite' });
+    const show = () => {
+      const f = find(cards(), d.q);
+      if (!d.q.trim()) return res.replaceChildren();
+      res.replaceChildren(
+        ...(f.length
+          ? f
+              .slice(0, 12)
+              .map(c =>
+                h(
+                  'a',
+                  { class: 'item', href: '#/gift/' + c.id },
+                  h('b', null, c.no + ' · ' + money(bal(c))),
+                  h('span', { class: 'small' }, ' ' + kindWord(c) + (c.who ? ' · ' + c.who : '')),
+                ),
+              )
+          : [
+              h(
+                'p',
+                { class: 'small muted' },
+                'No card with that number or name. ' +
+                  (/[a-z]/i.test(d.q) && norm(d.q).length < 3 ? 'Type 3 letters or more of the name. ' : '') +
+                  'A paper card? ' +
+                  (isMgr() ? 'Type it in below.' : 'A manager types it in first.'),
+              ),
+            ]),
+        f.length > 1 && f.some(c => c.who)
+          ? h('p', { class: 'small' }, 'More than one card: check the number with them.')
+          : '',
+      );
+    };
+    v.append(
+      h(
+        'div',
+        { class: 'card gclook' },
+        h('h2', null, 'Look up a card'),
+        h(
+          'label',
+          { class: 'f' },
+          'Card number or name',
+          h('div', { class: 'row' }, q, h('button', { class: 'btn', type: 'button', onclick: show }, 'Find')),
+        ),
+        res,
+      ),
+    );
+    if (d.q) show();
+    v.append(sellBox(sellOpen || d.sell));
+    if (isMgr()) v.append(paperBox());
+    if (isMgr())
+      v.append(
+        h('p', { class: 'small' }, h('a', { href: '#/giftlist' }, 'Every card and what the store owes on them ›')),
+      );
+  }
+  function sellBox(open) {
+    const L = lim(),
+      mgr = isMgr();
+    const amt = h('input', { inputmode: 'decimal', autocomplete: 'off', placeholder: '25.00' });
+    const no = h('input', { autocomplete: 'off', placeholder: 'Empty: the app makes one' });
+    const who = h('input', { autocomplete: 'off', placeholder: 'Optional' });
+    const from = h(
+      'select',
+      null,
+      h('option', { value: 'sold' }, 'Sold at the counter'),
+      h('option', { value: 'free' }, 'Given free (prize or donation)'),
+    );
+    const out = h('div', { 'aria-live': 'polite' });
+    const btn = h('button', { class: 'btn', type: 'button' }, 'Save the card');
+    btn.onclick = () => {
+      const a = A.amt(amt.value);
+      if (!(a > 0)) return toast('Type the amount on the card, like 25', { mood: 'thinking' });
+      const typed = no.value.trim();
+      if (typed && cards().some(c => norm(c.no) === norm(typed)))
+        return toast('That number is already on the list. Look it up above.', { mood: 'thinking' });
+      okFirst(btn.parentNode, a > L.add, 'Over ' + money(L.add) + ': a manager OKs a new card this big.', ok => {
+        const c = make({ kind: 'gift', amt: a, no: typed, who: who.value, from: mgr ? from.value : 'sold', ok });
+        A.save();
+        D().sell = false;
+        amt.value = no.value = who.value = '';
+        out.replaceChildren(
+          h(
+            'div',
+            { class: 'msg', role: 'status' },
+            h('b', null, 'Saved: ' + c.no + ', ' + money(c.amt) + '. '),
+            'Write ' + c.no + ' on the card. ',
+            c.from === 'free'
+              ? 'Given free: nothing to ring up.'
+              : h(
+                  'span',
+                  null,
+                  h('b', null, 'On the register: '),
+                  'add a custom item named "Gift card" for ' +
+                    money(c.amt) +
+                    ", with tax off (a gift card isn't taxed when sold). Take the money as usual.",
+                ),
+            ' ',
+            h('a', { href: '#/gift/' + c.id }, 'Open the card ›'),
+          ),
+        );
+        A.undoToast(
+          'Saved gift card ' + c.no + ' for ' + money(c.amt) + '.',
+          () => {
+            voidCard(c);
+            A.save();
+            out.replaceChildren();
+            toast('Undone. The card stays in the history at $0.');
+          },
+          15000,
+          null,
+          { item: 'gc' + c.id },
+        );
+      });
+    };
+    return h(
+      'details',
+      { class: 'card gcsell', open: open ? '' : null, ontoggle: e => (D().sell = e.currentTarget.open) },
+      h('summary', null, h('b', null, '+ Sell a new gift card')),
+      h('label', { class: 'f' }, 'Amount ($)', amt),
+      h('label', { class: 'f' }, 'Card number (printed on it)', no),
+      h('label', { class: 'f' }, 'Name (optional)', who),
+      mgr ? h('label', { class: 'f' }, 'How did they get it?', from) : '',
+      h('div', { class: 'row' }, btn),
+      hint(
+        'Over ' +
+          money(L.add) +
+          ' from the front desk, a manager types their PIN. The app keeps the balance; the register just sells a "Gift card" item.',
+      ),
+      out,
+    );
+  }
+  function paperBox() {
+    const no = h('input', { autocomplete: 'off', placeholder: 'If the paper has one' }),
+      who = h('input', { autocomplete: 'off' }),
+      amt = h('input', { inputmode: 'decimal', autocomplete: 'off' }),
+      day = h('input', { type: 'date', max: today() }),
+      kind = h(
+        'select',
+        null,
+        h('option', { value: 'gift' }, 'Gift card'),
+        h('option', { value: 'credit' }, 'Store credit slip'),
+      );
+    return h(
+      'details',
+      { class: 'card gcpaper' },
+      h('summary', null, h('b', null, 'Type in an old paper card')),
+      h('p', { class: 'small' }, "The app can't check paper cards: type what the paper says."),
+      h('label', { class: 'f' }, 'Kind', kind),
+      h('label', { class: 'f' }, 'Number on it', no),
+      h('label', { class: 'f' }, 'Name on it', who),
+      h('label', { class: 'f' }, 'Amount left ($)', amt),
+      h('label', { class: 'f' }, 'Date on it', day),
+      h(
+        'button',
+        {
+          class: 'btn',
+          type: 'button',
+          onclick: () => {
+            const a = A.amt(amt.value);
+            if (!(a > 0)) return toast('Type the amount left on the paper card.', { mood: 'thinking' });
+            if (!who.value.trim() && !no.value.trim())
+              return toast('Type the name or the number on it, so it can be found.', { mood: 'thinking' });
+            if (no.value.trim() && cards().some(c => norm(c.no) === norm(no.value)))
+              return toast('That number is already on the list.', { mood: 'thinking' });
+            const c = make({
+              kind: kind.value,
+              amt: a,
+              no: no.value,
+              who: who.value,
+              from: 'paper',
+              day: day.value || today(),
+            });
+            A.save();
+            A.undoToast(
+              'Typed in: ' + c.no + ', ' + money(c.amt) + '. Write ' + c.no + ' on the paper card.',
+              () => {
+                voidCard(c);
+                A.save();
+                A.route();
+              },
+              15000,
+              null,
+              { item: 'gc' + c.id },
+            );
+            A.route();
+          },
+        },
+        'Save the paper card',
+      ),
+    );
+  }
+  function cardView(v, c) {
+    const b = bal(c),
+      L = lim(),
+      d = D();
+    v.append(
+      head(
+        kindWord(c),
+        c.no + ' · ' + money(b),
+        (c.who ? c.who + ' · ' : '') + 'started ' + money(c.amt) + ' on ' + A.fmtDate(c.day),
+      ),
+      h('p', { class: 'small' }, h('a', { href: '#/gift' }, '← Look up another card')),
+    );
+    if (d.done && d.done.id === c.id)
+      v.append(
+        h(
+          'div',
+          { class: 'msg gcdone', role: 'status' },
+          h('b', null, 'Used ' + money(d.done.use) + ' at ' + hm(d.done.at) + '. Left on the card: ' + money(b) + '. '),
+          h('b', null, 'On the register: '),
+          'ring up the sale as usual, take ' +
+            money(d.done.use) +
+            ' as the gift card payment' +
+            (d.done.more > 0 ? ' and ' + money(d.done.more) + ' in cash or card.' : '.'),
+        ),
+      );
+    if (b <= 0)
+      v.append(
+        h('p', { class: 'card msg' }, h('b', null, 'Nothing left on this card. '), 'It stays on the list as a record.'),
+      );
+    else {
+      const total = h('input', {
+        inputmode: 'decimal',
+        autocomplete: 'off',
+        placeholder: '0.00',
+        value: d.total,
+        'aria-describedby': 'gcsay',
+      });
+      const note = h('input', { autocomplete: 'off', maxlength: '200', placeholder: 'Optional', value: d.note });
+      const say = h('p', { id: 'gcsay', class: 'gcsay', 'aria-live': 'polite' });
+      const btn = h('button', { class: 'btn', type: 'button', disabled: true }, 'Use');
+      const redo = () => {
+        d.total = total.value;
+        d.note = note.value;
+        const t = A.amt(total.value),
+          u = useSay(bal(c), t);
+        btn.disabled = !(u.use > 0);
+        btn.textContent = u.use > 0 ? 'Use ' + money(u.use) : 'Use';
+        say.replaceChildren(
+          !(t > 0)
+            ? ''
+            : u.more > 0
+              ? h(
+                  'span',
+                  null,
+                  h('b', null, 'Collect ' + money(u.more) + ' more'),
+                  ' (cash or card). The card pays ' + money(u.use) + ' and is then empty.',
+                )
+              : h('span', null, 'The card pays it all. ' + money(u.left) + ' stays on the card.'),
+        );
+      };
+      total.oninput = redo;
+      note.oninput = redo;
+      btn.onclick = () => {
+        const u = useSay(bal(c), A.amt(total.value));
+        if (!(u.use > 0)) return;
+        okFirst(btn.parentNode, u.use > L.use, 'Over ' + money(L.use) + ': a manager OKs a use this big.', ok => {
+          const c2 = byId(c.id) || c,
+            u2 = useSay(bal(c2), u.use + u.more),
+            ln = line(-u2.use, note.value.trim(), ok ? { ok } : null);
+          c2.hist.push(ln);
+          A.save();
+          d.total = d.note = '';
+          d.done = { id: c2.id, use: u2.use, more: u2.more, at: ln.at };
+          A.undoToast(
+            'Used ' + money(u2.use) + ' on ' + c2.no + '. Left: ' + money(bal(c2)) + '.',
+            () => {
+              const c3 = byId(c2.id) || c2;
+              if (D().done && D().done.at === ln.at) D().done = null;
+              c3.hist.push(line(u2.use, 'Undo of ' + money(u2.use) + ' at ' + hm(ln.at), { undo: ln.id }));
+              A.save();
+              A.route();
+              toast('Put back: ' + money(u2.use) + ' on ' + c3.no + '.');
+            },
+            15000,
+            null,
+            { item: 'gc' + c2.id },
+          );
+          A.route();
+        });
+      };
+      v.append(
+        h(
+          'div',
+          { class: 'card gcuse' },
+          h('h2', null, 'Use the card'),
+          h('label', { class: 'f' }, "This sale's total, with tax ($)", total),
+          say,
+          h('label', { class: 'f' }, 'Note (optional)', note),
+          h('div', { class: 'row' }, btn),
+          hint(
+            'Over ' +
+              money(L.use) +
+              ' from the front desk, a manager types their PIN. No manager here? Use ' +
+              money(L.use) +
+              ' now and the rest next time.',
+          ),
+        ),
+      );
+      redo();
+    }
+    if (isMgr()) v.append(mgrBox(c));
+    v.append(
+      h(
+        'div',
+        { class: 'card gchist' },
+        h('h2', null, 'History'),
+        h(
+          'ul',
+          { class: 'small' },
+          h(
+            'li',
+            null,
+            A.fmtDate(c.day) +
+              ' · +' +
+              money(c.amt) +
+              ' · ' +
+              (FROM[c.from] || c.from) +
+              ' · ' +
+              c.by +
+              (c.ok ? ' (OK: ' + c.ok + ')' : '') +
+              (c.note ? ' · ' + c.note : ''),
+          ),
+          (c.hist || []).map(x =>
+            h(
+              'li',
+              null,
+              A.fmtDate(x.day) +
+                ' · ' +
+                (+x.amt < 0 ? '−' + money(-x.amt) : x.amt > 0 ? '+' + money(x.amt) : '') +
+                ' · ' +
+                x.by +
+                (x.ok ? ' (OK: ' + x.ok + ')' : '') +
+                (x.note ? ' · ' + x.note : ''),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  // Managers and the owner: the name, a private phone for store credit, and a balance fix (kept as a line, with why).
+  function mgrBox(c) {
+    const who = h('input', { autocomplete: 'off', value: c.who || '', 'aria-label': 'Name' });
+    const ph = h('input', {
+      type: 'tel',
+      autocomplete: 'off',
+      value: phoneOf(c.id),
+      'aria-label': 'Phone (managers only)',
+    });
+    const fixTo = h('input', { inputmode: 'decimal', autocomplete: 'off', 'aria-label': 'Correct balance ($)' });
+    const why = h('input', { autocomplete: 'off', maxlength: '200', 'aria-label': 'Why' });
+    return h(
+      'details',
+      { class: 'card gcmgr' },
+      h('summary', null, 'Name, phone or a balance fix (managers)'),
+      h('label', { class: 'f' }, 'Name', who),
+      canKeep() ? h('label', { class: 'f' }, 'Phone (managers and the owner only)', ph) : '',
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const n = who.value.trim().slice(0, 80);
+            if (n !== (c.who || '')) {
+              c.hist.push(line(0, 'Name: ' + (n || '(none)') + (c.who ? ' (was ' + c.who + ')' : '')));
+              c.who = n;
+            }
+            if (canKeep()) {
+              if (ph.value.trim()) gcc()[c.id] = { ph: ph.value.trim().slice(0, 30) };
+              else delete gcc()[c.id];
+            }
+            A.save();
+            toast('Saved: ' + c.no + (n ? ', ' + n : '') + '.');
+            A.route();
+          },
+        },
+        'Save name and phone',
+      ),
+      h('label', { class: 'f' }, 'Correct balance ($)', fixTo),
+      h('label', { class: 'f' }, 'Why', why),
+      h(
+        'button',
+        {
+          class: 'btn sm ghost',
+          type: 'button',
+          onclick: () => {
+            const a = A.amt(fixTo.value);
+            if (!(a >= 0) || fixTo.value.trim() === '')
+              return toast('Type what should be on the card, like 12.50', { mood: 'thinking' });
+            if (!why.value.trim()) return toast('Say why, so the history makes sense later.', { mood: 'thinking' });
+            const diff = r2(a - bal(c));
+            if (!diff) return toast('That is already the balance.');
+            c.hist.push(line(diff, 'Balance fixed: ' + why.value.trim(), { fix: true }));
+            A.save();
+            toast('Fixed: ' + c.no + ' now ' + money(bal(c)) + '. Kept in the history.');
+            A.route();
+          },
+        },
+        'Fix the balance',
+      ),
+    );
+  }
+
+  // ---------- managers and the owner: the whole list (#/giftlist, Money > Cash) ----------
+  function listView(v) {
+    fromOld();
+    const all = cards()
+        .slice()
+        .sort((a, b) => (a.day || '').localeCompare(b.day || '')),
+      open = all.filter(c => bal(c) > 0),
+      gone = all.filter(c => bal(c) <= 0),
+      o = owed(all),
+      old = open.filter(c => idle(c, today())),
+      ts = A.taxState ? A.taxState() : {};
+    v.append(head('Money · ' + A.site().name, 'Gift cards and store credit', null));
+    const row = c =>
+      h(
+        'a',
+        { class: 'item', href: '#/gift/' + c.id },
+        h('b', null, c.no + ' · ' + money(bal(c))),
+        h(
+          'span',
+          { class: 'small' },
+          ' ' + [kindWord(c), c.who, 'since ' + A.fmtDate(c.day), FROM[c.from] || c.from].filter(Boolean).join(' · '),
+        ),
+      );
+    v.append(
+      h(
+        'div',
+        { class: 'card gcowed' },
+        h(
+          'h2',
+          null,
+          'Owed on gift cards and store credit: ' + money(o.sum) + ' (' + o.n + (o.n === 1 ? ' card)' : ' cards)'),
+        ),
+        h('p', { class: 'small' }, 'It is money you owe customers, not income, until they use it.'),
+        h(
+          'p',
+          { class: 'small muted' },
+          ts.wi
+            ? "Rough guide: in Wisconsin a gift card isn't taxed when sold; sales tax is charged when it buys taxable things. Check with your accountant."
+            : 'Sales tax on gift cards depends on your state. Check with your accountant.',
+        ),
+        open.length
+          ? h('div', { class: 'list' }, open.map(row))
+          : h('p', { class: 'muted small' }, 'Nothing owed. New cards show here.'),
+      ),
+    );
+    if (old.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card gcold' },
+          h('h2', null, 'Not used in 12 months or more (' + old.length + ')'),
+          h('div', { class: 'list' }, old.map(row)),
+          h(
+            'p',
+            { class: 'small muted' },
+            "What to do with old unused balances depends on your state's rules. Check with your accountant before you clear any.",
+          ),
+        ),
+      );
+    if (gone.length)
+      v.append(
+        h(
+          'details',
+          { class: 'card gcgone' },
+          h('summary', null, 'Used up (' + gone.length + ')'),
+          h('div', { class: 'list' }, gone.map(row)),
+        ),
+      );
+    if (isOwner()) {
+      const L = lim(),
+        box = (k, val) =>
+          h('input', {
+            inputmode: 'decimal',
+            value: String(val),
+            style: 'width:6em',
+            'aria-label': k === 'useMax' ? 'Use limit ($)' : 'New card limit ($)',
+            onchange: e => {
+              const a = A.amt(e.target.value);
+              if (!(a > 0)) return toast('Type a dollar amount, like 50');
+              G().set[k] = a;
+              A.save();
+              toast('Saved: ' + money(a) + '.');
+            },
+          });
+      v.append(
+        h(
+          'div',
+          { class: 'card gcset' },
+          h('h2', null, 'When the front desk asks a manager'),
+          h(
+            'p',
+            { class: 'small' },
+            'A use over $ ',
+            box('useMax', L.use),
+            ' or a new card over $ ',
+            box('newMax', L.add),
+            " needs a manager's or your PIN.",
+          ),
+        ),
+      );
+    }
+    v.append(
+      h(
+        'p',
+        { class: 'small' },
+        h('a', { href: '#/gift' }, 'Look up, use or sell a card ›'),
+        ' · ',
+        h(
+          'button',
+          {
+            class: 'linkbtn',
+            type: 'button',
+            onclick: () =>
+              download(
+                'gift-cards-' + today() + '.csv',
+                'text/csv',
+                toCsv(
+                  [['Number', 'Kind', 'Name', 'Started', 'Start amount', 'Balance', 'From']].concat(
+                    all.map(c => [c.no, kindWord(c), c.who || '', c.day, c.amt, bal(c), FROM[c.from] || c.from]),
+                  ),
+                ),
+              ),
+          },
+          'Download the list',
+        ),
+      ),
+    );
+  }
+
+  // Starts on wherever the front desk module is on.
+  Object.values(A.D.BUSINESS_TYPES || {}).forEach(t => {
+    if (t.modules && t.modules.includes('frontdesk') && !t.modules.includes('gift')) t.modules.push('gift');
+  });
+  A.register({
+    id: 'gift',
+    name: 'Gift cards and store credit',
+    what: 'Look up a gift card or store credit by number or name, use part of it, sell new ones, type in old paper cards. The owner sees what the store owes on them.',
+    tiers: ['staff', 'lead', 'manager', 'owner'],
+    views: {
+      gift: { t: 'Gift card or store credit', ic: '🎁', render: mainView, area: 'home', group: 'Run the shift' },
+      giftlist: {
+        t: 'Gift cards and store credit',
+        ic: '🎁',
+        render: listView,
+        min: 'manager',
+        area: 'money',
+        group: 'Cash',
+      },
+    },
+  });
+  if (A.addScreenTips)
+    A.addScreenTips({
+      gift: 'Type the card number or the name, tap Find, then type the sale total. The app says what the card pays and what to collect.',
+    });
+  // Learn: a short rough guide in the counter's cash lesson
+  const B = window.SSBasicsData;
+  if (B) {
+    B.learnAt = Object.assign(B.learnAt || {}, { gift: ['drawer'], giftlist: ['drawer', 'cash'] });
+    const les = B.lessons && B.lessons.drawer;
+    if (les && Array.isArray(les.deep) && !les.deep.some(x => /^Gift cards/.test(x.t)))
+      les.deep.push({
+        t: 'Gift cards and store credit (rough guide, not a rule)',
+        p: [
+          '1. Look the card up before you ring the sale. The app says what it pays and what to collect.',
+          '2. A card can be used a bit at a time. Each use is kept with your name, so the balance is always right.',
+          '3. Selling a card is not income yet: it is money the store owes until the card is used. Check the tax side with your accountant.',
+          '4. A paper card? A manager types in what the paper says, once. Then it works like the others.',
+        ],
+      });
+  }
+})();

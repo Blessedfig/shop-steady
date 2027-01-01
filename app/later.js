@@ -167,6 +167,7 @@
     'paylink.js',
     'fastscreen.js',
     'usedin.js',
+    'gift.js',
     'oneoff.js',
     'posguide-data.js',
     'posguide.js',

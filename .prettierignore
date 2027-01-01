@@ -44,6 +44,7 @@ mobile/ios/
 !app/daysales.js
 !app/decide.js
 !app/events.js
+!app/gift.js
 !app/fix.js
 !app/handoff.js
 !app/hiretrust.js
