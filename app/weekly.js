@@ -687,8 +687,8 @@
       const t = A.daySales ? A.daySales.typed(today, addDays(today, 1), A.state().site) : [], n = t.reduce((a, x) => a + x.net, 0);
       // fixw34 (a01): "$817 in sales today" when the register took $860: the money taken in first, then the part that is yours
       const got = t.reduce((a, x) => a + (+x.total || 0) - (+x.refunds || 0), 0), tx = got - n >= 0.5;
-      const bp = t.length && n > 0 && A.payWaits(today, today) ? ', before staff pay' : '';
-      return t.length && n > 0 ? {n:whole(tx ? got : n), label:tx ? 'taken in today ('+whole(n)+' yours after sales tax'+bp+')' : 'in sales today'+bp, sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
+      const goods = !(A.btype && A.btype().base === 'services'), pays = A.payWaits(today, today), bp = !(t.length && n > 0) ? '' : goods ? ', before stock'+(pays ? ' and staff' : '')+' costs' : pays ? ', before staff pay' : '';
+      return t.length && n > 0 ? {n:whole(tx ? got : n), label:tx ? 'taken in today ('+whole(n)+' after sales tax'+bp+')' : 'in sales today'+bp, sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
     // Next to the same day last week (Christian, Dec 9: one line, how yesterday went), so a slow Tuesday isn't compared to a Saturday.
     const wk = await sales(addDays(y, -7), addDays(today, -7)), day = new Date(y+'T12:00:00').toLocaleDateString(undefined, {weekday:'long'});
     let vs = '';
