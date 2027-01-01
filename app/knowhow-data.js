@@ -80,5 +80,16 @@
   // Places a store usually has, until the store's own floor plan exists ("Set up your store floor").
   const PLACES = [['front', 'Front counter'], ['window', 'Front window'], ['door', 'Front door'], ['floor', 'Sales floor'], ['kids', 'Kids\' corner'],
     ['hold', 'Hold shelf'], ['back', 'Back room'], ['office', 'Office'], ['safe', 'Safe'], ['bath', 'Bathroom'], ['outside', 'Outside / sidewalk']];
-  window.SSKnowData = {AREAS, STARTERS, ASK, PLACES};
+  // Other kinds' own places and day parts (k01-k12, Jan 1 2027); first match wins, and a bookstore keeps the lists above.
+  // Ids are kept where the place is the same kind of spot, so a saved answer still finds its name.
+  const PLACES_FOR = [
+    {only:['nocounter'], places:[['home', 'At the client\'s home'], ['kitchen', 'Client\'s kitchen'], ['bath', 'Client\'s bathroom'], ['outside', 'Client\'s yard or driveway'], ['van', 'The car or van'], ['back', 'Supply room'], ['office', 'Office']]},
+    {only:['cafe'], places:[['front', 'Front counter'], ['bar', 'Coffee bar'], ['kitchen', 'Kitchen'], ['dish', 'Dish area'], ['cooler', 'Fridges and cooler'], ['floor', 'Tables'], ['door', 'Front door'], ['back', 'Back room'], ['office', 'Office'], ['safe', 'Safe'], ['bath', 'Bathroom'], ['outside', 'Outside / sidewalk']]},
+    {only:['services'], places:[['front', 'Front desk'], ['floor', 'Work area'], ['door', 'Front door'], ['hold', 'Pickup shelf'], ['back', 'Back room'], ['office', 'Office'], ['safe', 'Safe'], ['bath', 'Bathroom'], ['outside', 'Outside / sidewalk']]},
+    {not:['bookstore'], places:PLACES.filter(p => p[0] !== 'kids')}];
+  const AREA_NAMES = [
+    {only:['nocounter'], names:{open:['🔑', 'Before the first job'], counter:['🏠', 'At the client\'s place'], customers:['😊', 'Talking with clients'], receive:['📦', 'Supplies'], orders:['📅', 'Bookings and requests'], floor:['🧹', 'Cleaning and the work itself'], close:['🌙', 'End of the day']}},
+    {only:['cafe'], names:{counter:['☕', 'At the counter and bar'], orders:['🧁', 'Orders and pickups'], floor:['🍳', 'Kitchen, tables and cleaning']}},
+    {not:['bookstore'], names:{orders:['📋', 'Orders and pickups']}}];
+  window.SSKnowData = {AREAS, STARTERS, ASK, PLACES, PLACES_FOR, AREA_NAMES};
 })();

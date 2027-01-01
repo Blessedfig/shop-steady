@@ -282,8 +282,13 @@
   const punches = () => (X().punches[S().site] = X().punches[S().site] || []);
   // Opening and closing lists are store routines (facts.js, table store_routines) once supabase/facts.sql has run:
   // the same rows the training database, the handbook and June read. Before that, the list saved here.
-  const baseLists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
-    return X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail; };
+  // A list the store never wrote is the built-in one, with any how-to marked ready for that part added after it
+  // (facts.js ownSteps): one published how-to used to replace both built-in lists.
+  const baseLists = () => { const b = Object.assign({}, A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail, X().lists[S().site]);
+    const F = A.facts; if (!F || !F.ready()) return b;
+    const part = p => { const rows = F.routines({when:p}).map(x => x.title); if (F.ownSteps(p)) return rows;
+      const L = (b[p] || []).slice(); rows.forEach(t => { if (!L.some(y => y.trim().toLowerCase() === t.trim().toLowerCase())) L.push(t); }); return L; };
+    return {open:part('open'), close:part('close')}; };
   // w31 (a06): a store with no register sending sales in gets "Type today's register total" last on the closing list
   // (managers and the owner, who can type sales). It ticks itself when today's sales are saved. Never saved into the
   // store's own list (the editor reads baseLists), and added last so no other step's tick moves.
@@ -328,6 +333,11 @@
       if (!tickId(done, part, i)) done[freeId(done, part, i)] = Object.assign({t:steps[i], by:who, at:new Date().toISOString(), photo:null, auto:true}, more); } catch(e){ console.error(e); }
   }
   A.autoTick = autoTick;
+  // A count in or out ticks the drawer step in this store's words: "Count the cash drawer" and "Count the drawer and fill
+  // in the cash sheet" (coffee shop, game shop) say neither in nor out, and stayed unticked (k01-k12).
+  A.drawerTick = (part, who) => { const L = lists()[part] || [], own = part === 'close' ? /drawer out|count .*\bout\b/i : /drawer in\b|count .*\bin\b/i;
+    const other = part === 'close' ? /drawer in\b(?! the)/i : /drawer out\b/i, t = L.find(x => own.test(x)) || L.find(x => DRAWER_STEP.test(x) && !other.test(x));
+    if (t) autoTick(part, {test:x => x === t}, who); };
   function clockIn(per, via){
     if (openPunch(per)) return 'You are already clocked in.';
     clearTimeout(stopToastT); if (A.toastDone) A.toastDone('stopsent');
@@ -2465,12 +2475,12 @@
   // Round 56 (zv261, council r119 #13): a step that names a screen opens it (first one this person can open).
   const STEP_GO = [[/cash drawer|count the (cash )?drawer/i, ['till']], [/special.order|\bholds?\b|pickup/i, ['pickup']], [/\bmessages\b|\bnotes from the last shift/i, ['handoff']],
     [/online orders/i, ['pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']]];
-  const stepLinks = task => { const vs = [];
+  const stepLinks = (task, part) => { const vs = [];
     STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
     // Dec 27 anchor 11 (a12): "Check messages" is for reading the last shift's note, not writing one
     return vs.map(v => v === 'handoff' ? h('a',{class:'small cl-go',href:'#/handoff/read',onclick:e => e.stopPropagation()},' Notes from the last shift ›')
       // w28 (a10, a12): the closing drawer step opens the count-out, unfolded
-      : h('a',{class:'small cl-go',href:'#/'+v+(v === 'till' && /\bout\b/i.test(task) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
+      : h('a',{class:'small cl-go',href:'#/'+v+(v === 'till' && (/\bout\b/i.test(task) || (part === 'close' && DRAWER_STEP.test(task))) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device (kept for the tab, so a reload doesn't ask again)
   const askOnce = key => { let was = clockAsked[key]; try { was = was || sessionStorage.getItem('ss-clockasked:'+key) === '1'; sessionStorage.setItem('ss-clockasked:'+key, '1'); } catch(e){} clockAsked[key] = true; return !was; };
   const onClockAs = who => punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), who));
@@ -2674,6 +2684,41 @@
     const b = h('div',{class:'cl-soldbox',role:'group','aria-label':'What sold out?'}, h('label',{class:'f small'},'What sold out?', t),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save'), h('button',{class:'btn quiet sm',type:'button',onclick:() => go('')},'Nothing sold out')));
     b.save = save; return b; };
+  // A fridge or cooler step asks for the reading and can't be ticked without it (k01-k04: "write the numbers down" had
+  // nowhere to write them). Every reading is kept with the day's ticks (_temps: who, when, each number), also after an
+  // untick or a second reading, so the record an inspector asks for is whole. Cold food is held at 41°F or colder:
+  // FDA Food Code 3-501.16 (https://www.fda.gov/media/164194/download).
+  const TEMP_STEP = /\b(fridge|refrigerator|cooler|freezer)s?\b.*(°\s*F|\btemp(erature)?s?\b|\bnumbers? down\b)|\btemp(erature)?s?\b.*\b(fridge|refrigerator|cooler)s?\b/i, COLD = 41, tempNow = {};
+  const tempsOf = (from, to) => { const out = [], pre = S().site+':'; Object.keys(X().checks || {}).forEach(k => { if (!k.startsWith(pre)) return; const d = k.slice(pre.length);
+    if (d >= from && d <= to) ((X().checks[k] || {})._temps || []).forEach(r => out.push(Object.assign({d}, r))); }); return out.sort((a, b) => String(b.at).localeCompare(String(a.at))); };
+  const tempText = f => f.map(n => n+'°F').join(', '), tooWarm = f => (f || []).some(n => n > COLD);
+  const warmBox = f => h('div',{class:'msg err cl-warm',role:'alert'}, h('b',{style:'color:var(--red)'}, 'Too warm: '+tempText(f.filter(n => n > COLD))+'. Cold food stays at 41°F or colder.'),
+    h('ol',{class:'small'}, ['Move the food to a fridge that reads 41°F or colder, or onto ice.', 'Don\'t serve or throw out anything yet. Tell the owner or manager now; they decide.', 'Check the door is shut and the fridge is on.', 'Take a new reading after it is fixed.'].map(t => h('li',null,t))),
+    h('a',{class:'small',href:'#/away/cooler'},'What to do when a cooler is warm ›'));
+  const tempBox = go => { const last = tempsOf(addDays(today(), -14), today())[0], rows = h('div'), min = () => rows.children.length;
+    const add = () => { const t = h('input',{type:'number',step:'0.1',inputmode:'decimal',style:'max-width:7rem'}); const l = h('label',{class:'f small'}, h('span',null,''), t); rows.append(l); name(); return t; };
+    const name = () => { [...rows.children].forEach((l, i) => { l.firstChild.textContent = min() > 1 ? 'Fridge '+(i + 1)+', in °F' : 'What does it read, in °F?'; }); less.hidden = min() < 2; };
+    const less = h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (min() > 1) rows.lastChild.remove(); name(); }},'One fewer');
+    const save = () => { const ins = [...rows.querySelectorAll('input')], bad = ins.find(t => t.value.trim() === '' || !isFinite(+t.value) || +t.value < -40 || +t.value > 130);
+      if (bad){ bad.focus(); return toast(bad.value.trim() === '' ? 'Type what the thermometer reads.' : 'Check that number: '+bad.value); } go(ins.map(t => +t.value)); };
+    for (let i = 0; i < Math.min(8, Math.max(1, last ? last.f.length : 1)); i++) add();
+    rows.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
+    const b = h('div',{class:'cl-tempbox',role:'group','aria-label':'Fridge and cooler temperatures'}, rows,
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save reading'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (min() < 8) add().focus(); }},'+ Another fridge'), less));
+    b.save = save; return b; };
+  // The record, for the owner and managers: on screen for two weeks, printed for 90 days.
+  function tempCard(){ const t = today(), all = tempsOf(addDays(t, -90), t); if (!all.length) return null;
+    const line = r => A.fmtDate(r.d)+', '+clockT(r.at)+' · '+tempText(r.f)+(tooWarm(r.f) ? ' · TOO WARM' : '')+' · '+shownName(r.by);
+    const print = () => { const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print'); const d = w.document; d.title = 'Fridge and cooler temperatures';
+      const put = (tag, txt, to) => { const e = d.createElement(tag); if (txt != null) e.textContent = txt; (to || d.body).append(e); return e; };
+      d.body.style.cssText = 'font:14px/1.5 system-ui;margin:2rem'; put('h1', A.site().name); put('p', 'Fridge and cooler temperatures, '+A.fmtDate(addDays(t, -90))+' to '+A.fmtDate(t)+'. Cold food is held at 41°F or colder.');
+      const tb = put('table'); tb.style.cssText = 'border-collapse:collapse;width:100%'; const row = (c, tag) => { const r = put('tr', null, tb); c.forEach(x => { put(tag, x, r).style.cssText = 'border:1px solid #999;padding:4px 8px;text-align:left'; }); };
+      row(['Date', 'Time', 'Reading', 'Over 41°F?', 'Who'], 'th'); all.forEach(r => row([A.fmtDate(r.d), clockT(r.at), tempText(r.f), tooWarm(r.f) ? 'Yes' : 'No', shownName(r.by)], 'td')); w.focus(); w.print(); };
+    const two = all.filter(r => r.d >= addDays(t, -14));
+    return h('details',{class:'card cl-temps'}, h('summary',null, h('b',null,'🌡️ Fridge and cooler temperatures'), h('span',{class:'small muted'},' · last 90 days: '+all.length)),
+      h('ul',{class:'small'}, two.map(r => h('li',null, tooWarm(r.f) ? h('b',{style:'color:var(--red)'}, line(r)) : line(r)))), h('button',{class:'btn ghost sm',type:'button',onclick:print},'🖨️ Print for the inspector')); }
+  // "Take done photos": one photo can go on the step (the same camera as the photo a documented person adds)
+  const PHOTO_STEP = /\b(done|finished|after) photos?\b/i, photoNow = {};
   // Once ticked, the step's line says what was saved and the empty box keeps the space, so the rows under it don't move up
   // under the next tap. was: the height of the step and its box before the tick (the step's line can grow by a line).
   const soldBx = row => { const b = row.nextElementSibling; return b && b.classList.contains('cl-soldbox') ? b : null; };
@@ -2721,7 +2766,7 @@
     { const di = steps.findIndex(t => !stepOff(t) && DRAWER_STEP.test(t)), per = person(who);
       if (di >= 0 && !done[tickId(done, part, di)] && !bossHere() && A.tillTrainBadge && A.tillTrainBadge(who, (per || {}).tier))
         list.append(h('p',{class:'cl-train',style:'margin:.4rem 0'}, h('a',{class:'btn sm',href:'#/cashtrain'},'Take the 5-min cash quiz now (needed before you count the drawer) ›'))); }
-    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
+    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.temps ? ' · '+tempText(x.temps) : '')+(x.photo ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
     const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
       if (b) b.textContent = doneText(k); if (doneText(k) !== saidN){ saidN = doneText(k); clSay.textContent = saidN; } if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
       card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
@@ -2739,6 +2784,15 @@
       // a stop time sent to the owner ticks Clock out (anchor 7), marked as a time fix (anchor 10)
       const stopDone = () => { const n2 = X().checks[key] = X().checks[key] || {}; id = idNow(); if (!n2[id]) n2[id] = {t:task, by:who, at:new Date().toISOString(), photo:null, fix:true}; saved(); };
       const soldGo = nt => { soldNote[key+'|'+task] = nt; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); };
+      const tempGo = f => { tempNow[key+'|'+task] = f; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); };
+      // after the tick: the red steps when it's too warm, and a second reading that leaves the first one on the record
+      const tempDone = f => { let n = row.nextElementSibling; while (n && /cl-(tempbox|warm|tempmore)/.test(n.className)){ const z = n.nextElementSibling; n.remove(); n = z; }
+        const more = h('p',{class:'cl-tempmore'}, h('button',{class:'linkbtn small',type:'button',onclick:() => { const bx = tempBox(v => { const n2 = X().checks[key] = X().checks[key] || {}, at = new Date().toISOString();
+          n2._temps = (n2._temps || []).concat({at, by:who, part, f:v}).slice(-40); const tk = n2[idNow()]; if (tk) tk.temps = v; if (saved()) tempDone(v); }); more.replaceWith(bx); bx.querySelector('input').focus(); }},'Add a new reading'));
+        row.after(...(tooWarm(f) ? [warmBox(f)] : []), more); };
+      const photoBits = () => { const now = (X().checks[key] || {})[idNow()], o = row.nextElementSibling; if (o && o.classList.contains('cl-photo')) o.remove();
+        row.after(h('div',{class:'cl-photo'}, now && now.photo ? h('details',null, h('summary',{class:'small'},'See the photo'), h('img',{src:now.photo,alt:'Photo for: '+task,class:'proof'}))
+          : now ? null : h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await A.scanner.photo({max:640, quality:0.6}); if (!p) return; photoNow[key+'|'+task] = p; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); }},'📷 Add a photo and tick'))); };
       const tick = h('input',{type:'checkbox',checked:!!x,onchange:e => { const want = e.target.checked;
         tickQ = tickQ.then(() => doTick(e, want)).catch(err => { console.error(err); tick.checked = false; toast('That tick did not save. Tap it again.'); }); }});
       const doTick = async (e, want) => {
@@ -2791,10 +2845,16 @@
           if (inp && inp.value.trim()) return bx.save(); if (inp){ inp.focus(); return toast('Write what sold out, or tap Nothing sold out.'); }
           const nb = soldBox(soldGo); row.after(nb); return nb.querySelector('input').focus(); } // unticked since the list was drawn
         delete soldNote[sk];
-        let photo = null;
-        if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
+        const isTemp = TEMP_STEP.test(task), temps = isTemp ? tempNow[sk] : null;
+        if (isTemp && !temps){ e.target.checked = false; paint(); let bx = row.nextElementSibling; if (!bx || !bx.classList.contains('cl-tempbox')){ bx = tempBox(tempGo); row.after(bx); }
+          const first = bx.querySelector('input'); if (first && first.value.trim()) return bx.save(); if (first) first.focus(); return toast('Type the reading first, then it ticks.'); }
+        delete tempNow[sk];
+        let photo = photoNow[sk] || null; delete photoNow[sk];
+        if (needPhoto && !photo){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         const hOf = el => el ? el.getBoundingClientRect().height : 0, soldH = sold != null ? hOf(row) + hOf(soldBx(row)) : 0;
-        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null); if (!saved()) return; if (ck) A.route();
+        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null, temps ? {temps} : null);
+        if (temps) now._temps = (now._temps || []).concat({at:now[id].at, by:who, part, f:temps}).slice(-40);
+        if (!saved()) return; if (temps) tempDone(temps); if (photo) photoBits(); if (ck) A.route();
         if (A.toastDone) A.toastDone('tick:'+key+'|'+task); // anchor 20 (a10): ticked again, so "Unticked: … Undo" goes
         if (sold != null) soldDone(row, soldH);
         if (sold){ const R = Array.isArray(S().requests) ? S().requests : (S().requests = []); R.unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:'', t:sold, kind:'out', asked:false, status:'open'}); A.save(); toast('Ticked. "'+sold+'" is on the reorder list.'); }
@@ -2814,6 +2874,8 @@
       // okBy: whose PIN allowed taking off someone else's tick. That kind of untick is kept in _off for the owner.
       const untick = (was, okBy, late) => { const now = X().checks[key] = X().checks[key] || {}, wid = id = idNow(); if (!now[wid]){ paint(); return true; }
         delete now[wid]; let note = null; const sb = SOLD_STEP.test(task) && row.nextElementSibling; if (sb && sb.classList.contains('cl-soldbox')) sb.replaceWith(soldBox(soldGo));
+        if (TEMP_STEP.test(task)){ tempDone([]); row.nextElementSibling.replaceWith(tempBox(tempGo)); } // the reading itself stays on the record
+        if (A.scanner && A.scanner.photo && PHOTO_STEP.test(task)) setTimeout(photoBits, 0);
         if (was && was.by && (late || !A.samePerson(was.by, who))){ note = {t:task, by:was.by, at:was.at, off:who || '', offAt:new Date().toISOString()};
           if (late) note.late = true;
           if (okBy && !A.samePerson(okBy, who)) note.ok = okBy; now._off = (now._off || []).concat(note).slice(-20); }
@@ -2831,9 +2893,11 @@
       if (trainB) trainB.addEventListener('click', e => e.stopPropagation());
       // fixp2 (p06): the tick box is named by its step only, not by the links and notes after it
       const stepId = 'clstep-'+(++clIds); tick.setAttribute('aria-labelledby', stepId);
-      row.append(tick, h('span',null, h('span',{id:stepId},stepText(task)), lastCust, ...stepLinks(task), trainB ? ' ' : null, trainB, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
+      row.append(tick, h('span',null, h('span',{id:stepId},stepText(task)), lastCust, ...stepLinks(task, part), trainB ? ' ' : null, trainB, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
       list.append(row);
       if (SOLD_STEP.test(task) && !x) list.append(soldBox(soldGo));
+      if (TEMP_STEP.test(task)){ if (!x) list.append(tempBox(tempGo)); else tempDone(x.temps || []); }
+      if (A.scanner && A.scanner.photo && PHOTO_STEP.test(task)) photoBits();
       // Dec 27 anchor 10 (a12): a stop time being typed comes back after a redraw, until it is sent or cancelled
       if (part === 'close' && /\bclock out\b/i.test(task) && !(X().checks[key] || {})[idNow()]){ const p = myClockOn() ? mePerson() : person(who); if (p && draftFor(p, 'list')) stopBox(row, p, stopDone); } });
     card.append(list);
@@ -2896,7 +2960,7 @@
       const left = () => { X().reports = X().reports || []; X().reports.unshift({id:uid(), site:S().site, date:today(), task:t, by:per.n, me:A.me(), at:new Date().toISOString(), photo:null, note:'Left for the owner at clock-out', status:'open', left:true});
         if (A.pushOut) A.pushOut('reports', 'Step not done', String(t).slice(0, 120), '#/checklists'); A.save(); mark('↷ Left for the owner'); };
       // the drawer step ticks itself from a real count, a photo step needs its photo, the sold-out step asks what: those open their screen
-      const own = DRAWER_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/till/out'},'Cash drawer ›') : (person(per.n) || {}).photoProof || SOLD_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/checklists'},'Checklist ›')
+      const own = DRAWER_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/till/out'},'Cash drawer ›') : (person(per.n) || {}).photoProof || SOLD_STEP.test(t) || TEMP_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/checklists'},'Checklist ›')
         : h('button',{class:'btn quiet sm',type:'button','aria-label':'Done: '+t,onclick:done},'Done');
       if (own.tagName === 'A') own.setAttribute('aria-label', own.textContent.replace(' ›', '')+': '+t); // fixw36 (a12): each button names its step
       r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button','aria-label':'Leave for the owner: '+t,onclick:left},'Leave for the owner'))); return r; };
@@ -3720,7 +3784,7 @@
       const long = ['open','close'].filter(k => (L[k]||[]).length > 9);
       if (long.length) f.append(h('p',{class:'msg'}, 'Your '+long.map(k => k === 'open' ? 'opening' : 'closing').join(' and ')+' list has more than 9 steps. Short lists get done: keep the 5 to 9 steps that really matter, and move the rest to a how-to note.'));
       // Ticking comes first, editing one tap below (bot playtest, Dec 9: the owner tapped "Open the store" and landed in an editor).
-      v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f)); toCard();
+      v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f)); const tc = tempCard(); if (tc) v.append(tc); toCard();
       const reps = (X().reports || []).filter(r => r.site === S().site);
       v.append(h('div',{class:'card'}, h('h2',null,'Reports: steps not done and repairs'),
         h('p',{class:'small muted'},'A report with a photo is a record, not hearsay. Talk it through with the person before it goes in their file.'),
@@ -3750,10 +3814,11 @@
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
   // Teach your store (knowhow.js): add a taught job to the checklist in one tap; each step links to its how-to.
   // With the store facts layer (facts.js), the checklist is its open/close routines; otherwise the list kept here.
-  const curList = part => (A.facts && A.facts.checklist && A.facts.checklist(part)) || lists()[part] || [];
+  const curList = part => baseLists()[part] || [];
   A.checklistHas = (part, t) => curList(part).some(x => x.toLowerCase() === String(t).toLowerCase());
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
-    if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
+    if (A.facts && A.facts.ready()) return A.facts.setChecklist(part, next);
+    // kept here: both lists are written, or adding to one empties the other
     const L = baseLists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
   // Dec 26 anchor 3 (a10): someone already clocked out today (and not back in): the time they left, else ''.
   const outAtToday = name => { const L = punches().filter(p => dayOf(p.in) === today() && A.samePerson(whoOf(S().site, p), name));

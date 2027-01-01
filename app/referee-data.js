@@ -128,11 +128,14 @@
       'Not a discipline rule.'],
     // Dec 18 2026 (real counter mistake, no names): money taken for a book under a short name, never ordered, and a date promised.
     ['paidorder', 'Money', 'Taking money for a book we\'ll order: 1. Ring it up with the full title and ISBN, never a nickname or "custom sale" alone, and put their name and phone on the sale. If they say "two more" or "a book for dad", get the titles before they leave. 2. Before they leave, save it in the app (Order a book, with the amount in Deposit taken) so it shows as paid. 3. Don\'t promise a day until it\'s ordered. Say: "I\'ll text you the day it ships." 4. It gets ordered the same day, used copies above all: a used copy left in a basket or saved for later can sell to someone else overnight. 5. Check out one customer\'s books at a time, and clear the basket of anything else first, so nobody\'s order gets mixed in or left behind. A paid order that isn\'t ordered turns red on Are my orders all in?',
-    // Dec 22 2026 counter lesson: an ordered book arrived and nobody knew who it was for (rung up under a nickname), and
-    // another customer's delivered book couldn't be found in the store, so it had to be ordered again.
-    ['orderin', 'Money', 'A customer\'s ordered book came in: 1. Find who it\'s for: search the title in Are my orders all in? or Who\'s this?, never guess from the register. 2. Put it on the hold shelf behind the counter by last name, with a slip: name, phone, paid or still owes, today\'s date. 3. Mark it Arrived in the app and text them. 4. Can\'t tell who it\'s for? Hold shelf with a "Who is this for?" slip, and tell the owner today. A book that isn\'t on the hold shelf with a slip gets lost or sold.'],
       'You never have to remember it: the app does, and it nags until it\'s ordered.',
       'A paid order that never gets placed costs a customer\'s trust, often right before a holiday.',
+      'Not a discipline rule.'],
+    // Dec 22 2026 counter lesson: an ordered book arrived and nobody knew who it was for (rung up under a nickname), and
+    // another customer's delivered book couldn't be found in the store, so it had to be ordered again.
+    ['orderin', 'Money', 'A customer\'s ordered book came in: 1. Find who it\'s for: search the title in Are my orders all in? or Who\'s this?, never guess from the register. 2. Put it on the hold shelf behind the counter by last name, with a slip: name, phone, paid or still owes, today\'s date. 3. Mark it Arrived in the app and text them. 4. Can\'t tell who it\'s for? Hold shelf with a "Who is this for?" slip, and tell the owner today. A book that isn\'t on the hold shelf with a slip gets lost or sold.',
+      'The slip answers "whose is this?", so you never have to guess.',
+      'A book that came in and can\'t be found has to be bought twice.',
       'Not a discipline rule.'],
     ['giftcard', 'Money', 'A customer asks what\'s left on a gift card, or wants to use one: 1. Ask when they got it and how much it was for. 2. Look for that sale in the register\'s order history (search by date, amount or name). Gift cards may be rung up as a custom item there. 3. Found it and no later use: that\'s the amount. 4. Not sure what\'s left: don\'t guess. Take their name, number and the card\'s last 4 digits (if it has a number), and say: "I\'ll check with the owner and call you." Then tell the owner. 5. Using it today: write down the card, the amount used and the date, and tell the owner.',
       'Showing the screen answers it without any back and forth.',

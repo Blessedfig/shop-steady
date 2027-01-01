@@ -32,7 +32,7 @@
   const MONEY = n => '$' + (+n || 0).toFixed(2);
   // a unit's own list (units.js + rental-data.js, Dec 7): the standard steps plus the ones the rules and its features add
   const R = window.SSRentalData, infoOf = name => (A.unitInfo && A.unitInfo(name)) || null;
-  const stepsFor = name => R ? R.steps(U.TURNOVER, infoOf(name) || {}) : U.TURNOVER;
+  const stepsFor = (name, home) => home ? U.homeSteps() : R ? R.steps(U.TURNOVER, infoOf(name) || {}) : U.TURNOVER;
 
   // ---------- supplies: pure helpers (tests/upkeep-test.js) ----------
   // add asked-for items, skipping one already asked for (not yet bought) for the same unit
@@ -70,41 +70,44 @@
     const chip = item => { const b = h('button', {type:'button', class:'chip to-low', 'aria-pressed':'false'}, item);
       b.addEventListener('click', () => { if (low.has(item)) low.delete(item); else low.add(item); b.setAttribute('aria-pressed', String(low.has(item))); b.classList.toggle('on', low.has(item)); }); return b; };
     const other = h('input', {type:'text', maxlength:'80', placeholder:'Something else (e.g. light bulbs)', 'aria-label':'Something else that is low'});
-    const issue = h('textarea', {rows:'2', maxlength:'400', placeholder:'Broken, stained, missing, or left by the guest (optional)', 'aria-label':'Broken or left behind'});
+    const issue = h('textarea', {rows:'2', maxlength:'400', placeholder:t.home ? 'What, and which room (optional)' : 'Broken, stained, missing, or left by the guest (optional)', 'aria-label':t.home ? 'Broken or damaged' : 'Broken or left behind'});
     return h('div', {class:'card to-finish'}, h('h2', null, 'Before you leave'),
       h('p', null, h('b', null, 'Anything low or out?'), ' Tap each one. It goes straight on the supply list, so nobody has to ask.'),
       h('p', {class:'small muted'}, 'Cleaning kit'), h('div', {class:'row to-chips'}, U.SUPPLIES.kit.map(chip)),
-      h('p', {class:'small muted'}, 'For guests'), h('div', {class:'row to-chips'}, [...new Set(U.SUPPLIES.guest.concat(R ? R.chipsFor(infoOf(t.unit)) : []))].map(chip)), other,
-      h('p', null, h('b', null, 'Anything broken or left behind?')), issue,
+      ...(t.home ? [] : [h('p', {class:'small muted'}, 'For guests'), h('div', {class:'row to-chips'}, [...new Set(U.SUPPLIES.guest.concat(R ? R.chipsFor(infoOf(t.unit)) : []))].map(chip))]), other,
+      h('p', null, h('b', null, t.home ? 'Anything broken or damaged?' : 'Anything broken or left behind?')), issue,
       h('div', {class:'row'}, h('button', {type:'button', class:'btn', onclick:() => {
         const x = X(), T = x.turns.find(z => z.id === t.id), items = [...low].concat(other.value.trim() ? [other.value.trim()] : []);
-        T.end = now(); T.by = T.by || who(); T.low = items; T.issue = issue.value.trim(); T.doneN = Object.keys(T.done || {}).length; T.n = stepsFor(T.unit).length;
+        T.end = now(); T.by = T.by || who(); T.low = items; T.issue = issue.value.trim(); T.doneN = Object.keys(T.done || {}).length; T.n = stepsFor(T.unit, T.home).length;
         const added = ask(x.supplies, items, T.unit, who(), isoDay(new Date()), A.uid);
-        A.save(true); toast('Turnover done' + (added.length ? '. ' + added.length + ' on the supply list' : '') + '. Thank you!'); redraw(); }}, 'Finish turnover')));
+        A.save(true); toast((t.home ? 'Cleaning done' : 'Turnover done') + (added.length ? '. ' + added.length + ' on the supply list' : '') + '. Thank you!'); redraw(); }}, t.home ? 'Finish cleaning' : 'Finish turnover')));
   }
   function startCard(redraw){
     const x = peek(), card = h('div', {class:'card'}, h('h2', null, 'Start a turnover'));
+    // "Someone lives here": a house cleaning client. The rental list had the crew empty their fridge and check their drawers.
+    const lives = h('input', {type:'checkbox', checked:!!(x.turns.length ? x.turns[x.turns.length - 1].home : A.noCounter && A.noCounter())});
+    card.append(h('label', {class:'checkrow to-lives'}, lives, h('span', null, 'Someone lives here ', h('span', {class:'small muted'}, '(their food, drawers and closets are left alone)'))));
     if (x.units.length) card.append(h('p', {class:'small'}, 'Which unit?'), h('div', {class:'row'}, x.units.map(u => h('button', {type:'button', class:'btn', onclick:() => {
-      X().turns.push({id:A.uid(), unit:u, by:who(), start:now(), done:{}}); A.save(true); redraw(); }}, u))));
+      X().turns.push({id:A.uid(), unit:u, by:who(), start:now(), done:{}, home:lives.checked || undefined}); A.save(true); redraw(); }}, u))));
     const nm = h('input', {type:'text', maxlength:'40', placeholder:x.units.length ? 'Another unit' : 'The unit\'s name, e.g. Unit A', 'aria-label':'Unit name'});
     card.append(h('div', {class:'row'}, nm, h('button', {type:'button', class:'btn quiet sm', onclick:() => { const v = nm.value.trim(); if (!v) return toast('Type the unit\'s name.');
       if (!X().units.includes(v)) X().units.push(v); A.save(true); redraw(); }}, x.units.length ? 'Add unit' : 'Add')));
     return card;
   }
   function turnCard(t, redraw){
-    const all = stepsFor(t.unit), n = all.length, d = all.filter(s => (t.done || {})[s.id]).length, info = infoOf(t.unit);
-    const card = h('div', {class:'card'}, h('h2', null, t.unit + ' · turnover'),
+    const all = stepsFor(t.unit, t.home), n = all.length, d = all.filter(s => (t.done || {})[s.id]).length, info = infoOf(t.unit);
+    const card = h('div', {class:'card'}, h('h2', null, t.unit + (t.home ? ' · house cleaning' : ' · turnover')),
       h('p', {class:'small muted'}, 'Started ' + fmtT(t.start) + ' by ' + t.by + ' · ' + d + ' of ' + n + ' done'),
       h('div', {class:'gprog' + (d === n ? ' all' : '')}, h('div', {class:'gprog-bar'}, h('span', {style:'width:' + Math.round(d / n * 100) + '%'}))));
-    Object.entries(U.TURN_ROOMS).forEach(([k, [ic, name]]) => { const steps = all.filter(s => s.room === k && s.id !== 'low');
+    Object.entries(U.TURN_ROOMS).forEach(([k, [ic, name]]) => { const steps = all.filter(s => s.room === k && s.id !== 'low'); if (!steps.length) return;
       card.append(h('h3', null, ic + ' ' + name), h('ol', {class:'gsteps to-steps'}, steps.map(st => stepRow(t, st, redraw)))); });
     // what's different about this unit, before the first step
     const know = info && ((info.quirks || []).length || info.checkout || info.supplies) ? h('div', {class:'card to-know'}, h('h2', null, 'Before you start: ' + t.unit),
-      info.checkin ? h('p', {class:'small'}, h('b', null, 'Next guest can arrive at '), (m => m ? ((+m[1] + 11) % 12 + 1) + (m[2] === '00' ? '' : ':' + m[2]) + (+m[1] < 12 ? ' AM' : ' PM') : info.checkin)(String(info.checkin).match(/^(\d{1,2}):(\d{2})$/))) : null, info.supplies ? h('p', {class:'small'}, h('b', null, 'Supplies and spare linens: '), info.supplies) : null,
+      info.checkin && !t.home ? h('p', {class:'small'}, h('b', null, 'Next guest can arrive at '), (m => m ? ((+m[1] + 11) % 12 + 1) + (m[2] === '00' ? '' : ':' + m[2]) + (+m[1] < 12 ? ' AM' : ' PM') : info.checkin)(String(info.checkin).match(/^(\d{1,2}):(\d{2})$/))) : null, info.supplies ? h('p', {class:'small'}, h('b', null, 'Supplies and spare linens: '), info.supplies) : null,
       (info.quirks || []).length ? h('ul', {class:'small'}, info.quirks.map(q => h('li', null, q))) : null,
       h('a', {class:'small', href:'#/units/' + encodeURIComponent(t.unit)}, 'This unit\'s whole sheet →')) : null;
     return [know, card, finishCard(t, redraw),
-      h('p', {class:'small'}, h('button', {type:'button', class:'linkbtn small', onclick:() => { if (!confirm('Cancel this turnover? Ticks are lost.')) return; const x = X(); x.turns = x.turns.filter(z => z.id !== t.id); A.save(true); redraw(); }}, 'Cancel this turnover'))];
+      h('p', {class:'small'}, h('button', {type:'button', class:'linkbtn small', onclick:() => { if (!confirm('Cancel this turnover? Ticks are lost.')) return; const x = X(); x.turns = x.turns.filter(z => z.id !== t.id); A.save(true); redraw(); }}, t.home ? 'Cancel this cleaning' : 'Cancel this turnover'))].filter(Boolean); // no sheet for this unit: nothing (it printed "null")
   }
 
   // ---------- 3 + 4: supplies ----------
