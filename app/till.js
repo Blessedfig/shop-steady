@@ -1678,7 +1678,14 @@
                   ' at the start)'
                 : '') +
               (o.inNote ? ' · Note: ' + o.inNote : '') +
-              (o.clockedOut ? ' · counted in with no clock-in on record' : ''),
+              // fixp7 (p18): not while this person's start time waits for the owner's OK
+              (!o.clockedOut
+                ? ''
+                : window.SSShifts && SSShifts.startSentSay && SSShifts.startSentSay(o.who)
+                  ? ' · start time sent, waiting for an OK'
+                  : mine && window.SSShifts && SSShifts.clockedIn && SSShifts.clockedIn(o.who)
+                    ? ''
+                    : ' · counted in with no clock-in on record'),
           ),
           mine &&
             !o.events.length &&
@@ -2192,7 +2199,16 @@
       const cr = own
         ? []
         : (((S().handbook || {})[S().site] || {}).awayLog || []).filter(
-            x => x.sit === 'refund' && x.paid === 'cash' && x.how === 'full' && x.ok && !x.undone && x.at >= cashFrom,
+            x =>
+              x.sit === 'refund' &&
+              x.paid === 'cash' &&
+              x.how === 'full' &&
+              x.ok &&
+              !x.undone &&
+              // fixp7 (p18): a refund saved today before this count-in (the cash waited for the training or the count-in)
+              // counts too, unless an earlier count-out today already had it
+              (x.at >= cashFrom ||
+                (x.at >= dayStart() && !st.sessions.some(y => y.closeAt && y.closeAt > x.at && y.closeAt <= cashFrom))),
           );
       if (cr.length && !typed.has(refunds) && amt(refunds) === 0) {
         const n = r2(cr.reduce((a, x) => a + (+x.amt || 0), 0));
@@ -2204,11 +2220,11 @@
             h(
               'p',
               { class: 'small muted crfill' },
-              'Filled from ' +
+              'Filled from the returns saved today: ' +
                 cr.length +
                 ' cash refund' +
                 (cr.length > 1 ? 's' : '') +
-                ' logged in Need a decision? (' +
+                ' (' +
                 cr.map(x => money(x.amt) + ' at ' + A.fmtTime(x.at)).join(', ') +
                 "). The register's cash sales leave out refunds for older sales, so they go here. Refunded a sale from this same shift? Take that one off.",
             ),
