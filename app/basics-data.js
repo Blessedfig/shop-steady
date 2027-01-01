@@ -26,7 +26,7 @@
   // ======================= Set it up right =======================
   structure: {ch:'setup', ic:'🏛️', t:'Your business structure (LLC, S-corp)', min:4, who:'manager',
     now:'Your structure decides who pays if something goes wrong, and how you are taxed.',
-    tip:'New here? Your "business type" box is a big decision in disguise: it decides whether your house is safe if the store is sued.',
+    tip:'New here? Your business structure (sole owner, LLC and so on) decides how you are taxed and keeps store matters apart from your own. Five calm minutes now saves questions later.',
     short:['Most small shops are a sole proprietorship (you and the business are the same) or an LLC (a separate legal "person" that owns the store). An LLC protects your personal things from the business\'s debts and lawsuits, but only if you treat it as separate.',
       'For taxes, a one-owner LLC is taxed just like a sole proprietor (Schedule C on your own return). An S-corp is a tax choice an LLC can make later, once profit is steady, to save some self-employment tax.'],
     steps:['Write down what you are today: sole proprietor, single-member LLC, multi-member LLC or corporation. It is on your state filing and your EIN letter.',

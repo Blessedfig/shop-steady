@@ -170,7 +170,7 @@
   // (Needs you and the top of Expenses). Information only: nothing is blocked, and the limit stays the owner's.
   const ownerNow = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const byOthers = () => { const s = S(), hb = ((s.handbook || {})[s.site] || {}).away || {}, R = window.SSReferee, lim = +((hb.lim || {}).supplies != null ? hb.lim.supplies : R && R.LIMIT_DEFAULTS ? R.LIMIT_DEFAULTS.supplies : 40) || 0;
-    return {lim, L:ownerNow() ? (s.exp || []).filter(x => x.by && !x.seen && x.site === s.site && (+x.amt || 0) > lim) : []}; };
+    return {lim, L:ownerNow() ? (s.exp || []).filter(x => x.by && !x.seen && !(A.me && A.samePerson && A.samePerson(x.by, A.me())) && x.site === s.site && (+x.amt || 0) > lim) : []}; };
   // fixp9 (p19): a likely copy: same store, same amount, same payee (or note) within 7 days. saved: x is in the list.
   const twinOf = (x, saved) => { const k = y => String(y.payee || y.note || '').trim().toLowerCase(), t = Date.parse(x.date);
     return k(x) ? (S().exp || []).find(y => y !== x && (saved || y.id !== x.id) && !y.notStore && y.site === x.site && +y.amt === +x.amt && k(y) === k(x) && Math.abs(Date.parse(y.date) - t) <= 7 * 864e5) || null : null; };

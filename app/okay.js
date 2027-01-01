@@ -351,7 +351,7 @@
     card.append(h('p',null, h('b',null, money(b.spent || 0)), ' of ' + money(b.cap || 0) + ' this month · ' + (b.calls || 0) + ' AI calls'),
       h('div',{class:'meter', role:'img', 'aria-label':pct + '% of the cap used', style:'height:8px;background:var(--line,#ddd);border-radius:4px'}, h('div',{style:'height:8px;border-radius:4px;background:var(--accent,#2f5d50);width:' + pct + '%'})),
       h('p',{class:'small muted'}, (plan != null ? 'Your plan includes ' + money(plan) + ' of AI a month; you never pay Claude yourself or need a key. ' : '') +
-        'Every AI helper in the app counts here (Ask, reading photos and papers, note tidying, the phone line, these overnight drafts). Arrivals, reorder drafts, ad ideas and the usual email answers are free plain checks. At the limit each helper switches to its by-hand way until the 1st; nothing stops working.'));
+        'Every AI helper in the app counts here (Ask, reading photos and papers, note tidying, the phone line, these drafts). Arrivals, reorder drafts, ad ideas and the usual email answers are free plain checks. At the limit each helper switches to its by-hand way until the 1st; nothing stops working.'));
     if (rank() < 4) return card;
     const most = st.plan != null ? +st.plan : 500;
     const cap = h('input',{type:'number', min:'0', max:String(most), step:'1', value:String(st.cap), 'aria-label':'Monthly AI limit in dollars', style:'width:6em'});
@@ -422,7 +422,7 @@
     redraw();
   }
 
-  A.register({id:'okay', name:'Waiting for your OK', what:'Claude does the legwork overnight (boxes that have likely arrived, reorder drafts, expenses from receipt emails, answers to supplier emails, one thing a week to advertise) and a person taps OK before anything reaches orders, expenses or Shopify. Emails and ads are drafts only: a person sends them and pays for them. Logged, undoable, with a monthly cap.', tiers:['lead','manager','owner'],
+  A.register({id:'okay', name:'Waiting for your OK', what:'The legwork as drafts (boxes that have likely arrived, reorder drafts, expenses from receipt emails, answers to supplier emails, one thing a week to advertise) and a person taps OK before anything reaches orders, expenses or Shopify. Emails and ads are drafts only: a person sends them and pays for them. Logged, undoable, with a monthly cap.', tiers:['lead','manager','owner'],
     views:{okay:{t:'Waiting for your OK', ic:'✅', render:view, min:'lead', area:'home', group:'Start here'}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('okay')) t.modules.push('okay'); });
 

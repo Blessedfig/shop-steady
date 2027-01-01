@@ -87,10 +87,11 @@
   }
   function shopKeysBody(){
     return h('div',null, h('p',{class:'small'},'Your store\'s own private Shopify app. The keys go in Supabase only, never in the app or a chat.'),
-      ol([h('span',null,'Open the Shopify Dev Dashboard (same Shopify login), open Downtown Stube under Apps, or Create app with that name. ', ext('https://dev.shopify.com/dashboard','Open Dev Dashboard')),
-          h('span',null,'Under Versions, the App URL and Redirect URL must both be ', h('code',{style:'word-break:break-all'}, (cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),' ', copyBtn((cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),'.'),
-          'On the app\'s Overview, copy the Client ID and the Client secret.',
-          h('span',null,'In Supabase secrets, add ', h('code',null,'SHOPIFY_CLIENT_ID'),' and ', h('code',null,'SHOPIFY_CLIENT_SECRET'),', then Save. ', ext(A.SUPA.secrets(),'Open Supabase secrets'))]));
+      ol([h('span',null,'Open the Shopify Dev Dashboard (same Shopify login), tap Create app and name it Downtown Stube (made one already? Open it under Apps). ', ext('https://dev.shopify.com/dashboard','Open Dev Dashboard')),
+          h('span',null,'In the app\'s version settings, set the App URL and the Redirect URL to ', h('code',{style:'word-break:break-all'}, (cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),' ', copyBtn((cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),'.'),
+          'Release the version. Open the app\'s Settings and copy the Client ID and the Secret.',
+          h('span',null,'In Supabase secrets, add ', h('code',null,'SHOPIFY_CLIENT_ID'),' and ', h('code',null,'SHOPIFY_CLIENT_SECRET'),', then Save. ', ext(A.SUPA.secrets(),'Open Supabase secrets')),
+          'Back in the Dev Dashboard: Distribution, then Custom distribution. Enter your .myshopify.com address and open the install link.']));
   }
   function aiBody(){
     return h('div',null, h('p',{class:'small'},'One key turns on every helper that reads or writes for you. It is billed by use; the app caps each person per day.'),

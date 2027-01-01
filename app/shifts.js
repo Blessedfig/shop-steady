@@ -286,8 +286,14 @@
   const punches = () => (X().punches[S().site] = X().punches[S().site] || []);
   // Opening and closing lists are store routines (facts.js, table store_routines) once supabase/facts.sql has run:
   // the same rows the training database, the handbook and June read. Before that, the list saved here.
-  const baseLists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
-    return X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail; };
+  // theo 033: one opening job taught as a how-to used to become the whole list (Opening 0/1, Closing 0/0). While the saved
+  // opening and closing jobs are only taught how-tos (they carry steps; a list line doesn't), the starter list stays and they join it.
+  const startLists = () => X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail;
+  const taughtOnly = () => { if (!A.facts || !A.facts.routines) return false; const L = A.facts.routines({all:true}).filter(r => r.when === 'open' || r.when === 'close');
+    return L.length > 0 && L.every(r => (r.steps || []).length); };
+  const baseLists = () => { if (taughtOnly()){ const L = startLists(), mix = p => { const b = (L[p] || []).slice(), low = b.map(t => t.toLowerCase()); return b.concat((A.facts.checklist(p) || []).filter(t => !low.includes(String(t).toLowerCase()))); }; return {open:mix('open'), close:mix('close')}; }
+    const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
+    return startLists(); };
   // w31 (a06): a store with no register sending sales in gets "Type today's register total" last on the closing list
   // (managers and the owner, who can type sales). It ticks itself when today's sales are saved. Never saved into the
   // store's own list (the editor reads baseLists), and added last so no other step's tick moves.
@@ -2765,7 +2771,7 @@
     const needPhoto = !!(person(who) || {}).photoProof; // on only for someone with a documented performance issue
     card.append(h('div',{class:'seg',role:'group','aria-label':'Which checklist'}, Object.keys(PARTS).map(k => { const c = checkCount(k);
       return h('button',{type:'button','data-part':k,'aria-pressed':String(k === part),class:k === part ? 'on' : null,onclick:()=>{ partPick = k; clJumpAt = 0; A.route(); }}, PARTS[k]+' '+c.done+'/'+c.total); })));
-    const c = checkCount(part), doneText = c => c.total && c.done === c.total ? 'All '+c.total+' done. '+(part === 'close' && steps.some((t, i) => ownStep(t) && !tickId(X().checks[key] || {}, part, i)) ? 'One more for you: today\'s sales.' : 'Thank you!') : c.done+' of '+c.total+' done';
+    const c = checkCount(part), doneText = c => c.total && c.done === c.total ? 'All '+c.total+' done. '+(part === 'close' && steps.some((t, i) => ownStep(t) && !tickId(X().checks[key] || {}, part, i)) ? 'One more for you: today\'s sales.' : 'Thank you!') : c.done+' of '+c.total+' done'+(steps.some((t, i) => ownStep(t) && tickId(X().checks[key] || {}, part, i)) ? ', and your own step (sales typed) ✓' : '');
     card.append(h('div',{class:'cl-progress'}, h('b',null, doneText(c)),
       part === 'close' && A.VIEWS.handoff && A.viewOn('handoff') ? h('a',{class:'btn ghost sm',href:'#/handoff'},'🔁 Note for the next shift') : null,
       h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+(c.total ? Math.round(100*c.done/c.total) : 0)+'%'}))));
@@ -3837,9 +3843,11 @@
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
   // Teach your store (knowhow.js): add a taught job to the checklist in one tap; each step links to its how-to.
   // With the store facts layer (facts.js), the checklist is its open/close routines; otherwise the list kept here.
-  const curList = part => (A.facts && A.facts.checklist && A.facts.checklist(part)) || lists()[part] || [];
+  const curList = part => baseLists()[part] || [];
   A.checklistHas = (part, t) => curList(part).some(x => x.toLowerCase() === String(t).toLowerCase());
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
+    // the first line added beside taught how-tos: the other list's starter steps are saved with it
+    if (taughtOnly()){ const other = part === 'open' ? 'close' : 'open', keep = curList(other); return A.facts.setChecklist(other, keep).then(() => A.facts.setChecklist(part, next)); }
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = baseLists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
   // For How it went (handoff.js): from day d to day e, who worked and how long, the opening and closing steps nobody ticked on

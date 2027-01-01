@@ -163,6 +163,11 @@
       "This is a copy to read and keep. The app can't load it back in, so it does not replace the store's backups.",
       '',
       "What's inside",
+      ...(r.daily
+        ? [
+            '  daily-sales.csv     Every day with its sales, sales tax, refunds, cash and card. Opens in any spreadsheet.',
+          ]
+        : []),
       '  this-device.json    The app as this device had it, including changes not sent yet.',
       "  this-device/        Each area of this device's copy as a spreadsheet file (.csv).",
       '  records/            One file per kind of record (vendors, purchase_orders, team_voice, ok_items and so on).',
@@ -211,6 +216,8 @@
           device.push([k, c.n]);
         });
       device.forEach(([k, n]) => counts.push(['this device: ' + k, n]));
+      if (o.daily) z.add('daily-sales.csv', o.daily);
+      else if (o.daily === null) missing.push('daily-sales.csv: the numbers would not load');
     }
     if (o.sb) {
       say('Asking what there is…');
@@ -309,7 +316,7 @@
         counts.push(['files/' + b, n]);
       }
     }
-    z.add('READ-ME.txt', readme({ at, by: o.by, missing, counts, only }));
+    z.add('READ-ME.txt', readme({ at, by: o.by, missing, counts, only, daily: !only && !!o.daily }));
     return { blob: z.done(), missing, counts, failed, noServer, device };
   }
 

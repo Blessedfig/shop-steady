@@ -3338,6 +3338,7 @@
     const c = await compute(+k.slice(0, 4), site),
       m = c.months.find(x => x.k === k);
     if (!m) return toast('Nothing for that month.');
+    const daily = await dailyRows(c, k);
     const rows = c.rows.filter(r => r.x.date.startsWith(k)),
       cats = {};
     rows.forEach(r => {
@@ -3399,9 +3400,183 @@
         [],
         ['Date', 'Paid to', 'Category', 'Amount', 'Schedule C line', 'Note'],
         ...rows.map(r => [r.x.date, r.x.payee || '', r.x.cat, f(r.x.amt), r.line, r.x.note || '']),
+        // Jan 2027 (hal 048): the month's page says this file has every line, so the days and refunds are here too
+        ...(daily.length ? [[], DAILY_HEAD, ...daily] : []),
       ]),
     );
     return true;
+  }
+  // Jan 2027 (hal 048): every day's sales in rows a person or an accountant can read. The sales column adds up to the same
+  // total as Money and Tax year (c = compute's answer): what a month has beyond its days gets one line of its own.
+  const DAILY_HEAD = [
+    'Date',
+    'Store',
+    'Sales before tax',
+    'Sales tax',
+    'Refunds',
+    'Gift cards sold',
+    'Cash',
+    'Card',
+    'Taken in',
+    'Note',
+  ];
+  async function dailyRows(c, only) {
+    const Y = await DB.year(c.y),
+      cents = n => Math.round((+n || 0) * 100) / 100,
+      f = n => (n == null || n === '' ? '' : cents(n).toFixed(2)),
+      nameOf = s => (A.setupOf(s) || {}).name || s,
+      here = A.shopHere(c.site),
+      shopSite = here ? (c.site === 'all' ? ((A.D.SITES || [])[0] || {}).id || S().site : c.site) : '',
+      shop = {},
+      out = [];
+    const ms = c.months.filter(m => !only || m.k === only);
+    if (here && ms.some(m => m.synced != null)) {
+      const from = ms[0].k + '-01',
+        to = A.addDays(ms[ms.length - 1].k + '-01', 32).slice(0, 8) + '01';
+      if (A.demo)
+        for (let d = from; d < to; d = A.addDays(d, 1)) {
+          const n = A.demoSales(d, A.addDays(d, 1)).net;
+          if (n) shop[d] = n;
+        }
+      else if (A.sb)
+        for (let i = 0; i < 200; i++) {
+          const r = await A.sb
+            .from('shopify_order_lines')
+            .select('line_id,day,net')
+            .gte('day', from)
+            .lt('day', to)
+            .eq('cancelled', false)
+            .order('line_id')
+            .range(i * 1000, i * 1000 + 999);
+          if (r.error) break; // the month's own line below still makes the total right
+          (r.data || []).forEach(
+            x => (shop[String(x.day).slice(0, 10)] = (shop[String(x.day).slice(0, 10)] || 0) + +x.net),
+          );
+          if ((r.data || []).length < 1000) break;
+        }
+    }
+    const shuts = s =>
+      Object.assign({}, ((S().duties || {})[s] || {}).shut || {}, ((S().shifts || {}).closed || {})[s] || {});
+    const sites = c.site === 'all' ? (A.D.SITES || []).map(x => x.id) : [c.site];
+    for (const m of ms) {
+      const list = A.daySales.typed(m.k + '-01', m.k + '-32', c.site),
+        rows = [],
+        firstShop = Object.keys(shop)
+          .filter(d => d.startsWith(m.k))
+          .sort()[0];
+      let got = 0;
+      Object.keys(shop)
+        .filter(d => d.startsWith(m.k) && m.synced != null)
+        .forEach(d => {
+          got += cents(shop[d]);
+          rows.push([
+            d,
+            nameOf(shopSite),
+            f(shop[d]),
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            'From Shopify. Its sales tax and cash are in Shopify’s own reports',
+          ]);
+        });
+      // the same rule as compute above: a typed day counts only before Shopify's first day of that month
+      list.forEach(x => {
+        const over = m.synced != null && firstShop && x.d >= firstShop,
+          month = !over && monthWins(Y, x.site, m.k),
+          n = over || month ? null : x.net;
+        got += n || 0;
+        rows.push([
+          x.d,
+          nameOf(x.site),
+          f(n),
+          f(x.tax || 0),
+          f(x.refunds || 0),
+          f(x.gcSold || 0),
+          f(x.cash),
+          f(x.card),
+          f(x.total || 0),
+          over
+            ? 'Not counted: Shopify has this day'
+            : month
+              ? 'Not counted: the month’s typed total is used'
+              : x.rung
+                ? 'Rung up here'
+                : x.closedNoSales
+                  ? 'Closed, no sales'
+                  : '',
+        ]);
+      });
+      sites.forEach(s =>
+        Object.entries(shuts(s)).forEach(([d, why]) => {
+          if (why && d.startsWith(m.k) && !rows.some(r => r[0] === d && r[1] === nameOf(s)))
+            rows.push([
+              d,
+              nameOf(s),
+              '0.00',
+              '',
+              '',
+              '',
+              '',
+              '',
+              '',
+              'Closed' + (typeof why === 'string' ? ': ' + why : ''),
+            ]);
+        }),
+      );
+      rows.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+      const rest = m.sales == null ? 0 : cents(m.sales - got);
+      if (rest)
+        rows.push([
+          m.k,
+          '',
+          f(rest),
+          m.tax ? f(m.tax.amt) : '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          'The rest of the month, not kept day by day' + (m.typed != null ? ' (typed as a month total)' : ''),
+        ]);
+      out.push(...rows);
+    }
+    return out;
+  }
+  async function dailyCsv(list) {
+    const rows = [];
+    for (const c of list) rows.push(...(await dailyRows(c)));
+    const sum = Math.round(rows.reduce((a, r) => a + (+r[2] || 0), 0) * 100) / 100;
+    return rows.length
+      ? toCsv([
+          DAILY_HEAD,
+          ...rows,
+          [
+            'Total',
+            '',
+            sum.toFixed(2),
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            'Sales before tax = taken in, less refunds, sales tax and gift cards sold',
+          ],
+        ])
+      : '';
+  }
+  // The full download: every year with sales in it, all stores. '' when there is nothing, or for anyone but the owner.
+  async function dailyAll() {
+    if (!isOwner()) return '';
+    const now = new Date().getFullYear(),
+      firsts = A.daySales.typed('1900-01-01', '2999-01-01', 'all').map(x => +x.d.slice(0, 4)),
+      site = (A.D.SITES || []).length > 1 ? 'all' : S().site,
+      list = [];
+    for (let y = Math.max(2000, Math.min(now - 3, ...firsts)); y <= now; y++) list.push(await compute(y, site));
+    return dailyCsv(list);
   }
   // fixp12 (p28 #2): the four year files as functions, so Year-end for your accountant can put them in one zip
   function yearFiles(c) {
@@ -3419,7 +3594,7 @@
             'Income',
             '1',
             c.salesTotal.toFixed(2),
-            'Shopify sales after discounts, before sales tax' +
+            (c.shopOn ? 'Shopify sales after discounts, before sales tax' : 'Sales after discounts, before sales tax') +
               (c.monthsMissing.length ? '; missing: ' + c.monthsMissing.map(m => m.n).join(' ') : ''),
           ],
           [
@@ -5084,7 +5259,7 @@
               when +
               '.'
         : amount == null
-          ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
+          ? 'Next estimated tax is due ' + when + '. Add your ' + c.y + ' sales to see how much.'
           : amount > 0 && !opened && askOpen.length
             ? gapSay +
               'Next payment: about ' +
@@ -6434,6 +6609,8 @@
     loanMath,
     payCsv,
     monthCsv,
+    dailyCsv,
+    dailyAll,
     yearFiles,
     nec1099,
     depFor,

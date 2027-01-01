@@ -220,7 +220,7 @@
       },
       {
         t: 'Claude, up to your plan’s monthly amount',
-        line: 'It reads receipts, answers questions and drafts overnight. No key and no separate bill. If it runs out, every screen has a by-hand way.',
+        line: 'It reads receipts, answers questions and writes drafts for you. No key and no separate bill. If it runs out, every screen has a by-hand way.',
         ok: has('ai'),
       },
       books() && {

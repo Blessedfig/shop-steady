@@ -33,7 +33,9 @@
       .filter(k => !LOCAL_ONLY.includes(k))
       .forEach(k => (out[k] = S()[k]));
     try {
-      const r = await window.SSTakeout.build({ sb: A.demo ? null : A.sb, state: out, by: A.me(), say, only });
+      // each day's sales as a plain spreadsheet (owner only, the same totals as Money)
+      const daily = !only && A.books && A.books.dailyAll ? await A.books.dailyAll().catch(() => null) : '';
+      const r = await window.SSTakeout.build({ sb: A.demo ? null : A.sb, state: out, by: A.me(), say, only, daily });
       const a = h('a', {
         href: URL.createObjectURL(r.blob),
         download: 'downtown-stube-data-' + A.isoDay(new Date()) + (only ? '-missing-part' : '') + '.zip',

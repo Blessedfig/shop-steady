@@ -1506,7 +1506,8 @@
       rows.push({
         k: 'st',
         // December not due yet is listed, not "to do"
-        ok: ps.length ? !left.some(p => p.due < isoDay(new Date())) : null,
+        // and never ticked as done while a period with tax in it is not marked paid
+        ok: !ps.length ? null : left.some(p => p.due < isoDay(new Date())) ? false : left.length ? null : true,
         t: ps.length
           ? 'Sales tax: ' + paid.length + ' of ' + ps.length + ' periods marked paid'
           : 'Sales tax: no periods in the app for ' + ys,
@@ -1719,6 +1720,8 @@
       if (c && A.books.yearFiles) {
         const yf = A.books.yearFiles(c);
         for (const k of ['summary', 'detail', 'assets', 'je']) await yf[k]();
+        const dy = await A.books.dailyCsv([c]);
+        if (dy) grab('daily-sales-' + y + '.csv', dy);
       }
       if (A.payroll && A.payroll.yearRuns && A.payroll.yearRuns(y))
         grab('payroll-' + y + '.csv', A.payroll.yearFile(y));
