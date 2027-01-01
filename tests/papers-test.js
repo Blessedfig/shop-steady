@@ -51,7 +51,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     if (!(await main()).includes('signature.png')) bad(label + ' signature not saved'); else ok(label + ': signature saved');
     // vendor guides: Lunar has S-211 for Lunar + storefront on file
     await go('#/guide/lunar'); t = await main();
-    if (!t.includes('Papers this vendor needs') || !t.includes('sells only to real shops')) bad(label + ' Lunar guide missing papers panel or its why');
+    if (!t.includes('Papers this vendor needs') || !t.includes('proof of a real shop')) bad(label + ' Lunar guide missing papers panel or its why');
     if (!/You have everything this vendor asks for/.test(t)) bad(label + ' Lunar should be complete: ' + (await p.evaluate(() => document.querySelector('.papers-panel').textContent)).slice(0,400)); else ok(label + ': Lunar guide ticks every paper');
     if (label === 'phone'){ await p.evaluate(() => document.querySelector('.papers-panel').scrollIntoView()); await p.screenshot({path:OUT + '/papers-3-lunar-guide-phone.png', fullPage:false}); }
     await go('#/guide/macmillan'); t = await main();

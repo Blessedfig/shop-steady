@@ -908,7 +908,7 @@
      ],
      [
       "june",
-      "Same company. New name since last winter. Fill in their form, then watch for the email.",
+      "Same company. New name since last winter. Fill in their form, watch for email.",
       70
      ],
      [

@@ -593,7 +593,7 @@
       refs:'Only the credit section asks (it also has a personal guarantee). Prepay skips it.', financials:'The credit section asks for yearly sales.'},
     lunar:{s211:'Lunar won\'t ship until it has checked your resale certificate. A seller\'s permit alone isn\'t enough.',
       storefront:'Lunar may ask by email for proof of a real shop. A storefront photo is proof they accept.',
-      lease:'Lunar accepts your lease instead of a storefront photo.'},
+      lease:'Lunar names a storefront photo, not a lease, so send the photo first. Keep the lease ready in case they ask.'},
     universal:{permit:'Under its old name (Alliance), it asked for a copy of your business license or state sales tax license.',
       s211:'They keep your resale certificate on file so orders come without sales tax.',
       signature:'The old Alliance rule was every form signed by hand, in ink. Follow what Universal\'s email says now.'},
