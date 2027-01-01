@@ -961,6 +961,9 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       return { n: +x.have || 0, from: 'inventory', name: x.t };
     }
     if (hits.length > 1) return { n: null, from: 'several', names: hits.map(x => x.t + ' (' + (+x.have || 0) + ')') };
+    // no connection: "not found" would only mean "couldn't look"
+    if (l.isbn && !A.demo && A.offline && (navigator.onLine === false || !(await A.offline.reach())))
+      return { n: null, from: 'no-net' };
     return { n: l.isbn ? 0 : null, from: l.isbn ? 'not in Shopify' : '' };
   }
   const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
@@ -1012,8 +1015,10 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
   // Fill in what rules and lookups can: shelf count, ISBN candidates, publisher group, vendor, arrival.
   async function resolve(list, l) {
     l.busy = true;
+    l.cant = false;
     if (!l.isbn && (l.title || l.ask) && !A.demo) {
       const c = await olFind([l.title || l.ask, l.author].filter(Boolean).join(' '));
+      if (!c) l.cant = true; // the book lookup gave no answer
       if (c && c.length) {
         l.cands = c.slice(0, 4);
       }
@@ -1055,6 +1060,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       } catch (e) {}
     }
     const sh = await shelfOf(l);
+    if (sh.from === 'no-net') l.cant = true;
     l.shelf = sh.n;
     l.shelfFrom = sh.from;
     l.shelfNames = sh.names || null;
@@ -1592,8 +1598,28 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
           ? 'Not on the shelf (Shopify: 0' + (l.shelfFrom === 'not in Shopify' ? ', not in the store yet' : '') + ')'
           : l.shelfNames
             ? 'Several matches in Shopify: ' + l.shelfNames.join('; ')
-            : 'Shelf count unknown: add the ISBN, or glance at the shelf.';
+            : l.cant
+              ? 'Couldn’t look this one up (no connection). Look on the shelf yourself, and type the ISBN from the book or the seller’s page if you have it.'
+              : 'Shelf count unknown: add the ISBN, or glance at the shelf.';
     card.append(h('p', { class: 'small' }, '📚 ' + shelfTxt));
+    if (l.cant && !l.placed)
+      card.append(
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: async e => {
+              e.currentTarget.disabled = true;
+              if (l.do === 'order') l.do = '';
+              await resolve(x, l);
+              save();
+              if (l.cant) toast('Still no connection. What you have here is saved.');
+            },
+          },
+          'Look it up again',
+        ),
+      );
     if (!l.placed) {
       const seg = h(
         'div',
@@ -5959,6 +5985,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       );
       return box;
     }
+    if (p.net) {
+      box.append(h('p', { class: 'small' }, h('b', null, 'No link was made: '), p.why));
+      return box;
+    }
     // No link: say why, and the steps to make it in Shopify by hand (about a minute).
     box.append(
       h('p', { class: 'small' }, h('b', null, 'No link from here: '), p.why || "Shopify isn't connected."),
@@ -5978,6 +6008,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     );
     return box;
   }
+  const NO_LINK =
+    'a pay link needs the internet. By hand: take the deposit or the full price at the register now, or tap "They want it" below and send the link once you’re back online.';
   async function makePayLink(d, price, when) {
     if (A.demo)
       return {
@@ -6002,6 +6034,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         },
       });
       if (data && data.url) return { url: data.url, name: data.name, id: data.id || '' };
+      if (error && A.netFail(error)) return { net: true, why: NO_LINK };
       const code = (data && data.error) || (error && error.context && error.context.status) || '';
       return {
         why:
@@ -6012,7 +6045,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
               : (data && data.hint) || "Shopify didn't answer.",
       };
     } catch (e) {
-      return { why: "Shopify didn't answer (" + (e.message || e) + ').' };
+      return A.netFail(e) ? { net: true, why: NO_LINK } : { why: "Shopify didn't answer (" + (e.message || e) + ').' };
     }
   }
   // The deposit, by the store's rule (people.js depositFor): what to take, and a box for what was taken. Ringing it up
@@ -6366,12 +6399,17 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       );
     } else if (A.sb) {
       try {
-        const { data } = await A.sb.functions.invoke('shopify-sync', {
+        const { data, error } = await A.sb.functions.invoke('shopify-sync', {
           body: { action: 'paylink-check', ids: open.map(x => x.pay.id).filter(Boolean) },
         });
+        if (error) throw error; // it said nothing at all, and "not paid" and "couldn't ask" looked the same
         paid = (data && data.paid) || {};
       } catch (e) {
-        if (now) toast("Couldn't reach Shopify. Try again in a minute.");
+        lastCheck = 0;
+        if (now)
+          toast(
+            "Couldn't reach Shopify, so we don't know yet who paid. Try again in a minute, or look in Shopify under Orders.",
+          );
         return;
       }
     }

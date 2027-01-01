@@ -227,8 +227,9 @@
       const j = r && r.ok ? await r.json() : null, b = j && j.docs && j.docs[0]; if (b){ d.title = b.title || ''; d.author = (b.author_name || [])[0] || ''; d.year = b.first_publish_year || ''; d.from = 'Open Library'; } } catch(e){ cut = true; } }
     // Nothing anywhere knows it (Christian, Dec 7: "when it's not anywhere, it's either very rare, which might be worth nothing, or
     // it's very valuable"). Not a dead end: it goes to the person who has seen the most books.
-    if (!d.title && cut) d.cut = true;
-    else if (!d.title){ d.novel = true; d.look = ['novel']; d.autoNovel = true; }
+    // Not looked up still goes to the owner unless a title and price are typed: it could be worth a lot, and nobody checked.
+    if (!d.title) d.cut = cut;
+    if (!d.title){ d.novel = true; d.look = ['novel']; d.autoNovel = true; }
     return d;
   }
   async function onScan(code, how, raw){
@@ -290,7 +291,8 @@
     box.append(h('h2',null,'2. ' + (d.title || 'This book')), h('p',{class:'small muted'}, 'ISBN ' + d.isbn + (d.from ? ' · found in ' + d.from : d.cut ? ' · no connection to look it up: type the title from the cover' : ' · not found: type the title')),
       d.newOnHand > 0 ? h('p',{class:'small'}, 'You also have ' + d.newOnHand + ' new on the shelf. The used sticker keeps them apart at the register.') : '',
       // fixw42 (b01): "very rare and worth a lot" made staff think a common manga was treasure. Plain next step instead.
-      d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Not found'), h('p',{class:'small'}, (isOwner() ? 'Shopify, our title list and Open Library have no record of it. ' : '') + (isOwner() ? 'Look it up before you buy (sold listings say what people really pay), then type the title and price below.' : 'No record found. Type the title and price below to price it, or set it aside for the owner.'))) : '',
+      d.novel && d.cut ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Could not look it up'), h('p',{class:'small'}, 'There is no connection, so nobody checked what it is worth. Type the title and price below to price it, or set it aside'+(isOwner() ? ' and look it up later.' : ' for the owner.')))
+      : d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Not found'), h('p',{class:'small'}, (isOwner() ? 'Shopify, our title list and Open Library have no record of it. ' : '') + (isOwner() ? 'Look it up before you buy (sold listings say what people really pay), then type the title and price below.' : 'No record found. Type the title and price below to price it, or set it aside for the owner.'))) : '',
       h('div',{class:'grid small'}, h('label',null,'Title ', title), h('label',null,'Author ', author), h('label',null,'New price on the back ', list)));
     const chips = h('div',{class:'row', role:'radiogroup', 'aria-label':'Condition'});
     CONDS.forEach(c => chips.append(h('button',{type:'button', class:'btn sm ' + (d.cond === c.id ? '' : 'ghost'), role:'radio', 'aria-checked':String(d.cond === c.id), title:c.d,
@@ -325,7 +327,7 @@
       looksBox.append(h('label',{class:'small', style:'display:block'}, 'What made you stop on this one? ', why));
       looksBox.append(hint('Anything ticked goes to the owner with price-check links, instead of getting a sticker now. Most books have none of these.'));
       // fixp6 (p16): a failed lookup ticked "Nothing turns up" without a word, and the book went to Set aside
-      if (d.look.includes('novel')) box.append(h('p',{class:'small msg ub-novelset'}, 'Set aside because the lookup found nothing: untick "Nothing turns up" below to price it.'));
+      if (d.look.includes('novel')) box.append(h('p',{class:'small msg ub-novelset'}, 'Set aside because ' + (d.cut ? 'it could not be looked up (no connection)' : 'the lookup found nothing') + ': untick "Nothing turns up" below to price it.'));
       box.append(looksBox);
       box.append(h('div',{class:'row'}, h('button',{class:'btn', type:'button', onclick:() => add(d, set)}, 'Add to the pile'),
         h('button',{class:'btn quiet', type:'button', onclick:() => { draft = null; A.route(); }}, 'Cancel')));
@@ -340,7 +342,7 @@
     unNovelAt(d); // fixp6: typed a title and the price on the back: a normal book
     const look = d.look.length || (!isMgr() && +d.price > set.staffMax);
     const l = {id:d.id, kind:'used', code:usedCode(d.isbn, d.cond), isbn:d.isbn, title:d.title.trim(), author:d.author.trim(), list:d.list, cond:d.cond, price:+(+d.price).toFixed(2),
-      qty:d.qty || 1, cost:d.cost === '' ? null : +d.cost, look:d.look.slice(), lookWhy:(d.lookWhy || '').trim().slice(0, 500), novel:!!d.novel, overCap:!isMgr() && +d.price > set.staffMax, status:look ? 'look' : 'pile', by:A.me(), at:new Date().toISOString(), printed:0};
+      qty:d.qty || 1, cost:d.cost === '' ? null : +d.cost, look:d.look.slice(), lookWhy:(d.lookWhy || '').trim().slice(0, 500), novel:!!d.novel, cut:!!d.cut, overCap:!isMgr() && +d.price > set.staffMax, status:look ? 'look' : 'pile', by:A.me(), at:new Date().toISOString(), printed:0};
     const same = U().lines.find(x => x.status === 'pile' && x.code === l.code && !x.visit && ownLine(x)); // fixp11: never into a bought or earlier seller's book
     if (same && !look){ same.qty += l.qty; if (same.price !== l.price) toast('Same book, same condition: it keeps one price ($' + same.price.toFixed(2) + ') so the sticker code matches. Change it in the pile if needed.'); }
     else U().lines.unshift(l);
@@ -350,7 +352,7 @@
   }
 
   // fixp7 (p16): why a book waits for the owner, in words, on every set-aside row
-  const asideWhy = l => (l.look || []).map(k => k === 'novel' ? 'the lookup found nothing' : (LOOK.find(x => x[0] === k) || [0, k])[1].split(' (')[0].toLowerCase())
+  const asideWhy = l => (l.look || []).map(k => k === 'novel' ? (l.cut ? 'it could not be looked up' : 'the lookup found nothing') : (LOOK.find(x => x[0] === k) || [0, k])[1].split(' (')[0].toLowerCase())
     .concat(l.overCap ? ['over the $' + rulesOf(U().set).staffMax + ' staff can price'] : []).join(', ');
   function lookCard(){
     const box = h('div',{class:'card'}, h('h2',null,'Set aside for a closer look (' + looks().length + ')'),
