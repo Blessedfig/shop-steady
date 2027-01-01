@@ -562,9 +562,12 @@
       h(
         'p',
         { class: 'small muted' },
-        'Wisconsin: pay at least once a month, within 31 days of the work.' +
+        (A.taxState && A.taxState().wi
+          ? 'Wisconsin: pay at least once a month, within 31 days of the work.'
+          : "How often you must pay is your state's rule (some want twice a month): check it. ") +
+          // Periods end on a Saturday: 5 days after is a Thursday, 6 is the Friday (it said Friday for 5; Jan 2027)
           // Anchor 9 (a07): "5 days" only when the payroll service's lead allows it (one payday number)
-          (need > 5 ? '' : ' Most stores pay every two weeks, on the Friday after (5 days).'),
+          (need > 5 ? '' : ' 5 days after is the Thursday, 6 is the Friday.'),
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save the pay schedule'),
     );
@@ -738,7 +741,12 @@
         'p',
         { class: 'small' },
         h('span', { class: 'chip amber' }, 'Starter: owner to confirm'),
-        ' When final pay is due depends on the state. Wisconsin: by the next regular payday. Check your state’s rule before payday.',
+        ' When final pay is due depends on the state. ' +
+          (A.taxState && A.taxState().wi
+            ? 'Wisconsin: by the next regular payday. Check the rule before payday.'
+            : 'Some want it sooner than the next payday. ') +
+          (A.taxState && A.taxState().wi ? '' : 'Ask ' + stateNm() + '’s labor office today: '),
+        laborLink(),
       ),
       isOwner()
         ? h('p', { class: 'small' }, 'Then send it from ', h('a', { href: '#/payroll' }, 'Payroll'), '.')
@@ -747,6 +755,82 @@
             { class: 'small muted' },
             'Payroll is the owner’s screen. Give this to the owner, or to whoever runs payroll.',
           ),
+    );
+  }
+
+  const stateNm = () => (A.taxState && A.taxState().picked ? A.taxState().label : 'your state');
+  // every state's labor office, on the US Department of Labor's own list
+  const laborLink = () =>
+    A.taxState && A.taxState().wi
+      ? null
+      : h(
+          'a',
+          { href: 'https://www.dol.gov/agencies/whd/state/contacts', target: '_blank', rel: 'noopener' },
+          'Find it ↗',
+        );
+  // Jan 2027: with no pay schedule yet, "Final pay" opened a blank schedule form and never said what the person is owed.
+  // The hours since the last pay typed or run, times their pay. No schedule is needed for that.
+  function owedCard(name) {
+    const p = team().find(x => x.n === name || x.n.replace(/ \(sample\)$/, '') === name),
+      T = window.SSShifts;
+    if (!p || !T || !T.minutesOf) return '';
+    const last = (typeof p.left === 'string' && p.left) || p.leaving || today(),
+      runs = (((S().payroll || {}).runs || []).filter(r => r.site === site() && r.end) || []).map(r => r.end).sort(),
+      paid = runs[runs.length - 1] || '',
+      ps = ((X().punches || {})[site()] || []).filter(
+        u => u.in && T.whoKey(site(), u) === T.keyOf(p) && T.dayOf(u.in) > paid && T.dayOf(u.in) <= last,
+      ),
+      open = ps.some(u => !u.out),
+      rate = d => +(A.rateOn ? A.rateOn(p, d) : 0) || 0,
+      days = [...new Set(ps.map(u => T.dayOf(u.in)))].sort(),
+      mins = ps.reduce((t, u) => t + T.minutesOf(u), 0),
+      pay = Math.round(ps.reduce((t, u) => t + (T.minutesOf(u) / 60) * rate(T.dayOf(u.in)), 0) * 100) / 100,
+      wks = {};
+    ps.forEach(u => {
+      const k = sunday(T.dayOf(u.in));
+      wks[k] = (wks[k] || 0) + T.minutesOf(u);
+    });
+    const ot = Object.values(wks).some(m => m > 40 * 60),
+      r1 = rate(last);
+    return h(
+      'div',
+      { class: 'card finalpay owednow' },
+      h('h2', null, 'Final pay: ' + p.n.replace(/ \(sample\)$/, '')),
+      h('p', null, h('b', null, 'Last day: '), p.left || p.leaving ? A.fmtDate(last) : 'not set yet (mark it on Team)'),
+      h(
+        'p',
+        null,
+        !mins
+          ? 'No clocked hours ' + (paid ? 'since the last pay run.' : 'in the app.')
+          : [
+              h('b', null, 'Owed: ' + A.fmtHrs(mins) + (r1 ? ' × ' + money(r1) + ' = about ' + money(pay) : '')),
+              h('span', { class: 'small muted' }, r1 ? ' before taxes.' : ' No pay rate is set: add it on Team.'),
+            ],
+      ),
+      mins
+        ? h(
+            'p',
+            { class: 'small' },
+            'Hours clocked ' +
+              (days.length > 1 ? short(days[0]) + ' to ' + short(days[days.length - 1]) : 'on ' + short(days[0])) +
+              (paid
+                ? ', after the last pay run (to ' + short(paid) + ').'
+                : '. No pay run is in the app yet: take off anything you already paid.') +
+              (ot ? ' A week here is over 40 hours: overtime is owed on top.' : '') +
+              (open ? ' They are still clocked in: fix that first.' : '') +
+              ' Check them on ',
+            h('a', { href: '#/timesheets' }, 'Timesheets'),
+            ' first. Tips, sick or vacation pay you promised are not in this.',
+          )
+        : null,
+      h(
+        'p',
+        { class: 'small' },
+        'When final pay is due depends on the state. ' +
+          (laborLink() ? 'Some want it sooner than the next payday. Ask ' + stateNm() + '’s labor office today: ' : ''),
+        laborLink() || 'Wisconsin: by the next regular payday.',
+      ),
+      h('p', { class: 'small' }, 'Keep their file: hire papers, pay records and time sheets, at least 4 years.'),
     );
   }
 
@@ -836,11 +920,18 @@
       return;
     }
     if (!isSet()) {
+      const par = (A.param && A.param()) || '',
+        who = /^final:/.test(par) ? par.slice(6) : '',
+        owedAt = h('div');
+      if (who) {
+        box.append(owedAt);
+        (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve()).then(() => owedAt.append(owedCard(who)));
+      }
       box.append(
         h(
           'div',
           { class: 'card' },
-          h('h2', null, 'First, the pay schedule'),
+          h('h2', null, who ? 'The pay schedule (for everyone else’s pay)' : 'First, the pay schedule'),
           h('p', null, 'How often does the store pay? Pick it once. Timesheets and Payroll use the same one.'),
           h('p', { class: 'small muted' }, 'You can change it later, at the bottom of this screen.'),
           schedForm(),

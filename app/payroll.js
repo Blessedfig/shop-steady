@@ -2423,7 +2423,7 @@
               ? ps.lag
               : g && g.lag != null
                 ? g.lag
-                : lagFor(st.provider || 'gusto', g && g.freq ? g.freq : ps.freq, sug),
+                : lagFor(pvPicked(), g && g.freq ? g.freq : ps.freq, sug), // Jan 2027: 9 here, 5 on Pay period, with no service picked yet
           ),
         }),
       ),
@@ -2434,9 +2434,9 @@
           ? 'Wisconsin law: pay at least once a month, within 31 days of the work. '
           : "Your state sets how often you must pay (some want twice a month): check your state's rule. ") +
           // Anchor 9 (a07): the "5 days" hint only when the service's lead allows it
-          (lagFor(st.provider || 'gusto', g && g.freq ? g.freq : ps.freq, ps.anchor || sug) > 5
+          (lagFor(pvPicked(), g && g.freq ? g.freq : ps.freq, ps.anchor || sug) > 5
             ? ''
-            : 'Every two weeks with payday the following Friday (5 days) is the most common.'),
+            : '5 days after the period ends is the Thursday, 6 is the Friday.'),
       ),
       h('button', { class: 'btn', type: 'submit' }, 'Save'),
     );
