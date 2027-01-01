@@ -61,7 +61,8 @@
   const kept = () => {
     try {
       for (let i = 0; i < localStorage.length; i++)
-        if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '') && localStorage.getItem(localStorage.key(i))) return true;
+        if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '') && localStorage.getItem(localStorage.key(i)))
+          return true;
       return false;
     } catch (e) {
       return true;
