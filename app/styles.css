@@ -1676,7 +1676,8 @@ button.pcchip{cursor:pointer}
 .card.emptyday{gap:.2rem;padding:.8rem 1.2rem}
 .card.emptyday h3,.card.emptyday .emptyline{margin:0}
 /* fixw42 (b04): the day's last row: + Note on the left, Close far right (away from + shift); the note box */
-.daybtm{justify-content:space-between;margin-top:.6rem}.daybtm .closetoggle{margin-left:auto}
+input[type=file]{min-width:0;max-width:100%}label.f:has(> input[type=file]){min-width:0}
+.daybtm{justify-content:space-between;margin-top:.6rem}.daybtm .closetoggle{margin-left:auto;padding-left:0}.addonday{padding-right:0}
 .daynotebox{margin-top:.5rem}.daynotebox input{width:100%}.daynote{display:block}
 .tellold s{color:var(--muted,#666)}
 .moredaysbtn{display:none;justify-self:start}
