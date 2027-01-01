@@ -280,7 +280,8 @@
       // fixp15 (p34): customers late paying (Owed to us)
       ['Late invoices', A.viewOn('owed') && A.owedLate ? A.owedLate().length : 0, '#/owed']].filter(p => p[1] > 0)
       .map(p => h('a',{href:p[2]}, p[0]+' '+p[1]+(p[3] || '')));
-    const all = (A.teamParts ? A.teamParts() : []).concat(parts);
+    // fixp16 (p33 #2): a new hire's first day, I-9 and new-hire report due dates (hr.js)
+    const all = (A.teamParts ? A.teamParts() : []).concat(parts, A.hireParts ? A.hireParts() : []);
     if (!all.length) return h('p',{class:'small muted glinbox glnone'}, 'Nothing waiting on you.');
     return h('p',{class:'small glinbox'}, h('b',null,'Waiting on you: '), ...all.flatMap((a, i) => i ? [' · ', a] : [a]));
   }

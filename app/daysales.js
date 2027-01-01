@@ -327,6 +327,8 @@
     // fixp15 (p34): an invoice paid this month that was never rung on the register (Owed to us) is in Sales in, once
     const invIn = src === 'month' || !A.owedPaidIn ? 0 : A.owedPaidIn(from, to, site);
     if (invIn) sales = r2(sales + invIn);
+    // fixp16 (p34 #3): "Nothing in yet this month" sat above "Sales in $647.40": paid invoices are sales in too
+    if (invIn && !src) src = 'invoice';
     // wave 9 (zv325 #2, council r126 B): with no Shopify and most days of the month not typed, a "short" figure is a
     // month of bills against a few days of sales. Count the days with no sales so far (today counts once it is typed).
     // Wave 10 (zv331 #7, zv334 #6): count from the day the store opened, or else its first day with sales, not from
@@ -462,7 +464,9 @@
           ? 'Sales from Shopify, plus ' + plural(m.typedDays, 'typed day') + ' Shopify does not have.'
           : m.src === 'month'
             ? 'Sales typed as a month total on Tax year.'
-            : 'No sales in yet this month.';
+            : m.src === 'invoice'
+              ? 'Sales in so far: invoices paid, not rung on the register.'
+              : 'No sales in yet this month.';
   const spentLine = m =>
     'Spent: ' +
     money(m.spent) +

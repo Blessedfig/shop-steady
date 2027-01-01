@@ -3415,7 +3415,8 @@
   function noClockLine(wk, byWho){
     const now = new Date(), nowMin = now.getHours()*60 + now.getMinutes(), thisWk = wk === weekStart(today());
     const wkShifts = sched().filter(s => s.who && s.date >= wk && s.date < addDays(wk, 7)), ended = s => s.date < today() || (s.date === today() && tmin(s.end) > tmin(s.start) && tmin(s.end) <= nowMin);
-    const none = team().filter(p => p.tier !== 'owner' && !over(p) && !hoursOf(byWho, p) && !punches().some(pu => mine(pu, p) && dayOf(pu.in) >= wk && dayOf(pu.in) < addDays(wk, 7)))
+    // fixp16 (p33 #3): someone whose first day is after this week (or still ahead) is not "0 h" yet
+    const none = team().filter(p => p.tier !== 'owner' && !over(p) && !(p.start && (p.start > today() || p.start >= addDays(wk, 7))) && !hoursOf(byWho, p) && !punches().some(pu => mine(pu, p) && dayOf(pu.in) >= wk && dayOf(pu.in) < addDays(wk, 7)))
       .map(p => ({p, sh:wkShifts.filter(s => s.who === p.n && ended(s))})).filter(x => wkShifts.length ? x.sh.length : addDays(wk, 3) <= today());
     if (!none.length) return null;
     // a page can draw twice as it opens: the first 3 seconds of a visit still count as the first showing

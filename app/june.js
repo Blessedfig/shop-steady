@@ -187,6 +187,30 @@
     return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt ? '\n'+txt : ''),
       acts:(away ? [['Open the full answer','#/away/'+sid]] : []).concat(les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
   }
+  // fixp16 (p34 #4): "make an invoice for the school, 647.40 net 30" opened a blank form. The amount, the terms and a
+  // named customer ("for Lincoln Middle School") go into Add (A.owedPre, owed.js), and an open entry for them is named.
+  function invPre(q){
+    const pre = {by:A.me ? A.me() : ''}, t = String(q).replace(/\bnet[- ]?(\d+)( days?)?/ig, (m0, n) => { const d = +n;
+      if ([15, 30, 60].includes(d)) pre.terms = String(d); else if (d > 0 && d < 181){ pre.terms = 'date'; pre.due = A.addDays(A.isoDay(new Date()), d); } return ' '; });
+    const m = /\$?\s?(\d{1,3}(?:,\d{3})+(?:\.\d\d)?|\d+\.\d\d|\$\s?\d+)(?![\d%])/.exec(t); if (m) pre.amt = +m[1].replace(/[$,\s]/g, '');
+    const w = /\b(?:for|to|bill)\s+((?:[A-Z][\w'&.-]*\s?){1,5})/.exec(t); if (w) pre.who = w[1].trim().replace(/[.,]$/, '');
+    return pre; }
+  function invHad(pre){
+    const L = A.owedOpen ? A.owedOpen() : [], k = n => String(n || '').trim().toLowerCase();
+    const same = pre.who ? L.filter(x => k(x.who).includes(k(pre.who)) || k(pre.who).includes(k(x.who))) : L.filter(x => pre.amt && Math.abs(x.amt - pre.amt) < 0.005);
+    const l = same.length ? same : pre.who ? [] : L; if (!l.length) return '';
+    return 'Already on Owed to us, not paid: '+l.slice(0, 3).map(x => x.who+' '+A.money(x.amt)+(A.owedDue ? ' ('+A.owedDue(x)+')' : '')).join('; ')+(l.length > 3 ? '; and '+(l.length - 3)+' more' : '')+'. Check it isn\'t the same one before you add another.'; }
+  // fixp16 (p34 #4): pricing a school's bulk order got the book-club answer. The cost share and what the store keeps,
+  // worked out from the numbers in the question (copies, cover price, % off). Managers and the owner.
+  const BULK = q => /\b(price|pricing|margin|quote|discount|charge|how much)\b/.test(q) && /\b(schools?|class(room)?|library|district|bulk|\d+ copies|many copies|teachers?|pta)\b/.test(q);
+  function bulkSay(q){
+    const g = A.cogsGuess ? A.cogsGuess(100) : null, keep = g ? g.pct / 100 : 0.4, cost = 1 - keep, pc = n => Math.round(n * 100)+'%';
+    const n = +((/\b(\d{1,4})\s*(copies|books|students|kids)\b/.exec(q) || [])[1] || 0), p = +((/\$\s?(\d+(?:\.\d\d)?)/.exec(q) || /\b(\d+\.\d\d)\b/.exec(q) || [])[1] || 0),
+      off = +((/\b(\d{1,2})\s*%/.exec(q) || [])[1] || 0) / 100;
+    const head = 'Pricing a school or group order: the store pays about '+pc(cost)+' of the cover price for a book'+(g ? ' ('+g.say+')' : '')+'. Your supplier invoice has the real cost.';
+    if (!(n > 0 && p > 0)) return head+'\n1. Cover price × copies = full price.\n2. Full price × '+pc(cost)+' = about what the books cost the store.\n3. Take your discount off the full price. What is left after the cost is what the store keeps.\n4. Every 5% off takes 5% of the full price straight off what the store keeps.\nAdd the cover price, copies and % off to your question and I\'ll do the math.';
+    const full = n * p, c = full * cost, sale = full * (1 - off), k = sale - c;
+    return head+'\n1. '+n+' × '+A.money(p)+' = '+A.money(full)+' full price.\n2. Cost to the store: about '+A.money(c)+'.\n3. '+(off ? pc(off)+' off: '+A.money(sale)+'. ' : 'At full price. ')+'The store keeps about '+A.money(k)+' ('+(sale > 0 ? pc(k / sale) : '0%')+' of the sale).\n4. Each 5% more off takes about '+A.money(full * 0.05)+' off that.'+(k < 0 ? '\nThat is below cost: ask the owner first.' : ''); }
   const INV_CUST = /\b(make|send|create|write|draw up|print|email|schools?|library|libraries|customers?|church|district|fair|club|teachers?|class|tax[- ]?exempt)\b/,
     INVOICE = { test: q => /\b(net[- ]?(10|15|30|45|60|90)( days?)?|(owes?|owed|owing) (us|the store)|accounts? receivable|bill (the|a|our) (school|library|customer|district))\b/.test(q)
       || (/\b(invoic\w*|purchase orders?|p\.?o\.? (number|#|no\.?))\b/.test(q) && INV_CUST.test(q)) };
@@ -225,10 +249,15 @@
         acts:[['Online orders, pickup and delivery', '#/guide/online']].concat(A.viewOn('pickup') ? [['Customer pickup', '#/pickup']] : [])}; }
     // fixp15 (p34): "make an invoice for the school, 647.40 net 30" got a cash count-back. Invoices, net terms and purchase
     // orders (a customer paying the store later) go to Owed to us, before any change counting.
+    if (BULK(s) && A.RANK[S().tier] >= A.RANK.manager && !/\b(vendors?|suppliers?|publishers?|wholesale)\b/.test(s)){
+      const note = S().tier !== 'owner' && A.needOwnerDraft && A.viewOn('needowner') ? [['Note to the owner', Object.assign(() => A.needOwnerDraft('Group order to price: '+q), {href:'#/needowner'})]] : [];
+      return {t:bulkSay(s)+'\nMore off than your discount limit? The owner sets group prices.'+(A.viewOn('owed') ? '\nThey pay later (net 30, a purchase order)? Add it to Owed to us.' : ''),
+        acts:(A.viewOn('owed') ? [['Owed to us', '#/owed']] : []).concat(A.viewOn('away') ? [['My discount limit', '#/away/discount']] : [], note)}; }
     if (INVOICE.test(s) && !/\b(vendors?|suppliers?|publishers?|distributors?|ingram|we owe|packing slip|receiv\w*|check(ing)? (it |them )?in)\b/.test(s)){
       const exAct = /\btax[- ]?exempt|\bexemption\b|\bs-?211\b/.test(s) && A.viewOn('away') ? [['Tax-exempt customer', '#/away/taxexempt']] : [];
-      if (A.viewOn('owed')) return {t:'Owed to us keeps what schools, libraries and others owe the store on terms (net 30, a purchase order).\n1. Add who, what for, the amount, their PO number and when it is due.\n2. Tick Tax-exempt if they gave you the form.\n3. Print or copy the invoice and send it.\n4. Tap Mark paid when the money comes.',
-        acts:[['Owed to us', '#/owed'], ['Add what someone owes', '#/owed/new']].concat(exAct)};
+      if (A.viewOn('owed')){ const pre = invPre(q), had = invHad(pre), add = ['Add what someone owes'+(pre.amt ? ': '+A.money(pre.amt)+(pre.terms && pre.terms !== 'date' ? ', net '+pre.terms : '') : ''), Object.assign(() => { A.owedPre = pre; goTo('#/owed/new'); }, {href:'#/owed/new'})];
+        return {t:(had ? had+'\n' : '')+'Owed to us keeps what schools, libraries and others owe the store on terms (net 30, a purchase order).\n1. Add who, what for, the amount, their PO number and when it is due.\n2. Tick Tax-exempt if they gave you the form.\n3. Print or copy the invoice and send it.\n4. Tap Mark paid when the money comes.',
+          acts:[add, ['Owed to us', '#/owed']].concat(exAct)}; }
       return {t:'Invoices and paying later (net 30, a purchase order) are for the manager or the owner. Write down who it is for, what they want, their purchase order number and how to reach them, and pass it on.', acts:exAct.concat(toOwner)}; }
     if (S().tier === 'owner' && A.viewOn('yearpack') && /\b(accountant|cpa|bookkeeper|year[- ]?end (package|packet|pack|papers))\b/.test(s) && /\b(send|give|package|packet|pack|everything|files?|ready|needs?|wants?|year[- ]?end|papers)\b/.test(s)) return {t:'Year-end for your accountant: one list of what is done and what is missing for the year, and one download (zip) to send yourself.', acts:[['📦 Year-end for your accountant', '#/yearpack']]}; // fixp12 (p28)
     // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
@@ -592,19 +621,26 @@
   // fixw40 (r06): an answer's link always goes there: the sheet closes, and a link to the screen you are on redraws it.
   function goLink(e){ const href = e.currentTarget.getAttribute('href') || ''; if (!/^#\//.test(href)) return;
     e.preventDefault(); if (sheet && !sheet.hidden) closeSheet(); if (location.hash === href) A.route(); else location.hash = href; }
+  // a link that sets something up first (fixp16: Add prefilled from the question), then goes there like goLink
+  function goTo(href){ if (sheet && !sheet.hidden) closeSheet(); if (location.hash === href) A.route(); else location.hash = href; }
   // fixp9 (p21, screen reader): numbered steps in an answer are a real list ("list, 5 items"), not one long paragraph
   function stepText(t){ const ls = String(t == null ? '' : t).split('\n'); if (ls.filter(l => /^\d+\. /.test(l)).length < 2) return t;
     const out = []; let ol = null;
     ls.forEach((l, i) => { if (/^\d+\. /.test(l)){ if (!ol) out.push(ol = h('ol',{class:'bubsteps'})); ol.append(h('li',null,l)); } else { ol = null; out.push(l+(i < ls.length - 1 && !/^\d+\. /.test(ls[i + 1] || '') ? '\n' : '')); } });
     return out; }
+  // fixp16 (p34 #4): a manager's button to the owner is "Note to the owner" (the clerk's is I need the owner), in the
+  // buttons and in rule text that says "Tap I need the owner"
+  const mgrNote = () => S().tier === 'manager';
+  const mgrLab = l => (mgrNote() && l === 'I need the owner' ? 'Note to the owner' : l);
+  const mgrText = t => (mgrNote() && typeof t === 'string' ? t.replace(/\b(Tap|tap|Open|open|Use|use) I need the owner\b/g, '$1 Note to the owner') : t);
   function bubble(m){
     if (m.who === 'me') return h('div',{class:'bub me'}, m.t);
-    const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, stepText(m.t));
+    const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, stepText(mgrText(m.t)));
     const row = h('div',{class:'junerow'}, m.as ? faceOf(m.as) : null, h('div',{class:'junebody'}, m.as ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
     const body = row.lastChild;
     const hits = () => (m.list || []).forEach(x => body.append(h('div',{class:'junehit'}, h('b',null,x.t), x.body ? h('span',{class:'small'}, x.body) : null, x.href ? h('a',{class:'btn ghost sm',href:x.href,onclick:goLink}, x.label || 'Go') : null)));
     if (!m.actsFirst) hits();
-    if (m.acts && m.acts.length) body.append(h('div',{class:'row'}, m.acts.map(([label, act, cls], i) => typeof act === 'function' && act.href
+    if (m.acts && m.acts.length) body.append(h('div',{class:'row'}, m.acts.map(([label, act, cls], i) => [mgrLab(label), act, cls, i]).map(([label, act, cls, i]) => typeof act === 'function' && act.href
       // a link that also sets something up first (Wave 6 no-receipt: the return questions with "No receipt" picked)
       ? h('a',{class:'btn sm'+(i ? ' ghost' : '')+(cls ? ' '+cls : ''),href:act.href,onclick:e => { e.preventDefault(); act(); }}, label)
       : typeof act === 'function'
