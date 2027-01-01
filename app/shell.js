@@ -833,7 +833,9 @@
     // Dec 27 (a10): Lock means locked. On the store tablet with nobody tapped in, Back opened Checklists and the drawer
     // with no name on them. Then only "Who's working?", the time clock, the customer note, I need the owner and the
     // "A manager opens this one" card show; anything else goes to "Who's working?".
-    if (kioskDev() && !whoNow() && !LOCKED_OPEN.includes(blocked || current) && !storeLocked(blocked || current)){ location.replace('#/kiosk'); return; }
+    // the store tablet's own login, before Store mode is on: it lands there (it said "Good morning, Store" with a shift)
+    const newTablet = !sharedTablet() && !!window.SSApp.tabletLogin && window.SSApp.tabletLogin();
+    if ((kioskDev() || newTablet) && !whoNow() && !LOCKED_OPEN.includes(blocked || current) && !storeLocked(blocked || current)){ location.replace('#/kiosk'); return; }
     renderNav(current); netbar(); kioskLink();
     const main = $('main');
     // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
@@ -882,7 +884,7 @@
     // w28 (a11): in store mode the person started on the "Hi, Sam" screen; ← Home goes back there, not to another Home
     const homeAt = sharedTablet() && whoNow() && VIEWS.kiosk && viewOn('kiosk') ? '#/kiosk' : '#/home';
     // fixw39 (anchor 27, a11): the locked PIN screen IS the tablet's home; "← Home" there went nowhere, so it has none
-    const lockedHome = current === 'kiosk' && sharedTablet() && !whoNow();
+    const lockedHome = current === 'kiosk' && (sharedTablet() || newTablet) && !whoNow();
     if (lockedHome) { /* no back link on the lock screen */ }
     else if (simple() && current !== 'home' && !(current === 'kiosk' && homeAt === '#/kiosk')) view.append(h('a',{class:'btn ghost sm backhome',href:homeAt},'← Home'));
     else if (window.SSAreas) window.SSAreas.crumb(view, current);

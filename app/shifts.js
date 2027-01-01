@@ -300,7 +300,16 @@
   // The signed-in person's own name on the team list (linked on the Team screen), else the sample person for this level.
   // Wave 6 (zv293): on a shared device, the person tapped in on "Who's working?" (their name and PIN).
   const activeP = () => { if (!sharedDevice()) return null; const k = A.whoNow(); return k ? team().find(x => x.id === k.id) || person(k.n) || null : null; };
-  const meName = () => { const a = activeP(); if (a) return a.n; if (A.myRole && sharedDevice()) return A.me(); /* nobody tapped in: not the login's name */ const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
+  const meName = () => { const a = activeP(); if (a) return a.n; if (A.myRole && sharedDevice()) return A.me(); /* nobody tapped in: not the login's name */ const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : loginName(); };
+  // A real login nobody linked on Team (the store tablet's own one, or a new person's) was taken for the first person of its
+  // level, so the tablet signed Jo's opening steps as Sam. It is the team name that matches the login's name, or the login's name.
+  const loginName = () => { if (!onServer() || !A.myRole || exampleShift()) return whoAmI();
+    const same = active().filter(p => A.samePerson(p.n, A.me())), own = A.myRole === 'owner' ? active().filter(p => p.tier === 'owner') : [];
+    return same.length === 1 ? same[0].n : own.length === 1 ? own[0].n : A.me(); };
+  // The login made for the store tablet (Store mode's steps say a name like "Store tablet"), not one of a person on Team.
+  A.tabletLogin = () => onServer() && A.loginRole === 'staff' && !(A.myPay && A.myPay.id)
+    && /tablet|front ?desk|counter|kiosk/i.test(/@/.test(A.myName || '@') ? String(A.myEmail || '').split('@')[0] : A.myName)
+    && !(S().shifts && S().shifts.v === 1 && active().some(p => A.samePerson(p.n, A.myName)));
   // Wave 4 (zv286): previewing a lower level ("View as") shows a sample person's shift: say it's an example, not yours.
   const exampleShift = () => !!(A.previewFrom && A.previewFrom() && !(A.myRole && A.myPay && team().some(p => p.id === A.myPay.id)));
   const shiftLabel = () => exampleShift() ? 'Example: a '+String(A.tierName(S().tier)).toLowerCase()+' person\'s shift: ' : null;
@@ -318,9 +327,14 @@
   const stamp = via => Object.assign({via, by:(!A.demo && A.myEmail) || null}, via === 'phone' ? {dev:devKind()} : {});
   // Doing the real thing ticks its checklist step (bot playtest round 2, Dec 10: clocked in and counted in, but the
   // opening list still showed both undone). Only a step that isn't ticked yet; the person keeps the credit.
+  // The closing list's "Clock out" is the closer's. Jo leaving at midday (or while Sam was still on) ticked it under Jo's name.
+  // It ticks for the last one out, in the closing part of the day or once someone began the closing list by hand.
+  const closerOut = done => !punches().some(p => !p.out && !notOff(p) && !staleOpen(p))
+    && (partNow() === 'close' || !(lists().open || []).length || Object.keys(done).some(k => k.startsWith('close') && done[k] && !done[k].auto));
   function autoTick(part, re, who, more){ // more: kept on the tick ({fix:true}: a time fix sent, anchor 10)
     try { const key = S().site+':'+today(), steps = lists()[part] || [], i = steps.findIndex(t => re.test(t));
       if (i < 0) return; const done = X().checks[key] = X().checks[key] || {};
+      if (part === 'close' && !more && /\bclock out\b/i.test(steps[i]) && !closerOut(done)) return;
       if (!tickId(done, part, i)) done[freeId(done, part, i)] = Object.assign({t:steps[i], by:who, at:new Date().toISOString(), photo:null, auto:true}, more); } catch(e){ console.error(e); }
   }
   A.autoTick = autoTick;
@@ -430,9 +444,13 @@
   A.clockQuiet = id => !!pendIn[id] || !!(inRefused && inRefused.pu === id); // sync.js leaves the message to the card
   async function inSaved(per, pu){ // 'ok' | 'local' (not sent yet) | 'held' (waits for an OK) | 'lost'
     try { await A.sync.flush(); } catch(e){}
+    if (pu.out) return 'ok'; // clocked out again already: a Front desk login no longer gets that finished time back
     if (punches().some(x => x.id === pu.id)) return !A.sync.onServer || A.sync.onServer('shifts', pu.id) ? 'ok' : 'local';
     const held = okList().some(o => o.pu === pu.id && !o.done), done = X().checks[S().site+':'+dayOf(pu.in)] || {};
-    Object.keys(done).forEach(k => { const t = done[k]; if (t && /\bclock in\b/i.test(t.t || '') && A.samePerson(t.by, per.n) && t.at >= addSec(pu.in, -5)) delete done[k]; });
+    Object.keys(done).forEach(k => { const t = done[k]; if (t && /\bclock in\b/i.test(t.t || '') && A.samePerson(t.by, per.n) && t.at >= addSec(pu.in, -5)){ delete done[k];
+      // someone else did clock in this morning: the step stays done, under the first one's name
+      const p1 = punches().filter(p => dayOf(p.in) === dayOf(pu.in) && new Date(p.in).getHours() < 14).sort((a, b) => a.in.localeCompare(b.in))[0];
+      if (p1) done[k] = {t:t.t, by:whoOf(S().site, p1), at:p1.in, photo:null, auto:true}; } });
     inRefused = {pid:per.id, pu:pu.id, n:per.n, at:Date.now(), when:clockT(pu.in), inAt:pu.in, held}; A.save();
     if (!held) skewMin().then(m => { if (m == null || !inRefused || inRefused.pu !== pu.id) return; inRefused.off = m; if (document.querySelector('.inrefused')) A.route(); });
     return held ? 'held' : 'lost';
@@ -451,7 +469,7 @@
   const refusedBox = per => { const r = refusedFor(per); if (!r || startSent(per)) return null; const mgr = MGR.includes(per.tier) || per.tier === 'lead';
     if (r.held) return h('div',{class:'msg err inrefused',role:'alert'}, h('b',null,'Your clock-in at '+r.when+' was NOT saved. '),
       'This device\'s clock looked off, so the time waits for '+(mgr ? 'the owner' : 'the owner or a manager')+' to OK it. You are not clocked in right now.');
-    const dev = sharedDevice() ? 'tablet' : 'phone', off = r.off && Math.abs(r.off) >= 2 ? r.off : 0, mn = Math.abs(off);
+    const dev = sharedDevice() || A.tabletLogin() || devKind() === 'tablet' ? 'tablet' : 'phone', off = r.off && Math.abs(r.off) >= 2 ? r.off : 0, mn = Math.abs(off);
     const start = off ? clockT(new Date(Date.parse(r.inAt) - off * 6e4).toISOString()) : r.when;
     const send = () => { const q = 'TIME FIX: The app did not save my clock-in on '+dayLbl()+' (the '+dev+' showed '+r.when+(off ? ', about '+mn+' minutes '+(off > 0 ? 'ahead' : 'behind') : '')+'). I started at '+start+'. Please add my start time.';
       // Dec 27 anchor 10 (a12): the opening list's Clock in step ticks as "time fix sent", like Clock out after Send my stop time
@@ -2336,13 +2354,13 @@
   let tickQ = Promise.resolve(); // ticks tapped fast run in order, one at a time
   // Round 56 (zv261, council r119 #13): a step that names a screen opens it (first one this person can open).
   const STEP_GO = [[/cash drawer|count the (cash )?drawer/i, ['till']], [/special.order|\bholds?\b|pickup/i, ['pickup']], [/\bmessages\b|\bnotes from the last shift/i, ['handoff']],
-    [/online orders/i, ['pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']]];
+    [/online orders/i, ['pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']], [/\bclock (in|out)\b/i, ['clock']]];
   const stepLinks = task => { const vs = [];
-    STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
+    STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k) && !(k === 'clock' && /^#\/(clock|kiosk)/.test(location.hash))); if (v && !vs.includes(v)) vs.push(v); });
     // Dec 27 anchor 11 (a12): "Check messages" is for reading the last shift's note, not writing one
     return vs.map(v => v === 'handoff' ? h('a',{class:'small cl-go',href:'#/handoff/read',onclick:e => e.stopPropagation()},' Notes from the last shift ›')
       // w28 (a10, a12): the closing drawer step opens the count-out, unfolded
-      : h('a',{class:'small cl-go',href:'#/'+v+(v === 'till' && /\bout\b/i.test(task) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
+      : h('a',{class:'small cl-go',href:'#/'+(v === 'clock' && kioskOn() ? 'kiosk' : v)+(v === 'till' && /\bout\b/i.test(task) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device (kept for the tab, so a reload doesn't ask again)
   const askOnce = key => { let was = clockAsked[key]; try { was = was || sessionStorage.getItem('ss-clockasked:'+key) === '1'; sessionStorage.setItem('ss-clockasked:'+key, '1'); } catch(e){} clockAsked[key] = true; return !was; };
   const onClockAs = who => punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), who));
@@ -2819,7 +2837,7 @@
     h('li',null, A.loginRole === 'owner' ? 'Add a login under Team logins: a name like "Store tablet", level '+A.tierName('staff')+', and an email you can open that nobody else signs in with. (With Gmail, you can put +tablet before the @ in your own address.)'
       : 'Ask the owner to add a login under Team logins: a name like "Store tablet", level '+A.tierName('staff')+', and an email you can open.'),
     h('li',null,'On this tablet, sign out, then sign in with that email and the code it gets.'),
-    h('li',null,'Open Store mode again. Everyone taps in with their PIN, the same as now.'));
+    h('li',null,'Store mode opens there by itself. Tap "Make this the store tablet". When you see "Who\'s working?", it is done: everyone taps in with their PIN.'));
   function ownLoginStep(v){
     const lvl = A.tierName(A.loginRole), useMine = h('button',{class:'linkbtn useownlogin',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); };
       if (await mgrPinStep(at.closest('.row'), go)) go(); }},'Use my login on this tablet anyway');
@@ -2836,7 +2854,7 @@
       const how = card.querySelector('ol'), better = how && how.previousElementSibling;
       if (better) better.replaceWith(h('p',{class:'deskhave'}, h('b',null,'You already made its login: '), (m.name ? m.name+' ('+m.email+')' : m.email)+'. Now sign in with it on this tablet.'));
       if (how) how.replaceWith(h('ol',{class:'small'}, h('li',null,'On this tablet, sign out, then sign in with '+m.email+' and the code it gets.'),
-        h('li',null,'Open Store mode again. Everyone taps in with their PIN, the same as now.')));
+        h('li',null,'Store mode opens there by itself. Tap "Make this the store tablet". When you see "Who\'s working?", it is done: everyone taps in with their PIN.')));
       mk.remove(); out.className = 'btn'; out.textContent = 'Sign me out here'; });
   }
   // One time, for one tap-in: the owner has seen it, and the device remembers.
@@ -2866,9 +2884,10 @@
           h('p',null,'On this device, everyone taps in with their PIN to clock in, see the checklist and jot down what a customer wants.'),
           h('p',null,'Money, pay and team screens lock behind a manager\'s PIN here, so it is safe to leave out on the counter. Your own phone doesn\'t need this: you clock in from Today.'),
           h('div',{class:'row'},
-            h('button',{class:'btn',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); };
+            h('button',{class:'btn',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); if (A.tabletLogin()) toast('All set: this is the store tablet now. Everyone taps their name, then their PIN.'); };
               if (await mgrPinStep(at.closest('.row'), go)) go(); }},'Make this the store tablet'),
-            h('a',{class:'btn ghost',href:'#/home'},'Not this device')), noClockBox()));
+            A.tabletLogin() ? null : h('a',{class:'btn ghost',href:'#/home'},'Not this device')),
+          A.tabletLogin() ? h('p',{class:'small muted'},'You are signed in with the store tablet\'s own login. Not the store tablet? Tap Sign out in the menu, then sign in as yourself.') : null, noClockBox()));
       return;
     }
     if (!once && !markedShared()) setKiosk(true);
@@ -3198,6 +3217,25 @@
     if (!yes) return toast('Turned down. '+nm+' is not on the team.');
     const L = o.em ? await loginFor(o.np, o.em, null) : {msg:''}; toast('OK\'d. '+nm+' is on the team now.'+L.msg);
   }
+  // A start with no stop, for someone still working: a clock-in from that time, or the running one moved back to it. The
+  // owner had no way to OK it: Timesheets asked for a stop time. '' = done, else why not.
+  function startFor(per, at, why){
+    const by = (A.me && A.me()) || S().tier, now = new Date().toISOString(), nm = per.n.replace(' (sample)',''), open = openPunch(per);
+    if (at > now) return 'That start time has not come yet.';
+    const clash = punches().find(pu => mine(pu, per) && pu !== open && !notOff(pu) && pu.out && pu.out > at);
+    if (clash) return nm+' already has a clock-in then ('+A.fmtTime(clash.in)+'). Use Fix times on it on Timesheets.';
+    if (open){ (open.edits = open.edits || []).push({at:now, by, was:{in:open.in, out:open.out}, why}); open.in = at; }
+    else punches().push({id:uid(), pid:per.id, who:per.n, in:at, out:null, brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by, at:now, why}});
+    if (A.timeFixDone) A.timeFixDone(per.n, 'Your start today is '+clockT(at)+'. You are clocked in.');
+    A.save(); toast(nm+' is clocked in since '+clockT(at)+'. They clock out as usual.'); return ''; }
+  // For Asked of you (knowhow.js): "I started at 9:40 AM" today, with no stop time, from someone else: one tap OKs it.
+  A.startOK = a => { const m = /\bI started at (\d{1,2}:\d\d [AP]M)\b/.exec(a.q || ''), t = m && tmins(m[1]);
+    if (!m || a.noPin || /\bstopped at\b|TIME FIX: This is /.test(a.q) || !isMgr() || !S().shifts || S().shifts.v !== 1 || fixDayOf(a) !== today()) return null;
+    const ps = active().filter(p => A.samePerson(p.n, a.by)), per = ps.length === 1 ? ps[0] : null; if (!per || selfPunch({pid:per.id, who:per.n})) return null;
+    const d = new Date(today()+'T00:00:00'); d.setHours(Math.floor(t / 60), t % 60); const at = d.toISOString(), open = openPunch(per);
+    if (d > new Date() || open && (staleOpen(open) || open.in <= at) || punches().some(pu => pu !== open && mine(pu, per) && pu.out && pu.out > at)) return null;
+    return h('div',{class:'row startok'}, h('button',{class:'btn sm',type:'button',onclick:() => { const e = startFor(per, at, 'Asked by '+bareN(per.n)+', OK by '+bareN((A.me && A.me()) || S().tier)); if (e) return toast(e); if (!a.done){ Object.assign(a, {reply:'OK\'d: you started at '+m[1]+'.', repliedBy:A.me(), repliedAt:new Date().toISOString(), done:'reply'}); A.save(); } A.route(); }}, 'OK: '+bareN(per.n).split(' ')[0]+' started at '+m[1]),
+      h('span',{class:'small muted'},'Still working? They clock out as usual.')); };
   const teamRow = o => h('li',{class:'okrow teamok'}, h('span',{class:'small muted'}, String(o.by || '').replace(/ \(sample\)$/, '')+' · '+A.fmtTime(o.at)),
     h('p',null, o.t),
     o.kind === 'add' ? h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => teamDecide(o, true)},'OK it'), h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, false)},'Turn down'))
@@ -3213,11 +3251,11 @@
     // Wave 6 (zv296): Who starts empty, so nobody adds hours to the wrong person (or themselves) by default.
     const who = h('select',{name:'who','aria-label':'Who',required:true}, h('option',{value:'',selected:!pickId},'Pick who'), ppl.map(p => h('option',{value:p.id,selected:p.id === pickId || null}, shared(S().site, p.n) ? tellApart(p) : p.n)));
     const day = h('input',{type:'date',name:'date',required:true,max:today(),value:pickDay || today(),'aria-label':'Day'});
-    const tin = h('input',{type:'time',name:'in',required:true,'aria-label':'Started'}), tout = h('input',{type:'time',name:'out',required:!me,'aria-label':'Stopped'});
+    const tin = h('input',{type:'time',name:'in',required:true,'aria-label':'Started'}), tout = h('input',{type:'time',name:'out',required:!me && S().tier !== 'owner','aria-label':'Stopped'});
     const why = h('input',{type:'text',name:'why',required:true,maxlength:'160',placeholder:'Forgot to clock in; worked 9 to 1','aria-label':'Why'});
     const f = h('form',{class:'grid g2 addmissed'},
       h('label',{class:'f'},'Who', who), h('label',{class:'f'},'Day', day),
-      h('label',{class:'f'},'Started', tin), h('label',{class:'f'}, me ? 'Stopped (still working? leave it empty for your own start today)' : 'Stopped', tout),
+      h('label',{class:'f'},'Started', tin), h('label',{class:'f'}, me ? 'Stopped (still working? leave it empty for your own start today)' : 'Stopped (still working? leave it empty)', tout),
       h('label',{class:'f'},'Why (kept with the record)', why),
       h('button',{class:'btn sm',type:'submit'},'Add the clock-in'));
     f.addEventListener('submit', e => { e.preventDefault();
@@ -3226,11 +3264,13 @@
       if (day.value > today()) return toast('Only a day that has passed, or today.');
       // Anchor 9 (a08): a manager whose own clock-in was turned down logs a start alone (today, still working). It waits
       // for the owner's OK like any of their own times. Everyone else needs a stop time.
-      const startOnly = !tout.value && me && per.id === me.id;
+      const startOnly = !tout.value && (me ? per.id === me.id : S().tier === 'owner' && day.value === today());
       if (startOnly){ if (day.value !== today()) return toast('Only today\'s start can go without a stop time. Pick when you stopped.');
         if (isNaN(ni) || ni > new Date()) return toast('Pick the time you started. It can\'t be later than now.');
-        if (punches().some(pu => mine(pu, per) && !pu.out && !staleOpen(pu))) return toast('You are already clocked in. Clock out as usual.');
+        if (punches().some(pu => mine(pu, per) && !pu.out && !staleOpen(pu))) return toast(me && per.id === me.id ? 'You are already clocked in. Clock out as usual.' : per.n.replace(' (sample)','')+' is already clocked in. Use Fix times on that clock-in instead.');
         if (!why.value.trim()) return toast('Say why. It is kept with the record.');
+        // Someone else still working (the clock-in did not save): their shift starts now, and they clock out as usual
+        if (!(me && per.id === me.id)){ const t = startFor(per, ni.toISOString(), why.value.trim()); if (t) return toast(t); tsFocus = '[data-pu]'; return A.route(); }
         okList().push({id:uid(), kind:'add', pid:per.id, who:per.n, in:ni.toISOString(), out:null, why:why.value.trim(), by:(A.me && A.me()) || S().tier, at:new Date().toISOString()});
         tsFocus = '.okcard'; A.save(); toast('Sent to the owner: you started at '+clockT(ni.toISOString())+', no stop time yet. It waits for the owner\'s OK.'); A.route(); return; }
       if (!tout.value) return toast('Pick the stop time.');
@@ -3692,7 +3732,7 @@
   // Wave 7 (zv307 #5, zv312 #6): clocked in with no shift, Home said "No shift for you today". Now it says where you
   // stand: "Clocked in since 12:02", and after clocking out "You worked 5:45 to 5:49 today ✓". On the store tablet,
   // the person tapped in.
-  A.badges._today = () => { if (!ready2()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
+  A.badges._today = () => { if (!ready2() || A.tabletLogin() && !A.whoNow()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
     const per = activeP() || mePerson() || person(me), o = per && openPunch(per);
     const done = per && !o ? punches().filter(pu => mine(pu, per) && pu.out && dayOf(pu.in) === today()).sort((a, b) => a.in.localeCompare(b.in)) : [];
     const clk = exampleShift() ? '' : o ? (staleOpen(o) ? 'Your clock-out is missing (since '+sinceText(o)+')' : 'Clocked in since '+sinceText(o)) : done.length ? 'You worked '+done.map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ')+' today ✓' : per && sentSay(per) ? sentSay(per)+'.' : '';
