@@ -114,8 +114,8 @@
           if (x.stock.length) add({kind:'do', due:t0, from:'Orders', href:'#/allin', t:'Box from '+x.g.ven+': '+x.stock.length+' title'+(x.stock.length > 1 ? 's' : '')+' to add to Shopify\'s counts'});
         });
         if (r.ontheway.length) add({kind:'info', due:addDays(t0, 3), from:'Orders', href:'#/allin', t:r.ontheway.length+' box'+(r.ontheway.length > 1 ? 'es' : '')+' on the way'});
-        const back = r.back.reduce((s, b) => s + (b.qty || 0), 0);
-        if (back) add({kind:'info', due:addDays(t0, 6), from:'Orders', href:'#/allin', t:back+' book'+(back > 1 ? 's' : '')+' backordered', sub:'Ordered, not shipped yet. Oldest: '+(r.back[0].age || 0)+' days.'});
+        const L = r.late || r.back, back = L.reduce((s, b) => s + (b.qty || 0), 0); // fixp12 (p26): not late until past the vendor's usual days
+        if (back) add({kind:'info', due:addDays(t0, 6), from:'Orders', href:'#/allin', t:back+' book'+(back > 1 ? 's' : '')+' late', sub:'Ordered, not in yet. Oldest: '+(L[0].age || 0)+' days.'});
       }
     }
     // bills

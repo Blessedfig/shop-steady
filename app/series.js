@@ -772,7 +772,7 @@
         isbn,
         title: x.title || r.series + ', Vol. ' + v,
         qty: by[v],
-        ch: LO.preferred(isbn, '', st),
+        ch: LO.routeOf ? LO.routeOf(LO.groupOf(isbn, '').g, st).pick : LO.preferred(isbn, '', st), // fixp12 (p26): an open account
         src: 'Series hold',
         status: 'Order',
         note: 'held for ' + by[v] + (by[v] === 1 ? ' regular' : ' regulars'),

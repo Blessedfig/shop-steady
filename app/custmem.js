@@ -138,7 +138,7 @@
   function tellRow(c, w, what, onTold, many){
     const t = tellText(c, what, many), sms = c.phone && c.updates !== false ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
       mail = c.email && c.updates !== false ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('It\'s in')+'&body='+encodeURIComponent(t) : null;
-    const told = () => { if (onTold) onTold(); else { w.status = 'told'; w.told = today(); w.toldBy = A.me(); logStep(w, 'told'); } A.save(); toast(first(c.n)+' told'); A.route(); };
+    const told = () => { if (onTold) onTold(); else { w.status = 'told'; w.told = today(); w.toldBy = A.me(); logStep(w, 'told'); const hd = w.t && holdFor(c, w); if (hd) holdTold(hd.x, hd.v); } A.save(); toast('Told '+first(c.n)); A.route(); };
     return h('div',{class:'row'},
       sms ? h('a',{class:'btn sm',href:sms,onclick:told},'Text '+first(c.n)) : null, mail ? h('a',{class:'btn ghost sm',href:mail,onclick:told},'Email') : null,
       h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy message'),
@@ -183,8 +183,10 @@
   }
   function holdStop(x){ x.off = today(); (x.log = x.log || []).push({s:'off', at:today(), by:A.me()}); mirror(); A.save(); }
   // "has" moves up when they are told a volume is in; the profile's "Collects (has 1-12)" follows when it is a plain number or range
-  function holdTold(x, v){
-    x.told = x.told || {}; x.told[v] = today(); x.has = Math.max(+x.has || 0, v); (x.log = x.log || []).push({s:'told', v, at:today(), by:A.me()});
+  // fixp12 (p26): It's in / Picked up on a watch item moves the hold on too (s: 'in' | 'picked'), without a Told date
+  function holdTold(x, v, s){
+    if (!s || s === 'told'){ x.told = x.told || {}; x.told[v] = today(); }
+    x.has = Math.max(+x.has || 0, v); (x.log = x.log || []).push({s:s || 'told', v, at:today(), by:A.me()});
     const p = (peek(x.cust).prof || {}), e = (p.collects || []).find(y => norm(y.s) === norm(x.series) || (KS() && KS().seriesMatch(y.s, x.series)));
     if (e){ const m = /^\s*(\d{1,3})\s*(?:-\s*\d{1,3})?\s*$/.exec(e.have || ''); if (!e.have) e.have = String(x.has); else if (m) e.have = (/-/.test(e.have) ? m[1]+'-' : '')+x.has; }
     mirror();
@@ -203,10 +205,16 @@
     if (wv != null && K) return K.volOf(title) === wv && K.seriesMatch(want, title) > 0;
     return norm(want) === norm(title) || covers(want, title);
   }
+  // fixp12 (p26): a line with only an ISBN takes its title from the running order list (read only), so a hold still matches
+  const titleOf = l => { if (l.t) return String(l.t); const d = digits(l.code), LO = window.SSListOrder;
+    const q = d.length >= 10 && LO && LO.ui ? LO.ui.Q().find(y => digits(y.isbn) === d && y.title) : null; return q ? q.title : ''; };
+  // the hold a watch item's title belongs to (series + a volume past what they have)
+  function holdFor(c, w){ const K = KS(), v = K ? K.volOf(w.t) : null; if (v == null) return null;
+    const x = holdsOf(c.id).find(y => v > (+y.has || 0) && K.seriesMatch(y.series, w.t)); return x ? {x, v} : null; }
   function arrivals(lines){
     const K = KS(), out = [], seen = new Set(), push = o => { const k = o.kind+'|'+o.x.id+'|'+o.v; if (!seen.has(k)){ seen.add(k); out.push(o); } };
     (lines || []).filter(l => (l.got || 0) > Math.min(l.bad || 0, l.got || 0)).forEach(l => {
-      const t = String(l.t || ''), v = K && t ? K.volOf(t) : null;
+      const t = titleOf(l), v = K && t ? K.volOf(t) : null;
       if (v != null) holds().forEach(x => { if (x.off || v <= (+x.has || 0) || (x.told || {})[v] || !K.seriesMatch(x.series, t)) return; const c = byId(x.cust); if (c) push({c, kind:'hold', x, v, t}); });
       custs().forEach(c => (peek(c.id).watch || []).forEach(w => { if ((w.status === 'waiting' || w.status === 'in') && watchHit(w.t, t, l.code)) push({c, kind:'watch', x:w, v, t:t || w.t}); }));
     });
@@ -215,7 +223,7 @@
   // any level: a count from the shared keep rows only (no names)
   function heldIn(lines){
     const K = KS(); if (!K) return 0; const rows = (S().keep || []).filter(r => r.site === site() && r.held && r.held.v);
-    let n = 0; (lines || []).forEach(l => { const t = String(l.t || ''), v = t ? K.volOf(t) : null; if (v == null) return;
+    let n = 0; (lines || []).forEach(l => { const t = titleOf(l), v = t ? K.volOf(t) : null; if (v == null) return;
       const r = rows.find(y => K.seriesMatch(y.series, t)); if (!r) return;
       const w = Object.entries(r.held.v).filter(([nv]) => +nv <= v).reduce((a, [, c]) => a + c, 0), good = (l.got || 0) - Math.min(l.bad || 0, l.got || 0);
       n += Math.min(w, good); });
@@ -311,7 +319,8 @@
           h('span',{class:'small muted'}, 'Until they do, only their orders and contact are kept.')));
       return box;
     }
-    const add = (f, t, extra) => { const r = profileAdd(c.id, {[f]: [extra ? Object.assign({}, extra) : t]}); if (!r.ok){ toast(r.why === 'sensitive' ? SENS_MSG : 'Not saved'); return false; } A.route(); return true; };
+    const add = (f, t, extra) => { const r = profileAdd(c.id, {[f]: [extra ? Object.assign({}, extra) : t]}); if (!r.ok){ toast(r.why === 'sensitive' ? SENS_MSG : 'Not saved'); return false; }
+      A.route(); toast('Added to '+({collects:'Collects', fmt:'Prefers', no:'Not for them', gifts:'Buys for'})[f]+': '+clean(extra ? extra.s || extra.who : t)); return true; }; // fixp12 (p26)
     const row = (label, list, show, del, input) => h('div',null, h('p',{class:'small'}, h('b',null,label+': '), list.length ? list.map(x => h('span',{class:'chip'}, show(x), ' ', h('button',{class:'linkbtn small',type:'button','aria-label':'Remove '+show(x),onclick:()=>{ del(x); A.save(); A.route(); }},'×'))) : h('span',{class:'muted'},'nothing yet')), input);
     const sIn = h('input',{type:'text',maxlength:'80','aria-label':'Series they collect',placeholder:'Series, e.g. JoJo Phantom Blood'}), hIn = h('input',{type:'text',maxlength:'40','aria-label':'Volumes they have',placeholder:'They have, e.g. 1-3, 5'});
     const fIn = h('input',{type:'text',maxlength:'60','aria-label':'Format they prefer',placeholder:'e.g. hardcover, color, omnibus'});
@@ -361,7 +370,9 @@
   }
   // one row of "Tell them when it's in": its steps, and the dated record
   function watchRow(c, w, inv){
-    const it = w.status === 'waiting' ? inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t)) : null, go = s => () => { watchStep(w, s); A.save(); toast(w.t+': '+STEP[s]); A.route(); };
+    const it = w.status === 'waiting' ? inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t)) : null, go = s => () => { watchStep(w, s);
+      const hd = s !== 'done' && holdFor(c, w); if (hd){ holdTold(hd.x, hd.v, s); }
+      A.save(); toast(w.t+': '+STEP[s]+(hd ? '. '+hd.x.series+' hold moves on to vol '+(hd.v + 1) : '')); A.route(); };
     const rec = [['Asked', w.at]].concat(w.log ? w.log.map(x => [STEP[x.s] || x.s, x.at, x.by]) : w.told ? [['Told', w.told, w.toldBy]] : []).map(([t, d, by]) => t+' '+A.fmtDate(d)+(by ? ' ('+by+')' : '')).join(' · ');
     return h('div',{class:'item'}, h('b',null,w.t), h('span',{class:'small muted'}, rec),
       it ? h('span',{class:'chip calm'},'On the shelf: '+it.t+' ('+it.have+')') : null,

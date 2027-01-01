@@ -247,6 +247,7 @@
       return {t:'🔢 Store mode locks this device for the counter.\n1. On the counter tablet, open Store mode and tap Make this the store tablet.\n2. Staff tap their PIN: they see only their own work, never Money, pay or profit.\n3. To leave it, an owner or manager types their PIN.', acts:[['🔢 Store mode','#/kiosk']]};
     // fixp9 (p22): "how much did I spend buying used books this month" got the staff how-to on sellers. An owner or
     // manager gets the month's number from Buying from the public (visits and lot credits); staff go on to the how-to.
+    if (S().tier !== 'owner' && A.viewOn('notes') && /\b(leave|send|write|give|tell)\b[^?.!]{0,25}\bowner\b[^?.!]{0,15}\b(a )?(note|summary|message)\b|\b(note|summary|message) (to|for) the owner\b/.test(s)) return {t:'📝 A note for the owner:\n1. Open Notes and write it.\n2. Tick "For the owner". It shows on the owner\'s Today.', acts:[['📝 Notes','#/notes']]}; // fixp12 (p26)
     // fixp11 (p26): "standing order", "subscription", "series hold", "pull list" got "Not sure". They mean a series hold.
     if (A.words && A.words().isBook && (/\bstanding orders?\b|\bseries holds?\b|\bpull ?lists?\b|\bhold (every|each|all)( the)?( new)? (volume|vol|issue|book)s?\b/.test(s) || (/\bsubscri\w*/.test(s) && /\b(manga|comics?|series|volumes?|vols?|customers?|regulars?)\b/.test(s)))){
       const m3 = A.RANK[S().tier] >= A.RANK.manager;

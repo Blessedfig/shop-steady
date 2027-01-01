@@ -731,6 +731,12 @@
                         style: 'width:4em',
                         value: String(qtyOf(s)),
                         'aria-label': 'How many for ' + s.n,
+                        // fixp12 (p26): the total follows as the number is typed; it saves on leaving the box
+                        oninput: e => {
+                          const b = card.querySelector('.evcount b'),
+                            t = headcount(x) - qtyOf(s) + Math.max(1, parseInt(e.target.value, 10) || 1);
+                          if (b && e.target.value !== '') b.textContent = t + (t === 1 ? ' person' : ' people');
+                        },
                         onchange: e => {
                           const n = Math.max(1, parseInt(e.target.value, 10) || 1),
                             was = qtyOf(s);
@@ -1026,7 +1032,7 @@
           isbn: digits(x.isbn),
           title: x.book || 'ISBN ' + x.isbn,
           qty: still,
-          ch: LO.preferred(digits(x.isbn), '', st),
+          ch: LO.routeOf ? LO.routeOf(LO.groupOf(digits(x.isbn), '').g, st).pick : LO.preferred(digits(x.isbn), '', st), // fixp12 (p26): an open account
           src: 'Event',
           status: '',
           note: 'for ' + x.title + ' on ' + dayName(x.date),
