@@ -415,6 +415,7 @@
       sales = false;
     if (isMgr() && B) {
       const b = await B.soldRows(90);
+      if (b.src === 'offline') return Object.assign(base, { live: false, why: 'read' });
       // p5: Shopify with no sales at all in 90 days is no sales source (its zeros read as "nobody buys this")
       if (b.src === 'shopify' && b.rows.length) {
         sold90 = b.rows;
