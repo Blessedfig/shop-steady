@@ -3830,7 +3830,8 @@
   A.workingLine = () => { if (!ready2() || !bossHere() || !A.viewOn('schedule')) return null;
     const list = sched().filter(s => s.date === today() && s.who).sort((a,b) => a.start.localeCompare(b.start));
     const also = clockedToday(list);
-    return h('p',{class:'small workingline'}, dayNote(today()) ? [h('b',null,'Today: '), dayNote(today())+'. '] : null, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)).join(', ')+'. ', also]
+    const tmw = A.evTomorrow ? A.evTomorrow() : ''; // fixp7 (p15): tomorrow's events, next to today's note
+    return h('p',{class:'small workingline'}, dayNote(today()) ? [h('b',null,'Today: '), dayNote(today())+'. '] : null, tmw ? [h('b',null,'Tomorrow: '), tmw+'. '] : null, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)).join(', ')+'. ', also]
       // Anchor 20 (a08, a09, a03): one line in reading order: nobody scheduled, who is in, last week's guess, the button.
       // fixw38 (anchor 26, a08): with shifts later this week (no clock-ins button) it says "today", not "yet"
       : (fc => [sched().some(s => s.date >= weekStart(today()) && s.date < addDays(weekStart(today()), 7)) ? 'Nobody scheduled today. ' : 'Nobody scheduled yet. ', also, (fc && lastWkLine()) || probLine() || (also ? null : usualLine(today(), 'span')), ' ', fc, ' '])(fromClock(weekStart(today()), true)), h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : nextWkLine(),

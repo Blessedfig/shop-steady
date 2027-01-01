@@ -59,6 +59,35 @@
       .trim();
     return (name.length > room ? name.slice(0, room - 1).trim() + '…' : name) + (t ? ' ' + t : '');
   };
+  // fixp7 (p17): the days of a repeating event, the first day included, at most 12.
+  // rep: 'week' | '2week' | 'month' (the same weekday: the 3rd Tuesday; a 5th one becomes the last one that month)
+  const repDates = (start, rep, count, until) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(start || '');
+    if (!m) return [];
+    const y = +m[1],
+      mo = +m[2] - 1,
+      d = +m[3],
+      iso = t => t.toISOString().slice(0, 10),
+      first = new Date(Date.UTC(y, mo, d)),
+      nth = Math.ceil(d / 7),
+      max = Math.min(12, Math.max(1, parseInt(count, 10) || (until ? 12 : 1))),
+      out = [];
+    for (let i = 0; out.length < max && i < 12; i++) {
+      let t;
+      if (rep === 'month') {
+        const one = new Date(Date.UTC(y, mo + i, 1)),
+          shift = (first.getUTCDay() - one.getUTCDay() + 7) % 7;
+        t = new Date(Date.UTC(y, mo + i, 1 + shift + (nth - 1) * 7));
+        if (t.getUTCMonth() !== one.getUTCMonth()) t = new Date(t.getTime() - 7 * 864e5);
+      } else t = new Date(first.getTime() + i * (rep === '2week' ? 14 : rep === 'week' ? 7 : 0) * 864e5);
+      if (!rep || rep === 'no') return [start];
+      if (until && iso(t) > until) break;
+      out.push(iso(t));
+    }
+    return out;
+  };
+  // the day and time a reminder was sent for: '2027-01-02 18:30'
+  const whenKey = x => (x.date || '') + ' ' + (x.start || '');
   const addBit = (note, bit) => (!note ? bit : note.includes(bit) ? note : note + ' · ' + bit);
   const dropBit = (note, bit) =>
     String(note || '')
@@ -91,6 +120,8 @@
     noteBit,
     addBit,
     dropBit,
+    whenKey,
+    repDates,
     remindText,
     pad,
   };
@@ -163,9 +194,11 @@
   const shortDay = d =>
     d === today()
       ? 'Today'
-      : d <= A.addDays(today(), 6)
-        ? dayName(d).split(',')[0]
-        : new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      : d === A.addDays(today(), 1)
+        ? 'Tomorrow' // fixp7 (p15)
+        : d <= A.addDays(today(), 6)
+          ? dayName(d).split(',')[0]
+          : new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const timeSay = x =>
     (x.start ? tShort(x.start) + (x.end ? ' to ' + tShort(x.end) : '') : '') +
     (x.where ? (x.start ? ' · ' : '') + x.where : '');
@@ -184,6 +217,41 @@
   }
 
   // ---------- plan an event ----------
+  let shutEdit = '';
+  const shortDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // fixp7 (p17): "Repeats" on a new plan: weekly, every 2 weeks or monthly (the same weekday), up to 12 times
+  function repBox() {
+    return h(
+      'details',
+      { class: 'evrep' },
+      h('summary', null, 'Repeats? (every week, every month)'),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'label',
+          { class: 'f' },
+          'Repeats',
+          h(
+            'select',
+            { name: 'rep' },
+            h('option', { value: 'no', selected: true }, 'No'),
+            h('option', { value: 'week' }, 'Every week'),
+            h('option', { value: '2week' }, 'Every 2 weeks'),
+            h('option', { value: 'month' }, 'Every month (same weekday, like the 3rd Tuesday)'),
+          ),
+        ),
+        h(
+          'label',
+          { class: 'f' },
+          'How many times (up to 12)',
+          h('input', { type: 'number', name: 'reps', min: '1', max: '12', step: '1', value: '4' }),
+        ),
+        h('label', { class: 'f' }, 'Or until (optional)', h('input', { type: 'date', name: 'until' })),
+      ),
+      h('p', { class: 'small muted evrepdays', role: 'status' }),
+    );
+  }
   function planForm(x) {
     // fixp4 (p11): a store not open yet starts on its opening. fixp6 (p15): else no kind until one is picked (a signing
     // saved as a book club by mistake)
@@ -227,6 +295,7 @@
         h('label', { class: 'f' }, 'Starts', h('input', { type: 'time', name: 'start', value: v.start || '' })),
         h('label', { class: 'f' }, 'Ends', h('input', { type: 'time', name: 'end', value: v.end || '' })),
       ),
+      x ? null : repBox(),
       h(
         'label',
         { class: 'f' },
@@ -275,9 +344,29 @@
         h('input', { type: 'text', name: 'note', maxlength: '200', value: v.note || '' }),
       ),
       h('button', { class: 'btn', type: 'submit' }, x ? 'Save changes' : 'Save the plan'),
+      // fixp7 (p17): typing in a binder of events: save and stay on an empty form
+      x ? null : h('button', { class: 'btn ghost', type: 'submit', name: 'again' }, 'Save and plan another'),
     );
+    // fixp7 (p17): the days it repeats on, shown as the boxes change
+    const repSay = () => {
+      const box = f.querySelector('.evrep');
+      if (!box) return [];
+      const rep = f.elements.rep.value,
+        u = f.elements.until.value,
+        L = rep !== 'no' ? repDates(f.elements.date.value, rep, u ? '' : f.elements.reps.value, u) : [];
+      box.querySelector('.evrepdays').textContent = L.length
+        ? L.length + (L.length === 1 ? ' event: ' : ' events: ') + L.map(shortDate).join(', ')
+        : rep !== 'no'
+          ? 'Pick the first date.'
+          : '';
+      return L;
+    };
+    f.addEventListener('input', repSay);
+    f.addEventListener('change', repSay);
+    f.addEventListener('toggle', repSay, true);
     f.addEventListener('submit', e => {
       e.preventDefault();
+      const again = !!(e.submitter && e.submitter.name === 'again');
       const d = new FormData(f),
         get = k => String(d.get(k) || '').trim();
       const price = A.amt ? A.amt(get('price')) : +get('price') || 0;
@@ -286,6 +375,8 @@
       if (price == null || isNaN(price) || price < 0)
         return toast('The ticket price should be a number, like 10 or 0.');
       if (get('end') && get('start') && get('end') <= get('start')) return toast('The end time is before the start.');
+      if (!x && get('rep') !== 'no' && get('until') && get('until') < get('date'))
+        return toast('The "until" day is before the first date.');
       const isNew = !x,
         y = x || {
           id: uid(),
@@ -321,27 +412,65 @@
         noteSet(y.date, t => addBit(t, y.noteBit));
       }
       // fixp6 (p15): a reminder sent with the old day or time is out of date: "Date changed: remind again"
-      const moved =
-        !isNew && y.plan && (was.date !== y.date || (was.start || '') !== (y.start || ''))
-          ? (y.signups || []).filter(s => s.remAt)
-          : [];
-      moved.forEach(s => {
-        s.remWas = s.remAt;
-        delete s.remAt;
-      });
+      // fixp7 (p15): each person is compared with the day and time they were reminded for, so changing it back puts
+      // their Reminded mark back
+      const now = whenKey(y),
+        moved = [],
+        back = [];
+      if (!isNew && y.plan)
+        (y.signups || []).forEach(s => {
+          const was4 = s.remFor || whenKey(was);
+          if (s.remAt && was4 !== now) {
+            s.remFor = was4;
+            s.remWas = s.remAt;
+            delete s.remAt;
+            moved.push(s);
+          } else if (!s.remAt && s.remWas && s.remFor === now) {
+            s.remAt = s.remWas;
+            delete s.remWas;
+            back.push(s);
+          }
+        });
       if (isNew) E().push(y);
+      // fixp7 (p17): a repeating event is one planned event per day, each with its own sign-ups, all on the Schedule
+      const days = isNew ? repSay() : [];
+      if (days.length > 1) {
+        y.rep = uid();
+        days.slice(1).forEach(dd => {
+          const z = Object.assign({}, y, {
+            id: uid(),
+            date: dd,
+            partners: [],
+            signups: [],
+            at: new Date().toISOString(),
+          });
+          z.noteBit = noteBit(z);
+          noteSet(dd, t => addBit(t, z.noteBit));
+          E().push(z);
+        });
+      }
       A.save();
       toast(
-        (isNew ? 'Planned: ' : 'Saved: ') +
+        (isNew ? 'Planned' + (days.length > 1 ? ' ' + days.length : '') + ': ' : 'Saved: ') +
           y.title +
           ', ' +
           dayName(y.date) +
+          (days.length > 1 ? ' to ' + dayName(days[days.length - 1]) + '. Each has its own sign-ups' : '') +
           '.' +
-          (y.noteBit ? ' "' + y.noteBit + '" is on the Schedule for that day.' : '') +
-          (moved.length ? ' Remind the ' + moved.length + ' you reminded again: they have the old time.' : ''),
+          (y.noteBit
+            ? ' "' + y.noteBit + '" is on the Schedule for ' + (days.length > 1 ? 'each day.' : 'that day.')
+            : '') +
+          (moved.length ? ' Remind the ' + moved.length + ' you reminded again: they have the old time.' : '') +
+          (back.length ? ' Back to the time ' + back.length + ' were reminded for: marked Reminded again.' : ''),
       );
-      if (isNew) location.hash = '#/events/' + y.id;
-      else A.route();
+      if (isNew && again) {
+        if (!/^#\/events(\/plan)?$/.test(location.hash)) location.hash = '#/events/plan';
+        else A.route();
+      } else if (isNew) location.hash = '#/events/' + y.id;
+      else {
+        shutEdit = y.id; // fixp7 (p15): "Change the plan" closes after Save changes
+        A.route();
+      }
     });
     return f;
   }
@@ -493,10 +622,17 @@
                         step: '1',
                         value: String(wantOf(s)),
                         'aria-label': 'Copies ' + s.n + ' wants',
+                        // fixp7 (p15): the total changes as the number is typed, not only on leaving the box
+                        oninput: e => {
+                          if (e.target.value === '') return;
+                          s.want = Math.max(0, parseInt(e.target.value, 10) || 0);
+                          const old = document.querySelector('main .evcopies'),
+                            fresh = old && copiesCard(x);
+                          if (fresh) old.replaceWith(fresh);
+                        },
                         onchange: e => {
                           s.want = Math.max(0, parseInt(e.target.value, 10) || 0);
                           A.save();
-                          A.route();
                         },
                       }),
                     )
@@ -701,17 +837,52 @@
   }
   function copiesCard(x) {
     if (!x.plan || !(x.book || x.isbn)) return null;
-    const c = copiesNeed(x, onShelf(x)),
-      line =
-        c.order +
-        ' × ' +
-        (x.book || 'ISBN ' + x.isbn) +
-        (x.isbn && x.book ? ' (ISBN ' + x.isbn + ')' : '') +
-        ' for ' +
-        x.title +
-        ', ' +
-        dayName(x.date);
-    const where = A.viewOn('listorder') ? '#/listorder' : A.viewOn('tobuy') ? '#/tobuy' : '';
+    const c = copiesNeed(x, onShelf(x));
+    // fixp7 (p15): "Order them" opened an empty customer list. The copies go on the running order list instead,
+    // named for the event; the ones already there count.
+    const LO = window.SSListOrder,
+      canAdd = can(LEAD) && A.viewOn('tobuy') && !!(LO && LO.ui),
+      onList = canAdd
+        ? LO.ui
+            .Q()
+            .filter(q => q.ev === x.id && !q.gone)
+            .reduce((a, q) => a + (+q.qty || 0), 0)
+        : 0,
+      still = Math.max(0, c.order - onList);
+    const line =
+      still +
+      ' × ' +
+      (x.book || 'ISBN ' + x.isbn) +
+      (x.isbn && x.book ? ' (ISBN ' + x.isbn + ')' : '') +
+      ' for ' +
+      x.title +
+      ', ' +
+      dayName(x.date);
+    const addIt = btn => {
+      const st = LO.ui.set(),
+        q = {
+          id: uid(),
+          at: today(),
+          by: A.me(),
+          isbn: digits(x.isbn),
+          title: x.book || 'ISBN ' + x.isbn,
+          qty: still,
+          ch: LO.preferred(digits(x.isbn), '', st),
+          src: 'Event',
+          status: '',
+          note: 'for ' + x.title + ' on ' + dayName(x.date),
+          ev: x.id,
+        };
+      LO.ui.Q().push(q);
+      A.save();
+      btn.disabled = true;
+      A.route();
+      A.undoToast(still + ' × ' + q.title + ' on the order list, ' + q.note + '. Nothing is bought yet.', () => {
+        if (!q.placed) q.gone = true;
+        A.save();
+        A.route();
+      });
+    };
     return h(
       'div',
       { class: 'card evcopies' },
@@ -728,18 +899,29 @@
           c.have +
           ' on the shelf.',
       ),
-      c.order
+      onList
+        ? h('p', { class: 'small' }, onList + ' on the order list ✓ ', h('a', { href: '#/tobuy' }, 'See it ›'))
+        : null,
+      still
         ? h(
             'div',
             { class: 'row' },
-            where && can(LEAD) ? h('a', { class: 'btn sm', href: where }, 'Order them ›') : null,
+            canAdd
+              ? h(
+                  'button',
+                  { class: 'btn sm', type: 'button', onclick: e => addIt(e.target) },
+                  'Add ' + still + ' to the order list ›',
+                )
+              : null,
             h(
               'button',
               { class: 'btn ghost sm', type: 'button', onclick: e => A.copy(line, e.target) },
               'Copy the order line',
             ),
           )
-        : h('p', { class: 'small muted' }, 'Enough on the shelf for everyone signed up.'),
+        : c.order
+          ? null
+          : h('p', { class: 'small muted' }, 'Enough on the shelf for everyone signed up.'),
       h(
         'p',
         { class: 'small muted' },
@@ -760,18 +942,25 @@
         t = remindText(x, s.n, store, day),
         ph = String(c.ph || '').replace(/[^\d+]/g, '');
       // fixp3 (p08): a "Reminded ✓" tick per person, ticked by Text or Email and by hand, kept with the sign-up
+      // fixp7 (p15): "Reminded", with ✓ only once ticked; the day and time they were reminded for is kept (remFor)
+      const lab = h('span', null, s.remAt ? ' Reminded ✓' : ' Reminded');
       const tick = h('input', {
         type: 'checkbox',
         checked: s.remAt ? '' : null,
         onchange: () => {
-          if (tick.checked) s.remAt = new Date().toISOString();
-          else delete s.remAt;
+          if (tick.checked) {
+            s.remAt = new Date().toISOString();
+            s.remFor = whenKey(x);
+          } else delete s.remAt;
+          lab.textContent = tick.checked ? ' Reminded ✓' : ' Reminded';
           A.save(true);
         },
       });
       const mark = () => {
         s.remAt = new Date().toISOString();
+        s.remFor = whenKey(x);
         tick.checked = true;
+        lab.textContent = ' Reminded ✓';
         A.save(true);
       };
       return h(
@@ -779,7 +968,7 @@
         { class: 'evrow' },
         h('b', null, s.n),
         ' ',
-        h('label', { class: 'small evreminded' }, tick, ' Reminded ✓'),
+        h('label', { class: 'small evreminded' }, tick, lab),
         ' ',
         // fixp6 (p15): reminded before the day or time changed (the old tick's time kept)
         s.remWas && !s.remAt
@@ -866,13 +1055,20 @@
   }
 
   // ---------- after the event: the log, filled from the plan ----------
+  const logMem = {},
+    memKey = x => {
+      const w = A.whoNow && A.whoNow();
+      return (w ? 'id:' + w.id : A.me()) + ':' + x.id;
+    };
+  document.addEventListener('ss-lock', () => Object.keys(logMem).forEach(k => delete logMem[k]));
   // fixp6 (p15): a logged event opens again here, with its numbers to change (it used to vanish with its sign-ups)
   function afterCard(x) {
     if (!can(LEAD) || x.date > today()) return null;
     const logged = !x.plan,
       signed = headcount(x),
       came = logged ? x.people || 0 : cameGuess(x),
-      hw = hereCount(x) + walkCount(x);
+      hw = hereCount(x) + walkCount(x),
+      planNote = logged ? x.planNote || '' : x.note || '';
     const f = h(
       'form',
       { class: 'card grid g2 evafter' },
@@ -925,11 +1121,13 @@
         'Raised or given to a cause ($)',
         h('input', { type: 'number', name: 'raised', min: '0', step: '0.01', value: String(x.raised || 0) }),
       ),
+      // fixp7 (p15): the log's note starts empty; the plan's notes show above it
+      planNote ? h('p', { class: 'small muted evplannote' }, 'Plan notes: ' + planNote) : null,
       h(
         'label',
         { class: 'f' },
         'Note (optional)',
-        h('input', { type: 'text', name: 'note', maxlength: '200', value: x.note || '' }),
+        h('input', { type: 'text', name: 'note', maxlength: '200', value: logged ? x.note || '' : '' }),
       ),
       h('button', { class: 'btn', type: 'submit' }, logged ? 'Save changes' : 'Save how it went'),
     );
@@ -939,6 +1137,8 @@
         sales = A.amt ? A.amt(d.get('sales')) : +d.get('sales') || 0;
       if (sales != null && (isNaN(sales) || sales < 0)) return toast('Sales should be a number, like 240 or empty.');
       if (!logged && !started(x) && !confirm("The event hasn't started yet. Save anyway?")) return;
+      if (!logged && x.note) x.planNote = x.note;
+      delete logMem[memKey(x)];
       Object.assign(x, {
         plan: false,
         loggedAt: x.loggedAt || new Date().toISOString(),
@@ -962,6 +1162,16 @@
         'Logged: ' + x.title + ', ' + x.people + ' came. It counts in your impact report. Open it under Logged events.',
       );
       location.hash = '#/events';
+    });
+    // fixp7 (p15): what is typed here is held for this person until saved, so a redraw (a "Here" tick, a walk-in, a
+    // sync) can't lose "Copies sold" before the first save. Cleared on a lock (store tablet).
+    const mem = logMem[memKey(x)] || {};
+    Object.keys(mem).forEach(k => {
+      const el = f.elements[k];
+      if (el) el.value = mem[k];
+    });
+    f.addEventListener('input', e => {
+      if (e.target.name) (logMem[memKey(x)] = logMem[memKey(x)] || {})[e.target.name] = e.target.value;
     });
     // before the start time it waits folded under the sign-ups
     if (!logged && !started(x))
@@ -1050,11 +1260,13 @@
     if (cp) v.append(cp);
     const rm = remindCard(x);
     if (rm) v.append(rm);
+    const shut = shutEdit === x.id;
     if (can(LEAD))
       v.append(
         h(
           'details',
-          { class: 'card evedit' },
+          // a new name for the part, so the redraw after Save changes doesn't open it again
+          { class: 'card evedit', 'data-part': shut ? 'evedit-saved' : null },
           h('summary', null, x.plan ? 'Change the plan' : 'Change the details'),
           planForm(x),
           can(MGR)
@@ -1062,6 +1274,7 @@
             : null,
         ),
       );
+    if (shut) shutEdit = '';
   }
 
   function planRow(x, base) {
@@ -1144,6 +1357,7 @@
           h(
             'select',
             { name: 'kind' },
+            h('option', { value: '', selected: true }, 'Pick a kind'), // fixp7 (p15): like the plan form
             Object.entries(KINDS).map(([k, t]) => h('option', { value: k }, t)),
           ),
         ),
@@ -1189,6 +1403,7 @@
       f.addEventListener('submit', e => {
         e.preventDefault();
         const d = new FormData(f);
+        if (!d.get('kind')) return toast('Pick a kind first.');
         E().push({
           id: uid(),
           site: S().site,
@@ -1564,12 +1779,27 @@
   // Menu has it whenever any event is planned (shell.js menuGate).
   const soon = () => (A.modOn('events') ? upcoming().filter(x => x.date <= A.addDays(today(), 60)) : []);
   A.tileGate.signups = () => soon().length > 0;
+  // fixp7 (p15): tomorrow's events for the Today line next to today's note (shifts.js workingLine): "Story time 10:30 AM"
+  A.evTomorrow = () =>
+    A.modOn('events')
+      ? upcoming()
+          .filter(x => x.date === A.addDays(today(), 1))
+          .map(x => x.title + (x.start ? ' ' + tShort(x.start) : ''))
+          .join(' · ')
+      : '';
   if (A.menuGate) A.menuGate.signups = () => A.modOn('events') && upcoming().length > 0;
   A.badges.signups = () => {
     const x = soon()[0];
     if (!x) return null;
     return {
-      t: shortDay(x.date) + ': ' + x.title + ' · ' + headcount(x) + ' signed up',
+      t:
+        shortDay(x.date) +
+        ': ' +
+        x.title +
+        (x.start && x.date <= A.addDays(today(), 1) ? ' ' + tShort(x.start) : '') +
+        ' · ' +
+        headcount(x) +
+        ' signed up',
       hot: x.date === today(),
     };
   };
@@ -1601,7 +1831,7 @@
               }).length,
               moved = L.some(s => s.remWas),
               n = headcount(x),
-              when = x.date === t ? 'today' : shortDay(x.date);
+              when = x.date === t ? 'today' : shortDay(x.date).replace('Tomorrow', 'tomorrow');
             if (reach)
               out.push({
                 t:

@@ -5,7 +5,7 @@
 //   B. a manager plans a book club: the Schedule's day note keeps "Truck at 10" and adds "Book club night 6:30 PM"
 //   C. sign-ups: the phone goes in the private customer area, never in 'events'; the front desk gets a tile, adds a
 //      name, and sees names and counts but no phones, unless they run the event
-//   D. copies needed = signed up - have the book - on the shelf, with "Order them ›"
+//   D. copies needed = signed up - have the book - on the shelf, with "Add N to the order list ›" (pass 7)
 //   E. reminders: sms: links with date, time and book; "Remind me" on the manager's Today 2 days before
 //   F. a time change swaps the day note line and keeps the other note
 //   G. after the event: "How did it go?" is filled from the sign-ups; saving logs it for the impact report
@@ -136,7 +136,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/events/' + id, 'manager');
     let t = await txt();
     ok(/Copies needed: 2 = 3 signed up − 1 on the shelf/.test(t), 'D. copies needed: 3 signed up - 1 on the shelf = 2 (' + (t.match(/Copies needed[^.]*\./) || [''])[0] + ')');
-    ok(await page.locator('main .evcopies a', { hasText: 'Order them ›' }).count() === 1, 'D. "Order them ›" links to the order flow');
+    ok(await page.locator('main .evcopies button', { hasText: 'Add 2 to the order list ›' }).count() === 1, 'D. "Add 2 to the order list ›" (pass 7: the running order list)');
     await page.getByLabel('Kim Test picked up the book').check(); await page.waitForTimeout(500);
     t = await txt();
     ok(/Copies needed: 1 = 3 signed up − 1 have the book − 1 on the shelf/.test(t), 'D. a picked-up book comes off');
