@@ -145,8 +145,19 @@
       r.broken ? h('p',{class:'small muted'}, h('b',null,'If it\'s broken: '), r.broken) : null,
       edit && A.storeRule('returns') === r ? fitNote(r) : null,
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => show(r)},'Show this'),
-        edit ? h('button',{class:'linkbtn small',type:'button',onclick:() => { editing = r.id; A.route(); }},'Edit') : null));
+        edit ? h('button',{class:'linkbtn small',type:'button',onclick:() => { editing = r.id; A.route(); }},'Edit') : null),
+      edit && justSaved === r.id && A.handoffAdd ? tellRow(r) : null);
     return c;
+  }
+  // fixp7 (p17): nobody was told a rule was new. After a save, "Tell the team ›" posts it as a Note for next shift (the one
+  // note the whole team sees: top of Today until each person taps Got it). Undo takes the note back.
+  let justSaved = null;
+  function tellRow(r){
+    return h('p',{class:'small ruletell'}, h('button',{class:'btn sm ruletellbtn',type:'button',onclick:() => { justSaved = null;
+        const n = A.handoffAdd({rule:r.rule}); A.route();
+        A.undoToast('Sent as a Note for next shift. Staff see "New store rule: '+r.rule.slice(0, 60)+(r.rule.length > 60 ? '…' : '')+'" at the top of Today until they tap Got it.', () => {
+          const s = A.state(); s.handoff = (s.handoff || []).filter(x => x.id !== n.id); A.save(); A.route(); }, 15000); }},'Tell the team ›'),
+      ' ', h('span',{class:'muted'},'Shows at the top of everyone\'s Today until they tap Got it.'));
   }
   // What the staff refund helper does with this rule, and a warning where it can't follow it (owner and managers only)
   function fitNote(r){
@@ -177,24 +188,35 @@
   const offState = r => !!(A.taxState && !A.taxState().wi && /Wisconsin/.test(r.slice(2).join(' ')));
   const fitRule = r => isBook() || BOOK_RULES.includes(r[0]) ? r : r.map((t, i) => i < 2 || typeof t !== 'string' ? t : A.ownWords(t.replace(/^A book is/, 'Stock is').replace(/looks read/g, 'looks used')));
   let editing = null;
+  // fixp7 (p17): a new rule's typing is kept on this device for the person who typed it (this tab, gone on a lock) until
+  // it is saved, and the new-rule form has its Save right under the rule box.
+  const RDK = 'ss-ruledraft', rdKey = () => RDK+':'+S().site+':'+(A.personKey ? A.personKey(A.me()) : A.me());
+  const rdGet = () => { try { return JSON.parse(sessionStorage.getItem(rdKey()) || 'null') || {}; } catch(e){ return {}; } };
+  const rdDrop = () => { try { Object.keys(sessionStorage).filter(k => k.startsWith(RDK)).forEach(k => sessionStorage.removeItem(k)); } catch(e){} };
+  document.addEventListener('ss-lock', rdDrop);
   function ruleForm(r, linked){
     const back = () => { editing = null; if (linked) location.hash = '#/rules'; else A.route(); }; // linked: opened from #/rules/<id>
-    const ruleBox = h('label',{class:'f'},'The rule, in one or two sentences', h('textarea',{name:'rule',rows:'2',maxlength:'400',required:true}, (r && r.rule) || ''));
+    const v0 = r || rdGet();
+    const ruleBox = h('label',{class:'f'},'The rule, in one or two sentences', h('textarea',{name:'rule',rows:'2',maxlength:'400',required:true}, v0.rule || ''));
+    const saveRow = h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'}, 'Save rule'),
+        r && !r.draft ? h('button',{class:'linkbtn small',type:'button',onclick:() => { if (!confirm('Remove this rule?')) return; HB().rules = rules().filter(x => x !== r); A.save(); back(); }},'Remove') : null,
+        r ? h('button',{class:'linkbtn small',type:'button',onclick:back},'Cancel') : null);
     const f = h('form',{class:'card grid'}, r ? h('h2',null, r.draft ? 'Write a rule' : 'Edit rule') : null, // a new rule: its fold says it
       r && r.draft ? h('p',{class:'small muted'},'This is the app\'s starter rule. Change the words to fit your store, then save.') : null,
       // w36 (a01): only the rule is needed; on a new rule the area and why boxes fold under one optional line
-      ...(why => r ? [why[0], ruleBox, why.slice(1)] : [ruleBox, h('details',{class:'rulewhy'}, h('summary',null,'Add an area and the why (optional) ›'), why)])([
-      h('label',{class:'f'},'Area', h('input',{name:'area',value:(r && r.area) || '',maxlength:'30',placeholder:'Time, Money, Floor, Customers…'})),
-      h('label',{class:'f'},'Why it helps the person following it', h('textarea',{name:'you',rows:'2',maxlength:'400'}, (r && r.you) || '')),
-      h('label',{class:'f'},'Why the store needs it', h('textarea',{name:'store',rows:'2',maxlength:'400'}, (r && r.store) || '')),
-      h('label',{class:'f'},'Your own reason (optional, in your words)', h('textarea',{name:'reason',rows:'2',maxlength:'600'}, (r && r.reason) || '')),
-      h('label',{class:'f'},'What happens if it\'s broken', h('textarea',{name:'broken',rows:'2',maxlength:'400'}, (r && r.broken) || ''))]),
-      h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'}, 'Save rule'),
-        r && !r.draft ? h('button',{class:'linkbtn small',type:'button',onclick:() => { if (!confirm('Remove this rule?')) return; HB().rules = rules().filter(x => x !== r); A.save(); back(); }},'Remove') : null,
-        r ? h('button',{class:'linkbtn small',type:'button',onclick:back},'Cancel') : null));
+      ...(why => r ? [why[0], ruleBox, why.slice(1), saveRow] : [ruleBox, saveRow, h('details',Object.assign({class:'rulewhy'}, ['area','you','store','reason','broken'].some(k => v0[k]) ? {open:''} : {}), h('summary',null,'Add an area and the why (optional) ›'), why, h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'}, 'Save rule')))])([
+      h('label',{class:'f'},'Area', h('input',{name:'area',value:v0.area || '',maxlength:'30',placeholder:'Time, Money, Floor, Customers…'})),
+      h('label',{class:'f'},'Why it helps the person following it', h('textarea',{name:'you',rows:'2',maxlength:'400'}, v0.you || '')),
+      h('label',{class:'f'},'Why the store needs it', h('textarea',{name:'store',rows:'2',maxlength:'400'}, v0.store || '')),
+      h('label',{class:'f'},'Your own reason (optional, in your words)', h('textarea',{name:'reason',rows:'2',maxlength:'600'}, v0.reason || '')),
+      h('label',{class:'f'},'What happens if it\'s broken', h('textarea',{name:'broken',rows:'2',maxlength:'400'}, v0.broken || ''))]));
+    const KEYS = ['area','rule','you','store','reason','broken'];
+    if (!r) f.addEventListener('input', () => { const d = new FormData(f), o = {}; KEYS.forEach(k => { const x = String(d.get(k) || ''); if (x.trim()) o[k] = x; });
+      try { Object.keys(o).length ? sessionStorage.setItem(rdKey(), JSON.stringify(o)) : sessionStorage.removeItem(rdKey()); } catch(e){} });
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), o = r || {id:'r'+uid(), at:new Date().toISOString(), by:A.me()};
-      ['area','rule','you','store','reason','broken'].forEach(k => o[k] = String(d.get(k) || '').trim()); o.upd = new Date().toISOString(); if (!o.area) o.area = areaOf(o);
-      if (!r || r.draft){ delete o.draft; rules().push(o); } A.save(); back(); toast('Saved. Everyone sees it under Store rules.');
+      KEYS.forEach(k => o[k] = String(d.get(k) || '').trim()); o.upd = new Date().toISOString(); if (!o.area) o.area = areaOf(o);
+      if (!r){ try { sessionStorage.removeItem(rdKey()); } catch(e){} }
+      if (!r || r.draft){ delete o.draft; rules().push(o); } justSaved = o.id; A.save(); back(); toast('Saved. Everyone sees it under Store rules.');
       // Wave 2 (zv269): after Save, focus lands on the saved rule (the message above is read out: it is a live region)
       setTimeout(() => { const el = document.querySelector('main .rulecard[data-rid="'+o.id+'"] h2');
         if (el){ el.setAttribute('tabindex','-1'); el.scrollIntoView({block:'center'}); el.focus({preventScroll:true}); } }, 80); });
