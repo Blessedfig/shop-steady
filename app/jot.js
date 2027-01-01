@@ -263,6 +263,8 @@
       }
     }
     A.timing && A.timing.unit(1);
+    // k12 (Jan 1 2027): "Harvest Valley board game by Saturday" kept the day in the item though it is its own date now
+    if (extra && extra.needBy && !extra.hold && !A.words().isBook) s.text = dayOff(s.text);
     W().unshift({
       id: uid(),
       site: S().site,
@@ -336,6 +338,7 @@
         (s.name ? ' · for ' + s.name : '') +
         (s.contact ? ' · ' + s.contact : '') +
         (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
+        soonSay(extra) +
         (extra && !A.noCounter()
           ? extra.paid
             ? ' · $' + (+extra.paid).toFixed(2) + ' deposit'
@@ -1084,6 +1087,27 @@
   A.orderFrom = orderFrom;
   // k04, k12: "two dozen scones Saturday" was saved with no day. A book title can hold a day ("Saturday"), so a
   // bookstore is still asked first; anyone else gets the day as needed-by, said back in the saved line.
+  const dayOff = t =>
+    String(t || '')
+      .replace(
+        /,?\s*(?:(?:needs?|needed)\s+)?(?:it\s+)?(?:for|by|on|this|next)\s+(?:this\s+|next\s+)?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)\b(?!\s+(?:night|morning|evening|afternoon|magic|club|draft|league))/i,
+        '',
+      )
+      .replace(/,?\s*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)$/i, '')
+      .trim() || String(t || '');
+  // k04, k12: an ask for tomorrow was only "needed soon", and the day was promised with nothing ordered or made
+  const soonSay = x => {
+    if (!x || !x.needBy || x.hold || A.words().isBook || A.noCounter() || !A.addDays) return '';
+    const d =
+      x.needBy === A.isoDay(new Date()) ? 'today' : x.needBy === A.addDays(A.isoDay(new Date()), 1) ? 'tomorrow' : '';
+    return d
+      ? '. That is ' +
+          d +
+          (A.words().kind === 'food'
+            ? ': tell whoever makes it now, and ask about allergies and the time'
+            : ": don't promise it until a manager says we can get it")
+      : '';
+  };
   const dayOf = (text, name, contact) => {
     if (A.words().isBook) return undefined;
     const d = orderFrom(text, name, contact).needBy;
@@ -2279,7 +2303,9 @@
                 toast(e.target.checked ? 'The app will open here on this device' : 'The app opens on Home');
               },
             }),
-            'Open the app on this screen on this device (for a phone kept at the counter).',
+            'Open the app on this screen on this device (for a phone ' +
+              (A.noCounter() ? 'the team shares' : 'kept at the counter') +
+              ').',
           ),
           h('a', { class: 'small tapa', href: '#/home' }, 'Go to Home'),
         ),

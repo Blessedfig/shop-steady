@@ -22,14 +22,17 @@
     return (hr % 12 || 12) + (m[2] === '00' ? '' : ':' + m[2]) + ' ' + (hr < 12 ? 'AM' : 'PM');
   };
   const qtyOf = s => Math.max(1, parseInt(s.qty, 10) || 1);
-  const headcount = x => (x.signups || []).reduce((a, s) => a + qtyOf(s), 0);
+  // Jan 1 2027 (k09, k10): a full event keeps a waiting list: a sign-up with wait:true, which takes no place until it is given one
+  const going = x => (x.signups || []).filter(s => !s.wait),
+    waitList = x => (x.signups || []).filter(s => s.wait);
+  const headcount = x => going(x).reduce((a, s) => a + qtyOf(s), 0);
   // fixp6 (p15): copies a party wants at a signing or launch (1 a party unless changed; a party of 2 may want 1)
   const wantOf = s => (s.want == null || s.want === '' ? 1 : Math.max(0, parseInt(s.want, 10) || 0));
   // Book club copies: everyone signed up gets a copy; ones already handed over left the shelf.
   // fixp6 (p15): any other event with a book: the copies each party wants, minus the shelf.
   const copiesNeed = (x, have) => {
     const club = !x.kind || x.kind === 'club',
-      signed = club ? headcount(x) : (x.signups || []).reduce((a, s) => a + wantOf(s), 0),
+      signed = club ? headcount(x) : going(x).reduce((a, s) => a + wantOf(s), 0),
       got = club ? (x.signups || []).filter(s => s.got).reduce((a, s) => a + qtyOf(s), 0) : 0,
       still = Math.max(0, signed - got);
     return {
@@ -497,6 +500,13 @@
       });
     saleSay();
     f.addEventListener('change', saleSay);
+    // k09: a weekly game night was planned once, with Repeats hidden under its fold
+    f.elements.kind.addEventListener('change', () => {
+      const box = f.querySelector('.evrep');
+      if (!box || f.elements.kind.value !== 'gamenight' || f.elements.rep.value !== 'no') return;
+      box.open = true;
+      f.elements.rep.value = 'week';
+    });
     f.addEventListener('input', repSay);
     f.addEventListener('change', repSay);
     f.addEventListener('toggle', repSay, true);
@@ -653,7 +663,7 @@
     fn();
     const back = () => {
       window.scrollTo(0, y);
-      const b = [...document.querySelectorAll('main input[aria-label]')].find(
+      const b = [...document.querySelectorAll('main input[aria-label], main select[aria-label]')].find(
         x => x.getAttribute('aria-label') === lab,
       );
       if (b && document.activeElement !== b) b.focus({ preventScroll: true });
@@ -686,8 +696,139 @@
       h('div', { class: 'row' }, i, h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Save')),
     );
   }
+  // ---------- waiting list and prizes (Jan 1 2027, k09-k11) ----------
+  function heldBox(x, held) {
+    const room = !x.cap || headcount(x) + walkCount(x) < x.cap;
+    return h(
+      'div',
+      { class: 'evheld' },
+      h('h3', null, 'Waiting list (' + held.length + ')'),
+      h(
+        'p',
+        { class: 'small muted' },
+        room ? 'There is a place: give it to the first one.' : 'In order. They move up when someone drops out.',
+      ),
+      h(
+        'ul',
+        { class: 'evlist' },
+        held.map(s => {
+          const c = seeContacts() ? contactOf(s.id) : null;
+          return h(
+            'li',
+            { class: 'evrow' },
+            h('b', null, s.n + (qtyOf(s) > 1 ? ' ×' + qtyOf(s) : '')),
+            c && (c.ph || c.em) ? h('span', { class: 'small muted' }, ' · ' + (c.ph || c.em)) : null,
+            ' ',
+            // the server takes a place change from a lead's login and up
+            !deskLogin()
+              ? h(
+                  'button',
+                  {
+                    class: 'btn ghost sm evgive',
+                    type: 'button',
+                    onclick: () => {
+                      const all = headcount(x) + walkCount(x) + qtyOf(s);
+                      if (
+                        x.cap &&
+                        all > x.cap &&
+                        !confirm('That makes ' + all + ' of ' + x.cap + ' places. Give it anyway?')
+                      )
+                        return;
+                      delete s.wait;
+                      A.save();
+                      A.route();
+                      A.undoToast(s.n + ' has a place now. Tell them.', () => {
+                        s.wait = true;
+                        A.save();
+                        A.route();
+                      });
+                    },
+                  },
+                  'Give a place',
+                  sr(' to ' + s.n),
+                )
+              : null,
+            isMgr()
+              ? h(
+                  'button',
+                  {
+                    class: 'linkbtn small',
+                    type: 'button',
+                    'aria-label': 'Take ' + s.n + ' off the waiting list',
+                    onclick: () => {
+                      const kept = canKeep() ? contactOf(s.id) : null,
+                        out = Object.assign({}, s, { gone: { by: A.me(), at: new Date().toISOString() } });
+                      x.signups = x.signups.filter(y => y.id !== s.id);
+                      (x.out = x.out || []).push(out);
+                      if (kept) delete evc()[s.id];
+                      A.save();
+                      A.route();
+                      A.undoToast('Took ' + s.n + ' off the waiting list.', () => {
+                        x.signups.push(s);
+                        x.out = (x.out || []).filter(y => y !== out);
+                        if (kept) evc()[s.id] = kept;
+                        A.save();
+                        A.route();
+                      });
+                    },
+                  },
+                  'Remove',
+                )
+              : null,
+          );
+        }),
+      ),
+      deskLogin() ? h('p', { class: 'small muted' }, 'A manager or lead gives the next place.') : null,
+    );
+  }
+  // A prize is store credit whose note starts with the event's own words, so the total needs no new field on the event.
+  const prizeTag = x => 'Prize: ' + String(x.title || '').slice(0, 60) + ', ' + x.date,
+    prizeSum = x => (A.giftPrizes ? A.giftPrizes(prizeTag(x)) : 0),
+    prizesOn = x => (gameShop() || !!x.prizes) && A.modOn('gift') && A.viewOn('gift') && !!A.giftPrizes;
+  function prizeBtn(x, name) {
+    if (!prizesOn(x) || x.date > today()) return null;
+    return h(
+      'button',
+      {
+        class: 'btn ghost sm evprize',
+        type: 'button',
+        onclick: () => {
+          A.giftPre = {
+            at: Date.now(),
+            from: 'prize',
+            who: name || '',
+            note: prizeTag(x),
+            back: location.hash,
+            t: x.title,
+          };
+          location.hash = '#/gift';
+        },
+      },
+      'Give a prize',
+      sr(name ? ' to ' + name : ''),
+    );
+  }
+  function prizeLine(x) {
+    if (!prizesOn(x)) return null;
+    const paid =
+        going(x)
+          .filter(s => s.paid === 'yes')
+          .reduce((a, s) => a + qtyOf(s), 0) + (x.walk || []).filter(walkPaid).reduce((a, w) => a + qtyOf(w), 0),
+      given = prizeSum(x);
+    if (!(x.price > 0 && paid) && !given) return null;
+    return h(
+      'p',
+      { class: 'small evprizes' },
+      x.price > 0 ? 'Entries paid: ' + paid + ' × ' + money(x.price) + ' = ' + money(paid * x.price) + '. ' : '',
+      'Prizes given as store credit: ' + money(given) + (x.prizes ? ' (planned: ' + x.prizes + ')' : '') + '. ',
+      x.price > 0 ? 'Ring entries up like any sale, so they count as money.' : '',
+    );
+  }
   function signupCard(x) {
-    const list = x.signups || (x.signups = []),
+    const every = x.signups || (x.signups = []),
+      list = going(x),
+      held = waitList(x),
+      taken = headcount(x) + walkCount(x), // Jan 1 2027 (k11): walk-ins take places too
       n = headcount(x),
       see = seeContacts(x),
       club = x.kind === 'club',
@@ -702,9 +843,17 @@
         'p',
         { class: 'evcount' },
         h('b', null, n + (n === 1 ? ' person' : ' people')),
-        x.cap ? ' of ' + x.cap + ' places' + (n > x.cap ? ' (over by ' + (n - x.cap) + ')' : '') : ' signed up',
+        x.cap
+          ? (walkCount(x)
+              ? ' signed up + ' + walkCount(x) + ' walk-in' + (walkCount(x) === 1 ? '' : 's') + ' = ' + taken
+              : '') +
+              ' of ' +
+              x.cap +
+              ' places' +
+              (taken > x.cap ? ' (over by ' + (taken - x.cap) + ')' : '')
+          : ' signed up',
         paidOn ? ' · ' + money(x.price) + ' a ticket' : ' · free',
-        paidOn && list.length
+        paidOn && (list.length || walkCount(x))
           ? ' · ' +
               (list.filter(s => s.paid === 'yes').reduce((a, s) => a + qtyOf(s), 0) +
                 (x.walk || []).filter(walkPaid).reduce((a, w) => a + qtyOf(w), 0)) +
@@ -766,6 +915,7 @@
                         onchange: e => {
                           s.paid = e.target.value;
                           A.save();
+                          stay(e.target, () => A.route()); // Jan 1 2027 (k10, k11): the paid count at the top waited for the next change
                           toast(s.n + ': ' + PAID[s.paid]);
                         },
                       },
@@ -854,6 +1004,7 @@
                       }),
                     )
                   : null,
+                night ? prizeBtn(x, s.n) : null,
                 // a removed sign-up moves to the event's "out" list (who took it off, when); managers and the owner only
                 isMgr()
                   ? h(
@@ -863,7 +1014,7 @@
                         type: 'button',
                         'aria-label': 'Remove ' + s.n, // fixp9 (p21): "Remove, Remove, Remove" on a screen reader
                         onclick: () => {
-                          x.signups = list.filter(y => y.id !== s.id);
+                          x.signups = x.signups.filter(y => y.id !== s.id);
                           const out = Object.assign({}, s, { gone: { by: A.me(), at: new Date().toISOString() } });
                           (x.out = x.out || []).push(out);
                           const kept = canKeep() ? contactOf(s.id) : null;
@@ -889,6 +1040,9 @@
         ),
       );
     else card.append(h('p', { class: 'muted small' }, 'Nobody yet. Add each person as they sign up.'));
+    if (held.length) card.append(heldBox(x, held));
+    const pz = prizeLine(x);
+    if (pz) card.append(pz);
     if (list.length && !isMgr())
       card.append(h('p', { class: 'small muted' }, 'Added someone by mistake? A manager can take them off.'));
     const keep = seeContacts();
@@ -923,13 +1077,27 @@
             ),
           )
         : null,
-      h('button', { class: 'btn', type: 'submit' }, 'Add to the list'),
+      x.cap && taken >= x.cap
+        ? h(
+            'div',
+            { class: 'evfull' },
+            h('p', { class: 'small' }, h('b', null, 'Full: ' + taken + ' of ' + x.cap + ' places. ')),
+            h(
+              'div',
+              { class: 'row' },
+              h('button', { class: 'btn', type: 'submit', name: 'wait' }, 'Put on the waiting list'),
+              h('button', { class: 'btn ghost', type: 'submit' }, 'Add anyway'),
+            ),
+          )
+        : h('button', { class: 'btn', type: 'submit' }, 'Add to the list'),
       keep
         ? h('p', { class: 'small muted' }, 'Phone numbers stay private: only managers and the owner see them.')
         : h(
             'p',
             { class: 'small muted' },
-            'Want a reminder? A manager adds their phone or email later, so it stays private.',
+            'Want a reminder? Write their number on ',
+            h('a', { href: '#/jot' }, A.VIEWS.jot ? A.VIEWS.jot.t : 'Customer wants…'),
+            ' and say which event. A manager sees it there.',
           ),
     );
     f.addEventListener('submit', e => {
@@ -945,7 +1113,7 @@
         return toast('That phone number looks short. Check it.');
       // fixp6 (p15): the same person twice counts chairs and books twice
       const cm = c && keep ? (/@/.test(c) ? c.toLowerCase() : phone10(c)) : '',
-        twice = list.find(o => {
+        twice = every.find(o => {
           if (A.samePerson(o.n, nm)) return true;
           const k = cm && contactOf(o.id);
           return !!k && ((k.ph && phone10(k.ph) === cm) || (k.em && k.em.toLowerCase() === cm));
@@ -955,6 +1123,7 @@
         !confirm('Already signed up: ' + twice.n + (qtyOf(twice) > 1 ? ' ×' + qtyOf(twice) : '') + '. Add anyway?')
       )
         return;
+      const toWait = !!(e.submitter && e.submitter.name === 'wait');
       const s = {
         id: uid(),
         n: nm,
@@ -964,11 +1133,18 @@
         by: A.me(),
         at: new Date().toISOString(),
       };
-      list.push(s);
+      if (toWait) s.wait = true;
+      every.push(s);
       if (c && keep) evc()[s.id] = /@/.test(c) ? { em: c } : { ph: c };
       tally('sign-up');
       A.save();
-      const after = headcount(x),
+      if (toWait) {
+        toast(
+          nm + ' is on the waiting list, number ' + waitList(x).length + '. Nothing to pay until they have a place.',
+        );
+        return A.route();
+      }
+      const after = headcount(x) + walkCount(x),
         kept = keep ? contactOf(s.id) : null; // fixp9 (p21): say whether a phone or email was kept (read back, not assumed)
       toast(
         'Added ' +
@@ -984,7 +1160,7 @@
           '. ' +
           after +
           (x.cap ? ' of ' + x.cap : '') +
-          ' signed up.' +
+          (walkCount(x) ? ' places taken, walk-ins too.' : ' signed up.') +
           (x.cap && after > x.cap ? ' That is over the places.' : ''),
       );
       A.route();
@@ -1034,7 +1210,15 @@
       tally('walk-in');
       A.save();
       A.route();
-      const said = 'Walk-in added' + (w.n ? ': ' + w.n : '') + (w.qty > 1 ? ' ×' + w.qty : '') + '.';
+      const full = headcount(x) + walkCount(x),
+        said =
+          'Walk-in added' +
+          (w.n ? ': ' + w.n : '') +
+          (w.qty > 1 ? ' ×' + w.qty : '') +
+          '.' +
+          (x.cap && full > x.cap
+            ? ' That is ' + full + ' of ' + x.cap + ' places: over by ' + (full - x.cap) + '.'
+            : '');
       if (deskLogin()) return toast(said + ' Added by mistake? A manager can take it off.'); // the server keeps it
       A.undoToast(said, () => {
         x.walk = (x.walk || []).filter(y => y.id !== w.id);
@@ -1046,6 +1230,9 @@
       'details',
       { class: 'evwalkins', open: W.length ? true : null },
       h('summary', null, h('b', null, '+ Walk-in'), W.length ? ' (' + walkCount(x) + ' so far)' : ''),
+      x.price > 0 && deskLogin()
+        ? h('p', { class: 'small muted' }, 'Tick Paid when you add them. Paid later? A manager marks it.')
+        : null,
       W.length
         ? h(
             'ul',
@@ -1056,7 +1243,31 @@
                 { class: 'evrow' },
                 (w.n && w.n !== PAIDTAG.trim() ? w.n : 'Walk-in' + (walkPaid(w) ? PAIDTAG : '')) +
                   (qtyOf(w) > 1 ? ' ×' + qtyOf(w) : '') +
-                  (x.price > 0 && !walkPaid(w) ? ' · not marked paid' : ''),
+                  (x.price > 0 && !walkPaid(w) ? ' · not marked paid ' : ' '),
+                // k11: people pay after they sit down. The server keeps a walk-in as a front desk login first saved it
+                x.price > 0 && !deskLogin()
+                  ? h(
+                      'button',
+                      {
+                        class: 'btn ghost sm evwalkpaid',
+                        type: 'button',
+                        onclick: () => {
+                          const was = String(w.n || '');
+                          w.n = walkPaid(w) ? was.slice(0, -PAIDTAG.trim().length).trim() : (was + PAIDTAG).trim();
+                          A.save();
+                          A.route();
+                        },
+                      },
+                      walkPaid(w) ? 'Not paid' : 'Mark paid',
+                      sr(': ' + (w.n || 'walk-in')),
+                    )
+                  : null,
+                prizeBtn(
+                  x,
+                  String(w.n || '')
+                    .replace(PAIDTAG.trim(), '')
+                    .trim(),
+                ),
               ),
             ),
           )
@@ -1192,86 +1403,87 @@
 
   // ---------- reminders ----------
   function remindCard(x) {
-    if (!x.plan || !seeContacts(x) || !(x.signups || []).length) return null;
+    if (!x.plan || !seeContacts(x) || !going(x).length) return null;
     const store = A.site().name,
       day = dayName(x.date);
-    const rows = x.signups.map(s => {
-      const c = contactOf(s.id) || {},
-        t = remindText(x, s.n, store, day),
-        ph = String(c.ph || '').replace(/[^\d+]/g, '');
-      // fixp3 (p08): a "Reminded ✓" tick per person, ticked by Text or Email and by hand, kept with the sign-up
-      // fixp7 (p15): "Reminded", with ✓ only once ticked; the day and time they were reminded for is kept (remFor)
-      const lab = h('span', null, s.remAt ? ' Reminded ✓' : ' Reminded');
-      const tick = h('input', {
-        type: 'checkbox',
-        checked: s.remAt ? '' : null,
-        onchange: () => {
-          if (tick.checked) {
-            s.remAt = new Date().toISOString();
-            s.remFor = whenKey(x);
-          } else delete s.remAt;
-          lab.textContent = tick.checked ? ' Reminded ✓' : ' Reminded';
+    const L = going(x),
+      rows = L.map(s => {
+        const c = contactOf(s.id) || {},
+          t = remindText(x, s.n, store, day),
+          ph = String(c.ph || '').replace(/[^\d+]/g, '');
+        // fixp3 (p08): a "Reminded ✓" tick per person, ticked by Text or Email and by hand, kept with the sign-up
+        // fixp7 (p15): "Reminded", with ✓ only once ticked; the day and time they were reminded for is kept (remFor)
+        const lab = h('span', null, s.remAt ? ' Reminded ✓' : ' Reminded');
+        const tick = h('input', {
+          type: 'checkbox',
+          checked: s.remAt ? '' : null,
+          onchange: () => {
+            if (tick.checked) {
+              s.remAt = new Date().toISOString();
+              s.remFor = whenKey(x);
+            } else delete s.remAt;
+            lab.textContent = tick.checked ? ' Reminded ✓' : ' Reminded';
+            A.save(true);
+          },
+        });
+        const mark = () => {
+          s.remAt = new Date().toISOString();
+          s.remFor = whenKey(x);
+          tick.checked = true;
+          lab.textContent = ' Reminded ✓';
           A.save(true);
-        },
+        };
+        return h(
+          'li',
+          { class: 'evrow' },
+          h('b', null, s.n),
+          ' ',
+          h('label', { class: 'small evreminded' }, tick, lab),
+          ' ',
+          // fixp6 (p15): reminded before the day or time changed (the old tick's time kept)
+          s.remWas && !s.remAt
+            ? h(
+                'span',
+                { class: 'small evmoved' },
+                'Date changed: remind again (reminded ' +
+                  new Date(s.remWas).toLocaleString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  }) +
+                  ') ',
+              )
+            : null,
+          ph.replace(/\D/g, '').length >= 7
+            ? h(
+                'a',
+                { class: 'btn ghost sm', href: 'sms:' + ph + '?&body=' + encodeURIComponent(t), onclick: mark },
+                'Text ' + s.n.split(' ')[0],
+              )
+            : null,
+          c.em
+            ? h(
+                'a',
+                {
+                  class: 'btn ghost sm',
+                  href:
+                    'mailto:' +
+                    encodeURIComponent(c.em).replace(/%40/g, '@') +
+                    '?subject=' +
+                    encodeURIComponent(x.title + ', ' + day) +
+                    '&body=' +
+                    encodeURIComponent(t),
+                  onclick: mark,
+                },
+                'Email ' + s.n.split(' ')[0],
+              )
+            : null,
+          !ph && !c.em ? h('span', { class: 'small muted' }, 'No phone or email.') : null,
+        );
       });
-      const mark = () => {
-        s.remAt = new Date().toISOString();
-        s.remFor = whenKey(x);
-        tick.checked = true;
-        lab.textContent = ' Reminded ✓';
-        A.save(true);
-      };
-      return h(
-        'li',
-        { class: 'evrow' },
-        h('b', null, s.n),
-        ' ',
-        h('label', { class: 'small evreminded' }, tick, lab),
-        ' ',
-        // fixp6 (p15): reminded before the day or time changed (the old tick's time kept)
-        s.remWas && !s.remAt
-          ? h(
-              'span',
-              { class: 'small evmoved' },
-              'Date changed: remind again (reminded ' +
-                new Date(s.remWas).toLocaleString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                }) +
-                ') ',
-            )
-          : null,
-        ph.replace(/\D/g, '').length >= 7
-          ? h(
-              'a',
-              { class: 'btn ghost sm', href: 'sms:' + ph + '?&body=' + encodeURIComponent(t), onclick: mark },
-              'Text ' + s.n.split(' ')[0],
-            )
-          : null,
-        c.em
-          ? h(
-              'a',
-              {
-                class: 'btn ghost sm',
-                href:
-                  'mailto:' +
-                  encodeURIComponent(c.em).replace(/%40/g, '@') +
-                  '?subject=' +
-                  encodeURIComponent(x.title + ', ' + day) +
-                  '&body=' +
-                  encodeURIComponent(t),
-                onclick: mark,
-              },
-              'Email ' + s.n.split(' ')[0],
-            )
-          : null,
-        !ph && !c.em ? h('span', { class: 'small muted' }, 'No phone or email.') : null,
-      );
-    });
     const sample = remindText(x, '', store, day),
-      cs = x.signups.map(s => contactOf(s.id) || {}),
+      cs = L.map(s => contactOf(s.id) || {}),
       phones = [...new Set(cs.map(c => String(c.ph || '').trim()).filter(p => p.replace(/\D/g, '').length >= 7))],
       emails = [...new Set(cs.map(c => String(c.em || '').trim()).filter(Boolean))];
     return h(
@@ -1422,7 +1634,12 @@
               'label',
               { class: 'f' },
               'Prizes given as store credit ($, optional)',
-              h('input', { type: 'text', name: 'prize', inputmode: 'decimal', value: x.prizeCredit || '' }),
+              h('input', {
+                type: 'text',
+                name: 'prize',
+                inputmode: 'decimal',
+                value: x.prizeCredit || prizeSum(x) || '',
+              }),
             )
           : bookShop() || x.copiesSold
             ? h(
@@ -1601,6 +1818,14 @@
     if (lost) v.append(lost);
     if (x.note) v.append(h('p', { class: 'card soft small' }, h('b', null, 'Notes: '), x.note));
     if (x.prizes) v.append(h('p', { class: 'card soft small' }, h('b', null, 'Prizes: '), x.prizes));
+    if (x.plan && gameShop() && ['tournament', 'gamenight', 'prerelease'].includes(x.kind))
+      v.append(
+        h(
+          'p',
+          { class: 'small muted evpair' },
+          'Pairings, rounds and standings: use the pairing app you already use. Sign-ups, payments and prizes stay here.',
+        ),
+      );
     const rl = runLine(x);
     if (rl) v.append(rl);
     const after = afterCard(x),
@@ -2272,7 +2497,12 @@
           'label',
           { class: 'f' },
           'Which event? (optional)',
-          h('input', { type: 'text', name: 'what', maxlength: '80', placeholder: 'Author night in March' }),
+          h('input', {
+            type: 'text',
+            name: 'what',
+            maxlength: '80',
+            placeholder: bookShop() ? 'Author night in March' : gameShop() ? 'Saturday draft' : 'Music night in March',
+          }),
         ),
         keep
           ? h(
@@ -2288,7 +2518,11 @@
           { class: 'small muted' },
           keep
             ? 'Phone numbers stay private: only managers and the owner see them.'
-            : 'Want a call when it is planned? A manager adds their phone later, so it stays private.',
+            : [
+                'Want a call when it is planned? Write their number on ',
+                h('a', { href: '#/jot' }, A.VIEWS.jot ? A.VIEWS.jot.t : 'Customer wants…'),
+                ' too. A manager sees it there.',
+              ],
         ),
       );
     f.addEventListener('submit', e => {
@@ -2491,12 +2725,33 @@
               (x.by && !A.samePerson(x.by, A.me()) ? ' (' + String(x.by).split(/[ @]/)[0] + ')' : ''),
           )
       : [];
+  // Jan 1 2027 (k11): and how each one went: who came, over what was planned, prizes given
+  A.evDoneSince = d =>
+    A.modOn('events')
+      ? here()
+          .filter(x => x.kind !== 'sale' && x.date >= d && x.date <= today())
+          .map(x => {
+            const came = x.plan ? hereCount(x) + walkCount(x) : x.people || 0,
+              pz = prizeSum(x) || x.prizeCredit || 0;
+            return came || !x.plan
+              ? x.title +
+                  ' (' +
+                  dayName(x.date) +
+                  '): ' +
+                  came +
+                  ' came' +
+                  (x.sales ? ', sales ' + money(x.sales) : '') +
+                  (pz ? ', prizes ' + money(pz) + ' store credit' : '')
+              : '';
+          })
+          .filter(Boolean)
+      : [];
   // fixp12 (p21): and the sign-ups taken since that day, a count per event (names for managers and the owner only)
   A.evSignupsSince = d =>
     A.modOn('events')
       ? here()
           .map(x => ({ x, L: (x.signups || []).filter(s => s.at && isoDay(new Date(s.at)) >= d) }))
-          .filter(o => o.L.length)
+          .filter(o => o.L.length && !(o.x.date <= today() && (!o.x.plan || hereCount(o.x) + walkCount(o.x))))
           .map(({ x, L }) => {
             const n = L.reduce((a, s) => a + qtyOf(s), 0);
             return (

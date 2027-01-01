@@ -1162,6 +1162,9 @@
     const what = x.sit === 'refund' ? (x.ok ? (x.how === 'credit' ? 'Store credit given: '+money(+x.amt)+(x.card ? ' ('+x.card+')' : '') : 'Refund given: '+A.retLine(x)) : (x.how === 'credit' ? 'Store credit ' : 'Refund ')+money(+x.amt)+(x.sent ? ' sent to you'+(ownerSaid(x) ? ' (answered)' : ' (waiting)') : ' over the limit, not sent')+(by.has(x.id) ? ', instead of the refund' : ''))
       : (x.sit === 'comp' ? 'Made it right' : st[2] || x.sit)+': '+fmtLim(st[4], x.amt)+(x.ok ? '' : x.sent ? ' (over the limit, sent to you)' : ' (over the limit, not given)');
     return what+who+n; }); };
+  // Jan 1 2027 (k11): what was written down with no money on it ("no returns on opened packs, explained it"), for the owner's note
+  A.awayNoted = d => HB().awayLog.filter(x => !x.undone && !x.gc && x.note && (!(+x.amt > 0) || noRef(x.how)) && x.at && isoDay(new Date(x.at)) >= d).reverse()
+    .map(x => 'Written down: '+((R.SITUATIONS.find(s => s[0] === x.sit) || [])[2] || 'a decision')+' · '+String(x.note).slice(0, 120));
   // fixw40 (r06): while the owner is away, the card leads Today for everyone (areas.js), not folded under More
   A.awayPin = () => awayNow() ? card() : null;
   // Anchor 10 (a08): Store rules named no dollar limit. The money limits in one line at its top.

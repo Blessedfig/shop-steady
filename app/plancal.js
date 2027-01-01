@@ -262,7 +262,7 @@
         date: x.date,
         time: x.time,
         layer: 'event',
-        ic: (C.KINDS[x.kind] || C.KINDS.other)[0],
+        ic: (C.kindOf ? C.kindOf(x.kind) : C.KINDS[x.kind] || C.KINDS.other)[0],
         t: x.t,
         sub: x.note || '',
         href: '#/calendar/list',

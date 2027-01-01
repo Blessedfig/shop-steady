@@ -232,7 +232,7 @@
     broke:['Call the customer today, before they find it. Say what happened and that you will make it right.', 'See it or get a photo, and agree: repair, replace or pay. Get a price first.', 'More than you want to pay? Ask your insurance agent before you promise anything.', 'Put what you agreed in a text or email, and keep the receipt.', 'Come back here and mark it settled.'],
     sick:['Ask kindly what they had, when, and when they felt sick. Don\'t say it was your food, and don\'t say it wasn\'t.', 'Set the same food aside, marked "Do not use", and check today\'s fridge readings on Checklists.', 'Call your local health department and do what they say.', 'Anyone on the team sick too? They go home.'],
     temp:['Move cold food to a fridge that reads 41°F or colder.', 'Decide on the food: the steps are in the full answer below.', 'Put a note on the machine and call for the repair.', 'Write the next good reading on Checklists.']};
-  const BOSS_LINK = {broke:['#/away/brokehome', 'What to say to the customer ›'], temp:['#/away/cooler', 'The cooler is too warm: the full answer ›']};
+  const BOSS_LINK = {broke:['#/away/brokehome', 'What to say to the customer ›'], temp:['#/away/coolwarm', 'The cooler is too warm: the full answer ›']};
   // k03, k06 (round 2): a broken lamp asked what the person looked like. Each of these kinds asks its own questions; the
   // ones about a person (looks, told to leave, police) stay for the rest. [key, label, type, managers only].
   const SETTLED = {'':'Not settled yet', repaired:'Repaired', replaced:'Replaced', paid:'Paid them', insurance:'With the insurance', none:'They asked for nothing'};
