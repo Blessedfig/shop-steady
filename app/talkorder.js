@@ -228,17 +228,18 @@
     let done = '';
     rec.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++){ const r = e.results[i]; if (r.isFinal) done += r[0].transcript + ' '; else interim += r[0].transcript; }
       ta.value = (base + done).trim(); live.textContent = interim ? '… ' + interim : ''; cur.text = ta.value; };
-    rec.onerror = e => { live.textContent = e.error === 'not-allowed' ? 'The microphone is blocked. Allow it in the browser, or use the keyboard\'s mic.' : 'Listening stopped (' + e.error + ').'; };
+    rec.onerror = e => { if (A.micSay) A.micSay(e); };
     rec.onend = () => { rec = null; btn.textContent = '🎙 Listen'; btn.setAttribute('aria-pressed', 'false'); live.textContent = ''; cur.text = ta.value; A.save(); };
     try { rec.start(); btn.textContent = '■ Stop listening'; btn.setAttribute('aria-pressed', 'true'); } catch(e){ rec = null; toast('Couldn\'t start listening: ' + (e.message || e)); }
   }
 
   async function lookUp(b){
+    b.cant = false; // couldn't be asked, which is not the same as nothing found
     if (b.isbn && A.scanner && !A.demo){ try { const r = await A.scanner.lookup(b.isbn); if (r){ b.title = b.title || r.title || ''; if (r.price && !b.list) b.list = +r.price; b.shelf = r.onhand == null ? null : +r.onhand; } } catch(e){} return; }
     if (b.isbn) return;
     try { const q = [b.title, b.author].filter(Boolean).join(' ');
       const r = await Promise.race([fetch('https://openlibrary.org/search.json?limit=4&fields=title,author_name,isbn,publisher&q=' + encodeURIComponent(q)), new Promise(res => setTimeout(() => res(null), 8000))]);
-      if (!r || !r.ok) return; const d = ((await r.json()).docs || []).find(x => (x.isbn || []).some(i => LO.isbn13(i)));
+      if (!r || !r.ok){ b.cant = true; return; } const d = ((await r.json()).docs || []).find(x => (x.isbn || []).some(i => LO.isbn13(i)));
       if (!d) return; b.isbn = (d.isbn || []).map(LO.isbn13).filter(Boolean)[0] || ''; b.pub = (d.publisher || [])[0] || ''; b.guess = true;
       if (!b.author && d.author_name) b.author = d.author_name[0];
       if (b.isbn && A.scanner){ const s = await A.scanner.lookup(b.isbn).catch(() => null); if (s){ if (s.price && !b.list) b.list = +s.price; b.shelf = s.onhand == null ? null : +s.onhand; } }
@@ -296,7 +297,7 @@
     box.append(h('div',{class:'grid g2'}, nm, ph));
     const st = h('p',{class:'small muted','aria-live':'polite'});
     box.append(st, h('button',{class:'btn',type:'button',onclick:async () => { st.textContent = 'Looking up ' + d.books.length + ' book' + (d.books.length === 1 ? '' : 's') + '…';
-      for (const b of d.books) await lookUp(b); d.priced = true; A.save(); redraw(); }}, d.priced ? 'Look them up again' : 'Price it'));
+      for (const b of d.books) await lookUp(b); const no = d.books.filter(b => b.cant); if (no.length) toast('Couldn\'t look up ' + no.map(b => b.title || b.heard).join(', ') + '. Type the ISBN and the cover price below, or look again once you\'re online.'); d.priced = true; A.save(); redraw(); }}, d.priced ? 'Look them up again' : 'Price it'));
     return box;
   }
 
