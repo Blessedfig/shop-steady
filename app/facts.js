@@ -527,7 +527,8 @@
     rooms:'🏠 Added up from your rooms', linked:'🔗 Kept on its own screen', default:'Starting value', legacy:'Still on an older screen', missing:'○ Not set yet'};
   // A value saved as typed with nobody's name on it came with the store (tools/new-store.mjs). Only managers and the owner get
   // the name from the server, so only they can tell.
-  const srcSay = x => x.src === 'typed' && x.at && !x.by && !A.demo && sb && rankNow() >= 3 ? 'Set when your store was made' : SRCTXT[x.src] || '';
+  SRCTXT.made = 'Set when your store was made';
+  const cameWith = x => x.src === 'typed' && x.at && !x.by && !A.demo && sb && rankNow() >= 3 ? Object.assign({}, x, {src:'made'}) : x;
   // No list of its own yet: the starter list the checklist screen shows, counted the same way.
   const stepSay = (k, n) => { const part = {'routines.open':'open', 'routines.close':'close'}[k], SH = window.SSShifts; if (!part || n || !SH || !SH.lists) return show(k, n);
     try { const c = SH.lists()[part].filter(t => !SH.stepOff(t)).length; return c ? show(k, c) + ' (starter list)' : show(k, n); } catch(e){ return 'Starter list'; } }; // no schedule made yet
@@ -735,7 +736,7 @@
       if (!keys.length) return;
       const card = h('div',{class:'card factgroup', id:'facts-' + g.id}, h('h2',null, h('span',{'aria-hidden':'true'}, g.ic + ' '), g.t), h('p',{class:'small muted'}, g.what));
       if (g.id === 'building') card.append(h('p',null, h('a',{class:'btn ghost sm', href:A.VIEWS.space && A.viewOn('space') ? '#/space' : '#/facts/rooms'}, '🏠 Rooms and sections (' + spaces().length + ')'), ' ', h('span',{class:'small muted'}, 'Sizes below add up from your rooms.')));
-      keys.forEach(k => { const f = F[k], x = info(k), slot = h('div');
+      keys.forEach(k => { const f = F[k], x = cameWith(info(k)), slot = h('div');
         const value = f.secret ? h('span',{class:'muted'}, 'Kept private') : h('b',null, stepSay(k, x.val));
         const link = k === 'building.spaces' && A.VIEWS.space && A.viewOn('space') ? '#/space' : f.linked;
         // Wave 4 (zv280): a fact kept on another screen names that screen and links to it ("Kept on its own screen" said neither)
@@ -749,7 +750,7 @@
         // Wave 8 (zv317): book-trade words (SAN, a bookstore example) only for a bookstore
         const book = A.words().isBook, lbl = !book && f.tAny ? f.tAny : f.t, help = !book && f.helpAny ? f.helpAny : f.help;
         card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, lbl), value, act),
-          h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : srcSay(x), x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
+          h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
             u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
           help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, help) : null, slot)); });
       if (keys.includes('hours.week')) card.append(closedRow(draw));

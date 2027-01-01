@@ -215,33 +215,6 @@
     if (isOwner()) A.ownerHooks.forEach(run);
     v.append(box);
   }
-  // Around opening time (2 hours before to 90 minutes after, on a day with open hours saved) "Open the store" is the
-  // first line of Needs you, even with no shifts typed and nobody clocked in yet: that is when it is needed.
-  const openingTime = nx => { if (!nx || nx.kind !== 'list' || !/^Open/.test(nx.t)) return false;
-    const hrs = A.handbook && A.handbook.todayHours(), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return !!hrs && m >= hrs.open - 120 && m < hrs.open + 90; };
-  // A manager arriving for work: Clock in, then who is working, come right after the greeting (they were below the fold on
-  // a phone). "Asked of you" with nothing in it is one quiet line lower down, not a card that counts zero.
-  function arriving(v){
-    if (!isMgr()) return;
-    // a store still being set up has no team to hear from: "From your team: nothing new" sat above the card that needs the owner
-    const news = v.querySelector(':scope > .teamline'); if (news && isOwner() && A.quickStartLeft && A.quickStartLeft() && !news.querySelector('a')) news.remove();
-    const head = v.querySelector(':scope > .head'), clock = v.querySelector(':scope > .myclock'), working = v.querySelector(':scope > .workingline');
-    const cs = A.clockState ? A.clockState() : null, up = !isOwner() && !!head && !!clock && !!cs && !cs.in;
-    if (up){ head.after(clock); if (working) clock.after(working); }
-    const none = v.querySelector(':scope > .askedempty'); if (!none || none.querySelector('.ownfixline')) return;
-    const line = h('p',{class:'small muted askedempty'}, 'Questions from your team come to ', h('a',{href:'#/asked'},'Asked of you ›'));
-    none.remove(); const at = up ? null : working || v.querySelector(':scope > .askline'); if (at) at.after(line);
-    else { const next = v.querySelector(':scope > .needs, :scope > .areagroup, :scope > .areadoors, :scope > details'); if (next) next.before(line); else v.append(line); }
-  }
-  // Stock with nothing in it yet (owner, no Shopify, no items, no deliveries): the few tools that get stock in, then the rest folded.
-  const STOCK_START = ['firststock', 'vendors', 'orders', 'receiving', 'inventory', 'count'];
-  const stockEmpty = () => { if (A.demo || !isOwner() || inv().length || (S().receiving || []).some(x => x.site === site())) return false;
-    try { return localStorage.getItem('stube-shopify-connected') !== S().site; } catch(e){ return false; } };
-  function stockTiles(){
-    const have = Object.values(screens('stock')).flat(), top = STOCK_START.filter(k => have.includes(k)); if (top.length < 3) return tiles('stock');
-    return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Start here'}, h('h2',null,'Start here'), tileGrid(top)),
-      h('details',{class:'areamore'}, h('summary',null,'All stock tools ('+have.length+')'), tiles('stock')));
-  }
   function today(v){
     const a = AREAS[0];
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, A.site().name+' · Today'), headline('home')));
@@ -446,6 +419,34 @@
     const from = fromArea(view);
     const a = from || AREAS.find(x => x.id === areaOf(view)); if (!a) return;
     v.append(h('a',{class:'crumb',href:from ? cameFrom.hash : '#/'+a.id}, '← '+a.t));
+  }
+
+  // Around opening time (2 hours before to 90 minutes after, on a day with open hours saved) "Open the store" is the
+  // first line of Needs you, even with no shifts typed and nobody clocked in yet: that is when it is needed.
+  const openingTime = nx => { if (!nx || nx.kind !== 'list' || !/^Open/.test(nx.t)) return false;
+    const hrs = A.handbook && A.handbook.todayHours(), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return !!hrs && m >= hrs.open - 120 && m < hrs.open + 90; };
+  // A manager arriving for work: Clock in, then who is working, come right after the greeting (they were below the fold on
+  // a phone). "Asked of you" with nothing in it is one quiet line lower down, not a card that counts zero.
+  function arriving(v){
+    if (!isMgr()) return;
+    // a store still being set up has no team to hear from: "From your team: nothing new" sat above the card that needs the owner
+    const news = v.querySelector(':scope > .teamline'); if (news && isOwner() && A.quickStartLeft && A.quickStartLeft() && !news.querySelector('a')) news.remove();
+    const head = v.querySelector(':scope > .head'), clock = v.querySelector(':scope > .myclock'), working = v.querySelector(':scope > .workingline');
+    const cs = A.clockState ? A.clockState() : null, up = !isOwner() && !!head && !!clock && !!cs && !cs.in;
+    if (up){ head.after(clock); if (working) clock.after(working); }
+    const none = v.querySelector(':scope > .askedempty'); if (!none || none.querySelector('.ownfixline')) return;
+    const line = h('p',{class:'small muted askedempty'}, 'Questions from your team come to ', h('a',{href:'#/asked'},'Asked of you ›'));
+    none.remove(); const at = up ? null : working || v.querySelector(':scope > .askline'); if (at) at.after(line);
+    else { const next = v.querySelector(':scope > .needs, :scope > .areagroup, :scope > .areadoors, :scope > details'); if (next) next.before(line); else v.append(line); }
+  }
+  // Stock with nothing in it yet (owner, no Shopify, no items, no deliveries): the few tools that get stock in, then the rest folded.
+  const STOCK_START = ['firststock', 'vendors', 'orders', 'receiving', 'inventory', 'count'];
+  const stockEmpty = () => { if (A.demo || !isOwner() || inv().length || (S().receiving || []).some(x => x.site === site())) return false;
+    try { return localStorage.getItem('stube-shopify-connected') !== S().site; } catch(e){ return false; } };
+  function stockTiles(){
+    const have = Object.values(screens('stock')).flat(), top = STOCK_START.filter(k => have.includes(k)); if (top.length < 3) return tiles('stock');
+    return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Start here'}, h('h2',null,'Start here'), tileGrid(top)),
+      h('details',{class:'areamore'}, h('summary',null,'All stock tools ('+have.length+')'), tiles('stock')));
   }
 
   const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today:v => { today(v); arriving(v); }, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
