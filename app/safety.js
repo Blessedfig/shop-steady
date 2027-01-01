@@ -115,7 +115,8 @@
         box.replaceChildren(h('h2',null,'Stay signed in on this device'),
           h('label',{class:'row'}, tick, h('span',null,'Keep me signed in here until I sign out')),
           h('p',{class:'small muted'}, sh
-            ? 'This is a shared device (store mode, or marked shared), so it signs out after 12 hours without use and the time clock asks for a PIN.'
+            ? I.week && I.week() ? 'This tablet is in Store mode with a '+A.tierName('staff')+' login, so it stays on the PIN pad and signs out after 7 days without use.'
+              : 'This is a shared device (store mode, or marked shared), so it signs out after 12 hours without use and the time clock asks for a PIN. A tablet locked in Store mode with its own '+A.tierName('staff')+' login gets 7 days.'
             : on ? 'On: your own phone or computer stays signed in, even after you close the app. Turn it off on a device other people use.'
                  : 'Off: this device signs out after 12 hours without use.'),
           helpNew() ? h('p',{class:'small muted'},'On iPhone, the app on your home screen keeps its own sign-in, separate from Safari: sign in once inside it. Two-step sign-in still asks for a code when you sign in fresh.') : '');
