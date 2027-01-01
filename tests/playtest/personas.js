@@ -3685,6 +3685,13 @@ Object.assign(module.exports, {
   p22: {port:48258, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p22', clock:'13:00', group:'book',
     who:'Bea, 58, owner planning a spring gift card push and a used-book trade-in week; wants to know what gift cards owe, how much store credit is sitting unused, and how used-book buying is going.',
     week:['See what gift cards and store credit owe and how old they are.','See how much used-book buying cost this month and what sold.','Set the store rules for a trade-in week (credit only, higher limit).','Plan the trade-in week as an event and tell the staff.','Check the month\'s money picture.']},
+  // Jan 1 pass 10 angles: p23 clerk buying used books on a Saturday during a credit-only trade-in week, p24 owner closing December after the holiday rush.
+  p23: {port:48259, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p23', clock:'11:30', group:'book',
+    who:'Leo, 24, clerk on a busy Saturday of the trade-in week: three people bring bags of used books, one wants cash, one asks about an event next week.',
+    week:['Buy a bag of used books for store credit during the trade-in week.','Tell a seller who wants cash what the rule is, and what to do.','Set aside books the store won\'t buy and say why.','Sign a customer up for next week\'s event.','Leave the owner a note about the day.']},
+  p24: {port:48260, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p24', clock:'09:00', group:'book',
+    who:'Ruth, 51, owner closing the books for December after the holiday rush: gift cards sold, returns and exchanges, store credit, used-book buys and the event nights.',
+    week:['See December\'s money picture and what is still owed.','Check gift cards sold in December and what the store owes on them.','Look over holiday returns and store credit given.','Check what used-book buying and events did for the month.','Decide what to take out as pay and what to set aside.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as

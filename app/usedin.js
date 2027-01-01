@@ -500,7 +500,7 @@
       const x = {name:name.value.trim().slice(0, 40), from:from.value, to:to.value, by:A.me(), at:new Date().toISOString()};
       if (v(cr) != null) x.credit = Math.min(100, v(cr)) / 100; [['buyMax', bm], ['dayMax', dm], ['staffMax', sm]].forEach(([k, i]) => { if (v(i) != null) x[k] = v(i); });
       U().set.tmp = x; A.save(); toast('Saved: ' + (x.name || 'special rules') + ', ' + shortDay(x.from) + ' to ' + shortDay(x.to) + '. The usual rules come back by themselves after ✓'); A.route(); };
-    box.append(hint('Blank boxes keep the usual rule. After the last day the usual rules are back by themselves. Staff see the rule in force when someone sells books. Cash $0 a visit and a day = store credit only.'),
+    box.append(hint('Blank boxes keep the usual rule. After the last day the usual rules are back by themselves. Staff see the rule in force when someone sells books. Cash $0 a visit and a day = store credit only. A day limit of $0 or blank means twice the visit limit, not no cash.'),
       when ? h('p',{class:'small ub-tmpwhen'}, when) : '',
       h('div',{class:'grid small'}, h('label',null,'Name ', name), h('label',null,'First day ', from), h('label',null,'Last day ', to),
         h('label',null,'Store credit: ', cr, ' % of our price'), h('label',null,'Cash per visit $ ', bm), h('label',null,'Cash a day each $ ', dm), h('label',null,'Staff can price up to $ ', sm)),
