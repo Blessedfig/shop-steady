@@ -113,7 +113,8 @@
       A.sb.rpc('product_fix_summary'),
       A.sb.rpc('shopify_status'),
     ]);
-    if (f.error) throw new Error(f.error.message);
+    const bad = [f, a, r, s, st].find(x => x.error && (x === f || A.netFail(x.error)));
+    if (bad) throw new Error(bad.error.message);
     const rules = {};
     (r.data || []).forEach(x => (rules[x.rule] = x.auto));
     return { fixes: f.data || [], applied: a.data || [], rules, sum: s.data || {}, shop: st.data && st.data.shop };
@@ -153,9 +154,17 @@
       });
       if (error) throw new Error(error.message);
       if (ids && ids.length) {
-        const r = await call('shopify-sync', { action: 'apply', ids });
-        sent += r.applied || 0;
-        failed += r.failed || 0;
+        // approved already: a lost connection here only means Shopify hasn't got them yet, so never approve twice
+        try {
+          const r = await call('shopify-sync', { action: 'apply', ids });
+          sent += r.applied || 0;
+          failed += r.failed || 0;
+        } catch (e) {
+          toast(
+            'Approved, but not sent to Shopify yet. They wait on the Shopify screen under Changes: tap Send there when the connection is back.',
+          );
+          return A.route();
+        }
       }
     }
     toast(sent + ' sent to Shopify' + (failed ? ', ' + failed + ' failed (see the list)' : ''));
@@ -184,7 +193,7 @@
   // ---------- screen ----------
   const render = v =>
     draw(v).catch(e =>
-      v.append(h('div', { class: 'card' }, h('p', null, 'Could not load the product fixer: ' + e.message))),
+      v.append(h('div', { class: 'card' }, h('p', null, 'Could not load the product fixer: ' + A.plain(e.message)))),
     );
   async function draw(v) {
     v.append(
@@ -209,9 +218,22 @@
       );
     const box = h('div', null, h('p', { class: 'muted' }, 'Loading…'));
     v.append(box);
-    const d = await load();
+    let r;
+    try {
+      r = A.demo || !A.sb ? { data: await load() } : await A.outbox.seen('productfix', load);
+    } catch (e) {
+      if (!e.offline) throw e;
+      return box.replaceChildren(
+        A.offCard({
+          what: 'The list of product fixes',
+          by: 'write down what you spot on the shelf (missing barcode, wrong price) and fix it in Shopify or here later.',
+          hand: A.viewOn('notes') ? [['Write it down', '#/notes']] : [],
+        }),
+      );
+    }
+    const d = r.data;
     box.textContent = '';
-    box.append(summaryCard(d), reviewCard(d), faireCard(d), rulesCard(d), appliedCard(d));
+    box.append(A.outbox.asOf(r) || '', summaryCard(d), reviewCard(d), faireCard(d), rulesCard(d), appliedCard(d));
   }
 
   function summaryCard(d) {
@@ -680,7 +702,11 @@
               const { error } = await A.sb.rpc('set_fix_rule', { p_rule: rule, p_auto: on });
               if (error) {
                 e.target.checked = !on;
-                toast(error.message);
+                toast(
+                  A.netFail(error)
+                    ? "No connection, so that rule did not change. Try again once you're online."
+                    : error.message,
+                );
               } else toast(on ? info.label + ' fixes itself from now on' : info.label + ' waits for you');
             },
           }),
