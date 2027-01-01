@@ -216,7 +216,7 @@
             'Tax-exempt customer: set it once in Shopify (steps on ',
             h('a', { href: '#/away/taxexempt' }, 'Tax-exempt customer'),
             ').',
-          ) : null,
+          ) : '',
           h('li', null, 'Ring the sale with the customer added, so the ' + (isBook() ? 'books' : 'items') + ' leave stock and the sale is counted.'),
           h(
             'li',

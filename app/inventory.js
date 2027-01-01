@@ -74,7 +74,7 @@
     box.querySelector('summary').append(' · ' + (slow.length ? slow.length + (slow.length === 1 ? ' item' : ' items') + ', ' + money(sum) + ' tied up' : 'nothing right now'));
     if (slow.length) box.append(h('p',{class:'small muted'}, 'In stock, with no sales in 30 days or more than 6 months of stock at this pace. Just came in? Give it time.' + (noCost ? ' ' + noCost + ' with no cost typed ' + (noCost === 1 ? 'is' : 'are') + ' not in the total.' : '')),
       h('ul',{class:'list'}, slow.slice(0, 40).map(x => h('li',null, h('b',null, x.it.t), ' · ' + x.it.have + ' on hand · ' + perDaySay(x.it) + (x.tied ? ' · ' + money(x.tied) + ' tied up' : '')))),
-      slow.length > 40 ? h('p',{class:'small muted'}, 'And ' + (slow.length - 40) + ' more.') : null);
+      slow.length > 40 ? h('p',{class:'small muted'}, 'And ' + (slow.length - 40) + ' more.') : '');
     return box; }
   function inventory(v){
     v.append(head('Stock · '+A.site().name, 'Inventory and reorders', 'What you have, what is running low, and a suggested order per vendor.'+(A.demo ? ' Demo: made-up stock.' : '')));
