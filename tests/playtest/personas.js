@@ -3724,7 +3724,7 @@ Object.assign(module.exports, {
   p33: {port:48269, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p33', clock:'20:30', group:'book',
     who:'Dale, 55, owner who has run the store alone for six years and is hiring his first part-time clerk.',
     week:['Find out what he must do before the first day (forms, new-hire report, pay setup).','Write the job post and pick from applicants.','Set pay, the schedule and a login or PIN.','Plan the first week of training.','See what the new person will cost him each month.']},
-  p34: {port:48270, email:'manager@test.local', device:tablet, seed:'lived', db:'pt_p34', clock:'10:15', group:'book',
+  p34: {port:48270, email:'mgr@test.local', device:tablet, seed:'lived', db:'pt_p34', clock:'10:15', group:'book',
     who:'Priya, 41, store manager; a local school wants 60 copies of a class novel, tax-exempt, paid by purchase order in 30 days.',
     week:['Price the order and check the margin.','Handle the tax-exempt form so no sales tax is charged.','Order the books and track them.','Invoice the school and track the 30-day payment.','Tell the owner and close it out when paid.']},
 });
