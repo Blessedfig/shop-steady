@@ -191,6 +191,8 @@
       let msg = data && data.error;
       if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
       if (msg){ if (btn){ btn.disabled = false; btn.textContent = 'Try again'; }
+        // Shopify skips a code it already has, so sending again never makes a second product
+        if (A.netFail(error)){ toast((navigator.onLine === false ? 'You\'re offline' : 'No connection right now') + ', so ' + (lines.length === 1 ? 'this item is' : 'these items are') + ' not in Shopify yet. Saved here, and the tags work. Send again when you\'re back online.', {mood:'thinking'}); A.save(); A.route(); return; }
         // fixp12 (p27): "This part of the app isn't switched on" said no why or how: say both (the items stay here)
         const off = /not-configured|no-key|not.?deployed|not found/i.test(msg) || (error && (error.context && error.context.status === 404 || /FunctionsFetchError|Failed to send a request/i.test(error.name + ' ' + error.message)));
         if (msg === 'not-connected' || off) A.fixToast({msg:(off ? 'Sending items to Shopify isn\'t switched on for this store yet' : 'Shopify is not connected yet') + '. Your items are saved here and their tags work. To turn it on: connect Shopify (Settings › Shopify). Until then, use "Download a Shopify import file" and Shopify › Products › Import.', fix:'#/shopify', fixText:'Connect Shopify'}); else A.fnToast('shopify-sync', error, {error:msg});
@@ -229,7 +231,7 @@
       }
       if (draft !== d) return; // the person already added it and moved on
       d.fill = {r, got:applyFill(d, r, M().set.cats)};
-    } catch(e){ if (draft === d) d.fill = {err:e.message || 'The photo reader could not read it. Type it in.'}; }
+    } catch(e){ if (draft === d) d.fill = {err:A.plain(e.message || 'The photo reader could not read it.') + (/type it|by hand/i.test(e.message || '') ? '' : ' Type it in below; the photo is kept.')}; }
     finally { filling = false; }
     redrawForm();
     if (draft === d && d.fill && d.fill.got && !d.price) setTimeout(() => { const p = document.querySelector('#oo-price'); if (p) p.focus(); }, 60);

@@ -48,8 +48,9 @@
   let claimsLoaded = false;
   async function loadClaims(){
     if (claimsLoaded || A.demo || !A.sb) return; claimsLoaded = true;
-    const r = await A.sb.from('vendor_directory').select('name, claim_days, claim_from, claim_how').then(x => x, () => ({}));
-    if (r && r.data) r.data.forEach(v => { if (v.claim_days) A.vendorClaims[lc(v.name)] = {days:v.claim_days, from:v.claim_from, how:v.claim_how}; });
+    const r = await A.outbox.seen('claimdays', async () => { const x = await A.sb.from('vendor_directory').select('name, claim_days, claim_from, claim_how'); if (x.error) throw x.error; return x.data || []; }).catch(() => null);
+    if (!r || r.old) claimsLoaded = false; // ask again once there is a connection
+    if (r) r.data.forEach(v => { if (v.claim_days) A.vendorClaims[lc(v.name)] = {days:v.claim_days, from:v.claim_from, how:v.claim_how}; });
   }
 
   // ---------- reading vendor emails ----------
@@ -429,7 +430,7 @@
       if (!bad.length){ x.sh.counted = {at:new Date().toISOString(), by:A.me(), shopify:true}; A.timing && A.timing.unit(1); A.save(); toast('Added to Shopify at ' + data.location); A.route(); return; }
       btn.disabled = false; btn.textContent = 'Add to Shopify now';
       alert('Added ' + ((data.lines || []).length - bad.length) + ' of ' + (data.lines || []).length + '. Not added:\n' + bad.map(l => l.code + ': ' + l.note).join('\n') + '\n\nPress again after fixing; titles already added are skipped.');
-    } catch (e){ btn.disabled = false; btn.textContent = 'Add to Shopify now'; toast('Could not add: ' + (e.message || e)); }
+    } catch (e){ btn.disabled = false; btn.textContent = 'Add to Shopify now'; toast(A.netFail(e) ? 'No connection, so Shopify\'s counts are not changed yet. Press this again when you\'re back online (titles already added are skipped), or add them by hand in Shopify.' : 'Could not add: ' + (e.message || e)); }
   }
 
   // ---------- screen ----------

@@ -194,6 +194,7 @@
     const B = W.SSBuyBudget,
       live = !A.demo && !!A.sb,
       sd = await B.soldRows(30);
+    if (live && sd.src === 'offline') throw new Error('Failed to fetch');
     if (live && sd.src !== 'shopify') return { missing: true };
     const [shelf, drafts, log] = live
       ? await Promise.all([
@@ -261,6 +262,19 @@
       load()
         .then(d => draw(out, d, start))
         .catch(e => {
+          // Never from old counts: that orders the wrong books. Writing the order by hand still works.
+          if (A.netFail(e))
+            return out.replaceChildren(
+              A.offCard({
+                what: 'The restock list',
+                by: 'walk the shelves and put what ran low on the order list. It works with no internet.',
+                hand: [
+                  ['Open the order list', '#/tobuy'],
+                  ['Ran out of something', '#/out'],
+                ].filter(x => A.viewOn(x[1].slice(2))),
+                retry: start,
+              }),
+            );
           console.error(e);
           out.replaceChildren(
             h(

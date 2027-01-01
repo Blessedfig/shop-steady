@@ -270,14 +270,19 @@
       err = e;
     }
     if (err || !got.size) {
-      const items = fromInv();
-      return (cats[c.id] = {
+      const items = fromInv(),
+        cut = !!err && A.netFail(err);
+      const r = {
         items,
         from: 'app',
-        why: err
-          ? "Shopify's list could not be read here (" + (err.message || err) + ')'
-          : 'No Shopify products matched yet',
-      });
+        why: cut
+          ? "No connection, so Shopify's list can't be read right now"
+          : err
+            ? "Shopify's list could not be read here (" + (err.message || err) + ')'
+            : 'No Shopify products matched yet',
+      };
+      if (!cut) cats[c.id] = r; // with no connection, look again next time
+      return r;
     }
     const items = [...got.values()].map(r => ({
       key: 'v:' + r.variant_id,
@@ -903,7 +908,21 @@
         'p',
         { class: 'small' },
         'Shelf by shelf, left to right: scan every copy, one beep each. ',
-        h('span', { class: 'muted' }, A.ai.offLine('Reading shelf photos')),
+        A.ai.ready()
+          ? h(
+              'button',
+              {
+                class: 'linkbtn',
+                type: 'button',
+                onclick: () => {
+                  delete c.byScan;
+                  A.save();
+                  A.route();
+                },
+              },
+              'Use photos instead',
+            )
+          : h('span', { class: 'muted' }, A.ai.offLine('Reading shelf photos')),
       ),
       h('div', { class: 'row' }, sf.input, sf.cam),
       sf.box,
@@ -911,7 +930,7 @@
     );
   }
   function photoCard(c, cat, reload) {
-    if (!A.demo && A.ai && !A.ai.ready() && A.scanner) return scanCard(c, cat);
+    if (!A.demo && A.ai && (!A.ai.ready() || c.byScan) && A.scanner) return scanCard(c, cat);
     const status = h('p', { class: 'small', role: 'status' });
     const take = h(
       'button',
@@ -947,7 +966,24 @@
         await reload();
       } catch (e) {
         take.disabled = false;
-        status.textContent = '';
+        status.replaceChildren(
+          'That photo was not read. ',
+          A.scanner
+            ? h(
+                'button',
+                {
+                  class: 'linkbtn',
+                  type: 'button',
+                  onclick: () => {
+                    c.byScan = true;
+                    A.save();
+                    A.route();
+                  },
+                },
+                'Scan the books by hand instead',
+              )
+            : '',
+        );
         A.errToast ? A.errToast(e) : toast(e.message || String(e));
       }
     };
@@ -1454,7 +1490,11 @@
     } catch (e) {
       btn.disabled = false;
       btn.textContent = 'Yes, set ' + ch.length + ' counts';
-      toast('Could not set counts: ' + (e.message || e));
+      toast(
+        A.netFail(e)
+          ? 'No connection, so Shopify’s counts are not changed yet. Your count is saved here. Press this again when you’re back online, or download it and type it into Shopify.'
+          : 'Could not set counts: ' + (e.message || e),
+      );
     }
   }
   function download(c, a) {

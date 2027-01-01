@@ -221,11 +221,14 @@
     const isbn = isbn13(code), d = {id:uid(), isbn, title:'', author:'', list:addonPrice(raw) || null, cond:'', price:null, qty:1, look:[], cost:'', from:''};
     if (d.list) d.from = 'barcode';
     if (A.scanner && A.scanner.lookup){ try { const r = await A.scanner.lookup(isbn || code); if (r && r.title){ d.title = r.title; d.author = r.author || ''; if (!d.list && r.price && r.from === 'titles') d.list = +r.price; d.from = d.from || r.from; d.newOnHand = r.onhand; } } catch(e){} }
-    if (!d.title && isbn){ try { const r = await Promise.race([fetch('https://openlibrary.org/search.json?limit=1&fields=title,author_name,first_publish_year&isbn=' + isbn), new Promise(res => setTimeout(() => res(null), 6000))]);
-      const j = r && r.ok ? await r.json() : null, b = j && j.docs && j.docs[0]; if (b){ d.title = b.title || ''; d.author = (b.author_name || [])[0] || ''; d.year = b.first_publish_year || ''; d.from = 'Open Library'; } } catch(e){} }
+    let cut = navigator.onLine === false; // couldn't ask anyone, which is not the same as "nobody has heard of it"
+    if (!d.title && isbn && !cut){ try { const r = await Promise.race([fetch('https://openlibrary.org/search.json?limit=1&fields=title,author_name,first_publish_year&isbn=' + isbn), new Promise(res => setTimeout(() => res(null), 6000))]);
+      cut = !r || !r.ok;
+      const j = r && r.ok ? await r.json() : null, b = j && j.docs && j.docs[0]; if (b){ d.title = b.title || ''; d.author = (b.author_name || [])[0] || ''; d.year = b.first_publish_year || ''; d.from = 'Open Library'; } } catch(e){ cut = true; } }
     // Nothing anywhere knows it (Christian, Dec 7: "when it's not anywhere, it's either very rare, which might be worth nothing, or
     // it's very valuable"). Not a dead end: it goes to the person who has seen the most books.
-    if (!d.title){ d.novel = true; d.look = ['novel']; d.autoNovel = true; }
+    if (!d.title && cut) d.cut = true;
+    else if (!d.title){ d.novel = true; d.look = ['novel']; d.autoNovel = true; }
     return d;
   }
   async function onScan(code, how, raw){
@@ -284,7 +287,7 @@
     // nothing. The price updates in place as it is typed.
     let upd = null;
     list.addEventListener('input', () => { d.list = +list.value || null; d.price = null; if (upd) upd(); });
-    box.append(h('h2',null,'2. ' + (d.title || 'This book')), h('p',{class:'small muted'}, 'ISBN ' + d.isbn + (d.from ? ' · found in ' + d.from : ' · not found: type the title')),
+    box.append(h('h2',null,'2. ' + (d.title || 'This book')), h('p',{class:'small muted'}, 'ISBN ' + d.isbn + (d.from ? ' · found in ' + d.from : d.cut ? ' · no connection to look it up: type the title from the cover' : ' · not found: type the title')),
       d.newOnHand > 0 ? h('p',{class:'small'}, 'You also have ' + d.newOnHand + ' new on the shelf. The used sticker keeps them apart at the register.') : '',
       // fixw42 (b01): "very rare and worth a lot" made staff think a common manga was treasure. Plain next step instead.
       d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Not found'), h('p',{class:'small'}, (isOwner() ? 'Shopify, our title list and Open Library have no record of it. ' : '') + (isOwner() ? 'Look it up before you buy (sold listings say what people really pay), then type the title and price below.' : 'No record found. Type the title and price below to price it, or set it aside for the owner.'))) : '',
@@ -427,7 +430,7 @@
     const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'used-add', batch, lines}});
     let msg = data && data.error;
     if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
-    if (msg){ btn.disabled = false; btn.textContent = 'Try again'; if (msg === 'not-connected') A.fixToast({msg:'Shopify is not connected yet.', fix:'#/shopify', fixText:'Connect Shopify'}); else A.fnToast('shopify-sync', error, {error:msg}); return; }
+    if (msg){ btn.disabled = false; btn.textContent = 'Try again'; if (A.netFail(error)) toast('No connection, so the pile has not gone to Shopify yet. It stays here, and the stickers work. Send it again when you\'re back online; nothing is added twice.', {mood:'thinking'}); else if (msg === 'not-connected') A.fixToast({msg:'Shopify is not connected yet.', fix:'#/shopify', fixText:'Connect Shopify'}); else A.fnToast('shopify-sync', error, {error:msg}); return; }
     const res = data.lines || [], okCodes = new Set(res.filter(x => x.ok).map(x => x.code));
     pile().forEach(l => { if (l.kind === 'tier' || okCodes.has(l.code)){ l.status = 'sent'; l.sentAt = new Date().toISOString(); } });
     if (res.every(x => x.ok)) U().batch = null;

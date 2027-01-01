@@ -657,7 +657,14 @@
         p_availability: sel.value,
         p_qty: null,
       });
-      toast(error ? 'Could not save: ' + error.message : 'Saved');
+      if (error) sel.value = '';
+      toast(
+        error
+          ? A.netFail(error)
+            ? 'No connection, so the stock you saw was not saved. Pick it again when you’re back online.'
+            : 'Could not save: ' + error.message
+          : 'Saved',
+      );
       if (!error) {
         o.availability = sel.value;
         o.checked_at = new Date().toISOString();
@@ -914,8 +921,23 @@
     async function run(q) {
       lastQ = q.trim();
       if (lastQ.length < 2) return;
+      const asked = lastQ;
       out.replaceChildren(h('p', { class: 'muted' }, 'Searching…'));
-      const { data, error } = await A.sb.rpc('search_titles', { p_q: lastQ, p_limit: 25, p_qty: 1 });
+      let data = null,
+        error = null,
+        kept = null;
+      try {
+        kept = await A.outbox.seen('titles|' + asked.toLowerCase(), async () => {
+          const r = await A.sb.rpc('search_titles', { p_q: asked, p_limit: 25, p_qty: 1 });
+          if (r.error) throw r.error;
+          return r.data || [];
+        });
+        data = kept.data;
+      } catch (e) {
+        error = e;
+      }
+      if (asked !== lastQ) return; // a newer search is on the screen
+      if (error && error.offline) return noVendorLists(asked);
       if (error) {
         out.replaceChildren(
           h(
@@ -931,6 +953,60 @@
       }
       lastRes = data;
       show(data);
+      const old = A.outbox.asOf(kept);
+      if (old) out.prepend(old);
+    }
+    // Vendor lists are too big to keep on a phone. The book still gets on the order list; the vendor is picked there.
+    function noVendorLists(q) {
+      const s = A.state(),
+        t = q.toLowerCase(),
+        isb = isbn13(q),
+        ours = ((s.inv || {})[s.site] || [])
+          .filter(x => x && x.t && (isb ? x.isbn === isb : x.t.toLowerCase().includes(t)))
+          .slice(0, 8),
+        LO = window.SSListOrder;
+      out.replaceChildren(
+        A.offCard({
+          what: 'Searching the vendors’ lists',
+          by:
+            'put it on the order list now and pick the vendor later' +
+            (isb ? '.' : ', or look in a printed or saved vendor catalog.'),
+          hand:
+            LO && rank() >= 3 && A.viewOn('tobuy')
+              ? [
+                  [
+                    'Put it on the order list',
+                    () => {
+                      if (LO.ui.Q().some(x => !x.placed && !x.gone && (isb ? x.isbn === isb : x.title === q)))
+                        return toast('It’s already on the order list');
+                      window.SSOrders.toList([
+                        {
+                          item_key: isb || '',
+                          title: ours[0] && isb ? ours[0].t : isb ? 'ISBN ' + isb : q,
+                          note: 'Look up the vendor',
+                        },
+                      ]);
+                    },
+                  ],
+                  ['Open the order list', '#/tobuy'],
+                ]
+              : [['Ran out? Tell the manager', '#/out']],
+          retry: () => run(q),
+        }),
+      );
+      if (ours.length)
+        out.append(
+          h(
+            'div',
+            { class: 'card' },
+            h('h2', null, 'On your own stock list'),
+            h(
+              'ul',
+              null,
+              ours.map(x => h('li', null, x.t + ' · ' + (+x.have || 0) + ' on hand')),
+            ),
+          ),
+        );
     }
     function show(data) {
       out.replaceChildren();
@@ -1004,14 +1080,18 @@
     // Not in any vendor list: find the edition by title or author in Open Library's free catalog, then add it here by ISBN.
     async function olSearch(q) {
       out.replaceChildren(h('p', { class: 'muted' }, 'Looking in Open Library…'));
-      let docs = [];
+      let docs = [],
+        cut = false;
       try {
         const r = await fetch(
           'https://openlibrary.org/search.json?limit=8&fields=key,title,subtitle,author_name,isbn,publisher,first_publish_year,edition_count&q=' +
             encodeURIComponent(q),
         );
         if (r.ok) docs = (await r.json()).docs || [];
-      } catch (_) {}
+      } catch (_) {
+        cut = true;
+      }
+      if (cut) return noVendorLists(q);
       const list = docs
         .map(d => ({ d, isbns: [...new Set((d.isbn || []).map(isbn13).filter(Boolean))] }))
         .filter(x => x.isbns.length);
@@ -1119,6 +1199,7 @@
         toast('Added from Open Library');
         run(isb);
       } catch (e) {
+        if (A.netFail(e)) return noVendorLists(isb);
         out.replaceChildren(
           h(
             'div',
@@ -1149,7 +1230,12 @@
           ' MB need to be ONIX, or split into smaller CSV files.',
       );
     const st = await A.sb.rpc('start_catalog_import', { p_vendor: vendorId, p_kind: first.kind, p_file: name });
-    if (st.error) throw new Error(st.error.message);
+    if (st.error)
+      throw new Error(
+        A.netFail(st.error)
+          ? 'No connection, so nothing was loaded. Keep the file and press Import again when you’re back online.'
+          : st.error.message,
+      );
     let done = 0,
       nt = 0,
       no = 0;
@@ -1162,7 +1248,7 @@
             'Stopped after ' +
               done.toLocaleString() +
               ' rows: ' +
-              r.error.message +
+              A.plain(r.error.message) +
               '. Importing the same file again is safe.',
           );
         done += r.data.rows;
@@ -1287,7 +1373,15 @@
       list,
     );
     (async () => {
-      const r = await feedFiles();
+      const r = await feedFiles().catch(error => ({ error }));
+      if (r.error && A.netFail(r.error))
+        return list.replaceChildren(
+          h(
+            'p',
+            { class: 'small muted' },
+            'No connection, so the inbox can’t be checked. Files that arrive wait there and load later by themselves.',
+          ),
+        );
       if (r.error) {
         list.replaceChildren(
           h(
@@ -1373,6 +1467,7 @@
   // background: once a day, when a manager or the owner has the live app open
   function feedsInBackground() {
     if (!live() || rank() < 3) return;
+    if (navigator.onLine === false) return; // don't use up today's one check with no connection
     const k = 'ss-feeds-' + (A.state().site || ''),
       today = new Date().toISOString().slice(0, 10);
     try {
@@ -1398,6 +1493,32 @@
     });
 
   // ---------- imports and vendor discounts (managers and owners) ----------
+  // Vendors and their discounts, with the last answer kept for when there is no connection (no account numbers in here)
+  const vendorRows = () =>
+    A.outbox.seen('vendors', async () => {
+      const [a, b] = await Promise.all([
+        A.sb.from('vendors').select('*').order('name'),
+        A.sb.from('vendor_discounts').select('*'),
+      ]);
+      if (a.error) throw a.error;
+      if (b.error && A.netFail(b.error)) throw b.error;
+      return { vendors: a.data || [], disc: b.data || [] };
+    });
+  // One change to a vendor record. With no connection it waits on this device and goes in later (outbox.js).
+  async function keepRow(o, said) {
+    try {
+      const r = await A.outbox.write(o);
+      toast(
+        r.waits
+          ? (said || 'Saved') + ' on this device. It goes to the store when you’re back online.'
+          : said || 'Saved',
+      );
+      return true;
+    } catch (e) {
+      toast('Could not save: ' + e.message);
+      return false;
+    }
+  }
   async function importView(v) {
     v.append(
       head(
@@ -1413,7 +1534,29 @@
     }
     const box = h('div');
     v.append(box);
-    let { data: vendors, error } = await A.sb.from('vendors').select('*').order('name');
+    let vendors, error, disc;
+    const got = await vendorRows().catch(e => ((error = e), null));
+    if (!box.isConnected) return;
+    if (error && error.offline) {
+      box.append(
+        A.offCard({
+          what: 'The vendor list and loading title lists',
+          many: true,
+          by: 'keep the vendor’s file on this device and load it here when you’re back. Write a new discount in Notes until then.',
+          hand: [
+            ['Notes', '#/notes'],
+            ['Order list', '#/tobuy'],
+          ].filter(x => A.viewOn(x[1].slice(2))),
+        }),
+      );
+      return;
+    }
+    if (got) {
+      vendors = A.outbox.over('vendors', got.data.vendors);
+      disc = A.outbox.over('vendor_discounts', got.data.disc);
+      const old = A.outbox.asOf(got);
+      if (old) box.append(old);
+    }
     if (error) {
       box.append(
         h(
@@ -1611,7 +1754,10 @@
           type: 'button',
           onclick: async e => {
             e.target.disabled = true;
-            const r = await A.sb.rpc('catalog_from_shopify');
+            const r = await A.sb.rpc('catalog_from_shopify').then(
+              x => x,
+              error => ({ error }),
+            );
             e.target.disabled = false;
             toast(
               r.error
@@ -1623,7 +1769,13 @@
         'Update from Shopify now',
       ),
     );
-    const un = await A.sb.rpc('unlinked_shopify_vendors');
+    const un =
+      navigator.onLine === false
+        ? { error: new Error('Failed to fetch') }
+        : await A.sb.rpc('unlinked_shopify_vendors').then(
+            x => x,
+            error => ({ error }),
+          );
     if (!un.error && un.data.length) {
       sh.append(h('h3', null, un.data.length + ' Shopify vendor names not linked yet'));
       un.data.slice(0, 60).forEach(u => {
@@ -1642,10 +1794,11 @@
         });
         sh.append(h('div', { class: 'row small' }, h('span', null, u.shopify_vendor + ' (' + u.products + ')'), sel));
       });
-    } else if (un.error) sh.append(h('p', { class: 'small muted' }, 'Connect Shopify first (Shopify screen).'));
+    } else if (un.error && A.netFail(un.error))
+      sh.append(h('p', { class: 'small muted' }, 'Linking Shopify names needs the internet. Come back to this one.'));
+    else if (un.error) sh.append(h('p', { class: 'small muted' }, 'Connect Shopify first (Shopify screen).'));
     box.append(sh);
     // 3. vendor cost settings
-    const { data: disc } = await A.sb.from('vendor_discounts').select('*');
     box.append(
       h('h2', null, 'Discounts, stock and ordering links'),
       h(
@@ -1753,9 +1906,12 @@
       form.addEventListener('submit', async e => {
         e.preventDefault();
         const d = new FormData(form);
-        const r = await A.sb
-          .from('vendors')
-          .update({
+        await keepRow({
+          table: 'vendors',
+          op: 'update',
+          id: x.id,
+          label: x.name + ': discount and ordering',
+          row: {
             kind: d.get('kind'),
             default_discount: d.get('disc') === '' ? null : +d.get('disc') / 100,
             returnable: d.get('ret') === 'true',
@@ -1765,9 +1921,8 @@
             order_url: String(d.get('ou') || '').trim() || null,
             order_email: String(d.get('oe') || '').trim() || null,
             updated_at: new Date().toISOString(),
-          })
-          .eq('id', x.id);
-        toast(r.error ? r.error.message : 'Saved');
+          },
+        });
       });
       const dl = h(
         'ul',
@@ -1783,19 +1938,23 @@
               ': ' +
               +(d.discount * 100).toFixed(2) +
               '% ',
-            h(
-              'button',
-              {
-                class: 'btn quiet sm',
-                type: 'button',
-                onclick: async () => {
-                  const r = await A.sb.from('vendor_discounts').delete().eq('id', d.id);
-                  toast(r.error ? r.error.message : 'Removed');
-                  A.route();
-                },
-              },
-              'Remove',
-            ),
+            /^w-/.test(d.id)
+              ? h('span', { class: 'chip amber' }, 'Waiting to send')
+              : h(
+                  'button',
+                  {
+                    class: 'btn quiet sm',
+                    type: 'button',
+                    onclick: async () => {
+                      await keepRow(
+                        { table: 'vendor_discounts', op: 'delete', id: d.id, label: x.name + ': discount removed' },
+                        'Removed',
+                      );
+                      A.route();
+                    },
+                  },
+                  'Remove',
+                ),
           ),
         ),
       );
@@ -1840,18 +1999,23 @@
       add.addEventListener('submit', async e => {
         e.preventDefault();
         const d = new FormData(add);
-        const r = await A.sb.from('vendor_discounts').upsert(
+        const ok = await keepRow(
           {
-            vendor_id: x.id,
-            product_class: String(d.get('cls')).trim().toLowerCase(),
-            discount: +d.get('pct') / 100,
-            min_qty: +d.get('min') || 1,
-            returnable: d.get('ret') === 'true',
+            table: 'vendor_discounts',
+            op: 'upsert',
+            on: 'vendor_id,product_class,returnable,min_qty',
+            label: x.name + ': new discount',
+            row: {
+              vendor_id: x.id,
+              product_class: String(d.get('cls')).trim().toLowerCase(),
+              discount: +d.get('pct') / 100,
+              min_qty: +d.get('min') || 1,
+              returnable: d.get('ret') === 'true',
+            },
           },
-          { onConflict: 'vendor_id,product_class,returnable,min_qty' },
+          'Added',
         );
-        toast(r.error ? r.error.message : 'Added');
-        if (!r.error) A.route();
+        if (ok) A.route();
       });
       box.append(
         h(
@@ -1964,7 +2128,13 @@
     // No AI (fact ai.help, Dec 18 2026): reading a document needs AI; vendors are added by hand on the vendor list.
     if (A.ai && !A.ai.ready()) {
       go.disabled = fi.disabled = true;
-      out.replaceChildren(h('p', { class: 'small muted' }, A.ai.offLine('Reading a vendor document')));
+      out.replaceChildren(
+        h(
+          'p',
+          { class: 'small muted' },
+          A.ai.offLine('Reading a vendor document') + ' Use “Add a vendor by hand” just below.',
+        ),
+      );
     }
     f.addEventListener('submit', async e => {
       e.preventDefault();
@@ -2010,7 +2180,68 @@
       }
       go.disabled = false;
     });
-    v.append(f);
+    v.append(f, byHand());
+    // The same result with no AI and no internet: a new vendor with its first steps, typed here
+    function byHand() {
+      const field = (name, label, type, max, more) =>
+        h(
+          'label',
+          { class: 'f' },
+          label,
+          h(
+            'input',
+            Object.assign(
+              { type, name, maxlength: String(max) },
+              type === 'url' ? { placeholder: 'https://…' } : {},
+              more,
+            ),
+          ),
+        );
+      const steps = h('textarea', {
+        name: 'steps',
+        rows: '3',
+        placeholder: 'Fill in the application\nSend the resale certificate',
+      });
+      const g = h(
+        'form',
+        { class: 'grid g2' },
+        field('name', 'Vendor name', 'text', 80, { required: true }),
+        field('covers', 'What they sell', 'text', 300),
+        field('apply_url', 'Link to their application', 'url', 300),
+        field('website', 'Website', 'url', 200),
+        field('apply_email', 'Email to ask for an account', 'email', 120),
+        h('label', { class: 'f' }, 'Steps left, one per line', steps),
+        h('button', { class: 'btn', type: 'submit' }, 'Add this vendor'),
+      );
+      g.addEventListener('submit', async e => {
+        e.preventDefault();
+        const d = new FormData(g),
+          get = k => unprivate(String(d.get(k) || '').trim()),
+          name = get('name');
+        if (!name) return;
+        if ((vendors || []).some(x => x.name.toLowerCase() === name.toLowerCase()))
+          return toast(name + ' is already on your vendor list');
+        const row = {
+          name,
+          status: 'To apply',
+          setup_steps: get('steps')
+            .split('\n')
+            .map(s => s.trim().slice(0, 200))
+            .filter(Boolean)
+            .slice(0, 20)
+            .map(step => ({ step, who: 'owner', done: false })),
+        };
+        ['covers', 'apply_url', 'website', 'apply_email'].forEach(k => get(k) && (row[k] = get(k)));
+        if (await keepRow({ table: 'vendors', op: 'insert', row, label: 'New vendor: ' + name }, name + ' added'))
+          A.route();
+      });
+      return h(
+        'details',
+        { class: 'card', open: A.ai && !A.ai.ready() ? '' : null },
+        h('summary', null, h('b', null, 'Add a vendor by hand')),
+        g,
+      );
+    }
     function review(list, name, text) {
       out.replaceChildren();
       if (!list.length) {
@@ -2072,7 +2303,11 @@
         });
         if (error) {
           save.disabled = false;
-          toast('Could not save: ' + error.message);
+          toast(
+            A.netFail(error)
+              ? 'No connection, so these are not saved yet. Leave this screen open and press Save again when you’re back online.'
+              : 'Could not save: ' + error.message,
+          );
           return;
         }
         toast(data.created + ' added, ' + data.updated + ' updated');
@@ -2080,7 +2315,39 @@
       });
     }
     // 2. tracker
-    const { data: vendors, error } = await A.sb.from('vendors').select('*').order('name');
+    let vendors = null,
+      error = null;
+    const kept = await A.outbox
+      .seen('vendorsetup', async () => {
+        const [a, b, c] = await Promise.all([
+          A.sb.from('vendors').select('*').order('name'),
+          A.sb
+            .from('vendor_docs')
+            .select('id,name,vendor_ids,uploaded_at')
+            .order('uploaded_at', { ascending: false })
+            .limit(200),
+          A.sb.from('vendor_mail').select('*').order('received_at', { ascending: false }).limit(300),
+        ]);
+        const cut = [a, b, c].find(x => x.error && (x === a || A.netFail(x.error)));
+        if (cut) throw cut.error;
+        return { vendors: a.data || [], docs: b.data || [], mail: c.data || [] };
+      })
+      .catch(e => ((error = e), null));
+    if (!f.isConnected) return;
+    vendors = A.outbox.over('vendors', kept ? kept.data.vendors : []);
+    if (error && error.offline) {
+      v.append(
+        A.offCard({
+          what: 'Your list of accounts in progress',
+          by: 'add a new vendor above (it is saved and sent later). Write finished steps in Notes until then.',
+          hand: [['Notes', '#/notes']],
+        }),
+      );
+      if (!vendors.length) return;
+      error = null;
+    }
+    const old = A.outbox.asOf(kept);
+    if (old) v.append(old);
     if (error) {
       v.append(
         h(
@@ -2094,16 +2361,8 @@
       );
       return;
     }
-    const { data: docs } = await A.sb
-      .from('vendor_docs')
-      .select('id,name,vendor_ids,uploaded_at')
-      .order('uploaded_at', { ascending: false })
-      .limit(200);
-    const { data: mail } = await A.sb
-      .from('vendor_mail')
-      .select('*')
-      .order('received_at', { ascending: false })
-      .limit(300);
+    const docs = kept ? kept.data.docs : [],
+      mail = A.outbox.over('vendor_mail', kept ? kept.data.mail : []);
     const byVendor = id => (mail || []).filter(m => m.vendor_id === id);
     const waiting = (mail || []).filter(m => !m.done && m.kind !== 'auto');
     if (waiting.length) {
@@ -2164,8 +2423,8 @@
             class: 'btn quiet sm',
             type: 'button',
             onclick: async e => {
-              const { error } = await A.sb.from('vendor_mail').update({ done: true }).eq('id', m.id);
-              if (error) return toast('Could not save: ' + error.message);
+              const o = { table: 'vendor_mail', op: 'update', id: m.id, row: { done: true } };
+              if (!(await keepRow(Object.assign(o, { label: 'Supplier mail marked done' })))) return;
               m.done = true;
               e.target.replaceWith(h('span', { class: 'small muted' }, 'Done ✓'));
             },
@@ -2182,14 +2441,14 @@
       { 'aria-label': 'Account status for ' + x.name },
       SETUP.map(s => h('option', { value: s, selected: s === x.status }, s)),
     );
-    const save = async patch => {
-      const { error } = await A.sb
-        .from('vendors')
-        .update(Object.assign(patch, { updated_at: new Date().toISOString() }))
-        .eq('id', x.id);
-      toast(error ? 'Could not save: ' + error.message : 'Saved');
-      return !error;
-    };
+    const save = patch =>
+      keepRow({
+        table: 'vendors',
+        op: 'update',
+        id: x.id,
+        row: Object.assign(patch, { updated_at: new Date().toISOString() }),
+        label: x.name + ': account steps',
+      });
     sel.addEventListener('change', async () => {
       const patch = { status: sel.value };
       if (sel.value === 'Applying' && !x.applied_on) patch.applied_on = new Date().toISOString().slice(0, 10);
@@ -2266,7 +2525,8 @@
             class: 'btn quiet sm',
             type: 'button',
             onclick: async () => {
-              const { data } = await A.sb.from('vendor_docs').select('body').eq('id', d.id).single();
+              const { data, error } = await A.sb.from('vendor_docs').select('body').eq('id', d.id).single();
+              if (!data) return toast(error ? 'Could not open it: ' + error.message : 'That document is gone.');
               if (data)
                 window.open(
                   URL.createObjectURL(new Blob([data.body], { type: 'text/plain;charset=utf-8' })),
