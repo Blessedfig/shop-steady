@@ -456,7 +456,7 @@
   A.addScreenTips = map => { for (const k in map) HELP[k] = typeof HELP[k] === 'string' && typeof map[k] !== 'string' && !map[k].t ? HELP[k] : map[k]; };
   function explain(id){
     const VI = A.VIEWS[id] || {}, mod = VI.mod && A.D.MODULES[VI.mod], x = HELP[id];
-    const box = h('div',{class:'card helpbox',role:'note'}, h('p',null, tipText(x) || (mod && mod.what) || 'This screen is part of '+(VI.t || 'the app')+'.'));
+    const box = h('div',{class:'card helpbox',role:'note'}, h('h2',{class:'sr helphead',tabindex:'-1'}, 'About '+(VI.t || 'this screen')), h('p',null, tipText(x) || (mod && mod.what) || 'This screen is part of '+(VI.t || 'the app')+'.'));
     const why = A.whyBlock && A.whyBlock(id); if (why) box.append(why);
     const tm = A.timing && A.timing.helpLine && A.timing.helpLine(id); if (tm) box.append(tm);
     if (x && x.href) box.append(h('div',{class:'row'}, h('a',{class:'btn sm',href:x.href}, x.label || 'Learn more')));
@@ -496,14 +496,26 @@
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { try { localStorage.setItem(FADEOFFER, '1'); } catch(e){} el.remove(); }},'Keep the tips')));
     return el;
   }
+  // fixp2 (p06, VoiceOver): an emoji at the start of a title, link, fold or menu line was read out first
+  // ("package, Check in a delivery"). It stays on screen, hidden from screen readers. Buttons keep theirs (tests and
+  // other screens find them by name, like "💳 Card").
+  const EMO = /^\s*(?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D|\u20E3|\p{Emoji_Modifier}|\p{Extended_Pictographic}|\p{Regional_Indicator}|\+)*\s*)+/u;
+  function emoHide(root){ if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('h1,h2,h3,h4,[role=heading],summary,a,legend,label').forEach(el => { let n = el.firstChild;
+      while (n && n.nodeType === 1 && /^(B|STRONG|SPAN|EM)$/.test(n.tagName) && !n.hasAttribute('aria-hidden')) n = n.firstChild;
+      const m = n && n.nodeType === 3 && EMO.exec(n.data); if (!m || !n.data.slice(m[0].length).trim()) return;
+      n.replaceWith(h('span',{class:'emo'}, h('span',{'aria-hidden':'true'}, m[0]), n.data.slice(m[0].length))); }); }
+  A.emoHide = emoHide;
   // Called by shell.js on every screen it draws: the "?" on the title, and (guided) the tip for this screen.
   function decorate(view, id){
     try { noteUse(hereKey()); } catch(e){}
+    queueMicrotask(() => { emoHide(view); emoHide(document.getElementById('topMore')); }); // after the screen and Menu are drawn
     const h1 = view.querySelector('.head h1, .simplehead h1, h1');
     if (h1 && id !== 'home'){ let open = null;
       const q = h('button',{class:'helpq',type:'button','aria-expanded':'false','aria-label':'Explain this screen',title:'Explain this screen',onclick:() => {
         if (open){ open.remove(); open = null; q.setAttribute('aria-expanded','false'); return; }
-        open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true'); }}, '?');
+        open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true');
+        const hd = open.querySelector('.helphead'); if (hd) hd.focus({preventScroll:true}); }}, '?'); // fixp2 (p06): a screen reader goes to it
       h1.append(' ', q); }
     const hs = document.getElementById('helpSel'); if (hs){
       // Until someone picks, the menu says so instead of showing a choice they never made.

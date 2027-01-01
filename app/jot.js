@@ -680,11 +680,11 @@
         'div',
         { class: 'grid g2' },
         h('label', { class: 'f' }, 'Name', hn),
+        // fixp2 (p06): the tick box has its own label, not inside the phone's (a screen reader read both as one)
         h(
-          'label',
-          { class: 'f' },
-          'Phone or email',
-          hp,
+          'div',
+          { class: 'holdph' },
+          h('label', { class: 'f' }, 'Phone or email', hp),
           h('label', { class: 'checkrow small' }, noPh, " They won't give one"),
         ),
         // fixw42 (b02): the hold limit warning sits under the date itself, as soon as the date passes it
