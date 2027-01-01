@@ -227,7 +227,12 @@
         d = await A.receiptStore.get(x);
       } catch (e) {}
     }
-    if (!d) return toast('That photo is only on the device that took it');
+    if (!d)
+      return toast(
+        navigator.onLine === false
+          ? "This photo is not on this device, and getting it from the store's shared copy needs the internet."
+          : 'That photo is only on the device that took it',
+      );
     const w = window.open();
     if (w) {
       w.document.title = 'Receipt';

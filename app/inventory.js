@@ -126,7 +126,9 @@
   // A receipt is proof for the IRS, so it's kept big enough to read (about 1500 px, well under the table's limit).
   // Returns '' when saved, else what went wrong (quiet: the caller says it).
   async function addReceipt(x, file, quiet){ const data = typeof file === 'string' ? file : await shrink(file, 1500); if (!data){ if (!quiet) toast('That photo could not be opened.'); return 'That photo could not be opened.'; }
-    try { await R.save(x, data); x.receipt = true; A.save(); if (!quiet) toast('Receipt saved'); return ''; } catch(e){ if (!quiet) toast(e.message || String(e)); return e.message || String(e); } }
+    try { let kept = true; // no connection: the photo waits with the other photos (taxlog.js photoQueue) instead of being turned away
+      try { await R.save(x, data); } catch(e){ if (!A.netFail(e) || !A.photos) throw e; kept = 'rc-'+x.id+'-'+Date.now().toString(36); await A.photos.put(kept, data); }
+      x.receipt = kept; A.save(); if (!quiet) toast('Receipt saved'); return ''; } catch(e){ if (!quiet) toast(e.message || String(e)); return e.message || String(e); } }
   // Dec 27 (a03): the photo picked on the form, kept across a redraw (a sync redraws the screen; the file box comes back
   // empty, and the photo was dropped while the typed numbers came back). Per store, until the expense is saved.
   let held = null, billSaved = null;
@@ -339,7 +341,7 @@
     const mine = ex.map((x, i) => [x, i]).filter(([x]) => x.site === S().site).sort((a,b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(([x]) => x); // newest first, also within a day
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
       fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });
-      const view = async () => { try { let img = await R.get(x).catch(() => null); if (!img && typeof x.receipt === 'string' && A.photos) img = await A.photos.get(x.receipt); if (!img) return toast('No photo found (a photo from Tax records stays on the phone that took it)'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
+      const view = async () => { try { let off = false, img = /^rc-/.test(x.receipt) && A.photos ? await A.photos.get(x.receipt) : null; if (!img) img = await R.get(x).catch(e => { off = A.netFail(e); return null; }); if (!img && typeof x.receipt === 'string' && A.photos) img = await A.photos.get(x.receipt); if (!img && off) return toast('That photo is in the store\'s shared copy, and there is no connection right now. Open it again once you\'re back online.'); if (!img) return toast('No photo found (a photo from Tax records stays on the phone that took it)'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
       return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+coverSay(x)+(x.unit?' · '+x.unit:'')+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
         A.expCredit && A.expCredit(x) ? h('div',{class:'small'}, h('span',{class:'chip amber crpend'},'Credit pending '+money(A.expCredit(x))), ' ', h('a',{href:'#/shipment/'+x.ship},'See the claim')) : null,
         m ? h('div',{class:'small'}, (m.share === 1 ? 'All counts' : m.share ? 'Half counts' : 'Does not count') + ' (' + money((+x.amt||0) * m.share) + ') · ' + m.t + (x.who ? ' · ' + x.who : '') + (x.why ? ' · ' + x.why : '')) : null,
