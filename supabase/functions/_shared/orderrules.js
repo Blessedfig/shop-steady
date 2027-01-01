@@ -2153,7 +2153,14 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       };
       list.push(c);
     }
-    if (c) c.orders = c.orders || [];
+    if (c) {
+      c.orders = c.orders || [];
+      // the phone and "call only" taken at the counter (Order a book) reach the card, so "Tell the customer" can use them
+      const ph = String(x.contact || '').trim();
+      if (!c.phone && /\d{3}.*\d{4}/.test(ph) && !/@/.test(ph)) c.phone = ph;
+      if (!c.email && /@/.test(ph)) c.email = ph;
+      if (x.reach) c.reach = x.reach;
+    }
     return c;
   }
   const itemText = l => (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (l.forWho ? ' for ' + l.forWho : '');
@@ -4435,6 +4442,12 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     ta.addEventListener('input', () => (d.ask = ta.value));
     name.addEventListener('input', () => (d.name = name.value));
     contact.addEventListener('input', () => (d.contact = contact.value));
+    // Dec 31 2026 counter lesson: a phone-only customer asked for a call, not a text, when the book comes in.
+    const reach = h(
+      'select',
+      { 'aria-label': 'How they want to hear it came in', onchange: e => (d.reach = e.target.value) },
+      REACH.map(([v, t]) => h('option', { value: v, selected: (d.reach || 'text') === v }, t)),
+    );
     const file = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
     const cam = h('div', { class: 'camwrap' });
     const status = h('p', { class: 'small muted', 'aria-live': 'polite' });
@@ -4587,7 +4600,13 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         heardLine(d, ta, redraw),
         (() => {
           // council r94: say what this customer already has while typing, before anything is saved
-          const g = h('div', { class: 'grid g2' }, name, contact);
+          const g = h(
+            'div',
+            { class: 'grid g2' },
+            name,
+            contact,
+            h('label', { class: 'f small' }, 'When it comes in', reach),
+          );
           const hint = A.dupHint ? A.dupHint(g, () => [ta.value, name.value, contact.value]) : '';
           if (A.dupHint) ta.addEventListener('input', () => g.dispatchEvent(new Event('input')));
           return [g, hint];
@@ -5583,7 +5602,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
             },
             'Copy message',
           ),
-          phone.length >= 10
+          phone.length >= 10 && d.reach !== 'call'
             ? h('a', { class: 'btn quiet', href: 'sms:' + phone + '?&body=' + encodeURIComponent(text) }, 'Text it')
             : null,
           email
@@ -5756,12 +5775,19 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       h('label', { class: 'f' }, 'Deposit taken ($)', got),
     );
   }
+  const REACH = [
+    ['text', 'Text them'],
+    ['call', 'Call only (no texts)'],
+    ['email', 'Email them'],
+  ];
+  const reachSay = r => (r === 'call' ? ' (call only)' : r === 'email' ? ' (email)' : '');
   // council r50 (zv137): the confirmation repeats what was saved, so nobody wonders whether the phone or deposit stuck
   const savedSay = x =>
     ' Saved for ' +
     (x.name || 'no name') +
     ' · Phone: ' +
     (x.contact || 'none given') +
+    reachSay(x.reach) +
     ' · Deposit: ' +
     (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none') +
     '.';
@@ -5797,6 +5823,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       text: d.ask || d.title,
       name: d.name,
       contact: d.contact,
+      ...(d.reach && d.reach !== 'text' ? { reach: d.reach } : {}),
       status,
       title: d.title,
       author: d.author,
@@ -5870,7 +5897,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           [
             x.name ? 'for ' + x.name : '',
             // round 26 (zv137, council r50): the phone and the deposit are on the line, so a later look shows they saved
-            'Phone: ' + (x.contact || 'none given'),
+            'Phone: ' + (x.contact || 'none given') + reachSay(x.reach),
             'Deposit: ' + (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none'),
             x.needBy ? 'needed by ' + A.fmtDate(x.needBy) : 'no rush',
             p.t ? 'from ' + p.t : '',
@@ -6075,6 +6102,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       at: today(),
       by: A.me(),
       cust: x.name || 'Counter customer',
+      contact: x.contact || '',
+      ...(x.reach ? { reach: x.reach } : {}),
       needBy: x.needBy || '',
       paid: +x.paid || 0,
       lines: [line],
