@@ -5213,14 +5213,21 @@ end $$;
 -- as it was written (seller, books, money, who), and none goes away; a cash buy over the limit waits for the owner's OK.
 -- So does one that takes this login's cash buys of the day (the store's day, by when the database got them) over the day limit
 -- (dayMax; starter: twice the visit limit), so small visits one after another don't get round it (Jan 1 2027).
+-- The owner's rules "For a set time" (set.tmp: from, to, buyMax, dayMax; Jan 1 2027) are the owner's too, and from the first
+-- day to the last one (the store's day) their cash limits are the ones used; a blank one keeps the usual.
 create or replace function public.usedin_keep(o jsonb, n jsonb, r int, who text) returns jsonb language plpgsql stable as $$
-declare top numeric; day_top numeric; had numeric; mine constant text[] := array['buyMax','buyAt','dayMax','dayAt','offerCash','offerCredit','offerAt']; v jsonb;
+declare top numeric; day_top numeric; had numeric; mine constant text[] := array['buyMax','buyAt','dayMax','dayAt','offerCash','offerCredit','offerAt','tmp']; v jsonb; t jsonb; d text;
 begin
   if jsonb_typeof(o) is distinct from 'object' then o := '{}'::jsonb; end if; if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
   if jsonb_typeof(n -> 'set') = 'object' or o #> '{set}' ?| mine then
     n := n || jsonb_build_object('set', ((case when jsonb_typeof(n -> 'set') = 'object' then n -> 'set' else '{}'::jsonb end) - mine) || (select coalesce(jsonb_object_agg(f, o #> array['set', f]), '{}'::jsonb) from unnest(mine) f where (o -> 'set') ? f)); end if;
   if not o ? 'visits' and not n ? 'visits' then return n; end if;
   top := coalesce(public.money_of(o #> '{set,buyMax}'), 20); day_top := coalesce(nullif(public.money_of(o #> '{set,dayMax}'), 0), 2 * top);
+  t := o #> '{set,tmp}'; d := to_char(now() at time zone 'America/Chicago', 'YYYY-MM-DD');
+  if jsonb_typeof(t) = 'object' and t ->> 'from' ~ '^\d{4}-\d{2}-\d{2}$' and t ->> 'to' ~ '^\d{4}-\d{2}-\d{2}$' and d between t ->> 'from' and t ->> 'to' then
+    if public.money_of(t -> 'buyMax') is not null then top := public.money_of(t -> 'buyMax'); day_top := coalesce(nullif(public.money_of(t -> 'dayMax'), 0), 2 * top);
+    elsif public.money_of(t -> 'dayMax') is not null then day_top := coalesce(nullif(public.money_of(t -> 'dayMax'), 0), 2 * top); end if;
+  end if;
   had := (select coalesce(sum(public.money_of(x.value #> '{cost,cash}')), 0) from jsonb_array_elements(public.list_of(o -> 'visits')) x
     where jsonb_typeof(x.value) = 'object' and x.value ->> 'lg' = who and x.value ->> 'status' = 'done'
       and (coalesce(public.clock_ts(x.value ->> 'late'), public.clock_ts(x.value ->> 'at')) at time zone 'America/Chicago')::date = (now() at time zone 'America/Chicago')::date);

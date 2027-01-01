@@ -28,6 +28,8 @@
     ['log', 'From the shift log', '', true],
     // fixp7 (p17): "Tell the team ›" after a Store rule is saved (referee.js). No box of its own here.
     ['rule', 'New store rule', '', true],
+    // fixp9 (p22): "Tell the team ›" on a planned event (events.js). No box of its own here.
+    ['soon', 'Coming up', '', true],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
   // Wave 6 (zv302 #1, council r124 B12): a manager covering for the owner needs a private line up. "Owner only" saves the
@@ -56,7 +58,8 @@
   }
   // fixp8 (p17): a note that is only a new store rule (Tell the team) stacks on its own on Today until Got it, so a
   // later shift note doesn't push it out. Shift notes work as before.
-  const ruleOnly = n => !!n.rule && FIELDS.every(([k]) => k === 'rule' || !n[k]);
+  // fixp9 (p22): an event's "Coming up" note stacks the same way
+  const ruleOnly = n => !!(n.rule || n.soon) && FIELDS.every(([k]) => k === 'rule' || k === 'soon' || !n[k]);
   // the newest note from someone else that this person hasn't marked as seen (within 3 days)
   function unseen() {
     const me = who(),
@@ -90,10 +93,16 @@
     h(
       'div',
       { class: 'card handoff handrule', role: 'note' },
-      h('h2', null, '📌 New store rule'),
+      h('h2', null, n.rule ? '📌 New store rule' : '📅 Coming up'),
       h('p', { class: 'small muted' }, n.by + ' · ' + A.fmtTime(n.at)),
-      h('p', null, n.rule),
-      h('div', { class: 'row' }, gotIt(n), h('a', { class: 'btn ghost sm', href: '#/rules' }, 'All store rules')),
+      n.rule ? h('p', null, n.rule) : null,
+      n.soon ? h('p', null, n.soon) : null,
+      h(
+        'div',
+        { class: 'row' },
+        gotIt(n),
+        n.rule ? h('a', { class: 'btn ghost sm', href: '#/rules' }, 'All store rules') : null,
+      ),
     );
   // Wave 1 (zv260, council r119 item 1): the writer never saw it on Today (it's for the next person), so it looked lost.
   // The writer now sees their own newest note's state on Today: waiting, or who saw it and when, until they tap OK.
@@ -452,6 +461,10 @@
   });
   A.badges.handoff = () => {
     const n = ownerUnseen() || unseen();
-    return n ? { t: 'New note', hot: true } : rulesUnseen().length ? { t: 'New store rule', hot: true } : null;
+    return n
+      ? { t: 'New note', hot: true }
+      : rulesUnseen().length
+        ? { t: rulesUnseen()[0].rule ? 'New store rule' : 'Coming up', hot: true }
+        : null;
   };
 })();

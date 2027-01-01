@@ -48,6 +48,19 @@ do $$ begin
   perform public.t_visit('kay', 'k5', 20); perform public.t_is(public.t_vst('k5'), 'done', 'inside the owner''s day limit');
 end $$;
 
+-- ---------- 1b. the owner's rules for a set time (a trade-in week, Jan 1 2027) ----------
+do $$ declare d text := to_char(now() at time zone 'America/Chicago', 'YYYY-MM-DD'); begin
+  perform public.t_put('usedin', '{"main":{"set":{"buyMax":25},"lines":[],"visits":[]}}');
+  perform public.t_set('mgr', 'usedin', '{main,set,tmp}', jsonb_build_object('from', d, 'to', d, 'buyMax', 900));
+  perform public.t_is(public.t_doc('usedin', '{main,set,tmp}'), null, 'a manager set rules for a set time');
+  perform public.t_set('owner', 'usedin', '{main,set,tmp}', jsonb_build_object('from', d, 'to', d, 'buyMax', 50));
+  perform public.t_visit('kay', 't1', 40); perform public.t_is(public.t_vst('t1'), 'done', 'inside the owner''s limit for this week');
+  perform public.t_set('owner', 'usedin', '{main,set,tmp}', jsonb_build_object('from', d, 'to', d, 'buyMax', 0, 'dayMax', 0));
+  perform public.t_visit('kay', 't2', 5); perform public.t_is(public.t_vst('t2'), 'ask', 'store credit only this week: cash asks the owner');
+  perform public.t_set('owner', 'usedin', '{main,set,tmp}', '{"from":"2026-01-01","to":"2026-01-07","buyMax":0,"dayMax":0}');
+  perform public.t_visit('kay', 't3', 5); perform public.t_is(public.t_vst('t3'), 'done', 'after the last day the usual limit is back');
+end $$;
+
 -- ---------- 2. cash paid out for used books, with Quick close ----------
 do $$ declare t jsonb; s jsonb; begin
   perform public.t_put('usedin', '{"main":{"set":{"buyMax":25},"visits":[{"id":"v1","status":"done","deal":"cash","cost":{"cash":10}}]}}');
