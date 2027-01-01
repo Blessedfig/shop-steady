@@ -948,6 +948,21 @@
   }
   // No Dec 31 stock count yet: every dollar of stock bought counts as a cost, so profit and its tax look too low
   const stockAll = c => !cogsLow(c) && c.cogsSrc === 'purchases' && c.purchases > 0;
+  // Supplier costs missing: the item costs Money guesses for a month with no stock bought (daysales.js itemGuess), for the
+  // year, so "income tax to put aside" is one figure on every screen. null: costs are in, or no checked margin.
+  function costGuess(c) {
+    if (!cogsLow(c) || !A.daySales || !A.daySales.itemGuess) return null;
+    const g = A.daySales.itemGuess(c.y + '-01-01', c.y + 1 + '-01-01', c.site === 'all' ? '' : c.site, c.salesTotal);
+    return g && g.amt > c.cogs ? g : null;
+  }
+  // Pay for hours brought in from an old system, between two days (bringin.js A.bringPay), less the months whose
+  // payroll is typed on Tax year. Async: the month boxes live with the year.
+  async function oldPay(from, end, site) {
+    if (!A.bringPay || !A.bringPay(from, end, site)) return null;
+    const Ys = {};
+    for (let y = +from.slice(0, 4); y <= +end.slice(0, 4); y++) Ys[y] = await DB.year(y).catch(() => ({}));
+    return A.bringPay(from, end, site, k => (typedBy(Ys[k.slice(0, 4)] || {}, 'payTypedBy')[site] || {})[k] != null);
+  }
   const SUPPLIERS = "Can't tell yet: add what you paid suppliers";
   // w15 (a01): a supplier bill on Bills and accounts not paid yet is named (the books count stock when it is paid)
   const unpaidSup = () =>
@@ -1188,7 +1203,7 @@
       preOpen = months.filter(m => m.k < openK).length;
     const salesTotal = months.reduce((a, m) => a + (m.sales || 0), 0),
       monthsMissing = months.filter(
-        m => !shopAway && m.sales == null && m.k <= isoDay(new Date()).slice(0, 7) && m.k >= openK,
+        m => !shopAway && !notOpenYet() && m.sales == null && m.k <= isoDay(new Date()).slice(0, 7) && m.k >= openK,
       );
     // inventory: Dec 31 of last year and this year (a count beats the automatic Shopify value)
     const near = d => {
@@ -1261,7 +1276,11 @@
       shopCovered = months.reduce((a, m) => a + m.netWithCost, 0),
       shopSynced = months.reduce((a, m) => a + (m.synced || 0), 0);
     let cogs, cogsSrc;
-    if (beg && end) {
+    // not open yet: nothing has sold, so none of the stock bought is a cost yet (it is all still on the shelf)
+    if (notOpenYet() && !salesTotal && Y.endInv == null && !(beg && beg.v > 0)) {
+      cogs = 0;
+      cogsSrc = 'unsold';
+    } else if (beg && end) {
       cogs = beg.v + purchases - end.v;
       cogsSrc = 'books';
     } else if (shopCovered > 0) {
@@ -1303,6 +1322,12 @@
       clockWages = Math.round((clockPay / (1 + A.PAYROLL_TAX)) * 100) / 100;
     add('26', clockWages);
     add('23', Math.round((clockPay - clockWages) * 100) / 100);
+    // pay for hours brought in, not logged yet: in the tax estimate (planProfit), never in the year's own lines
+    let oldCost = 0;
+    for (const x of site === 'all' ? A.D.SITES.filter(x => !(A.siteGone && A.siteGone(x.id))).map(x => x.id) : [site]) {
+      const o = await oldPay(ys + '-01-01', ys + '-12-31', x);
+      if (o) oldCost += o.cost;
+    }
     const loanInt = loans.filter(x => x.ded).reduce((a, x) => a + x.year(y).int, 0),
       loanPrin = loans.filter(x => x.ded).reduce((a, x) => a + x.year(y).prin, 0);
     const capitalIn = loans.filter(x => x.l.started.startsWith(ys)).reduce((a, x) => a + +x.l.amount, 0);
@@ -1326,6 +1351,7 @@
       salesTotal,
       salesTaxTyped,
       clockPay,
+      oldCost,
       taxEst,
       taxUnknown,
       stockTyped,
@@ -1763,6 +1789,16 @@
             ? ': what ' + c.y + "'s income tax comes to from these numbers."
             : ': what you will owe at this pace, a monthly savings goal for the IRS, and which moves before Dec 31 really pay off.',
         ),
+        c.oldCost > 0 && !low
+          ? h(
+              'p',
+              { class: 'small oldpay' },
+              'The tax estimate also takes off about ' +
+                money(Math.round(c.oldCost)).replace(/\.00$/, '') +
+                ' for the hours you brought in (pay and payroll taxes). It joins the year’s numbers once you log what you paid. ',
+              h('a', { href: '#/expenses' }, 'Add what you paid ›'),
+            )
+          : null,
         c.monthsMissing.length
           ? h(
               'p',
@@ -2030,12 +2066,14 @@
   // fixw35 (a05): one sentence for how stock bought counts, the same words on Money, the Weekly summary and Tax year.
   // src: compute()'s cogsSrc ('books': both shelf values; 'shopify': item costs; else every purchase counts)
   const stockSay = src =>
-    src === 'books' || src === 'shopify'
-      ? 'Money and the Weekly summary count stock the day you paid for it. Tax year counts it when it sells' +
-        (src === 'books'
-          ? ': what you bought, less what the stock left on Dec 31 cost you.'
-          : ", from Shopify's item costs.")
-      : 'Money, the Weekly summary and Tax year all count stock the day you paid for it, until you count your stock on Dec 31 (what it cost you) on Tax year.';
+    src === 'unsold'
+      ? 'Money and the Weekly summary count stock the day you paid for it. Tax year counts it when it sells, and nothing has sold yet.'
+      : src === 'books' || src === 'shopify'
+        ? 'Money and the Weekly summary count stock the day you paid for it. Tax year counts it when it sells' +
+          (src === 'books'
+            ? ': what you bought, less what the stock left on Dec 31 cost you.'
+            : ", from Shopify's item costs.")
+        : 'Money, the Weekly summary and Tax year all count stock the day you paid for it, until you count your stock on Dec 31 (what it cost you) on Tax year.';
   // wave 10: to the Jan 1 / Dec 31 shelf value boxes on Tax year
   function toShelf(e) {
     const near = document.querySelector('main .shelfnow input'),
@@ -2059,7 +2097,10 @@
         : 'Rough, from sales minus logged costs: about ' +
           usd(d.rough) +
           (d.pastYear ? ' for ' + d.y : ' by ' + A.fmtDate(d.date)) +
-          '. Too high while supplier costs are missing.';
+          '. ' +
+          (d.guess
+            ? 'It guesses your item costs (' + d.guess.say + ') until you add what you paid suppliers.'
+            : 'Too high while supplier costs are missing.');
   function whichCounts(c, site, m, own) {
     const days = A.daySales
       .typed(m.k + '-01', m.k + '-32', site)
@@ -2754,9 +2795,11 @@
                   ? c.end.soFar
                     ? 'So far: the year is not over'
                     : 'Schedule C, Part III, line 42'
-                  : c.cogsSrc === 'shopify'
-                    ? 'Estimate from Shopify costs of what sold, until both inventory values are in'
-                    : 'Only purchases so far: add the inventory values',
+                  : c.cogsSrc === 'unsold'
+                    ? 'Nothing has sold yet. Stock you bought counts when it sells.'
+                    : c.cogsSrc === 'shopify'
+                      ? 'Estimate from Shopify costs of what sold, until both inventory values are in'
+                      : 'Only purchases so far: add the inventory values',
               ),
             ),
           ],
@@ -3400,6 +3443,7 @@
               books: 'Start + purchases - end',
               shopify: 'Estimate from Shopify item costs',
               purchases: 'Purchases only (inventory values missing)',
+              unsold: 'Not open yet: nothing has sold, so stock bought is not a cost yet',
             }[c.cogsSrc],
           ],
           ...LINE_ORDER.filter(l => c.lines[l]).map(l => ['Expenses', l, c.lines[l].toFixed(2), LINES[l]]),
@@ -4625,32 +4669,52 @@
       withSales = c.months.filter(m => m.sales != null).length;
     // Stretch to 12 months only when every month so far has sales and it is before October (zv263).
     // A store that opened this year stretches only to the months it is open (wave 10, zv333 #3).
+    // Never from the first days: one day's sales times twelve is not a year. Under four weeks it is "so far" (early).
     const open = 12 - (c.preOpen || 0),
+      t = isoDay(new Date()),
+      from = [c.y + '-01-01', openedFor(c.y) || ''].sort()[1],
+      early = c.y === new Date().getFullYear() && t < A.addDays(from, 28),
+      guess = costGuess(c),
+      // the same costs as Money's month: guessed item costs, and pay for hours brought in
+      sofar = c.profit - (guess ? guess.amt - c.cogs : 0) - (c.oldCost || 0),
       canStretch =
         c.y === new Date().getFullYear() &&
+        !early &&
         withSales &&
         withSales < open &&
         !c.monthsMissing.length &&
         new Date().getMonth() < 9;
     // fixp1 (p04): a new owner's tax counts only their part of the year (no stretching a part year)
     const own = ownShare(c),
-      pace = canStretch && own === 1 ? (c.profit * open) / withSales : c.profit * own;
+      pace = canStretch && own === 1 ? (sofar * open) / withSales : sofar * own;
     return {
       withSales,
       canStretch: canStretch && own === 1,
       pace,
       own,
-      profit: P.mode === 'sofar' ? c.profit * own : P.mode === 'typed' && P.profitTyped !== '' ? +P.profitTyped : pace,
+      early,
+      guess,
+      profit: P.mode === 'sofar' ? sofar * own : P.mode === 'typed' && P.profitTyped !== '' ? +P.profitTyped : pace,
     };
   }
   // Paid so far for year y: payments recorded on Owner pay (or the total typed on Year-end plan), plus wages withheld.
   // more: payments not recorded yet, as if they were (Money's "if they were made" figure uses the same math)
   // Dec 27 anchor 17 (a05): a payment the owner marked paid with no amount (noAmt: "Yes, all of 2026") counts at its
   // quarter's share of the year's tax (the same share the payment table shows), never an amount saved as typed
+  // Which of the year's four payments the tax is spread over: those after the store opened. In its first weeks the
+  // tax so far all belongs to the next one.
+  function openQs(c, opened) {
+    const D = taxDates(c.y),
+      t = isoDay(new Date()),
+      l = D.map(x => !(opened && x.end <= opened));
+    if (!planProfit(c).early) return l;
+    const next = l.findIndex((x, i) => x && D[i].date >= t);
+    return l.map((x, i) => i === (next < 0 ? l.indexOf(true) : next));
+  }
   function shareOf(c) {
     const set = Math.max(0, planProfit(c).profit) * c.rate,
       opened = taxFrom(c.y),
-      open = taxDates(c.y).map(x => !(opened && x.end <= opened)),
+      open = openQs(c, opened),
       nOpen = Math.max(1, open.filter(Boolean).length);
     return q => (open[q - 1] ? set / nOpen : 0);
   }
@@ -4784,7 +4848,8 @@
   };
   function taxDueFor(c, n) {
     n = n || nextTaxDate(isoDay(new Date()));
-    const set = Math.max(0, planProfit(c).profit) * c.rate,
+    const plan = planProfit(c),
+      set = Math.max(0, plan.profit) * c.rate,
       paid = taxPaid(c),
       // what counts against the year (fixw36: payments marked paid count as their frozen assumed amount)
       paidFull = paid,
@@ -4792,7 +4857,7 @@
       unsure = !noSales && cogsLow(c),
       opened = taxFrom(n.y), // fixp1 (p04): or the day a new owner took over
       // wave 10 (zv333 #3): the year's tax is spread over the payments due after opening, so they add up to the year
-      open = taxDates(n.y).map(x => !(opened && x.end <= opened)),
+      open = openQs(c, opened),
       nOpen = Math.max(1, open.filter(Boolean).length),
       allStock = stockAll(c) && (!(set > 0) || (opened || openedFor(0) || '').startsWith(String(n.y))),
       share = q => (open[q - 1] ? set / nOpen : 0),
@@ -4973,7 +5038,10 @@
       allStock: !unsure && allStock,
       // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
       why: unsure ? supWhat(c) : null,
-      rough: unsure ? Math.max(0, Math.round((set * n.q) / 4 - paidFull)) : null,
+      rough: unsure ? Math.max(0, Math.round((set * byNow) / nOpen - paidFull)) : null,
+      // what the rough figure takes for item costs, and a figure from the first weeks only ("so far")
+      guess: unsure ? plan.guess : null,
+      early: plan.early,
       // fixw39 (a04): $0 because costs are more than sales so far (said as the reason, never "too high")
       roughLoss: unsure && !(set > 0),
       missed,
@@ -4995,7 +5063,7 @@
           ? 'Next estimated tax is due ' +
             when +
             ': about ' +
-            usd(Math.max(0, Math.round((set * n.q) / 4 - paidFull))) +
+            usd(Math.max(0, Math.round((set * byNow) / nOpen - paidFull))) +
             ' (rough). Pay that by then. Your ' +
             (unpaidSup().length === 1 ? (unpaidSup()[0].name || 'supplier') + ' bill is' : 'supplier bills are') +
             ' due after it, so it counts once paid.'
@@ -5007,7 +5075,14 @@
               ' paid. Next estimated tax is due ' +
               when +
               '.'
-            : supSay() + '. Next estimated tax is due ' + when + '.'
+            : supSay() +
+              '. ' +
+              (plan.guess && (set * byNow) / nOpen - paidFull >= 1
+                ? 'Until then, about ' + usd(Math.round((set * byNow) / nOpen - paidFull)) + ' is a rough guess. '
+                : '') +
+              'Next estimated tax is due ' +
+              when +
+              '.'
         : amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
           : amount > 0 && !opened && askOpen.length
@@ -6322,6 +6397,7 @@
     lastYearAsk,
     taxHeadFor,
     planProfit,
+    oldPay,
     taxPaid,
     taxDates,
     openedFor,

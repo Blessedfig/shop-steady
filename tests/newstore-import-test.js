@@ -242,8 +242,8 @@ const R = global.window.SSBringRead;
   ok(/All of these hours were already here\. Nothing is doubled/.test(t), 'hours: the same file again says so', t);
   t = await close();
   ok(
-    /Not in these numbers: pay for the hours you brought in \(about \$3,858\), and any bills/.test(t),
-    'money: says the pay is not in it',
+    /Taken off as an estimate: about \$3,858 pay for the hours you brought in, plus about \$\d+ payroll taxes\. Not in these numbers: any bills/.test(t),
+    'money: takes the pay off as an estimate, and says so',
     t,
   );
   ok(await p.locator('.cashprofit a[href="#/expenses"]').count(), 'money: with the link to add it');
@@ -253,7 +253,7 @@ const R = global.window.SSBringRead;
     s.exp.push({ id: 'p1', site: s.site, date: '2026-12-31', cat: 'Payroll', amt: 3900 });
   });
   t = await close();
-  ok(!/Not in these numbers/.test(t), 'money: gone once December’s payroll is logged', t);
+  ok(!/Taken off as an estimate|Not in these numbers/.test(t), 'money: gone once December’s payroll is logged', t);
 
   ok(!errs.length, 'no script errors', errs.join(' | '));
   await b.close();

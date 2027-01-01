@@ -874,24 +874,55 @@
       ? 'All of these hours were already here. Nothing is doubled.'
       : plural(n, 'day') + ' of these hours ' + (n === 1 ? 'was' : 'were') + ' already here. Nothing is doubled.';
   }
-  // Old hours between two days and about what they paid, for the line beside a month's profit (daysales.js). Null for
-  // anyone who may not see pay. Hours brought in before pay was kept use that person's pay on Team.
-  A.bringPay = (from, end) => {
+  // Old hours between two days and about what they paid, as an estimate for Money, the Weekly summary and the income tax
+  // (A.books.oldPay asks with the month boxes typed on Tax year). Nothing is written to the books. Never twice: a day
+  // counts only when that person has no clock-in on it, no paid pay run covers it, and no Payroll is logged for its month
+  // (in Expenses, or typed on Tax year: typedPay says which months). cost: with the employer taxes, as clock pay counts.
+  // Null for anyone who may not see pay. Hours brought in before pay was kept use that person's pay on Team.
+  A.bringPay = (from, end, site, typedPay) => {
     if (A.demo || A.RANK[S().tier] < A.RANK.manager) return null;
-    const people = (S().pay || {}).people || {};
+    site = site || S().site;
+    const people = (S().pay || {}).people || {},
+      box = ((S().pay || {}).oldHours || {})[site] || {},
+      logged = new Set(
+        (S().exp || [])
+          .filter(x => x.site === site && x.cat === 'Payroll' && x.date && !/^payroll:/.test(x.src || ''))
+          .flatMap(x => [String(x.date).slice(0, 7), x.covers || '']),
+      ),
+      runs = ((S().payroll || {}).runs || []).filter(r => r.site === site && r.status === 'paid'),
+      punches = ((S().shifts || {}).punches || {})[site] || [],
+      covered = d =>
+        logged.has(d.slice(0, 7)) ||
+        (typedPay && typedPay(d.slice(0, 7))) ||
+        runs.some(r => r.start <= d && r.end >= d);
     let hours = 0,
       pay = 0;
-    Object.values(oldHours()).forEach(x => {
+    const who = [];
+    Object.values(box).forEach(x => {
+      const days = Object.keys(x.d).filter(d => d >= from && d <= end && !covered(d));
+      if (!days.length) return;
       const per = A.bringStaff && A.bringStaff.find(x.n),
-        rate = per ? +(people[per.id] || {}).rate || 0 : 0;
-      Object.keys(x.d)
-        .filter(d => d >= from && d <= end)
+        rate = per ? +(people[per.id] || {}).rate || 0 : 0,
+        here = new Set(
+          punches.filter(q => q.in && (per ? q.pid === per.id : q.who === x.n)).map(q => isoDay(new Date(q.in))),
+        );
+      days
+        .filter(d => !here.has(d))
         .forEach(d => {
           hours += x.d[d];
           pay += (x.p || {})[d] || x.d[d] * rate;
+          if (!who.includes(x.n)) who.push(x.n);
         });
     });
-    return hours ? { hours, pay } : null;
+    const r2 = n => Math.round(n * 100) / 100;
+    return hours ? { hours, pay: r2(pay), cost: r2(pay * (1 + A.PAYROLL_TAX)), who } : null;
+  };
+  // "about $3,858 pay for the hours you brought in, plus about $424 payroll taxes"
+  A.oldPaySay = o => {
+    const w = n => A.money(Math.round(n)).replace(/\.00$/, '');
+    return (
+      'about ' + w(o.pay) + ' pay for the hours you brought in, plus about ' + w(o.cost - o.pay) + ' payroll taxes'
+    );
   };
   // One quiet way here from a screen that is still empty. Customers and stock come in from Shopify by themselves, so a
   // Shopify store isn't offered a file for those (notShopify).

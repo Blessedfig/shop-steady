@@ -77,7 +77,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2500);
   sa = await page.locator('.setaside').innerText().catch(() => '');
   // Dec 27 (a01): one figure, the rough one, labelled rough (no "can't tell yet" above a figure lower down)
-  ok(/Put aside \$[\d,]+ for income tax (by|for) /.test(sa) && /Goes down when you/.test(sa) && !/can't tell yet/i.test(sa.split('Income tax')[0]) && !/Income tax for 2026: about/.test(sa), 'Money: one rough figure, no income tax figure of its own (' + (sa.match(/Set aside[^\n]*/) || [''])[0] + ')');
+  ok(/Put aside \$[\d,]+ for income tax (by|for) /.test(sa) && /Goes down when you|Your item costs are a guess here/.test(sa) && !/can't tell yet/i.test(sa.split('Income tax')[0]) && !/Income tax for 2026: about/.test(sa), 'Money: one rough figure, no income tax figure of its own (' + (sa.match(/Set aside[^\n]*/) || [''])[0] + ')');
   await go('#/home', 2500);
   const nd = await needs();
   ok(/Can't tell yet: add what you paid suppliers[^|]*@#\/books/.test(nd), 'Today: the tax line asks for supplier costs and goes to Tax year');

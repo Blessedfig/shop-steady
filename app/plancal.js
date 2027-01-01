@@ -468,8 +468,8 @@
       shifts: shifts.filter(s => s.date >= wk && s.date < addDays(wk, 7)),
       people: people(wk),
       ytd,
-      rates: A.payroll && A.payroll.RATES,
-      sui: ((S().payroll || {}).settings || {}).sui,
+      rates: A.payroll && Object.assign({}, A.payroll.RATES, { suiBase: A.payroll.suiNow().base }),
+      sui: A.payroll ? A.payroll.suiNow().pct || 0 : null,
       wc: compRate(),
       raise: up || 0,
     });

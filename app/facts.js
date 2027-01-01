@@ -266,7 +266,18 @@
     // fixw40 (r01, r03): MN monthly/quarterly the 20th, yearly Feb 5 (yearDay); IL the 20th, yearly Jan 20
     MN:{day:'20', url:'https://www.revenue.state.mn.us/sales-tax-return-filing-due-dates', checked:'Dec 31, 2026', yearDay:'02-05', freqs:['month','quarter','year']},
     IL:{day:'20', url:'https://tax.illinois.gov/research/taxinformation/sales/rot.html', checked:'Dec 31, 2026', freqs:['month','quarter','year']}};
+  // Iowa: rule 701-202.1 (monthly from $1,200 of tax a year, else yearly by Jan 31). Michigan: yearly by Feb 28.
+  DUE.IA = {day:'last', url:'https://www.legis.iowa.gov/docs/iac/chapter/12-13-2023.701.202.pdf', checked:'Jan 1, 2027', freqs:['month','year'], monQ:300};
+  DUE.MI = {day:'20', url:'https://www.michigan.gov/taxes/business-taxes/sales-use-tax', checked:'Jan 1, 2027', yearDay:'02-28', freqs:['month','quarter','year']};
   const DUE_CHECKED = 'Dec 25, 2026';
+  // States where no city or county adds a sales tax of its own (the state's rate is the whole rate). Sources in
+  // docs/improve/state-tax-sources.md, read Jan 1, 2027.
+  const NO_LOCAL = ['CT', 'IN', 'KY', 'ME', 'MD', 'MA', 'MI', 'NJ', 'RI'];
+  // What the state's rate is, and whether a place can add to it. '' when no one state rate is known.
+  A.stateRateSay = code => { const c = String(code || '').toUpperCase(), b = BASE[c], n = US[c];
+    return b == null || !n ? NO_LOCAL.includes(c) ? n + ' has no city or county sales tax, only the state\'s.' : ''
+      : !b ? (c === 'AK' ? 'Alaska has no state sales tax. Many cities and boroughs have their own.' : c === 'DE' ? 'Delaware has no state or local sales tax.' : n + ' has no state sales tax.')
+      : NO_LOCAL.includes(c) ? n + ': ' + b + '%. No city or county adds to it.' : n + ': state ' + b + '% + your county or city.'; };
   // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
   const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',
     license:'Ohio needs a vendor\'s license from your county auditor.'}};
@@ -302,7 +313,7 @@
     return fix(o);
   };
   A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code], n = NOTES[code] || {};
-    return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '', lookup:LOOKUP[code] || null,
+    return {code, noLocal:NO_LOCAL.includes(code), base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '', lookup:LOOKUP[code] || null,
       due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null, city:n.city || '', license:n.license || ''}; };
   // The store's sales tax due day from its saved state ('' when not verified for that state).
   A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
@@ -337,8 +348,8 @@
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));
     if (x.base == null) return null;
-    return h('p',{class:'small taxsuggest'}, x.base ? x.label + '\'s state rate is ' + x.base + '%. Your city or county may add to it, so check your total rate. '
-        : x.label + ' has no state sales tax. A city may still have one. ',
+    return h('p',{class:'small taxsuggest'}, x.base && !x.noLocal ? x.label + '\'s state rate is ' + x.base + '%. Your city or county may add to it, so check your total rate. '
+        : A.stateRateSay(x.code) + ' ',
       h('button',{type:'button',class:'btn sm ghost',onclick:() => use(x.base)}, 'Use ' + x.base + '%'));
   };
 

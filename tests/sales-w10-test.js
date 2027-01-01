@@ -87,7 +87,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(typeof d4.rough === 'number', '4. a rough figure is worked out (' + d4.rough + ')');
   await go('#/money', 2500);
   const t4 = await txt();
-  ok(/Rough, from sales minus logged costs: about \$[\d,]+/.test(t4) && /Too high while supplier costs are missing/.test(t4), '4. Money labels the figure rough');
+  ok(/Rough, from sales minus logged costs: about \$[\d,]+/.test(t4) && /Too high while supplier costs are missing|item costs are a guess/.test(t4), '4. Money labels the figure rough');
   ok(await page.locator('main a:text-matches("Add stock bought|Check them on Tax year")').count() > 0, '4. with a link to fix it');
   await shot('sales-w10-setaside');
 

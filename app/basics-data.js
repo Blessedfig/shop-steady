@@ -92,10 +92,10 @@
     sources:[],
     unsure:['The app does not have your state\'s filing rules. Check them on your state\'s tax site.'],
     st:(ts, x) => { const st = ts.picked ? ts.label : 'your state', day = x.due === 'last' ? 'the last day' : x.due ? 'the ' + x.due + ({1:'st', 2:'nd', 3:'rd'}[x.due % 10] && !/^1\d$/.test(x.due) ? {1:'st', 2:'nd', 3:'rd'}[x.due % 10] : 'th') : '';
-      return {short:['When you ring up a taxable sale, you collect sales tax for ' + st + ' (and often your city or county). You keep it in trust and send it in with a return every month, quarter or year: ' + (ts.picked ? st + '\'s' : 'your state\'s') + ' tax department tells you which.',
+      return {short:['When you ring up a taxable sale, you collect sales tax for ' + st + (x.noLocal ? '' : ' (and often your city or county)') + '. You keep it in trust and send it in with a return every month, quarter or year: ' + (ts.picked ? st + '\'s' : 'your state\'s') + ' tax department tells you which.',
           (day ? 'In ' + st + ', most returns are due by ' + day + ' of the month after the period ends.' : 'Your state sets the due dates.') + ' A return is due even in a period with no sales. If your register collects the tax for you, you still have to file and pay.'],
         numbers:[[ts.picked ? st + ' state rate' : 'State rate', x.base == null ? 'Check your state tax department\'s site' : x.base ? x.base + '%' : 'No state sales tax'],
-          ['Local tax','Your city or county may add to it'], ['Due', day ? day.replace(/^the /, 'The ') + ' of the month after the period' : 'Set by your state']],
+          ['Local tax', x.noLocal ? 'None: no city or county adds to it' : 'Your city or county may add to it'], ['Due', day ? day.replace(/^the /, 'The ') + ' of the month after the period' : 'Set by your state']],
         sources:[x.dueUrl || x.site].filter(Boolean)}; },
     wi:{short:['When you ring up a taxable sale, you collect sales tax for Wisconsin and your county. You keep it in trust and send it in with a return (Form ST-12, online) every month, quarter or year: the Department of Revenue tells you which.',
         'In Wisconsin, returns are due by the last day of the month after the period ends (the 20th if the state has made you an "early monthly" filer), even if you owe nothing. Other states use other dates; Texas monthly returns are due the 20th. Shopify collects the tax at the register; you still have to file and pay.'],

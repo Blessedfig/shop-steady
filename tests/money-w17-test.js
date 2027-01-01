@@ -99,7 +99,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const d3 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { unsure: o.d.unsure, rough: o.d.rough, sales: o.sales }; });
   // w25 (a01): one number and day per tax, then what brings it down
   const wh = v => '\\$' + Math.round(v).toLocaleString('en-US');
-  ok(d3.unsure && d3.rough > 0 && new RegExp('^(Put aside ' + wh(d3.sales) + ' for sales tax )?Put aside ' + wh(d3.rough) + ' for income tax by Jan 15 (Put aside \\$[\\d,]+ for payroll taxes Payroll tax still to send: \\$[\\d,.]+ \\([^)]*\\)\\.(?: Keep [^.]*\\.)? )?Goes down when you ').test(sa), '3. "' + sa + '" (' + JSON.stringify(d3) + ')');
+  ok(d3.unsure && d3.rough > 0 && new RegExp('^(Put aside ' + wh(d3.sales) + ' for sales tax )?Put aside ' + wh(d3.rough) + ' for income tax by Jan 15 (Put aside \\$[\\d,]+ for payroll taxes Payroll tax still to send: \\$[\\d,.]+ \\([^)]*\\)\\.(?: Keep [^.]*\\.)? )?(?:Goes down when you |Your item costs are a guess here )').test(sa), '3. "' + sa + '" (' + JSON.stringify(d3) + ')');
   ok(!/can't tell/i.test(sa), '3. no "can\'t tell" above a figure');
 
   // ---------- 4. Sales tax by period: no sales typed ----------

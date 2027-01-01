@@ -336,9 +336,21 @@
       g = rows.reduce((a, x) => a + x.gross, 0);
     return g > 0 ? employerCost(rows, year).total / g : null;
   }
+  // State unemployment: {pct, base} (base: the pay a year it is on). Wisconsin has a figure to start from. Any other
+  // state's is not known here until the owner types it (the 3.05 every store was saved with is Wisconsin's, so it does
+  // not count as typed): pct null, and it is left out of every total. No wage limit typed: on all pay.
+  function suiNow() {
+    const st = P().settings,
+      wi = A.taxState().wi;
+    if (wi) return { pct: +st.sui || RATES.suiNew, base: RATES.suiBase };
+    const own = st.suiSet || (+st.sui && +st.sui !== RATES.suiNew);
+    return { pct: own ? +st.sui : null, base: +st.suiBase || Infinity };
+  }
+  const addSui = () => h('a', { href: '#/payrollsetup' }, "Add your state's unemployment rate ›");
   function employerCost(rows, year, run) {
     const done = ytd(year, run),
-      sui = (+P().settings.sui || RATES.suiNew) / 100;
+      su0 = suiNow(),
+      sui = (su0.pct || 0) / 100;
     let fica = 0,
       futa = 0,
       suta = 0,
@@ -350,7 +362,7 @@
       fica += inBase(ssBaseFor(+year)) * RATES.ss + g * RATES.med;
       held += inBase(ssBaseFor(+year)) * RATES.ss + g * RATES.med;
       futa += inBase(RATES.futaBase) * RATES.futa;
-      suta += inBase(RATES.suiBase) * sui;
+      if (sui) suta += inBase(su0.base) * sui;
     });
     // fixw36 (a07): each line rounded first, then added, so the lines shown add up to the total ($141.30 vs $141.29)
     const f = r2(fica),
@@ -1231,20 +1243,27 @@
         h(
           'li',
           null,
-          (A.taxState().wi
-            ? 'Wisconsin unemployment ('
-            : "State unemployment, using Wisconsin's rate until you set yours (") +
-            (+P().settings.sui || RATES.suiNew) +
-            '% of the first $14,000 a year each): ' +
-            money(c.suta) +
-            (A.taxState().wi ? '' : ". Your state's rate notice has the real rate and wage limit."),
-          high(),
+          ...(suiNow().pct == null
+            ? ['State unemployment: not in the total yet. ', addSui()]
+            : [
+                (A.taxState().wi ? 'Wisconsin' : 'State') +
+                  ' unemployment (' +
+                  suiNow().pct +
+                  '% of ' +
+                  (isFinite(suiNow().base)
+                    ? 'the first ' + money(suiNow().base).replace(/\.00$/, '') + ' a year each'
+                    : 'all pay, until you add the yearly wage limit') +
+                  '): ' +
+                  money(c.suta),
+                high(),
+              ]),
         ),
       ),
       h(
         'p',
         null,
         h('b', null, 'About ' + money(gross + c.total) + ' in total'),
+        suiNow().pct == null ? ', without state unemployment' : '',
         h(
           'span',
           { class: 'small muted' },
@@ -1266,7 +1285,9 @@
               y +
               ', so this pay counts toward ' +
               y +
-              ': the unemployment wage limits ($7,000 and $14,000) start over.',
+              ': the unemployment wage limits (' +
+              (A.taxState().wi ? '$7,000 and $14,000' : "$7,000 federal, and your state's") +
+              ') start over.',
           )
         : null,
       tipsLine(run),
@@ -2267,7 +2288,7 @@
           notHere = outQ > 0 ? ' (with the ' + money(outQ) + ' of pay in Expenses)' : '';
         seen['q' + y + t.q] = 1;
         const outFica = first ? r2(outQ * 2 * (RATES.ss + RATES.med)) : 0,
-          outSui = first ? r2((outQ * (+P().settings.sui || RATES.suiNew)) / 100) : 0;
+          outSui = first ? r2((outQ * (suiNow().pct || 0)) / 100) : 0;
         // fixw35 (a07): with every row's withholding typed, the same sum as the deposit (it was a cent off: $304.27
         // deposit, 941 "about $304.26"), so both round once from the same numbers
         add(
@@ -3281,14 +3302,36 @@
             step: '0.01',
             min: '0',
             max: '15',
-            value: String(st.sui || RATES.suiNew),
+            value: suiNow().pct == null ? '' : String(suiNow().pct),
           }),
         ),
+        A.taxState().wi
+          ? null
+          : h(
+              'label',
+              { class: 'f' },
+              'Yearly wage limit per person ($)',
+              h('input', {
+                type: 'number',
+                name: 'suiBase',
+                step: '1',
+                min: '0',
+                value: st.suiBase ? String(st.suiBase) : '',
+                placeholder: 'on the same notice',
+              }),
+            ),
         h('button', { class: 'btn ghost sm', type: 'submit' }, 'Save rate'),
       );
       uf.addEventListener('submit', e => {
         e.preventDefault();
-        st.sui = +new FormData(uf).get('sui') || RATES.suiNew;
+        const d = new FormData(uf),
+          typed = String(d.get('sui') || '').trim();
+        st.sui = +typed || RATES.suiNew;
+        if (!A.taxState().wi) {
+          st.suiSet = typed !== '';
+          if (typed !== '') st.sui = +typed;
+          st.suiBase = +d.get('suiBase') || null;
+        }
         A.save();
         toast('Saved');
       });
@@ -3302,9 +3345,7 @@
               ? 'New Wisconsin employers pay ' +
                   RATES.suiNew +
                   '% for their first years (it depends on payroll size and industry). It can change each January; use the number on your DWD rate notice.'
-              : "Use the number on your state's rate notice. Until you type it, the app uses Wisconsin's new-employer rate (" +
-                  RATES.suiNew +
-                  '%) as a stand-in.',
+              : "Use the numbers on your state's rate notice. Until you type them, state unemployment is left out of what a pay run costs.",
           ),
           uf,
         ),
@@ -4232,5 +4273,6 @@
         staff().concat(salaryMode() ? owners() : []),
       ),
     RATES,
+    suiNow,
   };
 })();
