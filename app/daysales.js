@@ -1739,6 +1739,8 @@
     const row = (ok, ...kids) =>
       h('li', { class: ok ? 'ok' : 'todo' }, h('b', { 'aria-hidden': 'true' }, ok ? '✓ ' : '! '), ...kids);
     c.append(ul);
+    // fixp11 (p24): each check not done in a few words, for "Close anyway?"
+    const says = { sales: '', bills: '', pay: '', clock: '', stock: '' };
     // 1. days with no sales (from the day the store opened; days it was shut, or the hours say closed, don't count)
     const fold = (on, el) => (on ? h('details', null, h('summary', { class: 'small' }, 'Show the days'), el) : el);
     const salesLi = h('li', null, 'Checking the sales days…');
@@ -1761,6 +1763,7 @@
           redo();
         });
       };
+      says.sales = m.src !== 'month' && miss.length ? plural(miss.length, 'day') + ' with no sales' : '';
       salesLi.replaceWith(
         m.src === 'month'
           ? row(true, 'Sales typed as a month total on Tax year.')
@@ -1808,6 +1811,7 @@
         sessionStorage.setItem('ss-exp-prefill', JSON.stringify({ date: end, cat }));
       } catch (e) {}
     };
+    says.bills = um.map(x => x.cat).join(', ') + (um.length ? ' not logged' : '');
     ul.append(
       um.length
         ? row(
@@ -1844,6 +1848,10 @@
           .filter(x => !/^payroll:/.test(x.src || ''))
           .reduce((a, x) => a + (+x.amt || 0), 0),
       );
+    says.pay = unpaid ? plural(unpaid, 'pay run') + ' not marked paid' : '';
+    says.clock = String(miss)
+      .replace(/^Not counted: /, '')
+      .replace(/\.$/, '');
     ul.append(
       row(
         !unpaid,
@@ -1868,6 +1876,7 @@
     // 4. stock checked in but not in Expenses, and supplier balances still owed
     const st = stockUnpaid(from, to),
       owe = (((S().cashflow || {})[S().site] || {}).accounts || []).filter(a => a.kind === 'vendor' && +a.balance > 0);
+    says.stock = st.length ? 'stock not in Expenses' : owe.length ? 'supplier bills still owed' : '';
     ul.append(
       !st.length && !owe.length
         ? row(true, 'No stock or supplier bills left unpaid.')
@@ -1918,7 +1927,36 @@
           {
             class: 'btn sm closebtn',
             type: 'button',
-            onclick: () => {
+            onclick: e => {
+              // fixp11 (p24): checks not done: one line asks first ("Close anyway?")
+              const L = Object.values(says).filter(Boolean),
+                btn = e.currentTarget,
+                old = c.querySelector('.closeask');
+              if (L.length && !btn.dataset.anyway) {
+                if (old) return old.querySelector('button').focus();
+                const go = h(
+                  'button',
+                  { class: 'btn sm', type: 'button', onclick: () => ((btn.dataset.anyway = '1'), btn.click()) },
+                  'Close anyway',
+                );
+                btn
+                  .closest('.row')
+                  .after(
+                    h(
+                      'p',
+                      { class: 'msg warn small closeask', role: 'status' },
+                      plural(L.length, 'check') + ' not done (' + L.join(', ') + '). Close anyway? ',
+                      go,
+                      ' ',
+                      h(
+                        'button',
+                        { class: 'btn sm ghost', type: 'button', onclick: () => c.querySelector('.closeask').remove() },
+                        'Not yet',
+                      ),
+                    ),
+                  );
+                return go.focus();
+              }
               const d = dutyD();
               d.closed = d.closed || {};
               d.closed[k] = { month: k, at: new Date().toISOString(), by: A.me ? A.me() : '' };
@@ -2082,7 +2120,7 @@
       wait,
       n: wait ? 'Adding up…' : top.n,
       label: top.label,
-      note: () => (back ? [basisLine(m, true)] : [payWait(m), usualLine(m), basisLine(m, false)]),
+      note: () => (back ? [basisLine(m, true, name)] : [payWait(m), usualLine(m), basisLine(m, false)]),
       how: () => howBox(m, back, name),
       act: m.wk ? { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk } : undefined,
       // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax)
@@ -2134,18 +2172,44 @@
   }
   // fixw38 (a05): December (after income tax, pay from the clock) next to November (before tax, pay from Payroll
   // expenses) did not compare. Each month says the other basis too, and where its staff pay comes from.
-  function basisLine(m, back) {
+  // fixp11 (p24): the past month's after-tax figure says what its tax is (the month's share, not the next payment), and
+  // "working it out…" until the Tax year figure is in (afterSet draws it again)
+  let lastBack = null;
+  function basisLine(m, back, name) {
     if (!isOwner() || !m.src || m.gap) return null;
+    if (back) lastBack = { m, name };
     const t = lastTax && lastTax.site === S().site && lastTax.rate > 0 ? lastTax : null,
       sg = v => (v < 0 ? '−' : '') + whole(Math.abs(v)),
+      pc = t ? Math.round(t.rate * 1000) / 10 : 0,
+      cut = t ? r2(Math.max(0, (m.left + (m.draws || 0)) * t.rate)) : 0,
+      nx = t && t.o && t.o.d && t.o.d.amount > 0 && t.o.d.date ? t.o.d : null,
       tax = back
         ? t
           ? 'After income tax at your ' +
-            Math.round(t.rate * 1000) / 10 +
+            pc +
             '% Tax year rate: about ' +
-            sg(m.left - Math.max(0, (m.left + (m.draws || 0)) * t.rate)) +
+            sg(m.left - cut) +
+            (name && cut > 0
+              ? ' (' +
+                whole(cut) +
+                ' is ' +
+                pc +
+                '% of ' +
+                name +
+                "'s left, its share of the year's tax" +
+                (nx
+                  ? '; the ' +
+                    A.fmtDate(nx.date).replace(/, \d{4}$/, '') +
+                    ' payment, ' +
+                    whole(nx.amount) +
+                    ', is figured from the whole year'
+                  : '') +
+                ')'
+              : '') +
             '.'
-          : ''
+          : A.books && A.books.taxDue
+            ? 'After income tax: working it out…'
+            : ''
         : 'Before bills due and income tax: ' + sg(m.left) + '.',
       pay =
         m.pay > 0 && m.payExp
@@ -2302,13 +2366,13 @@
           month: 'long',
         });
       // anchor 18 (a06): the income tax figure is ready before the headline draws (Today's tile has no set-aside box)
-      const tx =
-        back || !isOwner()
-          ? null
-          : (A.whenAll ? A.whenAll(8000) : Promise.resolve())
-              .then(taxOwed)
-              .then(afterSet)
-              .catch(() => null);
+      // fixp11 (p24): a past month too (its after-tax line), so it is not missing after a reload
+      const tx = !isOwner()
+        ? null
+        : (A.whenAll ? A.whenAll(8000) : Promise.resolve())
+            .then(taxOwed)
+            .then(afterSet)
+            .catch(() => null);
       const k = S().site + back,
         pr = Promise.all([thisMonth(back), tx]).then(([m]) => {
           // anchor 15: the "Still to send" line is drawn again once this headline replaces the old one
@@ -4759,6 +4823,10 @@
       o,
     };
     lastTax.share = !!(lastHead && monthInc(taxBase(lastHead), lastTax.rate, lastTax.yrCap));
+    // fixp11 (p24): a past month's "working it out…" line, now with the figure
+    const ob = monthBack && lastBack && document.querySelector('main .head .monthbasis'),
+      nb = ob && basisLine(lastBack.m, true, lastBack.name);
+    if (ob && nb) ob.replaceWith(nb);
     const hd = document.querySelector('main .head .headline'),
       lab = hd && hd.querySelector('.biglabel');
     if (!lab || !lastHead || monthBack !== false || !/ so far this month/.test(lab.textContent)) return;

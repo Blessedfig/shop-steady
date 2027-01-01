@@ -184,6 +184,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(Math.abs(prof - (cash + 900 - m3.g)) < 0.02, '3. profit = cash left + stock bought - item costs at the usual margin (' + cash + ' + 900 - ' + m3.g + ' = ' + prof + ')');
   ok(/Cash left counts stock the day you paid for it\. Profit counts about \$[\d,.]+ of item costs instead, from the 46\.6% a typical independent bookstore keeps/.test(cp), '3. one plain line on the difference');
   await page.locator('main .monthclose button.closebtn').click(); await page.waitForTimeout(2500);
+  if (await page.locator('main .closeask button').count()) { await page.locator('main .closeask button', { hasText: 'Close anyway' }).click(); await page.waitForTimeout(1500); } // fixp11: checks not done ask first
   const closed = await page.locator('main .monthclose').innerText().catch(() => '');
   ok(/November is closed/.test(closed) && /Cash left: /.test(closed) && /Profit \(stock counted when it sells\): /.test(closed), '3. after closing, both figures stay');
   if (OUT) await page.locator('main .monthclose').screenshot({ path: path.join(OUT, 'ownmoney-w21-closed.png') });

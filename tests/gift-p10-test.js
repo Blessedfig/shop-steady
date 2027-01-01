@@ -195,13 +195,9 @@ const done = () => {
   // ---------- F. smaller things ----------
   await step('F', async () => {
     await go('#/usedin/visits', 'owner');
-    const seg = page.locator('main .ub-month button', { hasText: 'Last month' });
-    ok((await seg.count()) === 1, 'F. Buying from the public offers Last month');
-    if (await seg.count()) {
-      await seg.click();
-      await page.waitForTimeout(400);
-      ok(/^December .*No buying visits in December\./.test(flat(await page.locator('main .ub-month').innerText())), 'F. it shows December');
-    }
+    // fixp11: both months are on the card (no picker)
+    const um = flat(await page.locator('main .ub-month').innerText());
+    ok(/No buying visits in December\./.test(um), 'F. Buying from the public shows last month (' + um + ')');
     await go('#/money', 'owner');
     await page.waitForTimeout(3000);
     const yy = await page.locator('main .styryes button').allInnerTexts();

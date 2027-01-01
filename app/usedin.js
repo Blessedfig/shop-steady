@@ -904,14 +904,15 @@
           h('button',{class:'btn ghost sm', type:'button', onclick:() => { x.status = 'no'; x.noAt = new Date().toISOString(); m.lines.forEach(l => { if (l.visit === x.id) delete l.visit; }); A.save(); toast('Told ' + x.by + ': not this time.'); A.route(); }}, 'No')) : null))));
     if (mgr){
       // fixp10 (p24): last month can be picked too (closing December on Jan 1)
-      const lk = A.addDays(mk + '-01', -1).slice(0, 7), k = ubLast ? lk : mk, t = monthBuy(k),
-        mon = new Date(lk + '-15T12:00:00').toLocaleString('en-US', {month:'long'});
-      v.append(h('div',{class:'card ub-month'}, h('h2',null, ubLast ? mon : 'This month'),
-        h('div',{class:'seg', role:'group', 'aria-label':'Which month'}, [[false, 'This month'], [true, 'Last month']].map(([b, w]) =>
-          h('button',{type:'button', class:b === ubLast ? 'on' : null, 'aria-pressed':String(b === ubLast), onclick:() => { ubLast = b; A.route(); }}, w))),
-        t.n ? h('p',null, t.n + ' visit' + (t.n === 1 ? '' : 's') + ' · ' + bookWord(t.books) + ' taken · ' + money(t.cash) + ' cash · ' + money(t.credit) + ' store credit' + (t.donated ? ' · ' + bookWord(t.donated) + ' donated' : '') + (t.back ? ' · ' + t.back + ' handed back' : ''))
-          : h('p',{class:'muted small'}, ubLast ? 'No buying visits in ' + mon + '.' : 'No buying visits yet this month.'),
-        t.pct != null ? h('p',{class:'small'}, 'On average we paid ' + t.pct + '% of our sticker price.') : null));
+      // fixp11 (p24): the picker's "Last month" button was missed (the card read "This month: No buying visits yet").
+      // Both months are on the card, last month even at $0.
+      const lk = A.addDays(mk + '-01', -1).slice(0, 7), mon = k => new Date(k + '-15T12:00:00').toLocaleString('en-US', {month:'long'});
+      const line = (k, now) => { const t = monthBuy(k);
+        return h('p',{class:'ub-mrow' + (t.n ? '' : ' muted small')}, h('b',null, mon(k) + (now ? ' so far' : '') + ': '),
+          t.n ? t.n + ' visit' + (t.n === 1 ? '' : 's') + ' · ' + bookWord(t.books) + ' taken · ' + money(t.cash) + ' cash · ' + money(t.credit) + ' store credit' + (t.donated ? ' · ' + bookWord(t.donated) + ' donated' : '') + (t.back ? ' · ' + t.back + ' handed back' : '')
+            + (t.pct != null ? '. On average we paid ' + t.pct + '% of our sticker price.' : '')
+          : 'No buying visits' + (now ? ' yet.' : ' in ' + mon(k) + '.')); };
+      v.append(h('div',{class:'card ub-month'}, h('h2',null, 'By month'), line(mk, true), line(lk, false)));
       // fixp8 (p19): the card is null when no used-book credit was ever given; appending null printed "null"
       const oc = A.giftOwedCard && A.giftOwedCard(); if (oc) v.append(oc); // feature 3: the real store credit list (gift.js), balances used a bit at a time
     }
@@ -936,7 +937,6 @@
         ts.wi && src ? [h('a',{href:src.u, target:'_blank', rel:'noopener'}, src.t), ': books aren\'t on Wisconsin\'s list; discs, games and electronics are.'] : 'Your city or county clerk can tell you.')); }
   }
 
-  let ubLast = false; // fixp10 (p24): the month summary shows last month (this device, until the page reloads)
   // fixp8 (p19): store credit for books bought as a lot (Gift cards > Give store credit), not undone or typed by mistake.
   // The seller's name is in the private area (custmem, manager and owner logins only), like the credit list shows it.
   function lotRows(){

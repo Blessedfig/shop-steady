@@ -286,7 +286,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     const lab = await all('main .head .biglabel'),
       basis = await all('main .monthbasis');
     ok(/^left in November.*, before income tax/.test(lab), '5. last month says before income tax: "' + lab + '"');
-    ok(/^After income tax at your [\d.]+% Tax year rate: about \$[\d,]+\. Staff pay here: from Payroll expenses\.$/.test(basis), '5. and its after-tax figure and pay source: "' + basis + '"');
+    ok(/^After income tax at your [\d.]+% Tax year rate: about \$[\d,]+( \(\$[\d,]+ is [\d.]+% of \w+'s left, its share of the year's tax[^)]*\))?\. Staff pay here: from Payroll expenses\.$/.test(basis), '5. and its after-tax figure and pay source: "' + basis + '"');
     await shot('5-nov', 'main .head');
   });
 

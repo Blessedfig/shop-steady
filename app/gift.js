@@ -1995,10 +1995,10 @@
           null,
           'Owed on gift cards and store credit: ' +
             money(r2(o.sum + rg.sum)) +
-            ' (' +
-            o.n +
-            (o.n === 1 ? ' card' : ' cards') +
-            (rg.sum > 0 ? ' + register cards)' : ')'),
+            // fixp11 (p24): "(0 cards + register cards)" read oddly: "(sold on the register)" when the list has none
+            (!o.n && rg.sum > 0
+              ? ' (sold on the register)'
+              : ' (' + o.n + (o.n === 1 ? ' card' : ' cards') + (rg.sum > 0 ? ' + register cards)' : ')')),
         ),
         regLine(rg),
         (() => {

@@ -1725,7 +1725,13 @@
             noShelf || low ? '' : c.profit >= 0 ? 'good' : 'warnc',
           ),
           // zv287: no tax to save on a loss (the Year-end plan says 0¢ per $1 then too)
-          stat(money(c.profit < 0 ? 0 : c.deductions * c.rate), 'Tax the write-offs save (about)'),
+          // fixp11 (p24): it is the other write-offs at the rate; stock bought lowers the tax too, through profit
+          stat(
+            money(c.profit < 0 ? 0 : c.deductions * c.rate),
+            'Tax the write-offs save (about ' +
+              Math.round(c.rate * 1000) / 10 +
+              '% of Other write-offs; stock bought is not in it)',
+          ),
           // fixw38 (a02): a year the owner said is filed and settled shows as settled here too, as on Money
           filedYes(c.y) && c.y < new Date().getFullYear()
             ? stat('Settled', 'Income tax for ' + c.y + ': filed and settled (you said so)', 'good')
@@ -1746,7 +1752,10 @@
           'p',
           { class: 'small' },
           h('a', { href: '#/yearend' }, 'Year-end plan'),
-          ': what you will owe at this pace, a monthly savings goal for the IRS, and which moves before Dec 31 really pay off.',
+          // fixp11 (p24): a past year can't be changed by moves before Dec 31 any more
+          c.y < new Date().getFullYear()
+            ? ': what ' + c.y + "'s income tax comes to from these numbers."
+            : ': what you will owe at this pace, a monthly savings goal for the IRS, and which moves before Dec 31 really pay off.',
         ),
         c.monthsMissing.length
           ? h(

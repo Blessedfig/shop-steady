@@ -219,8 +219,9 @@
     // fixw38 (a02): Get loan-ready sat under More (20); a short link under the top tiles finds it
     const bank = area === 'money' && Object.values(sc).some(l => l.includes('loanready')) ? h('p',{class:'small banklink'}, 'Bank meeting coming? ', h('a',{href:'#/loanready'}, 'Get loan-ready ›')) : null;
     return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Most used'}, tileGrid(top, say)), bank,
-      n ? h('details',{class:'areamore'}, h('summary',null,'More ('+n+')'), groupTiles(rest, area)) : null);
+      n ? h('details',{class:'areamore', open:moreOpen[area] || null, ontoggle:e => { if (e.target === e.currentTarget) moreOpen[area] = e.target.open; }}, h('summary',null,'More ('+n+')'), groupTiles(rest, area)) : null);
   }
+  const moreOpen = {}; // fixp11 (p24): "More (N)" stays open after a tile under it (Owner pay) and back, until the page reloads
   function cards(v, area){
     const box = h('div',{class:'grid g2 glance'});
     const run = f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== area) return; try { f(box); } catch(e){ console.error(e); } };
