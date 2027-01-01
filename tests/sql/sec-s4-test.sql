@@ -66,6 +66,24 @@ do $$ declare d text := to_char(now() at time zone 'America/Chicago', 'YYYY-MM-D
   perform public.t_visit('kay', 't3', 5); perform public.t_is(public.t_vst('t3'), 'done', 'after the last day the usual limit is back');
 end $$;
 
+-- ---------- 1c. fixp10: the store's day is the store's own time zone (phone_settings.tz), else America/Chicago ----------
+do $$ declare z text; d text; begin
+  perform public.t_be('');
+  -- one of these two is on another day than Chicago at any hour
+  z := case when to_char(now() at time zone 'Pacific/Kiritimati', 'YYYY-MM-DD') <> to_char(now() at time zone 'America/Chicago', 'YYYY-MM-DD') then 'Pacific/Kiritimati' else 'Pacific/Pago_Pago' end;
+  d := to_char(now() at time zone z, 'YYYY-MM-DD');
+  perform public.t_is(public.store_tz('main'), 'America/Chicago', 'no phone line settings: Chicago');
+  insert into public.phone_settings (site, tz) values ('main', z) on conflict (site) do update set tz = excluded.tz;
+  perform public.t_is(public.store_tz('main'), z, 'the store''s own time zone');
+  perform public.t_put('usedin', '{"main":{"set":{"buyMax":25},"lines":[],"visits":[]}}');
+  perform public.t_set('owner', 'usedin', '{main,set,tmp}', jsonb_build_object('from', d, 'to', d, 'buyMax', 50));
+  perform public.t_visit('kay', 'z1', 40); perform public.t_is(public.t_vst('z1'), 'done', 'a set time on the store''s own day (' || z || ')');
+  perform public.t_be(''); update public.phone_settings set tz = 'Nowhere/Made_Up' where site = 'main';
+  perform public.t_is(public.store_tz('main'), 'America/Chicago', 'a zone Postgres doesn''t know: Chicago');
+  perform public.t_visit('kay', 'z2', 40); perform public.t_is(public.t_vst('z2'), 'ask', 'back on Chicago''s day the set time is over');
+  perform public.t_be(''); delete from public.phone_settings where site = 'main';
+end $$;
+
 -- ---------- 2. cash paid out for used books, with Quick close ----------
 do $$ declare t jsonb; s jsonb; begin
   perform public.t_put('usedin', '{"main":{"set":{"buyMax":25},"visits":[{"id":"v1","status":"done","deal":"cash","cost":{"cash":10}}]}}');
@@ -149,6 +167,14 @@ do $$ declare w text; was jsonb; e jsonb; begin
   perform public.t_is(public.t_doc('events'), was, 'a mark taken off');
   -- the owner's own save is not limited
   perform public.t_set('owner', 'events', '{1}', null); perform public.t_is(jsonb_array_length(public.t_doc('events')), 1, 'the owner');
+  -- fixp10 (security read v453): a removed event's "was" keeps what it was and its counts, no names or contacts; an older
+  -- mark that kept the whole event is cut down the same way at the next save
+  perform public.t_put('events', public.t_doc('events') || '[{"id":"e3","site":"main","plan":true,"title":"Poetry night","date":"2027-01-20","kind":"reading","run":"Zed","by":"Lee","note":"call Ann back","cap":20,"people":0,"signups":[{"id":"s9","n":"Ann","ph":"555-0101"}],"walk":[{"id":"w9","n":"Mo","qty":2}]},{"id":"e4","gone":{"by":"Max","at":"x"},"was":{"id":"e4","title":"Old club","run":"Zed","signups":[{"id":"s8","n":"Bo","email":"bo@test.local"}]}}]');
+  perform public.t_set('mgr', 'events', '{1}', null);
+  e := public.t_row(public.t_doc('events'), 'e3');
+  perform public.t_is(e, '{"id":"e3","gone":{"by":"Max"},"was":{"id":"e3","title":"Poetry night","date":"2027-01-20","kind":"reading","people":0,"cap":20,"nSign":1,"nWalk":1}}'::jsonb || jsonb_build_object('gone', e -> 'gone'), 'a removed event keeps only what it was and its counts');
+  perform public.t_is(concat_ws(' ', e #>> '{gone,by}', e::text like '%Ann%' or e::text like '%555%' or e::text like '%Zed%' or e::text like '%Lee%'), 'Max f', 'no names or contacts in a removed event');
+  perform public.t_is(public.t_row(public.t_doc('events'), 'e4'), '{"id":"e4","gone":{"by":"Max","at":"x"},"was":{"id":"e4","title":"Old club","nSign":1}}'::jsonb, 'an older mark is cut down');
 end $$;
 
 -- ---------- 4. owner draws ----------

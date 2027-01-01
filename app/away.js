@@ -369,11 +369,18 @@
   A.refundWaiting = name => HB().awayLog.find(x => x.sit === 'refund' && x.sent && !x.undone && !ownerSaid(x) && new Date(x.sent).toDateString() === new Date().toDateString() && A.samePerson(x.by, name)) || null;
   // fixp5 (p13): store credit given on Gift cards (gift.js) by anyone but the owner goes on this list too, and a return's
   // credit uses the same refund limit (the owner's number, never changed here). creditWaiting: a refund still waiting for
-  // the owner for this customer (same phone, or same amount sent today); creditClose: it was given as store credit instead.
+  // the owner for this customer (same phone, or same amount sent today), or answered; creditClose: given as store credit instead.
   A.refundLim = () => +AW().lim.refund || 0;
   A.creditLog = o => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:'refund', seen:false, how:'credit', res:'Store credit'}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); return e; };
   const dig = x => String(x || '').replace(/\D/g, '').slice(-10);
-  A.creditWaiting = (amt, ph) => HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && !x.gc && !x.repl && !ownerSaid(x) && !noRef(x.how) && ((dig(ph).length >= 7 && dig(x.phone) === dig(ph)) || (+amt > 0 && +x.amt === +amt && new Date(x.sent).toDateString() === new Date().toDateString())));
+  // fixp10 (security read v453): a match by amount alone is someone else's until a person says so: only a phone match
+  // (digits, last 10) comes back with ph set, and gift.js pre-ticks only that one. An ask the owner (or a manager) already
+  // answered comes back too, with said, so a store credit can close it; gave: the answer reads as the refund given or a
+  // yes (or the cash was handed over), and gift.js refuses the credit unless they tick "this is a different return".
+  const saidGave = (x, said) => !!x.gave || (!!said && (/ marked it done$/.test(said) || (/\b(refund(ed)?\b.{0,20}\b(given|done|made|issued|back)|refunded|gave (it|them|the)|yes|ok(ay)?|go ahead|approved?)\b/i.test(said) && !/store credit|gift card|\b(no|not|never|declined?)\b|n't/i.test(said))));
+  A.creditWaiting = (amt, ph) => HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && !x.gc && !x.repl && !noRef(x.how) && ((dig(ph).length >= 7 && dig(x.phone) === dig(ph)) || (+amt > 0 && +x.amt === +amt && new Date(x.sent).toDateString() === new Date().toDateString())))
+    .map(x => { const said = ownerSaid(x); return Object.assign({}, x, {ph:dig(ph).length >= 7 && dig(x.phone) === dig(ph), said, who:said ? whoSaid(x) : '', gave:saidGave(x, said)}); })
+    .sort((p, q) => (q.ph - p.ph) || (!!p.said - !!q.said));
   A.creditClose = (id, no, said) => { const x = HB().awayLog.find(y => y.id === id); if (!x) return; if (no) x.gc = no; else delete x.gc;
     const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null; if (!a) return;
     if (no && !a.done) Object.assign(a, {done:'reply', reply:said, repliedBy:A.me(), repliedAt:new Date().toISOString()}); else if (!no && a.done === 'reply' && a.reply === said){ delete a.done; delete a.reply; delete a.repliedBy; delete a.repliedAt; } };

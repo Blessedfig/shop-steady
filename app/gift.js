@@ -934,32 +934,69 @@
     let wait = null,
       tick = null;
     // a refund for this customer still waiting for the owner (same phone, or the same amount sent today)
+    // fixp10 (security read v453): only a phone match is pre-ticked as this customer's; the same amount alone is asked
+    // ("waiting for someone else: is it this customer?"). An ask already answered is offered for closing too, and one
+    // answered as given (or yes) refuses the credit unless "This is a different return" is ticked (A.creditWaiting).
     const findWait = () => {
       const L = why.value === 'return' && A.creditWaiting ? A.creditWaiting(A.amt(amt.value), ph.value) : [];
       wait = L[0] || null;
-      tick = wait ? h('input', { type: 'checkbox', checked: true }) : null;
+      tick = wait ? h('input', { type: 'checkbox', checked: !!(wait.ph && !wait.gave) }) : null;
+      const $ = wait ? money(+wait.amt) : '',
+        sent = wait ? ' (sent ' + hm(wait.sent) + ')' : '',
+        said = wait && wait.said ? wait.who + ' answered: "' + String(wait.said).slice(0, 160) + '" ' : '';
       waitBox.replaceChildren(
-        wait
-          ? h(
-              'label',
-              { class: 'msg warn gcwaitline' },
-              tick,
-              h(
-                'span',
-                null,
+        !wait
+          ? ''
+          : wait.gave
+            ? h(
+                'div',
+                { class: 'msg err gcwaitgave' },
                 h(
                   'b',
                   null,
-                  'A ' +
-                    money(+wait.amt) +
-                    ' refund for this customer is waiting for the owner (sent ' +
-                    hm(wait.sent) +
-                    '). ',
+                  (wait.ph ? 'A ' + $ + ' refund for this customer' : 'A refund of ' + $ + ' for someone else') +
+                    ' was already answered' +
+                    sent +
+                    '. ',
                 ),
-                'Give it as this store credit instead. That closes the refund request, so it is not given twice.',
+                said,
+                'The refund may be given already, so no store credit on top of it. ',
+                h(
+                  'label',
+                  { class: 'gcwaitline gcdiff' },
+                  tick,
+                  h('span', null, 'This is a different return (not that ' + $ + ' refund)'),
+                ),
+              )
+            : h(
+                'label',
+                { class: 'msg warn gcwaitline' + (wait.ph ? '' : ' gcwaitother') },
+                tick,
+                h(
+                  'span',
+                  null,
+                  h(
+                    'b',
+                    null,
+                    wait.ph
+                      ? 'A ' +
+                          $ +
+                          ' refund for this customer ' +
+                          (wait.said ? 'was answered' : 'is waiting for the owner') +
+                          sent +
+                          '. '
+                      : 'A refund of ' +
+                          $ +
+                          (wait.said ? ' was answered for someone else' : ' is waiting for someone else') +
+                          sent +
+                          ': is it this customer? ',
+                  ),
+                  said,
+                  wait.ph
+                    ? 'Give it as this store credit instead. That closes the refund request, so it is not given twice.'
+                    : 'Tick only if it is. That closes that refund request, so it is not given twice.',
+                ),
               ),
-            )
-          : '',
       );
     };
     [amt, ph].forEach(x => x.addEventListener('input', findWait));
@@ -1027,8 +1064,16 @@
           if (!(a > 0)) return toast('Type the amount of store credit, like 30', { mood: 'thinking' });
           if (why.value === 'other' && !nt)
             return toast('Say why in the note, so the history makes sense later.', { mood: 'thinking' });
+          // fixp10: an answered refund (given, or a yes) and no "different return" tick: refused, nothing given
+          if (isRet && wait && wait.gave && !(tick && tick.checked))
+            return toast(
+              'Not given: the owner already answered a ' +
+                money(+wait.amt) +
+                ' refund. If this is a different return, tick "This is a different return" first.',
+              { mood: 'thinking' },
+            );
           const L = guard() ? A.refundLim() : 0,
-            w = wait && tick && tick.checked ? wait : null,
+            w = wait && !wait.gave && tick && tick.checked ? wait : null,
             at = new Date().toISOString();
           // over the limit (or no limit set): the return flow's path, nothing given
           if (guard() && isRet && (!L || a > L)) {

@@ -227,7 +227,11 @@
     })();
     return ready;
   }
-  const X = () => { const x = S().shifts; movePay(x); dropPins(x); return x; };
+  // fixp10 (security read v453): a brand-new store's shifts area can come from the server before the team list exists (only a
+  // note or the owner's opening facts in it). team()/sched()/punches() read x.team[site] and threw, so staff opening I need
+  // the owner got an empty page. The lists that are missing start empty here (before the area exists at all: an empty
+  // one that isn't kept, so nothing is saved over what the server sends).
+  const X = () => { const x = S().shifts && typeof S().shifts === 'object' ? S().shifts : {v:0}; ['team','sched','punches','checks','lists'].forEach(k => { if (!x[k] || typeof x[k] !== 'object' || Array.isArray(x[k])) x[k] = {}; }); movePay(x); dropPins(x); return x; };
   function dropPins(x){ if (!onServer() || !x || !x.team) return; for (const site in x.team) (x.team[site]||[]).forEach(p => { if ('pinHash' in p) delete p.pinHash; }); }
   // ---------- pay rates live apart from the team list ----------
   // 'pay' is a shared area only a store manager or the owner can read (supabase/private-areas.sql), so staff phones
@@ -736,9 +740,9 @@
   // Wave 8 (zv317 #4, zv322 #4, council r125 G): Store mode sat under the closed "More on Today". With a helper on the
   // team and no store tablet yet, the owner's Today shows this card until it is set up (or "Not now").
   const TABLETHIDE = 'ss-tabletcard-hidden';
-  A.tabletDone = () => !!X() && (!!opts().tabletSet || punches().some(pu => pu.via === 'tablet'));
+  A.tabletDone = () => !!S().shifts && (!!opts().tabletSet || punches().some(pu => pu.via === 'tablet'));
   A.tabletCard = () => {
-    if (S().tier !== 'owner' || !X() || sharedDevice() || !A.viewOn('kiosk') || A.tabletDone()) return null;
+    if (S().tier !== 'owner' || !S().shifts || sharedDevice() || !A.viewOn('kiosk') || A.tabletDone()) return null;
     if (!team().some(p => p.tier !== 'owner' && !p.left && !/\(sample\)/.test(p.n))) return null;
     try { if (localStorage.getItem(TABLETHIDE) === S().site) return null; } catch(e){ return null; }
     const card = h('div',{class:'card soft tabletcard'}, h('h2',null,'📱 Set up the store tablet'),

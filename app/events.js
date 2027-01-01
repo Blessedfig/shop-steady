@@ -168,10 +168,20 @@
   const here = () => E().filter(x => x.site === S().site);
   // Security read (Jan 1): a removed event stays as a mark (who, when, what it was) with no store on it, so no list shows it
   // and the database can tell a removal from a wipe (supabase/secure.sql events_keep). Only managers and the owner remove.
+  // fixp10 (security read v453): "was" keeps only what it was and its counts: no sign-up names or contacts, no one's name
+  // but the remover's (gone.by). The server cuts it the same way (secure.sql event_was).
+  const wasOf = x => {
+    const w = { id: x.id, title: x.title, date: x.date, kind: x.kind };
+    if (typeof x.people === 'number') w.people = x.people;
+    if (typeof x.cap === 'number') w.cap = x.cap;
+    if (Array.isArray(x.signups)) w.nSign = x.signups.length;
+    if (Array.isArray(x.walk)) w.nWalk = x.walk.length;
+    return w;
+  };
   const dropEvent = x => {
     const L = E(),
       i = L.indexOf(x);
-    if (i >= 0) L[i] = { id: x.id, gone: { by: A.me(), at: new Date().toISOString() }, was: x };
+    if (i >= 0) L[i] = { id: x.id, gone: { by: A.me(), at: new Date().toISOString() }, was: wasOf(x) };
   };
   const today = () => isoDay(new Date());
   const plans = () => here().filter(x => x.plan);
