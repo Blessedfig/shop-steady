@@ -481,7 +481,7 @@
     if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here anymore. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
     migrate(c); const k = card(c.id);
     v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
-    v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')));
+    v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')), (A.owedCustLine && A.owedCustLine(c.n)) || ''); // fixp15 (p34): invoices
     // traits: one tap each
     // VIP (Dec 18 2026: "You guys get the VIP treatment"): a star so their asks are never dropped. It lists them first under
     // VIPs on Who's this?, puts a star on their name, and an open order of theirs shows on the owner's list sooner.

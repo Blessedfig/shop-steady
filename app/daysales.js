@@ -301,6 +301,9 @@
         costs = A.books.gridCosts ? A.books.gridCosts(Y, from.slice(0, 7), site, payExp || pay > 0) : 0;
         spent = r2(spent + grid + costs);
       } catch (e) {}
+    // fixp15 (p34): an invoice paid this month that was never rung on the register (Owed to us) is in Sales in, once
+    const invIn = src === 'month' || !A.owedPaidIn ? 0 : A.owedPaidIn(from, to, site);
+    if (invIn) sales = r2(sales + invIn);
     // wave 9 (zv325 #2, council r126 B): with no Shopify and most days of the month not typed, a "short" figure is a
     // month of bills against a few days of sales. Count the days with no sales so far (today counts once it is typed).
     // Wave 10 (zv331 #7, zv334 #6): count from the day the store opened, or else its first day with sales, not from
@@ -380,6 +383,7 @@
       end,
       back,
       sales,
+      invIn,
       src,
       gap,
       // wave 9 (zv330 #4): days saved with no sales tax and no rate: the sales still hold the sales tax
@@ -1008,6 +1012,17 @@
               )
             : '',
           usedLine(back),
+          m.invIn > 0
+            ? h(
+                'p',
+                { class: 'small owedinline' },
+                h(
+                  'a',
+                  { href: '#/owed' },
+                  'Sales in includes ' + money(m.invIn) + ' of invoices paid, not rung on the register ›',
+                ),
+              )
+            : '',
           // fixp12 (p28 #1): a draw is cash out, not a cost: said here, never taken off Spent or Left
           m.draws > 0
             ? h(

@@ -276,7 +276,9 @@
       ['Asked of you', A.askedOpen ? A.askedOpen().length : 0, '#/asked'],
       ['Waiting for your OK', A.viewOn('okay') && A.okayWaiting ? A.okayWaiting() : 0, '#/okay'],
       ['Need a decision?', A.viewOn('away') ? (hb.awayLog || []).filter(x => !x.seen).length : 0, '#/away'],
-      ['Money this week', A.viewOn('moneyweek') ? mwNew() : 0, '#/moneyweek', ' new']].filter(p => p[1] > 0)
+      ['Money this week', A.viewOn('moneyweek') ? mwNew() : 0, '#/moneyweek', ' new'],
+      // fixp15 (p34): customers late paying (Owed to us)
+      ['Late invoices', A.viewOn('owed') && A.owedLate ? A.owedLate().length : 0, '#/owed']].filter(p => p[1] > 0)
       .map(p => h('a',{href:p[2]}, p[0]+' '+p[1]+(p[3] || '')));
     const all = (A.teamParts ? A.teamParts() : []).concat(parts);
     if (!all.length) return h('p',{class:'small muted glinbox glnone'}, 'Nothing waiting on you.');

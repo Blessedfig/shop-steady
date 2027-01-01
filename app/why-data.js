@@ -292,6 +292,7 @@
     building:['The roof, the boiler and the water heater each have a date coming; written down, a surprise bill becomes a small monthly set-aside, and a lender\'s questions about the building are already answered.', 'decisions'],
     loanready:['A lender decides from a few numbers you can see first: cash flow against payments, what backs the loan, and your record. Seeing them before the meeting, with every option\'s true cost side by side, means you borrow what the store can carry, from the cheapest place that will say yes.', 'records'],
     loanpack:['A loan officer has to write your loan up for someone else; handing over a complete, readable package makes that the easiest file on their desk and gets an answer faster.', 'records'],
+    owed:['A school or library that pays in 30 days is money you have earned: a due date and one tap when it comes in keep it from being forgotten.', 'cash'],
     bills:['Every lender\'s due date and sign-in page in one place: a missed minimum brings a late fee, and sometimes a higher interest rate.', 'cash'],
     trial:['Try a change for a set time and measure it, instead of arguing about it.', 'decisions'],
     oldway:['Time a task the way you do it today, so the app has to prove it is faster before anyone claims it.', 'decisions'],

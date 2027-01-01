@@ -582,6 +582,7 @@
       const go = (href, t) => h('a',{class:'btn ghost sm',href}, t), on2 = k => A.VIEWS[k] && A.viewOn(k);
       if (id === 'cod' && on2('till')) box.append(go('#/till','Open the cash drawer screen'));
       if (id === 'group') box.append(h('div',{class:'row'}, go('#/away/discount','Check my discount limit'), on2('cwant') ? go('#/cwant','Start a special order') : null));
+      if (id === 'taxexempt' && A.taxExemptBox) box.append(A.taxExemptBox()); // fixp15 (p34): the owner button named as on screen + Shopify steps (owed.js)
       if (id === 'rude' || id === 'rudeme' || id === 'online') box.append(h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner'));
       if (id === 'online') box.append(h('div',{class:'row'}, on2('titles') ? go('#/titles','Title search') : null, go('#/away/holds','The hold rule')));
       if (id === 'job'){ box.append(jobForm(log)); return box; }

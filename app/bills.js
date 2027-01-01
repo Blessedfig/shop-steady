@@ -1208,6 +1208,10 @@
               h('a', { href: '#/cashflow' }, 'Can I pay it all?'),
             )
           : null,
+        // fixp15 (p34): the other way round, a school or library paying later
+        A.viewOn('owed')
+          ? h('p', { class: 'small' }, h('a', { href: '#/owed' }, 'Customers who owe the store: Owed to us ›'))
+          : null,
       ),
     );
     // fixp1 (p04): after a takeover an empty list may only mean the last manager kept the bills on paper

@@ -147,6 +147,7 @@
     'security.js',
     'credits.js',
     'bills.js',
+    'owed.js',
     'mailwatch.js',
     'glance.js',
     'duties-data.js',
