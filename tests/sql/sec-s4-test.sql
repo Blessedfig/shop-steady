@@ -82,6 +82,22 @@ do $$ declare w text; was jsonb; e jsonb; begin
   perform public.t_set('kay', 'events', '{0,signups,2}', '{"id":"s3","n":"Cy"}'); perform public.t_set('kay', 'events', '{0,signups,1,paid}', '"yes"'); perform public.t_set('kay', 'events', '{0,signups,1,n}', '"Zed"');
   e := public.t_doc('events', '{0}');
   perform public.t_is(concat_ws(' ', public.t_row(e -> 'signups', 's3') ->> 'n', public.t_row(e -> 'signups', 's2') ->> 'paid', public.t_row(e -> 'signups', 's2') ->> 'n'), 'Cy yes Bo', 'Front desk at the counter');
+  -- pass 8 (p20): Front desk ticks "Here" and adds walk-ins at the door; a walk-in stays as it was saved, with no phone
+  perform public.t_set('kay', 'events', '{0,signups,1,here}', 'true'); perform public.t_set('kay', 'events', '{0,walk}', '[{"id":"w1","n":"Mo","qty":2,"ph":"555-0100","by":"Kay"}]');
+  perform public.t_set('desk', 'events', '{0,walk,1}', '{"id":"w2","qty":1}');
+  perform public.t_save('kay', 'events', '[]'); perform public.t_set('kay', 'events', '{0,walk}', '[]'); perform public.t_set('kay', 'events', '{0,walk,0,qty}', '9'); perform public.t_set('kay', 'events', '{0,signups,1,n}', '"Zed"');
+  e := public.t_doc('events', '{0}');
+  perform public.t_is(concat_ws(' ', public.t_row(e -> 'signups', 's2') ->> 'here', public.t_row(e -> 'signups', 's2') ->> 'n', jsonb_array_length(e -> 'walk'), public.t_row(e -> 'walk', 'w1') ->> 'qty', public.t_row(e -> 'walk', 'w1') ? 'ph'), 'true Bo 2 2 f', 'Here and walk-ins at the door');
+  -- how it went: only from the person who runs it, and only its own boxes
+  perform public.t_set('kay', 'events', '{0}', public.t_doc('events', '{0}') || '{"plan":false,"people":9}');
+  perform public.t_is(concat_ws(' ', public.t_doc('events', '{0,plan}'), public.t_doc('events', '{0,people}')), 'true', 'Front desk logged an event someone else runs');
+  perform public.t_set('lead', 'events', '{0,run}', '"Kay"');
+  perform public.t_set('desk', 'events', '{0}', public.t_doc('events', '{0}') || '{"plan":false,"people":9}');
+  perform public.t_is(public.t_doc('events', '{0,plan}'), 'true'::jsonb, 'another Front desk login logged Kay''s event');
+  perform public.t_set('kay', 'events', '{0}', public.t_doc('events', '{0}') || '{"plan":false,"people":9,"note":"Full room","title":"Mine","date":"2027-02-01","run":"Zed"}');
+  e := public.t_doc('events', '{0}');
+  perform public.t_is(concat_ws(' ', e ->> 'plan', e ->> 'people', e ->> 'note', e ->> 'title', e ->> 'date', e ->> 'run'), 'false 9 Full room Story time 2027-01-09 Kay', 'the one who runs it logs how it went');
+  perform public.t_set('lead', 'events', '{0,plan}', 'true');
   perform public.t_set('lead', 'events', '{0,title}', '"Story hour"'); perform public.t_is(public.t_doc('events', '{0,title}'), '"Story hour"'::jsonb, 'a lead changes the plan');
   -- a manager takes off a sign-up and an event: both stay as marks
   perform public.t_set('mgr', 'events', '{0,signups,0}', null);

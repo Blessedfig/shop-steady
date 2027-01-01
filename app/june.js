@@ -123,6 +123,7 @@
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
     if (A.askCharged && A.askCharged(q) && A.askLocal){ const l = A.askLocal(q); if (l) return {t:l.say(), acts:[['Open Stuck? on Ring up a sale', l.href]].concat(toOwner)}; }
+    if (A.eventAsk && A.eventAsk.re.test(q)) return {t:A.eventAsk.say(), acts:[['Open '+A.eventAsk.t(), A.eventAsk.href()]]}; // fixp8 (p20): events before "check" or "sign"
     // p2 (p07): "expert mode" found Store mode. Expert, less help, beginner, more help: the help level, with one tap to switch.
     if (A.setHelpLevel && /\bexpert( mode)?\b|\b(less|fewer|more) (help|tips|hand-?holding)\b|\bbeginner( mode)?\b|\bi know my way\b|\bshow me around\b|\bhelp level\b/.test(s) && !/\b(tax|taxes|account\w*|lawyer|hire|hiring|pricing|appraisal)\b/.test(s)){
       const ex = A.expertOn ? A.expertOn() : A.helpLevel() === 'expert', to = ex ? ['new', 'Show me around'] : ['expert', 'Expert (less help)'];

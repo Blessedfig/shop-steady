@@ -244,9 +244,11 @@
     if (L.length) toast('Not changed: '+L.map(x => x[0]).join(' and ')+'. It takes '+(L.some(x => x[1] > 3) ? 'the owner' : 'a manager')+', signed in on their own phone.');
     return L.length > 0;
   }
+  // fixp8 (p20): a screen can say what the server kept as it was (events.js: "Here" ticks, walk-ins): it sets detail.said
+  const keptEv = (k, sent, there) => { const d = {k, sent, there, said:false}; try { document.dispatchEvent(new CustomEvent('ss-kept', {detail:d})); } catch(e){} return d.said; };
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
-    let sentAny = false, stuck = '', bad = '', release; busyDone = new Promise(r => release = r);
+    let sentAny = false, stuck = '', bad = '', turned = false, release; busyDone = new Promise(r => release = r);
     clearTimeout(timer); clearTimeout(retryT);
     try {
       await whenReady();
@@ -289,7 +291,7 @@
           if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; sentAny = true;
             const punched = k === 'shifts' && !same((was || {}).punches, snap.punches);
             if (there){ // what this device shows is what is there (anything typed since stays)
-              S[k] = adopt(S[k], merge(snap, S[k], there.data)); base[k] = clone(there.data); keptAs[k] = {ver:nv, sent:snap}; sayKept(k, was, snap, there.data); if (punched) clockSay(was || {}, snap, there.data); }
+              S[k] = adopt(S[k], merge(snap, S[k], there.data)); base[k] = clone(there.data); keptAs[k] = {ver:nv, sent:snap}; const sk = sayKept(k, was, snap, there.data), ke = keptEv(k, snap, there.data); turned = turned || sk || ke; if (punched) clockSay(was || {}, snap, there.data); }
             IDB.put(k, base[k]);
             if (punched && !exact) await clockHeld(was || {}, snap, mark);
             break; }
@@ -305,7 +307,7 @@
       if (stuck) throw new Error('busy');
       if (bad){ console.error('Not saved: ' + bad); throw new Error(bad.replace(/^\w+: /, '')); }
       // Dec 27 anchor 9 (a03): not the bare word "Saved", which sat in the header above every Save button
-      status('✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
+      status(turned ? 'Sent, but the server kept part of it as it was. See the screen.' : '✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
       if (A.photoQueue) A.photoQueue.pump();
     } catch(e){
       if (/\bnot-member\b/.test(e.message || '') && await removedNow()) return;

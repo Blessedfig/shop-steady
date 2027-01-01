@@ -19,10 +19,14 @@
   const on = () => !!(A.sb && !A.demo && A.sync);
   // pass 3 (p05): sync.js says "Saving…" (not failing) while it tries again, which can take 30 s with no signal (renewing a
   // sign-in), so the banner went away. A failure counts until a send works or nothing waits.
-  let bad = false;
+  let bad = false,
+    savingAt = 0;
   const syncTxt = () => ((document.querySelector('.syncst') || {}).textContent || '').trim();
+  // pass 8 (p20): signal gone but the phone still says online: the sign-in library retries for half a minute while the
+  // header says "Saving…", and nothing said "not sent". "Saving…" for over 8 seconds with changes waiting counts too.
+  const slowSave = () => savingAt > 0 && Date.now() - savingAt > 8000 && A.sync.changes() > 0;
   const failing = () => {
-    if (A.sync.failing()) bad = true;
+    if (A.sync.failing() || slowSave()) bad = true;
     else if (bad && (!A.sync.changes() || !/^Saving/.test(syncTxt()))) bad = false;
     return bad;
   };
@@ -331,7 +335,12 @@
   // a save just failed: what said "Sent" a moment ago says where it really is; a sign-in that ran out is renewed
   let wasQ = false,
     renewAt = 0;
-  document.addEventListener('ss-sync', () => {
+  const onSync = () => {
+    if (!/^Saving/.test(syncTxt())) savingAt = 0;
+    else if (!savingAt) {
+      savingAt = Date.now();
+      setTimeout(onSync, 8100);
+    }
     const q = queued();
     if (q && !wasQ && said.length) unsay();
     wasQ = q;
@@ -340,7 +349,8 @@
       renew();
     }
     paint();
-  });
+  };
+  document.addEventListener('ss-sync', onSync);
   // pass 3 (p05): "Can't reach the server" stayed long after the signal came back (sync.js waits longer after each failed
   // try, up to 2 minutes). While sending fails: renew the sign-in and read once, after 15 s, then 30 s, then each minute;
   // a read that works sends right away.

@@ -180,6 +180,9 @@
   // never send or receive that area), and only managers, the owner and the person running the event see them.
   const canKeep = () => A.demo || !A.sb || (A.RANK[A.loginRole || A.myRole] || 0) >= A.RANK.manager;
   const seeContacts = x => canKeep() && (isMgr() || runsIt(x));
+  // fixp8 (p20): a Front desk login: the server keeps its walk-ins and takes its log only for the event it runs
+  const deskLogin = () => !A.demo && !!A.sb && (A.RANK[A.loginRole || A.myRole] || 1) < A.RANK.lead;
+  const logOk = x => can(LEAD) || (runsIt(x) && (!deskLogin() || A.samePerson(x.run, A.myName || '')));
   const evc = () => {
     const s = S();
     s.custmem = s.custmem || {};
@@ -706,11 +709,7 @@
         : null,
       h('button', { class: 'btn', type: 'submit' }, 'Add to the list'),
       keep
-        ? h(
-            'p',
-            { class: 'small muted' },
-            'Phone numbers stay private: only managers, the owner and whoever runs the event see them.',
-          )
+        ? h('p', { class: 'small muted' }, 'Phone numbers stay private: only managers and the owner see them.')
         : h(
             'p',
             { class: 'small muted' },
@@ -799,7 +798,9 @@
       (x.walk = x.walk || []).push(w);
       A.save();
       A.route();
-      A.undoToast('Walk-in added' + (w.n ? ': ' + w.n : '') + (w.qty > 1 ? ' ×' + w.qty : '') + '.', () => {
+      const said = 'Walk-in added' + (w.n ? ': ' + w.n : '') + (w.qty > 1 ? ' ×' + w.qty : '') + '.';
+      if (deskLogin()) return toast(said + ' Added by mistake? A manager can take it off.'); // the server keeps it
+      A.undoToast(said, () => {
         x.walk = (x.walk || []).filter(y => y.id !== w.id);
         A.save();
         A.route();
@@ -1061,9 +1062,69 @@
       return (w ? 'id:' + w.id : A.me()) + ':' + x.id;
     };
   document.addEventListener('ss-lock', () => Object.keys(logMem).forEach(k => delete logMem[k]));
+  // fixp8 (p20): "5 here" and "Walk-in added" showed, then the server kept the old list and they went quietly. Now the
+  // server's answer is checked (sync.js 'ss-kept'): what it didn't keep is said loudly, and stays on the event's page
+  // for this person until OK. Held in memory per person, cleared on a lock (store tablet).
+  const lostMem = {};
+  document.addEventListener('ss-lock', () => Object.keys(lostMem).forEach(k => delete lostMem[k]));
+  document.addEventListener('ss-kept', ev => {
+    const d = ev.detail;
+    if (!d || d.k !== 'events' || !Array.isArray(d.sent)) return;
+    const byId = l => new Map((Array.isArray(l) ? l : []).filter(y => y && y.id).map(y => [y.id, y])),
+      there = byId(d.there),
+      n = (c, one) => (c ? c + ' ' + one + (c === 1 ? '' : 's') : '');
+    d.sent.forEach(x => {
+      const t = x && x.id && there.get(x.id);
+      if (!t || t.gone) return;
+      const ts = byId(t.signups),
+        tw = byId(t.walk),
+        out = byId(t.out),
+        L = x.signups || [],
+        bits = [
+          n(L.filter(y => ts.get(y.id) && !!y.here !== !!ts.get(y.id).here).length, '"Here" tick'),
+          n((x.walk || []).filter(w => w && w.id && !tw.get(w.id)).length, 'walk-in'),
+          n(L.filter(y => y && y.id && !ts.get(y.id) && !out.get(y.id)).length, 'sign-up'),
+          x.plan === false && t.plan ? 'how it went' : '',
+        ].filter(Boolean);
+      if (!bits.length) return;
+      d.said = true;
+      const msg = 'Not saved: the server kept the old list (' + bits.join(', ') + '). Ask a manager.';
+      lostMem[memKey(t)] = msg;
+      toast(msg);
+    });
+    // a redraw waits while a box has focus, and a ticked "Here" keeps it: show the real list now (not while typing)
+    const f = document.activeElement,
+      typing = f && (f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && !/^(checkbox|radio)$/.test(f.type)));
+    if (d.said && !typing)
+      setTimeout(() => {
+        A.keepTyped = true;
+        A.route();
+      }, 0);
+  });
+  function lostCard(x) {
+    const msg = lostMem[memKey(x)];
+    if (!msg) return null;
+    return h(
+      'div',
+      { class: 'card warn evlost', role: 'alert' },
+      h('p', null, h('b', null, msg)),
+      h(
+        'button',
+        {
+          class: 'btn ghost sm',
+          type: 'button',
+          onclick: () => {
+            delete lostMem[memKey(x)];
+            A.route();
+          },
+        },
+        'OK',
+      ),
+    );
+  }
   // fixp6 (p15): a logged event opens again here, with its numbers to change (it used to vanish with its sign-ups)
   function afterCard(x) {
-    if (!can(LEAD) || x.date > today()) return null;
+    if (!logOk(x) || x.date > today()) return null;
     const logged = !x.plan,
       signed = headcount(x),
       came = logged ? x.people || 0 : cameGuess(x),
@@ -1159,9 +1220,14 @@
         return A.route();
       }
       toast(
-        'Logged: ' + x.title + ', ' + x.people + ' came. It counts in your impact report. Open it under Logged events.',
+        'Logged: ' +
+          x.title +
+          ', ' +
+          x.people +
+          ' came.' +
+          (can(LEAD) ? ' It counts in your impact report. Open it under Logged events.' : ''),
       );
-      location.hash = '#/events';
+      location.hash = can(LEAD) ? '#/events' : '#/signups';
     });
     // fixp7 (p15): what is typed here is held for this person until saved, so a redraw (a "Here" tick, a walk-in, a
     // sync) can't lose "Copies sold" before the first save. Cleared on a lock (store tablet).
@@ -1248,6 +1314,8 @@
           null,
       ),
     );
+    const lost = lostCard(x);
+    if (lost) v.append(lost);
     if (x.note) v.append(h('p', { class: 'card soft small' }, h('b', null, 'Notes: '), x.note));
     const rl = runLine(x);
     if (rl) v.append(rl);
@@ -1736,7 +1804,8 @@
   // ---------- the counter: sign-ups for anyone (#/signups, #/signups/<id>) ----------
   function signupsView(v) {
     const id = A.param && A.param(),
-      one = id && plans().find(x => x.id === id);
+      // fixp8 (p20): whoever runs an event opens it here after it is logged too (Front desk can't open Events)
+      one = id && here().find(x => x.id === id && (x.plan || logOk(x)));
     if (!A.modOn('events')) {
       v.append(
         head('Events', 'Event sign-ups', null),
@@ -1752,7 +1821,9 @@
         'Someone wants a place at an event? Open it and add their name.',
       ),
     );
-    const up = upcoming();
+    const up = plans()
+      .filter(x => x.date < today() && !can(LEAD) && logOk(x))
+      .concat(upcoming());
     v.append(
       h(
         'div',
@@ -1787,7 +1858,47 @@
           .map(x => x.title + (x.start ? ' ' + tShort(x.start) : ''))
           .join(' · ')
       : '';
-  if (A.menuGate) A.menuGate.signups = () => A.modOn('events') && upcoming().length > 0;
+  // fixp8 (p20): always in the front desk Menu while events are on, so nobody is stuck before the first one is planned
+  if (A.menuGate) A.menuGate.signups = () => A.modOn('events');
+  // fixp8 (p20): Front desk sent to Events (or an event's link) lands on Event sign-ups, not a locked page. The page
+  // there shows the event; planning stays with leads and up.
+  const toDesk = () => {
+    const m = /^#\/events(?:\/([^/?]+))?$/.exec(location.hash || '');
+    if (!m || !A.modOn('events') || A.viewOn('events') || !A.VIEWS.signups || !A.viewOn('signups')) return;
+    const id = m[1] && decodeURIComponent(m[1]);
+    location.replace('#/signups' + (id && here().some(x => x.id === id) ? '/' + encodeURIComponent(id) : ''));
+  };
+  window.addEventListener('hashchange', toDesk);
+  toDesk();
+  // fixp8 (p20): Ask the app: "author event check in" got personal checks, "event sign up list" got packages
+  const EVQ =
+    /^(?!.*\b(rewards?|loyalty|points|newsletter|e-?mail list|mailing list|log ?in|account|password|delivery|shipment|package|parcel|box)\b).*\b(events?|sign[- ]?ups?|rsvps?|author (night|visit|event|signing|talk|reading)|book ?club|story ?time|book signing|launch party)\b/i;
+  A.eventAsk = {
+    re: { test: q => A.modOn('events') && EVQ.test(String(q || '')) },
+    t: () => (A.viewOn('events') ? 'Events' : 'Event sign-ups'),
+    href: () => {
+      const x = upcoming()[0];
+      return (A.viewOn('events') ? '#/events' : '#/signups') + (x && x.date === today() ? '/' + x.id : '');
+    },
+    say: () => {
+      const x = upcoming()[0],
+        lead = A.viewOn('events');
+      if (!x)
+        return lead
+          ? 'Nothing is planned yet. On Events, tap "+ Plan an event ahead" for sign-ups, reminders and copies to order.'
+          : 'No event is planned yet. A manager plans it under Events. Then it shows under Event sign-ups in the Menu.';
+      return (
+        'Next: ' +
+        x.title +
+        ' (' +
+        shortDay(x.date) +
+        (x.start ? ' ' + tShort(x.start) : '') +
+        '). 1. Open ' +
+        (lead ? 'Events' : 'Event sign-ups in the Menu') +
+        ' and tap the event. 2. Add each sign-up: name and how many. 3. On the day, tick Here as people arrive. 4. Someone not on the list? Add them under + Walk-in.'
+      );
+    },
+  };
   A.badges.signups = () => {
     const x = soon()[0];
     if (!x) return null;

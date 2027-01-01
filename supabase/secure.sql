@@ -703,11 +703,15 @@ revoke all on function public.payout_keep(jsonb, jsonb, jsonb) from public, anon
 
 -- Events (area 'events', one list for every location) after a save below owner (Jan 1 2027). An event or a sign-up, once saved,
 -- stays. Below store manager nothing comes off and nothing is marked gone, a store can't be taken off an event, and Front desk
--- changes only "Paid?" and "Has the book" on a sign-up. A store manager's removal is kept as a mark: an event becomes
+-- changes only "Paid?", "Has the book" and "Here" on a sign-up, and adds walk-ins (pass 8, p20: ticks and walk-ins at the
+-- door were thrown away). A walk-in, once saved, stays, with only its name, how many, who and when. The log of how it went
+-- comes only from the person named in "Who runs it" (names: this login's own names, my_names). A store manager's removal
+-- is kept as a mark: an event becomes
 -- {id, gone: who and when, was: the event}, with no store on it, so no list shows it; a sign-up moves to its event's "out" list.
 -- Marks stay as they are, so a list can't be emptied without a trace. o, n: the list as it was and as it was sent.
-create or replace function public.events_keep(o jsonb, n jsonb, r int, who text) returns jsonb language plpgsql stable as $$
-declare out jsonb := '[]'::jsonb; e record; p jsonb; q jsonb; gone jsonb := jsonb_build_object('by', who, 'at', public.clock_text(now())); ps jsonb; qs jsonb; po jsonb; qo jsonb;
+drop function if exists public.events_keep(jsonb, jsonb, int, text);
+create or replace function public.events_keep(o jsonb, n jsonb, r int, who text, names text[]) returns jsonb language plpgsql stable as $$
+declare out jsonb := '[]'::jsonb; e record; p jsonb; q jsonb; gone jsonb := jsonb_build_object('by', who, 'at', public.clock_text(now())); ps jsonb; qs jsonb; po jsonb; qo jsonb; wk jsonb;
 begin
   for e in
     with a as (select distinct on (k) * from (select value v, i, coalesce('i:' || (value ->> 'id'), 'j:' || value::text) k from jsonb_array_elements(public.list_of(o)) with ordinality x(value, i) where jsonb_typeof(value) = 'object') z order by k, i),
@@ -720,14 +724,23 @@ begin
     elsif q is null then q := case when r < 3 then p else jsonb_build_object('id', p -> 'id', 'gone', gone, 'was', p) end;
     elsif q ? 'gone' then q := case when r < 3 then p else jsonb_build_object('id', p -> 'id', 'gone', gone, 'was', p) end;
     else
-      if r = 1 then q := p || case when q ? 'signups' then jsonb_build_object('signups', q -> 'signups') else '{}'::jsonb end; elsif r = 2 then q := q || jsonb_build_object('site', p -> 'site'); end if;
+      if r = 1 then
+        wk := public.list_of(p -> 'walk');
+        wk := wk || (select coalesce(jsonb_agg((select jsonb_object_agg(f.key, f.value) from jsonb_each(x.value) f where f.key in ('id','n','qty','by','at')) order by x.i), '[]'::jsonb)
+          from jsonb_array_elements(public.list_of(q -> 'walk')) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object' and coalesce(x.value ->> 'id', '') <> ''
+            and not exists (select 1 from jsonb_array_elements(wk) y where y.value ->> 'id' = x.value ->> 'id'));
+        q := p || case when q ? 'signups' then jsonb_build_object('signups', q -> 'signups') else '{}'::jsonb end
+          || case when p ? 'walk' or q ? 'walk' then jsonb_build_object('walk', wk) else '{}'::jsonb end
+          || case when lower(trim(regexp_replace(coalesce(p ->> 'run', ''), '\s+', ' ', 'g'))) = any(coalesce(names, '{}')) then (select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(q) f
+               where f.key in ('people','sales','copiesSold','partners','raised','note','planNote','loggedAt','editAt') or (f.key = 'plan' and f.value = 'false'::jsonb)) else '{}'::jsonb end;
+      elsif r = 2 then q := q || jsonb_build_object('site', p -> 'site'); end if;
       ps := public.list_of(p -> 'signups'); po := public.list_of(p -> 'out'); qo := public.list_of(q -> 'out');
       -- the sign-ups as sent, and the ones left out: put back in their place below store manager, else moved to "out".
-      -- Front desk's of the ones already there keep everything but "Paid?" and "Has the book".
+      -- Front desk's of the ones already there keep everything but "Paid?", "Has the book" and "Here".
       with a as (select s.value v, s.i from jsonb_array_elements(ps) with ordinality s(value, i) where jsonb_typeof(s.value) = 'object'),
            b as (select x.value v, x.i from jsonb_array_elements(public.list_of(q -> 'signups')) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
            m as (select a.v av, b.v bv, coalesce(b.i::numeric, a.i - 0.5) ord from a full join b on a.v ->> 'id' = b.v ->> 'id')
-      select coalesce(jsonb_agg(case when bv is null then av when r = 1 and av is not null then (av - array['paid','got']) || (select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(bv) f where f.key in ('paid','got')) else bv end order by ord)
+      select coalesce(jsonb_agg(case when bv is null then av when r = 1 and av is not null then (av - array['paid','got','here']) || (select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(bv) f where f.key in ('paid','got','here')) else bv end order by ord)
                filter (where bv is not null or r < 3), '[]'::jsonb),
              coalesce(jsonb_agg(av || jsonb_build_object('gone', gone) order by ord) filter (where bv is null and r = 3), '[]'::jsonb)
         into qs, ps from m;
@@ -745,7 +758,7 @@ begin
   end loop;
   return out;
 end $$;
-revoke all on function public.events_keep(jsonb, jsonb, int, text) from public, anon, authenticated;
+revoke all on function public.events_keep(jsonb, jsonb, int, text, text[]) from public, anon, authenticated;
 
 -- what someone below manager gets of these two: no names on cards, none of the marks above; no seller or money on a visit
 create or replace function public.gift_mask(d jsonb) returns jsonb language sql immutable as $$
@@ -940,7 +953,7 @@ begin
     end loop;
   end if;
   -- events and their sign-ups: nothing comes off without a trace (events_keep, Jan 1 2027)
-  if new.key = 'events' and tg_op = 'UPDATE' then new.data := public.events_keep(old.data, new.data, r, coalesce(nullif(public.my_name(), ''), lower(auth.jwt() ->> 'email'))); end if;
+  if new.key = 'events' and tg_op = 'UPDATE' then new.data := public.events_keep(old.data, new.data, r, coalesce(nullif(public.my_name(), ''), lower(auth.jwt() ->> 'email')), public.my_names(false)); end if;
   if new.key = 'social' and r < 3 then
     if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
     new.data := public.social_keep(was, new.data, array[lower(coalesce(auth.jwt() ->> 'email', ''))] || public.my_names(false));

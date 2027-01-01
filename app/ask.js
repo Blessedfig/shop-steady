@@ -60,6 +60,17 @@
       say: () =>
         "Check Orders on the register first so you don't charge twice. 1. On the register, tap Orders and find this sale (look at the time). 2. It says Paid? The money went through: don't charge again. Offer the receipt. 3. Not there? It did not go through. Their bank may show a hold for a few days; it drops off by itself. Then try once more, or they pay another way. 4. Two payments for one sale? Write the time and both amounts, and tell the owner.",
     },
+    // fixp8 (p20): "author event check in" got personal checks; events answer from events.js (A.eventAsk)
+    {
+      re: { test: q => !!(A.eventAsk && A.eventAsk.re.test(q)) },
+      get href() {
+        return A.eventAsk ? A.eventAsk.href() : '#/signups';
+      },
+      get t() {
+        return A.eventAsk ? A.eventAsk.t() : 'Event sign-ups';
+      },
+      say: () => (A.eventAsk ? A.eventAsk.say() : 'Event sign-ups are in the Menu.'),
+    },
     // Round 7 (Dec 11): these went to the wrong answer or nowhere. Each opens the store's rule on Need a decision?.
     ...[
       [
