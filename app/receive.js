@@ -60,6 +60,45 @@
       });
   }
 
+  // fixp2 (b04): one name for a line everywhere: its title, a title the store typed or found for that code (scan.js
+  // typedTitle), or "ISBN … (no title yet)". Never a bare "Unknown item".
+  const isbnLike = c => /^(97[89]\d{10}|\d{9}[\dX])$/.test(norm(c));
+  const typedT = code =>
+    (code && A.scanner && A.scanner.typedTitle ? A.scanner.typedTitle(code) : '') || seen.get(norm(code)) || '';
+  const noTitle = code => (isbnLike(code) ? 'ISBN ' : 'Item ') + code + ' (no title yet)';
+  const nameOf = (t, code) => (t && t !== code ? t : '') || typedT(code) || (code ? noTitle(code) : t || 'this item');
+  // a title typed for a line: kept on it, and on every open line with that code once the box is left
+  function titleIn(x, l, after) {
+    const save = (el, all) => {
+      const y = R().find(s => s.id === x.id) || x,
+        ln = y.lines.find(z => z === l || z.id === l.id) || l,
+        t = el.value.trim().slice(0, 200);
+      ln.t = t;
+      if (all && t)
+        here().forEach(s => {
+          if (s.status !== 'done')
+            s.lines.forEach(z => {
+              if (!z.t && z.code && norm(z.code) === norm(ln.code)) z.t = t;
+            });
+        });
+      A.save();
+    };
+    return h('input', {
+      type: 'text',
+      class: 'rcvtitle',
+      maxlength: '200',
+      autocomplete: 'off',
+      placeholder: 'Type the title',
+      'aria-label': 'Title for ' + l.code,
+      style: 'width:100%;max-width:16rem',
+      oninput: e => save(e.target, false),
+      onchange: e => {
+        save(e.target, true);
+        if (after) after();
+      },
+    });
+  }
+
   const STATUS = { ordered: 'Ordered', arrived: 'Arrived, not checked in', done: 'Checked in' };
   // fixw40 (r10): Today's "Check in a delivery" and Stock > Receiving said different things about one box ("2 items
   // checked in · done by Max" and "Arrived, not checked in · 3 of 0 received"). One line for both screens.
@@ -75,7 +114,8 @@
         : x.desk
           ? 'Counted at the front desk by ' +
             String(x.desk.by || '').replace(' (sample)', '') +
-            ', a manager finishes it'
+            // fixp2 (p07): a manager reading it is the one who finishes it
+            (can(LEAD) ? ', ready to finish' : ', a manager finishes it')
           : STATUS[x.status];
     return st + ' · ' + what;
   };
@@ -612,7 +652,41 @@
       fresh();
       const tb = h('tbody');
       x.lines.forEach(l => {
-        const short = (l.qty || 0) - (l.got || 0);
+        // fixp2 (b04): the labels follow every key typed ("Not on the order" stayed until a reload)
+        const chk = h('span', { class: 'rcvchk' }),
+          st = h('td', { class: 'rcvst', 'data-l': '' });
+        const paint = () => {
+          const ln = lineOf(l),
+            short = (ln.qty || 0) - (ln.got || 0);
+          chk.replaceChildren(
+            ln.check && !(ln.check === NOT_ON && ln.qty) ? h('span', { class: 'chip amber' }, ln.check) : '',
+          );
+          st.replaceChildren(
+            ...[
+              // fixw42 (b04): "3 damaged" and "4 short" say what is wrong; OK only when nothing is
+              short > 0 ? h('span', { class: 'chip amber' }, short + ' short') : null,
+              short < 0 && ln.qty ? h('span', { class: 'chip amber' }, -short + ' extra') : null,
+              ln.bad > 0 ? h('span', { class: 'chip amber' }, ln.bad + ' damaged') : null,
+              ln.qty && !short && !(ln.bad > 0) ? h('span', { class: 'chip calm' }, 'OK') : null,
+              x.status !== 'done'
+                ? h(
+                    'button',
+                    {
+                      class: 'linkbtn small',
+                      type: 'button',
+                      onclick: () => {
+                        fresh();
+                        x.lines = x.lines.filter(y => y !== lineOf(l));
+                        A.save();
+                        draw();
+                      },
+                    },
+                    'Remove',
+                  )
+                : null,
+            ].filter(Boolean),
+          );
+        };
         const keep = (k, el) => {
           fresh();
           const ln = lineOf(l),
@@ -630,6 +704,8 @@
             if (k === 'got' || k === 'bad') track(ln, k, was, v, cf);
           }
           A.save();
+          paint();
+          tot.textContent = summary();
         };
         // after check-in a manager can still fix Received and Damaged (the claim date follows); the rest stays as it was
         const fixable = k => x.status !== 'done' || (can(MGR) && (k === 'got' || k === 'bad'));
@@ -655,6 +731,8 @@
             // the app also saves after a typing pause (a change event), so the record closes only when the box is left
             onblur: () => closeFix(l, k),
           });
+        paint();
+        const named = l.t || typedT(l.code);
         tb.append(
           h(
             'tr',
@@ -665,43 +743,24 @@
               h(
                 'div',
                 null,
-                l.t ||
-                  seen.get(norm(l.code)) ||
-                  h('i', null, looking.has(norm(l.code)) ? 'Looking up the title…' : 'Unknown item'),
+                named ||
+                  (l.code
+                    ? [
+                        h('b', null, (isbnLike(l.code) ? 'ISBN ' : 'Item ') + l.code),
+                        looking.has(norm(l.code)) ? ' (looking up the title…)' : ' (no title yet: type it)',
+                      ]
+                    : h('i', null, 'No title or code yet')),
               ),
-              h('div', { class: 'small muted' }, [l.code, l.a].filter(Boolean).join(' · ')),
-              l.check && !(l.check === NOT_ON && l.qty) ? h('span', { class: 'chip amber' }, l.check) : null,
+              !named && l.code && (x.status !== 'done' || can(MGR)) ? titleIn(x, l) : null,
+              h('div', { class: 'small muted' }, [named ? l.code : '', l.a].filter(Boolean).join(' · ')),
+              chk,
               l.quote ? h('div', { class: 'small muted' }, '“' + l.quote + '”') : null,
             ),
-            h('td', null, numIn('qty', '4.5em')),
-            h('td', null, numIn('got', '4.5em')),
-            h('td', null, numIn('bad', '4em')),
-            showCost ? h('td', null, numIn('cost', '6em')) : null,
-            h(
-              'td',
-              null,
-              // fixw42 (b04): "3 damaged" and "4 short" say what is wrong; OK only when nothing is
-              short > 0 ? h('span', { class: 'chip amber' }, short + ' short') : null,
-              short < 0 && l.qty ? h('span', { class: 'chip amber' }, -short + ' extra') : null,
-              l.bad > 0 ? h('span', { class: 'chip amber' }, l.bad + ' damaged') : null,
-              l.qty && !short && !(l.bad > 0) ? h('span', { class: 'chip calm' }, 'OK') : null,
-              x.status !== 'done'
-                ? h(
-                    'button',
-                    {
-                      class: 'linkbtn small',
-                      type: 'button',
-                      onclick: () => {
-                        fresh();
-                        x.lines = x.lines.filter(y => y !== lineOf(l));
-                        A.save();
-                        draw();
-                      },
-                    },
-                    'Remove',
-                  )
-                : null,
-            ),
+            h('td', { 'data-l': 'Ordered' }, numIn('qty', '4.5em')),
+            h('td', { 'data-l': 'Received' }, numIn('got', '4.5em')),
+            h('td', { 'data-l': 'Damaged' }, numIn('bad', '4em')),
+            showCost ? h('td', { 'data-l': 'Cost each' }, numIn('cost', '6em')) : null,
+            st,
           ),
         );
       });
@@ -709,7 +768,8 @@
         x.lines.length
           ? h(
               'table',
-              { class: 't' },
+              // fixp2 (b04): on a phone each line is a card, so Damaged and Cost are never off the screen
+              { class: 't daystack rcvtable' },
               h(
                 'thead',
                 null,
@@ -736,11 +796,9 @@
         bad = x.lines.reduce((a, l) => a + (l.bad || 0), 0),
         cost = x.lines.reduce((a, l) => a + (l.qty || l.got || 0) * (l.cost || 0), 0),
         extra = x.charges.reduce((a, c) => a + (c.amount || 0), 0);
+      // fixp2 (p07): "7 of 0 received" when nothing was ordered
       return (
-        got +
-        ' of ' +
-        exp +
-        ' received' +
+        (exp ? got + ' of ' + exp + ' received' : got ? got + ' received (not on an order)' : 'Nothing received yet') +
         (bad ? ' · ' + bad + ' damaged' : '') +
         (showCost && cost ? ' · goods ' + money(cost) + (extra ? ' + ' + money(extra) + ' shipping and fees' : '') : '')
       );
@@ -1220,6 +1278,12 @@
     },
   };
   A.shipFix = shipFix;
+  // fixp2 (p07): a manager finishes a front-desk count on the delivery screen too (frontdesk.js), the same way
+  A.shipFinish = (x, toExp) => {
+    finish(x, toExp);
+    if (A.timing) A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
+    A.save();
+  };
   function finish(x, toExp) {
     x.status = 'done';
     x.doneAt = new Date().toISOString();
@@ -1605,7 +1669,7 @@
                       c =>
                         c.n +
                         ' × ' +
-                        (c.t || 'item') +
+                        nameOf(c.t, c.code) +
                         (c.sent ? ' · sent ' + A.fmtDate(c.sent.at.slice(0, 10)) : ' · not sent yet'),
                     )
                     .join(' · '),
@@ -1662,7 +1726,7 @@
       ' ' +
       (c.n === 1 ? 'copy' : 'copies') +
       ' of ' +
-      (c.t || 'this item') +
+      (claimT(c) || 'this item') +
       (c.code ? ' (' + c.code + ')' : '') +
       ' ' +
       (c.why === 'missing' ? 'were missing from' : 'arrived ' + (WHY[c.why] || 'damaged') + ' in') +
@@ -1686,12 +1750,20 @@
   // fixw42 (b04): PRH and most publishers take one claim per invoice, so a shipment gets one claim text: the claims
   // started here that aren't sent, plus what the count shows short or damaged that no claim covers yet.
   const isMiss = c => c.why === 'missing';
+  const claimT = c => (c.t && c.t !== c.code ? c.t : typedT(c.code)) || (c.code ? '' : c.t || '');
   const shortOf = (x, l) =>
     x.status === 'done' || x.lines.some(y => y.got) ? Math.max(0, (l.qty || 0) - (l.got || 0)) : 0;
   function countRows(x) {
     const cl = x.claims || [],
       has = (l, miss) => cl.some(c => c.line === l.id && isMiss(c) === miss),
-      row = (l, n, why) => ({ line: l.id, t: l.t || l.code, code: l.code, n, why, photos: l.badPhotos || [] });
+      row = (l, n, why) => ({
+        line: l.id,
+        t: l.t || typedT(l.code) || l.code,
+        code: l.code,
+        n,
+        why,
+        photos: l.badPhotos || [],
+      });
     return x.lines
       .flatMap(l => [
         shortOf(x, l) && !has(l, true) ? row(l, shortOf(x, l), 'missing') : null,
@@ -1718,7 +1790,7 @@
         .map(
           c =>
             '- ' +
-            (c.t || 'item') +
+            (claimT(c) || 'item') +
             (c.code ? ' (' + c.code + ')' : '') +
             ': ' +
             cp(c.n) +
@@ -1866,7 +1938,11 @@
         null,
         h(
           'span',
-          { class: 'chip ' + (left < 0 ? 'red' : left <= 3 ? 'amber' : '') },
+          // fixp2 (b04): a long vendor name ran past the right edge of a phone
+          {
+            class: 'chip ' + (left < 0 ? 'red' : left <= 3 ? 'amber' : ''),
+            style: 'white-space:normal;line-height:1.3',
+          },
           left < 0
             ? r.name + "'s window closed " + A.fmtDate(due) + '. Ask anyway: they can grant an extension.'
             : 'Report to ' +
@@ -1905,7 +1981,15 @@
     // one claim text for everything still to send, then each line's photos and answer
     const rows = openRows(x);
     if (rows.length) v.append(sendCard(x, rows));
-    x.claims.forEach(c => v.append(claimBox(x, c)));
+    // fixp2 (b04): lines sent together are one claim (one invoice, one claim number): one card, each line's result in it
+    const sentAs = new Map();
+    x.claims.forEach(c => {
+      if (!c.sent) return v.append(claimBox(x, c));
+      const k = c.sent.at + '|' + (c.sent.note || '');
+      if (!sentAs.has(k)) sentAs.set(k, []);
+      sentAs.get(k).push(c);
+    });
+    sentAs.forEach(cs => v.append(sentCard(x, cs)));
     // new claim: the copies box follows the picked line's damaged or short count
     const lines = x.lines.filter(l => l.t || l.code);
     const nFor = id => {
@@ -1915,7 +1999,9 @@
     const pick = h(
       'select',
       { name: 'line', 'aria-label': 'Which item' },
-      lines.map(l => h('option', { value: l.id }, (l.t || l.code) + (l.bad ? ' (' + l.bad + ' marked damaged)' : ''))),
+      lines.map(l =>
+        h('option', { value: l.id }, nameOf(l.t, l.code) + (l.bad ? ' (' + l.bad + ' marked damaged)' : '')),
+      ),
       h('option', { value: '' }, 'Something not on the list'),
     );
     if (wantLine && lines.some(l => l.id === wantLine)) pick.value = wantLine;
@@ -1999,25 +2085,8 @@
     });
     v.append(f, ruleCard(x));
   }
-  function claimBox(x, c) {
-    const r = ruleFor(x.ven);
-    const box = h(
-      'div',
-      { class: 'card grid' },
-      h('h2', null, c.n + ' × ' + c.t),
-      h(
-        'p',
-        { class: 'small muted' },
-        (WHY[c.why] || 'damaged') +
-          ' · wants ' +
-          (c.want === 'refund' ? 'money back' : 'new copies') +
-          ' · started ' +
-          A.fmtDate(c.at.slice(0, 10)) +
-          ' by ' +
-          c.by,
-      ),
-    );
-    // photos
+  // a claim line's damage photos and "Add a photo" (missing copies have nothing to photograph)
+  function photoPart(x, c, ask) {
     const strip = h('div', { class: 'damagephotos' });
     const drawPhotos = () => {
       strip.replaceChildren();
@@ -2050,41 +2119,94 @@
       toast('Photo saved');
     };
     drawPhotos();
-    if (!c.outcome)
-      box.append(
-        h(
+    if (!ask || isMiss(c)) return [strip];
+    return [
+      h(
+        'p',
+        { class: 'small' },
+        h('b', null, 'Photos: '),
+        'one of each damaged copy with the title showing, one close-up of the damage, and one of the box and label. ' +
+          (c.photos || []).length +
+          ' so far.',
+      ),
+      strip,
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: addPhoto }, '📸 Add a photo'),
+      ),
+    ];
+  }
+  const setOutcome = (cs, k) => {
+    const at = new Date().toISOString();
+    cs.forEach(c => {
+      if (!c.outcome) c.outcome = { k, at, by: A.me() };
+    });
+    A.save();
+    toast(OUTCOME[k]);
+    A.route();
+  };
+  const outcomeNotes = cs => [
+    cs.some(c => c.outcome && (c.outcome.k === 'denied' || c.outcome.k === 'dropped'))
+      ? h(
           'p',
-          { class: 'small' },
-          h('b', null, 'Photos: '),
-          'one of each damaged copy with the title showing, one close-up of the damage, and one of the box and label. ' +
-            (c.photos || []).length +
-            ' so far.',
-        ),
-        strip,
-        h(
-          'div',
-          { class: 'row' },
-          h('button', { class: 'btn ghost sm', type: 'button', onclick: addPhoto }, '📸 Add a photo'),
-        ),
-      );
-    else box.append(strip);
-    // fixw42: the claim text and "I sent it" are one for the whole shipment (sendCard, above)
+          { class: 'small muted' },
+          'No credit coming: log the copies under Tax records as damaged stock so the loss is a write-off, or sell them marked down as "hurt books".',
+        )
+      : '',
+    cs.some(c => c.outcome && c.outcome.k === 'replaced')
+      ? h('p', { class: 'small muted' }, 'Check the new copies in like any delivery, so your counts go up.')
+      : '',
+  ];
+  // a claim started here and not sent yet: its photos; the claim text and "I sent it" are one for the shipment (sendCard)
+  function claimBox(x, c) {
+    const box = h(
+      'div',
+      { class: 'card grid' },
+      h('h2', null, c.n + ' × ' + nameOf(c.t, c.code)),
+      h(
+        'p',
+        { class: 'small muted' },
+        (WHY[c.why] || 'damaged') +
+          ' · wants ' +
+          (c.want === 'refund' ? 'money back' : 'new copies') +
+          ' · started ' +
+          A.fmtDate(c.at.slice(0, 10)) +
+          ' by ' +
+          c.by,
+      ),
+      ...photoPart(x, c, !c.outcome),
+    );
     if (!c.sent && !c.outcome) box.append(h('p', { class: 'small muted' }, 'This line is in the claim text above.'));
-    else if (!c.outcome) {
-      box.append(
-        h(
-          'p',
-          { class: 'small' },
-          'Sent ' +
-            A.fmtDate(c.sent.at.slice(0, 10)) +
-            ' by ' +
-            c.sent.by +
-            (c.sent.note ? ' · ' + c.sent.note : '') +
-            '. ' +
-            (r.id === 'faire'
+    else if (c.outcome)
+      box.append(h('p', null, h('span', { class: 'chip' }, OUTCOME[c.outcome.k])), ...outcomeNotes([c]));
+    return box;
+  }
+  // fixp2 (b04): one card per claim sent (one invoice or claim number), each line's result inside it
+  function sentCard(x, cs) {
+    const r = ruleFor(x.ven),
+      s0 = cs[0].sent,
+      open = cs.filter(c => !c.outcome);
+    const card = h(
+      'div',
+      { class: 'card grid sentclaim' },
+      h('h2', null, 'Claim sent ' + A.fmtDate(s0.at.slice(0, 10)) + (s0.note ? ' · ' + s0.note : '')),
+      h(
+        'p',
+        { class: 'small' },
+        'Sent by ' +
+          s0.by +
+          '. ' +
+          (!open.length
+            ? 'Done.'
+            : r.id === 'faire'
               ? 'The maker has 10 days to answer on Faire.'
               : 'Follow up if you hear nothing in a week.'),
-        ),
+      ),
+    );
+    if (open.length)
+      card.append(
+        h('p', { class: 'small' }, h('b', null, open.length < cs.length ? 'The rest of this claim:' : 'Their answer:')),
         h(
           'div',
           { class: 'row' },
@@ -2094,41 +2216,47 @@
               {
                 class: 'btn ' + (k === 'replaced' || k === 'credited' ? 'sm' : 'ghost sm'),
                 type: 'button',
-                onclick: () => {
-                  c.outcome = { k, at: new Date().toISOString(), by: A.me() };
-                  A.save();
-                  toast(OUTCOME[k]);
-                  A.route();
-                },
+                onclick: () => setOutcome(open, k),
               },
               OUTCOME[k],
             ),
           ),
         ),
       );
-    } else
-      box.append(
-        h(
-          'p',
-          null,
+    card.append(
+      h(
+        'ul',
+        { class: 'claimlines' },
+        cs.map(c =>
           h(
-            'span',
-            { class: 'chip ' + (c.outcome.k === 'denied' ? 'amber' : 'calm') },
-            OUTCOME[c.outcome.k] + ' · ' + A.fmtDate(c.outcome.at.slice(0, 10)),
+            'li',
+            null,
+            h('b', null, c.n + ' × ' + nameOf(c.t, c.code)),
+            ' · ' + (WHY[c.why] || 'damaged') + ' · ',
+            c.outcome
+              ? h(
+                  'span',
+                  { class: 'chip ' + (c.outcome.k === 'denied' ? 'amber' : 'calm') },
+                  OUTCOME[c.outcome.k] + ' · ' + A.fmtDate(c.outcome.at.slice(0, 10)),
+                )
+              : cs.length > 1
+                ? h(
+                    'select',
+                    {
+                      'aria-label': 'Answer for ' + nameOf(c.t, c.code),
+                      onchange: e => e.target.value && setOutcome([c], e.target.value),
+                    },
+                    h('option', { value: '' }, 'Waiting for their answer'),
+                    Object.keys(OUTCOME).map(k => h('option', { value: k }, OUTCOME[k])),
+                  )
+                : h('span', { class: 'small muted' }, 'Waiting for their answer'),
+            ...photoPart(x, c, !c.outcome),
           ),
         ),
-        c.outcome.k === 'denied' || c.outcome.k === 'dropped'
-          ? h(
-              'p',
-              { class: 'small muted' },
-              'No credit coming: log the copies under Tax records as damaged stock so the loss is a write-off, or sell them marked down as "hurt books".',
-            )
-          : '',
-        c.outcome.k === 'replaced'
-          ? h('p', { class: 'small muted' }, 'Check the new copies in like any delivery, so your counts go up.')
-          : '',
-      );
-    return box;
+      ),
+      ...outcomeNotes(cs),
+    );
+    return card;
   }
 
   A.register({
