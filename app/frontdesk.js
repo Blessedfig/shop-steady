@@ -952,7 +952,9 @@
     const starterP = () => A.RANK[A.state().tier] >= A.RANK.manager ? h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : '') : null;
     const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : k === 'twocards' ? '💳+💳 Two cards (each pays a part)' : k === 'credit' ? '🎫 Gift card or store credit' : '💳 Paying by card'), list(k === 'credit' && A.giftRegStep && A.giftRegStep() ? RING[k].map(t => /^Take the card's part/.test(t) ? A.giftRegStep() : t) : RING[k]) /* fixp5: the owner's pick (gift.js) */, k === 'credit' && A.viewOn('gift') ? h('p',null, h('a',{class:'btn ghost sm',href:'#/gift'},'Look up the card ›')) : null)); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
     const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both'],['twocards','💳+💳 Two cards'],['credit','🎫 Gift card or credit']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1 1 40%',onclick:()=>pick(k)}, t));
-    v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
+    // fixp12 (p27): snacks, candy and gift cards are taxed differently; one fold under the steps (daysales.js A.taxDiffer)
+    v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start),
+        A.taxDiffer ? h('details',{class:'small taxfold'}, h('summary',null,'Food, candy or a gift card? Taxed differently'), A.taxDiffer(), h('p',{class:'small'},'If the register rings the tax wrong on an item, tell a manager: the tax setting on that product needs fixing.')) : null),
       h('div',{class:'card'}, h('h2',{id:'ringpayq'},'2. How are they paying?'), h('div',{class:'row',role:'group','aria-labelledby':'ringpayq'}, tabs)), how,
       changeHelper(),
       h('details',{class:'card ringdeposit',id:'deposit',open:A.param() === 'deposit'}, h('summary',null, h('b',null,'Take a deposit ('+A.words().so+')')),

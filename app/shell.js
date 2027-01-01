@@ -618,7 +618,8 @@
     if (!box){ box = h('nav',{class:'menulinks',id:'menuLinks','aria-label':'Screens'}); tm.prepend(box); }
     const locked = kioskDev() && !whoNow(), gate = k => { const g = menuGate[k] || tileGate[k]; return !g || (() => { try { return g(); } catch(e){ return false; } })(); };
     // front desk: the same buttons as Home (not every screen)
-    const L = locked ? [] : simple() ? SIMPLE.filter(([k,,,,vk = k]) => VIEWS[vk] && viewOn(vk) && gate(k)).map(([k,ic,t,href]) => h('a',{class:'topbtn',href:href || '#/'+k}, ic+' '+t))
+    // fixp12 (p27): plus Training, so a lesson the owner made is one tap away (its Home tile stays under More)
+    const L = locked ? [] : simple() ? SIMPLE.filter(([k,,,,vk = k]) => VIEWS[vk] && viewOn(vk) && gate(k)).map(([k,ic,t,href]) => h('a',{class:'topbtn',href:href || '#/'+k}, ic+' '+t)).concat(VIEWS.training && viewOn('training') ? [h('a',{class:'topbtn',href:'#/training'},'🎓 Training')] : [])
       : [...nav.querySelectorAll('a[href^="#/"]')].filter(a => a.getAttribute('href') !== '#/home').map(a => h('a',{class:'topbtn',href:a.getAttribute('href')}, a.textContent.trim()));
     box.replaceChildren(h('a',{class:'topbtn menuhome',href:locked ? '#/kiosk' : '#/home'},'🏠 Home'), ...L); }
   // w33 (a01): the owner's or manager's Menu has the counter tablet setup; not shown on the store tablet itself

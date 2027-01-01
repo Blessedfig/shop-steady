@@ -191,7 +191,9 @@
       let msg = data && data.error;
       if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
       if (msg){ if (btn){ btn.disabled = false; btn.textContent = 'Try again'; }
-        if (msg === 'not-connected') A.fixToast({msg:'Shopify is not connected yet.', fix:'#/shopify', fixText:'Connect Shopify'}); else A.fnToast('shopify-sync', error, {error:msg});
+        // fixp12 (p27): "This part of the app isn't switched on" said no why or how: say both (the items stay here)
+        const off = /not-configured|no-key|not.?deployed|not found/i.test(msg) || (error && (error.context && error.context.status === 404 || /FunctionsFetchError|Failed to send a request/i.test(error.name + ' ' + error.message)));
+        if (msg === 'not-connected' || off) A.fixToast({msg:(off ? 'Sending items to Shopify isn\'t switched on for this store yet' : 'Shopify is not connected yet') + '. Your items are saved here and their tags work. To turn it on: connect Shopify (Settings › Shopify). Until then, use "Download a Shopify import file" and Shopify › Products › Import.', fix:'#/shopify', fixText:'Connect Shopify'}); else A.fnToast('shopify-sync', error, {error:msg});
         A.save(); A.route(); return; }
       loc = data.location || loc;
       (data.lines || []).forEach(r => { const l = part.find(x => x.code === r.code); if (!l) return;
@@ -263,6 +265,60 @@
   }
 
   // ---------- view ----------
+  // ---------- fixp12 (p27): a new gift line (candles, cards, snacks by the case) ----------
+  // Case cost and pieces give the cost a piece; the target margin gives the shelf price, rounded the store's way
+  // (m.set.round: '99', '50', '00' or 'cent'). Scents or styles, one a line ("Lavender x 12"), become one item each in
+  // today's batch, so they reach Shopify the usual way (Send to Shopify, or the import file).
+  const roundTo = (p, r) => r === '50' ? Math.ceil(p * 2 - 1e-9) / 2 : r === '00' ? Math.ceil(p - 1e-9) : r === 'cent' ? Math.round(p * 100) / 100 : Math.ceil(p + 0.01 - 1e-9) - 0.01;
+  function linePrice(caseCost, pieces, pct, r){
+    const each = +caseCost > 0 && +pieces >= 1 ? +caseCost / +pieces : null;
+    if (each == null || !(+pct > 0 && +pct < 100)) return null;
+    const raw = each / (1 - pct / 100), price = Math.round(roundTo(raw, r) * 100) / 100;
+    return {each:Math.round(each * 100) / 100, raw:Math.round(raw * 100) / 100, price, margin:Math.round((price - each) / price * 1000) / 10, keystone:Math.round(each * 200) / 100};
+  }
+  const variantsOf = t => String(t || '').split(/\n|;/).map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.*?)\s*(?:[x×*,]\s*)(\d{1,3})$/i); return m ? {n:m[1].trim(), q:+m[2]} : {n:x, q:0}; }).filter(v => v.n);
+  let gl = null; // the gift line being typed (per person: cleared on ss-lock)
+  document.addEventListener('ss-lock', () => { gl = null; });
+  function giftLineCard(m){
+    gl = gl || {name:'', vendor:'', caseCost:'', pieces:'', pct:'50', vars:''};
+    const set = m.set, out = h('div',{class:'gl-out', 'aria-live':'polite'});
+    const box = (label, k, attrs) => { const i = h('input', Object.assign({type:'text', value:gl[k]}, attrs || {})); i.addEventListener('input', () => { gl[k] = i.value; upd(); }); return h('label',{class:'f'}, label, i); };
+    const rd = h('select',{'aria-label':'Round prices to'}, [['99','.99 ($18.99)'],['50','.50 ($18.50)'],['00','Whole dollars ($19)'],['cent','To the cent']].map(([v, t]) => h('option',{value:v, selected:(set.round || '99') === v ? '' : null}, t)));
+    rd.addEventListener('change', () => { m.set.round = rd.value; A.save(); upd(); });
+    const addBtn = h('button',{class:'btn', type:'button', onclick:() => {
+      const p = linePrice(gl.caseCost, gl.pieces, +gl.pct, set.round), name = String(gl.name || '').trim();
+      if (!name) return toast('Type what the line is, like Soy candles 8 oz.');
+      if (!p) return toast('Type the case cost, pieces in a case and a margin under 100%.');
+      const vs = variantsOf(gl.vars), list = vs.length ? vs.map(v => ({n:name + ' - ' + v.n, q:v.q || +gl.pieces})) : [{n:name, q:+gl.pieces}];
+      const M0 = M(), by = (A.me && A.me()) || S().tier;
+      list.forEach(v => { const d = {id:uid(), title:v.n, price:p.price, qty:Math.min(MAX_QTY, Math.max(1, Math.round(v.q))), cat:'Gift', cost:p.each, weight:'', details:gl.vendor ? 'From ' + String(gl.vendor).trim() : '', online:false};
+        M0.lines.push(makeLine(d, freshCode(M0.lines), by)); });
+      A.save(); gl = null;
+      toast('Added ' + list.length + (list.length === 1 ? ' item' : ' items') + ' at ' + money(p.price) + ' to today\'s batch. Print the tags, then send them to Shopify.', {mood:'happy'});
+      location.hash = '#/oneoff'; A.route(); }}, 'Add to today\'s batch');
+    function upd(){
+      const p = linePrice(gl.caseCost, gl.pieces, +gl.pct, set.round), vs = variantsOf(gl.vars);
+      out.replaceChildren(!p ? h('p',{class:'small muted'}, 'Type the case cost, pieces and margin to see the shelf price.')
+        : h('div',{class:'card soft'}, h('p',null, 'Cost a piece ', h('b',null, money(p.each)), ' · shelf price ', h('b',{class:'gl-price'}, money(p.price)), ' · margin ', h('b',null, p.margin + '%')),
+          h('p',{class:'small'}, 'Price = cost ÷ (1 − margin): ' + money(p.each) + ' ÷ ' + (1 - gl.pct / 100).toFixed(2) + ' = ' + money(p.raw) + ', rounded up. Keystone (twice the cost) would be ' + money(p.keystone) + '.'),
+          vs.length ? h('p',{class:'small'}, vs.length + (vs.length === 1 ? ' item: ' : ' items: ') + vs.map(v => v.n + ' × ' + (v.q || gl.pieces || '?')).join(', ')) : null));
+      addBtn.textContent = vs.length > 1 ? 'Add ' + vs.length + ' items to today\'s batch' : 'Add to today\'s batch';
+    }
+    const c = h('div',{class:'card giftline', id:'oo-line'}, h('h2',null,'New gift line'),
+      h('p',{class:'small'}, 'A case of candles, cards or snacks: type what the case cost and the margin you want. The app works out the shelf price.'),
+      box('What is it?', 'name', {maxlength:'80', placeholder:'Soy candles 8 oz'}),
+      box('Vendor (optional)', 'vendor', {maxlength:'60'}),
+      h('div',{class:'row'}, box('Case cost ($)', 'caseCost', {inputmode:'decimal'}), box('Pieces in a case', 'pieces', {inputmode:'numeric'}), box('Margin you want (%)', 'pct', {inputmode:'decimal'})),
+      h('label',{class:'f'}, 'Round prices to', rd),
+      (() => { const t = h('textarea',{rows:'3', maxlength:'600', placeholder:'Lavender x 12\nCedar x 12'}, gl.vars); t.addEventListener('input', () => { gl.vars = t.value; upd(); });
+        return h('label',{class:'f'}, 'Scents or styles (optional, one a line, with how many)', t); })(),
+      out, h('div',{class:'row'}, addBtn, h('a',{class:'btn ghost', href:'#/oneoff'}, 'Back')),
+      h('p',{class:'small muted'}, 'Each scent or style becomes its own item with a tag code. They go to Shopify the usual way: ' + (live() ? 'Send to Shopify below.' : 'Send to Shopify once it is connected, or Download a Shopify import file below.')),
+      A.taxDiffer ? A.taxDiffer() : null);
+    upd();
+    return c;
+  }
+
   function view(v){
     const m = M();
     if (!draft) draft = blankDraft();
@@ -272,6 +328,9 @@
       h('li',null,'Tap what kind it is. It stays picked for the next one.'),
       h('li',null,'Press Add and print tag. Stick the tag on the item, or tie it on.'),
       h('li',null,'At the register, scan the tag. ' + (isMgr() ? 'It is already in Shopify.' : 'A manager sends today\'s batch to Shopify first.')))));
+    // fixp12 (p27): #/oneoff/line opens the gift line form first; otherwise a link to it
+    if (A.param() === 'line' && isMgr()) v.append(giftLineCard(m));
+    else if (isMgr()) v.append(h('p',{class:'small giftlink'}, 'A case of candles, cards or snacks? ', h('a',{href:'#/oneoff/line'}, 'New gift line: price it from the case cost ›')));
     v.append(formCard(m));
     v.append(batchCard(m));
     v.append(paperCard(m));
@@ -302,7 +361,7 @@
     drawChips();
     const cost = h('input',{type:'number', step:'0.01', min:'0', inputmode:'decimal', value:d.cost, placeholder:'optional', 'aria-label':'What we paid', style:'max-width:7em'});
     const mg = h('span',{class:'small muted'});
-    const showMargin = () => { const x = +d.cost >= 0 && d.cost !== '' && +d.price > 0 ? Math.round((d.price - d.cost) / d.price * 100) : null; mg.textContent = x == null ? '' : 'Margin ' + x + '%' + (x < 50 ? ' (under 50%)' : ''); };
+    const showMargin = () => { const x = +d.cost >= 0 && d.cost !== '' && +d.price > 0 ? Math.round((d.price - d.cost) / d.price * 100) : null; mg.textContent = x == null ? (+d.cost > 0 && !(+d.price > 0) ? 'Keystone price (50% margin): ' + money(Math.round(d.cost * 200) / 100) : '') : 'Margin ' + x + '%' + (x < 50 ? ' (under 50%)' : ''); };
     cost.addEventListener('input', () => { d.cost = cost.value; showMargin(); }); price.addEventListener('input', showMargin); showMargin();
     const details = h('textarea',{rows:2, maxlength:'1000', 'aria-label':'Details', placeholder:'Condition, maker, age, size… (goes on the Shopify listing)'}, d.details);
     details.addEventListener('input', () => { d.details = details.value; });

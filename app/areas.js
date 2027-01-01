@@ -215,7 +215,9 @@
     const sc = screens(area), top = (TOP[area] || []).filter(k => Object.values(sc).some(l => l.includes(k)));
     // fixp11 (p26): a manager never found Series on the shelf (tile 18 of 24 under Ordering) when setting up a regular's holds
     const hold = area === 'stock' && Object.values(sc).some(l => l.includes('series')) && forMe(['series']).length ? h('p',{class:'small banklink'}, 'Regulars who collect a series? ', h('a',{href:'#/series'}, 'Series on the shelf and holds ›')) : null;
-    if (hold) return h('div',null, hold, groupTiles(sc, area));
+    // fixp12 (p27): a gift side (candles, cards, snacks) priced from the case cost: "New gift line" on Add a one-off item
+    const gift = area === 'stock' && forMe(['oneoff']).length && isMgr() ? h('p',{class:'small banklink giftline'}, 'Candles, cards or snacks by the case? ', h('a',{href:'#/oneoff/line'}, 'New gift line ›')) : null;
+    if (hold || gift) return h('div',null, hold, gift, groupTiles(sc, area));
     if (top.length < 2) return groupTiles(sc, area);
     const rest = {}; let n = 0;
     for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += forMe(l).length; } }
@@ -272,7 +274,7 @@
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
     // fixp5 (p11): not open yet: the opening path is the one "Start here"; app setup waits as a quiet link
-    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(osFirst ? h('p',{class:'small'}, 'Setting up the app itself (register, helper): ', h('a',{href:'#/start'},'Quick start ›')) : card()); add(askLine()); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); if (!osFirst) add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(osFirst ? h('p',{class:'small'}, 'Setting up the app itself (register, helper): ', h('a',{href:'#/start'},'Quick start ›')) : card()); add(askLine()); add(A.workingLine && A.workingLine()); add(A.goalCard && A.goalCard()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); if (!osFirst) add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
     // w33 (a08): a manager saw the ask box on the first load, then not: notes and questions that arrive with the sync
     // (and the clock card) pushed it below the fold. For a manager it sits right under those, with
     // Need a decision? (refund and discount limits) next to it.
@@ -286,6 +288,7 @@
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
     add(A.salesBtn && A.salesBtn()); // w32 (a01, a04): no register sends sales in: "Type today's sales ›" (daysales.js)
+    add(A.goalCard && A.goalCard()); // fixp12 (p27): "January: $X of $Y" once a monthly goal is set (daysales.js)
     if (isOwner() && !osFirst) add(A.openShopCard && A.openShopCard()); // feature 5: opening a new store: "Stage 3 of 8 · 11 of 40 steps" until the first sale (openshop.js)
     let list = needsList();
     if (drawerUp) list = list.filter(x => !(x.top && x.href === '#/drawerlog')); // already in the top block

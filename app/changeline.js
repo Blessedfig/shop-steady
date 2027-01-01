@@ -20,27 +20,39 @@
   const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[$,]/g,'')); return isNaN(n) ? null : n; };
   const usd = n => '$' + Math.round(n).toLocaleString();
 
-  function field(label, key, attrs){ const c = CL();
-    return h('label',{class:'f'}, label, h('input', Object.assign({type:'text', value:c[key] == null ? '' : c[key], maxlength:'140',
-      onchange:e => { c[key] = e.target.value.trim(); save(); A.route(); }}, attrs || {}))); }
+  // fixp12 (p27): every box saves as it is typed in, with "Saved ✓" by it, and never redraws the screen (a redraw in the
+  // middle of typing lost the boxes after the first one). The parts that use the numbers update in place.
+  let saveT = null, flush = null;
+  const saidNear = el => { const c = el.closest('.cl-step'), m = c && c.querySelector('.cl-saved'); if (m){ m.textContent = 'Saved ✓'; m.hidden = false; } };
+  function keepNow(el, put, redo){
+    const go = () => { clearTimeout(saveT); flush = null; put(el.value); save(); saidNear(el); if (redo) redo(); };
+    return {oninput:() => { flush = go; clearTimeout(saveT); saveT = setTimeout(go, 400); }, onchange:go, onblur:() => { if (flush) flush(); }};
+  }
+  addEventListener('pagehide', () => { if (flush) flush(); });
+  function field(label, key, attrs, redo){ const c = CL();
+    const el = h('input', Object.assign({type:'text', value:c[key] == null ? '' : c[key], maxlength:'140'}, attrs || {}));
+    const on = keepNow(el, v => { c[key] = v.trim(); }, redo); Object.keys(on).forEach(k => el.addEventListener(k.slice(2), on[k]));
+    return h('label',{class:'f'}, label, el); }
+  const savedLine = () => h('p',{class:'small cl-saved', role:'status', hidden:true, style:'color:var(--pine)'});
 
   // Step 1 extra: the plan in one card, and what the change is worth per hour.
-  function planBox(){ const c = CL();
-    const box = h('div',{class:'grid'},
-      field('Moving away from', 'from', {placeholder:'Used and rare books'}),
-      field('Moving toward', 'to', {placeholder:'New books and manga'}),
-      field('The number that means it is working', 'number', {placeholder:'New books are half of sales'}),
-      field('Check it on', 'checkOn', {type:'date'}),
-      field('Hours a week the old line takes you', 'hoursOld', {type:'number', min:'0', step:'1', inputmode:'numeric'}),
-      field('Hours a week the new line will take', 'hoursNew', {type:'number', min:'0', step:'1', inputmode:'numeric'}),
-      field('What you need the store to pay you each month', 'needMonth', {type:'number', min:'0', step:'50', inputmode:'decimal'}));
-    const ho = num(c.hoursOld), hn = num(c.hoursNew), need = num(c.needMonth);
-    if (hn != null || ho != null){
+  function planBox(){ const c = CL(), out = h('div');
+    const sums = () => { out.textContent = ''; const ho = num(c.hoursOld), hn = num(c.hoursNew), need = num(c.needMonth);
+      if (hn == null && ho == null) return;
       const lines = [];
       if (ho != null && hn != null) lines.push(hn < ho ? 'The change gives you back about '+(ho - hn)+' hours a week.' : hn > ho ? 'The change costs you about '+(hn - ho)+' more hours a week. Worth it only if the money or the joy grows to match.' : 'About the same hours either way.');
       if (need && hn) lines.push('To pay you '+usd(need)+' a month at '+hn+' hours a week, the new line has to earn you about '+usd(need / (hn * 4.33))+' an hour after costs.');
-      box.append(h('p',{class:'card soft'}, lines.join(' '), ' ', h('span',{class:'small muted'},'Time is part of the price. Count it the way you count money.')));
-    }
+      out.append(h('p',{class:'card soft'}, lines.join(' '), ' ', h('span',{class:'small muted'},'Time is part of the price. Count it the way you count money.'))); };
+    const box = h('div',{class:'grid'},
+      field('Moving away from', 'from', {placeholder:'Used and rare books'}, lede),
+      field('Moving toward', 'to', {placeholder:'New books and manga'}, lede),
+      field('The number that means it is working', 'number', {placeholder:'New books are half of sales'}),
+      field('Check it on', 'checkOn', {type:'date'}),
+      field('Hours a week the old line takes you', 'hoursOld', {type:'number', min:'0', step:'1', inputmode:'numeric'}, sums),
+      field('Hours a week the new line will take', 'hoursNew', {type:'number', min:'0', step:'1', inputmode:'numeric'}, sums),
+      field('What you need the store to pay you each month', 'needMonth', {type:'number', min:'0', step:'50', inputmode:'decimal'}, sums),
+      savedLine(), out);
+    sums();
     return box; }
 
   // Step 3 extra: the five facts per vendor.
@@ -57,14 +69,13 @@
   }
 
   // Step 5 extra: markdown dates from a start date (none of it changes prices by itself).
-  function ladder(){ const c = CL();
-    const start = c.start || '';
-    const box = h('div',{class:'grid'}, field('Start the phase-out on', 'start', {type:'date'}));
-    if (start){
+  function ladder(){ const c = CL(), out = h('div');
+    const dates = () => { out.textContent = ''; const start = c.start || ''; if (!/^\d{4}-\d\d-\d\d$/.test(start)) return;
       const L = [[0,'Stop buying the old line. Sort a shelf a week.'],[30,'First markdown on what is left (about 25% off) on a few signed tables, not the whole store.'],[60,'Second markdown (about 50% off). Rare pieces go online or to collectors.'],[90,'Free rack, donation pickup, recycling for the rest. Archive what is gone.']];
-      box.append(h('ol',{class:'cl-ladder'}, L.map(([d, t]) => h('li',null, h('b',null, A.fmtDate(addDays(start, d))), ' · ', t))));
-      box.append(h('p',{class:'small muted'},'A plan, not a rule: books hold value longer than fashion, so stretch the dates if things still sell.'));
-    }
+      out.append(h('ol',{class:'cl-ladder'}, L.map(([d, t]) => h('li',null, h('b',null, A.fmtDate(addDays(start, d))), ' · ', t))));
+      out.append(h('p',{class:'small muted'},'A plan, not a rule: books hold value longer than fashion, so stretch the dates if things still sell.')); };
+    const box = h('div',{class:'grid'}, field('Start the phase-out on', 'start', {type:'date'}, dates), out);
+    dates();
     return box; }
 
   const EXTRA = {decide:planBox, vendors:vendorTable, phaseout:ladder};
@@ -77,7 +88,9 @@
     const own = h('details',{class:'cl-owner'}, h('summary',null, h('b',null,'From an owner who did this'), h('span',{class:'chip grey'},'Owner evidence')),
       h('p',{class:'small muted'},'A Wisconsin bookstore owner who moved from used and rare books, a kitchen and local crafts to new books, manga and gifts. One store\'s experience, shown next to the research, not instead of it.'),
       h('ul',null, st.owner.map(x => h('li',null, x))));
-    const notes = h('label',{class:'f'}, 'Your notes', h('textarea',{rows:'2', maxlength:'2000', placeholder:'What you decided and why', onchange:e => { c.notes[st.id] = e.target.value; save(); }}, c.notes[st.id] || ''));
+    const ta = h('textarea',{rows:'2', maxlength:'2000', placeholder:'What you decided and why'}, c.notes[st.id] || ''), on = keepNow(ta, v => { c.notes[st.id] = v; });
+    Object.keys(on).forEach(k => ta.addEventListener(k.slice(2), on[k]));
+    const notes = h('label',{class:'f'}, 'Your notes', ta, EXTRA[st.id] === planBox ? null : savedLine());
     return h('details',{class:'card cl-step', id:'cl-'+st.id, open:(keep ? st.id === keep : st.id === openId) || null,
       ontoggle:e => { if (e.target === e.currentTarget && e.target.open) keep = st.id; }},
       h('summary',null, h('span',{class:'cl-num','aria-hidden':'true'}, n === st.items.length ? '✓' : String(i + 1)), h('b',null, st.ic+' '+st.t), h('span',{class:'chip '+(n === st.items.length ? 'calm' : n ? 'amber' : 'grey')}, n+' of '+st.items.length)),
@@ -91,9 +104,12 @@
       st.links.length ? h('p',{class:'small'}, 'Also: ', st.links.map(([l, href], k) => [k ? ' · ' : '', h('a',{href}, l)])) : null);
   }
 
+  const ledeText = c => c.from && c.to ? 'From '+c.from+' to '+c.to+'. One step at a time; nothing here changes your stock or prices by itself.' : 'Moving from one kind of stock to another (used to new, a kitchen to stocked snacks, crafts to wholesale gifts). Eight steps, each one tied to the screens that do the work.';
+  // the plan in the header follows the boxes, in place
+  const lede = () => { const p = document.querySelector('main .head p.muted'); if (p) p.textContent = ledeText(CL()); };
   function view(v){
     const c = CL();
-    v.append(head('Stock', 'Changing what you sell', c.from && c.to ? 'From '+c.from+' to '+c.to+'. One step at a time; nothing here changes your stock or prices by itself.' : 'Moving from one kind of stock to another (used to new, a kitchen to stocked snacks, crafts to wholesale gifts). Eight steps, each one tied to the screens that do the work.'));
+    v.append(head('Stock', 'Changing what you sell', ledeText(c)));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing what you sell')); return; }
     const all = D.STEPS.reduce((s, st) => s + st.items.length, 0), got = D.STEPS.reduce((s, st) => s + done(st), 0);
     const next = D.STEPS.find(st => done(st) < st.items.length);
@@ -167,7 +183,8 @@
       h('h2',null,'2. Check them here'),
       h('p',{class:'small muted'},'The file is read on this device only. Nothing is uploaded and nothing in Shopify changes.'),
       A.usesShopify && !A.usesShopify() ? h('p',{class:'small muted'},'This reads a Shopify product export. No Shopify? Check your prices in Inventory.') : null,
-      file, h('label',{class:'checkrow'}, taxBox, w.isBook ? 'Books and gifts are taxable where my store is' + (A.taxState && A.taxState().wi ? ' (true in Wisconsin)' : '') : 'The products I sell are taxable where my store is'), go));
+      file, h('label',{class:'checkrow'}, taxBox, w.isBook ? 'Books and gifts are taxable where my store is' + (A.taxState && A.taxState().wi ? ' (true in Wisconsin)' : '') : 'The products I sell are taxable where my store is'),
+      A.taxDiffer ? A.taxDiffer() : null, go)); // fixp12 (p27): food, candy and soda can differ
     if (!last && c.check) v.append(h('p',{class:'card small muted'}, 'Last check '+A.fmtDate(c.check.at)+': '+c.check.rows.toLocaleString()+' rows, '+Object.values(c.check.counts).reduce((s, n) => s + n, 0).toLocaleString()+' items to look at. Pick the export again to see the list.'));
     if (!last) return;
     v.append(h('p',{class:'card'}, h('b',null, last.items.toLocaleString()+' rows read'), ', '+last.live.toLocaleString()+' active and in stock.'));
