@@ -3671,6 +3671,13 @@ Object.assign(module.exports, {
   p18: {port:48254, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p18', clock:'19:30', group:'book',
     who:'Jordan, 27, clerk closing alone on a Friday night: a late gift card sale, one return, a customer hold, then the closing checklist and drawer count.',
     week:['Sell a gift card right before close.','Handle a return with a receipt.','Save a hold for pickup tomorrow.','Do the closing checklist.','Count the drawer out and pass on the numbers.']},
+  // Jan 1 pass 8 angles: p19 owner's quick Monday review in Expert mode, p20 event check-in with bad signal.
+  p19: {port:48255, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p19', clock:'08:15', group:'book',
+    who:'Nadia, 45, owner of the bookstore for eight years, uses Expert mode and wants a 15-minute Monday review: gift card owed, store credit given, used-book buys, events coming up, anything over a limit.',
+    week:['See everything that needs her in one pass.','Answer the waiting asks (refunds, over-limit buys, store credit).','Check gift cards and store credit owed and any oddities.','Look over what staff bought and paid out.','Plan the week: events and staff.']},
+  p20: {port:48256, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p20', clock:'18:45', group:'book',
+    who:'Tess, 22, clerk checking people in at an author event in the back room where the phone keeps losing signal; she also sells two gift cards at the door.',
+    week:['Open the event and check people in as they arrive.','Add walk-ins.','Sell two gift cards at the door.','Log how many came.','Make sure everything saved once signal is back.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
