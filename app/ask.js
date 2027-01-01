@@ -429,6 +429,13 @@
               link: local.href ? { href: local.href, t: local.t } : null,
             },
       );
+      // fixp7 (p16): "someone wants to sell us books" opens the buy form first, the owner's rule second
+      const buy = !g && local.sit === 'buyused' && A.VIEWS.usedin && A.viewOn('usedin');
+      if (buy)
+        Object.assign(mine[mine.length - 1], {
+          link: { href: '#/usedin/buy', t: "Someone's selling us books" },
+          link2: { href: local.href, t: local.t },
+        });
       draw();
       return;
     }
