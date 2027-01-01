@@ -245,7 +245,8 @@ const ok = (c, m) => {
     await go('#/home', 'staff');
     const tile = page.locator('main a[href="#/signups"]');
     const tt = (await tile.count()) ? flat(await tile.first().innerText()) : '';
-    ok(/Tomorrow: Story time p7 10:30 AM · 0 signed up/.test(tt), 'I. front desk tile: "Tomorrow: Story time p7 10:30 AM" (' + tt + ')');
+    // pass 9 (p20): today's event stays at the door once logged (Signing p7 was logged early in G), so it leads the tile
+    ok(/Today: Signing p7 6:30 PM · \d+ signed up/.test(tt), 'I. front desk tile: today\'s logged "Signing p7" still leads (' + tt + ')');
     await shot('events-p7-2-today');
   });
 

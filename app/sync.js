@@ -542,7 +542,8 @@
     if (!seenCache[k] || seenCache[k].v !== ver[k]) seenCache[k] = {v:ver[k], s:JSON.stringify(b)};
     return seenCache[k].s.includes('"id":"'+id+'"'); }
   window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
-  A.sync = {waiting, changes, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
+  // fixp9 (p20): areas: the parts with unsent changes (offline.js "Changes from earlier")
+  A.sync = {waiting, changes, areas:() => sb ? SHARED.filter(k => !SYSTEM.includes(k) && mine(k)) : [], failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
     // send what is waiting now (used before signing out); waits for a save already on its way
     flush: async () => { if (!sb) return 0; clearTimeout(timer); for (let i = 0; i < 3 && (busy || waiting()); i++){ try { await busyDone; if (waiting()) await push(); } catch(e){} if (!busy && waiting() && lastErr) break; } return waiting(); },
     clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }, tag};

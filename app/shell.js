@@ -135,6 +135,7 @@
   // ask: a calm "one more step" (anchor 19, a12: a count within the limit asks for a recount), not a failure
   function notSaved(text, ask){ const t = saveTap; if (!t || Date.now() - t.at > 1500 || saves !== t.n || !t.b.isConnected || WENT.test(text)) return; saveTap = null;
     const host = t.b.parentNode && t.b.parentNode.classList.contains('row') ? t.b.parentNode : t.b;
+    if (host.nextElementSibling && host.nextElementSibling.classList.contains('cl-offask')) return; // fixp9 (p20): the open PIN box already says it
     const m = ask ? h('p',{class:'msg small notsaved',role:'status'}, ask) : h('p',{class:'msg err small notsaved',role:'alert'}, 'Not saved: '+text); host.after(m);
     const box = t.b.closest('form') || t.b.closest('.card'); if (box) box.addEventListener('input', () => m.remove(), {once:true}); }
   // Owner message boxes (round 11: text was cut at about 120 characters with no warning). Any box marked data-count
@@ -524,8 +525,8 @@
     const cs0 = window.SSApp.clockState ? window.SSApp.clockState() : null;
     const hiIn = cs0 && !cs0.in && !cs0.shiftToday && !cs0.refused && window.SSApp.clockInNow
       ? h('button',{class:'btn hiclockin',type:'button',onclick:() => { const err = window.SSApp.clockInNow(); if (err) toast(err); }},'Clock in') : null;
-    v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, hello()),
-      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk(), hiIn));
+    const dayP = h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')); try { if (window.SSApp.evTodayLink) window.SSApp.evTodayLink(dayP); } catch(e){} // fixp9 (p20): today's event links to its sign-ups (events.js)
+    v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, hello()), dayP, nameAsk(), hiIn));
     // "What do I do right now?" one answer, by moment (Christian, Dec 9: the most intuitive first thing):
     //   starting a shift  -> a big Clock in, then this shift's checklist
     //   a job waiting     -> the one next step (checklist, plan), then the customer box

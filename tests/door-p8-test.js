@@ -154,7 +154,8 @@ const EVENT = () => ({
   await p.locator('main form.evafter input[name="people"]').fill('8');
   await p.locator('main form.evafter button[type="submit"]').click();
   await p.waitForTimeout(600);
-  T.ok((await p.evaluate(() => location.hash)) === '#/signups', 'E. after saving it goes back to Event sign-ups (not the locked Events)');
+  // pass 9 (p20): logged on the day, the event's page stays open (late arrivals, walk-ins)
+  T.ok((await p.evaluate(() => location.hash)) === '#/signups/ev1', 'E. after saving on the day it stays on the event (not the locked Events)');
   await settle();
   const lg = db.docs.events.data[0];
   T.ok(lg.plan === false && lg.people === 8, 'E. the log reached the server');

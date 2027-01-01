@@ -30,7 +30,9 @@
     else if (bad && (!A.sync.changes() || !/^Saving/.test(syncTxt()))) bad = false;
     return bad;
   };
-  const queued = () => on() && (navigator.onLine === false || failing());
+  // fixp9 (p20): an earlier change still waiting after 4 s means this one waits too (the first seconds before a failure)
+  const behind = () => on() && A.sync.changes() > 0 && items().some(x => Date.now() - x.at > 4000);
+  const queued = () => on() && (navigator.onLine === false || failing() || behind());
   const dev = () => (A.sharedTablet && A.sharedTablet() ? 'tablet' : 'phone');
   // Storage full (shell.js save): what is typed is only on the screen, and closing the app loses it. Never say "saved" then.
   const full = () => !!(A.storageFull && A.storageFull());
@@ -56,7 +58,7 @@
     t = t.replace(/gets a ping now/, 'gets a ping once it sends');
     let m = /^Saved:\s*/.exec(t);
     if (m) return WORD() + ' ' + t.slice(m[0].length);
-    m = /^(Clocked (?:in|out)\b[^.!]*[.!])\s*/.exec(t);
+    m = /^((?:Clocked (?:in|out)|Logged|Walk-in added|Added)\b[^.!]*[.!])\s*/.exec(t); // fixp9 (p20): "Logged: Author night, 7 came." too
     if (m) return m[1] + ' ' + WORD() + ' ' + t.slice(m[0].length);
     m = CLAIM.exec(t) || CLAIM2.exec(t);
     if (m) return t.length > m[0].length ? WORD() + ' ' + t.slice(m[0].length) : WORD();
@@ -125,6 +127,12 @@
     const w = String(words || '').trim();
     named = { l: w && (anyDevice || dev() === 'phone') ? kind + ': ' + w.slice(0, 40) : kind, at: Date.now() };
   }
+  // fixp9 (p20): one line per part of the app, counted: "Event sign-ups: 2 Here ticks, 1 walk-in" (never names)
+  function tally(kind, unit) {
+    named = { l: kind, k: kind, u: unit, at: Date.now() };
+  }
+  const tallySay = x => x.k + ': ' + Object.entries(x.c || {}).map(([u, n]) => n + ' ' + u + (n === 1 ? '' : 's')).join(', ');
+  const sizeOf = x => x.n || Object.values(x.c || {}).reduce((a, n) => a + n, 0) || 1;
   function note(t) {
     const hit = LABELS.find(([re]) => re.test(t));
     if (!hit) return;
@@ -145,7 +153,18 @@
       if (!A.sync.changes()) return;
       const L = items(),
         last = L[L.length - 1],
-        now = Date.now();
+        now = Date.now(),
+        tl = named && named.k && now - named.at < 1500 ? named : null;
+      if (tl) {
+        named = null;
+        if (!L.length && before > 0) L.push({ at: now, p: '', l: 'Changes from earlier', n: before, fix: 1 });
+        let it = L.find(x => x.k === tl.k);
+        if (!it) L.push((it = { at: now, p: page, l: tl.k, k: tl.k, c: {}, fix: 1 }));
+        it.c[tl.u] = (it.c[tl.u] || 0) + 1;
+        it.at = now;
+        keep();
+        return paint();
+      }
       // one tap can save more than once: same page within 4 seconds is the same thing
       if (last && last.p === page && now - last.at < 4000) return;
       const t = named && now - named.at < 1500 ? named.l : lastToast && now - lastToast.at < 1500 ? lastToast.l : '';
@@ -165,7 +184,7 @@
       keep(); // all of it went
     }
     if (!items().length) prevC = c;
-    return c ? items().reduce((n, x) => n + (x.n || 1), 0) || c : 0;
+    return c ? items().reduce((n, x) => n + sizeOf(x), 0) || c : 0;
   };
 
   // ---------- the banner ----------
@@ -213,7 +232,9 @@
     had = had || n;
     bar.hidden = false;
     bar.className = 'netbar';
-    const back = !off && Date.now() - backAt < 20000;
+    // fixp9 (p20): a send on its way after the server answered again says so (not "Can't reach" and "Still not sent")
+    const back = !off && (Date.now() - backAt < 20000 || (/^Saving/.test(syncTxt()) && Date.now() - okAt < 15000));
+    if (back && /^Still not sent/.test(tryMsg)) tryMsg = '';
     const lead = full()
       ? 'This ' + dev() + ' is full and can’t reach the server, so the newest changes are not saved yet. Keep the app open until the signal is back.'
       : off
@@ -234,7 +255,7 @@
             h(
               'ul',
               null,
-              L.length ? L.map(x => h('li', null, x.n ? x.l + ' (' + x.n + ')' : stamp(x.at) + ' ' + x.l)) : h('li', null, n + ' change' + (n === 1 ? '' : 's') + ' from earlier'),
+              L.length ? L.map(x => h('li', null, x.n ? earlier(x.l + ' (' + x.n + ')') : stamp(x.at) + ' ' + (x.k ? tallySay(x) : x.l))) : h('li', null, earlier(n + ' change' + (n === 1 ? '' : 's') + ' from earlier')),
             ),
             h('button', { class: 'btn sm offtry', type: 'button', onclick: tryNow }, 'Try now'),
             tryMsg ? h('span', { class: 'small', role: 'status' }, ' ' + tryMsg) : null,
@@ -242,19 +263,46 @@
         : null;
     bar.replaceChildren(h('span', null, words.filter(Boolean).join(' ') + ' '), see || '', box || '');
   }
+  // fixp9 (p20): "Changes from earlier" opens to say which parts of the app they are in (made before this list started)
+  const AREA = { shifts: 'Clock and schedule', till: 'Drawer', events: 'Events', gift: 'Gift cards and credit', handoff: 'Notes for the next shift', knowhow: 'Questions for the owner', custmem: 'Customer contacts', listorders: 'Holds and orders', requests: 'Requests', inv: 'Stock', exp: 'Expenses', usedin: 'Used books bought', upkeep: 'Checklists', wants: 'Customer wants', notes: 'Notes', people: 'Team' };
+  function earlier(t) {
+    const ks = A.sync.areas ? A.sync.areas() : [];
+    if (!ks.length) return t;
+    return h('details', { class: 'offearly' }, h('summary', null, t), h('p', { class: 'small' }, 'Waiting to send from: ' + [...new Set(ks.map(k => AREA[k] || 'other parts'))].join(', ') + '.'));
+  }
   // pass 3 (p05): back online, saves were still turned down for a minute ("permission denied"): the sign-in had run
   // out while offline and the sign-in library waits a minute after a failed renewal. shell.js renews it now.
   const renew = () => Promise.resolve(A.renewSignIn ? A.renewSignIn() : 0).catch(() => {});
+  // fixp9 (p20): can the server be reached? A small request that needs no sign-in (it never waits on a renewal)
+  let okAt = 0;
+  const reach = () => {
+    const c = window.DESK_CONFIG || {};
+    if (navigator.onLine === false || !c.supabaseUrl) return Promise.resolve(false);
+    return fetch(String(c.supabaseUrl).replace(/\/$/, '') + '/auth/v1/health', { headers: { apikey: c.supabaseKey || '' }, cache: 'no-store' }).then(
+      r => (r.status < 500 ? (okAt = Date.now()) > 0 : false),
+      () => false,
+    );
+  };
+  // fixp9 (p20): a Try now with no signal no longer starts a send that fails (each failed send made the next automatic
+  // try wait longer, and a sign-in renewal started with no signal held up the send once it was back)
   function tryNow() {
-    tryMsg = 'Trying…';
+    tryMsg = 'Checking…';
     paint();
-    renew()
-      .then(() => A.sync.push())
-      .catch(() => {})
-      .then(() => {
-        tryMsg = A.sync.changes() ? 'Still not sent. It keeps trying by itself.' : '';
-        paint();
-      });
+    reach().then(ok => {
+      if (!ok) {
+        tryMsg = 'No signal yet. It sends by itself as soon as it is back.';
+        return paint();
+      }
+      tryMsg = 'Sending…';
+      paint();
+      renew()
+        .then(() => A.sync.push())
+        .catch(() => {})
+        .then(() => {
+          tryMsg = A.sync.changes() ? 'Still not sent. It keeps trying by itself.' : '';
+          paint();
+        });
+    });
   }
   const paint = () => {
     const bar = document.getElementById('netbar');
@@ -352,21 +400,30 @@
   };
   document.addEventListener('ss-sync', onSync);
   // pass 3 (p05): "Can't reach the server" stayed long after the signal came back (sync.js waits longer after each failed
-  // try, up to 2 minutes). While sending fails: renew the sign-in and read once, after 15 s, then 30 s, then each minute;
-  // a read that works sends right away.
-  let probeAt = 0,
-    probeGap = 15000;
+  // try, up to 2 minutes). fixp9 (p20): while sending fails, a small request every 5 s (every 15 s after 2 minutes) asks
+  // whether the server answers; once it does, renew the sign-in, read, and send right away (the browser often never says
+  // "online" again when only the signal went).
+  let failAt = 0,
+    probeAt = 0,
+    probing = false;
   setInterval(() => {
-    if (!on() || !failing() || !A.sync.changes()) return (probeGap = 15000), (probeAt = Date.now());
-    if (navigator.onLine === false || /^Saving/.test(syncTxt()) || document.visibilityState === 'hidden' || Date.now() - probeAt < probeGap) return;
-    probeAt = Date.now();
-    probeGap = Math.min(60000, probeGap * 2);
-    renew()
-      .then(() => A.sync.pull())
-      .then(
-        () => A.sync.push(),
-        () => {},
-      );
+    if (!on() || !failing() || !A.sync.changes()) return (failAt = 0);
+    const now = Date.now();
+    failAt = failAt || now;
+    if (probing || navigator.onLine === false || document.visibilityState === 'hidden' || now - probeAt < (now - failAt > 120000 ? 15000 : 4900)) return;
+    probeAt = now;
+    probing = true;
+    reach()
+      .then(ok => {
+        if (!ok) return;
+        backAt = Date.now(); // the banner says "Back online. Sending now…"
+        paint();
+        return renew()
+          .then(() => A.sync.pull())
+          .then(() => A.sync.push());
+      })
+      .catch(() => {})
+      .then(() => (probing = false));
   }, 5000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && on() && navigator.onLine !== false && A.sync.changes()) setTimeout(() => A.sync.push(), 800);
@@ -377,7 +434,7 @@
   // notSent(area, id): the signal is out and this record is only on this device (a line on the screen says "not sent yet")
   const notSent = (k, id) => queued() && !!id && !!A.sync.onServer && !A.sync.onServer(k, id);
   const held = () => queued() && count() > 0;
-  A.offline = { queued, held, notSent, label, where: () => 'this ' + dev(), count, items: () => items().slice(), word: () => (queued() ? WORD() : '') };
+  A.offline = { queued, held, notSent, label, tally, where: () => 'this ' + dev(), count, items: () => items().slice(), word: () => (queued() ? WORD() : '') };
   watch();
   paint();
 })();
