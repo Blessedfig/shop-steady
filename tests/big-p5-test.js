@@ -168,7 +168,8 @@ const done = () => {
     await go('#/jot/hold', 'staff');
     await page.locator('main textarea').first().fill('The Wager, paperback, hold till Saturday');
     await page.locator('main input[placeholder*="name" i]:visible').first().fill('Lee Park');
-    await page.locator('main input[placeholder*="phone" i]:visible').first().fill('608-555-0144');
+    // pass 7/8: with name and phone typed Save now saves a hold at once; with no phone yet the hold form (and its
+    // phone box, D) opens, and the phone is typed there before "Save as a hold" (E)
     await page.locator('main button:visible', { hasText: /^Save$/ }).first().click();
     await page.waitForTimeout(700);
     const tel = await page.evaluate(() => { const e = [...document.querySelectorAll('main input[type=tel]')].find(x => x.offsetParent); if (!e) return null; const s = getComputedStyle(e); return { h: e.getBoundingClientRect().height, r: s.borderTopLeftRadius }; });
@@ -185,6 +186,7 @@ const done = () => {
 
   // ---------- E. The hold message's links ----------
   await step('E', async () => {
+    await page.locator('main [data-keepopen="hold-page"] input[type=tel]').fill('608-555-0144');
     const sv = page.locator('main button:visible', { hasText: /^Save as a hold/ });
     await sv.first().scrollIntoViewIfNeeded();
     await sv.first().click();

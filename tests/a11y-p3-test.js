@@ -82,9 +82,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('staff', '#/jot/hold');
   await page.locator('[aria-label="What do they want"]').fill('Hold: Moon Atlas');
   await page.locator('[aria-label="Customer name (optional)"]').fill('Rey Cho');
-  await page.locator('[aria-label="Phone or email (optional)"]').fill('608-555-0102');
+  // pass 7/8: with name and phone typed Save now saves at once; with no phone yet the hold form opens (what 4 and 5
+  // are about), and the phone goes in there
   await page.locator('main button:visible', { hasText: /^Save$/ }).first().click(); await page.waitForTimeout(300);
   const form = page.locator('main [data-keepopen="hold-page"]');
+  await form.locator('[aria-label="Their phone or email"]').fill('608-555-0102');
   ok(await form.isVisible() && (await form.getAttribute('role')) === null && await form.locator('[aria-live],[role=status],[role=alert]').evaluateAll(l => l.filter(e => !e.closest('.sr') && !e.classList.contains('sr') && e.offsetParent && e.textContent.trim().length > 60).length) === 0, '4. the open hold form is not a live region');
   ok((await form.locator('p.sr[role=status]').textContent()) === 'Hold form open', '4. one short line is read: "Hold form open"');
   await page.evaluate(() => document.querySelectorAll('#toasttray .toast').forEach(t => t.remove()));

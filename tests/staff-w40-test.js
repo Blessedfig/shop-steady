@@ -79,7 +79,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.evaluate(() => { const S = SSApp.state(); S.handbook = S.handbook || {}; const hb = (S.handbook[S.site] = S.handbook[S.site] || {}); hb.rules = (hb.rules || []).filter(r => r.sid !== 'returns'); hb.awayLog = []; SSApp.save(true); });
     await go('#/rules', 'owner');
     await page.locator('main details.ownrule textarea[name="rule"]').fill('Anything tagged Vintage is final sale. No cash refunds, store credit or card only.');
-    await page.locator('main details.ownrule button', { hasText: 'Save rule' }).click(); await page.waitForTimeout(600);
+    // pass 7/8: the form now has a Save rule under the box and one in the why fold; use the first
+    await page.locator('main details.ownrule button', { hasText: 'Save rule' }).first().click(); await page.waitForTimeout(600);
     const area = await page.evaluate(() => { const S = SSApp.state(); const r = S.handbook[S.site].rules.slice(-1)[0]; return r.area; });
     ok(area === 'Returns', '2. a new rule about returns with no area is filed under Returns (' + area + ')');
     await page.evaluate(() => { const S = SSApp.state(); const r = S.handbook[S.site].rules.slice(-1)[0]; r.area = ''; SSApp.save(true); }); // an old rule saved before this round

@@ -49,7 +49,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
   const res = page.locator('main .awayres');
   const resTxt = await res.innerText();
-  ok(/Sent to the owner's list/.test(resTxt) && /Nobody needs to call anyone/.test(resTxt) !== /Get .* to hand over/.test(resTxt), 'the answer: sent to the owner\'s list, and not both "nobody to call" and "get someone": ' + resTxt.slice(0, 120));
+  // pass 7/8: a cash refund written down while cash is blocked (no training here) now says "Written down, not given yet:
+  // the cash waits for …" in place of "Get … to hand over"
+  ok(/Sent to the owner's list/.test(resTxt) && /Nobody needs to call anyone/.test(resTxt) !== /Get .* to hand over|Written down, not given yet: the cash waits for/.test(resTxt), 'the answer: sent to the owner\'s list, and not both "nobody to call" and "get someone": ' + resTxt.slice(0, 120));
   ok(await page.evaluate(() => { const r = document.querySelector('main .awayres'), btn = [...document.querySelectorAll('main button')].find(x => x.textContent === 'Check my limit');
     return btn.nextElementSibling === r && r.getBoundingClientRect().top < innerHeight && r.getBoundingClientRect().bottom > 0; }), 'the answer is right under the button, on screen');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'tablet-w12-refund.png') });

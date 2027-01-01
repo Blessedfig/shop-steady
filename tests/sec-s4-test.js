@@ -136,7 +136,8 @@ const ok = (c, m) => {
     const boxes = visitBox().locator('.ub-vbooks input[type=checkbox]');
     const n = await boxes.count();
     for (let i = 1; i < n; i++) await boxes.nth(i).uncheck();
-    if (deal === 'credit') await visitBox().getByRole('radio', { name: 'Store credit' }).click();
+    // pass 7/8: the visit draft is kept per person (B left a store credit draft), so the deal is picked every time
+    await visitBox().getByRole('radio', { name: deal === 'credit' ? 'Store credit' : 'Cash' }).click();
     await visitBox().getByLabel("Seller's name").fill('Pat Example');
     await visitBox().getByLabel('Amount').fill(String(amt));
     await page.waitForTimeout(100);

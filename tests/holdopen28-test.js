@@ -31,8 +31,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await inp('What do they want').fill('Iron Flame - hold until Saturday next week');
   await inp('Customer name (optional)').fill('Ayaan');
   await inp('Phone or email (optional)').fill('555-0388');
+  // pass 7/8: with name and phone typed, Save now saves the hold at once unless something needs a check; a date past
+  // the store's hold limit (typed in the page's own Hold until box) is such a check, so the hold box opens
+  await inp('Hold until').fill(await page.evaluate(() => SSApp.addDays(new Date().toISOString().slice(0, 10), 9)));
   await page.locator('main button:visible', { hasText: /^Save$/ }).first().click(); await page.waitForTimeout(400);
-  ok(await box().isVisible(), 'Save opens the hold box');
+  ok(await box().isVisible(), 'Save opens the hold box (date past the limit)');
   await inp('Hold for (name)').fill('Ayaan Ali');
   await inp('Hold until').fill(await page.evaluate(() => SSApp.addDays(new Date().toISOString().slice(0, 10), 9)));
   await inp('Hold until').dispatchEvent('change');

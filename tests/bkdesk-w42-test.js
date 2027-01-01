@@ -73,7 +73,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // the owner's rule says before tax
     await clean(); await go('#/rules', 'owner');
     await page.locator('main details.ownrule textarea[name="rule"]').fill('Returns: no receipt means store credit for the sticker price, before tax.');
-    await page.locator('main details.ownrule button', { hasText: 'Save rule' }).click(); await page.waitForTimeout(600);
+    // pass 7/8: the form now has a Save rule under the box and one in the why fold; use the first
+    await page.locator('main details.ownrule button', { hasText: 'Save rule' }).first().click(); await page.waitForTimeout(600);
     await go('#/away/refund', 'staff');
     await noRec(); await amtBox().fill('12'); await page.waitForTimeout(200);
     ok(/Store credit: \$12\.00\. Your store's rule says no tax added\./.test(await lab()), '1. owner\'s rule "before tax": credit stays $12.00 (' + (await lab()).replace(/\s+/g, ' ') + ')');
@@ -147,7 +148,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // an ISBN nobody knows
     await isbn.fill('9780000000002'); await isbn.press('Enter'); await page.waitForSelector('#ub-draft input[aria-label="Title"]');
     const t = await page.locator('#ub-draft').innerText();
-    ok(/Not found/.test(t) && /Set it aside for the owner\./.test(t) && !/rare|worth a lot/.test(t), '4. staff: "Not found … Set it aside for the owner." (no "rare")');
+    // pass 7/8: the not-found text is now "No record found. Type the title and price below to price it, or set it aside for the owner."
+    ok(/Not found/.test(t) && /No record found\./.test(t) && /set it aside for the owner\./.test(t) && !/rare|worth a lot/.test(t), '4. staff: "Not found … Set it aside for the owner." (no "rare")');
     await go('#/usedin', 'owner');
     const t2 = await page.locator('#ub-draft').innerText();
     ok(/Look it up before you buy/.test(t2) && !/Set it aside for the owner/.test(t2), '4. owner: "Look it up before you buy"');

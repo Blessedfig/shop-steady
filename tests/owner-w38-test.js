@@ -240,7 +240,8 @@ const src = f => fs.readFileSync(path.join(ROOT, 'app', f), 'utf8');
     ok(r.open && /^Ideas \(\d+\)$/.test(r.sum) && r.shut && r.next && !r.topics, '4. ' + JSON.stringify(r));
     await shot('4-rules');
     await page.fill('main details.ownrule textarea[name=rule]', 'Yarn is not returned once wound.');
-    await page.locator('main details.ownrule button[type=submit]').click();
+    // pass 7/8: the form now has a Save rule under the box and one in the why fold; use the first
+    await page.locator('main details.ownrule button[type=submit]').first().click();
     await page.waitForTimeout(600);
     ok(/Yarn is not returned once wound\./.test(await text()), '4. a rule saves from the open box');
     await page.fill('main input.rulefind', 'refund');
