@@ -126,6 +126,8 @@
   const isOwner = () => S().tier === 'owner';
   // The database keeps names, paper cards, free cards and balance fixes to a manager's own login, whoever typed a PIN here
   const canBoss = () => isMgr() && !(A.lowLogin && A.lowLogin());
+  // fixp5 (p13): the owner's own login (View as a manager gets the manager's limit), like away.js
+  const ownerNow = () => isOwner() && (A.demo || !A.myRole || A.myRole === 'owner');
   const today = () => A.isoDay(new Date());
   const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
   const hint = t => (newMode() ? h('p', { class: 'small muted' }, t) : '');
@@ -207,7 +209,8 @@
   };
   const BACK = { giftlist: 'Every card and store credit', usedin: 'Used-book buys', away: 'Back to the return' };
   const D = () => {
-    if (!dr || dr.who !== whoKey()) dr = { who: whoKey(), q: '', total: '', note: '', sell: false, done: null };
+    if (!dr || dr.who !== whoKey())
+      dr = { who: whoKey(), q: '', total: '', note: '', sell: false, done: null, sold: null, gave: null };
     return dr;
   };
   const line = (amt, note, more) =>
@@ -216,6 +219,23 @@
       note ? { note: String(note).slice(0, 200) } : {},
       more || {},
     );
+  // fixp5 (p14): the black Undo toast covered the green "On the register" box. Undo sits in the box instead (15 seconds,
+  // as the toast was), with Done, and the box stays until Done (a redraw keeps it: it lives in the draft).
+  const UNDO_MS = 15000;
+  const boxBtns = (at, undo, done, more) => {
+    const left = UNDO_MS - (Date.now() - Date.parse(at)),
+      u =
+        left > 0 && undo ? h('button', { class: 'btn ghost sm gcundo', type: 'button', onclick: undo }, 'Undo') : null;
+    if (u) setTimeout(() => u.remove(), left);
+    return h(
+      'div',
+      { class: 'row gcbtns' },
+      h('button', { class: 'btn sm gcok', type: 'button', onclick: done }, 'Done'),
+      u,
+      more || null,
+    );
+  };
+  const fresh = at => Date.now() - Date.parse(at) < 3000; // read out once, not again on every redraw
 
   // ---------- making a card ----------
   // o: {kind, amt, no, who, from, link, id, day, note, ok}. Returns the card. An id given (a used-book visit, a return)
@@ -510,15 +530,22 @@
       onkeydown: e => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          show();
+          show(true);
         }
       },
     });
     const res = h('div', { class: 'list gcfound', 'aria-live': 'polite' });
-    const show = () => {
+    // fixp5 (p14): after Find (a tap, not a redraw) the answer comes into view and its heading gets the focus
+    const show = go => {
       const f = find(cards(), d.q, nameOf);
       if (!d.q.trim()) return res.replaceChildren();
+      const top = h(
+        'h3',
+        { class: 'small gcfoundh', tabindex: '-1' },
+        f.length ? 'Found ' + Math.min(f.length, 12) + (f.length === 1 ? ' card' : ' cards') : 'Not found',
+      );
       res.replaceChildren(
+        top,
         ...(f.length
           ? f
               .slice(0, 12)
@@ -548,6 +575,11 @@
           ? h('p', { class: 'small' }, 'More than one card: check the number with them.')
           : '',
       );
+      if (go === true)
+        setTimeout(() => {
+          res.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          top.focus({ preventScroll: true });
+        }, 30);
     };
     v.append(
       h(
@@ -558,7 +590,12 @@
           'label',
           { class: 'f' },
           isMgr() ? 'Card number or name' : 'Card number',
-          h('div', { class: 'row' }, q, h('button', { class: 'btn', type: 'button', onclick: show }, 'Find')),
+          h(
+            'div',
+            { class: 'row' },
+            q,
+            h('button', { class: 'btn', type: 'button', onclick: () => show(true) }, 'Find'),
+          ),
         ),
         res,
       ),
@@ -574,10 +611,11 @@
       );
   }
   function sellBox(open) {
-    const L = lim();
-    const amt = h('input', { inputmode: 'decimal', autocomplete: 'off', placeholder: '25.00' });
-    const no = h('input', { autocomplete: 'off', placeholder: 'Empty: the app makes one' });
-    const who = h('input', { autocomplete: 'off', placeholder: 'Optional' });
+    const L = lim(),
+      d = D();
+    const amt = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'type amount' });
+    const no = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Empty: the app makes one' });
+    const who = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Optional' });
     const from = h(
       'select',
       null,
@@ -585,6 +623,44 @@
       h('option', { value: 'free' }, 'Given free (prize or donation)'),
     );
     const out = h('div', { 'aria-live': 'polite' });
+    // fixp5 (p14): the register steps were only read out (the box closed on the redraw after the save). Now they stay
+    // on the page in the green box, open, until Done.
+    const soldBox = () => {
+      const c = d.sold && byId(d.sold.id);
+      if (!c || (c.hist || []).some(x => x.void)) return (d.sold = null);
+      return h(
+        'div',
+        Object.assign({ class: 'msg gcsold' }, fresh(d.sold.at) ? { role: 'status' } : {}),
+        h('b', null, 'Saved: ' + c.no + ', ' + money(c.amt) + '. '),
+        'Write ' + c.no + ' on the card.',
+        c.from === 'free'
+          ? ' Given free: nothing to ring up.'
+          : h(
+              'p',
+              null,
+              h('b', null, 'On the register: '),
+              'add a custom item named "Gift card" for ' +
+                money(c.amt) +
+                ", with tax off (a gift card isn't taxed when sold). Take the money as usual.",
+            ),
+        boxBtns(
+          d.sold.at,
+          () => {
+            voidCard(c);
+            A.save();
+            d.sold = null;
+            out.replaceChildren();
+            toast('Undone. The card stays in the history at $0.');
+          },
+          () => {
+            d.sold = null;
+            d.sell = false;
+            A.route();
+          },
+          h('a', { href: '#/gift/' + c.id }, 'Open the card ›'),
+        ),
+      );
+    };
     const btn = h('button', { class: 'btn', type: 'button' }, 'Save the card');
     btn.onclick = () => {
       const a = A.amt(amt.value);
@@ -594,46 +670,17 @@
         return toast('That number is already on the list. Look it up above.', { mood: 'thinking' });
       okFirst(btn.parentNode, a > L.add, 'Over ' + money(L.add) + ': a manager OKs a new card this big.', ok => {
         const c = make({ kind: 'gift', amt: a, no: typed, who: who.value, from: canBoss() ? from.value : 'sold', ok });
+        D().sold = { id: c.id, at: c.at };
+        D().sell = true;
         A.save();
-        D().sell = false;
         amt.value = no.value = who.value = '';
-        out.replaceChildren(
-          h(
-            'div',
-            { class: 'msg', role: 'status' },
-            h('b', null, 'Saved: ' + c.no + ', ' + money(c.amt) + '. '),
-            'Write ' + c.no + ' on the card. ',
-            c.from === 'free'
-              ? 'Given free: nothing to ring up.'
-              : h(
-                  'span',
-                  null,
-                  h('b', null, 'On the register: '),
-                  'add a custom item named "Gift card" for ' +
-                    money(c.amt) +
-                    ", with tax off (a gift card isn't taxed when sold). Take the money as usual.",
-                ),
-            ' ',
-            h('a', { href: '#/gift/' + c.id }, 'Open the card ›'),
-          ),
-        );
-        A.undoToast(
-          'Saved gift card ' + c.no + ' for ' + money(c.amt) + '.',
-          () => {
-            voidCard(c);
-            A.save();
-            out.replaceChildren();
-            toast('Undone. The card stays in the history at $0.');
-          },
-          15000,
-          null,
-          { item: 'gc' + c.id },
-        );
+        out.replaceChildren(soldBox() || '');
       });
     };
+    if (d.sold) out.append(soldBox() || '');
     return h(
       'details',
-      { class: 'card gcsell', open: open ? '' : null, ontoggle: e => (D().sell = e.currentTarget.open) },
+      { class: 'card gcsell', open: open || d.sold ? '' : null, ontoggle: e => (D().sell = e.currentTarget.open) },
       h('summary', null, h('b', null, '+ Sell a new gift card')),
       h('label', { class: 'f' }, 'Amount ($)', amt),
       h('label', { class: 'f' }, 'Card number (printed on it)', no),
@@ -653,8 +700,13 @@
   }
   // fixp3 (p08): managers and the owner give store credit right here: a box of books bought as a lot (price them
   // later), a return, or something else (say why). The name and phone go in the private area, like the rest.
+  // fixp5 (p13): a manager gave $64.19 for a return here while the same refund waited for the owner. Now store credit for
+  // a return runs the return flow's limit (A.refundLim, the owner's number): over it, nothing is given and it goes to the
+  // owner like a refund. A refund still waiting for this customer can be closed by the credit ("Given as store credit").
+  // Every credit given here by anyone but the owner goes on the owner's list (While you were away, away.js A.creditLog).
   function creditBox() {
-    const amt = h('input', { inputmode: 'decimal', autocomplete: 'off', placeholder: '30.00' }),
+    const d = D(),
+      amt = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'type amount' }),
       why = h(
         'select',
         null,
@@ -662,71 +714,198 @@
         h('option', { value: 'return' }, 'Return'),
         h('option', { value: 'other' }, 'Other (say why)'),
       ),
-      note = h('input', { autocomplete: 'off', maxlength: '200', placeholder: 'Like: box of paperbacks' }),
-      who = h('input', { autocomplete: 'off', placeholder: 'Optional' }),
+      note = h('input', {
+        type: 'text',
+        autocomplete: 'off',
+        maxlength: '200',
+        placeholder: 'Like: box of paperbacks',
+      }),
+      who = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Optional' }),
       ph = h('input', { type: 'tel', autocomplete: 'off', placeholder: 'Optional' }),
-      out = h('div', { 'aria-live': 'polite' });
+      out = h('div', { 'aria-live': 'polite' }),
+      waitBox = h('div', { class: 'gcwait' });
+    const guard = () => !ownerNow() && !!A.refundLim;
+    let wait = null,
+      tick = null;
+    // a refund for this customer still waiting for the owner (same phone, or the same amount sent today)
+    const findWait = () => {
+      const L = why.value === 'return' && A.creditWaiting ? A.creditWaiting(A.amt(amt.value), ph.value) : [];
+      wait = L[0] || null;
+      tick = wait ? h('input', { type: 'checkbox', checked: true }) : null;
+      waitBox.replaceChildren(
+        wait
+          ? h(
+              'label',
+              { class: 'msg warn gcwaitline' },
+              tick,
+              h(
+                'span',
+                null,
+                h(
+                  'b',
+                  null,
+                  'A ' +
+                    money(+wait.amt) +
+                    ' refund for this customer is waiting for the owner (sent ' +
+                    hm(wait.sent) +
+                    '). ',
+                ),
+                'Give it as this store credit instead. That closes the refund request, so it is not given twice.',
+              ),
+            )
+          : '',
+      );
+    };
+    [amt, ph].forEach(x => x.addEventListener('input', findWait));
+    why.addEventListener('change', findWait);
+    const gaveBox = () => {
+      const g = d.gave;
+      if (!g) return null;
+      if (g.asked)
+        return h(
+          'div',
+          Object.assign({ class: 'msg warn gcasked' }, fresh(g.at) ? { role: 'status' } : {}),
+          h('b', null, 'Over your ' + money(g.lim) + ' limit: not given. '),
+          '✓ Sent to the owner at ' +
+            hm(g.at) +
+            ' (needed today). Say: "Let me check with the owner. They\'ll get back to you." If the owner says yes, they give it from their login.',
+          boxBtns(g.at, null, () => {
+            d.gave = null;
+            A.route();
+          }),
+        );
+      const c = byId(g.id);
+      if (!c || (c.hist || []).some(x => x.void)) return (d.gave = null);
+      return h(
+        'div',
+        Object.assign({ class: 'msg gcgave' }, fresh(g.at) ? { role: 'status' } : {}),
+        h('b', null, 'Saved: store credit ' + c.no + ', ' + money(c.amt) + '. '),
+        'Give them the number ' + c.no + ' (on their receipt or a slip). ',
+        g.wait ? h('b', null, 'The waiting refund is closed: given as store credit ' + c.no + '. ') : null,
+        g.log ? 'The owner sees it on their list. ' : null,
+        slipRow(c),
+        boxBtns(
+          g.at,
+          () => {
+            voidCard(c);
+            if (g.log && A.creditUndo) A.creditUndo(g.log);
+            if (g.wait && A.creditClose) A.creditClose(g.wait, '', g.said);
+            A.save();
+            d.gave = null;
+            out.replaceChildren();
+            toast('Undone. It stays in the history at $0.');
+          },
+          () => {
+            d.gave = null;
+            A.route();
+          },
+          [
+            c.from === 'lot' ? h('a', { href: '#/usedin' }, 'Price the books later ›') : null,
+            c.from === 'lot' ? ' ' : null,
+            h('a', { href: '#/gift/' + c.id }, 'Open it ›'),
+          ],
+        ),
+      );
+    };
     const btn = h(
       'button',
       {
         class: 'btn',
         type: 'button',
         onclick: () => {
-          const a = A.amt(amt.value);
+          const a = A.amt(amt.value),
+            nt = note.value.trim(),
+            isRet = why.value === 'return';
           if (!(a > 0)) return toast('Type the amount of store credit, like 30', { mood: 'thinking' });
-          if (why.value === 'other' && !note.value.trim())
+          if (why.value === 'other' && !nt)
             return toast('Say why in the note, so the history makes sense later.', { mood: 'thinking' });
-          const c = make({ kind: 'credit', amt: a, who: who.value, from: why.value, note: note.value.trim() });
+          const L = guard() ? A.refundLim() : 0,
+            w = wait && tick && tick.checked ? wait : null,
+            at = new Date().toISOString();
+          // over the limit (or no limit set): the return flow's path, nothing given
+          if (guard() && isRet && (!L || a > L)) {
+            const phone = ph.value.trim(),
+              e = A.creditLog({ amt: a, ok: false, lim: L, note: nt, phone, sent: at }),
+              q =
+                'A customer wants a refund or return: ' +
+                money(a) +
+                ' store credit asked, over the ' +
+                money(L) +
+                ' limit. Not given yet.' +
+                (nt ? ' Note: ' + nt : '') +
+                (phone ? ' Customer: ' + phone : '') +
+                (w ? ' (Instead of the ' + money(+w.amt) + ' refund sent at ' + hm(w.sent) + '.)' : '');
+            if (A.ownerAsk) {
+              A.ownerAsk(q, true, false, { quiet: true });
+              const k = A.knowMine && A.knowMine().find(x => x.q === ('TODAY: ' + q).slice(0, 1200));
+              if (k) e.askId = k.id;
+            }
+            A.save();
+            d.gave = { asked: e.id, lim: L, at };
+            out.replaceChildren(gaveBox());
+            return;
+          }
+          const e = guard()
+              ? A.creditLog(
+                  Object.assign(
+                    { amt: a, ok: true, note: 'Given on Gift cards' + (nt ? ': ' + nt : '') },
+                    isRet
+                      ? { lim: L }
+                      : {
+                          sit: 'other',
+                          how: null,
+                          res: null,
+                          note: 'Store credit (' + FROM[why.value] + ')' + (nt ? ': ' + nt : ''),
+                        },
+                  ),
+                )
+              : null,
+            c = make(
+              Object.assign(
+                { kind: 'credit', amt: a, who: who.value, from: why.value, note: nt },
+                e ? Object.assign({ link: e.id }, isRet ? { id: 'rt-' + e.id } : {}) : {},
+              ),
+            );
+          if (e) e.card = c.no;
           if (ph.value.trim()) keepPriv(c.id, { ph: ph.value });
+          const said = w ? 'Given as store credit ' + c.no + ' instead, by ' + A.me() + '. Nothing more to do.' : '';
+          if (w && A.creditClose) A.creditClose(w.id, c.no, said);
+          d.gave = { id: c.id, at: c.at, log: e ? e.id : '', wait: w ? w.id : '', said };
           A.save();
           amt.value = note.value = who.value = ph.value = '';
-          out.replaceChildren(
-            h(
-              'div',
-              { class: 'msg', role: 'status' },
-              h('b', null, 'Saved: store credit ' + c.no + ', ' + money(c.amt) + '. '),
-              'Give them the number ' + c.no + ' (on their receipt or a slip). ',
-              slipRow(c),
-              ' ',
-              c.from === 'lot' ? h('a', { href: '#/usedin' }, 'Price the books later ›') : null,
-              c.from === 'lot' ? ' ' : null,
-              h('a', { href: '#/gift/' + c.id }, 'Open it ›'),
-            ),
-          );
-          A.undoToast(
-            'Gave store credit ' + c.no + ' for ' + money(c.amt) + '.',
-            () => {
-              voidCard(c);
-              A.save();
-              out.replaceChildren();
-              toast('Undone. It stays in the history at $0.');
-            },
-            15000,
-            null,
-            { item: 'gc' + c.id },
-          );
+          findWait();
+          out.replaceChildren(gaveBox() || '');
         },
       },
       'Give store credit',
     );
+    if (d.gave) out.append(gaveBox() || '');
     return h(
       'details',
-      { class: 'card gccredit' },
+      { class: 'card gccredit', open: d.gave ? '' : null },
       h('summary', null, h('b', null, '+ Give store credit')),
       h('label', { class: 'f' }, 'Amount ($)', amt),
       h('label', { class: 'f' }, 'Why', why),
       h('label', { class: 'f' }, 'Note', note),
       h('label', { class: 'f' }, 'Name (optional)', who),
       canKeep() ? h('label', { class: 'f' }, 'Phone (managers and the owner only)', ph) : '',
+      guard() && A.refundLim()
+        ? h(
+            'p',
+            { class: 'small gclim' },
+            'A return over ' + money(A.refundLim()) + ' (your refund limit) goes to the owner first, like a refund.',
+          )
+        : '',
+      waitBox,
       h('div', { class: 'row' }, btn),
       hint('No money changes hands now. They spend it at the counter later, a bit at a time.'),
       out,
     );
   }
   function paperBox() {
-    const no = h('input', { autocomplete: 'off', placeholder: 'If the paper has one' }),
-      who = h('input', { autocomplete: 'off' }),
-      amt = h('input', { inputmode: 'decimal', autocomplete: 'off' }),
+    const no = h('input', { type: 'text', autocomplete: 'off', placeholder: 'If the paper has one' }),
+      who = h('input', { type: 'text', autocomplete: 'off' }),
+      amt = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'type amount' }),
       day = h('input', { type: 'date', max: today() }),
       kind = h(
         'select',
@@ -863,14 +1042,34 @@
   }
   // fixp4 (p10): Shopify POS has no checked steps for spending this app's cards, so the words say what is true and
   // send the rest to the owner (frontdesk.js RING.credit says the same)
-  const regSay = (c, use, more) =>
-    'ring the sale, take ' +
-    money(use) +
-    ' off as a custom discount or a payment named "' +
-    (c.kind === 'credit' ? 'Store credit ' : 'Gift card ') +
-    c.no +
-    '" (ask the owner which way your register does it)' +
-    (more > 0 ? ', the rest (' + money(more) + ') in cash or card.' : '. Nothing more to take.');
+  // fixp5 (p14): once the owner picks the way (#/giftlist, gift[site].set.reg), the clerk gets that one way
+  const regWay = () => {
+    const w = (((S().gift || {})[S().site] || {}).set || {}).reg;
+    return w === 'discount' || w === 'payment' ? w : '';
+  };
+  const regSay = (c, use, more) => {
+    const nm = '"' + (c.kind === 'credit' ? 'Store credit ' : 'Gift card ') + c.no + '"',
+      w = regWay();
+    return (
+      'ring the sale, take ' +
+      money(use) +
+      (w === 'discount'
+        ? ' off as a custom discount named ' + nm
+        : w === 'payment'
+          ? ' as a custom payment named ' + nm
+          : ' off as a custom discount or a payment named ' + nm + ' (ask the owner which way your register does it)') +
+      (more > 0 ? ', the rest (' + money(more) + ') in cash or card.' : '. Nothing more to take.')
+    );
+  };
+  // Ring up a sale's gift card step (frontdesk.js), once the owner picked; null keeps its own words
+  A.giftRegStep = () =>
+    !A.viewOn || !A.viewOn('gift')
+      ? null
+      : regWay() === 'discount'
+        ? 'Take the card\'s part off as a custom discount named "Store credit SC-…" (or "Gift card GC-…").'
+        : regWay() === 'payment'
+          ? 'Take the card\'s part as a custom payment named "Store credit SC-…" (or "Gift card GC-…").'
+          : null;
   function cardView(v, c) {
     const b = bal(c),
       L = lim(),
@@ -891,17 +1090,35 @@
     );
     if (isMgr() && c.from === 'lot')
       v.append(h('p', { class: 'small' }, h('a', { href: '#/usedin' }, 'Price the books later (Used books) ›')));
-    if (d.done && d.done.id === c.id)
+    if (d.done && d.done.id === c.id) {
+      const dn = d.done;
       v.append(
         h(
           'div',
-          { class: 'msg gcdone', role: 'status' },
-          h('b', null, 'Used ' + money(d.done.use) + ' at ' + hm(d.done.at) + '. Left on the card: ' + money(b) + '. '),
+          Object.assign({ class: 'msg gcdone' }, fresh(dn.at) ? { role: 'status' } : {}),
+          h('b', null, 'Used ' + money(dn.use) + ' at ' + hm(dn.at) + '. Left on the card: ' + money(b) + '. '),
           h('b', null, 'On the register: '),
-          regSay(c, d.done.use, d.done.more) + ' ',
+          regSay(c, dn.use, dn.more) + ' ',
           h('a', { href: '#/ringup/credit' }, 'All the steps ›'),
+          boxBtns(
+            dn.at,
+            () => {
+              const c3 = byId(c.id) || c;
+              if (D().done && D().done.at === dn.at) D().done = null;
+              if ((c3.hist || []).some(x => x.undo === dn.line)) return A.route();
+              c3.hist.push(line(dn.use, 'Undo of ' + money(dn.use) + ' at ' + hm(dn.at), { undo: dn.line }));
+              A.save();
+              A.route();
+              toast('Put back: ' + money(dn.use) + ' on ' + c3.no + '.');
+            },
+            () => {
+              D().done = null;
+              A.route();
+            },
+          ),
         ),
       );
+    }
     if (b < 0)
       v.append(
         h(
@@ -927,13 +1144,20 @@
       );
     else {
       const total = h('input', {
+        type: 'text',
         inputmode: 'decimal',
         autocomplete: 'off',
-        placeholder: '0.00',
+        placeholder: 'type amount',
         value: d.total,
         'aria-describedby': 'gcsay',
       });
-      const note = h('input', { autocomplete: 'off', maxlength: '200', placeholder: 'Optional', value: d.note });
+      const note = h('input', {
+        type: 'text',
+        autocomplete: 'off',
+        maxlength: '200',
+        placeholder: 'Optional',
+        value: d.note,
+      });
       const say = h('p', { id: 'gcsay', class: 'gcsay', 'aria-live': 'polite' });
       const btn = h('button', { class: 'btn', type: 'button', disabled: true }, 'Use');
       const redo = () => {
@@ -984,22 +1208,8 @@
           c2.hist.push(ln);
           A.save();
           d.total = d.note = '';
-          d.done = { id: c2.id, use: u2.use, more: u2.more, at: ln.at };
+          d.done = { id: c2.id, use: u2.use, more: u2.more, at: ln.at, line: ln.id };
           sendNow();
-          A.undoToast(
-            'Used ' + money(u2.use) + ' on ' + c2.no + '. Left: ' + money(bal(c2)) + '.',
-            () => {
-              const c3 = byId(c2.id) || c2;
-              if (D().done && D().done.at === ln.at) D().done = null;
-              c3.hist.push(line(u2.use, 'Undo of ' + money(u2.use) + ' at ' + hm(ln.at), { undo: ln.id }));
-              A.save();
-              A.route();
-              toast('Put back: ' + money(u2.use) + ' on ' + c3.no + '.');
-            },
-            15000,
-            null,
-            { item: 'gc' + c2.id },
-          );
           A.route();
         });
       };
@@ -1069,15 +1279,20 @@
   }
   // Managers and the owner: the name, a private phone for store credit, and a balance fix (kept as a line, with why).
   function mgrBox(c) {
-    const who = h('input', { autocomplete: 'off', value: nameOf(c), 'aria-label': 'Name' });
+    const who = h('input', { type: 'text', autocomplete: 'off', value: nameOf(c), 'aria-label': 'Name' });
     const ph = h('input', {
       type: 'tel',
       autocomplete: 'off',
       value: phoneOf(c.id),
       'aria-label': 'Phone (managers only)',
     });
-    const fixTo = h('input', { inputmode: 'decimal', autocomplete: 'off', 'aria-label': 'Correct balance ($)' });
-    const why = h('input', { autocomplete: 'off', maxlength: '200', 'aria-label': 'Why' });
+    const fixTo = h('input', {
+      type: 'text',
+      inputmode: 'decimal',
+      autocomplete: 'off',
+      'aria-label': 'Correct balance ($)',
+    });
+    const why = h('input', { type: 'text', autocomplete: 'off', maxlength: '200', 'aria-label': 'Why' });
     const op = openMgr === c.id;
     openMgr = '';
     return h(
@@ -1266,6 +1481,44 @@
             box('newMax', L.add),
             " needs a manager's or your PIN.",
           ),
+          // fixp5 (p14): how the register takes a card's part, picked once; staff then get that one way
+          (() => {
+            const w = regWay(),
+              pick = (k, t) =>
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    'aria-pressed': String(w === k),
+                    onclick: () => {
+                      G().set.reg = k;
+                      A.save();
+                      toast(
+                        'Saved: staff take it ' + (k === 'discount' ? 'as a custom discount.' : 'as a custom payment.'),
+                      );
+                      A.route();
+                    },
+                  },
+                  (w === k ? '✓ ' : '') + t,
+                );
+            return h(
+              'div',
+              { class: 'gcregway' },
+              h('h3', { class: 'small', id: 'gcregq' }, 'On the register, a card pays…'),
+              h(
+                'div',
+                { class: 'row', role: 'group', 'aria-labelledby': 'gcregq' },
+                pick('discount', 'As a custom discount'),
+                pick('payment', 'As a custom payment'),
+              ),
+              h(
+                'p',
+                { class: 'small muted' },
+                w ? 'Staff see only this way.' : 'Until you pick, staff are told to ask you which way.',
+              ),
+            );
+          })(),
         ),
       );
     }
@@ -1320,13 +1573,16 @@
   });
   if (A.addScreenTips)
     A.addScreenTips({
-      gift: 'Type the card number or the name, tap Find, then type the sale total. The app says what the card pays and what to collect.',
+      // fixp5 (p14): the front desk finds cards by number only (names are manager-only), so the tip says so
+      gift: 'Type the card number, tap Find, then type the sale total. The app says what the card pays and what to collect. Managers can also look a card up by name.',
     });
   // Learn: a short rough guide in the counter's cash lesson
   const B = window.SSBasicsData;
   if (B) {
     B.learnAt = Object.assign(B.learnAt || {}, { gift: ['drawer'], giftlist: ['drawer', 'cash'] });
     const les = B.lessons && B.lessons.drawer;
+    // fixp5 (p13): the drawer lesson's one-line tip (bills on the drawer) is off-topic here: the strip names the lesson
+    if (les) les.tipOff = [...new Set([...(les.tipOff || []), 'gift', 'giftlist'])];
     if (les && Array.isArray(les.deep) && !les.deep.some(x => /^Gift cards/.test(x.t)))
       les.deep.push({
         t: 'Gift cards and store credit (rough guide, not a rule)',

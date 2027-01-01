@@ -27,7 +27,8 @@
   // Wave 3 (zv275): a lesson written for managers can carry a tip for staff (tipStaff); staff see that one instead.
   // w24 (a01): a tip about one job (a fire, "profit is on paper") showed on screens it doesn't fit (Team logins, Today's
   // sales). A lesson with tipOn shows its tip only on those screens; elsewhere the strip names the lesson.
-  const tipOf = (l, id) => l.tipOn && !l.tipOn.includes(id) ? l.t : (l.tipStaff && (RANK[A.state().tier] || 1) < (RANK[l.who] || 3) ? l.tipStaff : l.tip);
+  // fixp5 (p13): tipOff [view ids]: screens where the tip is off-topic (gift cards and the drawer's bill tip)
+  const tipOf = (l, id) => (l.tipOn && !l.tipOn.includes(id)) || (l.tipOff && l.tipOff.includes(id)) ? l.t : (l.tipStaff && (RANK[A.state().tier] || 1) < (RANK[l.who] || 3) ? l.tipStaff : l.tip);
   const learn = id => (window.SSLearnData || {})['lesson:'+id] || {};
   // Store-type words (Dec 24): lines about books in general read in this store's words; a bookstore's stay as written
   // anchor 17 (a09): a missing line never prints as "null" under Learn this

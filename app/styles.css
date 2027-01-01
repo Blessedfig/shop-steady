@@ -1724,3 +1724,6 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
 .retnext[hidden]{display:none}
 .rushrow{gap:.4rem;margin:.2rem 0 .6rem}
 .rushrow .btn{flex:1 1 auto}
+/* fixp5 (p14): gift card phone boxes at the standard field size; the result box buttons */
+.gccredit input[type=tel],.gcmgr input[type=tel]{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.7rem .85rem;min-height:48px;width:100%;color:var(--ink)}
+.gcbtns{margin-top:.5rem;gap:.5rem;align-items:center}.gcwaitline{display:flex;gap:.5rem;align-items:flex-start}.gcwaitline input{flex:none;width:1.3rem;height:1.3rem;margin-top:.15rem}
