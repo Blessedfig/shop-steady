@@ -491,6 +491,18 @@
     return 99;
   }
 
+  // kinds (k03): on January 1 the new year has nothing in it, so the page opens on last year when that one has sales
+  async function openYear() {
+    const t = thisYear();
+    try {
+      const a = await yearOf(t);
+      if (!a || a.err || a.salesTotal > 0) return t;
+      const b = await yearOf(t - 1);
+      return b && b.salesTotal > 0 ? t - 1 : t;
+    } catch (e) {
+      return t;
+    }
+  }
   // ---------- view ----------
   async function view(v) {
     v.append(
@@ -505,14 +517,16 @@
       return;
     }
     const c = C(),
-      y = c.year && c.year <= thisYear() ? +c.year : thisYear();
+      y = c.year && c.year <= thisYear() ? +c.year : await openYear();
     v.append(
       h(
         'p',
         { class: 'small cmppriv' },
         '🔒 Only you see this screen. ' +
           (FX()
-            ? 'Your selling floor, shelf feet and weekly hours live in Store facts, so every screen uses the same numbers (your hours stay owner only). The other numbers you type stay on this device.'
+            ? 'Your selling floor' +
+              (A.suits({ only: ['bookstore', 'retail'] }) ? ', shelf feet' : '') +
+              ' and weekly hours live in Store facts, so every screen uses the same numbers (your hours stay owner only). The other numbers you type stay on this device.'
             : 'Typed numbers stay on this device.') +
           ' None of it ever goes on your website.',
       ),
@@ -538,7 +552,7 @@
       'select',
       { 'aria-label': 'Kind of business' },
       Object.keys(A.D.BUSINESS_TYPES)
-        .concat(['rental'])
+        .concat(A.words().isBook || rentOn(c, type) ? ['rental'] : [])
         .map(k => h('option', { value: k, selected: k === type }, typeName(k))),
     );
     tsel.addEventListener('change', () => {
@@ -718,7 +732,7 @@
     // ---- each comparison ----
     rows.forEach(k => box.append(metricCard(k, me, tfor(k), st, cty)));
     box.append(
-      sectionsCard(),
+      ...(A.suits({ only: ['bookstore', 'retail'] }) ? [sectionsCard()] : []),
       incomeCard(me, st, cty),
       h(
         'a',

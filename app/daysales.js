@@ -133,6 +133,11 @@
     out.net = r2(out.net);
     return out;
   }
+  // kinds (k06): what a day's total still has no cash, card or gift card typed for
+  const unsplit = x =>
+    x.cash == null && x.card == null
+      ? 0
+      : Math.max(0, r2((+x.total || 0) - (+x.cash || 0) - (+x.card || 0) - (+x.gcPaid || 0)));
   // Adds the typed days Shopify doesn't have to a sales total ({net, cogs, lines, days, ...} or null; weekly.js).
   function mix(s, from, to) {
     const t = typed(from, to, S().site, new Set((s && s.days) || []));
@@ -161,6 +166,8 @@
         ),
         {},
       ),
+      // kinds (k06): the part of those days with no cash, card or gift card typed for it
+      ccGap: r2(t.filter(x => x.cash != null || x.card != null).reduce((a, x) => a + unsplit(x), 0)),
       shopLines: b.lines,
       lines: b.lines + t.length,
     });
@@ -1019,7 +1026,9 @@
                 h(
                   'a',
                   { href: '#/owed' },
-                  'Sales in includes ' + money(m.invIn) + ' of invoices paid, not rung on the register ›',
+                  'Sales in includes ' +
+                    money(m.invIn) +
+                    away(' of invoices paid, not rung on the register ›', ' of invoices paid ›'),
                 ),
               )
             : '',
@@ -1095,7 +1104,11 @@
                   ? 'Type a day not rung up here'
                   : "Add today's sales",
             ),
-            h('a', { class: 'btn sm ghost', href: '#/sales/import' }, 'Bring in from another register'),
+            h(
+              'a',
+              { class: 'btn sm ghost', href: '#/sales/import' },
+              away('Bring in from another register', 'Bring in from another app'),
+            ),
           ),
           // Dec 27 (a07): a finished month in one file for the accountant (the Tax year figures, books.js).
           // Once the month is closed, the "<Month> is closed" card below has the same button: show it once.
@@ -2044,7 +2057,7 @@
     ' of ' +
     m.gap.of +
     ' days: ' +
-    (ringsHere() ? 'ring them up or type them.' : 'connect your register or type them.');
+    (ringsHere() ? 'ring them up or type them.' : away('connect your register or type them.', 'type them.'));
   const beforeTax = m =>
     m.taxUnknown ? ' This is before sales tax: some days have no sales tax typed and there is no rate yet.' : '';
   // "Paid out this month: $2,200, incl. January rent (counts in January). "
@@ -6280,9 +6293,47 @@
     { id: 'gifts', n: 'Gifts & cards', tax: true, m: 50 },
     { id: 'food', n: 'Food & drink', tax: true, m: 40 },
   ];
+  // kinds (k01, k05, k09): names that fit the store. Ids already on saved days and goals keep their old names (deptName);
+  // no margin is guessed for these kinds (none checked): the owner can type one.
+  const KIND_DEPT = [
+    [
+      ['cafe'],
+      [
+        ['books', 'Drinks'],
+        ['food', 'Food'],
+        ['beans', 'Beans and retail'],
+      ],
+    ],
+    [
+      ['games'],
+      [
+        ['books', 'Cards'],
+        ['board', 'Board games'],
+        ['minis', 'Minis and paints'],
+        ['events', 'Events'],
+      ],
+    ],
+    [
+      ['cleaning'],
+      [
+        ['books', 'Regular homes'],
+        ['onetime', 'One-time cleans'],
+        ['offices', 'Offices'],
+      ],
+    ],
+  ];
+  const kindDepts = () => {
+    const t = A.site && (A.site() || {}).type,
+      k = KIND_DEPT.find(x => x[0].includes(t)),
+      tax = !(t === 'cleaning' && ((S().setup || {})[S().site] || {}).svcTax === 'no');
+    return k ? k[1].map(([id, n]) => ({ id, n, tax, m: null })) : DEPT0();
+  };
+  const deptName = id => (DEPT0().find(x => x.id === id && id !== 'books') || { n: 'Other' }).n;
+  // A business that works at the customer's place has no register: the same lines without the word
+  const away = (shop, out) => (A.noCounter && A.noCounter() ? out : shop);
   const deptsOf = site => {
     const l = ((S().cashflow || {})[site && site !== 'all' ? site : S().site] || {}).depts;
-    return Array.isArray(l) && l.length ? l : DEPT0();
+    return Array.isArray(l) && l.length ? l : kindDepts();
   };
   // What is taxed differently, in plain words, with the state's tax site (facts.js). Food, candy, soda, gift cards.
   // fixp13 (p27): own:true puts the store's own department Taxed ticks first (Ring up a sale, Ask), when it set them
@@ -6321,7 +6372,7 @@
     const ids = [...new Set(L.map(x => x.id).concat(...list.map(x => Object.keys(x.dept))))],
       rows = ids
         .map(id => {
-          const d = L.find(x => x.id === id) || { id, n: 'Other', m: null },
+          const d = L.find(x => x.id === id) || { id, n: deptName(id), m: null },
             amt = r2(list.reduce((a, x) => a + (+x.dept[id] || 0), 0));
           return { id, n: d.n, tax: d.tax, m: d.m, amt, gross: d.m != null ? r2((amt * d.m) / 100) : null };
         })
@@ -6409,7 +6460,11 @@
             h(
               'p',
               { class: 'small muted' },
-              "Sales before tax for the whole year, from your register's yearly sales by department (or product type) report.",
+              'Sales before tax for the whole year' +
+                away(
+                  ", from your register's yearly sales by department (or product type) report.",
+                  ', by kind of job.',
+                ),
             ),
             L.map((d, i) => h('label', { class: 'f' }, d.n + ' ($)', ins[i])),
             h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Save'), msg),
@@ -6490,7 +6545,11 @@
       'details',
       { class: 'deptsplit', open: open || null },
       h('summary', null, 'Split by department (optional)'),
-      h('p', { class: 'small muted' }, "Sales before tax, from your register's sales by department or product type."),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Sales before tax' + away(", from your register's sales by department or product type.", ', by kind of job.'),
+      ),
       L.map(x =>
         h(
           'label',
@@ -6790,11 +6849,13 @@
     const ga = giftDay(d),
       gl = { gcSold: ga.sold, gcPaid: ga.used },
       gcOn = (A.viewOn && A.viewOn('gift')) || !!(e && (e.gcSold || e.gcPaid)) || ga.sold > 0 || ga.used > 0;
+    // kinds (k05): homes pay by check and bank app; no column of its own, so the two boxes say where each goes
+    const lblOf = (k, l) => away(l, { cash: 'Cash and checks ($)', card: 'Card or bank app ($)' }[k] || l);
     const inp = (k, label, help) =>
       h(
         'label',
         { class: 'f', style: !gcOn && gl[k] != null ? 'display:none' : null },
-        label,
+        lblOf(k, label),
         h('input', {
           type: 'text', // Dec 27 (a02): takes "1,250" and "$1,250"
           name: k,
@@ -6856,6 +6917,26 @@
         if (v !== '') x[k] = r2(A.amt(v));
       });
       ccSay.textContent = ccOff(x);
+      // kinds (k06): cash typed and card left empty (or the other way): one tap fills in the rest. Never asked for twice.
+      const one = (x.cash == null) !== (x.card == null) && x.total > 0 ? (x.cash == null ? 'cash' : 'card') : '',
+        rest = one ? r2(x.total + (x.tips || 0) - (x.cash || 0) - (x.card || 0) - (x.gcPaid || 0)) : 0;
+      if (rest > 0.005 && !ccSay.textContent)
+        ccSay.replaceChildren(
+          money(rest) + ' not split yet. ',
+          h(
+            'button',
+            {
+              class: 'btn sm ghost ccrest',
+              type: 'button',
+              onclick: () => {
+                const b = f.querySelector('input[name=' + one + ']');
+                b.value = rest.toFixed(2);
+                b.dispatchEvent(new Event('input', { bubbles: true }));
+              },
+            },
+            (one === 'card' ? 'Card: ' : 'Cash: ') + money(rest) + '?',
+          ),
+        );
       ccSay.hidden = !ccSay.textContent;
     };
     const taxUpd = () => {
@@ -6909,7 +6990,9 @@
               (x.untaxed > 0 ? ', leaving out the ' + money(x.untaxed) + ' not taxed' : '') +
               (x.gcSold > 0 ? ', leaving out ' + money(x.gcSold) + ' of gift cards sold' : '') +
               '). Saved that way unless you type your own.'
-            : "Sales tax: can't tell yet. Type it from your register report, or tick No sales tax. Money asks for your rate.";
+            : "Sales tax: can't tell yet. Type it" +
+              away(' from your register report', '') +
+              ', or tick No sales tax. Money asks for your rate.';
     };
     const ask = h('div', { class: 'msg small warn salesask', role: 'alert', hidden: true });
     const dpt = deptBoxes(e, dr); // fixp12 (p27): the optional split by department
@@ -7101,7 +7184,9 @@
             'This app rang up ' + money(rung.total) + ' on ' + A.fmtDate(d) + '. ',
             e
               ? 'The total typed here is used instead. Take this day out to go back to the receipts.'
-              : 'It counts already. Type a total only to replace it, like when another register was used too. ',
+              : 'It counts already. Type a total only to replace it, like when another ' +
+                  away('register', 'app') +
+                  ' was used too. ',
             e ? null : h('a', { href: '#/receipts/' + d }, 'See the receipts'),
           )
         : null,
@@ -7185,7 +7270,16 @@
           )
         : null,
       FIELDS.map(([k, l, hp, g]) => [
-        g ? h('h3', { class: 'fgroup' }, g) : null,
+        g
+          ? h(
+              'h3',
+              { class: 'fgroup' },
+              away(
+                g,
+                g.replace('From your register report', 'What customers paid').replace('More from the report', 'More'),
+              ),
+            )
+          : null,
         split && k === 'total'
           ? [splitBoxes(inp(k, l, hp), inp('untaxed', '', '')), dpt]
           : k === 'total'
@@ -7193,7 +7287,7 @@
             : split && k === 'untaxed'
               ? null
               : k === 'tax'
-                ? [inp(k, l, hp), taxBox]
+                ? [inp(k, l, away(hp, 'Optional.')), taxBox]
                 : k === 'untaxed'
                   ? untaxedBox(inp, l, hp)
                   : k === 'gcSold'
@@ -7869,7 +7963,7 @@
     return h(
       'details',
       { class: 'card', open: open ? '' : null, id: 'salesimport' },
-      h('summary', null, h('b', null, 'Bring in days from another register')),
+      h('summary', null, h('b', null, away('Bring in days from another register', 'Bring in days from another app'))),
       h(
         'ol',
         { class: 'small' },
@@ -7919,10 +8013,15 @@
         'Sales so far today: ' +
         (shop
           ? "Shopify isn't linked: see Orders › Today in Shopify POS, and type today's total at close."
-          : "check your register's daily report (X report), and type today's total at close."),
+          : away(
+              "check your register's daily report (X report), and type today's total at close.",
+              'add up what customers paid you today and type it.',
+            )),
       link: ["Type today's sales ›", '#/sales'],
       // on Today's sales itself (the boxes are right there): how to stop typing it
-      link2: shop ? ['Connect Shopify', '#/shopify'] : ['Bring in from your register', '#/sales/import'],
+      link2: shop
+        ? ['Connect Shopify', '#/shopify']
+        : [away('Bring in from your register', 'Bring in from another app'), '#/sales/import'],
     };
   }
   // w32 (a01, a04): on Today, managers and the owner with no register sending sales in get one button to type them
@@ -7959,7 +8058,8 @@
         // with more than one store, say which one these sales are for (they count for this store only)
         'Store manager and owner' + (A.liveSites().length > 1 ? ' · ' + A.site().name : ''),
         "Today's sales",
-        'What the register took in, one line a day. Money, Tax year and the weekly summary add it up.',
+        away('What the register took in', 'What customers paid you') +
+          ', one line a day. Money, Tax year and the weekly summary add it up.',
       ),
     );
     if (!isMgr()) return v.append(A.needLevel('manager', "Today's sales"));

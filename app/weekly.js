@@ -159,8 +159,29 @@
     const ex = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === 'Payroll' && !/^payroll:/.test(x.src || ''));
     const of = x => team.filter(p => p.tier !== 'owner' && A.samePerson && [x.payee, x.note].some(n => n && A.samePerson(p.n, n)));
     const ps = ex.map(of), all = ps.some(l => l.length !== 1);
-    return {amt:Math.round(ex.reduce((a, x) => a + (+x.amt || 0), 0)*100)/100, n:ex.length, skip:!ex.length ? null : all ? 'all' : new Set(ps.map(l => l[0].id)), names:all ? [] : ps.map(l => l[0].n)};
+    // kinds (k02): payroll taxes logged on their own were in no line of the week at all
+    const tax = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === 'Payroll taxes' && !/^payroll:/.test(x.src || '')).reduce((a, x) => a + (+x.amt || 0), 0);
+    return {tax:Math.round(tax*100)/100, last:ex.map(x => x.date).sort().pop() || '', amt:Math.round(ex.reduce((a, x) => a + (+x.amt || 0), 0)*100)/100, n:ex.length, skip:!ex.length ? null : all ? 'all' : new Set(ps.map(l => l[0].id)), names:all ? [] : ps.map(l => l[0].n)};
   }
+  // kinds (k02, k06, k10): a payroll for two weeks or a month, logged on one day, read as "Labor was 47% of sales". The
+  // days it covers: since the payroll logged before it, else the pay schedule. 0 when it is a weekly one or not known.
+  function payCovers(wk, pe){
+    if (!pe.amt) return 0;
+    const before = (S().exp || []).filter(x => x.site === S().site && x.cat === 'Payroll' && !/^payroll:/.test(x.src || '') && x.date && x.date < wk).map(x => x.date).sort().pop(),
+      gap = before ? Math.round((Date.parse(pe.last) - Date.parse(before)) / 864e5) : 0;
+    if (gap && gap <= 35) return gap > 10 ? Math.min(31, gap) : 0;
+    const PP = A.payPeriods; if (!PP || !PP.isSet || !PP.isSet()) return 0;
+    const q = PP.periodOf(pe.last), n = q && q.start && q.end ? Math.round((Date.parse(q.end) - Date.parse(q.start)) / 864e5) + 1 : 0;
+    return n > 10 ? Math.min(31, n) : 0;
+  }
+  // Labor for the % only (Left over keeps the cash paid): {cost, say}
+  function laborFor(wk, l, pe){
+    const days = payCovers(wk, pe); if (!days) return null;
+    const c = labor(wk); // the clock, as if nothing was logged
+    if (c.clockHours > 0 && c.clock > 0 && !c.unknown.length && !c.noPay.length) return {cost:c.cost, say:'from clock hours: the payroll logged covers '+days+' days'};
+    const paid = pe.amt + (l.tax || 0); return {cost:l.cost - paid + paid * 7 / days, say:'the payroll logged covers '+days+' days, so this week takes 7 of them'};
+  }
+  const lcost = a => a.l.pc ? a.l.pc.cost : a.l.cost;
   // Dec 27 (a05, a06): sales with no item costs showed gross profit = sales ("left over $5,009" on $6,293). Then item
   // costs are an estimate from the usual margin for the store's kind (the checked figure How you compare uses,
   // compare-data.js). The Weekly summary, Today and Money use this one rule. No checked margin for the kind: null.
@@ -185,7 +206,9 @@
   }
   async function week(wk){
     const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), dr = S().tier === 'owner' ? draws(wk) : 0, o = other(wk) - draws(wk) + rent.amt;
-    if (pe.amt){ l.exp = pe; l.cost += pe.amt; }
+    // Payroll taxes logged count once: pay from the clock or the schedule already has about 11% for them in it
+    if (pe.tax){ const t = l.cost > 0.005 ? Math.min(pe.tax, Math.round(pe.amt * A.PAYROLL_TAX * 100) / 100) : pe.tax; l.tax = t; l.taxIn = Math.round((pe.tax - t) * 100) / 100; l.cost += t; }
+    if (pe.amt){ l.exp = pe; l.cost += pe.amt; l.pc = laborFor(wk, l, pe); }
     // Only typed sales (no Shopify lines): there are no item costs, so stock bought that week (Expenses) stands in for them.
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
       s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && COGS_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
@@ -224,8 +247,8 @@
     const gm = x => !x.s ? dash('no sales in') : x.s.cogsEst ? gmEst(x) : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
     // Wave 8 (zv315 #2, zv322 #2): scheduled pay is marked as an estimate; missing pay is said next to Left over
     // Wave 9 (zv325 #4, zv324 #6): labor has the employer taxes in it, so say the pay and the taxes apart
-    const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0);
-      return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null]; };
+    const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0) - (x.l.tax || 0);
+      return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null, x.l.tax ? [h('br'), h('span',{class:'small muted paytaxexp'}, 'payroll taxes logged: '+money(x.l.tax))] : null]; };
     const lab = x => x.l.est ? [m(x.l.cost), ...split(x), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : [m(x.l.cost), ...split(x)];
     const warn = x => (x.l.noPayHot || []).length ? '⚠ pay missing for '+x.l.noPayHot.length+(x.l.noPayHot.length > 1 ? ' people' : ' person') : (x.l.unknown || []).length ? '⚠ no pay rate for '+x.l.unknown.length+(x.l.unknown.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
     // w23 (a03): hourly people with no hours or shifts that week (a store with no time clock): said on Left over itself,
@@ -246,7 +269,7 @@
     const shutBtns = x => { const D = A.daySales, f = firstSale(x.s.missDays || []), l = (x.s.missDays || []).filter(d => !f || d >= f);
       if (f) return [h('br'), openedBtn(f)].concat(l.length && l.length < 3 && D.canShut && D.canShut() ? l.map(d => [h('br'), h('button',{class:'linkbtn small weekshut',type:'button','data-day':d,onclick:() => D.markShut(d, true)},'Closed '+dayShort(d)+'?')]) : []);
       return l.length && l.length < 3 && D.canShut && D.canShut() ? l.map(d => [h('br'), h('button',{class:'linkbtn small weekshut',type:'button','data-day':d,onclick:() => D.markShut(d, true)},'Closed '+dayShort(d)+'?')]) : null; };
-    const lp = x => !x.s ? '—' : x.s.salesMiss ? [dash(laborWait(x)), shutBtns(x)] : pct(x.l.cost, x.s.net);
+    const lp = x => !x.s ? '—' : x.s.salesMiss ? [dash(laborWait(x)), shutBtns(x)] : x.l.pc ? [pct(lcost(x), x.s.net), h('br'), h('span',{class:'small muted laborspread'}, x.l.pc.say)] : pct(x.l.cost, x.s.net);
     // w18 (a03): every column says its week; services (the part not taxed) and products on lines of their own
     const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk), wkof = x => 'week of '+A.fmtDate(x.wk); // w33 (a08): not "dec 13"
     const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkof(x))];
@@ -294,7 +317,7 @@
   // w22 (a06): one labor % rule for this screen and Today: it waits for every open day's sales, and says which day
   const dayShort = d => new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
   const laborWait = x => { const l = x.s.missDays || []; return 'waits for sales on '+(l.length > 2 ? l.length+' days' : l.map(dayShort).join(' and ')); };
-  const laborSay = x => x.s.salesMiss ? ' Labor % '+laborWait(x)+'.' : x.s.net ? ' Labor was '+pct(x.l.cost, x.s.net)+' of sales.' : '';
+  const laborSay = x => x.s.salesMiss ? ' Labor % '+laborWait(x)+'.' : x.s.net ? ' Labor was '+pct(lcost(x), x.s.net)+' of sales'+(x.l.pc ? ' ('+x.l.pc.say+')' : '')+'.' : '';
   // Dec 27 (a04): days before the store's first sales, with no opening day saved: "Opened Dec 23?" saves that day (owner)
   const firstSale = days => { const B = A.books, D = A.daySales;
     if (!B || !B.isOwner || !B.isOwner() || !B.saveOpened || !days.length || (S().tax || {}).opened || B.openedFor(+days[0].slice(0, 4))) return '';
@@ -331,8 +354,10 @@
     // Anchor 10 (a08): how people paid, from the cash and card typed on Today's sales (tips are in them)
     // Dec 27 (a06): cash + card is more than Sales; say what is in it (sales tax, refunds, tips) on those days
     const cc = (a.s && a.s.cc) || {}, ccIn = [cc.tax > 0 && money(cc.tax)+' sales tax', cc.refunds + cc.returned > 0 && money(cc.refunds + cc.returned)+' refunds', cc.tips > 0 && money(cc.tips)+' tips', cc.gcSold > 0 && money(cc.gcSold)+' gift cards sold (not sales)'].filter(Boolean);
-    if (a.s && a.s.ccDays) out.push('How people paid this week: cash '+money(a.s.typedCash)+' · card '+money(a.s.typedCard)+(a.s.typedGc ? ' · gift cards '+money(a.s.typedGc) : '')+(a.s.ccDays < a.s.typedDays || a.s.shopLines ? ' ('+a.s.ccDays+(a.s.ccDays === 1 ? ' day' : ' days')+' with cash and card typed)' : '')+'.'
-      +(ccIn.length ? ' Customers paid '+money(a.s.typedCash + a.s.typedCard)+' (includes '+ccIn.join(', ').replace(/, ([^,]*)$/, ' and $1')+').' : ''));
+    // kinds (k06): "cash $148 · card $0. Customers paid $148" on a $612.40 day: what has no cash or card typed is said
+    const noSplit = (a.s && a.s.ccGap) || 0;
+    if (a.s && a.s.ccDays) out.push('How people paid this week: cash '+money(a.s.typedCash)+' · card '+(noSplit && !a.s.typedCard ? 'not typed' : money(a.s.typedCard))+(a.s.typedGc ? ' · gift cards '+money(a.s.typedGc) : '')+(a.s.ccDays < a.s.typedDays || a.s.shopLines ? ' ('+a.s.ccDays+(a.s.ccDays === 1 ? ' day' : ' days')+' with cash or card typed)' : '')+'.'
+      +(noSplit ? ' '+money(noSplit)+' not split yet.' : ccIn.length ? ' Customers paid '+money(a.s.typedCash + a.s.typedCard)+' (includes '+ccIn.join(', ').replace(/, ([^,]*)$/, ' and $1')+').' : ''));
     if (a.s && a.s.typedRet) out.push('Refunds and returns on the typed days: '+money(a.s.typedRet)+'. They are already taken out of the sales above.');
     // Anchor 8 (a04): tips are pay too: the total to hand out and report (the split per person waits on the owner)
     if (a.s && a.s.typedTips) out.push('Tips to hand out and report this week: '+money(a.s.typedTips)+'. Not sales, so not in the numbers above. Tips count as wages for payroll taxes. Give your payroll service the tips per person.');
@@ -341,6 +366,7 @@
     const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
     if (a.l.est) out.push(['Pay for '+names(a.l.estWho)+' is an estimate from the schedule: '+Math.round(a.l.estHours*10)/10+' scheduled hours x hourly pay, plus about '+Math.round(A.PAYROLL_TAX*100)+'% payroll taxes. Once they clock in, their clock-ins count instead. Commission or other pay is not in it.']);
     if (a.l.exp) out.push('Pay logged in Expenses (Payroll) this week: '+money(a.l.exp.amt)+'. It counts as labor'+(a.l.exp.skip === 'all' ? ', in place of the time clock and schedule this week.' : ' for '+names([...new Set(a.l.exp.names)])+', in place of their clock-ins.'));
+    if (a.l.tax || a.l.taxIn) out.push('Payroll taxes logged this week: '+money((a.l.tax || 0) + (a.l.taxIn || 0))+'. '+(a.l.taxIn ? (a.l.tax ? money(a.l.tax)+' counts as labor. The rest is not added again: p' : 'Not added again: p')+'ay from the clock or schedule already has about '+Math.round(A.PAYROLL_TAX*100)+'% for these taxes in it.' : 'They count as labor.'));
     // fixw37 (a05): one list of names. Those on Left over's warning are not named again here; in the week still going
     // the rest are "not clocked in yet"
     const hotS = new Set(a.l.noPayHot || []), cur = a.wk === weekStart(isoDay(new Date())),
@@ -351,8 +377,11 @@
     const miss = A.missedNote && A.missedNote(a.wk, addDays(a.wk, 6)); if (miss) out.push([...miss.childNodes]); // Dec 27 (a05): an open clock-in counts 0 h until fixed
     const nr = [...new Set(a.l.unknown.concat(a.l.noRate || []))];
     if (nr.length) out.push([names(nr)+(nr.length > 1 ? ' have' : ' has')+' no pay set, so their pay is not counted. ', h('a',{href:'#/team'},'Set pay on Team ›')]);
-    const lb = laborBench(), lpct = a.s && a.s.net ? a.l.cost / a.s.net * 100 : 0;
-    if (lpct > lb.hi) out.push('Labor was '+Math.round(lpct)+'% of sales. '+lb.say);
+    // kinds (k01): food cost beside the range the coffee shop guide gives (biztypes-data.js plan, marked rough there)
+    const fg = A.words().kind === 'food' && ((((A.D.BUSINESS_TYPES[(A.site() || {}).type] || {}).plan || {}).money) || []).find(r => /food/i.test(r[0]) && /%/.test(r[1]));
+    if (fg && a.s && a.s.net > 0 && !a.s.salesMiss && a.s.cogs > 0 && !a.s.cogsEst) out.push('Food cost: '+pct(a.s.cogs, a.s.net)+' of sales'+(a.s.cogsFrom === 'exp' ? ' (what you bought this week, so it jumps after a big order)' : '')+'. A rough guide is '+fg[1].replace(/ of sales$/, '')+', from the '+fg[2]+'.');
+    const lb = laborBench(), lpct = a.s && a.s.net ? lcost(a) / a.s.net * 100 : 0;
+    if (lpct > lb.hi) out.push('Labor was '+Math.round(lpct)+'% of sales'+(a.l.pc ? ' ('+a.l.pc.say+')' : '')+'. '+lb.say);
     // wave 10 (zv337 #3): say what the numbers do. Stock is money out the week it is paid; rent is spread over its month.
     // fixw35 (a05): the same words as Money and Tax year (A.books.stockSay), by how Tax year counts it this year
     if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && !a.same) out.push(a.stockSrc != null && A.books && A.books.stockSay ? A.books.stockSay(a.stockSrc) : 'Stock bought counts here the week you pay for it.');
@@ -439,7 +468,7 @@
   }
   // fixw34 (a03): the employer taxes on this week's pay are taken off Left over with labor, but the money only leaves
   // on payday (or the tax deposit): said on the set-aside line so it isn't read as left out
-  const empTax = a => { const c = a.l.cost - (a.l.exp ? a.l.exp.amt : 0); return c > 0 ? Math.round((c - c / (1 + A.PAYROLL_TAX)) * 100) / 100 : 0; };
+  const empTax = a => { const c = a.l.cost - (a.l.exp ? a.l.exp.amt : 0) - (a.l.tax || 0); return c > 0 ? Math.round((c - c / (1 + A.PAYROLL_TAX)) * 100) / 100 : 0; };
   // fixw39 (a03): tips on days staff clocked in are wages, so payroll tax is owed on them too (Money's tipsWho rule)
   const tipTax = a => { const D = A.daySales, t = isoDay(new Date()), z = addDays(a.wk, 6) < t ? addDays(a.wk, 6) : t;
     try { return D && D.tipsWho && z >= a.wk ? Math.round(D.tipsWho(a.wk, z).w * A.PAYROLL_TAX * 100) / 100 : 0; } catch(e){ return 0; } };
@@ -738,6 +767,6 @@
     pair(wk).then(([a]) => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No sales in for last week yet. ', h('a',{href:'#/sales'},'Type them on Today\'s sales'), shopReg() ? [' or ', h('a',{href:'#/shopify'},'connect Shopify')] : null, '.')); return; }
       // fixw38 (a04, a06): Free to spend first, then Left over by the Weekly summary's names
       return taxBits(a).catch(() => null).then(t => { const f = freeCalc(a, t);
-        c.append(h('p',null, f ? [h('b',null,'Free to spend: '+(f.v < 0 ? '−' : '')+whole(Math.abs(f.v))), ' · '] : '', 'Sales '+money(a.s.net)+' · ', h('a',{class:'wklabor',href:'#/timesheets/wk.'+wk}, a.s.salesMiss ? 'labor % '+laborWait(a) : 'labor '+pct(a.l.cost, a.s.net)+' of sales'), ' · '+leftName(a).toLowerCase()+' '+money(a.left)+(a.s.cogsEst ? ' (estimate: no item costs)' : '')+'. ', h('a',{href:'#/week/'+wk},'Details'))); }); })
+        c.append(h('p',null, f ? [h('b',null,'Free to spend: '+(f.v < 0 ? '−' : '')+whole(Math.abs(f.v))), ' · '] : '', 'Sales '+money(a.s.net)+' · ', h('a',{class:'wklabor',href:'#/timesheets/wk.'+wk}, a.s.salesMiss ? 'labor % '+laborWait(a) : 'labor '+pct(lcost(a), a.s.net)+' of sales'), ' · '+leftName(a).toLowerCase()+' '+money(a.left)+(a.s.cogsEst ? ' (estimate: no item costs)' : '')+'. ', h('a',{href:'#/week/'+wk},'Details'))); }); })
       .catch(() => { c.lastChild.remove(); c.append(h('p',{class:'small muted'},'Could not load last week.')); }); });
 })();

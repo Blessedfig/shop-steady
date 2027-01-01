@@ -129,8 +129,21 @@
       touched = s.touched || [];
     if (!touched.includes('wi')) s.wi = t.wi ? DEFAULTS.wi : t.noIncome ? 0 : null;
     if (!touched.includes('suta')) s.suta = t.wi ? DEFAULTS.suta : null;
+    if (jobWord() && !touched.includes('avgSale')) s.avgSale = JOB_PRICE;
     return s;
   }
+  // kinds (k05): a cleaning or lawn business sells jobs, not $22 sales. The price of one is the owner's own; until it is
+  // typed this is only a starting guess, and the settings say so.
+  const JOB = { cleaning: 'cleaning' },
+    JOB_PRICE = 150;
+  const jobWord = () => {
+    const A = window.SSApp;
+    return A && A.noCounter && A.noCounter() ? JOB[(A.site() || {}).type] || 'job' : '';
+  };
+  const moreSales = (n, avg) =>
+    jobWord()
+      ? num(n) + ' more ' + jobWord() + 's at ' + $$(avg, false) + ' each '
+      : num(n) + ' more ' + $$(avg, false) + ' sales ';
   // what $1 of business expense saves in tax for an owner of a sole-member LLC (Schedule C)
   // s.combined: the owner's own rate typed on Tax year (books.js); it wins, split in the same shares.
   function taxRate(s) {
@@ -576,10 +589,7 @@
             'At your ' +
               s.margin +
               '% margin: about ' +
-              num(items / d) +
-              ' more ' +
-              $$(s.avgSale, false) +
-              ' sales ' +
+              moreSales(items / d, s.avgSale) +
               PER_T[per] +
               '. The write-off makes the raise cheaper, but extra profit is taxed too, so to keep your profit where it was you still need the full cost back.' +
               (o.avgDay ? ' That is ' + pct(sales / 52 / (o.avgDay * 7), 1) + ' more than your average week.' : ''),
@@ -719,7 +729,13 @@
             '🧾',
             'Total cost to the store',
             $$(y.total / d),
-            $$(y.total / 52) + ' a week, ' + $$(y.total / 12) + ' a month, ' + $$(y.total, false) + ' a year.',
+            $$(y.total / 52) +
+              ' a week, ' +
+              $$(y.total / 12) +
+              ' a month, ' +
+              $$(y.total, false) +
+              ' a year.' +
+              (jobWord() && v.hours > 0 ? ' About ' + $$(y.total / 52 / v.hours) + ' for each hour they work.' : ''),
             'cost total',
             4,
           ),
@@ -748,10 +764,7 @@
             'At your ' +
               s.margin +
               '% margin: about ' +
-              num(items / d) +
-              ' more ' +
-              $$(s.avgSale, false) +
-              ' sales ' +
+              moreSales(items / d, s.avgSale) +
               PER_T[per] +
               (o.avgDay ? ', or ' + pct(sales / 52 / (o.avgDay * 7), 1) + ' more than your average week' : '') +
               '.',
@@ -2193,10 +2206,7 @@
           'At your ' +
             s.margin +
             '% margin: about ' +
-            num(r.salesNeed / avg / d) +
-            ' more ' +
-            $$(avg, false) +
-            ' sales ' +
+            moreSales(r.salesNeed / avg / d, avg) +
             PER_T[per] +
             ', or ' +
             pct(r.salesNeed / Math.max(1, v.sales), 1) +
@@ -3139,7 +3149,16 @@
                       ? ''
                       : ' Bookstores often run 38 to 46%.'),
             ),
-            numIn('Average sale ($)', 'avgSale', 1, 500, 1, st.avgSale ? 'From your Shopify sales.' : null),
+            jobWord()
+              ? numIn(
+                  'Your usual price for one ' + jobWord() + ' ($)',
+                  'avgSale',
+                  1,
+                  5000,
+                  1,
+                  touched.has('avgSale') ? null : 'A starting guess: type yours.',
+                )
+              : numIn('Average sale ($)', 'avgSale', 1, 500, 1, st.avgSale ? 'From your Shopify sales.' : null),
             numIn("Workers' comp ($ per $100 of pay)", 'wc', 0, 10, 0.05, "On your policy's declarations page."),
             numIn(
               stName(true) + ' unemployment rate (%)',

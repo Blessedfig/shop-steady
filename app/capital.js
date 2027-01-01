@@ -744,7 +744,7 @@
           h('div', {class:'row'}, n('Shopify fee %', 'shopFee', '13'), n('Shopify share of sales %', 'shopRemit', '12'), n('Monthly sales through Shopify $', 'shopSales', String(shopSales), '100')),
           h('div', {class:'row'}, n('Cash advance factor', 'mcaFactor', '1.35', '0.01'), n('over months', 'mcaMonths', '8', '1')),
           h('div', {class:'row'}, yn('Every owner a U.S. citizen or national?', 'citizens'), yn('Willing to personally guarantee?', 'guarantee')),
-          h('div', {class:'row'}, yn('Buy on Faire with net-60 terms?', 'onFaire'), yn('Store in a rural ZIP code (SBA fee waiver)?', 'rural'))),
+          h('div', {class:'row'}, A.suits({not:['services', 'cafe']}) ? yn('Buy on Faire with net-60 terms?', 'onFaire') : null, yn('Store in a rural ZIP code (SBA fee waiver)?', 'rural'))),
         h('p', {class:'small muted'}, 'Defaults are published terms and starting guesses (checked ' + A.fmtDate(D().checked) + '); your real offer wins. ', h('a', {href:'#/lesson/fundingpaths'}, 'The true cost of each'), ' · ', h('a', {href:'#/lesson/mca'}, 'Cash advance traps')));
       box.opts.appendChild(h('div', {class:'card lr-find'}, h('h3', null, 'Find a lender (free)'),
         h('p', {class:'small'}, 'Three free ways to reach lenders who make loans like these. Downtown Stube isn\'t a lender or a broker, isn\'t paid by any lender, and sends nothing to anyone: lenders named on this screen are examples, not endorsements. Bring your lender package and compare at least two offers.'),
@@ -817,7 +817,7 @@
       h('table', {class:'lr-num'}, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'From the books'), h('th', null, 'Use instead'))), h('tbody', null,
         row('Sales, ' + per, 'sales', N.sales), row('Cost of goods sold, ' + per, 'cogs', N.cogs), row('Profit before your draws, ' + per, 'profit', N.profit, 'What the store kept after every cost'),
         row('Interest paid, ' + per, 'interest', N.interest, 'Added back: the payment already includes it'), row('Depreciation, ' + per, 'dep', N.dep, 'Added back: no cash left the store'),
-        row('Loan payments now, a year', 'debtYear', null, 'Leave empty to add up the debts below'), row('Other debt payments, a year', 'otherDebtYear', null, 'Cards, Faire invoices on a plan, anything not in Loans and capital'),
+        row('Loan payments now, a year', 'debtYear', null, 'Leave empty to add up the debts below'), row('Other debt payments, a year', 'otherDebtYear', null, (A.suits({not:['services', 'cafe']}) ? 'Cards, Faire invoices on a plan, anything' : 'Cards, equipment on a plan, anything')+' not in Loans and capital'),
         row('Other cash advances open', 'otherAdvances', null, 'Not Shopify Capital (that one is counted from Loans and capital)'),
         row('Cash in the bank today', 'cash', null, 'Only if Can I pay my bills? has no bank balance'),
         N.c ? decRow() : null,
@@ -904,7 +904,7 @@
     const cnt = h('span', {class:'small muted'}, ' · ' + done() + ' of ' + D().plan.length + ' filled');
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '8. A short business plan'), cnt),
       h('p', {class:'small'}, 'Nine short answers. Lenders read the first and the last most closely. The numbers come into the package from your books by themselves.'),
-      ...D().plan.map(p => { const t = h('textarea', {rows:'3', placeholder:p.eg, 'aria-label':p.t}, m.plan[p.id] || ''); t.addEventListener('change', () => { m.plan[p.id] = t.value; A.save(); cnt.textContent = ' · ' + done() + ' of ' + D().plan.length + ' filled'; });
+      ...D().plan.map(p => { const t = h('textarea', {rows:'3', placeholder:A.planEg ? A.planEg(p) : p.eg, 'aria-label':p.t}, m.plan[p.id] || ''); t.addEventListener('change', () => { m.plan[p.id] = t.value; A.save(); cnt.textContent = ' · ' + done() + ' of ' + D().plan.length + ' filled'; });
         return h('label', {class:'f'}, h('b', null, p.t), h('span', {class:'small muted'}, p.q), t); }),
       h('p', {class:'small muted'}, 'Example text shows in each box until you type. ', chips(['brinckmann2010'])));
     v.append(d);

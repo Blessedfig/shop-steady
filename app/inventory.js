@@ -149,8 +149,11 @@
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
   const FOOD = 'Food and ingredients';
   // w27 (a04): a café or restaurant buys food, so it comes first (the default); Inventory purchases stays in the list
-  A.expCats = () => { const food = !!(A.words && A.words().kind === 'food'), L = A.D.EXP_CATS.filter(c => c !== FOOD || food || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
+  A.expCats = () => { const food = !!(A.words && A.words().kind === 'food'), CAR = 'Vehicle (actual costs)', L = (A.noCounter && A.noCounter() ? [...A.D.EXP_CATS.slice(0, 3), CAR, ...A.D.EXP_CATS.slice(3).filter(c => c !== CAR)] : A.D.EXP_CATS).filter(c => c !== FOOD || food || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
     return food ? [FOOD].concat(L.filter(c => c !== FOOD)) : L; };
+  // kinds (k05): gas was hunted for and logged as Supplies. The saved category stays the same; the list says "Gas" first,
+  // so typing "gas" finds it. A kind that drives to its customers sees it near the top.
+  A.expCatSay = c => c === 'Vehicle (actual costs)' ? 'Gas, car and van (actual costs, not mileage)' : c;
   const COVER = ['Rent or mortgage', 'Utilities'];
   const coverSay = x => x.covers ? ' · covers '+new Date(x.covers+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}) : '';
   // fixp5 (p13): expenses someone else logged over the owner's "Buy supplies up to" limit wait for the owner to look over
@@ -174,7 +177,7 @@
     { const r = byOthers(); if (r.L.length) v.append(lookOver(r)); } // fixp5 (p13)
     const D = A.D, ex = S().exp;
     const lk = A.personKey ? A.personKey(S().site) : S().site;
-    const cat = h('select',{name:'cat',required:true}, h('option',{value:''},'Pick one'), A.expCats().map(c => h('option',null,c)));
+    const cat = h('select',{name:'cat',required:true}, h('option',{value:''},'Pick one'), A.expCats().map(c => h('option',{value:c},A.expCatSay(c))));
     if (lastCat[lk] && A.expCats().includes(lastCat[lk])) cat.value = lastCat[lk];
     const cat0 = cat.value;
     // fixw38 (a04): the remembered category says so ("Inventory purchases (last used) · change"), so a food bill is not
@@ -184,12 +187,12 @@
     if (lastHint) cat.addEventListener('change', () => { lastHint.style.visibility = cat.value !== cat0 ? 'hidden' : ''; }); // its line stays: Add expense never moves
     const where = h('span',{class:'small muted',hidden:true}, 'Food cost (cost of goods). Money counts it the week you pay. Tax year counts it in cost of goods sold, less food still on hand at year end.');
     const amt = h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true});
-    const meal = h('select',{name:'meal'}, h('option',{value:''},'Pick one'), MEALS.map(m => h('option',{value:m.k}, m.t)));
+    const meal = h('select',{name:'meal'}, h('option',{value:''},'Pick one'), MEALS.map(m => h('option',{value:m.k}, A.words().isBook ? m.t : m.t.replace('vendor, author or other', 'vendor or other'))));
     const share = h('p',{class:'small'});
     const mealBox = h('div',{class:'grid',hidden:true},
       h('label',{class:'f'},'Who was the food for?', meal), share,
       h('label',{class:'f'},'Who was there', h('input',{type:'text',name:'who',maxlength:'160',placeholder:'Names, or "all 6 staff"'})),
-      h('label',{class:'f'},'Business reason', h('input',{type:'text',name:'why',maxlength:'160',placeholder:'e.g. planning the holiday window with the author'})));
+      h('label',{class:'f'},'Business reason', h('input',{type:'text',name:'why',maxlength:'160',placeholder:A.words().isBook ? 'e.g. planning the holiday window with the author' : 'e.g. talking over next month with a supplier'})));
     const photo = h('input',{type:'file',name:'photo',accept:'image/*',capture:'environment','aria-label':'Receipt photo'});
     let shot = held && held.site === S().site && held.by === ((A.me && A.me()) || '') ? held.data : null;
     const thumb = h('div',{class:'row rcptthumb'});
@@ -370,7 +373,7 @@
       const f = h('form',{class:'grid expedit'},
         h('label',{class:'f'},'Amount ($)', h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true,value:String(+x.amt || '')})),
         h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',required:true,value:x.date || '',oninput:e => { const t = A.closedWarn ? A.closedWarn(e.target.value) || A.closedWarn(x.date) : ''; ew.textContent = t; ew.hidden = !t; }})), ew,
-        h('label',{class:'f'},'Category', h('select',{name:'cat'}, cats.map(c => h('option',{selected:c === x.cat},c)))),
+        h('label',{class:'f'},'Category', h('select',{name:'cat'}, cats.map(c => h('option',{value:c, selected:c === x.cat},A.expCatSay(c))))),
         COVER.includes(x.cat) ? h('label',{class:'f'},'This covers', h('select',{name:'covers'}, [String(x.date).slice(0, 7), A.addDays(String(x.date).slice(0, 7)+'-01', 32).slice(0, 7)].concat(x.covers ? [x.covers] : []).filter((m, i, l) => l.indexOf(m) === i)
           .map(m => h('option',{value:m, selected:m === (x.covers || String(x.date).slice(0, 7))}, new Date(m+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}))))) : null,
         h('label',{class:'f'},'Paid to', h('input',{type:'text',name:'payee',maxlength:'80',value:x.payee || ''})),

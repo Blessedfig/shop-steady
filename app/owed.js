@@ -28,6 +28,9 @@
   const all = site => (((S().cashflow || {})[site || S().site] || {}).owed || []).filter(x => x && x.id);
   const days = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
   const shopReg = () => !A.usesShopify || A.usesShopify();
+  // kinds (k05): a cleaning or lawn business has customers, not schools, and no register
+  const away = (shop, out) => (A.noCounter && A.noCounter() ? out : shop);
+  const isBook = () => !A.words || A.words().isBook !== false;
   const fact = k => {
     try {
       return (A.facts && A.facts.get(k)) || '';
@@ -109,7 +112,7 @@
         (st === 'late' ? '! ' : '') + dueSay(x),
         x.po ? ' · PO ' + x.po : '',
         x.ex ? ' · Tax-exempt' + (x.ex.kept ? '' : ' (no copy of the form yet)') : '',
-        x.rung === false ? ' · Not rung on the register' : '',
+        x.rung === false ? away(' · Not rung on the register', " · Not in Today's sales") : '',
       ),
       x.note ? h('p', { class: 'small muted' }, x.note) : null,
       h(
@@ -198,28 +201,30 @@
         ' · ',
         h('a', { href: '#/bills' }, 'What the store owes: Bills and accounts ›'),
       ),
-      h(
+      away(true, false)
+        ? h(
         'details',
         { class: 'small' },
-        h('summary', null, 'On the register (Shopify)'),
+        h('summary', null, shopReg() ? 'On the register (Shopify)' : 'On the register'),
         h(
           'ol',
           null,
-          h(
+          shopReg()
+            ? h(
             'li',
             null,
             'Tax-exempt customer: set it once in Shopify (steps on ',
             h('a', { href: '#/away/taxexempt' }, 'Tax-exempt customer'),
             ').',
-          ),
-          h('li', null, 'Ring the sale with the customer added, so the books leave stock and the sale is counted.'),
+          ) : null,
+          h('li', null, 'Ring the sale with the customer added, so the ' + (isBook() ? 'books' : 'items') + ' leave stock and the sale is counted.'),
           h(
             'li',
             null,
             'They pay later? Add it here with "Rung on the register already?" Yes, so the app never counts it twice.',
           ),
         ),
-      ),
+      ) : null,
     );
   }
 
@@ -233,7 +238,7 @@
         value: o.who || (isNew ? A.param().split('.').slice(1).join('.') : ''),
         autocomplete: 'off',
       }),
-      what = h('input', { type: 'text', value: o.what || '', placeholder: 'For example: 60 copies of a class novel' }),
+      what = h('input', { type: 'text', value: o.what || '', placeholder: isBook() ? 'For example: 60 copies of a class novel' : away('For example: an order for their event', 'For example: 2 cleanings in June') }),
       amt = h('input', { type: 'text', inputmode: 'decimal', value: o.amt != null ? String(o.amt) : '' }),
       po = h('input', { type: 'text', value: o.po || '', autocomplete: 'off' }),
       sent = h('input', { type: 'date', value: o.sent || today() }),
@@ -312,10 +317,10 @@
         'div',
         { class: 'card owedform' },
         h('h2', null, isNew ? 'Add what someone owes' : 'Change: ' + o.who),
-        h('label', { class: 'f' }, 'Who owes it (school, library, group)', who),
+        h('label', { class: 'f' }, isBook() ? 'Who owes it (school, library, group)' : away('Who owes it (customer, school, group)', 'Customer who owes it'), who),
         h('label', { class: 'f' }, 'What for', what),
         h('label', { class: 'f' }, 'Amount ($)', amt),
-        h('label', { class: 'f' }, 'Their purchase order (PO) number', po),
+        h('label', { class: 'f' }, away('Their purchase order (PO) number', 'Their PO number (only if they gave one)'), po),
         h('label', { class: 'f' }, 'Invoice date (the day you send it)', sent),
         h('label', { class: 'f' }, 'They pay in', terms),
         dueBox,
@@ -323,14 +328,14 @@
         h(
           'fieldset',
           { class: 'f' },
-          h('legend', null, 'Rung on the register already?'),
+          h('legend', null, away('Rung on the register already?', "Typed on Today's sales already?")),
           h('label', null, rung[0], ' Yes'),
           ' ',
           h('label', null, rung[1], ' No'),
           h(
             'p',
             { class: 'small muted' },
-            'Yes: the register counts the sale. No: Money counts it on the day it is paid.',
+            away('Yes: the register counts the sale.', 'Yes: it is counted there.') + ' No: Money counts it on the day it is paid.',
           ),
         ),
         h('label', null, exOn, ' Tax-exempt (they gave an exemption form)'),
@@ -392,7 +397,7 @@
       'Bill to: ' + x.who,
       x.po ? 'Purchase order: ' + x.po : '',
       '',
-      (x.what || 'Books') + ': ' + money(x.amt),
+      (x.what || (isBook() ? 'Books' : away('Your order', 'Services'))) + ': ' + money(x.amt),
       x.ex
         ? 'Tax-exempt: ' +
           (x.ex.kept ? 'certificate on file' : 'exemption form') +
