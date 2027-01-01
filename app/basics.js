@@ -244,7 +244,9 @@
     if (!l){ v.append(h('div',{class:'card'},'That lesson was not found.')); return; }
     seen(l.id);
     v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const mn = A.storeWay && A.storeWay.moneyNote(l.id); if (mn) v.append(mn); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
-    const ids = Object.keys(L).filter(k => forMe(L[k])), i = ids.indexOf(l.id), next = L[ids[i+1]];
+    // fixp18 (p41 #6): a clerk's "Next" after What I can do was a manager lesson (shown to staff for its one staff line)
+    const fitNext = k => forMe(L[k]) && (myRank() >= RANK.manager || myRank() >= (RANK[L[k].who] || 3));
+    const ids = Object.keys(L).filter(k => k === l.id || fitNext(k)), i = ids.indexOf(l.id), next = L[ids[i+1]];
     // fixp15 (p32 #4): not "If someone starts shooting" right after a theft: the lesson's own next step
     const nl = l.next && L[l.next] && forMe(L[l.next]) ? L[l.next] : null, nx = nl ? ['#/lesson/'+nl.id, nl.ic+' '+nl.t] : l.nextDo ? [goTo(l.nextDo[1]), l.nextDo[0]] : next ? ['#/lesson/'+next.id, next.ic+' '+next.t] : null;
     if (nx) v.append(h('a',{class:'card bas-next', href:nx[0]}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, nx[1])));

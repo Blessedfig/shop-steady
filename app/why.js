@@ -29,8 +29,12 @@
     return h('details',{class:'card gbox whydeep'}, h('summary',null, h('b',null, title || ('Go deeper: '+th.t.toLowerCase()))), ...deepBody(th)); };
 
   // The block on a screen's "?".
+  // fixp18 (p41 #6): staff opening Schedule got "Steady schedules sell more" (owner talk). Their own line, no research.
+  const STAFF_WHY = {schedule:'Your shifts in one place, so you can plan school and the rest of your week around them.'};
   A.whyBlock = id => {
-    const x = D.screens[id]; if (!x) return null;
+    const x0 = D.screens[id]; if (!x0) return null;
+    const staff = STAFF_WHY[id] && (A.RANK[A.tierHere ? A.tierHere() : A.state().tier] || 1) < A.RANK.manager;
+    const x = staff ? [STAFF_WHY[id], null] : x0;
     const [line, theme] = x, th = theme && D.themes[theme];
     const r = A.ownerReason ? A.ownerReason('screen|'+id) : null;
     return h('div',{class:'whyblock'},

@@ -419,6 +419,19 @@
       draw();
       return;
     }
+    // fixp18 (p41): work rules at 14-17, payday and who to ask are answered from the app's own records (june.js)
+    const basic = A.askBasics && A.askBasics(q);
+    if (basic) {
+      const [a, b] = basic.acts || [];
+      mine.push({
+        role: 'assistant',
+        content: basic.t,
+        link: a ? { t: a[0], href: a[1] } : null,
+        link2: b ? { t: b[0], href: b[1] } : null,
+      });
+      draw();
+      return;
+    }
     const local = howto(q);
     if (local && !local.maybe) {
       const g = guideFor(q, local);
