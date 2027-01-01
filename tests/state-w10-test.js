@@ -40,7 +40,8 @@ const ok = T.ok;
   ok(facts.some(x => x.key === 'business.state' && x.val === 'OH'), '1. the state reaches the server once the facts are in');
   ok(r.code === 'OH' && r.rate === 7.5, '1. and stays Ohio, 7.5% (' + JSON.stringify(r) + ')');
   await t.p.evaluate(() => { location.hash = '#/x'; location.hash = '#/money'; }); await t.p.waitForTimeout(2800);
-  const m = await t.p.locator('main').innerText();
+  // (the welcome card's own list of every state is not a claim about this one)
+  const m = await t.p.evaluate(() => { document.querySelectorAll('main select.sitestate').forEach(x => x.remove()); return document.querySelector('main').innerText; });
   ok(!/Wisconsin|5\.5%/.test(m), '1. Money: no Wisconsin 5.5%');
   ok(await t.p.evaluate(() => SSApp.daySales.storeTaxPct(SSApp.state().site)) === 7.5, '1. Today\'s sales uses the 7.5% typed in Quick start');
   ok(!t.errs.length, '1. no page errors ' + t.errs.join(' | '));

@@ -99,6 +99,8 @@
     'vendors.list':['vendors','checkin','listorder','bizplan'],
     'ai.help':['ask','shelf','wantbook','notes','phone','records','connectai','facts']
   };
+  // the first card on Today and Quick start ask for the town and state
+  USED['business.state'].push('setup'); USED['business.city'].push('start', 'setup');
   // Room and section kinds and uses (store_spaces). tax: what the use usually counts as for the tax split.
   const SPACE_KINDS = [['building','Building'],['floor','Floor'],['room','Room'],['section','Section'],['spot','Spot']];
   const SPACE_USES = {
