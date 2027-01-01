@@ -3872,9 +3872,10 @@
     // w30 (a08): "Go: Open the store" on Today landed at the top of this page, which looked like nothing happened.
     // #/checklists/open (or /close) opens that list and scrolls to it.
     // Once per visit: a redraw (a tick, a sync) or a tap on the other list doesn't jump back.
-    const p0 = A.param && A.param(), pp = (p0 === 'open' || p0 === 'close') && (clJump !== location.hash || Date.now() - clJumpAt < 1500) ? p0 : null;
+    const p00 = A.param && A.param(), p0 = p00 === 'waste' ? 'close' : p00 /* k3: #/checklists/waste opens Log waste on the closing list */, pp = (p0 === 'open' || p0 === 'close') && (clJump !== location.hash || Date.now() - clJumpAt < 1500) ? p0 : null;
     if (pp && clJump !== location.hash){ clJump = location.hash; clJumpAt = Date.now(); } if (pp) partPick = pp;
     const toCard = () => { if (!pp) return; setTimeout(() => { const c = v.querySelector('.cl-progress'), card = c && c.closest('.card'); if (!card || !card.isConnected) return;
+      const wb = p00 === 'waste' && v.querySelector('details.cl-waste'); if (wb){ wb.open = true; wb.scrollIntoView({block:'center'}); wb.querySelector('input').focus({preventScroll:true}); return; }
       card.scrollIntoView({block:'start'}); const b = card.querySelector('.cl-steps input[type=checkbox]:not(:checked)') || card; b.focus({preventScroll:true}); }, 0); };
     return ensure().then(() => {
       if (!bossHere()){ v.append(checklistCard(meName())); toCard(); return; }

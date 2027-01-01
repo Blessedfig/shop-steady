@@ -706,6 +706,7 @@
   // w23 (a03, a04): this week's Left over, as the table shows it, for Money's headline (null: no sales in yet)
   A.weekLeft = () => A.weekLeftAt(weekStart(isoDay(new Date())));
   // w32 (a07): any week's Left over (null: no sales in), and the week a day is in, for "Last week's left over: $1,652 → $1,607"
+  A.weekPlain = A.weekPlain || (wk => pair(wk || weekStart(isoDay(new Date()))).then(([a]) => { const e = plainLine(a); return e ? e.textContent : ''; })); // k3: "did I make money this week", the same sentence
   A.weekLeftAt = wk => pair(wk).then(([a]) => a.s && a.s.lines ? a.left : null);
   // fixw35 (a04, a05): this week's top figure as the Weekly summary shows it (Free to spend, else Left over), with its span
   A.weekFree = async () => { const wk = weekStart(isoDay(new Date())), [a] = await pair(wk);

@@ -432,6 +432,19 @@
         link2: b ? { t: b[0], href: b[1] } : null,
       });
       draw();
+      // k3: the owner's own figures take a moment, then take the place of that line
+      if (first.later) {
+        const m = mine[mine.length - 1];
+        first
+          .later()
+          .then(r => {
+            const [c, d] = r.acts || [],
+              to = x => (x ? { t: x[0], href: typeof x[1] === 'string' ? x[1] : x[1].href } : null);
+            Object.assign(m, { content: r.t, link: to(c), link2: to(d) });
+            draw();
+          })
+          .catch(() => {});
+      }
       return;
     }
     const local = howto(q);
@@ -527,6 +540,7 @@
             content:
               why +
               '. I looked in Training, How we do it here and Need a decision?, and nothing fits this yet. The owner can answer it.',
+            link: A.dangerAct ? { t: A.dangerAct()[0][0], href: A.dangerAct()[0][1] } : null,
             send: q,
             fail: true,
           });

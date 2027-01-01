@@ -93,7 +93,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await has('games staff', 'can they play here, is there a table fee', /owner sets this/i);
   await has('games staff', 'someone at the table is being gross to another player', /keep it friendly|uncomfortable|911/);
   await page.evaluate(() => { const S = SSApp.state(); S.inv = S.inv || {}; S.inv[S.site] = [{ id: 'g1', t: 'Two Towers Duel', have: 3, price: 24, cat: 'Board games' }, { id: 'g2', t: 'Big Box War', have: 2, price: 90, cat: 'Board games' }, { id: 'g3', t: 'Card pack', have: 9, price: 5, cat: 'Sealed cards' }]; });
-  t = await ask('which 2 player games do we have in stock under $30'); ok(/Two Towers Duel/.test(t) && !/Big Box War|Card pack/.test(t) && /How many will play/.test(t), '1. a 2 player game under $30: the questions and what is in stock');
+  t = await ask('which 2 player games do we have in stock under $30'); ok(/Two Towers Duel/.test(t) && !/Big Box War|Card pack/.test(t) && /How old are they/.test(t) && !/How many will play/.test(t), '1. a 2 player game under $30: the questions and what is in stock');
   ok(/Check the \$100 first/.test(await ask('customer pays with a $100 bill for a $5 pack')), '1. a $100 bill: check it before the change');
   await as('games', 'manager'); await go('#/away'); ok(!/Used-book|books bought/.test(await main()), '5. games manager: no used-book rules');
 
