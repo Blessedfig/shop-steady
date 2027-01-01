@@ -23,13 +23,33 @@
   };
   const qtyOf = s => Math.max(1, parseInt(s.qty, 10) || 1);
   const headcount = x => (x.signups || []).reduce((a, s) => a + qtyOf(s), 0);
+  // fixp6 (p15): copies a party wants at a signing or launch (1 a party unless changed; a party of 2 may want 1)
+  const wantOf = s => (s.want == null || s.want === '' ? 1 : Math.max(0, parseInt(s.want, 10) || 0));
   // Book club copies: everyone signed up gets a copy; ones already handed over left the shelf.
+  // fixp6 (p15): any other event with a book: the copies each party wants, minus the shelf.
   const copiesNeed = (x, have) => {
-    const signed = headcount(x),
-      got = (x.signups || []).filter(s => s.got).reduce((a, s) => a + qtyOf(s), 0),
+    const club = !x.kind || x.kind === 'club',
+      signed = club ? headcount(x) : (x.signups || []).reduce((a, s) => a + wantOf(s), 0),
+      got = club ? (x.signups || []).filter(s => s.got).reduce((a, s) => a + qtyOf(s), 0) : 0,
       still = Math.max(0, signed - got);
-    return { signed, got, have: Math.max(0, have || 0), order: Math.max(0, still - Math.max(0, have || 0)) };
+    return {
+      signed,
+      got,
+      have: Math.max(0, have || 0),
+      order: Math.max(0, still - Math.max(0, have || 0)),
+      want: !club,
+    };
   };
+  // fixp6 (p15): who came = ticked "Here" + walk-ins, once anyone is ticked or a walk-in added; else the sign-ups
+  const hereCount = x => (x.signups || []).filter(s => s.here).reduce((a, s) => a + qtyOf(s), 0);
+  const walkCount = x => (x.walk || []).reduce((a, s) => a + qtyOf(s), 0);
+  const cameGuess = x => (hereCount(x) || walkCount(x) ? hereCount(x) + walkCount(x) : headcount(x));
+  const phone10 = c =>
+    String(c || '')
+      .replace(/\D/g, '')
+      .slice(-10);
+  // the event has started (local time); no start time = the start of its day
+  const started = (x, now) => (now || new Date()) >= new Date(x.date + 'T' + (x.start || '00:00') + ':00');
   // The short line on the Schedule's day note: "Book club 6:30 PM" (the box there holds 60 letters).
   const noteBit = x => {
     const t = tShort(x.start),
@@ -60,7 +80,20 @@
     '.' +
     (x.book ? ' The book: ' + x.book + '.' : '') +
     ' See you there!';
-  const api = { tShort, headcount, copiesNeed, noteBit, addBit, dropBit, remindText, pad };
+  const api = {
+    tShort,
+    headcount,
+    copiesNeed,
+    wantOf,
+    cameGuess,
+    phone10,
+    started,
+    noteBit,
+    addBit,
+    dropBit,
+    remindText,
+    pad,
+  };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     return;
@@ -152,8 +185,9 @@
 
   // ---------- plan an event ----------
   function planForm(x) {
-    // fixp4 (p11): a store not open yet starts on its opening
-    const v = x || { kind: A.openShop && A.openShop.notSelling() ? 'opening' : 'club', price: 0 };
+    // fixp4 (p11): a store not open yet starts on its opening. fixp6 (p15): else no kind until one is picked (a signing
+    // saved as a book club by mistake)
+    const v = x || { kind: A.openShop && A.openShop.notSelling() ? 'opening' : '', price: 0 };
     const f = h(
       'form',
       { class: 'grid g2 evplan' },
@@ -177,6 +211,7 @@
         h(
           'select',
           { name: 'kind' },
+          v.kind ? null : h('option', { value: '', selected: true }, 'Pick a kind'),
           Object.entries(KINDS).map(([k, t]) => h('option', { value: k, selected: k === v.kind }, t)),
         ),
       ),
@@ -247,6 +282,7 @@
         get = k => String(d.get(k) || '').trim();
       const price = A.amt ? A.amt(get('price')) : +get('price') || 0;
       if (!get('title') || !get('date')) return toast('Type a name and pick a date first.');
+      if (!get('kind')) return toast('Pick a kind first.');
       if (price == null || isNaN(price) || price < 0)
         return toast('The ticket price should be a number, like 10 or 0.');
       if (get('end') && get('start') && get('end') <= get('start')) return toast('The end time is before the start.');
@@ -263,7 +299,7 @@
           by: A.me(),
           at: new Date().toISOString(),
         };
-      const was = { date: y.date, bit: y.noteBit };
+      const was = { date: y.date, start: y.start, bit: y.noteBit };
       Object.assign(y, {
         title: get('title'),
         kind: get('kind') || 'other',
@@ -279,8 +315,20 @@
         note: get('note'),
       });
       if (was.date && was.bit) noteSet(was.date, t => dropBit(t, was.bit));
-      y.noteBit = noteBit(y);
-      noteSet(y.date, t => addBit(t, y.noteBit));
+      // a log typed in after the fact (no plan) never goes on the Schedule
+      if (y.plan || was.bit) {
+        y.noteBit = noteBit(y);
+        noteSet(y.date, t => addBit(t, y.noteBit));
+      }
+      // fixp6 (p15): a reminder sent with the old day or time is out of date: "Date changed: remind again"
+      const moved =
+        !isNew && y.plan && (was.date !== y.date || (was.start || '') !== (y.start || ''))
+          ? (y.signups || []).filter(s => s.remAt)
+          : [];
+      moved.forEach(s => {
+        s.remWas = s.remAt;
+        delete s.remAt;
+      });
       if (isNew) E().push(y);
       A.save();
       toast(
@@ -288,9 +336,9 @@
           y.title +
           ', ' +
           dayName(y.date) +
-          '. "' +
-          y.noteBit +
-          '" is on the Schedule for that day.',
+          '.' +
+          (y.noteBit ? ' "' + y.noteBit + '" is on the Schedule for that day.' : '') +
+          (moved.length ? ' Remind the ' + moved.length + ' you reminded again: they have the old time.' : ''),
       );
       if (isNew) location.hash = '#/events/' + y.id;
       else A.route();
@@ -339,6 +387,8 @@
       n = headcount(x),
       see = seeContacts(x),
       club = x.kind === 'club',
+      wants = !club && !!(x.book || x.isbn) && x.plan,
+      night = x.date <= today(), // event day or later: "Here" ticks and walk-ins
       paidOn = +x.price > 0;
     const card = h(
       'div',
@@ -352,6 +402,12 @@
         paidOn ? ' · ' + money(x.price) + ' a ticket' : ' · free',
         paidOn && list.length
           ? ' · ' + list.filter(s => s.paid === 'yes').reduce((a, s) => a + qtyOf(s), 0) + ' paid'
+          : '',
+        night && (hereCount(x) || walkCount(x))
+          ? ' · ' +
+              hereCount(x) +
+              ' here' +
+              (walkCount(x) ? ' + ' + walkCount(x) + (walkCount(x) === 1 ? ' walk-in' : ' walk-ins') : '')
           : '',
       ),
     );
@@ -372,6 +428,24 @@
               h(
                 'div',
                 { class: 'row' },
+                // fixp6 (p15): event night: tick who came
+                night
+                  ? h(
+                      'label',
+                      { class: 'checkrow small evhere' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: !!s.here,
+                        'aria-label': s.n + ' is here',
+                        onchange: e => {
+                          s.here = e.target.checked;
+                          A.save();
+                          A.route();
+                        },
+                      }),
+                      'Here',
+                    )
+                  : null,
                 paidOn
                   ? h(
                       'select',
@@ -404,6 +478,27 @@
                         },
                       }),
                       'Has the book',
+                    )
+                  : null,
+                // fixp6 (p15): a signing: copies this party wants (a couple may want one)
+                wants
+                  ? h(
+                      'label',
+                      { class: 'checkrow small evwant' },
+                      'Copies ',
+                      h('input', {
+                        type: 'number',
+                        style: 'width:4.5em',
+                        min: '0',
+                        step: '1',
+                        value: String(wantOf(s)),
+                        'aria-label': 'Copies ' + s.n + ' wants',
+                        onchange: e => {
+                          s.want = Math.max(0, parseInt(e.target.value, 10) || 0);
+                          A.save();
+                          A.route();
+                        },
+                      }),
                     )
                   : null,
                 // a removed sign-up moves to the event's "out" list (who took it off, when); managers and the owner only
@@ -497,6 +592,18 @@
       if (!nm) return toast('Type their name first.');
       if (c && !/@/.test(c) && c.replace(/\D/g, '').length < 7)
         return toast('That phone number looks short. Check it.');
+      // fixp6 (p15): the same person twice counts chairs and books twice
+      const cm = c && keep ? (/@/.test(c) ? c.toLowerCase() : phone10(c)) : '',
+        twice = list.find(o => {
+          if (A.samePerson(o.n, nm)) return true;
+          const k = cm && contactOf(o.id);
+          return !!k && ((k.ph && phone10(k.ph) === cm) || (k.em && k.em.toLowerCase() === cm));
+        });
+      if (
+        twice &&
+        !confirm('Already signed up: ' + twice.n + (qtyOf(twice) > 1 ? ' ×' + qtyOf(twice) : '') + '. Add anyway?')
+      )
+        return;
       const s = {
         id: uid(),
         n: nm,
@@ -523,7 +630,58 @@
       A.route();
     });
     card.append(f);
+    if (night) card.append(walkBox(x));
     return card;
+  }
+  // fixp6 (p15): someone who came without signing up (name optional). Kept on the event, counted in "How many came".
+  function walkBox(x) {
+    const W = x.walk || [];
+    const f = h(
+      'form',
+      { class: 'row evwalk' },
+      h('label', { class: 'f' }, 'Name (optional)', h('input', { type: 'text', name: 'n', maxlength: '80' })),
+      h(
+        'label',
+        { class: 'f' },
+        'How many',
+        h('input', { type: 'number', name: 'qty', min: '1', step: '1', value: '1' }),
+      ),
+      h('button', { class: 'btn ghost', type: 'submit' }, 'Add walk-in'),
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const d = new FormData(f),
+        w = {
+          id: uid(),
+          n: String(d.get('n') || '')
+            .replace(/\s+/g, ' ')
+            .trim(),
+          qty: Math.max(1, parseInt(d.get('qty'), 10) || 1),
+          by: A.me(),
+          at: new Date().toISOString(),
+        };
+      (x.walk = x.walk || []).push(w);
+      A.save();
+      A.route();
+      A.undoToast('Walk-in added' + (w.n ? ': ' + w.n : '') + (w.qty > 1 ? ' ×' + w.qty : '') + '.', () => {
+        x.walk = (x.walk || []).filter(y => y.id !== w.id);
+        A.save();
+        A.route();
+      });
+    });
+    return h(
+      'details',
+      { class: 'evwalkins', open: W.length ? true : null },
+      h('summary', null, h('b', null, '+ Walk-in'), W.length ? ' (' + walkCount(x) + ' so far)' : ''),
+      W.length
+        ? h(
+            'ul',
+            { class: 'evlist' },
+            W.map(w => h('li', { class: 'evrow' }, (w.n || 'Walk-in') + (qtyOf(w) > 1 ? ' ×' + qtyOf(w) : ''))),
+          )
+        : null,
+      f,
+    );
   }
 
   // ---------- book club copies ----------
@@ -542,7 +700,7 @@
       .reduce((a, i) => a + Math.max(0, +i.have || 0), 0);
   }
   function copiesCard(x) {
-    if (x.kind !== 'club' || !(x.book || x.isbn)) return null;
+    if (!x.plan || !(x.book || x.isbn)) return null;
     const c = copiesNeed(x, onShelf(x)),
       line =
         c.order +
@@ -564,7 +722,7 @@
         h('b', null, 'Copies needed: ' + c.order),
         ' = ' +
           c.signed +
-          ' signed up' +
+          (c.want ? ' wanted' : ' signed up') +
           (c.got ? ' − ' + c.got + ' have the book' : '') +
           ' − ' +
           c.have +
@@ -582,13 +740,19 @@
             ),
           )
         : h('p', { class: 'small muted' }, 'Enough on the shelf for everyone signed up.'),
-      h('p', { class: 'small muted' }, 'Tick "Has the book" on the list when someone picks theirs up.'),
+      h(
+        'p',
+        { class: 'small muted' },
+        c.want
+          ? 'One copy a party. A party that wants more or fewer: change "Copies" on the list.'
+          : 'Tick "Has the book" on the list when someone picks theirs up.',
+      ),
     );
   }
 
   // ---------- reminders ----------
   function remindCard(x) {
-    if (!seeContacts(x) || !(x.signups || []).length) return null;
+    if (!x.plan || !seeContacts(x) || !(x.signups || []).length) return null;
     const store = A.site().name,
       day = dayName(x.date);
     const rows = x.signups.map(s => {
@@ -617,6 +781,21 @@
         ' ',
         h('label', { class: 'small evreminded' }, tick, ' Reminded ✓'),
         ' ',
+        // fixp6 (p15): reminded before the day or time changed (the old tick's time kept)
+        s.remWas && !s.remAt
+          ? h(
+              'span',
+              { class: 'small evmoved' },
+              'Date changed: remind again (reminded ' +
+                new Date(s.remWas).toLocaleString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                }) +
+                ') ',
+            )
+          : null,
         ph.replace(/\D/g, '').length >= 7
           ? h(
               'a',
@@ -650,7 +829,7 @@
       emails = [...new Set(cs.map(c => String(c.em || '').trim()).filter(Boolean))];
     return h(
       'details',
-      { class: 'card evremind', open: x.date <= A.addDays(today(), 2) },
+      { class: 'card evremind', open: x.date <= A.addDays(today(), 2) || x.signups.some(s => s.remWas && !s.remAt) },
       h('summary', null, h('b', null, 'Text or email them a reminder')),
       h(
         'p',
@@ -687,41 +866,64 @@
   }
 
   // ---------- after the event: the log, filled from the plan ----------
+  // fixp6 (p15): a logged event opens again here, with its numbers to change (it used to vanish with its sign-ups)
   function afterCard(x) {
     if (!can(LEAD) || x.date > today()) return null;
-    const came = headcount(x);
+    const logged = !x.plan,
+      signed = headcount(x),
+      came = logged ? x.people || 0 : cameGuess(x),
+      hw = hereCount(x) + walkCount(x);
     const f = h(
       'form',
       { class: 'card grid g2 evafter' },
-      h('h2', null, 'How did it go?'),
+      h('h2', null, logged ? 'How it went' : 'How did it go?'),
       h(
         'p',
         { class: 'small muted' },
-        'Filled in from the plan. Change what was different, then save. It goes in your community impact report.',
+        logged
+          ? 'Logged. Change anything and save. It counts in your community impact report.'
+          : 'Filled in from the plan. Change what was different, then save. It goes in your community impact report.',
       ),
       h(
         'label',
         { class: 'f' },
-        'How many came' + (came ? ' (' + came + ' signed up)' : ''),
+        'How many came' +
+          (hw ? ' (' + hw + ' here, ' + signed + ' signed up)' : signed ? ' (' + signed + ' signed up)' : ''),
         h('input', { type: 'number', name: 'people', min: '0', step: '1', value: String(came) }),
       ),
       h(
-        'label',
-        { class: 'f' },
-        'Sales at the event ($, optional)',
-        h('input', { type: 'text', name: 'sales', inputmode: 'decimal', value: '' }),
+        'div',
+        { class: 'row' },
+        h(
+          'label',
+          { class: 'f' },
+          'Sales at the event ($, optional)',
+          h('input', { type: 'text', name: 'sales', inputmode: 'decimal', value: x.sales ? String(x.sales) : '' }),
+        ),
+        h(
+          'label',
+          { class: 'f' },
+          'Copies sold (optional)',
+          h('input', { type: 'number', name: 'copies', min: '0', step: '1', value: x.copiesSold || '' }),
+        ),
       ),
       h(
         'label',
         { class: 'f' },
         'Partners (optional)',
-        h('input', { type: 'text', name: 'partners', maxlength: '160', placeholder: 'Separate with commas' }),
+        h('input', {
+          type: 'text',
+          name: 'partners',
+          maxlength: '160',
+          placeholder: 'Separate with commas',
+          value: (x.partners || []).join(', '),
+        }),
       ),
       h(
         'label',
         { class: 'f' },
         'Raised or given to a cause ($)',
-        h('input', { type: 'number', name: 'raised', min: '0', step: '0.01', value: '0' }),
+        h('input', { type: 'number', name: 'raised', min: '0', step: '0.01', value: String(x.raised || 0) }),
       ),
       h(
         'label',
@@ -729,18 +931,20 @@
         'Note (optional)',
         h('input', { type: 'text', name: 'note', maxlength: '200', value: x.note || '' }),
       ),
-      h('button', { class: 'btn', type: 'submit' }, 'Save how it went'),
+      h('button', { class: 'btn', type: 'submit' }, logged ? 'Save changes' : 'Save how it went'),
     );
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f),
         sales = A.amt ? A.amt(d.get('sales')) : +d.get('sales') || 0;
       if (sales != null && (isNaN(sales) || sales < 0)) return toast('Sales should be a number, like 240 or empty.');
+      if (!logged && !started(x) && !confirm("The event hasn't started yet. Save anyway?")) return;
       Object.assign(x, {
         plan: false,
-        loggedAt: new Date().toISOString(),
+        loggedAt: x.loggedAt || new Date().toISOString(),
         people: Math.max(0, parseInt(d.get('people'), 10) || 0),
         sales: sales ? Math.round(sales * 100) / 100 : 0,
+        copiesSold: Math.max(0, parseInt(d.get('copies'), 10) || 0),
         partners: String(d.get('partners') || '')
           .split(',')
           .map(y => y.trim())
@@ -748,11 +952,80 @@
         raised: Math.round((+d.get('raised') || 0) * 100) / 100,
         note: String(d.get('note') || '').trim(),
       });
+      if (logged) x.editAt = new Date().toISOString();
       A.save();
-      toast('Logged: ' + x.title + ', ' + x.people + ' came. It counts in your impact report.');
+      if (logged) {
+        toast('Saved: ' + x.title + ', ' + x.people + ' came.');
+        return A.route();
+      }
+      toast(
+        'Logged: ' + x.title + ', ' + x.people + ' came. It counts in your impact report. Open it under Logged events.',
+      );
       location.hash = '#/events';
     });
+    // before the start time it waits folded under the sign-ups
+    if (!logged && !started(x))
+      return h(
+        'details',
+        { class: 'card evlater' },
+        h('summary', null, h('b', null, 'How did it go?'), ' (after the event)'),
+        f,
+      );
     return f;
+  }
+
+  // fixp6 (p15): whoever runs it is not on the Schedule then: offer the shift (15 minutes early to set up)
+  function runLine(x) {
+    const P = window.SSShifts && SSShifts.plan;
+    if (!x.plan || !x.run || !x.start || x.date < today() || !can(LEAD) || !P) return null;
+    let list, p;
+    try {
+      p = P.person(x.run) || team().find(t => A.samePerson(t.n, x.run));
+      list = p ? P.sched() : [];
+    } catch (e) {
+      return null;
+    }
+    if (!p) return null;
+    const mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5),
+      hm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60),
+      from = hm(Math.max(0, mins(x.start) - 15)),
+      to = x.end || hm(Math.min(23 * 60 + 59, mins(x.start) + 120));
+    const mine = list.filter(s => s.date === x.date && s.who === p.n && s.start < to && s.end > from);
+    if (mine.some(s => s.start <= x.start && s.end >= (x.end || to))) return null;
+    const first = String(p.n).replace(' (sample)', '').split(' ')[0],
+      link = t => h('a', { href: '#/schedule' }, t);
+    if (mine.length || !SSShifts.addOne || !isMgr())
+      return h(
+        'p',
+        { class: 'card soft small evrun' },
+        first + ' is not on the Schedule for all of it. ',
+        link((mine.length ? 'Change the shift' : 'Add a shift') + ' ›'),
+      );
+    return h(
+      'p',
+      { class: 'card soft small evrun' },
+      first + ' is not on the Schedule then. ',
+      h(
+        'button',
+        {
+          class: 'btn ghost sm',
+          type: 'button',
+          onclick: () => {
+            const r = SSShifts.addOne({ date: x.date, start: from, end: to, who: p.n });
+            if (r.err) return toast(r.err);
+            A.route();
+            A.undoToast('Added a shift for ' + first + ', ' + tShort(from) + '–' + tShort(to) + '.', () => {
+              const l = P.sched(),
+                i = l.indexOf(r.s);
+              if (i >= 0) l.splice(i, 1);
+              A.save();
+              A.route();
+            });
+          },
+        },
+        'Give ' + first + ' a shift ' + tShort(from) + '–' + tShort(to) + '?',
+      ),
+    );
   }
 
   function oneView(v, x, back) {
@@ -766,9 +1039,13 @@
       ),
     );
     if (x.note) v.append(h('p', { class: 'card soft small' }, h('b', null, 'Notes: '), x.note));
-    const after = afterCard(x);
-    if (after) v.append(after);
-    v.append(signupCard(x));
+    const rl = runLine(x);
+    if (rl) v.append(rl);
+    const after = afterCard(x),
+      first = after && after.tagName !== 'DETAILS'; // fixp6 (p15): before the start, sign-ups come first
+    if (first) v.append(after);
+    if (x.plan || (x.signups || []).length || (x.walk || []).length) v.append(signupCard(x));
+    if (after && !first) v.append(after);
     const cp = copiesCard(x);
     if (cp) v.append(cp);
     const rm = remindCard(x);
@@ -778,7 +1055,7 @@
         h(
           'details',
           { class: 'card evedit' },
-          h('summary', null, 'Change the plan'),
+          h('summary', null, x.plan ? 'Change the plan' : 'Change the details'),
           planForm(x),
           can(MGR)
             ? h('button', { class: 'linkbtn small', type: 'button', onclick: () => removePlan(x) }, 'Remove this event')
@@ -809,7 +1086,7 @@
 
   function eventsView(v) {
     const id = A.param && A.param(),
-      one = id && here().find(x => x.id === id && x.plan);
+      one = id && here().find(x => x.id === id);
     if (one) return oneView(v, one, '#/events');
     v.append(
       head(
@@ -950,7 +1227,7 @@
                 h(
                   'div',
                   { class: 'item' },
-                  h('b', null, x.title),
+                  h('a', { href: '#/events/' + x.id }, h('b', null, x.title), ' ›'),
                   h(
                     'span',
                     { class: 'small muted' },
@@ -960,7 +1237,11 @@
                       (x.people ? ' · ' + x.people + ' came' : '') +
                       (x.partners.length ? ' · with ' + x.partners.join(', ') : '') +
                       (x.raised ? ' · raised ' + money(x.raised) : '') +
-                      (x.sales ? ' · sales ' + money(x.sales) : ''),
+                      (x.sales ? ' · sales ' + money(x.sales) : '') +
+                      (x.copiesSold
+                        ? ' · ' + x.copiesSold + (x.copiesSold === 1 ? ' copy' : ' copies') + ' sold'
+                        : '') +
+                      ((x.signups || []).length ? ' · ' + headcount(x) + ' signed up' : ''),
                   ),
                   x.note ? h('span', { class: 'small' }, x.note) : null,
                   can(MGR)
@@ -1312,11 +1593,30 @@
         upcoming()
           .filter(x => x.date <= A.addDays(t, 2))
           .forEach(x => {
-            const left = (x.signups || []).filter(s => !s.remAt).length,
+            // fixp6 (p15): count who can be texted; "Text the 2 signed up" read as 4 of 6 lost
+            const L = (x.signups || []).filter(s => !s.remAt),
+              reach = L.filter(s => {
+                const c = contactOf(s.id) || {};
+                return c.em || String(c.ph || '').replace(/\D/g, '').length >= 7;
+              }).length,
+              moved = L.some(s => s.remWas),
+              n = headcount(x),
               when = x.date === t ? 'today' : shortDay(x.date);
-            if (left)
+            if (reach)
               out.push({
-                t: 'Remind me: ' + x.title + ' is ' + when + '. Text the ' + left + ' signed up ›',
+                t:
+                  'Remind me: ' +
+                  x.title +
+                  ' is ' +
+                  when +
+                  '. ' +
+                  (moved ? 'Date changed: remind again. ' : '') +
+                  'Text the ' +
+                  reach +
+                  (reach === (x.signups || []).length && reach === n
+                    ? ' signed up'
+                    : ' with a phone or email (' + n + ' signed up)') +
+                  ' ›',
                 href: '#/events/' + x.id,
                 area: 'grow',
                 first: true, // a reminder only helps before the day

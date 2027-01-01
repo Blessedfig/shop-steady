@@ -3742,6 +3742,12 @@
   window.SSShifts.brkOdd = brkOdd;
   window.SSShifts.awayIn = awayIn; // out sick and time off for a week, both sources, one per person and day (payperiod.js)
 
+  // fixp6 (p15): one shift from another screen (events.js "Give Kayla a shift"), with the single add's checks and log line
+  window.SSShifts.addOne = sh => { if (!isMgr()) return {err:'A manager or the owner adds shifts.'}; const p = person(sh.who); if (!p) return {err:'They are not on the team.'};
+    const s = Object.assign({id:uid()}, sh), dup = overlapOf(s, sched());
+    const bad = (pastLast(p, s.date) && bareN(p.n)+'\'s last day is before then.') || (isClosed(s.date) && 'That day is marked closed.') || offNote(p.n, s.date) || (dup && bareN(p.n)+' is already on '+tShort(dup.start)+' to '+tShort(dup.end)+'.') || minorProblem(p, s, sched());
+    if (bad) return {err:bad}; sched().push(s); schedLog('Added a shift for '+bareN(p.n)+' '+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date), 'add', s.id); A.save(); return {s}; };
+
   // What the master calendar (plancal.js) plans with: the saved schedule, the team, and the same rules as above.
   window.SSShifts.plan = {sched, team, active, person, punches, rateOf, minorProblem, restProblem, overlapOf, pastLast, isClosed, openDays};
 

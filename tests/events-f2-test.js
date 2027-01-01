@@ -150,7 +150,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const href = decodeURIComponent(await a.getAttribute('href'));
     ok(/^sms:5550142\?&body=Hi Pat, a reminder from .*: Book club night, .*Sat, Jan 2 at 6:30 PM \(Back room\)\. The book: A Sample Novel\./.test(href), 'E. the text has the day, time and book (' + href.slice(0, 140) + ')');
     await go('#/home', 'manager');
-    ok(/Remind me: Book club night is Sat\. Text the 2 signed up/.test(await needs()), 'E. "Remind me" on the manager\'s Today 2 days before');
+    ok(/Remind me: Book club night is Sat\. Text the 2 with a phone or email \(3 signed up\)/.test(await needs()), 'E. "Remind me" on the manager\'s Today 2 days before');
     await a.count();
   });
 
