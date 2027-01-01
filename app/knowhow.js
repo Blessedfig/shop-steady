@@ -121,12 +121,18 @@
   const hash = s => { let n = 7; for (const c of String(s)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return n; };
   const mix = (arr, seed) => arr.map((x, i) => [hash(seed+'|'+i+'|'+(x && x.length)), x]).sort((a, b) => a[0] - b[0]).map(y => y[1]);
   const cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/,'')+'…' : s; };
+  const RULE = /\b(is|are|isn'?t|aren'?t)\b(?! (you|we|they)\b)/i;
+  const notOf = s => /\b(is|are) not\b/i.test(s) ? s.replace(/\b(is|are) not\b/i, '$1') : /\bisn'?t\b/i.test(s) ? s.replace(/\bisn'?t\b/i, 'is') : /\baren'?t\b/i.test(s) ? s.replace(/\baren'?t\b/i, 'are') : s.replace(/\b(is|are)\b/i, '$1 not');
   function quiz(x){
     const others = ready().filter(y => y.id !== x.id), qs = [];
     const add = (q, right, wrong) => { wrong = [...new Set(wrong.filter(w => w && w !== right))].slice(0, 2); if (wrong.length < 1) return;
       const opts = mix([right, ...wrong], x.id+q); qs.push([q, opts, opts.indexOf(right)]); };
     const st = x.steps || [];
-    if (st.length >= 3) add('What do you do first?', cut(st[0], 90), mix(st.slice(1), x.id).map(s => cut(s, 90)));
+    // fixp12 (p27): a rule ("Candy is taxed. Bread is not taxed.") has no "first": ask true or false about one line
+    const rules = st.filter(s => RULE.test(s));
+    if (rules.length && rules.length * 2 >= st.length){ const s0 = mix(rules, x.id)[0], flip = hash(x.id + s0) % 2 === 1, said = flip ? notOf(s0) : s0;
+      if (said) qs.push(['True or false: "' + cut(said, 110) + '"', ['True', 'False'], flip ? 1 : 0]); }
+    else if (st.length >= 3) add('What do you do first?', cut(st[0], 90), mix(st.slice(1), x.id).map(s => cut(s, 90)));
     else if (st.length === 2) add('What comes after "'+cut(st[0], 60)+'"?', cut(st[1], 90), others.flatMap(y => y.steps || []).map(s => cut(s, 90)).slice(0, 4));
     // where: the place's name when it has one (the exact words are on the lesson), never a look-alike as a wrong answer
     const pz = x.where && x.where.zone && places().find(p => p.id === x.where.zone), wp = pz ? pz.name : (x.where && x.where.text) || '';
@@ -228,7 +234,9 @@
     const n = me(), l = lvl(n, x.id);
     if (l < 1) setLvl(n, x.id, 1);
     v.append(head('How we do it here', x.t, x.status !== 'ready' ? 'Draft: only managers see it until it\'s ready.' : (x.by ? 'From '+x.by.replace(' (sample)','') : '')));
-    v.append(h('div',{class:'card'}, lessonBody(x)));
+    v.append(h('div',{class:'card'}, lessonBody(x),
+      // fixp12 (p27): a lesson about tax gets the state's own rules and tax site, so a store rule can be checked
+      A.taxDiffer && /\btax(ed|es|able)?\b/i.test([x.t].concat(x.steps || []).join(' ')) ? A.taxDiffer() : null));
     // the ladder: check, help, sign-off
     const qs = quiz(x), card = h('div',{class:'card grid'}, h('h2',null,'Your progress'), h('p',{class:'small'}, [1,2,3,4].map(i => (lvl(n, x.id) >= i ? LV_IC[i] : '○')+' '+LV[i]).join('  ·  ')));
     if (lvl(n, x.id) < 2){
@@ -616,6 +624,17 @@
     know:'Read it, pass the quick check, do it once with help, then a manager signs you off.'};
   A.afterAll(() => { if (A.addScreenTips) A.addScreenTips(help); });
 
+  // fixp12 (p27): the store's own lessons show on the screen of their job ("Ringing up snacks, candles and gift cards" on
+  // Ring up a sale), called from counter.js A.learnThis. A lesson with no starter job, in At the counter, whose title is
+  // about the register, goes on Ring up a sale. New ones (not passed yet by this person) say "New".
+  const TASK_AT = {ringup:['ringup', 'sell'], returns:['refund'], checkin:['checkin'], outof:['out'], drawerin:['till'], specialorder:['cwant']};
+  A.knowOn = id => {
+    const n = me(), t = RANK[tierOf(n)] || 1,
+      L = all().filter(x => x.site === site() && x.status === 'ready' && (x.steps || []).length && t >= (RANK[x.for || 'staff'] || 1)
+        && ((x.task && (TASK_AT[x.task] || [x.task]).includes(id)) || (!x.task && x.area === 'counter' && ['ringup', 'sell'].includes(id) && /\b(ring|sale|register|tax|snacks?|candy|gift cards?|pay)/i.test(x.t))));
+    if (!L.length) return null;
+    return h('p',{class:'small knowon'}, '📘 How we do it here: ', ...L.slice(0, 3).map((x, i) => [i ? ' · ' : '', h('a',{href:'#/know/'+x.id}, x.t), lvl(n, x.id) < 2 ? h('span',{class:'chip amber'},'New') : null]).flat());
+  };
   A.register({id:'knowhow', name:'Teach your store', what:'The owner\'s know-how, captured one question at a time (type, talk or a quick list of the day\'s work), becomes lessons with a quick check, hands-on sign-offs, a "where" in the store, and answers June gives the team.', tiers:['staff','lead','manager','owner'],
     views:{knowhow:{t:'How we do it here', ic:'🏪', render:list, area:'people', group:'Training and files'}, know:{t:'How we do it here', ic:'🏪', render:lesson, hidden:true},
       asked:{t:'Asked of you', ic:'✋', render:askedView, hidden:true, min:'manager', area:'home'},

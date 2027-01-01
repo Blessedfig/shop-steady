@@ -3575,6 +3575,12 @@
         // the year before's estimated tax card goes under Sales by month (Dec 27, a02)
         const pastC = overview(box, c);
         monthly(box, c);
+        // fixp12 (p27): the year's sales by department with a margin per department, when the split was typed
+        const dc =
+          A.daySales &&
+          A.daySales.deptCard &&
+          A.daySales.deptCard(c.y + '-01-01', c.y + 1 + '-01-01', String(c.y), c.site);
+        if (dc) box.append(dc);
         box.append(pastC);
         cogsCard(box, c);
         linesCard(box, c);

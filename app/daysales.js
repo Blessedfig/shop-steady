@@ -317,7 +317,11 @@
       of2 = back || dset.has(t) || !open.includes(t) ? of : of - 1,
       gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
     // Dec 27 (a05, a06): no stock bought this month: item costs are an estimate, the Weekly summary's rule (weekly.js)
-    const cogsEst = sales > 0 && !(stockExp + grid > 0) && A.cogsGuess ? A.cogsGuess(sales) : null;
+    // fixp12 (p27): days split by department use the departments' own margins, not the usual bookstore one
+    const cogsEst =
+      sales > 0 && !(stockExp + grid > 0)
+        ? deptGuess(from, to, site, sales) || (A.cogsGuess ? A.cogsGuess(sales) : null)
+        : null;
     // fixw35 (a05): how Tax year counts stock this year (owner: Tax year is theirs), for the words under Spent
     const stockSrc =
       stockExp > 0 && A.books && A.books.compute && A.books.isOwner && A.books.isOwner()
@@ -1038,6 +1042,12 @@
                 ]
               : [h('span', { class: 'biglabel' }, 'Nothing in yet ' + (back ? 'for ' + name : 'this month'))]),
           );
+        // fixp12 (p27): the split by department and the monthly goal, when typed or set (the goal box for managers too)
+        {
+          const dc = deptCard(m.from, back ? today().slice(0, 8) + '01' : addDays(today(), 1), name);
+          const gc = back ? null : goalCard(true);
+          [dc, gc].forEach(x => x && (x.classList.remove('card'), x.classList.add('inmonth'), c.append(x)));
+        }
         if (isOwner() && A.books && A.books.taxDue) {
           const tx = h('div', { class: 'setaside' });
           c.append(tx);
@@ -6177,6 +6187,410 @@
       : null;
     return [sv, pr, chg, totL, unL];
   }
+  // ---------- fixp12 (p27): sales by department (optional) ----------
+  // A bookstore with a gift side types the day's split under the total (Books / Gifts & cards / Food & drink). The
+  // store's own departments: cashflow[site].depts = [{id, n, tax, m}] (name, taxed, typical margin %). A day keeps
+  // dept = {id: amount} (sales before tax, optional): totals never need it. Month, Tax year and the goal read deptSum.
+  const DEPT0 = () => [
+    { id: 'books', n: !A.words || A.words().isBook !== false ? 'Books' : 'Main products', tax: true, m: 42 },
+    { id: 'gifts', n: 'Gifts & cards', tax: true, m: 50 },
+    { id: 'food', n: 'Food & drink', tax: true, m: 40 },
+  ];
+  const deptsOf = site => {
+    const l = ((S().cashflow || {})[site && site !== 'all' ? site : S().site] || {}).depts;
+    return Array.isArray(l) && l.length ? l : DEPT0();
+  };
+  // What is taxed differently, in plain words, with the state's tax site (facts.js). Food, candy, soda, gift cards.
+  A.taxDiffer = () => {
+    const ts = A.taxState ? A.taxState() : { picked: false },
+      site = ts.picked && A.stateTaxHelp ? A.stateTaxHelp(ts.code).site : null;
+    return h(
+      'p',
+      { class: 'small taxdiffer' },
+      ts.wi
+        ? 'Taxed differently in Wisconsin: plain food (like a bag of coffee beans) is not taxed; candy, soda and food made to eat here are taxed. Gift cards are not taxed when sold, only what they buy. '
+        : "Some things are taxed differently: in many states plain food is not taxed while candy and soda are. Gift cards are not taxed when sold. Check your state's rules" +
+            (ts.picked ? ' (' + ts.label + ')' : '') +
+            '. ',
+      site
+        ? h(
+            'a',
+            { href: site, target: '_blank', rel: 'noopener' },
+            (ts.picked ? ts.label : 'Your state') + "'s tax site ›",
+          )
+        : null,
+    );
+  };
+  function deptSum(from, to, site) {
+    site = site || S().site;
+    const L = deptsOf(site),
+      all = typed(from, to, site),
+      list = all.filter(x => x.dept && Object.values(x.dept).some(v => +v > 0));
+    if (!list.length) return null;
+    const ids = [...new Set(L.map(x => x.id).concat(...list.map(x => Object.keys(x.dept))))],
+      rows = ids
+        .map(id => {
+          const d = L.find(x => x.id === id) || { id, n: 'Other', m: null },
+            amt = r2(list.reduce((a, x) => a + (+x.dept[id] || 0), 0));
+          return { id, n: d.n, tax: d.tax, m: d.m, amt, gross: d.m != null ? r2((amt * d.m) / 100) : null };
+        })
+        .filter(x => x.amt > 0 || L.some(d => d.id === x.id)),
+      tot = r2(rows.reduce((a, x) => a + x.amt, 0));
+    rows.forEach(x => (x.share = tot > 0 ? Math.round((1000 * x.amt) / tot) / 10 : 0));
+    const known = rows.filter(x => x.gross != null),
+      gross = r2(known.reduce((a, x) => a + x.gross, 0)),
+      base = r2(known.reduce((a, x) => a + x.amt, 0));
+    return {
+      rows,
+      tot,
+      gross,
+      pct: base > 0 ? Math.round((1000 * gross) / base) / 10 : null,
+      days: list.length,
+      of: all.length,
+    };
+  }
+  // The weighted margin from the departments (Money's item-cost estimate uses it in place of the usual bookstore one)
+  const deptGuess = (from, to, site, sales) => {
+    const s = deptSum(from, to, site);
+    if (!s || s.pct == null || !(sales > 0)) return null;
+    return {
+      amt: r2(sales * (1 - s.pct / 100)),
+      pct: s.pct,
+      say: 'the ' + s.pct + '% your departments keep (their margins, on the days split by department)',
+      kind: 'your store',
+      dept: true,
+    };
+  };
+  function deptCard(from, to, title, site) {
+    const s = deptSum(from, to, site);
+    if (!s) return null;
+    const pc = n => (n == null ? '' : n + '%');
+    return h(
+      'div',
+      { class: 'card deptcard' },
+      h('h2', null, 'Sales by department' + (title ? ', ' + title : '')),
+      h(
+        'table',
+        { class: 'tbl' },
+        h(
+          'thead',
+          null,
+          h(
+            'tr',
+            null,
+            ['Department', 'Sales', 'Share', 'Margin (est.)'].map(t => h('th', null, t)),
+          ),
+        ),
+        h(
+          'tbody',
+          null,
+          s.rows.map(x =>
+            h(
+              'tr',
+              null,
+              h('td', { 'data-l': 'Department' }, x.n),
+              h('td', { 'data-l': 'Sales' }, money(x.amt)),
+              h('td', { 'data-l': 'Share' }, pc(x.share)),
+              h('td', { 'data-l': 'Margin (est.)' }, x.gross == null ? '' : money(x.gross) + ' at ' + x.m + '%'),
+            ),
+          ),
+        ),
+      ),
+      h(
+        'p',
+        { class: 'small' },
+        'Margin from your departments: about ' +
+          money(s.gross) +
+          (s.pct != null ? ' (' + s.pct + '% of these sales)' : '') +
+          '. Split typed on ' +
+          plural(s.days, 'day') +
+          (s.of > s.days ? ' of ' + s.of : '') +
+          ', sales before tax. ',
+        h('a', { href: '#/sales/depts' }, 'Departments and margins ›'),
+      ),
+    );
+  }
+  // The boxes on Today's sales: one per department, folded; open when the day has a split
+  function deptBoxes(e, dr) {
+    const L = deptsOf(S().site),
+      val = id => String((dr ? (dr.dept || {})[id] : e && e.dept ? e.dept[id] : '') || ''),
+      open = L.some(x => val(x.id) !== ''),
+      say = h('p', { class: 'small deptsay', 'aria-live': 'polite' });
+    const d = h(
+      'details',
+      { class: 'deptsplit', open: open || null },
+      h('summary', null, 'Split by department (optional)'),
+      h('p', { class: 'small muted' }, "Sales before tax, from your register's sales by department or product type."),
+      L.map(x =>
+        h(
+          'label',
+          { class: 'f' },
+          x.n + ' ($)' + (x.tax === false ? ' · not taxed' : ''),
+          h('input', { type: 'text', inputmode: 'decimal', name: 'dp_' + x.id, value: val(x.id) }),
+        ),
+      ),
+      say,
+      h('p', { class: 'small' }, h('a', { href: '#/sales/depts' }, 'Rename or add departments ›')),
+    );
+    d.upd = f => {
+      const t = A.amt((f.querySelector('input[name=total]') || {}).value) || 0,
+        s = r2(L.reduce((a, x) => a + (A.amt(f.querySelector('input[name=dp_' + x.id + ']').value) || 0), 0));
+      say.textContent = !(s > 0)
+        ? ''
+        : 'Departments: ' +
+          money(s) +
+          (t > 0 ? ' of the ' + money(t) + ' total' : '') +
+          (t > 0 && s > t + 0.005 ? '. That is more than the total: check them.' : '.');
+    };
+    return d;
+  }
+  // #/sales/depts: the owner names the departments, says which are taxed and their usual margin
+  function deptEditor() {
+    const L = deptsOf(S().site).map(x => Object.assign({}, x)),
+      used = new Set(
+        Object.values(daysOf(S().site))
+          .filter(x => x && x.dept)
+          .flatMap(x => Object.keys(x.dept)),
+      ),
+      c = h('div', { class: 'card depteditor', id: 'depteditor' }),
+      msg = h('p', { class: 'small', role: 'status' });
+    const draw = () => {
+      c.replaceChildren(
+        ...[
+          h('h2', null, 'Departments and margins'),
+          h(
+            'p',
+            { class: 'small' },
+            "Used only for the optional split on Today's sales. Margin: what you keep of the price after the item cost (a starter guess until you change it).",
+          ),
+          L.map((x, i) =>
+            h(
+              'div',
+              { class: 'row deptrow' },
+              h(
+                'label',
+                { class: 'f' },
+                'Name',
+                h('input', { type: 'text', value: x.n, maxlength: '30', oninput: ev => (x.n = ev.target.value) }),
+              ),
+              h(
+                'label',
+                { class: 'f' },
+                'Margin %',
+                h('input', {
+                  type: 'text',
+                  inputmode: 'decimal',
+                  value: x.m == null ? '' : String(x.m),
+                  oninput: ev => (x.m = ev.target.value),
+                }),
+              ),
+              h(
+                'label',
+                { class: 'checkrow' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: x.tax !== false || null,
+                  onchange: ev => (x.tax = ev.target.checked),
+                }),
+                'Taxed',
+              ),
+              used.has(x.id)
+                ? null
+                : h(
+                    'button',
+                    {
+                      class: 'btn ghost sm',
+                      type: 'button',
+                      'aria-label': 'Remove ' + (x.n || 'department'),
+                      onclick: () => (L.splice(i, 1), draw()),
+                    },
+                    '✕',
+                  ),
+            ),
+          ),
+          L.length < 8
+            ? h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: () => (L.push({ id: 'd' + Date.now().toString(36), n: '', tax: true, m: 50 }), draw()),
+                },
+                '+ Add a department',
+              )
+            : null,
+          A.taxDiffer(),
+          isOwner()
+            ? h(
+                'div',
+                { class: 'row' },
+                h(
+                  'button',
+                  {
+                    class: 'btn',
+                    type: 'button',
+                    onclick: () => {
+                      const out = [];
+                      for (const x of L) {
+                        const n = String(x.n || '').trim(),
+                          m = x.m === '' || x.m == null ? null : A.amt(String(x.m));
+                        if (!n) continue;
+                        if (m != null && (Number.isNaN(m) || m < 0 || m >= 100))
+                          return toast(n + ': margin is a percent under 100, like 45.');
+                        out.push({ id: x.id, n: n.slice(0, 30), tax: x.tax !== false, m });
+                      }
+                      if (!out.length) return toast('Keep at least one department.');
+                      box(S().site).depts = out;
+                      A.save();
+                      msg.textContent = 'Saved ✓';
+                      toast('Departments saved: ' + out.map(x => x.n).join(', ') + '.');
+                    },
+                  },
+                  'Save departments',
+                ),
+                msg,
+              )
+            : h('p', { class: 'small muted' }, 'The owner changes these.'),
+        ]
+          .flat()
+          .filter(Boolean),
+      );
+    };
+    draw();
+    return c;
+  }
+
+  // ---------- fixp12 (p27): a monthly sales goal (owner and managers) ----------
+  // cashflow[site].goal = {amt, dept, pct, at, by}: the same goal each month until changed. Progress from Money's month
+  // sales (thisMonth) and the department split. On Money (with the box to set it) and on Today once set.
+  const goalOf = () => ((S().cashflow || {})[S().site] || {}).goal || null;
+  async function goalNow() {
+    const g = goalOf();
+    if (!g || !(g.amt > 0 || g.pct > 0)) return null;
+    const t = today(),
+      first = t.slice(0, 8) + '01',
+      m = await thisMonth(false).catch(() => null),
+      sales = m ? r2(m.sales || 0) : 0,
+      ds = deptSum(first, addDays(t, 1), S().site),
+      dr = g.dept && ds ? ds.rows.find(x => x.id === g.dept) : null,
+      dn = (deptsOf(S().site).find(x => x.id === g.dept) || {}).n || '',
+      last = +new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate(),
+      day = +t.slice(8, 10),
+      have = typed(t, addDays(t, 1), S().site).length ? day : day - 1, // today counts once it is typed
+      pace = have > 0 && sales > 0 ? Math.round((sales / have) * last) : null;
+    return {
+      g,
+      name: new Date(t + 'T12:00:00').toLocaleString('en-US', { month: 'long' }),
+      sales,
+      pace,
+      dn,
+      share: dr ? dr.share : g.dept && ds ? 0 : null,
+      days: ds ? ds.days : 0,
+    };
+  }
+  const goalText = x =>
+    [
+      x.g.amt > 0 ? x.name + ': ' + whole(x.sales) + ' of ' + whole(x.g.amt) : null,
+      x.g.pct > 0 && x.dn
+        ? x.share != null
+          ? x.dn + ': ' + x.share + '% of sales (goal ' + x.g.pct + '%)'
+          : x.dn + ' goal ' + x.g.pct + "% of sales: type the split by department on Today's sales to see it"
+        : null,
+    ].filter(Boolean);
+  function goalCard(onMoney) {
+    if (!isMgr()) return null;
+    const g = goalOf();
+    if (!onMoney && !(g && (g.amt > 0 || g.pct > 0))) return null;
+    const c = h('div', { class: 'card goalcard', id: 'goalcard' }),
+      body = h('div', null, g ? h('p', { class: 'small muted' }, 'Adding up…') : null);
+    const L = deptsOf(S().site),
+      amt = h('input', { type: 'text', inputmode: 'decimal', name: 'goalamt', value: g && g.amt ? String(g.amt) : '' }),
+      sel = h(
+        'select',
+        { name: 'goaldept' },
+        h('option', { value: '' }, 'No department goal'),
+        L.map(x => h('option', { value: x.id, selected: g && g.dept === x.id ? '' : null }, x.n)),
+      ),
+      pct = h('input', { type: 'text', inputmode: 'decimal', name: 'goalpct', value: g && g.pct ? String(g.pct) : '' }),
+      msg = h('span', { class: 'small', role: 'status' });
+    const set = h(
+      'details',
+      { class: 'goalset', open: (onMoney && (!g || A.param() === 'goal')) || null },
+      h('summary', null, g ? 'Change the goal' : 'Set a monthly sales goal'),
+      h('label', { class: 'f' }, 'Sales goal each month ($)', amt),
+      h(
+        'div',
+        { class: 'row' },
+        h('label', { class: 'f' }, 'And a share for', sel),
+        h('label', { class: 'f' }, 'Share goal (%)', pct),
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              const a = amt.value.trim() === '' ? 0 : A.amt(amt.value),
+                p = pct.value.trim() === '' ? 0 : A.amt(pct.value);
+              if (Number.isNaN(a) || a < 0) return toast('Sales goal: numbers only, like 22000.');
+              if (Number.isNaN(p) || p < 0 || p > 100) return toast('Share goal: a percent, like 20.');
+              if (p > 0 && !sel.value) return toast('Pick the department for the share goal.');
+              const bx = box(S().site);
+              if (!(a > 0) && !(p > 0)) delete bx.goal;
+              else
+                bx.goal = {
+                  amt: r2(a),
+                  dept: p > 0 ? sel.value : '',
+                  pct: p,
+                  at: new Date().toISOString(),
+                  by: (A.me && A.me()) || S().tier,
+                };
+              A.save();
+              msg.textContent = 'Saved ✓';
+              toast(bx.goal ? 'Goal saved. Money and Today show how it is going.' : 'Goal taken off.');
+              A.route();
+            },
+          },
+          'Save goal',
+        ),
+        msg,
+      ),
+    );
+    c.append(
+      h('h2', null, '🎯 Monthly goal'),
+      body,
+      onMoney ? set : h('p', { class: 'small' }, h('a', { href: '#/money/goal' }, 'Change the goal ›')),
+    );
+    if (g)
+      goalNow().then(x => {
+        if (!x) return body.replaceChildren();
+        const pc = x.g.amt > 0 ? Math.min(100, Math.round((100 * x.sales) / x.g.amt)) : null;
+        body.replaceChildren(
+          ...goalText(x).map((t, i) => h('p', { class: i ? 'small' : null }, i ? t : h('b', null, t))),
+          pc != null
+            ? h(
+                'div',
+                { class: 'meter', role: 'img', 'aria-label': pc + '% of the goal' },
+                h('i', { style: 'width:' + pc + '%' }),
+              )
+            : '',
+          x.g.amt > 0 && x.pace
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'At this pace: about ' + whole(x.pace) + ' by the end of ' + x.name + '.',
+              )
+            : '',
+        );
+      });
+    if (onMoney && A.param() === 'goal') setTimeout(() => c.scrollIntoView({ block: 'start' }), 300);
+    return c;
+  }
+  A.goalCard = () => goalCard(false);
+
   function form(d) {
     draftsMine();
     const split = svcSplit();
@@ -6310,6 +6724,7 @@
             : "Sales tax: can't tell yet. Type it from your register report, or tick No sales tax. Money asks for your rate.";
     };
     const ask = h('div', { class: 'msg small warn salesask', role: 'alert', hidden: true });
+    const dpt = deptBoxes(e, dr); // fixp12 (p27): the optional split by department
     const f = h(
       'form',
       {
@@ -6334,6 +6749,16 @@
           }
           if (x.total == null || !(x.total >= 0))
             return toast(split ? 'Type the services and the products taken in.' : 'Type the total taken in.');
+          // fixp12 (p27): the split by department, optional; before tax, so it can't be more than the total
+          const dp = {};
+          for (const dd of deptsOf(S().site)) {
+            const v = A.amt(fd.get('dp_' + dd.id));
+            if (Number.isNaN(v) || v < 0) return toast(dd.n + ': numbers only, like 1250.50');
+            if (v > 0) dp[dd.id] = r2(v);
+          }
+          if (r2(Object.values(dp).reduce((a, v) => a + v, 0)) > x.total + 0.005)
+            return toast('The departments add up to more than the total. Check the numbers.');
+          if (Object.keys(dp).length) x.dept = dp;
           if (x.untaxed > x.total) return toast('The part not taxed is more than the total. Check the numbers.');
           if (!(x.untaxed > 0)) delete x.untaxed;
           // fixp3 (p08): gift cards are parts of the total
@@ -6574,16 +6999,18 @@
       FIELDS.map(([k, l, hp, g]) => [
         g ? h('h3', { class: 'fgroup' }, g) : null,
         split && k === 'total'
-          ? splitBoxes(inp(k, l, hp), inp('untaxed', '', ''))
-          : split && k === 'untaxed'
-            ? null
-            : k === 'tax'
-              ? [inp(k, l, hp), taxBox]
-              : k === 'untaxed'
-                ? untaxedBox(inp, l, hp)
-                : k === 'gcSold'
-                  ? [inp(k, l, hp), gcSay]
-                  : inp(k, l, hp),
+          ? [splitBoxes(inp(k, l, hp), inp('untaxed', '', '')), dpt]
+          : k === 'total'
+            ? [inp(k, l, hp), dpt]
+            : split && k === 'untaxed'
+              ? null
+              : k === 'tax'
+                ? [inp(k, l, hp), taxBox]
+                : k === 'untaxed'
+                  ? untaxedBox(inp, l, hp)
+                  : k === 'gcSold'
+                    ? [inp(k, l, hp), gcSay]
+                    : inp(k, l, hp),
       ]),
       ccSay,
       ask,
@@ -6671,11 +7098,15 @@
       const o = {};
       FIELDS.forEach(([k]) => (o[k] = f.querySelector('input[name=' + k + ']').value));
       o.noTax = noTax.checked;
+      o.dept = {};
+      f.querySelectorAll('input[name^=dp_]').forEach(b => b.value !== '' && (o.dept[b.name.slice(3)] = b.value));
       drafts[dk] = o;
+      dpt.upd(f);
     });
     taxUpd();
     ccUpd();
     gcUpd();
+    dpt.upd(f);
     return f;
   }
   function list() {
@@ -7361,6 +7792,7 @@
     // fixw35 (a04, a06): the "so far today" line goes under the form, so the boxes never move when it comes in late
     // or goes away on another day (a total landed in Tips)
     const so = h('div');
+    if (p === 'depts') A.add(v, deptEditor()); // fixp12 (p27): #/sales/depts
     A.add(v, note, form(d), so, paperLine(), list(), importCard(p === 'import')); // paperLine() can be null
     soFar().then(x => {
       if (x && !x.typed && d === today())
@@ -7513,6 +7945,11 @@
   A.daySales = {
     typed,
     net,
+    deptsOf, // fixp12 (p27): departments, their sums, the card for Money and Tax year, the goal
+    deptSum,
+    deptCard,
+    goalNow,
+    goalText,
     monthInc,
     safeTake,
     safeSay,

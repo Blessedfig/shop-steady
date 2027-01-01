@@ -252,6 +252,29 @@
       return {t:m3 ? '📌 Series hold (a standing order): every new volume of a series, held for one regular.\n1. Open their card on Who\'s this?. Under Collects, tap "Hold every new volume of …". Or on Series on the shelf, open the series and tap "Hold every new volume for a customer".\n2. When the next volume is set or shows on the shelf, tap "Add N to the order list for holds" there.\n3. When the box comes in, Done checking in shows who it\'s for. Put it on the hold shelf and tap Text them.'
         : '📌 Series holds are set by a manager or the owner. When a box comes in, Done checking in says how many are held: set those aside for the hold shelf. A manager texts the customer.',
         acts:m3 ? [['🙋 Who\'s this?','#/whois']].concat(A.viewOn('series') ? [['📚 Series on the shelf','#/series']] : []) : A.viewOn('checkin') ? [['📦 Check in a delivery','#/checkin']] : []}; }
+    // fixp12 (p27): margin math ("what price for 50% margin on a $9.25 cost", keystone), the monthly goal, non-book
+    // sales this month, and "are snacks taxed" (the Money goal card and the department split on Today's sales)
+    { const cost = (s.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:cost|wholesale|each|a piece|apiece)?/) || s.match(/\b(?:costs?|cost me|paid|wholesale)\s*(?:is|of|at)?\s*\$?\s?(\d+(?:\.\d+)?)/) || [])[1],
+        pm = (s.match(/(\d+(?:\.\d+)?)\s?%\s*(?:gross )?margin|margin (?:of )?(\d+(?:\.\d+)?)\s?%/) || []).slice(1).find(Boolean), key = /\bkeystone\b|\bdouble (the )?cost\b/.test(s);
+      if (cost && (pm || key) && /\b(price|charge|sell|retail|shelf|what|how much)\b/.test(s)){
+        const c = +cost, m = key ? 50 : +pm;
+        if (m > 0 && m < 100){ const p = Math.round(c / (1 - m / 100) * 100) / 100;
+          return {t:'🏷️ Price for a '+m+'% margin on a '+A.money(c)+' cost: '+A.money(p)+'.\nPrice = cost ÷ (1 − margin). '+A.money(c)+' ÷ '+(1 - m / 100).toFixed(2).replace(/0$/, '')+' = '+A.money(p)+'. You keep '+A.money(p - c)+' a piece.'+(m === 50 ? '\nThat is keystone: twice the cost.' : '\nKeystone (twice the cost) would be '+A.money(c * 2)+'.'),
+            acts:A.viewOn('oneoff') ? [['🎁 New gift line','#/oneoff/line']] : []}; } }
+      const mg = A.RANK[S().tier] >= A.RANK.manager && A.daySales && A.daySales.goalNow;
+      if (/\b(monthly|sales|month'?s?)\b[^?.!]{0,20}\b(goal|target)s?\b|\b(goal|target)s?\b[^?.!]{0,25}\b(month|sales)\b|\bhow are we doing on\b[^?.!]{0,15}\bgoal\b/.test(s)){
+        if (!mg) return {t:'The monthly goal is set by the owner or a manager, on Money.', acts:[]};
+        const x = /\b(set|make|add|change|create|new)\b/.test(s) ? null : await A.daySales.goalNow().catch(() => null);
+        if (!x) return {t:'🎯 Set a monthly goal on Money: type a sales goal (and, if you like, a share for one department, like Gifts & cards 20%). Money and Today then show "January: $X of $Y".', acts:[['🎯 Set the goal','#/money/goal']]};
+        return {t:'🎯 '+A.daySales.goalText(x).join('\n')+(x.pace && x.g.amt ? '\nAt this pace: about '+A.money(x.pace).replace(/\.\d\d$/, '')+' by the end of '+x.name+'.' : ''), acts:[['🎯 Money','#/money/goal']]}; }
+      if (/\b(non-?book|sidelines?|gifts?( side| and cards)?|department|food and drink|snacks?)\b[^?.!]{0,30}\b(sales|sold|sell|share|percent|%)\b|\bsales by department\b/.test(s) && !/\btax(ed|es)?\b/.test(s)){
+        if (!mg) return {t:'Sales by department are for the owner and managers, on Money.', acts:[]};
+        const t0 = A.isoDay(new Date()), ds = A.daySales.deptSum(t0.slice(0, 8) + '01', A.addDays(t0, 1), S().site);
+        if (!ds) return {t:'📊 No split by department typed this month yet. On Today\'s sales, open "Split by department (optional)" under the total and type Books, Gifts & cards and Food & drink from your register\'s report.', acts:[['💵 Today\'s sales','#/sales']]};
+        const bk = ds.rows.find(x => x.id === 'books'), nb = Math.round((ds.tot - (bk ? bk.amt : 0)) * 100) / 100;
+        return {t:'📊 This month, on the '+ds.days+(ds.days === 1 ? ' day' : ' days')+' split by department:\n'+ds.rows.map(x => x.n+' '+A.money(x.amt)+' ('+x.share+'%)').join(' · ')+(bk ? '\nNot books: '+A.money(nb)+' ('+(ds.tot > 0 ? Math.round(1000 * nb / ds.tot) / 10 : 0)+'%).' : ''), acts:[['💵 Money','#/money']]}; }
+      if (/\b(snacks?|candy|soda|pop|food|drinks?|candles?|gift cards?)\b[^?.!]{0,30}\btax(ed|able|es)?\b|\btax(ed|able)?\b[^?.!]{0,30}\b(snacks?|candy|soda|food|drinks?)\b/.test(s) && A.taxDiffer)
+        return {t:'🧾 '+A.taxDiffer().textContent.replace(/\s*\S+'s tax site ›$|\s*Your state's tax site ›$/, '')+'\nRing it up with the right tax setting on each product, and check your register\'s tax settings once.', acts:A.viewOn('pricecheck') ? [['🧾 Price and tax check','#/pricecheck']] : []}; }
     // fixp10 (p22 #2): "which used books sold" can't be known here: the register sends totals, not titles
     if (/\bused[- ]?books?\b/.test(s) && /\b(sold|sell[- ]?through|selling)\b/.test(s) && !/\b(sold|sell\w*) (it |them |books )?(to )?(us|the store)\b|\bto sell\b/.test(s))
       return {t:'📚 The app can\'t see which used books sold: '+(A.usesShopify && A.usesShopify() ? 'Shopify sends sales in as totals, not titles.\nTo see them, open Shopify\'s "Sales by product" report and search "used".' : 'the register keeps that, not the app.\nTo see them, open your register\'s sales by item report.')
