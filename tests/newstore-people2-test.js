@@ -9,6 +9,7 @@
 //   7. 5 days after a Saturday is a Thursday, and Payroll uses the same lag
 //   8. Final pay with no pay schedule shows what the person is owed
 //   9. no Wisconsin rule on these screens for a store in another state
+//  10. How much help stays as picked
 const path = require('path');
 const { chromium } = require('playwright');
 const { open } = require('./helpers-signedin.js');
@@ -253,6 +254,22 @@ async function idle(b) {
     const t = await main();
     ok(!/Wis\. Stat|Wisconsin (business )?law|WORCS|Wisconsin test/.test(t), hash + ': no Wisconsin law for a Michigan store', (t.match(/.{60}(Wis\. Stat|Wisconsin|WORCS).{60}/) || [])[0]);
   }
+
+  // ---------- 10: How much help, picked, then a PIN typed on the owner's own phone ----------
+  const help = await p.evaluate(async () => {
+    const A = SSApp,
+      pick = () => [...document.querySelectorAll('select')].filter(x => /I know my way/.test(x.textContent)).map(x => x.selectedOptions[0].textContent);
+    const sel = [...document.querySelectorAll('select')].find(x => /I know my way/.test(x.textContent));
+    sel.value = [...sel.options].find(x => /Show me around/.test(x.textContent)).value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    A.state().kioskWho = { id: 'p-gail', n: 'Gail Moss', at: Date.now() };
+    A.route();
+    await new Promise(ok => setTimeout(ok, 600));
+    const out = pick();
+    A.state().kioskWho = null;
+    return out;
+  });
+  ok(help.length && help.every(x => x === 'Show me around'), 'How much help stays as picked', help);
 
   // ---------- 6: the Inbox, two folds down ----------
   const fold = await p.evaluate(() => {
