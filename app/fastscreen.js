@@ -132,20 +132,38 @@
       );
     return asked.get(id);
   };
-  let reader = null;
+  let reader = null,
+    missed = false; // the store's list didn't answer, so this device's own counts were used
+  const onDevice = () => FO.listReader((S().inv || {})[S().site]);
+  // Bad wifi (the device says online, nothing gets through): a question that couldn't be asked came back empty and read as
+  // "we don't have it". Then the counts kept here answer, and the screen says so. failed stays on, so it is asked again.
+  const storeReader = () => {
+    if (reader) return reader;
+    const db = FO.dbReader(A.sb),
+      io = {};
+    Object.keys(db).forEach(k => {
+      io[k] = async x => {
+        // one question with no answer is enough: each more would be another long wait (supabase-js tries several times)
+        const none = Object.assign([], { failed: true }),
+          late = new Promise(done => setTimeout(() => done(none), 5000));
+        const rows = missed ? none : await Promise.race([db[k](x), late]);
+        if (!rows.failed) return rows;
+        missed = true;
+        if (k === 'titles') return none; // the saved list has no such question
+        return Object.assign(await onDevice()[k](x), { failed: true });
+      };
+    });
+    return (reader = FO.memo(io));
+  };
   const price = find =>
-    FO.answer(
-      L.asks(r),
-      offline() ? FO.listReader((S().inv || {})[S().site]) : (reader = reader || FO.memo(FO.dbReader(A.sb))),
-      {
-        seen: SE.seen(),
-        books: bookServer,
-        today: today(),
-        set: site(),
-        fix: d.fix,
-        find: find && kind() === 'book' ? getBook : null,
-      },
-    );
+    FO.answer(L.asks(r), offline() ? onDevice() : storeReader(), {
+      seen: SE.seen(),
+      books: bookServer,
+      today: today(),
+      set: site(),
+      fix: d.fix,
+      find: find && kind() === 'book' ? getBook : null,
+    });
 
   // One book priced the same way, for a swap on an order we already have (customer-order.js)
   window.SSFast = {
@@ -153,7 +171,7 @@
       const item = Object.assign(oneItem(b), { qty: n || 1 }),
         a = await FO.answer(
           L.asks({ items: [item], kind: kind(), needBy: '', needWords: '', usedOk: false, who: { name: '' } }),
-          offline() ? FO.listReader((S().inv || {})[S().site]) : (reader = reader || FO.memo(FO.dbReader(A.sb))),
+          offline() ? onDevice() : storeReader(),
           {
             seen: SE.seen(),
             books: bookServer,
@@ -369,23 +387,22 @@
         return paint();
       }
       status.textContent = 'Checking stock and prices…';
+      missed = false;
       let a = await price(false);
       if (mine !== seq) return;
       a.finding = a.looking && !offline() && kind() === 'book';
       ans = a;
       paint();
-      status.textContent = a.finding
-        ? 'Looking up the ones we’ve never carried…'
-        : offline() && !A.demo
-          ? 'No internet: using the counts saved on this device. Check the shelf.'
-          : '';
+      status.textContent = a.finding ? 'Looking up the ones we’ve never carried…' : noNet();
       if (!a.finding) return;
       a = await price(true);
       if (mine !== seq) return;
       ans = a;
-      status.textContent = '';
+      status.textContent = noNet();
       paint();
     };
+    const noNet = () =>
+      (offline() || missed) && !A.demo ? 'No internet: using the counts saved on this device. Check the shelf.' : '';
     const redo = () => look();
     const soon = () => {
       clearTimeout(timer);
@@ -1244,7 +1261,7 @@
     A.save();
     clear();
     toast(
-      navigator.onLine === false
+      offline() || missed
         ? 'Kept on this phone. It goes to the register when the internet is back.'
         : 'Sent. On the store iPad, open Customer order and tap the name.',
       { mood: 'happy' },
