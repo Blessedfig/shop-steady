@@ -649,16 +649,24 @@
       gap = r2(fl - (x.left == null ? 0 : x.left));
     if (!fl || x.left == null || gap < 0.005) return '';
     const atStart = x.inTotal != null && fl - x.inTotal >= 0.005;
+    const paidOff = r2(sum(x, 'payout')),
+      parts = [
+        atStart ? 'started ' + money(r2(fl - x.inTotal)) + ' short' : '',
+        paidOff > 0.004 ? money(paidOff) + ' was paid out' : '',
+      ].filter(Boolean);
     return (
       'The drawer is still ' +
       money(gap) +
       ' under the ' +
       money(fl) +
       ' float. ' +
-      (atStart
-        ? 'This is the same as when your shift started. ' +
-          (x.inNote ? 'Your note is with the owner. ' : 'It is on the drawer record the owner sees. ')
-        : 'It is on the drawer record the owner sees. ') +
+      // fixp6 (p16): "the same as when your shift started" was wrong when a paid-out added to it. Name each part.
+      (atStart && parts.length === 1
+        ? 'This is the same as when your shift started. '
+        : parts.length
+          ? 'It ' + parts.join(', and ') + '. '
+          : '') +
+      (atStart && x.inNote ? 'Your note is with the owner. ' : 'It is on the drawer record the owner sees. ') +
       'The next person counts in ' +
       money(x.left) +
       (offNoNote(x) ? '.' : '. Nothing more to do.')
@@ -701,10 +709,20 @@
     if (visit) x.visit = visit; // the used-book visit it paid (the database keeps it and checks it at the close)
     if (o) o.events.push(x);
     else if (isQuick()) (st.outLater = st.outLater || []).push(x);
-    else return 'none';
+    else (st.held = st.held || []).push(Object.assign(x, { held: true })); // fixp6 (p16): added at the next count-in
     A.save();
-    return o ? 'logged' : 'later';
+    return o ? 'logged' : isQuick() ? 'later' : 'held';
   };
+  // fixp6 (p16): where a cash payout would go now, and whether the person tapped in may take cash from the drawer
+  A.tillPayWhere = () => (!A.drawerOn() ? 'off' : openSession() ? 'logged' : isQuick() ? 'later' : 'held');
+  A.tillCashOk = () => !A.drawerOn() || isMgr() || trainedNow(actor().n);
+  const heldSay = e =>
+    'Added: ' +
+    money(e.amt) +
+    (e.visit ? ' paid for used books' : ' paid out') +
+    ' at ' +
+    A.fmtTime(e.at) +
+    ' (held until the drawer was counted in).';
   // Wave 3 (zv274, council r121 #2): Clock out warns, it doesn't block. "Clock out anyway" marks the open drawer, so
   // Today says "Drawer still open" until someone counts it out.
   A.tillLeftOpen = (n, self) => {
@@ -1319,7 +1337,7 @@
               class: 'btn closeallbtn' + (closingNow ? '' : ' ghost sm'),
               type: 'button',
               onclick: () => {
-                if (!st.sessions.some(x => !x.closeAt))
+                if (!st.sessions.some(x => !x.closeAt)) {
                   st.sessions.push({
                     id: uid(),
                     site: S().site,
@@ -1327,13 +1345,15 @@
                     inAt: new Date().toISOString(),
                     inTotal: st.float,
                     inWant: st.float,
-                    events: [],
+                    events: (st.held || []).map(e => Object.assign({}, e)), // fixp6: paid out before anyone counted in
                     sales: null,
                     refunds: null,
                     closingIn: true,
                     noCountIn: true,
                     ...(outNow() && !refused() ? { clockedOut: true } : {}),
                   });
+                  delete st.held;
+                }
                 A.save();
                 location.hash = '#/till/out';
                 A.route();
@@ -1352,6 +1372,8 @@
               )
             : null,
         );
+      const held = st.held || [],
+        heldSum = r2(held.reduce((a, e) => a + (+e.amt || 0), 0));
       const card = h(
         'div',
         { class: 'card grid' },
@@ -1365,6 +1387,16 @@
             (prev && prev.left != null ? ' (the last shift left ' + money(prev.left) + ')' : '') +
             '. Count every bill and coin.',
         ),
+        heldSum // fixp6 (p16): cash paid out before anyone counted in is taken off what should be there
+          ? h(
+              'p',
+              { class: 'msg heldout' },
+              held.map(heldSay).join(' ') +
+                ' Count what is there now: it should be ' +
+                money(r2((prev && prev.left != null ? prev.left : st.float) - heldSum)) +
+                '.',
+            )
+          : null,
         prev && lateSum(prev) > 0
           ? h(
               'p',
@@ -1465,7 +1497,7 @@
                 else card.append(pause);
                 return;
               }
-              const want = prev && prev.left != null ? prev.left : st.float;
+              const want = r2((prev && prev.left != null ? prev.left : st.float) - heldSum); // fixp6: less what was held
               // A slip of the finger shouldn't go down as "short" on day one (bot playtest round 2): check once first.
               // Round 38 (zv183, council r79): off by exactly last night's late cash sale: say so, in one line.
               const late = prev ? lateSum(prev) : 0;
@@ -1505,10 +1537,11 @@
                 site: S().site,
                 who: me.n,
                 inAt: new Date().toISOString(),
-                inTotal: tot,
+                inTotal: r2(tot + heldSum), // fixp6 (p16): the held paid-outs go on its list, so it started before them
                 inCount: c,
-                inWant: want,
-                events: [],
+                inWant: r2(want + heldSum),
+                events: held.map(e => Object.assign({}, e)),
+                ...(heldSum ? { inHeld: heldSum } : {}),
                 sales: null,
                 refunds: null,
                 // council r109: the owner can see a drawer counted while clocked out
@@ -1516,6 +1549,7 @@
                 ...(outNow() && !(SH.clockRefused && SH.clockRefused(me.n)) ? { clockedOut: true } : {}),
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
+              if (heldSum) delete st.held;
               inOffState = null;
               inJust = { id: st.sessions[st.sessions.length - 1].id, at: Date.now() };
               outJumped = true;
@@ -1536,7 +1570,7 @@
                       (tot > want ? ' more than' : ' less than') +
                       " what should be there. It's on the drawer record the owner sees" +
                       (inNote.value.trim() ? ', with your note.' : '.')
-                    : 'Drawer started. It matches.',
+                    : 'Drawer started. It matches.' + (heldSum ? ' ' + held.map(heldSay).join(' ') : ''),
               );
               A.route();
               if (A.seeIt) A.seeIt(document.querySelector('main .tillopen')); // fixp5 (p14): the open drawer, not an empty page
@@ -1617,6 +1651,9 @@
             null,
             // Dec 27 anchor 11 (a10): a closing count has no count-in; it starts from the float
             (o.noCountIn ? 'Closing count: nobody counted in, so it starts from the float, ' : 'Counted in: ') +
+              (o.inHeld
+                ? money(r2(o.inTotal - o.inHeld)) + ' + ' + money(o.inHeld) + ' paid out before the count = '
+                : '') +
               money(o.inTotal) +
               (Math.abs(o.inTotal - o.inWant) > 0.004
                 ? ' (' +
@@ -1645,7 +1682,8 @@
                       ' · ' +
                       (e.k === 'payout' ? 'Paid out ' : 'Safe drop ') +
                       money(e.amt) +
-                      (e.note ? ' · ' + e.note : ''),
+                      (e.note ? ' · ' + e.note : '') +
+                      (e.held ? ' (held until the drawer was counted in)' : ''),
                   ),
                 ),
               )

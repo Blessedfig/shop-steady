@@ -53,7 +53,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const fresh = (lines) => page.evaluate(([L, who]) => { const S = SSApp.state(), now = new Date().toISOString(), y = new Date(Date.now() - 864e5).toISOString();
     S.usedin = S.usedin || {}; S.usedin[S.site] = { lines: L.map(l => Object.assign({ kind: 'used', status: 'pile', printed: 0, by: who, at: l.old ? y : now }, l)), visits: [] };
     S.exp = (S.exp || []).filter(x => !/^ubv-/.test(x.id));
-    SSApp.setDrawer(true); S.till = S.till || {}; S.till.trained = S.till.trained || {}; S.till.sites = S.till.sites || {};
+    SSApp.setDrawer(true); S.till = S.till || {}; S.till.trained = S.till.trained || {}; S.till.trained[who] = true; /* fixp6: cash from the drawer needs cash training */ S.till.sites = S.till.sites || {};
     S.till.sites[S.site] = { float: 150, cap: 300, allow: 5, mode: 'full', sessions: [{ id: 'cin', site: S.site, who, inAt: now, inTotal: 150, inWant: 150, events: [] }] };
     SSApp.save(true); }, [lines, me]);
   const L3 = [{ id: 'l1', code: 'U9780140449136G', title: 'The Odyssey', cond: 'G', price: 6, qty: 1 }, { id: 'l2', code: 'U9780000000019V', title: 'Small Gods', cond: 'V', price: 4, qty: 2 },

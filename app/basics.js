@@ -174,7 +174,7 @@
     // Gem first (Christian, Dec 6): the point in one line, the steps, one comic strip. Everything else, every bit of
     // the depth, sits one tap below under "Tell me more"; nothing is cut.
     const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = (at, into) => { const n = scene(at); if (n) (into || out).append(n); };
-    const part = l.roles && l.roles[S().tier];
+    const lp = A.lessonParts && A.lessonParts[l.id], part = (lp && lp(S().tier)) || (l.roles && l.roles[S().tier]); // fixp6: a part that follows a store setting
     if (myRank() < (RANK[l.who] || 3)) {
       out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
       put('now');
