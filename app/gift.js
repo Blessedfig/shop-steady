@@ -4,8 +4,10 @@
 // adds a line that puts it back). Balance = starting amount + the lines.
 // Data: 'gift' (gift[site].cards, gift[site].set). Every login reads and saves it, because the counter looks cards up by
 // number or name and records uses. Screens: the front desk gets lookup, use, sell; only managers and the owner get the
-// whole list and the totals (#/giftlist, Money > Cash). A phone number for store credit is private: it goes in the
-// 'custmem' area (custmem[site].gcc[card id]), which only manager and owner logins receive, like event sign-ups.
+// whole list and the totals (#/giftlist, Money > Cash). PRIVACY: store credit (any source) keeps its holder's name and
+// phone out of 'gift': they go in the 'custmem' area (custmem[site].gcc[card id] = {n, ph}), which only manager and
+// owner logins receive, like event sign-ups (used-book sellers' names were manager-only before). The front desk finds
+// store credit by number only. A gift card buyer's name may stay in 'gift' (c.who).
 // Fed by: used-book buys paid in store credit (usedin.js finish), Return or refund "Make the store credit" (away.js),
 // paper cards typed in by a manager. A front desk use over $50 or a new card over $200 needs a manager's or the owner's
 // PIN (A.pinAsk); the owner can change both numbers.
@@ -48,7 +50,8 @@
   };
   // Lookup: the number (dashes and spaces don't matter) or the name (3 letters or more, every word typed starts a word
   // of the name). A short guess lists nothing, so the counter never shows the whole list.
-  const find = (cards, q) => {
+  const find = (cards, q, nameOf) => {
+    nameOf = nameOf || (c => (c.kind === 'credit' ? '' : c.who));
     const n = norm(q),
       words = String(q || '')
         .toLowerCase()
@@ -58,10 +61,11 @@
     const byNo = cards.filter(c => norm(c.no) === n || (/^\d{4,}$/.test(n) && norm(c.no).replace(/\D/g, '') === n));
     if (byNo.length || !/[a-z]/i.test(q) || n.length < 3) return byNo;
     return cards.filter(c => {
-      const w = String(c.who || '')
-        .toLowerCase()
-        .split(/\s+/);
-      return c.who && words.every(q1 => w.some(x => x.startsWith(q1)));
+      const nm = nameOf(c),
+        w = String(nm || '')
+          .toLowerCase()
+          .split(/\s+/);
+      return nm && words.every(q1 => w.some(x => x.startsWith(q1)));
     });
   };
   const api = { bal, norm, useSay, idle, lastDay, owed, makeNo, find, addDaysIso };
@@ -112,7 +116,26 @@
     m.gcc = m.gcc || {};
     return m.gcc;
   };
-  const phoneOf = id => ((((S().custmem || {})[S().site] || {}).gcc || {})[id] || {}).ph || '';
+  const privOf = id => (((S().custmem || {})[S().site] || {}).gcc || {})[id] || {};
+  const phoneOf = id => privOf(id).ph || '';
+  // The name to show: a gift card's from the list; store credit's from the private area, managers and the owner only.
+  const nameOf = c => (c.kind === 'credit' ? (isMgr() ? privOf(c.id).n || '' : '') : c.who || '');
+  // Keeps a store credit holder's name (and phone) in the private area. A login that can't keep it drops it: a used-book
+  // seller's name is still on the visit (under cost), and a manager's device copies it over (fromOld).
+  const keepPriv = (id, o) => {
+    if (!canKeep()) return;
+    const m = Object.assign({}, gcc()[id] || {});
+    ['n', 'ph'].forEach(k => {
+      if (o[k] === undefined) return;
+      const v = String(o[k] || '')
+        .trim()
+        .slice(0, k === 'n' ? 80 : 30);
+      if (v) m[k] = v;
+      else delete m[k];
+    });
+    if (Object.keys(m).length) gcc()[id] = m;
+    else delete gcc()[id];
+  };
   // Drafts (what is typed) belong to the person tapped in and go on a lock, like other drafts on staff screens.
   const whoKey = () => {
     const kw = A.whoNow && A.whoNow();
@@ -145,9 +168,12 @@
           .trim()
           .slice(0, 40) || makeNo(o.kind, cards()),
       kind: o.kind === 'credit' ? 'credit' : 'gift',
-      who: String(o.who || '')
-        .trim()
-        .slice(0, 80),
+      who:
+        o.kind === 'credit'
+          ? ''
+          : String(o.who || '')
+              .trim()
+              .slice(0, 80),
       amt: r2(o.amt),
       day: o.day || today(),
       from: o.from || 'sold',
@@ -155,6 +181,8 @@
       at: new Date().toISOString(),
       hist: [],
     };
+    if (!c.who) delete c.who;
+    if (c.kind === 'credit' && String(o.who || '').trim()) keepPriv(c.id, { n: o.who });
     if (o.link) c.link = o.link;
     if (o.note) c.note = String(o.note).slice(0, 200);
     if (o.ok) c.ok = o.ok;
@@ -182,7 +210,7 @@
         day: v.day,
         by: v.by,
       });
-    if (!had && cst.phone && canKeep()) gcc()[c.id] = { ph: String(cst.phone).slice(0, 30) };
+    if (!had && cst.phone) keepPriv(c.id, { ph: cst.phone });
     return 'Store credit ' + c.no + ' made. Give them the number.';
   };
   // Once: store credit from used-book buys before this list existed (the old owed list) joins it. The card's id comes
@@ -190,6 +218,23 @@
   function fromOld() {
     const u = ((S().usedin || {})[S().site] || {}).visits || [];
     let n = 0;
+    // Store credit names written into 'gift' before Jan 1 move to the private area (or go, on a login that can't keep them).
+    cards().forEach(c => {
+      if (c.kind !== 'credit') return;
+      if (c.who != null) {
+        if (c.who && !privOf(c.id).n) keepPriv(c.id, { n: c.who });
+        delete c.who;
+        n++;
+      }
+      (c.hist || []).forEach(x => {
+        if (x.note && /^Name: /.test(x.note)) {
+          x.note = 'Name changed';
+          n++;
+        }
+      });
+      const v = c.link && u.find(x => x.id === c.link);
+      if (v && canKeep() && (v.cost || {}).seller && !privOf(c.id).n) keepPriv(c.id, { n: v.cost.seller });
+    });
     u.forEach(v => {
       const cst = v.cost || {};
       if (v.status !== 'done' || !(+cst.credit > 0) || byId('uv-' + v.id)) return;
@@ -222,7 +267,7 @@
             h(
               'div',
               { class: 'item' },
-              h('a', { href: '#/gift/' + c.id }, h('b', null, (c.who || 'Seller') + ': ' + money(bal(c)))),
+              h('a', { href: '#/gift/' + c.id }, h('b', null, (nameOf(c) || 'Seller') + ': ' + money(bal(c)))),
               h('span', { class: 'small' }, ' ' + c.no + ' · given ' + A.fmtDate(c.day) + ' by ' + c.by),
             ),
           )
@@ -295,13 +340,13 @@
     A.pinAsk(row, null, [h('b', null, say + ' '), 'A manager or the owner types their PIN here.'], 'Manager PIN', go);
   }
   function mainView(v) {
+    fromOld(); // any login: store credit names leave the shared list
     const id = A.param && A.param();
     if (id === 'new') return mainView2(v, true);
     if (id && byId(id)) return cardView(v, byId(id));
     return mainView2(v, false);
   }
   function mainView2(v, sellOpen) {
-    if (isMgr()) fromOld();
     const d = D();
     v.append(
       head(
@@ -334,7 +379,7 @@
     });
     const res = h('div', { class: 'list gcfound', 'aria-live': 'polite' });
     const show = () => {
-      const f = find(cards(), d.q);
+      const f = find(cards(), d.q, nameOf);
       if (!d.q.trim()) return res.replaceChildren();
       res.replaceChildren(
         ...(f.length
@@ -345,7 +390,7 @@
                   'a',
                   { class: 'item', href: '#/gift/' + c.id },
                   h('b', null, c.no + ' · ' + money(bal(c))),
-                  h('span', { class: 'small' }, ' ' + kindWord(c) + (c.who ? ' · ' + c.who : '')),
+                  h('span', { class: 'small' }, ' ' + kindWord(c) + (nameOf(c) ? ' · ' + nameOf(c) : '')),
                 ),
               )
           : [
@@ -358,7 +403,7 @@
                   (isMgr() ? 'Type it in below.' : 'A manager types it in first.'),
               ),
             ]),
-        f.length > 1 && f.some(c => c.who)
+        f.length > 1 && f.some(c => nameOf(c))
           ? h('p', { class: 'small' }, 'More than one card: check the number with them.')
           : '',
       );
@@ -529,7 +574,7 @@
       head(
         kindWord(c),
         c.no + ' · ' + money(b),
-        (c.who ? c.who + ' · ' : '') + 'started ' + money(c.amt) + ' on ' + A.fmtDate(c.day),
+        (nameOf(c) ? nameOf(c) + ' · ' : '') + 'started ' + money(c.amt) + ' on ' + A.fmtDate(c.day),
       ),
       h('p', { class: 'small' }, h('a', { href: '#/gift' }, '← Look up another card')),
     );
@@ -672,7 +717,7 @@
   }
   // Managers and the owner: the name, a private phone for store credit, and a balance fix (kept as a line, with why).
   function mgrBox(c) {
-    const who = h('input', { autocomplete: 'off', value: c.who || '', 'aria-label': 'Name' });
+    const who = h('input', { autocomplete: 'off', value: nameOf(c), 'aria-label': 'Name' });
     const ph = h('input', {
       type: 'tel',
       autocomplete: 'off',
@@ -693,14 +738,20 @@
           class: 'btn sm',
           type: 'button',
           onclick: () => {
-            const n = who.value.trim().slice(0, 80);
-            if (n !== (c.who || '')) {
-              c.hist.push(line(0, 'Name: ' + (n || '(none)') + (c.who ? ' (was ' + c.who + ')' : '')));
-              c.who = n;
+            const n = who.value.trim().slice(0, 80),
+              was = nameOf(c);
+            if (n !== was) {
+              if (c.kind === 'credit') {
+                if (!canKeep()) return toast('Names on store credit are kept on manager and owner logins only.');
+                keepPriv(c.id, { n });
+                c.hist.push(line(0, 'Name changed')); // the name itself stays private
+              } else {
+                c.hist.push(line(0, 'Name: ' + (n || '(none)') + (was ? ' (was ' + was + ')' : '')));
+                c.who = n;
+              }
             }
             if (canKeep()) {
-              if (ph.value.trim()) gcc()[c.id] = { ph: ph.value.trim().slice(0, 30) };
-              else delete gcc()[c.id];
+              keepPriv(c.id, { ph: ph.value });
             }
             A.save();
             toast('Saved: ' + c.no + (n ? ', ' + n : '') + '.');
@@ -754,7 +805,8 @@
         h(
           'span',
           { class: 'small' },
-          ' ' + [kindWord(c), c.who, 'since ' + A.fmtDate(c.day), FROM[c.from] || c.from].filter(Boolean).join(' · '),
+          ' ' +
+            [kindWord(c), nameOf(c), 'since ' + A.fmtDate(c.day), FROM[c.from] || c.from].filter(Boolean).join(' · '),
         ),
       );
     v.append(
@@ -852,7 +904,7 @@
                 'text/csv',
                 toCsv(
                   [['Number', 'Kind', 'Name', 'Started', 'Start amount', 'Balance', 'From']].concat(
-                    all.map(c => [c.no, kindWord(c), c.who || '', c.day, c.amt, bal(c), FROM[c.from] || c.from]),
+                    all.map(c => [c.no, kindWord(c), nameOf(c), c.day, c.amt, bal(c), FROM[c.from] || c.from]),
                   ),
                 ),
               ),

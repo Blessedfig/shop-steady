@@ -5,7 +5,8 @@
 //   B. the owner sells a $25 card: the register reminder (custom item "Gift card", tax off) and the entry
 //   C. front desk: the tile, lookup by number, a partial use, "Collect $X more", Undo adds a line (nothing erased);
 //      no whole list, no totals; a 2-letter name finds nothing; a use over $50 and a new card over $200 ask a manager's PIN
-//   D. used-book buys: old store credit (the simple owed list) joins the list once; the phone stays in custmem
+//   D. used-book buys: old store credit (the simple owed list) joins the list once; store credit names and phones stay
+//      in custmem (a name already written in 'gift' moves there); front desk finds store credit by number only, no name
 //   E. Return or refund: "Make the store credit" makes one entry, a second tap doesn't make another
 //   F. a manager types in a paper card; the owner's list: owed total, oldest first, not used in 12 months
 const fs = require('fs'),
@@ -188,6 +189,7 @@ const ok = (c, m) => {
         { id: 'old2', at: '2026-11-01T15:00:00Z', day: '2026-11-01', by: 'Sam', taken: 2, brought: 2, deal: 'credit', lines: [], status: 'done', cost: { seller: 'Kit Demo', credit: 8, cash: 0, creditUsed: '2026-11-20', usedBy: 'Sam' } },
       ]);
       u.lines = u.lines || [];
+      S.gift[S.site].cards.push({ id: 'gcold', no: 'SC-3003', kind: 'credit', who: 'Dale Sample', amt: 9, day: '2026-12-20', from: 'return', by: 'Sam', at: '2026-12-20T15:00:00Z', hist: [{ id: 'gn1', at: '2026-12-20T15:00:00Z', day: '2026-12-20', amt: 0, by: 'Sam', note: 'Name: Dale Sample' }] });
       SSApp.save(true);
     });
     await go('#/usedin/visits', 'manager');
@@ -200,6 +202,27 @@ const ok = (c, m) => {
     ok(g.length === 2 && a && G.bal(a) === 30 && b2 && G.bal(b2) === 0 && b2.hist[0].day === '2026-11-20', 'D. old owed entries joined once; "They used it" became a use line');
     const priv = await page.evaluate(() => { const S = SSApp.state(); return { gcc: ((S.custmem || {})[S.site] || {}).gcc || {}, pub: JSON.stringify(S.gift) }; });
     ok(priv.gcc['uv-old1'] && priv.gcc['uv-old1'].ph === '555-0101' && !/555-0101/.test(priv.pub), 'D. the phone is in the private area, never in the gift list');
+    ok(priv.gcc['uv-old1'].n === 'Lee Sample' && priv.gcc.gcold && priv.gcc.gcold.n === 'Dale Sample', 'D. store credit names are in the private area (a name already written moved there)');
+    const credNames = await page.evaluate(() => { const S = SSApp.state(), gc = ((S.custmem || {})[S.site] || {}).gcc || {}, pub = JSON.stringify(S.gift);
+      return Object.values(gc).map(x => x.n).filter(Boolean).filter(n => pub.includes(n)).concat((S.gift[S.site].cards || []).filter(c => c.kind === 'credit' && c.who).map(c => c.who)); });
+    ok(!credNames.length && !/Lee Sample|Kit Demo|Dale Sample/.test(priv.pub), 'D. no store credit name anywhere in S().gift ' + credNames.join(', '));
+    await go('#/gift', 'staff');
+    const q = page.getByLabel('Card number or name');
+    await q.fill('Lee Sample');
+    await page.getByRole('button', { name: 'Find' }).click();
+    await page.waitForTimeout(200);
+    ok(!/SC-\d{4}/.test(await txt()), 'D. front desk: store credit is not found by name');
+    const no = await page.evaluate(() => { const S = SSApp.state(); return S.gift[S.site].cards.find(c => c.link === 'old1').no; });
+    await q.fill(no);
+    await page.getByRole('button', { name: 'Find' }).click();
+    await page.waitForTimeout(200);
+    const ft = await txt();
+    ok(new RegExp(no + ' · \\$30\\.00 Store credit').test(ft) && !/Lee Sample/.test(ft), 'D. front desk: by number, "Store credit", no name');
+    await page.locator('main a.item', { hasText: no }).click();
+    await page.waitForTimeout(400);
+    ok(!/Lee Sample/.test(await txt()), 'D. front desk: the card page shows no store credit name');
+    await go('#/gift/' + 'gcold', 'manager');
+    ok(/Dale Sample/.test(await txt()) && !/Name: Dale/.test(await txt()), 'D. a manager sees the name; the history says "Name changed" only');
   });
 
   await step('E', async () => {

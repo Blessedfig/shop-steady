@@ -142,8 +142,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Store credit owed: \$50\.00/.test(t) && /Kim Test: \$50\.00/.test(t) && /SC-\d{4}/.test(t) && !/waits on the owner's pick/.test(t), 'E. store credit owed comes from the gift card and store credit list (feature 3), with its number');
     ok(/secondhand dealer rules/.test(t), 'E. the buy-record line');
     await shot('usedbuy-2-history-owner');
-    { const g = await page.evaluate(() => { const S = SSApp.state(); return ((S.gift || {})[S.site] || {}).cards || []; }), c = g.filter(x => x.from === 'usedbuy' && x.kind === 'credit' && x.amt === 50);
-      ok(c.length === 1 && c[0].who === 'Kim Test', 'E. the store credit visit made one entry on the store credit list (feature 3)'); }
+    { const r = await page.evaluate(() => { const S = SSApp.state(); return { g: ((S.gift || {})[S.site] || {}).cards || [], gcc: ((S.custmem || {})[S.site] || {}).gcc || {}, pub: JSON.stringify(S.gift || {}) }; }), c = r.g.filter(x => x.from === 'usedbuy' && x.kind === 'credit' && x.amt === 50);
+      ok(c.length === 1 && (r.gcc[c[0].id] || {}).n === 'Kim Test' && !/Kim Test/.test(r.pub), 'E. the store credit visit made one entry; the seller\'s name is in the private area, not the shared gift list (feature 3)'); }
     // a manager opening the page adds a Front desk cash buy to Expenses once
     await page.evaluate(() => { const S = SSApp.state(), u = S.usedin[S.site]; u.visits.push({ id: 'vx', at: new Date().toISOString(), day: '2026-12-31', by: 'Someone', taken: 1, brought: 1, sticker: 5, deal: 'cash', lines: [], status: 'done', drawer: 'logged', cost: { seller: 'Jo Demo', cash: 2, credit: 0, from: 'drawer' } }); SSApp.save(true); });
     await go('#/usedin/visits', 'manager');
