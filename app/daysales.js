@@ -657,7 +657,7 @@
   // its own line until the 15th). The count comes from the same Close card, worked out off screen.
   function closeTop(v, c) {
     const k = closeDue(10);
-    if (!k) return;
+    if (!k) return closedTop(v, c);
     const name = monthName(k),
       go = h(
         'button',
@@ -688,6 +688,44 @@
           const mo = new MutationObserver(() => count() && mo.disconnect());
           mo.observe(ul, { childList: true });
         }
+      })
+      .catch(() => {});
+  }
+  // fixp4 (p09): closed on the 1st, Money's top said only "Nothing in yet this month". Days 1-10 after a close:
+  // "December closed: left $X" with the way to it (Last month)
+  function closedTop(v, c) {
+    const t = today(),
+      k = addDays(t.slice(0, 8) + '01', -1).slice(0, 7);
+    if (!isOwner() || +t.slice(8) > 10 || !closedOf()[k]) return;
+    const name = monthName(k),
+      b = h('b', null, name + ' closed'),
+      box = h(
+        'div',
+        { class: 'card closedtop' },
+        h('p', null, b, ' '),
+        h(
+          'button',
+          {
+            class: 'btn sm ghost',
+            type: 'button',
+            onclick: () => {
+              monthBack = toClose = true;
+              fillMonth(c);
+            },
+          },
+          'See ' + name + ' ›',
+        ),
+      );
+    v.append(box);
+    thisMonth(true)
+      .then(m => {
+        if (m && isFinite(m.left))
+          b.textContent =
+            name +
+            ' closed: ' +
+            (m.left >= 0 ? 'left ' : 'short ') +
+            whole(Math.abs(m.left)) +
+            (m.cogsEst ? ' (estimate)' : '');
       })
       .catch(() => {});
   }
@@ -1381,6 +1419,122 @@
           ],
     );
   }
+  // fixp4 (p09): "How much can I take home this month?" One rough rule, said in full: last month's Left, less that
+  // month's income tax set-aside (Money's one rule, monthInc), less a cushion for the next 30 days' bills and staff pay
+  // (Can I pay my bills?, A.cashCushion), less what was already drawn this month. Owner only.
+  async function safeTake() {
+    if (!isOwner()) return null;
+    const m = await thisMonth(true),
+      k = m.from.slice(0, 7),
+      o = await taxOwed().catch(() => null),
+      rate = o && o.d && o.d.rate > 0 ? +o.d.rate : 0,
+      cap = o && o.d && +o.d.y === +k.slice(0, 4) ? (o.d.noSales ? 0 : r2(o.inc)) : null,
+      tax = monthInc(taxBase(m), rate, cap),
+      cu = A.cashCushion ? A.cashCushion(30) : null,
+      mo = today().slice(0, 7),
+      drawn = r2(
+        (S().exp || [])
+          .filter(x => x.site === S().site && x.cat === DRAW && String(x.date || '').slice(0, 7) === mo)
+          .reduce((a, x) => a + (+x.amt || 0), 0),
+      ),
+      cush = cu ? cu.amt : 0;
+    return {
+      k,
+      name: monthName(k),
+      now: monthName(mo),
+      left: r2(m.left),
+      tax,
+      rate,
+      cush,
+      cu,
+      drawn,
+      gap: !!m.gap,
+      est: !!m.cogsEst, // Left is the profit estimate (stock counted when it sells), as on the close card
+      amt: Math.max(0, Math.floor(m.left - tax - cush - drawn)),
+    };
+  }
+  const safeSay = t =>
+    (t.amt > 0 ? 'Safe to take for ' + t.name + ': ' + whole(t.amt) : 'Nothing safe to take for ' + t.name + ' yet') +
+    ' = ' +
+    (t.est ? (t.left >= 0 ? 'profit ' : 'loss ') : t.left >= 0 ? 'left ' : 'short ') +
+    whole(Math.abs(t.left)) +
+    ' − ' +
+    whole(t.tax) +
+    ' ' +
+    t.name +
+    "'s income tax set-aside" +
+    (t.rate ? '' : ' (no tax rate yet)') +
+    ' − ' +
+    whole(t.cush) +
+    " cushion for the next 30 days' bills and staff pay" +
+    (t.drawn > 0 ? ' − ' + whole(t.drawn) + ' already drawn in ' + t.now : '') +
+    '.';
+  // fixp4 (p09): gift cards and store credit owed at the month's end, from the card history (gift.js)
+  function giftEnd(end) {
+    const g = A.giftOwedOn && A.viewOn('giftlist') ? A.giftOwedOn(end) : null;
+    return g
+      ? h(
+          'p',
+          { class: 'small giftend' },
+          'Gift cards and store credit owed on ' +
+            A.fmtDate(end).replace(/, \d{4}$/, '') +
+            ': ' +
+            money(g.sum) +
+            ' (owed to customers, not income). ',
+          h('a', { href: '#/giftlist' }, 'See them'),
+        )
+      : '';
+  }
+  // the line with its fold and "Record this draw" (Owner pay, the month close); fills in when added up. The sum is
+  // folded under "How we got this ›" (roadmap: one line in sight)
+  function safeLine() {
+    const p = h('div', { class: 'safetake' }, h('p', { class: 'small muted' }, 'Working out what is safe to take…'));
+    safeTake()
+      .then(t => {
+        if (!t) return p.remove();
+        const say = safeSay(t),
+          cut = say.indexOf(' = ');
+        p.replaceChildren(
+          h(
+            'p',
+            null,
+            h('b', { class: 'safeamt' }, say.slice(0, cut)),
+            ' (a rough guide) ',
+            t.amt > 0
+              ? h(
+                  'a',
+                  {
+                    class: 'btn sm ghost safedraw',
+                    href: '#/ownerpay',
+                    onclick: e => {
+                      A.drawWant = t.amt;
+                      if (/^#\/ownerpay\b/.test(location.hash)) (e.preventDefault(), A.route());
+                    },
+                  },
+                  'Record this draw',
+                )
+              : '',
+          ),
+          h(
+            'details',
+            { class: 'safehow' },
+            h('summary', { class: 'small' }, 'How we got this ›'),
+            h(
+              'p',
+              { class: 'small' },
+              say.slice(0, cut) + say.slice(cut) + ' ',
+              'The cushion is the bills and pay in ',
+              h('a', { href: '#/cashflow' }, 'Can I pay my bills?'),
+              t.cu && !t.cu.bills ? ' (no bills typed there yet, so only staff pay)' : '',
+              '. ',
+              t.gap ? t.name + ' has days with no sales typed, so Left may be low.' : '',
+            ),
+          ),
+        );
+      })
+      .catch(() => p.remove());
+    return p;
+  }
   // Dec 27 (a07): "Print November summary": one page for the accountant, the same numbers as the card (sales, sales
   // tax, spent by kind, pay, left), next to the .csv. The page has its own print style.
   function printMonth(m, name) {
@@ -1407,7 +1561,10 @@
         esc(name + ' ' + k.slice(0, 4)) +
         '</h2><table>' +
         row('Sales (after discounts, before sales tax)', money(m.sales)) +
-        row('Sales tax collected', m.shopDays ? money(m.taxIn) + ' + Shopify (in its own report)' : money(m.taxIn)) +
+        row(
+          'Sales tax collected (tax rounded each day)',
+          m.shopDays ? money(m.taxIn) + ' + Shopify (in its own report)' : money(m.taxIn),
+        ) +
         row('Spent on bills and stock', money(m.spent)) +
         Object.keys(cats)
           .sort()
@@ -1504,6 +1661,8 @@
         ),
         stale.length ? staleLine() : '',
         cashProfit(m),
+        giftEnd(end),
+        safeLine(),
         h(
           'div',
           { class: 'row' },
@@ -1686,6 +1845,8 @@
           (m.cogsEst ? ' (estimate)' : '') +
           '.',
         cashProfit(m),
+        giftEnd(end),
+        safeLine(),
       ),
     );
     c.append(
@@ -2723,10 +2884,12 @@
   // w30 (a07): pick(x) is true (paid), false (not paid) or null (don't know yet: left not answered, out of the
   // set-aside). A year answered in part before keeps what it saved, so Undo and Change still take all of it off.
   // w32 (a07): stA = what was sent for sales tax lines picked Paid ({from: {a, d}}); empty stays "amount not entered"
+  // fixp4 (p09): a year is "filed and settled" only once its return was due (Apr 15 the year after). On Jan 1 "Yes, all
+  // of 2026" saved "filed" and left the 3 estimates "Not recorded"; until then Yes records each one paid.
+  const yrGone = y => +y < +today().slice(0, 4) && today() >= +y + 1 + '-04-15';
   function yrSave(y, st, est, pick, a, amts, stA) {
     const d = dutyD(),
-      ty = +today().slice(0, 4),
-      past = +y < ty,
+      past = yrGone(y),
       p = (S().payroll = S().payroll || {}),
       typedA = x => (amts || {})[x.y + '-Q' + x.q],
       stOn = st.filter(x => pick(x) === true),
@@ -2809,7 +2972,9 @@
             ' estimated tax recorded' +
             (est.some(x => !typedA(x)) ? '; the rest: amount not entered' : '') +
             ').'
-          : 'all of ' + y + ' filed and paid (no amounts entered).'
+          : past
+            ? 'all of ' + y + ' filed and paid (no amounts entered).'
+            : 'all of ' + y + ' paid so far' + (est.length ? ' (estimates: amount not entered)' : '') + '.'
         : a === 'no'
           ? y + ' not paid yet: it counts as owed.'
           : parts.join(' ');
@@ -2965,7 +3130,9 @@
             (a === 'some'
               ? 'Saved: ' + allSay
               : a === 'yes'
-                ? y + ': saved as all filed and paid.'
+                ? yrGone(y)
+                  ? y + ': saved as all filed and paid.'
+                  : 'Saved: ' + allSay
                 : y + ': saved as not paid.') +
               effectSay(
                 was,
@@ -3126,7 +3293,7 @@
       // fixw39 (a05, a06): the boxes were filled with today's Jan 15 figure, and one tap saved it as paid. They start
       // empty; an empty box saves "paid, amount not entered" (the noAmt path), a typed one what was sent.
       function yesAll() {
-        if (y < +today().slice(0, 4) || !est.length) return done('yes', () => true);
+        if (yrGone(y) || !est.length) return done('yes', () => true);
         const yk = 'yes' + okey;
         tickDraft[yk] = tickDraft[yk] || {};
         tickKeep();
@@ -3205,9 +3372,9 @@
           h(
             'b',
             null,
-            y < +today().slice(0, 4)
+            yrGone(y)
               ? 'Did you file and pay ' + y + "'s taxes? "
-              : 'Did you pay ' + y + "'s taxes so far? ",
+              : 'Did you pay ' + y + "'s taxes" + (y < +today().slice(0, 4) ? '? ' : ' so far? '),
           ),
           what.join(' and ') + '.',
         ),
@@ -3965,6 +4132,12 @@
           ? [
               h('b', null, 'Sales tax to pay'),
               h('table', { class: 'tbl small stnext' }, head.cloneNode(true), h('tbody', null, row(topP))),
+              // fixp4 (p09): the month's total was a cent off sales x rate: each typed day's tax is rounded first
+              h(
+                'p',
+                { class: 'small muted stround' },
+                'Collected adds up each day (tax rounded each day), so it can be a cent off sales × rate.',
+              ),
               more
                 ? h(
                     'p',
@@ -5450,8 +5623,20 @@
             ),
           );
           fold.addEventListener('toggle', () => (saFoldOpen = fold.open));
+          // fixp4 (p09): what the one figure holds, in the box ("sales tax $1,657 + income tax $1,618")
+          const inc = r2(o.left - o.sales),
+            has = [
+              o.sales >= 1 && 'sales tax ' + whole(o.sales),
+              inc >= 1 && 'income tax ' + whole(inc),
+              pt.amt >= 1 && 'payroll taxes ' + whole(pt.amt),
+            ].filter(Boolean);
           pm.replaceWith(
-            h('div', { class: 'msg samove' }, h('strong', null, 'Move ' + whole(mv) + ' to taxes this week')),
+            h(
+              'div',
+              { class: 'msg samove' },
+              h('strong', null, 'Move ' + whole(mv) + ' to taxes this week'),
+              has.length > 1 ? h('span', { class: 'small', style: 'display:block' }, '= ' + has.join(' + ')) : '',
+            ),
             fold,
           );
           fold.append(pm);
@@ -7130,6 +7315,9 @@
     typed,
     net,
     monthInc,
+    safeTake,
+    safeSay,
+    safeLine,
     incWords,
     headFig,
     payTaxNow,

@@ -826,8 +826,10 @@
       );
   }
 
-  function yearOf() {
-    const y = +(S().taxYear || new Date().getFullYear());
+  // fixp4 (p09): the Year-end summary opens last year from Jan 1 to 15 when no year was picked (it opened an empty 2027)
+  function yearOf(sum) {
+    const n = new Date(),
+      y = +(S().taxYear || (sum && n.getMonth() === 0 && n.getDate() <= 15 ? n.getFullYear() - 1 : n.getFullYear()));
     return y;
   }
   function mileage(v) {
@@ -1031,7 +1033,7 @@
   }
   function summary(v) {
     const t = T(),
-      y = String(yearOf()),
+      y = String(yearOf(true)),
       inY = x => x.date && x.date.startsWith(y) && x.status !== 'pending' && x.status !== 'no';
     v.append(
       head(
