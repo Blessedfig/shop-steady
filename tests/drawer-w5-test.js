@@ -98,7 +98,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Counted/.test(await (async () => { await go('#/drawerlog'); return dayT('2026-12-22'); })()), 'the 7-day list says Counted for the late-counted day');
 
   // ---------- 3. refund helper: how they paid, cash refund to count-out, Undo labels ----------
-  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(700);
+  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.till.trained[SSApp.me()] = true; // pass 8: only cash handed over counts, so the clerk is trained and the drawer open
+    S.till.sites[S.site].sessions = [{ id: 'w5', site: S.site, who: SSApp.me(), inAt: new Date(Date.now() - 36e5).toISOString(), inTotal: 150, events: [] }]; SSApp.save(true); location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(700);
   const tap = async (g, lab) => { await page.locator('main [role=group][aria-label="' + g + '"] button', { hasText: lab }).first().click(); await page.waitForTimeout(150); };
   ok(await page.locator('main [role=group][aria-label="How did they pay?"] button').count() === 3, 'the refund helper asks how they paid (3 choices)');
   await tap('Did they buy it here?', 'Yes'); await tap('How is it?', 'Like new'); await tap('When did they buy it?', 'In the last 30'); await tap('Proof they bought it here?', 'Receipt'); await tap('How did they pay?', 'Cash');
