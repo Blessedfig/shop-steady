@@ -189,7 +189,7 @@ const ok = (c, m) => {
     ok(u.back && u.back[v.id] && u.lines.every(l => l.status === 'pile' && !l.visit), 'B. Take this back: the books are back in the pile');
     ok((await visitBox().getByLabel("Seller's name").inputValue()) === 'Ron Sample' && (await visitBox().getByRole('checkbox', { name: /Emma/ }).isChecked()), 'B. and the seller and the ticks are back in the form');
     await go('#/usedin/visits', 'owner');
-    ok(/taken back by/.test(await page.locator('.ub-visits').innerText()) && /No buying visits yet this month/.test(await page.locator('.ub-month').innerText()), 'B. the owner sees it taken back, not counted');
+    ok(/taken back by/.test(await page.locator('.ub-visits').innerText()) && /No buying visits yet\./.test(await page.locator('.ub-month').innerText()), 'B. the owner sees it taken back, not counted');
   });
 
   await step('C', async () => {

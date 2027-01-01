@@ -140,7 +140,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/usedin/visits', 'owner');
     const t = await txt();
     ok(/Buying from the public/.test(t) && /Pat Example · 555-0142/.test(t) && /3 books of 10 looked at · cash \$4\.00 · by /.test(t), 'E. the owner sees seller, phone, books and what was paid');
-    ok(/This month/.test(t) && /4 visits · 6 books taken · \$34\.00 cash · \$50\.00 store credit · 1 book donated/.test(t), 'E. this month\'s totals (' + (t.match(/\d+ visits ·[^\n]*/) || [''])[0] + ')');
+    ok(/By month/.test(t) && / so far: /.test(t) && /4 visits · 6 books taken · \$34\.00 cash · \$50\.00 store credit · 1 book donated/.test(t), 'E. this month\'s totals (' + (t.match(/\d+ visits ·[^\n]*/) || [''])[0] + ')');
     ok(/On average we paid \d+% of our sticker price/.test(t), 'E. the average % of sticker');
     ok(/Store credit owed: \$50\.00/.test(t) && /Kim Test: \$50\.00/.test(t) && /SC-\d{4}/.test(t) && !/waits on the owner's pick/.test(t), 'E. store credit owed comes from the gift card and store credit list (feature 3), with its number');
     ok(/secondhand dealer rules/.test(t), 'E. the buy-record line');
@@ -157,7 +157,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // Front desk: only their own visits, no money, no sellers, no totals
     await go('#/usedin/visits', 'staff');
     const s = await txt();
-    ok(/Your visits/.test(s) && !/Jo Demo|Pat Example|Kim Test|\$4\.00|This month|Store credit owed|Someone/.test(s), 'E. Front desk sees only their own visits, without money, sellers or totals');
+    ok(/Your visits/.test(s) && !/Jo Demo|Pat Example|Kim Test|\$4\.00|This month|By month|Store credit owed|Someone/.test(s), 'E. Front desk sees only their own visits, without money, sellers or totals');
     await shot('usedbuy-3-history-staff');
   });
 
