@@ -172,7 +172,7 @@
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
-    const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
+    const toOwner = sendOwner(q);
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
@@ -494,7 +494,13 @@
     if (hits.length){ const r = {t: hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
       const les = hits.find(x => x.lesson), m = les && mentorFor(les.lesson); if (m) r.more = [m]; return r; }
     if (!A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready())) return askAI(q);
-    return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
+    return notHere(q);
+  }
+  const sendOwner = q => A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
+  // No answer in the app and no assistant to ask (AI off, offline, or it didn't answer): the question can still go to the owner.
+  function notHere(q, why){
+    const toOwner = sendOwner(q);
+    return {t:(why || 'I don\'t know that one yet.')+' '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
       acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
         : (toOwner.length ? toOwner : S().tier === 'owner' ? screenHits(q) : [['I need the owner','#/needowner']]).concat([['How this store runs','#/handbook']])};
   }
@@ -526,16 +532,19 @@
     const acts = [['They want '+A.words().a+' we don\'t have','#/jot'], ['They\'re picking up an order','#/pickup'], ['They asked for something we don\'t carry','#/custvoice']];
     return {t:'Happy to help. What are they asking for?', acts:acts.filter(([, href]) => A.viewOn(href.slice(2)))};
   }
+  const CANT = 'I can\'t reach the store\'s records right now, and that one isn\'t in the guides on this device.';
   async function askAI(q){
     const msgs = log.filter(m => m.who !== 'june' || m.ai).slice(-8).map(m => ({role:m.who === 'me' ? 'user' : 'assistant', content:m.t}));
     msgs.push({role:'user', content:q});
     try {
       const now = new Date();
-      const {data, error} = await A.sb.functions.invoke('ask', {body:{messages:msgs, site:S().site, today:now.toDateString()+' '+now.toTimeString().slice(0,5)}});
+      const late = new Promise((_, no) => setTimeout(() => no(new Error('no-answer')), 12000));
+      const {data, error} = await Promise.race([A.sb.functions.invoke('ask', {body:{messages:msgs, site:S().site, today:now.toDateString()+' '+now.toTimeString().slice(0,5)}}), late]);
+      if (error && A.netFail(error)) return notHere(q, CANT);
       if (error){ const r = await A.fnErr('ask', error, {}), own = S().tier === 'owner';
         return {t:'I couldn\'t look that up just now ('+r.msg+').'+(own ? ' These screens may have it:' : ''), acts:own ? ownerLinks(q).concat(A.ai && A.ai.settingHref ? [['AI help setting', A.ai.settingHref]] : []) : needLinks(q)}; }
       return {t:data.answer, ai:true};
-    } catch(e){ return {t:'I couldn\'t reach the store\'s records. Try again in a minute.'}; }
+    } catch(e){ return notHere(q, CANT); }
   }
 
   // ---------- prompts (tap to reply) ----------
