@@ -1,4 +1,4 @@
-// Series on the shelf (#/series), feature 4 (Christian OK'd the list Dec 31): manga, comics and graphic novels come in
+// Series on the shelf (#/series), feature 4 (the owner OK'd the list Dec 31): manga, comics and graphic novels come in
 // numbered volumes, and a missing or sold-out volume stops a reader cold. One row per series:
 //   1. the volumes the store carries, with on-hand and sold in the last 30/90 days, and the GAPS (a volume number missing
 //      between owned ones, a sold-out volume that was selling). Series that need you come first.

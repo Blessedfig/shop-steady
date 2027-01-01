@@ -1,5 +1,5 @@
 // Run: node tests/openshop-f5-test.js [screenshot folder]
-// Feature 5 (Dec 31, Christian OK'd the list): opening a new bookstore (app/openshop.js, #/openshop). Demo app, clock
+// Feature 5 (Dec 31, the owner OK'd the list): opening a new bookstore (app/openshop.js, #/openshop). Demo app, clock
 // pinned to Thu Dec 31 2026, 11 AM:
 //   A. rules: the budget total, reserve months, progress (first stage with a step left)
 //   B. the owner's page: 8 stages, each with a "When not to" line; a tick saves in the owner-only 'bizplan' area; a step

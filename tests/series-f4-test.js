@@ -1,5 +1,5 @@
 // Run: node tests/series-f4-test.js [screenshot folder]
-// Feature 4 (Dec 31, Christian OK'd the list): Series on the shelf (app/series.js, #/series). Demo app, clock pinned to
+// Feature 4 (Dec 31, the owner OK'd the list): Series on the shelf (app/series.js, #/series). Demo app, clock pinned to
 // Thu Dec 31 2026, 11 AM. Made-up series only ("Moon Cat Diaries", "Iron Garden"), made-up names, 555 numbers.
 //   A. volumes grouped per series from the shelf + sales; gaps: a sold-out volume that was selling, a missing volume
 //      between owned ones; the series that needs you comes first

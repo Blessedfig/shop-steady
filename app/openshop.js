@@ -1,7 +1,7 @@
-// Opening a bookstore (#/openshop, feature 5, Christian OK'd the list Dec 31). For a ground-up new owner: one ordered
+// Opening a bookstore (#/openshop, feature 5, the owner OK'd the list Dec 31). For a ground-up new owner: one ordered
 // path from idea to the first 90 days, 8 stages of 4-7 steps. A step is either done on a screen the app already has
 // (link, and it ticks itself when that screen's data shows it is done) or a plain how-to with a tick box. Each stage has
-// a short "When not to" line (Christian's counter-rule). Lessons and screens are linked, never rewritten here.
+// a short "When not to" line (the owner's counter-rule). Lessons and screens are linked, never rewritten here.
 // Also: a startup budget card (boxes only: we found no solid study of what a new bookstore costs, so no dollar ranges;
 // the reserve goal comes from the app's own cash lesson), and "Stage 3 of 8 · 11 of 40 steps" on Today while the store
 // is opening (no sales yet, or "We're not open yet" in Quick start / here: S().tax.notOpen, the existing answer).
