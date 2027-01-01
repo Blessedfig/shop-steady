@@ -175,10 +175,16 @@
   };
   const today = () => isoDay(new Date());
   const plans = () => here().filter(x => x.plan);
+  const byTime = (a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || ''));
   const upcoming = () =>
     plans()
       .filter(x => lastDay(x) >= today())
-      .sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+      .sort(byTime);
+  // fixp9 (p20): the door's list: today's events stay on it after they are logged (late arrivals, walk-ins)
+  const door = () =>
+    here()
+      .filter(x => (x.plan ? lastDay(x) >= today() : x.date <= today() && lastDay(x) >= today()))
+      .sort(byTime);
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager && (A.demo || !A.myRole || A.RANK[A.myRole] >= A.RANK.manager);
   const runsIt = x => !!(x.run && A.samePerson && A.samePerson(x.run, A.me()));
   // Phones and emails live in the private customer area. Only a manager or owner login can keep them (staff logins
@@ -195,6 +201,8 @@
     m.evc = m.evc || {};
     return m.evc;
   };
+  // fixp9 (p20): the offline waiting list counts these ("Event sign-ups: 2 Here ticks, 1 walk-in"), never names
+  const tally = u => A.offline && A.offline.tally && A.offline.tally('Event sign-ups', u);
   const contactOf = id => (((S().custmem || {})[S().site] || {}).evc || {})[id] || null;
   const dayName = d =>
     new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -632,6 +640,7 @@
                         'aria-label': s.n + ' is here',
                         onchange: e => {
                           s.here = e.target.checked;
+                          tally('Here tick');
                           A.save();
                           A.route();
                         },
@@ -811,6 +820,7 @@
       };
       list.push(s);
       if (c && keep) evc()[s.id] = /@/.test(c) ? { em: c } : { ph: c };
+      tally('sign-up');
       A.save();
       const after = headcount(x);
       toast(
@@ -857,6 +867,7 @@
           at: new Date().toISOString(),
         };
       (x.walk = x.walk || []).push(w);
+      tally('walk-in');
       A.save();
       A.route();
       const said = 'Walk-in added' + (w.n ? ': ' + w.n : '') + (w.qty > 1 ? ' ×' + w.qty : '') + '.';
@@ -1278,19 +1289,28 @@
         note: String(d.get('note') || '').trim(),
       });
       if (logged) x.editAt = new Date().toISOString();
+      if (A.offline) A.offline.label('How it went', x.title, true);
       A.save();
       if (logged) {
         toast('Saved: ' + x.title + ', ' + x.people + ' came.');
         return A.route();
       }
+      // fixp9 (p20): logged on the day at the door, the page stays open for late arrivals and walk-ins (leads and up go
+      // to Events, where it opens under Logged events)
+      const stay = x.date === today() && !can(LEAD);
       toast(
         'Logged: ' +
           x.title +
           ', ' +
           x.people +
           ' came.' +
-          (can(LEAD) ? ' It counts in your impact report. Open it under Logged events.' : ''),
+          (stay
+            ? ' Late arrivals can still be ticked Here.'
+            : can(LEAD)
+              ? ' It counts in your impact report. Open it under Logged events.'
+              : ''),
       );
+      if (stay) return A.route();
       location.hash = can(LEAD) ? '#/events' : '#/signups';
     });
     // fixp7 (p15): what is typed here is held for this person until saved, so a redraw (a "Here" tick, a walk-in, a
@@ -1384,9 +1404,26 @@
     const rl = runLine(x);
     if (rl) v.append(rl);
     const after = afterCard(x),
-      first = after && after.tagName !== 'DETAILS'; // fixp6 (p15): before the start, sign-ups come first
+      night = x.date === today(),
+      // fixp6 (p15): before the start, sign-ups come first; fixp9 (p20): and on the day once it is logged (late arrivals)
+      first = after && after.tagName !== 'DETAILS' && !(night && !x.plan);
+    if (night && !x.plan)
+      v.append(
+        h(
+          'p',
+          { class: 'card soft small evlogged' },
+          h('b', null, 'Logged: ' + (x.people || 0) + ' came. '),
+          after
+            ? h(
+                'button',
+                { class: 'linkbtn', type: 'button', onclick: () => after.scrollIntoView({ block: 'start' }) },
+                'Change it',
+              )
+            : 'Late arrivals can still be ticked Here.',
+        ),
+      );
     if (first) v.append(after);
-    if (x.plan || (x.signups || []).length || (x.walk || []).length) v.append(signupCard(x));
+    if (x.plan || night || (x.signups || []).length || (x.walk || []).length) v.append(signupCard(x));
     if (after && !first) v.append(after);
     const cp = copiesCard(x);
     if (cp) v.append(cp);
@@ -1505,7 +1542,9 @@
     );
   }
   function planRow(x, base) {
-    const n = headcount(x);
+    const n = headcount(x),
+      // fixp9 (p20): today's logged event stays on Event sign-ups with its number
+      done = !x.plan ? ' · Logged: ' + (x.people || 0) + ' came' + (logOk(x) ? ' (change it) ›' : ' ›') : '';
     return h(
       'a',
       { class: 'item evitem', href: base + x.id },
@@ -1519,7 +1558,7 @@
           n +
           (x.cap ? ' of ' + x.cap : '') +
           ' signed up' +
-          (lastDay(x) < today() ? ' · How did it go? Log it ›' : ' ›'),
+          (done || (lastDay(x) < today() ? ' · How did it go? Log it ›' : ' ›')),
       ),
     );
   }
@@ -1965,7 +2004,7 @@
   function signupsView(v) {
     const id = A.param && A.param(),
       // fixp8 (p20): whoever runs an event opens it here after it is logged too (Front desk can't open Events)
-      one = id && here().find(x => x.id === id && (x.plan || logOk(x)));
+      one = id && here().find(x => x.id === id && (x.plan || x.date === today() || logOk(x)));
     if (!A.modOn('events')) {
       v.append(
         head('Events', 'Event sign-ups', null),
@@ -1983,7 +2022,7 @@
     );
     const up = plans()
       .filter(x => x.date < today() && !can(LEAD) && logOk(x))
-      .concat(upcoming());
+      .concat(door());
     v.append(
       h(
         'div',
@@ -2008,7 +2047,7 @@
   // Front desk: a tile only while an event is coming up, with the next one on it.
   // fixp3 (p08): the next 60 days (a book club a month away couldn't be signed up for at the counter). The front desk
   // Menu has it whenever any event is planned (shell.js menuGate).
-  const soon = () => (A.modOn('events') ? upcoming().filter(x => x.date <= A.addDays(today(), 60)) : []);
+  const soon = () => (A.modOn('events') ? door().filter(x => x.date <= A.addDays(today(), 60)) : []);
   A.tileGate.signups = () => soon().length > 0;
   // fixp7 (p15): tomorrow's events for the Today line next to today's note (shifts.js workingLine): "Story time 10:30 AM"
   A.evTomorrow = () =>
@@ -2018,6 +2057,30 @@
           .map(x => x.title + (x.start ? ' ' + tShort(x.start) : ''))
           .join(' · ')
       : '';
+  // fixp9 (p20): on event day, today's events for the Today header link and the front desk's counter row (frontdesk.js)
+  A.evToday = () =>
+    A.modOn('events')
+      ? door()
+          .filter(x => x.date === today())
+          .map(x => ({
+            t: x.title,
+            href: (A.viewOn('events') ? '#/events/' : '#/signups/') + encodeURIComponent(x.id),
+          }))
+      : [];
+  // the header line is words (calendar.js "Today at the store: 7 pm Author night"): each title in it becomes a link
+  A.evTodayLink = p => {
+    const W = 'Today at the store: ';
+    let cur = [...p.childNodes].find(c => c.nodeType === 3 && c.textContent.includes(W)),
+      from = cur ? cur.textContent.indexOf(W) + W.length : 0;
+    A.evToday().forEach(e => {
+      const i = cur ? cur.textContent.indexOf(e.t, from) : -1;
+      if (i < 0) return;
+      const mid = cur.splitText(i);
+      cur = mid.splitText(e.t.length);
+      from = 0;
+      mid.replaceWith(h('a', { href: e.href }, e.t));
+    });
+  };
   // fixp8 (p20): always in the front desk Menu while events are on, so nobody is stuck before the first one is planned
   if (A.menuGate) A.menuGate.signups = () => A.modOn('events');
   // fixp8 (p20): Front desk sent to Events (or an event's link) lands on Event sign-ups, not a locked page. The page
@@ -2037,11 +2100,11 @@
     re: { test: q => A.modOn('events') && EVQ.test(String(q || '')) },
     t: () => (A.viewOn('events') ? 'Events' : 'Event sign-ups'),
     href: () => {
-      const x = upcoming()[0];
+      const x = door()[0];
       return (A.viewOn('events') ? '#/events' : '#/signups') + (x && x.date === today() ? '/' + x.id : '');
     },
     say: () => {
-      const x = upcoming()[0],
+      const x = door()[0],
         lead = A.viewOn('events');
       if (!x)
         return lead
@@ -2053,7 +2116,9 @@
         ' (' +
         shortDay(x.date) +
         (x.start ? ' ' + tShort(x.start) : '') +
-        '). 1. Open ' +
+        ').' +
+        (x.plan ? '' : ' Logged: ' + (x.people || 0) + ' came.') +
+        ' 1. Open ' +
         (lead ? 'Events' : 'Event sign-ups in the Menu') +
         ' and tap the event. 2. Add each sign-up: name and how many. 3. On the day, tick Here as people arrive. 4. Someone not on the list? Add them under + Walk-in.'
       );

@@ -811,7 +811,7 @@
       return h(
         'div',
         Object.assign({ class: 'msg gcsold' }, fresh(d.sold.at) ? { role: 'status' } : {}),
-        h('b', null, 'Saved: ' + c.no + ', ' + money(c.amt) + '. '),
+        h('b', null, (A.savedWord || String)('Saved: ' + c.no + ', ' + money(c.amt) + '.') + ' '), // fixp9 (p20): says when it waits for signal
         d.sold.made ? 'Write ' + c.no + ' on the card.' : '', // fixp8 (p17): only a number the app made
         c.from === 'free'
           ? ' Given free: nothing to ring up.'
@@ -847,6 +847,7 @@
     };
     const btn = h('button', { class: 'btn', type: 'button' }, 'Save the card');
     btn.onclick = () => {
+      out.querySelectorAll('.gcdup').forEach(x => x.remove()); // fixp9 (p20): an old "Not saved" never stacks with a new one
       const a = A.amt(amt.value);
       if (!(a > 0)) return toast('Type the amount on the card, like 25', { mood: 'thinking' });
       const typed = no.value.trim();
@@ -865,6 +866,7 @@
       okFirst(btn.parentNode, a > L.add, 'Over ' + money(L.add) + ': a manager OKs a new card this big.', ok => {
         const c = make({ kind: 'gift', amt: a, no: typed, who: who.value, from: canBoss() ? from.value : 'sold', ok });
         if (c.from === 'sold') c.paid = paid.value;
+        if (A.offline) A.offline.label('Gift card sold', c.no); // fixp9 (p20): the waiting list names it (number on a phone only)
         D().sold = { id: c.id, at: c.at, made: !typed };
         D().sell = true;
         A.save();
