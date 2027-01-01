@@ -150,6 +150,7 @@
     market: 'Market, festival or downtown event',
     workshop: 'Class or workshop',
     opening: 'Opening day or grand opening', // fixp4 (p11)
+    sale: 'Sale or promotion', // fixp9 (p22): a trade-in week, a sale
     other: 'Other',
   };
   const GIVING = 'Donations and sponsorships';
@@ -176,7 +177,7 @@
   const plans = () => here().filter(x => x.plan);
   const upcoming = () =>
     plans()
-      .filter(x => x.date >= today())
+      .filter(x => lastDay(x) >= today())
       .sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager && (A.demo || !A.myRole || A.RANK[A.myRole] >= A.RANK.manager);
   const runsIt = x => !!(x.run && A.samePerson && A.samePerson(x.run, A.me()));
@@ -222,6 +223,22 @@
     if (t) N[d] = Object.assign({}, N[d], { t, by: (N[d] && N[d].by) || A.me(), at: new Date().toISOString() });
     else delete N[d];
   }
+  // fixp9 (p22): "Runs until" (x.endDate): one event over several days, on each day's Schedule note. Up to 31 days.
+  const lastDay = x => (x.endDate && x.endDate > x.date ? x.endDate : x.date);
+  const spanDays = x => {
+    const out = [x.date];
+    while (out.length < 31 && out[out.length - 1] < lastDay(x)) out.push(A.addDays(out[out.length - 1], 1));
+    return out;
+  };
+  const spanSet = (x, fn) => spanDays(x).forEach(d => noteSet(d, fn));
+  // "Jan 11-17", "Jan 30-Feb 2", or one day
+  const spanSay = x => {
+    const a = new Date(x.date + 'T12:00:00'),
+      b = new Date(lastDay(x) + 'T12:00:00'),
+      m = t => t.toLocaleDateString('en-US', { month: 'short' });
+    if (lastDay(x) === x.date) return m(a) + ' ' + a.getDate();
+    return m(a) + ' ' + a.getDate() + '-' + (m(a) === m(b) ? '' : m(b) + ' ') + b.getDate();
+  };
 
   // ---------- plan an event ----------
   let shutEdit = '',
@@ -303,6 +320,12 @@
         { class: 'f' },
         'Date',
         h('input', { type: 'date', name: 'date', required: true, value: v.date || '' }),
+      ),
+      h(
+        'label',
+        { class: 'f' },
+        'Runs until (optional, for more than one day)',
+        h('input', { type: 'date', name: 'endDate', value: v.endDate || '' }),
       ),
       h(
         'div',
@@ -397,6 +420,11 @@
       if (price == null || isNaN(price) || price < 0)
         return toast('The ticket price should be a number, like 10 or 0.');
       if (get('end') && get('start') && get('end') <= get('start')) return toast('The end time is before the start.');
+      if (get('endDate') && get('endDate') < get('date')) return toast('"Runs until" is before the first day.');
+      if (get('endDate') && A.addDays(get('date'), 30) < get('endDate'))
+        return toast('"Runs until" can be up to 31 days.');
+      if (!x && get('endDate') > get('date') && get('rep') !== 'no')
+        return toast('An event that runs several days can\'t repeat too. Clear "Runs until" or "Repeats".');
       if (!x && get('rep') !== 'no' && get('until') && get('until') < get('date'))
         return toast('The "until" day is before the first date.');
       const isNew = !x,
@@ -412,11 +440,12 @@
           by: A.me(),
           at: new Date().toISOString(),
         };
-      const was = { date: y.date, start: y.start, bit: y.noteBit };
+      const was = { date: y.date, endDate: y.endDate, start: y.start, bit: y.noteBit };
       Object.assign(y, {
         title: get('title'),
         kind: get('kind') || 'other',
         date: get('date'),
+        endDate: get('endDate') > get('date') ? get('endDate') : '',
         start: get('start'),
         end: get('end'),
         where: get('where'),
@@ -427,11 +456,11 @@
         run: get('run'),
         note: get('note'),
       });
-      if (was.date && was.bit) noteSet(was.date, t => dropBit(t, was.bit));
+      if (was.date && was.bit) spanSet(was, t => dropBit(t, was.bit));
       // a log typed in after the fact (no plan) never goes on the Schedule
       if (y.plan || was.bit) {
         y.noteBit = noteBit(y);
-        noteSet(y.date, t => addBit(t, y.noteBit));
+        spanSet(y, t => addBit(t, y.noteBit));
       }
       // fixp6 (p15): a reminder sent with the old day or time is out of date: "Date changed: remind again"
       // fixp7 (p15): each person is compared with the day and time they were reminded for, so changing it back puts
@@ -481,7 +510,10 @@
           (days.length > 1 ? ' to ' + dayName(days[days.length - 1]) + '. Each has its own sign-ups' : '') +
           '.' +
           (y.noteBit
-            ? ' "' + y.noteBit + '" is on the Schedule for ' + (days.length > 1 ? 'each day.' : 'that day.')
+            ? ' "' +
+              y.noteBit +
+              '" is on the Schedule for ' +
+              (days.length > 1 || y.endDate ? 'each day.' : 'that day.')
             : '') +
           (moved.length ? ' Remind the ' + moved.length + ' you reminded again: they have the old time.' : '') +
           (back.length ? ' Back to the time ' + back.length + ' were reminded for: marked Reminded again.' : ''),
@@ -509,7 +541,7 @@
 
   function removePlan(x) {
     if (!confirm('Remove "' + x.title + '" and its ' + (x.signups || []).length + ' sign-ups?')) return;
-    if (x.date && x.noteBit) noteSet(x.date, t => dropBit(t, x.noteBit));
+    if (x.date && x.noteBit) spanSet(x, t => dropBit(t, x.noteBit));
     if (canKeep()) (x.signups || []).forEach(s => delete evc()[s.id]);
     dropEvent(x);
     A.save();
@@ -1340,7 +1372,7 @@
     v.append(
       h('p', { class: 'small' }, h('a', { href: back }, '← All events')),
       head(
-        (KINDS[x.kind] || 'Event') + ' · ' + dayName(x.date),
+        (KINDS[x.kind] || 'Event') + ' · ' + dayName(x.date) + (x.endDate ? ' to ' + dayName(x.endDate) : ''),
         x.title,
         [timeSay(x), x.run ? 'Run by ' + x.run : '', x.book ? 'Book: ' + x.book : ''].filter(Boolean).join(' · ') ||
           null,
@@ -1360,6 +1392,8 @@
     if (cp) v.append(cp);
     const rm = remindCard(x);
     if (rm) v.append(rm);
+    const tell = tellRow(x);
+    if (tell) v.append(tell);
     const shut = shutEdit === x.id;
     if (can(LEAD))
       v.append(
@@ -1377,6 +1411,50 @@
     if (shut) shutEdit = '';
   }
 
+  // fixp9 (p22): "Tell the team ›" on a planned event: a Note for next shift that stacks at the top of everyone's Today
+  // until Got it (kept 14 days), like a new store rule (handoff.js). Undo takes it back.
+  const tellText = x =>
+    x.title +
+    ' ' +
+    spanSay(x) +
+    (x.start ? ' ' + tShort(x.start) : '') +
+    (x.note ? ' (' + String(x.note).slice(0, 80) + ')' : '');
+  function tellRow(x) {
+    if (!x.plan || !A.handoffAdd || !can(LEAD) || lastDay(x) < today()) return null;
+    const t = tellText(x),
+      told = (A.handoffNotes ? A.handoffNotes() : []).find(n => n.soon === t);
+    return h(
+      'p',
+      { class: 'small evtell' },
+      told
+        ? 'Told the team ' + A.fmtTime(told.at) + ". It shows at the top of everyone's Today until they tap Got it. "
+        : null,
+      h(
+        'button',
+        {
+          class: 'btn ghost sm evtellbtn',
+          type: 'button',
+          onclick: () => {
+            const n = A.handoffAdd({ soon: t });
+            A.route();
+            A.undoToast(
+              'Sent as a Note for next shift. Staff see "Coming up: ' +
+                t.slice(0, 80) +
+                '" at the top of Today until they tap Got it.',
+              () => {
+                const s = S();
+                s.handoff = (s.handoff || []).filter(y => y.id !== n.id);
+                A.save();
+                A.route();
+              },
+              15000,
+            );
+          },
+        },
+        told ? 'Tell them again ›' : 'Tell the team ›',
+      ),
+    );
+  }
   // fixp8 (p17): a repeating event is one row with its count ("Story time · 12 dates"), the dates folded under it
   function planRows(L, base) {
     const out = [],
@@ -1435,13 +1513,13 @@
       h(
         'span',
         { class: 'small muted' },
-        dayName(x.date) +
+        (x.endDate ? spanSay(x) : dayName(x.date)) +
           (x.start ? ' ' + tShort(x.start) : '') +
           ' · ' +
           n +
           (x.cap ? ' of ' + x.cap : '') +
           ' signed up' +
-          (x.date < today() ? ' · How did it go? Log it ›' : ' ›'),
+          (lastDay(x) < today() ? ' · How did it go? Log it ›' : ' ›'),
       ),
     );
   }
@@ -1457,7 +1535,7 @@
         'Plan what is coming, take sign-ups, then log how it went. It adds up into your community impact report.',
       ),
     );
-    const due = plans().filter(x => x.date < today()),
+    const due = plans().filter(x => lastDay(x) < today()),
       up = upcoming();
     if (due.length || up.length)
       v.append(
