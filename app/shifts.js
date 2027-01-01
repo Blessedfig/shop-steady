@@ -638,7 +638,7 @@
     const exMgr = isMgr() && A.expertOn && A.expertOn(); // p2 (p07): Expert managers fix their own time on Timesheets; no clerk nudges here
     if (!waitFix.length && !exMgr) card.append(h('p',{class:'small'}, fixBtn()));
     if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
-    else card.append(h('details',{class:'small'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
+    else card.append(h('details',{class:'small teach'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
     // Wave 2 (zv270, council r120 #16): a clerk turned PINs on with nobody holding one, and then no one could clock in or
     // turn it off. Only a manager or the owner turns it on, and only once someone has a PIN.
     if (!isMgr()){ card.append(h('p',{class:'small muted'},'Shared tablet? A manager or the owner can turn on PINs for it.')); return card; }
@@ -1583,12 +1583,13 @@
       if (useU) useU.addEventListener('change', () => { box.querySelector('.fromclockyes').textContent = addSay(); });
       btn.replaceWith(box); if (!again) box.querySelector('.fromclockyes').focus(); };
     const btn = h('button',{class:'btn sm',type:'button',onclick:() => ask()}, 'Start this week from last week\'s clock-ins');
-    const wrap = h(short ? 'span' : 'div',{class:'fromclock'}, short ? null : h('p',{class:'small'},'People clocked in last week. Make this week\'s shifts from those times (same days, to the nearest 15 minutes, from today on)? You can change any of them after.'), btn);
+    const wrap = h(short ? 'span' : 'div',{class:'fromclock'}, short ? null : h('p',{class:'small teach'},'People clocked in last week. Make this week\'s shifts from those times (same days, to the nearest 15 minutes, from today on)? You can change any of them after.'), btn);
     if (fcAsk && fcAsk.k === fcKey) ask(true); // open before a redraw: open again, tick and all
     return wrap;
   }
   function schedule(v){
     v.append(head('Shifts · '+A.site().name, 'Schedule', isMgr() ? 'Plan the week. Staff see their own shifts on their phones.' : 'Your upcoming shifts.'));
+    if (isMgr()) v.lastChild.querySelector('p').classList.add('teach'); // fixp3 (p07): Expert opens it with the title's ?
     const gate = A.pinGate('Your schedule and pay'); if (gate){ v.append(gate); return; }
     return ensure().then(() => {
       const cover = A.param && A.param() === 'cover', wk = (cover ? null : schedWk) || weekStart(isoDay(new Date()));
@@ -1694,6 +1695,7 @@
           if (p){ f.elements.who.value = p; f.dataset.whoSet = '1'; saveSay(); } w.used = true; lastShift = picked(); sb.remove(); }}, say());
           f.elements.end.closest('label').after(sb); f.elements.who.addEventListener('change', () => { sb.textContent = say(); }); } }
       const ncSaid = savedNote ? savedWho : null; // fixw38: said by the form, so not again under Planned hours
+      const justSaved = !!savedNote; // fixp3 (p07): after Save shift the form (and its Saved line) stays in view
       if (savedNote){ f.querySelector('.dupwarn').append(h('p',{class:'msg small savednote',role:'status'}, h('b',null, savedNote), lastShift.start ? ' Tick the days for the next one.' : ' Tick the days and type the times for the next one.'));
         if (savedWho) f.querySelector('.dupwarn').append(noClockLate(person(savedWho))); savedNote = ''; savedWho = null; } // fixw38: waits for the PIN list
       // Wave 8 (zv322 #1): a redraw (a sync, or after a refused shift) put Day and Who back, and the next add went on the
@@ -1756,6 +1758,7 @@
       if (openOn && days.includes(openOn) && openOn >= today()) addOn(openOn, true); else openOn = null;
       // fixw38 (anchor 26, a09): a redraw folded the day boxes away again and the page jumped under a finger mid-tick
       if (openOn && moreOn) f.classList.add('moredays'); else moreOn = false;
+      if (justSaved) setTimeout(() => { if (f.isConnected) f.scrollIntoView({block:'nearest'}); }, 0); // after the redraw's scroll
       // week totals against overtime
       const planned = {}; sched().filter(s => s.date >= wk && s.date < addDays(wk,7) && s.who).forEach(s => planned[s.who] = (planned[s.who]||0) + shiftMin(s));
       // Wave 8 (zv322 #1): open shifts are hours too; count them on their own line so the week doesn't look smaller.

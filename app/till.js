@@ -3845,6 +3845,7 @@
         'Every shift: counted in, counted out, over or short, and who counted.',
       ),
     );
+    v.lastChild.querySelector('p').classList.add('teach'); // fixp3 (p07): Expert opens it with the title's ?
     if (!MGR.includes(S().tier)) {
       v.append(A.needLevel('manager', 'Drawer counts'));
       return;

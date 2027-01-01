@@ -340,12 +340,18 @@
     return { found: r.found || [], down: !!r.down };
   }
   // fixw42 (receiving, b04): one scanned ISBN -> that exact book {isbn, title, author, ...} or null.
+  // fixp3 (p07): isbnDown(code) says the last try for that ISBN got no answer at all (no internet to the book lists),
+  // so a screen can say "Couldn't look it up" instead of "Not found".
+  const downIsbn = new Set();
   async function byIsbn(raw) {
     const i = isbn13(raw);
     if (!i) return null;
+    downIsbn.add(i); // until an answer comes (a lookup cut off by a time limit counts as no answer)
     const r = await lookup({ isbn: i, q: '', qn: '', newest: false }, i);
+    if (!r.down || r.found.length) downIsbn.delete(i);
     return merge([r.found]).find(x => x.isbn === i && x.title) || null;
   }
+  const isbnDown = raw => downIsbn.has(isbn13(raw));
   // ask -> {items, top, say, note, ms, down}
   async function find(ask, extra) {
     const t0 = Date.now();
@@ -356,5 +362,5 @@
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     return Object.assign(decide(ask, found, today), { ms: Date.now() - t0, down: down && !found.length });
   }
-  window.SSBookLookup = Object.assign({}, api, { find, byIsbn, whyDown, blockedHost: () => blockedHost });
+  window.SSBookLookup = Object.assign({}, api, { find, byIsbn, isbnDown, whyDown, blockedHost: () => blockedHost });
 })();
