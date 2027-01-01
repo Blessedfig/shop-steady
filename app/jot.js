@@ -815,7 +815,9 @@
       let usedMax = false;
       [note, longSay].forEach(x => (x.style.minHeight = ''));
       const short = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      until.value = o.needBy || (A.addDays ? A.addDays(localToday(), max) : '');
+      // fixp6 (p14): the hold page shows the date box before Save; a date changed there comes along
+      const pick = vals()[3];
+      until.value = pick || o.needBy || (A.addDays ? A.addDays(localToday(), max) : '');
       // Round 39 (zv189, zv185; council r81): "hold Spy x Family 12 for Theo til Saturday" left the name empty. A hold is
       // for someone, so a capitalised name after "for" is the name (not a title word like "for Book Club").
       const forName = (() => {
@@ -851,9 +853,11 @@
         const parts = [
           (said
             ? said + ': check the date. '
-            : o.needBy
-              ? 'Read from what you typed: check the date. '
-              : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
+            : pick && until.value === pick
+              ? 'Check the date. '
+              : o.needBy
+                ? 'Read from what you typed: check the date. '
+                : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
             (+dep.value > 0
               ? 'Deposit read as $' +
                 (+dep.value).toFixed(2) +
@@ -1695,9 +1699,23 @@
         ),
       ),
     );
+    // fixp6 (p14): "when they will pick it up" had no date box until after Save. In hold mode it is here from the
+    // start, filled from the typed words (or the store's hold limit) until it is changed by hand.
+    const until0 = holdMode ? h('input', { type: 'date', 'aria-label': 'Hold until' }) : null,
+      until0Box = holdMode ? h('label', { class: 'f holdfirst' }, 'Hold until', until0) : '';
+    if (until0) {
+      const guess = () => {
+        if (until0.dataset.set) return;
+        const nb = orderFrom(what.value, name.value, contact.value).needBy;
+        until0.value = nb || (A.addDays ? A.addDays(A.isoDay(new Date()), holdDays()) : '');
+      };
+      guess();
+      what.addEventListener('input', guess);
+      until0.addEventListener('change', () => (until0.dataset.set = '1'));
+    }
     let holdNo = false;
     const askHold = holdAsk(
-      () => [what.value, name.value, contact.value],
+      () => [what.value, name.value, contact.value, until0 && until0.dataset.set ? until0.value : ''],
       () => {
         what.value = '';
         pgDrop();
@@ -1713,6 +1731,7 @@
     const save = () => {
       if ((holdMode || HOLD.test(what.value)) && !holdNo && !plainOk && what.value.trim()) {
         ask.hidden = true;
+        if (until0) until0Box.hidden = true; // the hold form below has the same date
         return askHold.show();
       }
       holdNo = false;
@@ -1803,6 +1822,7 @@
         pgNote,
         what,
         h('div', { class: 'grid g2' }, name, contact),
+        until0Box,
         // council r94: the same customer's same book, named before saving
         A.dupHint
           ? (() => {

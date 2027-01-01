@@ -1169,7 +1169,9 @@
           h(
             'div',
             {
-              class: 'card calm tillresult',
+              // fixp6 (p14): short or over past the limit is amber, not the calm green
+              class:
+                'card ' + (known(prev) && Math.abs(prev.diff) > st.allow + 0.004 ? 'warn' : 'calm') + ' tillresult',
               role: 'status',
               tabindex: '-1',
             },

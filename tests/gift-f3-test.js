@@ -154,6 +154,7 @@ const ok = (c, m) => {
     ok(G.bal(g) === 15 && g.hist.length === 1 && g.hist[0].amt === -10, 'C. used $10: $15 left, one line');
     ok(/Used \$10\.00 at .*Left on the card: \$15\.00/.test(await txt()), 'C. the use is said on the page');
     await page.locator('main .gcdone .gcundo').click(); // fixp5: Undo sits in the green box, not a toast
+    await page.locator('main .gcdone .gcundoyes').click(); // fixp6: it asks first
     await page.waitForTimeout(400);
     g = (await gift()).find(x => x.id === id);
     ok(G.bal(g) === 25 && g.hist.length === 2 && g.hist[1].amt === 10 && g.hist[1].undo === g.hist[0].id, 'C. Undo adds a line that puts it back (nothing erased)');

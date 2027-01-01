@@ -210,7 +210,7 @@
   const BACK = { giftlist: 'Every card and store credit', usedin: 'Used-book buys', away: 'Back to the return' };
   const D = () => {
     if (!dr || dr.who !== whoKey())
-      dr = { who: whoKey(), q: '', total: '', note: '', sell: false, done: null, sold: null, gave: null };
+      dr = { who: whoKey(), q: '', total: '', note: '', sell: false, done: null, sold: null, gave: null, undone: null };
     return dr;
   };
   const line = (amt, note, more) =>
@@ -222,19 +222,44 @@
   // fixp5 (p14): the black Undo toast covered the green "On the register" box. Undo sits in the box instead (15 seconds,
   // as the toast was), with Done, and the box stays until Done (a redraw keeps it: it lives in the draft).
   const UNDO_MS = 15000;
-  const boxBtns = (at, undo, done, more) => {
+  // fixp6 (p14, big text): Undo sat next to Done at the same size, and one tap undid it with no question. Done is the
+  // one big button; Undo is a small link below it that asks first (ask: "Put $18.99 back on the card?").
+  const boxBtns = (at, undo, done, more, ask) => {
     const left = UNDO_MS - (Date.now() - Date.parse(at)),
-      u =
-        left > 0 && undo ? h('button', { class: 'btn ghost sm gcundo', type: 'button', onclick: undo }, 'Undo') : null;
-    if (u) setTimeout(() => u.remove(), left);
+      u = left > 0 && undo ? h('p', { class: 'gcundorow' }) : null;
+    const plain = () =>
+      u.replaceChildren(h('button', { class: 'linkbtn gcundo', type: 'button', onclick: () => sure() }, 'Undo'));
+    const sure = () => {
+      u.replaceChildren(
+        h('span', { class: 'gcundoask' }, ask || 'Undo this?'),
+        h(
+          'span',
+          { class: 'row' },
+          h('button', { class: 'btn ghost sm gcundoyes', type: 'button', onclick: undo }, 'Yes, undo'),
+          h('button', { class: 'btn quiet sm gcundono', type: 'button', onclick: plain }, 'No, keep it'),
+        ),
+      );
+      const y = u.querySelector('.gcundoyes');
+      if (y) y.focus();
+    };
+    if (u) {
+      plain();
+      setTimeout(() => u.remove(), left);
+    }
     return h(
       'div',
-      { class: 'row gcbtns' },
-      h('button', { class: 'btn sm gcok', type: 'button', onclick: done }, 'Done'),
+      { class: 'gcbtns' },
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn gcok', type: 'button', onclick: done }, 'Done'),
+        more || null,
+      ),
       u,
-      more || null,
     );
   };
+  // what an Undo did, in the page where the box was (a message at the top covered the card's heading)
+  const undoneLine = (t, quiet) => h('p', Object.assign({ class: 'msg gcundone' }, quiet ? {} : { role: 'status' }), t);
   const fresh = at => Date.now() - Date.parse(at) < 3000; // read out once, not again on every redraw
 
   // ---------- making a card ----------
@@ -525,7 +550,7 @@
       type: 'search',
       autocomplete: 'off',
       'aria-label': isMgr() ? 'Card number or name' : 'Card number',
-      placeholder: isMgr() ? 'GC-4821-7305 or a name' : 'GC-4821-7305',
+      placeholder: isMgr() ? 'number or name' : 'type the number', // fixp6 (p14): not a real-looking number
       value: d.q,
       oninput: () => {
         d.q = q.value;
@@ -617,7 +642,7 @@
     const L = lim(),
       d = D();
     const amt = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'type amount' });
-    const no = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Empty: the app makes one' });
+    const no = h('input', { type: 'text', autocomplete: 'off', placeholder: 'type the number' });
     const who = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Optional' });
     const from = h(
       'select',
@@ -652,8 +677,7 @@
             voidCard(c);
             A.save();
             d.sold = null;
-            out.replaceChildren();
-            toast('Undone. The card stays in the history at $0.');
+            out.replaceChildren(undoneLine('Undone: ' + c.no + ' not given. It stays in the history at $0.'));
           },
           () => {
             d.sold = null;
@@ -661,6 +685,7 @@
             A.route();
           },
           h('a', { href: '#/gift/' + c.id }, 'Open the card ›'),
+          'Take back ' + c.no + '? It stays in the history at $0.',
         ),
       );
     };
@@ -686,7 +711,7 @@
       { class: 'card gcsell', open: open || d.sold ? '' : null, ontoggle: e => (D().sell = e.currentTarget.open) },
       h('summary', null, h('b', null, '+ Sell a new gift card')),
       h('label', { class: 'f' }, 'Amount ($)', amt),
-      h('label', { class: 'f' }, 'Card number (printed on it)', no),
+      h('label', { class: 'f' }, 'Card number (printed on it). Leave empty for a new number.', no),
       h('label', { class: 'f' }, 'Name (optional)', who),
       isMgr()
         ? ''
@@ -795,8 +820,9 @@
             if (g.wait && A.creditClose) A.creditClose(g.wait, '', g.said);
             A.save();
             d.gave = null;
-            out.replaceChildren();
-            toast('Undone. It stays in the history at $0.');
+            out.replaceChildren(
+              undoneLine('Undone: store credit ' + c.no + ' not given. It stays in the history at $0.'),
+            );
           },
           () => {
             d.gave = null;
@@ -807,6 +833,7 @@
             c.from === 'lot' ? ' ' : null,
             h('a', { href: '#/gift/' + c.id }, 'Open it ›'),
           ],
+          'Take back store credit ' + c.no + '? It stays in the history at $0.',
         ),
       );
     };
@@ -1093,6 +1120,8 @@
     );
     if (isMgr() && c.from === 'lot')
       v.append(h('p', { class: 'small' }, h('a', { href: '#/usedin' }, 'Price the books later (Used books) ›')));
+    if (d.undone && d.undone.id === c.id && !d.done && Date.now() - d.undone.at < 300000)
+      v.append(undoneLine(d.undone.t, !fresh(new Date(d.undone.at).toISOString())));
     if (d.done && d.done.id === c.id) {
       const dn = d.done;
       v.append(
@@ -1110,14 +1139,16 @@
               if (D().done && D().done.at === dn.at) D().done = null;
               if ((c3.hist || []).some(x => x.undo === dn.line)) return A.route();
               c3.hist.push(line(dn.use, 'Undo of ' + money(dn.use) + ' at ' + hm(dn.at), { undo: dn.line }));
+              D().undone = { id: c3.id, t: 'Undone: ' + money(dn.use) + ' put back on ' + c3.no + '.', at: Date.now() };
               A.save();
               A.route();
-              toast('Put back: ' + money(dn.use) + ' on ' + c3.no + '.');
             },
             () => {
               D().done = null;
               A.route();
             },
+            null,
+            'Put ' + money(dn.use) + ' back on the card?',
           ),
         ),
       );
@@ -1212,6 +1243,7 @@
           A.save();
           d.total = d.note = '';
           d.done = { id: c2.id, use: u2.use, more: u2.more, at: ln.at, line: ln.id };
+          d.undone = null;
           sendNow();
           A.route();
         });

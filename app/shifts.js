@@ -471,7 +471,7 @@
     inRefused = null; pendIn[pu.id] = true; A.route();
     inSaved(per, pu).then(r => { delete pendIn[pu.id]; A.route();
       // Anchor 7 (a08): the NOT saved words stay on the clock card; off that card, one short line that points to it
-      if (r === 'lost') setTimeout(() => { if (document.querySelector('.myclock .inrefused, .kioskcard')){ toast('Your clock-in was NOT saved. The red note on the clock card says why.'); if (A.seeIt) A.seeIt(document.querySelector('main .myclock .inrefused')); } else if (A.undoToast) A.undoToast('Your clock-in was NOT saved.', () => { location.hash = '#/clock'; }, 8000, 'See why'); }, 60);
+      if (r === 'lost') setTimeout(() => { if (document.querySelector('.myclock .inrefused, .kioskcard')){ toast('Your clock-in was NOT saved. The red note on the clock card says why.'); if (A.seeIt) A.seeIt(document.querySelector('main .myclock .inrefused') && document.querySelector('main .myclock')); } else if (A.undoToast) A.undoToast('Your clock-in was NOT saved.', () => { location.hash = '#/clock'; }, 8000, 'See why'); }, 60);
       else if (!((r === 'ok' || r === 'local') && after && after(r))) toast(r === 'ok' ? ok+' Saved.'+(more || '') : r === 'local' ? ok+' Kept on this device for now. It sends by itself when you are back online.'+(more || '') : 'Your clock-in was NOT saved yet. It waits for '+(MGR.includes(per.tier) || per.tier === 'lead' ? 'the owner' : 'the owner or a manager')+' to OK it.'); }); }
   // Wave 7 (zv307 #3): Clock out sits where Clock in was, so a second tap clocked out by mistake with no way back.
   // The thank-you message has "Undo clock out" for 10 seconds; it opens the same punch again.
@@ -2592,7 +2592,7 @@
     const box = h('div',{class:'stopsend'});
     const open = () => { const t = stopInput(p, where);
       box.replaceChildren(h('label',{class:'f'},'What time did you stop?', t), h('div',{class:'row'},
-        h('button',{class:'btn sm',type:'button',onclick:() => { if (!sendStop(p, t)) return; autoTick('close', /\bclock out\b/i, p.n, {fix:true}); A.save(); toast('Stop time sent to the owner.'); A.route(); }},'Send my stop time'),
+        h('button',{class:'btn sm',type:'button',onclick:() => { if (!sendStop(p, t)) return; autoTick('close', /\bclock out\b/i, p.n, {fix:true}); A.save(); toast('Stop time sent to the owner.'); A.route(); if (where === 'card' && A.seeIt) setTimeout(() => A.seeIt(document.querySelector('main .myclock')), 60); }},'Send my stop time'), // fixp6 (p14): the card's heading under the message
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { stopDraft = null; A.route(); }},'Cancel'))); };
     if (draftFor(p, where)) open();
     else box.append(h('button',{class:'btn ghost sm',type:'button',onclick:() => { open(); const t = box.querySelector('input'); if (t) t.focus(); }},'Done for today? Send my stop time'));

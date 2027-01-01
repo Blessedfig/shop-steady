@@ -161,6 +161,7 @@ const done = () => {
     ok(a && a.done === 'reply' && a.reply.startsWith('Given as store credit ' + c1.no + ' instead'), "B. the owner's ask is closed: " + (a && a.reply));
     ok(/The waiting refund is closed: given as store credit/.test(await txt()), 'B. the page says the refund is closed');
     await page.locator('main .gcgave .gcundo').click();
+    await page.locator('main .gcgave .gcundoyes').click(); // fixp6: Undo asks first
     await page.waitForTimeout(400);
     pend = (await log()).find(x => x.id === wid);
     a = (await asks()).find(x => x.id === pend.askId);
@@ -227,6 +228,7 @@ const done = () => {
     ok(!(await page.locator('#toasttray button', { hasText: 'Undo' }).count()) && (await box.locator('.gcundo').count()) === 1, 'D. Undo in the green box, not a toast');
     await shot('credit-p5-4-used');
     await box.locator('.gcundo').click();
+    await box.locator('.gcundoyes').click(); // fixp6: Undo asks first
     await page.waitForTimeout(500);
     const g = (await gift()).find(x => x.id === 'gcu1');
     ok(g.hist.length === 2 && g.hist[1].amt === 10 && !(await page.locator('main .gcdone').count()), 'D. Undo puts it back and the box goes');
