@@ -223,6 +223,7 @@
     voicesum:['The patterns in what customers ask for: your next best sellers.', 'regulars'],
     customers:['Know your regulars, and what they like, without a memory test.', 'regulars'],
     whois:['Find anyone from the one thing you remember, so a regular never has to explain themselves twice.', 'regulars'],
+    reviews:['One calm reply a week keeps the people who read your reviews, and the upset customer, on your side.', 'regulars'],
     regular:['Everything one customer is waiting for, likes and owes, so you can tell them before they ask.', 'regulars'],
     rewards:['Points give regulars a reason to come back to you instead of clicking buy.', 'regulars'],
     cardcheck:['One quick check means points land on the right person\'s card, and nobody can collect on someone else\'s phone number.', 'regulars'],

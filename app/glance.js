@@ -311,7 +311,7 @@
       if (x.sit === 'refund' && (x.gc || (x.how === 'credit' && x.ok))) return; // the store credit's own row says it
       const over = !x.ok ? (x.sent ? ' sent to you' : x.how === 'ask' ? ', not given (ask the owner)' : ' over the limit, not given') : '';
       const what = x.how === 'rule' ? 'Refund not given: the store\'s rule says no' : x.how === 'elsewhere' ? 'Refund not given: not bought here'
-        : x.sit === 'comp' ? 'Made it right'+over : x.ok ? 'Refund given'+(x.res ? ': '+String(x.res).toLowerCase() : '') : (x.how === 'credit' ? 'Store credit' : 'Refund')+over;
+        : x.sit === 'comp' ? 'Made it right'+over+(x.byOwner ? ' (given by owner)' : '') : x.ok ? 'Refund given'+(x.res ? ': '+String(x.res).toLowerCase() : '') : (x.how === 'credit' ? 'Store credit' : 'Refund')+over;
       add('aw:'+x.id, x.at, '', what, x.amt, x.by, '#/away', [+x.lim > 0 && +x.amt > +x.lim ? 'limit '+A.money(+x.lim) : '', x.note ? String(x.note).slice(0, 80) : ''].filter(Boolean).join(' · '));
     });
     // gift cards and store credit (gift.js list); a used-book buy's credit is on its visit's row

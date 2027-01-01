@@ -2160,6 +2160,7 @@
               {
                 class: 'btn quiet sm',
                 type: 'button',
+                'aria-label': 'Open now: ' + c.t, // fixp17 (p36 #6): each button says which account
                 onclick: () => {
                   los.channels = los.channels || {};
                   los.channels[c.id] = Object.assign(los.channels[c.id] || {}, { open: true, why: '' });

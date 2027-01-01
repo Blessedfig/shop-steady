@@ -530,7 +530,13 @@
           by: A.me(),
           at: new Date().toISOString(),
         };
-      const was = { date: y.date, endDate: y.endDate, start: y.start, bit: y.noteBit };
+      const was = {
+        date: y.date,
+        endDate: y.endDate,
+        start: y.start,
+        bit: y.noteBit,
+        at: y.kind === 'offsite' ? placeOf(y) : '',
+      };
       Object.assign(y, {
         title: get('title'),
         kind: get('kind') || 'other',
@@ -580,6 +586,10 @@
             back.push(s);
           }
         });
+      // fixp17 (p35 #2): the date moved: the shifts tagged "at <the fair>" on the old day are offered to move too
+      if (!isNew && was.at && was.date && was.date !== y.date && shiftsAt(was.date, was.at).length)
+        moveAsk[y.id] = { from: was.date, at: was.at };
+      else delete moveAsk[y.id];
       if (isNew) E().push(y);
       if (isNew && pre) A.evPre = null;
       // fixp7 (p17): a repeating event is one planned event per day, each with its own sign-ups, all on the Schedule
@@ -1507,6 +1517,8 @@
   function runLine(x) {
     const P = window.SSShifts && SSShifts.plan;
     if (!x.plan || !x.run || !x.start || x.date < today() || !can(LEAD) || !P) return null;
+    // fixp17 (p35 #2): one "Give X a shift" per person: on an off-site sale the crew list offers it for who goes
+    if (x.kind === 'offsite' && (x.crew || []).some(n => A.samePerson(n, x.run))) return null;
     let list, p;
     try {
       p = P.person(x.run) || team().find(t => A.samePerson(t.n, x.run));
@@ -1645,6 +1657,83 @@
     });
     return h('ul', { class: 'small evcrewlist' }, rows);
   }
+  // fixp17 (p35 #2): shifts tagged for an off-site event on a day, and the "Move their shifts too?" offer after a date change
+  const moveAsk = {};
+  const shiftsAt = (d, at) => {
+    const P = window.SSShifts && SSShifts.plan;
+    try {
+      return P ? P.sched().filter(s => s.date === d && s.who && s.at === at) : [];
+    } catch (e) {
+      return [];
+    }
+  };
+  function moveLine(x) {
+    const m = moveAsk[x.id];
+    if (!m || !isMgr() || m.from === x.date) return null;
+    const sh = shiftsAt(m.from, m.at);
+    if (!sh.length) return null;
+    const names = [...new Set(sh.map(s => bare(s.who).split(' ')[0]))].join(' and ');
+    return h(
+      'div',
+      { class: 'card soft evmove', role: 'status' },
+      h(
+        'p',
+        null,
+        h('b', null, 'Move their shifts too? '),
+        names +
+          ' still ' +
+          (sh.length === 1 ? 'has a shift' : 'have shifts') +
+          ' on ' +
+          dayName(m.from) +
+          ' at ' +
+          m.at +
+          '.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm evmoveyes',
+            type: 'button',
+            onclick: () => {
+              const to = x.date,
+                at = placeOf(x);
+              sh.forEach(s => {
+                s.date = to;
+                s.at = at;
+              });
+              delete moveAsk[x.id];
+              A.save();
+              A.route();
+              A.undoToast('Moved ' + names + ' to ' + dayName(to) + '.', () => {
+                sh.forEach(s => {
+                  s.date = m.from;
+                  s.at = m.at;
+                });
+                A.save();
+                A.route();
+              });
+            },
+          },
+          'Move them to ' + dayName(x.date),
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              delete moveAsk[x.id];
+              A.route();
+            },
+          },
+          'Leave them',
+        ),
+      ),
+    );
+  }
   function fairCard(x) {
     if (x.kind !== 'offsite' || !can(LEAD)) return null;
     const crew = (x.crew || []).map(bare),
@@ -1658,6 +1747,7 @@
           (x.where ? 'Where: ' + x.where + '. ' : '') +
             (crew.length ? 'Who goes: ' + crew.join(', ') + '.' : 'Who goes: not picked yet (Change the plan).'),
         ),
+        moveLine(x),
         crewLines(x),
       );
     if (!isMgr()) return c;
@@ -1675,7 +1765,19 @@
         'p',
         { class: 'small evfairsales' },
         L.length
-          ? 'Sales typed for it: ' + money(tot) + ' (' + money(nt) + ' after sales tax and refunds). '
+          ? 'Sales typed for it: ' +
+              money(tot) +
+              ' (' +
+              money(nt) +
+              ' after sales tax and refunds). ' +
+              // fixp17 (p35 #6): the fair's cash and card, to match the cash box
+              (L.some(l => +l.cash > 0 || +l.card > 0)
+                ? 'Cash ' +
+                  money(r2(L.reduce((a, l) => a + (+l.cash || 0), 0))) +
+                  ' · Card ' +
+                  money(r2(L.reduce((a, l) => a + (+l.card || 0), 0))) +
+                  '. '
+                : '')
           : x.sales
             ? 'Sales at the event (from How it went): ' + money(x.sales) + '. '
             : 'No sales typed for it yet. ',
@@ -1770,6 +1872,19 @@
   // (x.stock = [{k, t, out, back}]). Shopify's own counts move with its locations and transfers (steps below).
   const stockDir = {};
   const isbnLike = t => /^(\d{9}[\dXx]|\d{12,13})$/.test(t);
+  // fixp17 (p35 #1): an ISBN and its title are the same book. Titles match loosely ("(Book 1)" and case left out).
+  const tnorm = t =>
+    String(t || '')
+      .toLowerCase()
+      .replace(/\(.*?\)|\[.*?\]/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const sameTitle = (a, b) => {
+    const p = tnorm(a),
+      q = tnorm(b);
+    return !!p && !!q && (p === q || (Math.min(p.length, q.length) >= 8 && (p.startsWith(q) || q.startsWith(p))));
+  };
+  const stockAsk = {}; // {raw, n, w}: a title came back that may be an ISBN row with no title yet
   function stockCard(x) {
     if (x.kind !== 'offsite' || !can(LEAD)) return null;
     const L = x.stock || [],
@@ -1783,20 +1898,33 @@
         'aria-label': 'ISBN or title',
       }),
       qty = h('input', { type: 'number', name: 'evqty', min: '1', step: '1', value: '1', style: 'width:5em' });
-    const add = raw => {
+    const add = (raw, o) => {
+      o = o || {};
       raw = String(raw || '')
         .replace(/\s+/g, ' ')
         .trim();
       if (!raw) return toast('Scan or type a book first.');
-      const n = Math.max(1, Math.min(999, parseInt(qty.value, 10) || 1)),
+      const n = o.n || Math.max(1, Math.min(999, parseInt(qty.value, 10) || 1)),
         code = raw.replace(/[-\s]/g, ''),
         isb = isbnLike(code) ? code.toUpperCase() : '',
         k = isb || 'T:' + raw.toLowerCase(),
         w = stockDir[x.id] || 'out';
       x.stock = x.stock || [];
-      let row = x.stock.find(r => r.k === k);
+      // a title that is an ISBN row's looked-up title goes on that row
+      let row = x.stock.find(r => r.k === k) || (!isb ? x.stock.find(r => isbnLike(r.k) && sameTitle(r.t, raw)) : null);
+      // a title coming back with no match, while some ISBN rows have no title yet: ask which book it is
+      const untitled =
+        !row && !isb && w === 'back' && !o.sure
+          ? x.stock.filter(r => isbnLike(r.k) && !r.t && (r.out || 0) > (r.back || 0))
+          : [];
+      if (untitled.length) {
+        stockAsk[x.id] = { raw, n, w };
+        A.route();
+        return;
+      }
       if (!row) x.stock.push((row = { k, t: isb ? '' : raw.slice(0, 120), out: 0, back: 0 }));
       row[w] = (row[w] || 0) + n;
+      delete stockAsk[x.id];
       A.save();
       if (isb && !row.t && A.scanner && A.scanner.lookup)
         A.scanner
@@ -1804,6 +1932,13 @@
           .then(r => {
             if (r && r.title && !row.t) {
               row.t = String(r.title).slice(0, 120);
+              // the same book typed by title before the lookup came back: one row
+              const tw = x.stock.find(q => q !== row && q.k.startsWith('T:') && sameTitle(q.t, row.t));
+              if (tw) {
+                row.out = (row.out || 0) + (tw.out || 0);
+                row.back = (row.back || 0) + (tw.back || 0);
+                x.stock.splice(x.stock.indexOf(tw), 1);
+              }
               A.save();
               A.route();
             }
@@ -1832,9 +1967,52 @@
         }),
         h('span', null, w === 'out' ? 'Going out to the fair' : 'Came back to the store'),
       );
+    // fixp17 (p35 #3): nothing is sold before the first book comes back (or the event's last day has passed)
+    const backYet = L.some(r => (r.back || 0) > 0) || lastDay(x) < today();
     const sold = r => Math.max(0, (r.out || 0) - (r.back || 0)),
       sum = k => L.reduce((a, r) => a + (k === 'sold' ? sold(r) : r[k] || 0), 0),
-      name = r => r.t || r.k;
+      name = r => r.t || r.k,
+      soldSay = n => (backYet ? String(n) : '—');
+    const ask = stockAsk[x.id],
+      askBox = !ask
+        ? null
+        : h(
+            'div',
+            { class: 'card soft evstockask', role: 'status' },
+            h(
+              'p',
+              null,
+              h('b', null, 'Which book is "' + ask.raw + '"? '),
+              'These went out by ISBN and have no title yet.',
+            ),
+            h(
+              'div',
+              { class: 'row' },
+              ...L.filter(r => isbnLike(r.k) && !r.t && (r.out || 0) > (r.back || 0)).map(r =>
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => {
+                      r.back = (r.back || 0) + ask.n;
+                      r.t = ask.raw.slice(0, 120);
+                      delete stockAsk[x.id];
+                      A.save();
+                      toast('Came back: ' + ask.n + ' × ' + r.t + ' (' + r.k + ').');
+                      A.route();
+                    },
+                  },
+                  r.k + ' (' + (r.out || 0) + ' out)',
+                ),
+              ),
+              h(
+                'button',
+                { class: 'btn ghost sm', type: 'button', onclick: () => add(ask.raw, { sure: true, n: ask.n }) },
+                'A different book',
+              ),
+            ),
+          );
     return h(
       'div',
       { class: 'card evstock' },
@@ -1842,8 +2020,10 @@
       h(
         'p',
         { class: 'small muted' },
-        'Scan or type each book as it goes in the boxes, then again as it comes back. Sold = out − back.',
+        'Scan or type each book as it goes in the boxes, then again as it comes back. Sold = out − back.' +
+          (L.length && !backYet ? ' Sold shows once the first book is back.' : ''),
       ),
+      askBox,
       h('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Scanning' }, pick('out'), pick('back')),
       h(
         'div',
@@ -1890,7 +2070,7 @@
                         ? h('div', { class: 'small warnc' }, 'More back than out: check it')
                         : null,
                     ),
-                    h('td', { 'data-l': 'Sold' }, h('b', null, String(sold(r)))),
+                    h('td', { 'data-l': 'Sold' }, h('b', null, soldSay(sold(r)))),
                     h(
                       'td',
                       null,
@@ -1924,7 +2104,7 @@
                   h('td', { 'data-l': 'Book' }, h('b', null, 'All')),
                   h('td', { 'data-l': 'Out' }, String(sum('out'))),
                   h('td', { 'data-l': 'Back' }, String(sum('back'))),
-                  h('td', { 'data-l': 'Sold' }, h('b', null, String(sum('sold')))),
+                  h('td', { 'data-l': 'Sold' }, h('b', null, soldSay(sum('sold')))),
                   h('td', null, ''),
                 ),
               ),
@@ -1943,7 +2123,13 @@
                   'text/csv',
                   toCsv([
                     ['Title', 'ISBN', 'Out', 'Back', 'Sold'],
-                    ...L.map(r => [r.t || '', isbnLike(r.k) ? r.k : '', r.out || 0, r.back || 0, sold(r)]),
+                    ...L.map(r => [
+                      r.t || '',
+                      isbnLike(r.k) ? r.k : '',
+                      r.out || 0,
+                      r.back || 0,
+                      backYet ? sold(r) : '',
+                    ]),
                   ]),
                 ),
             },

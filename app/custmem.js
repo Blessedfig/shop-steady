@@ -408,11 +408,22 @@
   }
 
   // ---------- notes: type or talk ----------
+  // fixp17 (p37): a note typed but not saved (a reload, a tap that missed) stays in this tab for this person and
+  // customer, with a line that says it isn't saved yet. After + Note it is read back from the card before the box
+  // empties; if it isn't there, the words stay and the reason shows. A lock drops it (security: drafts are per person).
+  const NKEY = id => 'ss-custnote:'+site()+':'+(A.personKey ? A.personKey(A.me ? A.me() : '') : '')+':'+id;
+  const noteDraft = (id, v) => { try { if (v === undefined) return sessionStorage.getItem(NKEY(id)) || ''; if (v) sessionStorage.setItem(NKEY(id), v); else sessionStorage.removeItem(NKEY(id)); } catch(e){} return ''; };
+  if (typeof document !== 'undefined') document.addEventListener('ss-lock', () => { try { Object.keys(sessionStorage).filter(k => k.startsWith('ss-custnote:')).forEach(k => sessionStorage.removeItem(k)); } catch(e){} });
   function noteBox(c){
-    const ta = h('textarea',{rows:'2',maxlength:'500','aria-label':'Add a note about '+c.n,placeholder:'e.g. Reading Black Butler, wants vol 4 next. Prefers a text.'});
-    const save = () => { const t = ta.value.trim(); if (!t) return ta.focus();
-      if (sensitive(t)){ toast(SENS_MSG); ta.focus(); return; }
-      card(c.id).notes.unshift({id:uid(), at:new Date().toISOString(), by:A.me(), t}); ta.value = ''; A.save(); toast('Noted'); A.route(); };
+    const ta = h('textarea',{rows:'2',maxlength:'500','aria-label':'Add a note about '+c.n,'aria-describedby':'notesay-'+c.id,placeholder:'e.g. Reading Black Butler, wants vol 4 next. Prefers a text.'});
+    const say = h('p',{class:'small notesay',id:'notesay-'+c.id,role:'status'}), sayIt = t => { say.textContent = t; say.hidden = !t; };
+    ta.value = noteDraft(c.id); sayIt(ta.value ? 'Not saved yet: tap + Note to keep it.' : '');
+    ta.addEventListener('input', () => { noteDraft(c.id, ta.value.trim() ? ta.value : ''); sayIt(''); });
+    const save = () => { const t = ta.value.trim(); if (!t){ sayIt('Type a note first.'); return ta.focus(); }
+      if (sensitive(t)){ sayIt('Not saved. '+SENS_MSG); toast(SENS_MSG); ta.focus(); return; }
+      const n = {id:uid(), at:new Date().toISOString(), by:A.me(), t}; card(c.id).notes.unshift(n); A.save();
+      if (!(peek(c.id).notes || []).some(x => x.id === n.id)){ sayIt('Not saved: this card couldn\'t take the note right now. Your words are still here. Try again in a moment.'); return; }
+      ta.value = ''; noteDraft(c.id, ''); sayIt(''); toast('Noted'); A.route(); };
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); save(); } });
     const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     const mic = Rec ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const r = new Rec(); r.lang = navigator.language || 'en-US'; r.interimResults = false;
@@ -420,7 +431,7 @@
       r.onresult = e => { ta.value = (ta.value ? ta.value+' ' : '')+e.results[0][0].transcript; };
       r.onend = r.onerror = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; ta.focus(); };
       try { r.start(); } catch(e){ r.onend(); } }},'🎙️ Talk') : null;
-    return h('div',{class:'grid'}, ta, h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'+ Note'), mic));
+    return h('div',{class:'grid'}, ta, say, h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'+ Note'), mic));
   }
 
   // ---------- what they bought (Shopify POS) ----------
@@ -480,7 +491,7 @@
     const c = byId(A.param());
     if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here anymore. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
     migrate(c); const k = card(c.id);
-    v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
+    v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || (n => n ? n+(n > 1 ? ' notes' : ' note')+' below.' : 'Nothing to remember yet. Add a note below.')((peek(c.id).notes || []).length))); // fixp17 (p37)
     v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')), (A.owedCustLine && A.owedCustLine(c)) || ''); // fixp15 (p34): invoices
     // traits: one tap each
     // VIP (Dec 18 2026: "You guys get the VIP treatment"): a star so their asks are never dropped. It lists them first under
@@ -789,8 +800,44 @@
   A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
   window.SSCustMem = {profileAdd, profOk, profText, forget, checkins, checkText, mailList, vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
 
+  // ---------- reviews (fixp17, p37): a one-star review, answered calmly ----------
+  // #/reviews, owner and managers: the store's Google listing (the same address as on Social media), the calm reply from
+  // the Reviews lesson filled in with the store's name and phone, and a "Replied" log (date, where, a short note) kept in
+  // the private customer area (custmem.<location>.reviews), which staff phones never get.
+  const WHERE = ['Google', 'Yelp', 'Facebook', 'Other'];
+  const revLog = () => { const m = M(); m.reviews = Array.isArray(m.reviews) ? m.reviews : []; return m.reviews; };
+  function replyText(){
+    const st = A.site().name || 'our store', ph = (A.facts && A.facts.get && A.facts.get('business.phone')) || '', me = String(A.me ? A.me() : '').replace(' (sample)', '').split(/[ @]/)[0];
+    return 'Thank you for telling us, [their name]. I\'m sorry [what went wrong]. That isn\'t how we want anyone to feel at '+st+'. [What you changed, if anything.] '
+      +(ph ? 'Please call me at '+ph+' so I can make it right.' : 'Please call or stop in and ask for me, so I can make it right.')+' '+(me ? me+', ' : '')+st; }
+  function reviews(v){
+    v.append(head('Customers', 'Reviews', 'Answer every review within a week, the bad ones first. Calm and short: thank them, say what you\'ll do, take it offline.'));
+    if (!isMgr()){ v.append(h('div',{class:'card'}, 'Reviews are answered by the owner or a manager. Saw a bad one? Tell them: ', A.viewOn('needowner') ? h('a',{href:'#/needowner'},'I need the owner ›') : 'text the owner.')); return; }
+    const sh = A.socialHub, link = sh ? sh.profileUrl('google', sh.hub().links.google) : '';
+    const g = h('div',{class:'card revlisting'}, h('h2',null,'📍 Your Google listing'));
+    if (link) g.append(h('p',null, h('a',{class:'btn',href:link,target:'_blank',rel:'noopener'},'Open your Google reviews ↗')), h('p',{class:'small muted'}, 'On Google, tap Reviews, then Reply under the review.'));
+    else if (sh){ const i = h('input',{type:'url',maxlength:'200',placeholder:'https://g.page/…','aria-label':'Your Google listing address'});
+      g.append(h('p',{class:'small'}, 'Paste your Google listing address once (on Google Maps: your store, then Share, then Copy link).'), h('div',{class:'row'}, i, h('button',{class:'btn sm',type:'button',onclick:() => { const u = sh.profileUrl('google', i.value); if (!u) return toast('That doesn\'t look like a web address'); sh.hub().links.google = i.value.trim(); A.save(); toast('Google listing saved ✓'); A.route(); }},'Save')));
+    } else g.append(h('p',{class:'small'}, 'Open business.google.com and sign in with the store\'s account.'));
+    v.append(g);
+    const t = h('textarea',{rows:'5',maxlength:'800','aria-label':'Your reply'}, replyText());
+    v.append(h('div',{class:'card revreply'}, h('h2',null,'✍️ A calm reply to start from'), h('p',{class:'small muted'}, 'Change the parts in [brackets]. Never argue, and never offer a reward to change the review.'), t,
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:e => A.copy(t.value, e.currentTarget)},'Copy'), A.VIEWS.lesson ? h('a',{class:'btn ghost sm',href:'#/lesson/reviews'},'Reviews lesson (3 min)') : null)));
+    const day = h('input',{type:'date',value:today(),max:today(),'aria-label':'Replied on'}), wh = h('select',{'aria-label':'Where'}, WHERE.map(w => h('option',null,w))),
+      nt = h('input',{maxlength:'200',placeholder:'e.g. 1 star, late special order. Thanked her, asked her to call.','aria-label':'Short note'});
+    const list = ((((S().custmem || {})[site()] || {}).reviews) || []).slice(0, 12);
+    v.append(h('div',{class:'card revlog'}, h('h2',null,'✓ Replied'), h('p',{class:'small muted'}, 'Only you and managers see this list.'),
+      h('div',{class:'grid g2'}, h('label',{class:'f'},'Date', day), h('label',{class:'f'},'Where', wh)), h('label',{class:'f'},'Short note', nt),
+      h('button',{class:'btn sm',type:'button',onclick:() => { const n = nt.value.trim();
+        if (sensitive(n)) return toast(SENS_MSG);
+        revLog().unshift({id:uid(), day:day.value || today(), where:wh.value, note:n, by:A.me(), at:new Date().toISOString()}); revLog().splice(60); A.save(); toast('Marked replied ✓'); A.route(); }},'Mark replied'),
+      list.length ? h('ul',{class:'revlist'}, list.map(x => h('li',null, A.fmtDate(x.day)+' · '+x.where+(x.note ? ': '+x.note : '')+' ('+String(x.by || '').replace(' (sample)', '').split(/[ @]/)[0]+')'))) : h('p',{class:'small muted'},'Nothing marked yet.')));
+  }
+  A.reviewsLine = () => (isMgr() && A.viewOn('whois') ? 'reviews' : ''); // june.js: the Reviews card is there
+
   A.register({id:'custmem', name:'Customer memory', what:'Find any customer from a scrap you remember (name, book, "talks a lot"), with their orders, notify-me list, likes, Shopify purchases and your notes. Imports your old sheet. Store manager and owner only.', tiers:['manager','owner'],
-    views:{whois:{t:'Who\'s this?', ic:'🧠', render:whois, area:'grow', group:'Customers and community', min:'manager'}, regular:{t:'Customer memory', ic:'🧠', render:regular, hidden:true, area:'grow', min:'manager'}}});
+    views:{whois:{t:'Who\'s this?', ic:'🧠', render:whois, area:'grow', group:'Customers and community', min:'manager'}, regular:{t:'Customer memory', ic:'🧠', render:regular, hidden:true, area:'grow', min:'manager'},
+      reviews:{t:'Reviews', ic:'⭐', render:reviews, area:'grow', group:'Customers and community', min:'manager'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('custmem')) t.modules.push('custmem'); });
   // Today: the search box first thing, for the counter
   A.homeHooks.push(v => { if (!isMgr() || !A.viewOn('whois')) return; const sb = searchBox({noAdd:true});
@@ -800,5 +847,5 @@
   function vipWaiting(){ return custs().filter(c => peek(c.id).vip).flatMap(c => (c.orders||[]).filter(o => OPEN.includes(o.status) && o.at && (Date.now() - new Date(o.at+'T12:00:00')) / 864e5 >= 3).map(o => ({c, o}))); }
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const w = vipWaiting(); return w.length ? [{t:'⭐ '+w.length+' VIP order'+(w.length === 1 ? '' : 's')+' waiting 3+ days ('+[...new Set(w.map(x => x.c.n))].slice(0, 3).join(', ')+')', href:'#/allin', area:'stock'}] : []; });
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = shelfHits().length; return n ? [{t:n+' customer'+(n === 1 ? '' : 's')+' to tell: what they asked for is on the shelf', href:'#/whois', area:'grow'}] : []; });
-  if (A.addScreenTips) A.addScreenTips({whois:'Type any scrap: a name, a book they wanted, "talks a lot". Tap the card. Add a note on the spot; it\'s private to managers and you.', regular:'Everything about one customer. Tap a trait, add what they\'re waiting for, and jot a note while it\'s fresh.'});
+  if (A.addScreenTips) A.addScreenTips({whois:'Type any scrap: a name, a book they wanted, "talks a lot". Tap the card. Add a note on the spot; it\'s private to managers and you.', regular:'Everything about one customer. Tap a trait, add what they\'re waiting for, and jot a note while it\'s fresh.', reviews:'Open your Google reviews, copy the calm reply and change the [brackets], then tap Mark replied.'});
 })();

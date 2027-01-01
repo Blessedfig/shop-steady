@@ -36,7 +36,9 @@
   const nameOf = id => { const m = MENT()[id]; return m ? m.name.split(' ')[0]+' · '+m.role : ''; };
   // A mentor's line for a lesson that came up, as its own bubble.
   function mentorFor(lessonId){ const l = LESS()[lessonId], x = l && l.mentor; if (!x || !MENT()[x.lead] || !A.VIEWS.lesson) return null;
-    return {who:'june', as:x.lead, t:'“'+x.say+'”', acts:[['The '+(l.min || 5)+'-minute lesson', '#/lesson/'+lessonId]]}; }
+    return {who:'june', as:x.lead, t:'“'+x.say+'”', acts:[[lessonName(l), '#/lesson/'+lessonId]]}; }
+  // fixp17 (p37 #5): a lesson's link says which lesson ("Lesson: Reviews and your Google listing"), not "The 5-minute lesson"
+  function lessonName(l){ const t = String(l.t || '').replace(/\s*\(.*\)$/, ''), c = t.split(/: /)[0]; return 'Lesson: '+(c.length >= 12 ? c : t)+' ('+(l.min || 5)+' min)'; }
   function mentorIntro(id){ const m = MENT()[id]; if (!m) return {t:'I don\'t know who that is.'};
     const mine = Object.entries(LESS()).filter(([, l]) => l.mentor && l.mentor.lead === id).slice(0, 4);
     return {as:id, t:'Hi, I\'m '+m.name.split(' ')[0]+'. I can help with '+(ABOUT[id] || 'what I know')+'. What\'s on your mind?',
@@ -63,7 +65,7 @@
     const G = window.SSGuideData && SSGuideData.guides; if (G && VI.guide) for (const id in G) if (kindOk(G[id])) add(G[id].name, G[id].what, '#/guide/'+id, 'Open the guide');
     // fixw32 (a03): a lesson that is also a tool (listorder) shows only while that tool is on for this kind of store
     const lessonOk = id => !(A.D && A.D.MODULES && A.D.MODULES[id] && A.modOn) || A.modOn(id);
-    const L = window.SSBasicsData && SSBasicsData.lessons; if (L && VI.lesson) for (const id in L) if (lessonOk(id)) add(L[id].t, L[id].now, '#/lesson/'+id, 'The '+(L[id].min || 5)+'-minute lesson', id);
+    const L = window.SSBasicsData && SSBasicsData.lessons; if (L && VI.lesson) for (const id in L) if (lessonOk(id)) add(L[id].t, L[id].now, '#/lesson/'+id, lessonName(L[id]), id);
     // training steps, with why they help the person doing it and the owner's own reason
     const TC = A.trainingCourse, TRN = S().training || {};
     if (TC && VI.course) ['frontdesk','specialorders','service','openclose','safety','pos','ordering','policies'].map(TC).filter(Boolean).forEach(c => (c.lessons || []).forEach(([t, b, why]) => {
@@ -76,11 +78,14 @@
   }
   // Dec 27 anchor 17 (a06): "hide my money stuff" got the active-shooter lesson from the one word "hide". Those answers
   // show only for clear emergency words (shooter, gun, robbery, fire...), never for a lone "hide".
+  // fixp17 (p37 #5): "bad review" opened "Plan your building for a bad day" (hide rooms, active shooter). Those two lessons
+  // come up only for emergency words too.
+  const GRIM = new Set(['shooter', 'emergplan']);
   const SCARY = /\b(shoot\w*|gun|guns|weapon\w*|robb\w*|hold-?up|held up|bomb\w*|knife|stab\w*)\b/i;
   function search(q){
     const qw = words(q); if (!qw.length) return [];
     const calm = !SCARY.test(q) && !/\b(fire|smoke|emergency|attack\w*|danger\w*|threat\w*|911)\b/i.test(q);
-    return corpus().filter(x => !calm || !SCARY.test(x.t)).map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
+    return corpus().filter(x => !calm || (!SCARY.test(x.t) && !GRIM.has(x.lesson))).map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
       .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
   }
   A.helpSearch = search; // Ask uses the same search when the store runs without AI (fact ai.help)
@@ -174,6 +179,23 @@
   // fixp14 (p32): a clerk alone typed "i think someone put a book in their bag" and got "Not sure", then a special-order
   // lesson. Theft, a yelling customer and "I'm shaken" (A.safeTopic, away.js) get the safety steps first, the right
   // lesson, and the owner. "Shaken" gets kind words, never wage or insurance lessons.
+  // fixp17 (p37 #4): "how do I answer a one-star review" got "Not sure", and "send a message to all my staff" got the
+  // Facebook message card. The owner and managers get the Reviews card and the lesson; staff tell the owner.
+  const REVIEW = /\b(one|1|two|2)[- ]?stars?\b|\b(bad|negative|angry|mean|nasty|awful|google|yelp|online|facebook) reviews?\b|\byelp\b|\b(answer|reply|respond)\w* (to )?(a |the |this |that |my |our )?(\w+ )?reviews?\b|\breviews?\b.*\b(answer|reply|respond)/;
+  function reviewReply(s){
+    if (!REVIEW.test(s)) return null;
+    const boss = A.RANK[S().tier] >= A.RANK.manager, les = A.VIEWS.lesson ? [['Lesson: Reviews and your Google listing (3 min)', '#/lesson/reviews']] : [];
+    if (!boss) return {t:'⭐ Reviews are answered by the owner or a manager. Don\'t reply yourself. Tell them which review and what you know about it.',
+      acts:(A.viewOn('needowner') && A.needOwnerDraft ? [['Tell the owner', Object.assign(() => A.needOwnerDraft('A review to answer: '), {href:'#/needowner'})]] : []).concat(les)};
+    return {t:'⭐ A bad review:\n1. Wait until you are calm.\n2. Thank them, and say sorry for what went wrong.\n3. Say what you will do, or what you changed.\n4. Take it offline: ask them to call the store.\n5. Never argue, and never offer a reward to change it.\nThen mark it Replied on Reviews.',
+      acts:(A.VIEWS.reviews && A.viewOn('reviews') ? [['Reviews: the reply, ready to copy', '#/reviews']] : []).concat(les)};
+  }
+  const TEAMTELL = /\b(message|tell|text|note|announce\w*|let)\b.{0,30}\b(all|whole|every(one|body)?|entire)\b.{0,12}\b(staff|team|employees?|crew|people)\b|\b(team|staff) (announcement|message|note)\b|\bannounce\w*\b.*\b(staff|team)\b|\btell (the |my )?(team|staff)\b/;
+  function teamReply(s){
+    if (!TEAMTELL.test(s) || !A.VIEWS.handoff || !A.viewOn('handoff') || /\b(shifts?|schedule)\b/.test(s)) return null;
+    if (A.RANK[S().tier] < A.RANK.manager) return {t:'🔁 For the next person on shift, leave a Note for next shift. For everyone, ask the owner or a manager.', acts:[['Note for next shift', '#/handoff']]};
+    return {t:'📣 Tell the whole team: write it once. It shows on everyone\'s Today until each person taps Got it, and you see who has seen it.', acts:[['Tell the whole team', '#/handoff/team']]};
+  }
   function safeReply(q){
     const k = A.safeTopic && A.safeTopic(q); if (!k) return null;
     const owner = A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [], away = A.VIEWS.away && A.viewOn('away'), txt = A.textOwnerSay ? A.textOwnerSay() : '';
@@ -181,7 +203,7 @@
       +'\n3. Write down what happened while you remember it.\nIf you feel unsafe, call 911.', acts:(away ? [['😣 Rough moment with a customer','#/away/rudeme']] : []).concat(owner)};
     const sid = k === 'creep' ? 'uncomfortable' : k, sit = A.situationInfo && A.situationInfo(sid), r = sit && A.situationRule(sid); if (!r) return null; // fixp15 (p32 #3)
     const st = A.splitSteps(r.t), body = st.steps.length ? (st.intro ? st.intro.replace(/[:.]\s*$/, '')+':\n' : '')+st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t;
-    const L = window.SSBasicsData && SSBasicsData.lessons, les = k === 'theft' && A.VIEWS.lesson && L && L.caught ? [['The '+(L.caught.min || 3)+'-minute lesson','#/lesson/caught']] : [];
+    const L = window.SSBasicsData && SSBasicsData.lessons, les = k === 'theft' && A.VIEWS.lesson && L && L.caught ? [[lessonName(L.caught),'#/lesson/caught']] : [];
     // the rest of the question ("…and wants a refund") keeps its own answer, one tap away
     const also = away && /\b(refund|return|exchange|money back)/i.test(q) ? A.situationInfo('refund') : null;
     return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt ? '\n'+txt : ''),
@@ -232,6 +254,7 @@
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    { const u = reviewReply(s) || teamReply(s); if (u) return u; } // fixp17 (p37): a bad review, or a note to the whole team
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     { const u = A.fairAsk && A.fairAsk(q); if (u) return u; } // fixp16 (p35): a book fair or other off-site sale, before buying books
     if (/^\s*(please |can you |could you )?(remind me|set (a |me a )?reminder)\b/.test(s)) return remindReply(q, s); // fixp16 (p36 #6)
