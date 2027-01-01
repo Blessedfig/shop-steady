@@ -179,6 +179,11 @@
   // item closes it, and toastDone(item) closes it when the thing is redone.
   function itemOf(t, o){ if (!(o && o.item)) return; toastDone(o.item); t.dataset.item = String(o.item); }
   function toastDone(item){ document.querySelectorAll('#toasttray .toast[data-item]').forEach(x => { if (x.dataset.item === String(item)) x.remove(); }); }
+  // fixp5 (p14, big text on a phone): a result drawn below (or above) what is on screen comes into view, under the
+  // messages at the top. Nothing moves when it can already be seen.
+  function seeIt(el){ if (!el || !el.isConnected) return; const r = el.getBoundingClientRect(), tr = document.getElementById('toasttray');
+    const tb = tr && tr.children.length && tr.getBoundingClientRect().top < innerHeight / 2 ? tr.getBoundingClientRect().bottom : 0, top = Math.max(16, tb + 8);
+    if (r.height && r.top >= top && r.bottom <= innerHeight) return; window.scrollTo(0, Math.max(0, scrollY + r.top - top)); }
   // Round 34 (zv167, zv168; council r73): every message was drawn at the same spot, so two or three sat on top of each
   // other. They stack in one column above the bottom bar, newest last. Wave 2 (zv266): old messages stuck to new ones,
   // so a new plain message closes the older plain ones (a message with an Undo is never closed by a plain one).
@@ -938,7 +943,9 @@
       if (focusWas) putFocus(main, focusWas);
       if (carry) putTyping(main, carry, view);
       if (wn) lockDraft(main);
-      window.scrollTo(0, same ? y : 0); };
+      window.scrollTo(0, same ? y : 0);
+      // fixp5 (p14): a save that made the screen shorter left an empty page under the kept place: show its last part
+      const vb = view.getBoundingClientRect().bottom; if (same && vb < innerHeight / 3) window.scrollTo(0, Math.max(0, scrollY + vb - innerHeight * 0.8)); };
     // Round 55 (zv251, zv253, zv254, council r112): Get loan-ready and Household money draw after reading their numbers
     // first, so open sections, typed text and focus were put back before there was anything to put them into (sections
     // snapped shut, a tick and fast-typed numbers were lost). Such a screen returns a promise: restore when it is done
@@ -1290,7 +1297,7 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

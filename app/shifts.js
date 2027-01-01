@@ -471,7 +471,7 @@
     inRefused = null; pendIn[pu.id] = true; A.route();
     inSaved(per, pu).then(r => { delete pendIn[pu.id]; A.route();
       // Anchor 7 (a08): the NOT saved words stay on the clock card; off that card, one short line that points to it
-      if (r === 'lost') setTimeout(() => { if (document.querySelector('.myclock .inrefused, .kioskcard')) toast('Your clock-in was NOT saved. The red note on the clock card says why.'); else if (A.undoToast) A.undoToast('Your clock-in was NOT saved.', () => { location.hash = '#/clock'; }, 8000, 'See why'); }, 60);
+      if (r === 'lost') setTimeout(() => { if (document.querySelector('.myclock .inrefused, .kioskcard')){ toast('Your clock-in was NOT saved. The red note on the clock card says why.'); if (A.seeIt) A.seeIt(document.querySelector('main .myclock .inrefused')); } else if (A.undoToast) A.undoToast('Your clock-in was NOT saved.', () => { location.hash = '#/clock'; }, 8000, 'See why'); }, 60);
       else if (!((r === 'ok' || r === 'local') && after && after(r))) toast(r === 'ok' ? ok+' Saved.'+(more || '') : r === 'local' ? ok+' Kept on this device for now. It sends by itself when you are back online.'+(more || '') : 'Your clock-in was NOT saved yet. It waits for '+(MGR.includes(per.tier) || per.tier === 'lead' ? 'the owner' : 'the owner or a manager')+' to OK it.'); }); }
   // Wave 7 (zv307 #3): Clock out sits where Clock in was, so a second tap clocked out by mistake with no way back.
   // The thank-you message has "Undo clock out" for 10 seconds; it opens the same punch again.
@@ -616,7 +616,8 @@
     const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, saving || sent ? '⏳' : open ? (br ? '☕' : '🟢') : '⏱️'),
         h('div',null, h('h2',{class:'myclock-st'}, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+(exampleShift() ? ' · an example person' : ' · signed in as you')))),
-      btns, open && !old && closesNow(per) ? stillOn(per.n) : null, refusedBox(per), sent ? stopSend(per, 'card') : null, open ? null : leftBox(per));
+      // fixp5 (p14): a turned-down clock-in says so at the top of the card, above Clock in (it was below, off screen)
+      refusedBox(per), btns, open && !old && closesNow(per) ? stillOn(per.n) : null, sent ? stopSend(per, 'card') : null, open ? null : leftBox(per));
     // On your own phone the way out is Sign out (the next person signs in as themselves).
     const signOut = document.getElementById('signOut');
     if (!open && big) btns.after(notYou(per, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { if (signOut && A.sb && !A.demo) signOut.click(); else toast('Sign out (in the menu), then sign in as yourself. No login of your own? Ask a manager.'); }},'Sign out')));

@@ -149,7 +149,7 @@ const done = () => {
     const t = await page.evaluate(() => SSApp.rushNums());
     ok(/Store credit given: \$12\.50 \(1\)\./.test(t), 'F. store credit given today ($ and count): ' + t);
     ok(/1 refund waiting on the owner\./.test(t), 'F. refunds waiting on the owner');
-    ok(/1 request saved today need a call\./.test(t), 'F. requests saved today that need a call');
+    ok(/1 request saved today needs a call\./.test(t), 'F. requests saved today that need a call');
   });
 
   // ---------- C. Owner's Today ----------

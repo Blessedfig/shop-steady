@@ -106,7 +106,8 @@ main{padding:1.5rem max(16px,2vw) 7rem;min-width:0}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
 label.f{display:grid;gap:.3rem;font-size:.88rem;font-weight:600;color:var(--muted)}
-input[type=text],input[type=search],input[type=email],input[type=password],input[type=number],input[type=datetime-local],input[type=date],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.7rem .85rem;min-height:48px;width:100%;color:var(--ink);font-weight:400}
+/* fixp5 (p14): phone boxes and boxes with no type were thin and plain: the same box as the rest */
+input[type=text],input[type=search],input[type=email],input[type=password],input[type=number],input[type=datetime-local],input[type=date],input[type=tel],input[type=url],input[type=month],input:not([type]),select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.7rem .85rem;min-height:48px;width:100%;color:var(--ink);font-weight:400}
 textarea{min-height:7rem;resize:vertical;line-height:1.5}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px var(--sky-soft)}
 .search{position:relative}
@@ -1724,3 +1725,13 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
 .retnext[hidden]{display:none}
 .rushrow{gap:.4rem;margin:.2rem 0 .6rem}
 .rushrow .btn{flex:1 1 auto}
+
+/* fixp5 (p14, big text): a button's words that wrap to two lines were squeezed (line height 1). One-line buttons keep
+   their size (their min-height is taller). The turned-down clock-in's send button is full width. */
+.btn{line-height:1.25}
+.inrefused .inrefsend{width:100%;border-radius:16px}
+/* the menu's pickers ("Show me around", the store) get the whole width on a phone, so their words are not cut */
+@media (max-width:640px){.top.open .topmore .switch{flex:1 1 100%}}
+/* links and Undo inside a message: 44px tall each, with room between them */
+.toast .linkbtn{display:inline-flex;align-items:center;min-height:44px;margin:.2rem .3rem;padding:.3rem .4rem;vertical-align:middle}
+a.tapa{display:inline-flex;align-items:center;min-height:44px}

@@ -1539,6 +1539,7 @@
                     : 'Drawer started. It matches.',
               );
               A.route();
+              if (A.seeIt) A.seeIt(document.querySelector('main .tillopen')); // fixp5 (p14): the open drawer, not an empty page
             },
             '',
             inDraft,
@@ -1609,7 +1610,7 @@
       v.append(
         h(
           'div',
-          { class: 'card' },
+          { class: 'card tillopen' },
           h('h2', null, (mine ? 'Your drawer' : o.who + ' has the drawer') + ' since ' + A.fmtTime(o.inAt)),
           h(
             'p',
