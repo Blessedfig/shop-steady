@@ -1266,7 +1266,10 @@
   const TQK = 'ss-tellq', keepQ = () => { try { tellQ.length || Object.keys(tellX).length ? sessionStorage.setItem(TQK, JSON.stringify({site:S().site, q:tellQ, x:tellX})) : sessionStorage.removeItem(TQK); } catch(e){} };
   try { const o = JSON.parse(sessionStorage.getItem(TQK) || 'null'); if (o && o.site === S().site && Array.isArray(o.q)){ tellQ = o.q; tellX = o.x || {}; } } catch(e){}
   document.addEventListener('ss-lock', () => { tellQ = []; tellX = {}; keepQ(); });
-  const notTold = s => s.who && tellQ.some(q => q.who === s.who && q.lines.some(l => l.includes(tellDay(s.date))));
+  // fixp6 (p13): a Tell to someone with no login stays "not told" (n.untold) until Copy, Text or "I told them"
+  const notTold = s => s.who && (tellQ.some(q => q.who === s.who && q.lines.some(l => l.includes(tellDay(s.date))))
+    || (() => { const n = tells().find(x => (x.days || []).includes(s.date) && (x.pid && s.pid ? x.pid === s.pid : A.samePerson(x.to, s.who))); return !!(n && n.untold && !n.seen); })());
+  const toldNow = (n, how) => { if (!n) return; delete n.untold; n.told = how; A.save(); };
   const bareN = n => String(n || '').replace(' (sample)','');
   const tLong = t => { const m = tmin(t), hh = Math.floor(m/60), mm = m%60; return (hh%12||12)+(mm?':'+pad(mm):'')+(hh<12?' AM':' PM'); };
   const tellDay = d => DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
@@ -1289,11 +1292,11 @@
   const reaches = p => !!(p && payOf(p).email);
   // fixw37 (anchor 25, a09): Sam has a phone number in his HR file but no login: "Text Sam" opens a text with the words.
   // Managers and the owner only (HR files are theirs), never on a store tablet nobody tapped in on.
-  const smsTo = (p, text) => { if (!p || !bossHere() || reaches(p) || (A.sharedTablet && A.sharedTablet() && !A.whoNow())) return null;
+  const smsTo = (p, text, tap) => { if (!p || !bossHere() || reaches(p) || (A.sharedTablet && A.sharedTablet() && !A.whoNow())) return null;
     const f = ((S().hr || {}).people || {})[p.id], ph = String((f && f.phone) || '').replace(/[^\d+]/g, '');
-    return ph.replace(/\D/g, '').length >= 7 ? h('a',{class:'btn ghost sm textsms',href:'sms:'+ph+'?&body='+encodeURIComponent(text)},'Text '+bareN(p.n).split(' ')[0]) : null; };
+    return ph.replace(/\D/g, '').length >= 7 ? h('a',{class:'btn ghost sm textsms',href:'sms:'+ph+'?&body='+encodeURIComponent(text),onclick:tap ? () => setTimeout(tap, 300) : null},'Text '+bareN(p.n).split(' ')[0]) : null; };
   const notSent = p => 'Not sent: text it to '+bareN(p ? p.n : '').split(' ')[0];
-  const tellSaid = (who, text, ok) => { const p = person(who); if (reaches(p)) return void toast(ok);
+  const tellSaid = (who, text, ok, n) => { const p = person(who); if (reaches(p)) return void toast(ok);
     const nm = bareN(p ? p.n : who).split(' ')[0], t = tellShow(text);
     // w31 (a06, a09): the tablet line only when the PIN check says they have one; with neither, say so plainly.
     const pin = pinNow(p); pinsFresh();
@@ -1301,18 +1304,19 @@
     // fixw39 (anchor 27, a09): the message's own "Set a PIN now" didn't react on the first tap, and the page had a second
     // one. The PIN button is only on the page now: the line on the shift (or one put at the top of the page).
     const pinHere = !!(p && pin === false && canPin(p));
-    const tt = A.undoToast(notSent(p)+'. '+(pin === false ? nm+' can\'t clock in yet (no PIN, no login).'+(pinHere ? ' Set a PIN now on this page.' : '') : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' The words: "'+t+'"', () => A.copy(t), 30000, 'Copy the message');
-    { const sm = tt && smsTo(p, t); if (sm) tt.append(' ', sm); }
+    const tt = A.undoToast(notSent(p)+'. '+(pin === false ? nm+' can\'t clock in yet (no PIN, no login).'+(pinHere ? ' Set a PIN now on this page.' : '') : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' The words: "'+t+'"', () => { A.copy(t); toldNow(n, 'copy'); }, 30000, 'Copy the message');
+    { const sm = tt && smsTo(p, t, () => { toldNow(n, 'text'); A.route(); }); if (sm) tt.append(' ', sm); }
     if (pinHere) setTimeout(() => { const m = document.querySelector('main .view') || document.getElementById('main'); if (!m || m.querySelector('.noclockline[data-pid="'+p.id+'"]') || m.querySelector('button.pinoffer[data-pid="'+p.id+'"]')) return; // one PIN button per person (a row's own one counts)
       const row = noClockOne(p); if (row){ row.classList.add('noclocktop'); m.prepend(row); } }, 400);
     return tt; };
-  function tellSend(q, copied){ const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ(); A.save();
-    A.route(); const said = () => tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.');
+  function tellSend(q, copied){ const text = tellText(q.lines, q.extra), n = tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ();
+    if (n && !reaches(person(q.who))){ if (copied) n.told = copied === 'text' ? 'text' : 'copy'; else n.untold = true; } A.save(); // fixp6 (p13)
+    A.route(); if (copied === 'text') return; const said = () => tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.', n);
     if (!copied) return said(); try { navigator.clipboard.writeText(tellShow(text)).then(() => toast('Copied. Paste it in a text to '+bareN(q.who).split(' ')[0]+'.'), said); } catch(e){ said(); } } // copy failed: the words to copy, as before
   // fixp5 (p13): "Tell Sam" for someone with no login read as sent. Said plainly before the tap, with Copy and a text link
   // (Tell still keeps the note for the store tablet).
   const tellNoLog = (q, linky) => { const p = person(q.who); if (!p || reaches(p)) return null; const fn = bareN(q.who).split(' ')[0];
-    return h('span',{class:'small tellnolog'}, h('b',null, fn+' has no login: copy this and text it. '), h('button',{class:(linky ? 'linkbtn small' : 'btn ghost sm')+' tellcopy','data-who':q.who,type:'button',onclick:() => tellSend(q, true)}, 'Copy for '+fn), ' ', smsTo(p, tellSay(q)), ' '); };
+    return h('span',{class:'small tellnolog'}, h('b',null, fn+' has no login: copy this and text it. '), h('button',{class:(linky ? 'linkbtn small' : 'btn ghost sm')+' tellcopy','data-who':q.who,type:'button',onclick:() => tellSend(q, true)}, 'Copy for '+fn), ' ', smsTo(p, tellSay(q), () => tellSend(q, 'text')), ' '); };
   // a save's message with its Tell button right there (the card at the top of Schedule may be out of view)
   // undo (anchor 10): the toast has Undo too, next to Tell
   // fixw36 (a08): "Kayla gets: …" read as sent while the panel said "Not told yet". Say it is a draft until Tell.
@@ -1362,8 +1366,10 @@
         h('ul',null, sent.filter(n => tellShow(n.text || '').trim()).map(n => h('li',null, bareN(n.to)+': ', tellNote(n), ' ',
           n.seen || reaches(person(n.to)) ? h('span',{class:'chip'+(n.seen ? ' calm' : ' amber')}, n.seen ? 'Seen '+A.fmtTime(n.seen) : 'Not seen yet')
             // anchor 17 (a08): no login means "Not seen yet" would wait forever. Say where it shows, and give the words to copy.
+            : n.told ? h('span',{class:'chip calm telltold'}, n.told === 'said' ? 'You told them ✓' : n.told === 'text' ? 'Texted ✓' : 'Copied ✓') // fixp6 (p13)
             : [h('span',{class:'chip grey tellnologin'}, notSent(person(n.to) || {n:n.to})), ' · ',
-              h('button',{class:'linkbtn small tellcopy',type:'button',onclick:e => A.copy && A.copy(tellShow(n.text), e.target)},'Copy'), ' ', smsTo(person(n.to), tellShow(n.text))])))) : null);
+              h('button',{class:'linkbtn small tellcopy',type:'button',onclick:e => { if (A.copy) A.copy(tellShow(n.text), e.target); toldNow(n, 'copy'); }},'Copy'), ' ', smsTo(person(n.to), tellShow(n.text), () => { toldNow(n, 'text'); A.route(); }),
+              ' ', h('button',{class:'linkbtn small telldid',type:'button',onclick:() => { toldNow(n, 'said'); A.route(); }},'I told them')])))) : null);
   }
   // w24 (a09, a06): after copying or making a week of shifts, "Tell them in the app?" showed once and was gone, and
   // the copied shifts went live with nobody told. The week keeps a "Tell everyone their new shifts" button until it is
@@ -3716,7 +3722,8 @@
       if (x.closeAt && inR(x.closeAt) && x.diff != null) out.push('Drawer counted out'+(mineT(x.closedBy) || !x.closedBy ? '' : ' by '+bareN(x.closedBy))+': '+(Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff))+(x.diff > 0 ? ' over' : ' short'))); });
     // fixw35 (a08): a refund sent to the owner today and not answered yet
     const asks = [...(A.knowMine ? A.knowMine() : []), ...(A.askedOpen ? A.askedOpen() : [])];
-    asks.filter(a => !a.done && inR(a.at) && /A customer wants a refund or return:/.test(a.q || '')).forEach(a => { const m = /refund or return: (\$[\d,.]+) asked/.exec(a.q);
+    // fixp6 (p13): an ask sent from Need a decision? or Gift cards is already a line from away.js (A.awayDecided)
+    asks.filter(a => !a.done && inR(a.at) && /A customer wants a refund or return:/.test(a.q || '') && !(A.awayAsked && A.awayAsked(a.id))).forEach(a => { const m = /refund or return: (\$[\d,.]+) asked/.exec(a.q);
       out.push('Refund waiting for the owner\'s OK'+(m ? ': '+m[1] : '')); });
     return [...new Set(out)]; };
   window.SSShifts = {todayPlan:() => ready2() ? sched().filter(s => s.date === today() && s.who).sort((a, b) => a.start.localeCompare(b.start)).map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)) : [], meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, startSentSay:name => { const p = team().find(q => A.samePerson(q.n, name)) || (myClockOn() && name === A.me() ? mePerson() : null), st = startSent(p); return st ? 'Your start time ('+st+') is with the owner. Your hours are safe.' : ''; }, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, awayOf, dayMins, rangeMins, rangePay, missedOut, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, notOff, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),

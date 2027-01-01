@@ -1159,7 +1159,10 @@
       ready)); // wave 5 (zv289 #4): suggestions go last, so nothing you tap moves while you type
     if (textCard && mgr) v.append(textCard);
     if (A.brokeCard) v.append(A.brokeCard(A.param() === 'broke')); // wave 3 (zv274): a repair is not a question
-    const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
+    // fixp6 (p13): a refund ask replaced by a store credit ask folds under the new one
+    const mine0 = A.knowMine ? A.knowMine().slice(0, 10) : [], rpBy = new Map();
+    if (A.awayAskReplaced) mine0.forEach(a => { const n = A.awayAskReplaced(a.id); if (n && mine0.some(b => b.id === n)) rpBy.set(a.id, n); });
+    const mine = mine0.filter(a => !rpBy.has(a.id)), oldOf = a => mine0.filter(b => rpBy.get(b.id) === a.id);
     // Round 39 (zv181, zv184, zv190; council r82): answers are seen here, so the Home tile stops saying "answer for you"
     // Wave 2 (zv270): on a device that asks for PINs, your questions open with your PIN (shifts.js)
     const gate = mine.length && A.pinGate ? A.pinGate('My questions ('+mine.length+')') : null;
@@ -1170,7 +1173,8 @@
       // fixw35 (anchor 23, a11): an ask taken back with Undo is struck through and says so
       h('ul',{class:'list'}, mine.map(a => h('li',{class:a.back ? 'askback' : null}, a.back ? h('s',null,a.q) : h('span',null,a.q), ' ', h('span',{class:'chip'+(a.back ? ' grey' : a.done || a.fyi ? '' : ' amber')}, a.back ? 'Taken back' : a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
         a.back ? null : a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
-          : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
+          : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null,
+        ...oldOf(a).map(b => h('details',{class:'askold'}, h('summary',{class:'small muted'},'Earlier ask: replaced by the store credit ask'), h('p',{class:'small muted'}, h('s',null,b.q))))))))); }
     // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
     const reps = A.myReports ? A.myReports().slice(0, 10) : [];
     if (reps.length) v.append(h('section',{class:'card','aria-label':'My reports'}, h('h2',null,'My reports ('+reps.length+')'),
