@@ -478,6 +478,7 @@
   const wordsOf = t => String(t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 1 && !/^(the|a|an|of|and|vol|by)$/.test(w));
   A.haveIt = q => { const inv = ((S().inv || {})[S().site]) || [], qw = wordsOf(q), code = String(q || '').replace(/[^0-9xX]/g, '');
     if (!qw.length && code.length < 8) return [];
+    if (A.words && !A.words().isBook) qw.forEach((w, i) => { if (/[^s]s$/.test(w) && w.length > 3) qw[i] = w.slice(0, -1); }); // k3 (k10): "booster packs" is a booster pack
     return inv.filter(it => it && it.t).map(it => { if (code.length >= 8 && [it.isbn, it.sku, it.code].some(c => c && String(c).replace(/[^0-9xX]/g, '') === code)) return {it, sc:99};
       const tw = new Set(wordsOf(it.t + ' ' + (it.a || ''))); const hit = qw.filter(w => tw.has(w) || [...tw].some(y => y.length > 3 && y.startsWith(w) && w.length > 3)).length;
       return {it, sc:hit / qw.length}; }).filter(r => r.sc >= 0.6).sort((a, b) => b.sc - a.sc).slice(0, 5).map(r => r.it); };
