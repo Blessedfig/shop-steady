@@ -239,6 +239,7 @@
     if (b > 0) c.hist.push(line(-b, 'Undone: card not given', { void: true }));
   };
 
+  A.giftNewMax = () => lim().add; // used-book store credit over this asks for a manager's PIN too (usedin.js)
   // A used-book buy paid in store credit (usedin.js). Returns what to tell the person.
   A.giftFromVisit = v => {
     const cst = v.cost || {};
@@ -496,7 +497,8 @@
     );
     if (d.q) show();
     v.append(sellBox(sellOpen || d.sell));
-    if (canBoss()) v.append(creditBox(), paperBox()); // security read: names only where this login can keep them
+    if (canBoss())
+      v.append(creditBox(), paperBox()); // security read: names only where this login can keep them
     else if (isMgr()) v.append(A.ownPhone('Type in an old paper card, give store credit, a free card or a name'));
     if (isMgr())
       v.append(

@@ -48,6 +48,7 @@ mobile/ios/
 !app/series.js
 !app/openshop.js
 !tests/openshop-f5-test.js
+!tests/sec-s4-test.js
 !app/fix.js
 !app/handoff.js
 !app/hiretrust.js

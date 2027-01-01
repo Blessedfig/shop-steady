@@ -452,7 +452,9 @@
     // like the refund limit); until saved it is a starter
     const buy = h('input',{type:'number', min:'0', step:'1', value:set.buyMax, disabled:!isOwner(), 'aria-label':'Cash anyone but the owner may pay per visit', style:'max-width:5em'});
     buy.addEventListener('change', () => { set.buyMax = Math.max(0, Math.round(+buy.value || 0)); set.buyAt = new Date().toISOString(); A.save(); toast('Cash per visit without asking: ' + money(set.buyMax) + ' ✓'); });
-    g.append(h('label',null,'Staff and managers may pay up to $ ', buy, ' cash per visit'));
+    const day = h('input',{type:'number', min:'0', step:'1', value:dayMaxOf(set), disabled:!isOwner(), 'aria-label':'Cash one person may pay in a day', style:'max-width:5em'});
+    day.addEventListener('change', () => { set.dayMax = Math.max(0, Math.round(+day.value || 0)); set.dayAt = new Date().toISOString(); A.save(); toast('Cash a day without asking: ' + money(dayMaxOf(set)) + ' ✓'); });
+    g.append(h('label',null,'Staff and managers may pay up to $ ', buy, ' cash per visit'), h('label',null,'and up to $ ', day, ' a day each'));
     g.append(h('label',null,'Lowest price $ ', floor), h('label',null,'Unknown new price: assume $ ', guess), h('label',null,'Staff can price up to $ ', cap), h('label',null,'Round to ', rnd), h('label',null,'Tier prices ', tiers));
     box.append(g, h('p',{class:'small muted'}, (set.offerAt ? 'Offers: the owner\'s numbers.' : 'Offers: starting guess from the lesson\'s guide (cash about a quarter of our price, store credit 20-50% more).' + (isOwner() ? ' Change them to your own.' : ' The owner sets these.')) +
       (set.buyAt ? '' : ' Cash per visit: starter limit' + (isOwner() ? '; set your own.' : '; the owner sets it.'))));
@@ -478,9 +480,21 @@
   const stickerOf = L => r2(L.reduce((a, l) => a + (+l.price || 0) * (+l.qty || 1), 0));
   const bookWord = n => n + ' book' + (n === 1 ? '' : 's');
   const mine = x => A.samePerson ? A.samePerson(x.by || '', A.me()) : x.by === A.me();
+  // Security read (Jan 1): small visits one after another got round the per-visit limit. One person's cash buys in a day
+  // have a limit too (starter: twice the visit limit; the owner can change it). The database checks both (usedin_keep).
+  const dayMaxOf = set => +set.dayMax > 0 ? +set.dayMax : 2 * (+set.buyMax || 0);
+  // this device's cash buys today by visit id: a Front desk login doesn't get the amounts back from the database
+  const cashMem = () => { try { const c = JSON.parse(localStorage.getItem('ss-ubcash') || 'null'); return c && c.day === today() ? c : {day:today(), v:{}}; } catch (e){ return {day:today(), v:{}}; } };
+  const cashNote = v => { const c = cashMem(); c.v[v.id] = +v.cost.cash; try { localStorage.setItem('ss-ubcash', JSON.stringify(c)); } catch (e){} };
+  const paidToday = m => { const c = cashMem().v; return r2(m.visits.filter(x => mine(x) && x.deal === 'cash' && x.status === 'done' && x.at && A.isoDay(new Date(x.at)) === today())
+    .reduce((a, x) => a + (x.cost && x.cost.cash != null ? +x.cost.cash : +c[x.id] || 0), 0)); };
   const limSay = set => !(+set.buyMax > 0) ? 'The owner set no cash limit, so any cash buy asks the owner first.'
-    : 'Up to ' + money(set.buyMax) + ' cash per visit is yours to pay' + (set.buyAt ? ' (the owner set this).' : ' (starter limit; the owner can change it).');
-  const overLim = (set, d, amt) => d.deal === 'cash' && !isOwner() && amt > (+set.buyMax || 0);
+    : 'Up to ' + money(set.buyMax) + ' cash per visit is yours to pay' + (set.buyAt || set.dayAt ? ' (the owner set this).' : ' (starter limit; the owner can change it).') + ' Up to ' + money(dayMaxOf(set)) + ' a day in all.';
+  // '' (yours to pay), 'visit' (over the visit limit) or 'day' (over the day limit)
+  const overLim = (set, d, amt, m) => d.deal !== 'cash' || isOwner() ? '' : amt > (+set.buyMax || 0) ? 'visit' : amt > 0 && paidToday(m) + amt > dayMaxOf(set) + 0.004 ? 'day' : '';
+  // Store credit over the new-card limit (gift.js) waits for a manager's or the owner's PIN, like a new gift card
+  const credTop = () => A.giftNewMax ? A.giftNewMax() : 200;
+  const credPin = (d, amt) => d.deal === 'credit' && amt > credTop() && (RANK[S().tier] || 1) < 3;
 
   function visitCard(m){
     const set = m.set, d = VD(), L = openLines(), mineWait = m.visits.filter(x => mine(x) && (x.status === 'ask' || (x.okAt && A.isoDay(new Date(x.okAt)) === today()) || x.status === 'no' && x.noAt && A.isoDay(new Date(x.noAt)) === today()));
@@ -504,9 +518,11 @@
       amtLab.hidden = offerBtn.hidden = d.deal === 'donation'; amtWord.textContent = d.deal === 'credit' ? 'Store credit $ ' : 'Cash $ ';
       offerBtn.textContent = off > 0 ? 'Use the offer: ' + money(off) : ''; offerBtn.hidden = d.deal === 'donation' || !(off > 0); offerBtn.onclick = () => { amt.value = d.amt = off.toFixed(2); redo(); };
       fromLab.hidden = d.deal !== 'cash' || !(A.drawerOn && A.drawerOn());
-      const a = +A.amt(d.amt) || 0, over = overLim(set, d, a);
-      limLine.textContent = d.deal !== 'cash' || isOwner() ? '' : over ? 'Over your limit: ' + money(a) + ' is more than ' + money(+set.buyMax || 0) + '. Send it to the owner for an OK first.' : limSay(set);
-      limLine.className = 'small ub-vlim' + (over ? ' msg warn' : '');
+      const a = +A.amt(d.amt) || 0, over = overLim(set, d, a, m);
+      limLine.textContent = credPin(d, a) ? 'Over ' + money(credTop()) + ' in store credit: a manager or the owner types their PIN when you save.'
+        : d.deal !== 'cash' || isOwner() ? '' : over === 'visit' ? 'Over your limit: ' + money(a) + ' is more than ' + money(+set.buyMax || 0) + '. Send it to the owner for an OK first.'
+        : over === 'day' ? 'Over your day limit: ' + money(paidToday(m)) + ' paid today and ' + money(a) + ' more is over ' + money(dayMaxOf(set)) + '. Send it to the owner for an OK first.' : limSay(set);
+      limLine.className = 'small ub-vlim' + (over || credPin(d, a) ? ' msg warn' : '');
       save.textContent = over ? 'Send to the owner for an OK' : 'Save the visit'; };
     L.forEach(l => { const cb = h('input',{type:'checkbox', checked:picked(l)}); cb.addEventListener('change', () => { d.pick[l.id] = cb.checked; redo(); });
       list.append(h('label',{style:'display:block'}, cb, ' ' + (l.qty > 1 ? l.qty + ' × ' : '') + l.title + ' · ' + money(l.price) + (l.status === 'look' ? ' · set aside for a closer look' : ''))); });
@@ -520,7 +536,7 @@
     from.addEventListener('change', () => { d.from = from.value; });
     const fromLab = h('label',{class:'small'}, 'Cash comes from ', from);
     const day = h('input',{type:'date', value:d.day, max:today(), 'aria-label':'Day of the visit'}); day.addEventListener('change', () => { d.day = day.value || today(); });
-    save.addEventListener('click', () => saveVisit(m, L.filter(picked)));
+    save.addEventListener('click', () => saveVisit(m, L.filter(picked), null, save.parentNode));
     box.append(h('h3',null,'Which books are you taking?'), list, sum,
       h('div',{class:'grid small'}, h('label',null,'Books they brought ', text('brought', 'How many books they brought', {inputmode:'numeric', placeholder:'e.g. 30', style:'max-width:6em'})),
         h('label',null,'Seller\'s name ', text('seller', 'Seller\'s name', {maxlength:'80', autocomplete:'off'})),
@@ -531,24 +547,32 @@
     redo();
     return box;
   }
+  // A drawer's paid-out line for a used-book visit: does it match a visit that paid that much cash? (till.js, owner and managers)
+  A.usedVisitPaid = (id, amt) => { const v = id && U().visits.find(x => x.id === id), c = v && v.cost;
+    return !!c && v.status === 'done' && c.cash != null && Math.abs(+c.cash - (+amt || 0)) < 0.005; };
   const visitsLink = () => h('p',{class:'small'}, h('a',{href:'#/usedin/visits'}, isMgr() ? 'Buying from the public: every visit ›' : 'Your buying visits ›'));
 
-  function saveVisit(m, L){
+  function saveVisit(m, L, pinBy, row){
     const set = m.set, d = VD(), a = A.amt(d.amt), amt = r2(+a || 0), seller = d.seller.trim(), n = copiesOf(L);
     if (!L.length){ toast('Tick the books you are taking first.', {mood:'thinking'}); return; }
     if (d.deal !== 'donation' && !(amt > 0)){ toast(isNaN(a) ? 'Can\'t read "' + d.amt + '" as money. Type just the number, like 12.50' : 'Type what you are paying, or pick Donation.', {mood:'thinking'}); return; }
     if (d.deal !== 'donation' && !seller){ toast('Type the seller\'s name. It is the buy record' + (d.deal === 'credit' ? ', and the store credit needs a name.' : '.'), {mood:'thinking'}); return; }
-    const ask = overLim(set, d, amt);
+    if (credPin(d, amt) && !pinBy){
+      if (!A.pinAsk || !row) return toast('A manager or the owner has to OK this one.', {mood:'thinking'});
+      return A.pinAsk(row, null, [h('b',null, money(amt) + ' in store credit is over the ' + money(credTop()) + ' limit. '), 'A manager or the owner types their PIN here.'], 'Manager PIN', n => saveVisit(m, L, n, row));
+    }
+    const ask = overLim(set, d, amt, m);
     const v = {id:uid(), at:new Date().toISOString(), day:d.day || today(), by:A.me(), brought:Math.max(n, Math.round(+d.brought || 0)), taken:n, sticker:stickerOf(L), deal:d.deal,
       lines:L.map(l => l.id), what:L.map(l => (l.qty > 1 ? l.qty + ' × ' : '') + l.title).join('; ').slice(0, 400), status:ask ? 'ask' : 'new',
       cost:{seller:seller.slice(0, 80), phone:d.phone.trim().slice(0, 30), cash:d.deal === 'cash' ? amt : 0, credit:d.deal === 'credit' ? amt : 0, from:d.deal === 'cash' ? (A.drawerOn && A.drawerOn() ? d.from : 'other') : ''}};
+    if (pinBy) v.okPin = pinBy;
     L.forEach(l => { l.visit = v.id; });
     m.visits.unshift(v);
     let say;
     if (ask){
-      if (A.ownerAsk) A.ownerAsk('Buying used books: ' + bookWord(n) + ' for ' + money(amt) + ' cash, over the ' + money(+set.buyMax || 0) + ' cash limit. OK to pay? (Buying from the public)', true, false, {quiet:true});
+      if (A.ownerAsk) A.ownerAsk('Buying used books: ' + bookWord(n) + ' for ' + money(amt) + ' cash, over the ' + (ask === 'day' ? money(dayMaxOf(set)) + ' a day cash limit (' + money(paidToday(m)) + ' paid today)' : money(+set.buyMax || 0) + ' cash limit') + '. OK to pay? (Buying from the public)', true, false, {quiet:true});
       say = 'Sent to the owner: ' + money(amt) + ' for ' + bookWord(n) + '. Don\'t pay yet. The owner\'s OK shows here.';
-    } else say = finish(v);
+    } else { say = finish(v); if (+v.cost.cash > 0) cashNote(v); }
     vd = null; A.save(); toast(say, {mood:ask ? 'thinking' : 'happy'}); A.route();
   }
   // The money of a visit that may go ahead: each book's cost, Expenses, the drawer. Returns what to tell the person.
@@ -559,7 +583,7 @@
     v.status = 'done';
     const bits = [v.deal === 'donation' ? 'Saved: ' + bookWord(v.taken) + ' donated, $0 cost.' : 'Saved: ' + bookWord(v.taken) + ' from ' + (c.seller || 'the seller') + ', ' + money(paid) + (v.deal === 'credit' ? ' store credit (owed to them).' : ' cash.')];
     if (+c.cash > 0){
-      if (c.from === 'drawer' && !v.drawer){ v.drawer = A.tillPayOut ? A.tillPayOut(+c.cash, 'Used books bought (' + bookWord(v.taken) + ')', v.by) : 'none';
+      if (c.from === 'drawer' && !v.drawer){ v.drawer = A.tillPayOut ? A.tillPayOut(+c.cash, 'Used books bought (' + bookWord(v.taken) + ')', v.by, v.id) : 'none';
         bits.push(v.drawer === 'logged' ? 'On the drawer\'s Paid out list.' : v.drawer === 'later' ? 'The closing count lists it as paid out.' : v.drawer === 'none' ? 'Nobody has the drawer counted in, so tell whoever counts it next.' : ''); }
       if (bookExp(v)) bits.push('In Expenses.');
     }

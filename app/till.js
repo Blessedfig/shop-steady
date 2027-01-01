@@ -663,6 +663,16 @@
       (offNoNote(x) ? '.' : '. Nothing more to do.')
     );
   };
+  // Security read (Jan 1): cash paid out for used books that matches no visit paying that much (usedin.js; chk from the database)
+  const notVisit = x =>
+    r2(
+      (x.events || [])
+        .filter(
+          e =>
+            e.k === 'payout' && (e.chk === 'visit' || (e.visit && A.usedVisitPaid && !A.usedVisitPaid(e.visit, e.amt))),
+        )
+        .reduce((a, e) => a + (+e.amt || 0), 0),
+    );
   const expected = x => r2(x.inTotal + (x.sales || 0) - (x.refunds || 0) - sum(x, 'payout') - sum(x, 'drop'));
   // Store mode asks this before clocking someone out.
   A.tillHolds = (n, self) => {
@@ -675,7 +685,7 @@
   // fixf1 (used books): cash paid to someone selling us books comes out of the drawer. It goes on the counted-in
   // drawer's Paid out list ('logged'). With Quick close (nobody counts in) it waits for the closing count, which
   // lists it and takes it off ('later'). 'none': the drawer isn't counted in; 'off': this store counts no drawer.
-  A.tillPayOut = (amt, note, by) => {
+  A.tillPayOut = (amt, note, by, visit) => {
     if (!A.drawerOn() || !(amt > 0)) return 'off';
     const st = T(),
       o = openSession(),
@@ -687,6 +697,7 @@
         at: new Date().toISOString(),
         by,
       };
+    if (visit) x.visit = visit; // the used-book visit it paid (the database keeps it and checks it at the close)
     if (o) o.events.push(x);
     else if (isQuick()) (st.outLater = st.outLater || []).push(x);
     else return 'none';
@@ -2288,6 +2299,13 @@
                           money(x.outTotal),
                   ),
                   x.outNote ? h('p', { class: 'small' }, 'Note: ' + x.outNote) : null,
+                  isMgr() && notVisit(x)
+                    ? h(
+                        'p',
+                        { class: 'small msg warn' },
+                        'Paid out ' + money(notVisit(x)) + ' for used books: not from a visit.',
+                      )
+                    : null,
                   h(
                     'span',
                     null,

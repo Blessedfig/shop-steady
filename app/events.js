@@ -96,6 +96,13 @@
     return s.events;
   }
   const here = () => E().filter(x => x.site === S().site);
+  // Security read (Jan 1): a removed event stays as a mark (who, when, what it was) with no store on it, so no list shows it
+  // and the database can tell a removal from a wipe (supabase/secure.sql events_keep). Only managers and the owner remove.
+  const dropEvent = x => {
+    const L = E(),
+      i = L.indexOf(x);
+    if (i >= 0) L[i] = { id: x.id, gone: { by: A.me(), at: new Date().toISOString() }, was: x };
+  };
   const today = () => isoDay(new Date());
   const plans = () => here().filter(x => x.plan);
   const upcoming = () =>
@@ -293,7 +300,7 @@
     if (!confirm('Remove "' + x.title + '" and its ' + (x.signups || []).length + ' sign-ups?')) return;
     if (x.date && x.noteBit) noteSet(x.date, t => dropBit(t, x.noteBit));
     if (canKeep()) (x.signups || []).forEach(s => delete evc()[s.id]);
-    S().events = E().filter(y => y.id !== x.id);
+    dropEvent(x);
     A.save();
     toast('Removed: ' + x.title);
     location.hash = '#/events';
@@ -397,7 +404,8 @@
                       'Has the book',
                     )
                   : null,
-                can(LEAD) || A.samePerson(s.by, A.me())
+                // a removed sign-up moves to the event's "out" list (who took it off, when); managers and the owner only
+                isMgr()
                   ? h(
                       'button',
                       {
@@ -405,12 +413,15 @@
                         type: 'button',
                         onclick: () => {
                           x.signups = list.filter(y => y.id !== s.id);
+                          const out = Object.assign({}, s, { gone: { by: A.me(), at: new Date().toISOString() } });
+                          (x.out = x.out || []).push(out);
                           const kept = canKeep() ? contactOf(s.id) : null;
                           if (kept) delete evc()[s.id];
                           A.save();
                           A.route();
                           A.undoToast('Took ' + s.n + ' off the list.', () => {
                             x.signups.push(s);
+                            x.out = (x.out || []).filter(y => y !== out);
                             if (kept) evc()[s.id] = kept;
                             A.save();
                             A.route();
@@ -426,6 +437,8 @@
         ),
       );
     else card.append(h('p', { class: 'muted small' }, 'Nobody yet. Add each person as they sign up.'));
+    if (list.length && !isMgr())
+      card.append(h('p', { class: 'small muted' }, 'Added someone by mistake? A manager can take them off.'));
     const keep = canKeep();
     const f = h(
       'form',
@@ -959,7 +972,7 @@
                             type: 'button',
                             onclick: () => {
                               if (canKeep()) (x.signups || []).forEach(s => delete evc()[s.id]); // a logged plan's private phones go too
-                              S().events = E().filter(y => y.id !== x.id);
+                              dropEvent(x);
                               A.save();
                               A.route();
                             },
