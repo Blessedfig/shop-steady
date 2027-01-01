@@ -277,15 +277,18 @@
   // fixw39 (anchor 27, a07): the cut-off said is the last payroll expense's day ("Pay through Nov 30"), not the day the
   // schedule was saved, so it never sits next to "No pay recorded: Dec 1 to Dec 15" claiming to cover it
   function payBeforeSay() {
+    // fixp4 (p09): a schedule saved Jan 1 looked only in the new year and said "not in Expenses yet" while the
+    // December close counted $3,766 of pay logged. The year of the last pay logged before it is the one summed.
     const at = PS().at,
-      y = at.slice(0, 4),
-      L = (S().exp || [])
+      all = (S().exp || [])
         .filter(x => x.site === site() && x.cat === 'Payroll' && !String(x.src || '').startsWith('payroll:'))
-        .filter(x => String(x.date || '').startsWith(y) && x.date < at),
-      amt = r2(L.reduce((a, x) => a + (+x.amt || 0), 0)),
-      last = L.map(x => x.date)
+        .filter(x => x.date && x.date < at),
+      last = all
+        .map(x => x.date)
         .sort()
-        .pop();
+        .pop(),
+      y = (last || at).slice(0, 4),
+      amt = r2(all.filter(x => x.date.startsWith(y)).reduce((a, x) => a + (+x.amt || 0), 0));
     return amt > 0
       ? 'Pay through ' + A.fmtDate(last) + ' is in Expenses (' + money(amt) + ' in ' + y + ').'
       : 'Pay before ' + A.fmtDate(at) + ' is not in Expenses yet.';
@@ -321,6 +324,17 @@
         }),
       );
     return by;
+  }
+  // fixp1 (p03): no pay run yet this year, but wages before the app are saved: the employer taxes on a usual week
+  // from here on (the yearly caps already passed come off), so Money, Weekly and Tax year don't use a flat 11%.
+  // A share of wages, or null (nothing saved to go by).
+  function ytdTax(year) {
+    const done = ytd(year);
+    if (!Object.values(done).some(v => v > 0)) return null;
+    const team = (((S().shifts || {}).team || {})[site()] || []).filter(p => p.tier !== 'owner'),
+      rows = team.map(p => ({ id: p.id, gross: r2((A.rateOn ? A.rateOn(p) : 0) * 30) })).filter(x => x.gross > 0),
+      g = rows.reduce((a, x) => a + x.gross, 0);
+    return g > 0 ? employerCost(rows, year).total / g : null;
   }
   function employerCost(rows, year, run) {
     const done = ytd(year, run),
@@ -487,10 +501,19 @@
       {
         class: 'linkbtn small',
         type: 'button',
+        // fixp15 (p33 #7): it only focused the box, which still said "ourselves". Now it always shows the services;
+        // a pick sets the setup box (and says to Save) or, on a pay run, saves at once.
         onclick: () => {
-          const sel = document.querySelector('main select[name=provider], main select[name=howpay]');
-          if (sel) return sel.focus();
-          btn.replaceWith(svcPick(k => pick(k, run)));
+          const sel = document.querySelector('main select[name=provider]'),
+            sp = svcPick(k => {
+              if (!sel) return pick(k, run);
+              sel.value = k;
+              sel.dispatchEvent(new Event('change', { bubbles: true }));
+              sel.focus();
+              toast(PROVIDERS[k] + ' picked. Tap Save to keep it.');
+            });
+          btn.replaceWith(sp);
+          sp.focus();
         },
       },
       'Use a payroll service instead',
@@ -735,9 +758,20 @@
       const f = figure(per),
         run = { start: per.start, end: per.end, payday: pd, rows: f.rows };
       A.add(v, beforeStep(pd.slice(0, 4), per.start));
-      if (per.end >= today())
+      // fixp1 (p03): a period that ends on its payday can be saved that day (it stayed greyed out "not over yet")
+      const payToday = per.end === today() && pd <= today(),
+        notOver = per.end >= today() && !payToday;
+      if (notOver)
         v.append(
           h('div', { class: 'card' }, h('p', null, 'This pay period is not over yet. These are the hours so far.')),
+        );
+      else if (payToday)
+        v.append(
+          h(
+            'div',
+            { class: 'card paytoday' },
+            h('p', null, 'This pay period ends today, its payday. Save it once the last shift today is clocked out.'),
+          ),
         );
       if (f.unclear.length) A.add(v, A.sameNameCard && A.sameNameCard(A.route));
       A.add(v, openLine(per));
@@ -790,7 +824,7 @@
           {
             class: 'btn',
             type: 'button',
-            disabled: !!clash || !f.rows.length || !!f.open.length || !!f.unclear.length || per.end >= today(),
+            disabled: !!clash || !f.rows.length || !!f.open.length || !!f.unclear.length || notOver,
             onclick: () => {
               P().runs.push({
                 // the same period saved on two devices is one run, not two
@@ -881,7 +915,32 @@
       { class: 'outsidebox' },
       h('p', { class: 'small' }, h('b', null, 'Already paid through a payroll service or the bank?')),
       f,
+      outsideCheck(per),
       h('p', { class: 'small muted' }, 'Nothing is added to Expenses, so pay you typed there never counts twice.'),
+    );
+  }
+  // fixp4 (p09): marked paid outside the app, with pay in Expenses for the period that differs from the hours:
+  // "Expenses show $1,883.25 paid for this period; hours say $1,658.58. Check it." (Payroll expenses from the day after
+  // the period, or payday, to two weeks after payday: the paidOut rule)
+  function outsideCheck(per) {
+    const pd = payday(per),
+      to = addDays(pd, 14),
+      exp = r2(
+        (S().exp || [])
+          .filter(x => x.site === site() && x.cat === 'Payroll' && !String(x.src || '').startsWith('payroll:'))
+          .filter(x => x.date && (x.date > per.end || x.date >= pd) && x.date <= to)
+          .reduce((a, x) => a + (+x.amt || 0), 0),
+      ),
+      hrs = r2(figure(per).rows.reduce((a, x) => a + (+x.gross || 0), 0));
+    if (!(exp > 0) || !(hrs > 0) || Math.abs(exp - hrs) < 1) return null;
+    return h(
+      'p',
+      { class: 'small msg warn outsidecheck' },
+      'Expenses show ' +
+        money(exp) +
+        ' paid for this period; hours say ' +
+        money(hrs) +
+        ' (before employer taxes). Check it.',
     );
   }
   function outsideCard(per, o) {
@@ -894,6 +953,7 @@
         h('span', { class: 'chip calm' }, 'Paid outside the app'),
         ' Paid ' + A.fmtDate(o.on) + '. Nothing was added to Expenses for it.',
       ),
+      outsideCheck(per),
       beforeSched(per) ? h('p', { class: 'small muted' }, payBeforeSay()) : null,
       h(
         'button',
@@ -3511,6 +3571,9 @@
         ),
       ),
     );
+    // fixp4 (p09): "How much can I take home this month?" on top, for this year (daysales.js safeLine)
+    if (ys === String(new Date().getFullYear()) && A.daySales && A.daySales.safeLine)
+      v.append(card('What you can take out', A.daySales.safeLine()));
     const st = p.settings,
       sal = salaryMode();
     const pick = (val, t, why) =>
@@ -3609,7 +3672,18 @@
     const df = h(
       'form',
       { class: 'row' },
-      h('label', { class: 'f' }, 'Date', h('input', { type: 'date', name: 'd', value: today(), required: true })),
+      // fixp12 (p28 #6): viewing a past year, the date starts on that year's Dec 31, not today
+      h(
+        'label',
+        { class: 'f' },
+        'Date',
+        h('input', {
+          type: 'date',
+          name: 'd',
+          value: ys < today().slice(0, 4) ? ys + '-12-31' : today(),
+          required: true,
+        }),
+      ),
       h(
         'label',
         { class: 'f' },
@@ -3624,6 +3698,12 @@
       ),
       h('button', { class: 'btn sm', type: 'submit' }, sal ? 'Add distribution' : 'Add draw'),
     );
+    // fixp4 (p09): "Record this draw" (the safe-to-take line) fills the amount; the owner checks it and taps Add draw
+    if (A.drawWant > 0) {
+      df.elements.a.value = String(A.drawWant);
+      A.drawWant = 0;
+      setTimeout(() => df.isConnected && (df.scrollIntoView({ block: 'center' }), df.elements.a.focus()), 50);
+    }
     df.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(df);
@@ -4123,6 +4203,7 @@
     periodOf,
     figure,
     employerCost,
+    ytdTax,
     overdue,
     payNext,
     payDue,
@@ -4137,6 +4218,19 @@
     ytd,
     byWeekCsv,
     totalsCsv,
+    // fixp12 (p28 #2): the Paid tab's year file and its paid runs, for Year-end for your accountant
+    payWho: () => (S().payroll && picked() ? pvNow() : ''),
+    PROVIDERS,
+    yearRuns: y =>
+      P().runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y) && r.status === 'paid').length,
+    yearFile: y =>
+      yearCsv(
+        y,
+        P()
+          .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
+          .sort((a, b) => b.payday.localeCompare(a.payday)),
+        staff().concat(salaryMode() ? owners() : []),
+      ),
     RATES,
   };
 })();

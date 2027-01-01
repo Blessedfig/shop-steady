@@ -376,6 +376,15 @@
   // the app knows: the vendor's data feed (Title search), the person's own check (one tap, dated), or a store rule
   // (account not open, never-buy list). A book can't be ordered from a later vendor while an earlier one is unchecked.
   const CHECK_ORDER = ['prh', 'ssd', 'hbg', 'scholastic', 'faire', 'bookazine', 'amazon', 'ebay', 'abebooks'];
+  // A publisher's own counter sells only the publishers it ships for, so a VIZ book never asks about Penguin Random
+  // House. Faire, wholesalers and marketplaces carry many, so those are always asked. Publisher not known: ask them all.
+  const SELLS = { prh: ['prh'], ssd: ['ss', 'viz'], hbg: ['hachette', 'yen'], scholastic: ['scholastic'] };
+  const sells = (id, g, set) =>
+    !SELLS[id] ||
+    !GROUPS[g] ||
+    g === 'other' ||
+    SELLS[id].includes(g) ||
+    ((set && set.routes && set.routes[g]) || []).includes(id); // the owner's own route wins
   const RESULT = {
     yes: 'has it',
     late: 'has it, not right away (backorder or not out yet)',
@@ -394,6 +403,9 @@
       if (blocked(c.t)) {
         state = 'rule';
         why = blocked(c.t);
+      } else if (!k && id !== l.ch && !sells(id, l.g, set)) {
+        state = 'na';
+        why = "doesn't sell " + GROUPS[l.g].t + ' books';
       } else if (!c.open) {
         state = 'closed';
         why = c.why || 'account not open';
@@ -886,7 +898,7 @@
   const today = () => isoDay(new Date());
   const pct = m => (m == null ? '?' : Math.round(m * 100) + '%');
   const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
-  const hint = t => (newMode() ? h('p', { class: 'small muted lo-hint' }, t) : null);
+  const hint = t => (newMode() ? h('p', { class: 'small muted lo-hint' }, t) : ''); // not null: append(null) writes the word "null"
   function L() {
     const s = S();
     s.listorders = s.listorders || {};
@@ -1789,7 +1801,8 @@
       tr = trail(l, st),
       q = l.isbn || l.title || l.ask;
     const box = h('div', { class: 'lo-trail' }, h('p', { class: 'small' }, h('b', null, 'Checked, in your order: ')));
-    tr.forEach(x => {
+    const na = tr.filter(x => x.state === 'na');
+    tr.filter(x => x.state !== 'na').forEach(x => {
       const c = chan(st, x.id),
         row = h(
           'div',
@@ -1820,6 +1833,19 @@
       }
       box.append(row);
     });
+    if (na.length)
+      box.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          'No need to check: ' +
+            na.map(x => x.t.replace(/ \(.*\)$/, '')).join(', ') +
+            (na.length > 1 ? " don't" : " doesn't") +
+            ' sell ' +
+            GROUPS[l.g].t +
+            ' books.',
+        ),
+      );
     const un = unchecked(l, st);
     if (un.length)
       box.append(

@@ -30,8 +30,10 @@
     qbi: 0.2, // federal qualified business income deduction (made permanent in 2025); Wisconsin has none
     wc: 1.0, // workers' comp, $ per $100 of pay: a retail store in Wisconsin often pays roughly $0.70-$2. Your policy has the real rate.
     cardFee: 2.7, // card processing, % of the sale (Shopify in person is about 2.4-2.7% plus a few cents)
+    // fixp15 (p33 #1): checked 2027-01-01 on public price pages: small-business payroll services charge a monthly base
+    // of about $40-$80 plus about $6-$12 per person. We count the low end ($49 base + $6 a person); the words give the range.
     payrollBase: 49,
-    payrollPer: 6, // Gusto Simple per month: $49 base + $6 per person
+    payrollPer: 6,
     fed: [
       [10, '10%: taxable income up to $12,400 (single)'],
       [12, '12%: $12,400 to $50,400 (single)'],
@@ -700,10 +702,16 @@
             '🧮',
             'Payroll service',
             $$(y.service / d),
-            (o.firstHire ? 'First employee: $' + RATES.payrollBase + ' a month base plus ' : '') +
-              '$' +
-              RATES.payrollPer +
-              ' a month per person (Gusto Simple). It files the taxes and W-2s for you.',
+            (o.firstHire
+              ? 'First employee: a base fee (about $40 to $80 a month; we count $' +
+                RATES.payrollBase +
+                ') plus about $' +
+                RATES.payrollPer +
+                ' to $12 a month per person.'
+              : 'About $' +
+                RATES.payrollPer +
+                ' to $12 a month for one more person. You already pay the base fee (about $40 to $80 a month).') +
+              ' It files the taxes and W-2s for you. Prices checked Jan 2027.',
             'cost',
             3,
           ),
@@ -1358,7 +1366,9 @@
         const tr = taxRate(s),
           netMo = v.monthlyGain - v.monthlyCost,
           after = netMo * (1 - tr.all),
-          oneSave = v.oneTime * tr.all,
+          // fixp4 (p11): not open yet: opening costs aren't one write-off this year (stock counts as it sells, a
+          // deposit comes back, startup costs have a first-year limit), so no saving is counted
+          oneSave = s.notOpen ? 0 : v.oneTime * tr.all,
           real = v.oneTime - oneSave;
         return {
           tr,
@@ -1828,7 +1838,9 @@
     },
     other(v, s, r) {
       const say =
-        (v.oneTime ? 'Up front ' + $$(v.oneTime) + ', really ' + $$(r.real) + ' after the write-off. ' : '') +
+        (v.oneTime
+          ? 'Up front ' + $$(v.oneTime) + (s.notOpen ? '. ' : ', really ' + $$(r.real) + ' after the write-off. ')
+          : '') +
         'Each month ' +
         (r.netMo >= 0 ? '+' : '') +
         $$(r.netMo) +
@@ -1844,7 +1856,13 @@
             '💳',
             'One-time cost',
             $$(v.oneTime),
-            'Write-off saves about ' + $$(r.oneSave) + ' if it counts this year (equipment may be spread out).',
+            s.notOpen
+              ? "Not open yet: opening costs aren't one write-off. Stock counts as it sells, a deposit comes back, and costs before opening have a first-year limit. Ask your accountant."
+              : 'Write-off saves about ' +
+                  $$(r.oneSave) +
+                  ' if it counts this year (equipment may be spread out). At your ' +
+                  pct(r.tr.all, 1) +
+                  ' rate: change it under "Your numbers and tax picture".',
             'cost',
             0,
           ),
@@ -2634,7 +2652,7 @@
     loan: (r, v) => v.fee,
     line: r => r.out,
     event: r => r.costs,
-    other: (r, v) => v.oneTime + v.monthlyCost * 12,
+    other: (r, v, s) => (s && s.notOpen ? 0 : v.oneTime) + v.monthlyCost * 12,
     price: () => 0,
     leftover: r => r.C,
   };
@@ -2857,9 +2875,10 @@
           type: 'range',
           id,
           min,
-          max,
           step: stp,
-          value: Math.min(max, v[key]),
+          // fixp4 (p11): a typed amount above the slider's end moves the end (60,000 typed, slider stuck at 50,000)
+          max: Math.max(max, +v[key] || 0),
+          value: v[key],
           'aria-describedby': hint ? id + '-h' : null,
         });
         const box = h('input', {
@@ -2876,7 +2895,10 @@
           x = +x;
           if (!isFinite(x)) return;
           v[key] = x;
-          if (from !== range) range.value = String(Math.min(max, Math.max(min, x)));
+          if (from !== range) {
+            if (x > +range.max) range.max = String(x);
+            range.value = String(Math.max(min, x));
+          }
           if (from !== box) box.value = String(x);
           recalc();
           if (opts.onValues) opts.onValues(Object.assign({}, v));

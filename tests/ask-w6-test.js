@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok((await page.locator('main textarea').first().inputValue()) === 'A customer is asking what\'s left on their gift card: name / last 4 / amount / when bought', 'Ask the owner is filled in with name / last 4 / amount / when bought');
   await page.evaluate(() => localStorage.removeItem('ss-needowner-draft:' + SSApp.me()));
   r = await ask('staff', 'gift card balance');
-  ok(/Gift card balance/.test(r.t) && r.acts[0][0] === 'Open the full answer', 'plain "gift card balance" still opens the answer first');
+  ok(/Gift card balance/.test(r.t) && r.acts[0][0] === 'Look up a card' && r.acts[1][0] === 'Open the full answer', 'plain "gift card balance": the app\'s own lookup, then the answer (fixp9)');
 
   // no receipt: the short rule, and a button with No receipt picked
   r = await ask('staff', 'no receipt return');

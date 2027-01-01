@@ -380,7 +380,12 @@
           'p',
           { class: 'small' },
           st.auto.on
-            ? "On. Every time Shopify's stock comes in, anything below its Keep in stock number is added below (lines marked Auto refill), minus copies already on order." +
+            ? 'On. ' +
+                // p5 (p12): a store without Shopify refills from its own Inventory counts
+                (A.usesShopify && !A.usesShopify()
+                  ? 'Every time your Inventory counts change'
+                  : "Every time Shopify's stock comes in") +
+                ', anything below its Keep in stock number is added below (lines marked Auto refill), minus copies already on order.' +
                 (lastRun || st.auto.last
                   ? ' Last check ' + A.fmtTime(lastRun || st.auto.last) + (n ? ': ' + n + ' new.' : '.')
                   : '')

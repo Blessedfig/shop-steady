@@ -93,7 +93,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await set({ tier, hash: '#/' + v });
     const on = await page.evaluate(v => window.SSApp.viewOn(v), v);
     const body = await txt();
-    if (!on && !/Can't open this here/i.test(body)) quiet.push(tier + ':' + v);
+    const moved = await page.evaluate(v => !/^#\/(home)?$/.test(location.hash) && !location.hash.startsWith('#/' + v), v); // pass 8: front desk #/events goes to its sign-ups
+    if (!on && !moved && !/Can't open this here/i.test(body)) quiet.push(tier + ':' + v);
   }
   ok(!quiet.length, 'no screen silently drops to Home (' + views.length + ' screens x 4 levels)' + (quiet.length ? ' ' + quiet.join(',') : ''));
   await set({ tier: 'manager', hash: '#/payroll' });

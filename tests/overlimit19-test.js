@@ -46,7 +46,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(400);
   ok(/✓ Sent to the owner at \d/.test(await page.locator('.away-ans').innerText()), 'after sending (and a redraw) it says ✓ Sent to the owner at (time)');
   const e = await page.evaluate(() => { const s = SSApp.state(); return s.handbook[s.site].awayLog[0]; });
-  ok(e && e.ok === false && e.sent && e.phone === '715-555-0101', 'the entry keeps sent + phone');
+  ok(e && e.ok === false && e.sent && e.hasPh && !e.phone && (await page.evaluate(id => { const S = SSApp.state(); return ((((S.custmem || {})[S.site] || {}).gcc || {})[id] || {}).ph || ''; }, e && e.id)) === '715-555-0101', 'the entry keeps sent + phone (fixp12: the number in the private customer area)');
   const sec = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
   ok(/Waiting for the owner: .* · sent \d/.test(sec), 'What you asked or decided today: "Waiting for the owner: … · sent (time)" (w31: the status leads)');
   // refund over the limit: "check with the owner", not "I can do $X today"

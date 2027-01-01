@@ -31,11 +31,11 @@
   // Group order inside each area. Screens listed here that are not built yet (open pull requests) are simply skipped.
   const GROUPS = {
     home:   {'Start here':['okay','glance','changes','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','doors','handoff','checklists','kiosk','till','myday','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
-    money:  {'How it\'s going':['sales','week','compare','heading','moneymap','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
+    money:  {'How it\'s going':['sales','week','compare','heading','moneymap','cashflow','bills','yearend','household'], 'Books and taxes':['books','yearpack','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payperiod','payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum','meetings']},
-    stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['trace','neworder','restock','titles','orders','catalogs','pricing','receiving','allin','fast','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','firststock','mailwatch'],
+    stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['trace','neworder','restock','titles','orders','catalogs','pricing','receiving','allin','fast','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','series','bookmix','buybudget','reinvest','firststock','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['socialhub','website','social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space','building'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
@@ -44,7 +44,8 @@
   // Screens that live in another area but get a second tile here. Wave 5 (zv292, zv294): owners look in Settings for Store rules.
   // Dec 27 (a05): Drawer counts (no tile of its own) sits next to the Safe log under Money > Cash.
   // w33 (a01): Store mode (setting up the counter tablet) was only on Today, the wizard's last screen or Ask the app
-  const ALSO = {settings:{'This store':['rules','kiosk']}, money:{'Cash':['drawerlog']}}, ALSO_HIDDEN = ['drawerlog'];
+  // p30: a store manager has no Settings tab, so Keys and access (keep it current when someone leaves) is under People too
+  const ALSO = {settings:{'This store':['rules','kiosk']}, money:{'Cash':['drawerlog']}, people:{'Training and files':['access']}}, ALSO_HIDDEN = ['drawerlog'];
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
@@ -86,7 +87,11 @@
     const out = [];
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
     // Wave 4 (zv286, council r122 #19): marked first (a leaver's keys and logins) goes to the top, above tax and the rest.
-    return out.filter(x => x.first).concat(out.filter(x => !x.first)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)) || AREAS.some(a => a.id === k); }); // hiddenOk: a screen with no tile (e.g. Drawer counts); an area page (#/money)
+    // fixw42 (b03): marked last (calm, nothing to do yet) goes to the bottom
+    // fixp1 (p04): a tax due today or past due went grey under "11 clock times to check". Due now leads (oldest first).
+    const now = isoDay(new Date()), due = x => !!x.dueOn && x.dueOn <= now;
+    const dueL = out.filter(due).sort((a, b) => a.dueOn.localeCompare(b.dueOn)), rest = out.filter(x => !due(x));
+    return dueL.concat(rest.filter(x => x.first), rest.filter(x => !x.first && !x.last), rest.filter(x => !x.first && x.last)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)) || AREAS.some(a => a.id === k); }); // hiddenOk: a screen with no tile (e.g. Drawer counts); an area page (#/money)
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
@@ -103,7 +108,8 @@
   HEAD.home = () => { const w = wins();
     return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once '+(shopReg() ? 'Shopify sales come in or you type them.' : 'you type or ring them up.') : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
-  HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
+  // fixp12 (p28 #1): owner draws are not spending (cash you took out), for the owner too
+  HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth()) && x.cat !== 'Owner draw or personal'), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
   // The People numbers (on the clock, hours this week, last week's, open clock-ins from earlier days this week), for
@@ -131,6 +137,10 @@
     const note = isMgr() && !isOwner() ? {t:'Note to the owner', href:'#/needowner', hiddenOk:true} : null;
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', link, sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : note, act2:offs ? note : null}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
+    // fixp2 (b04): after a delivery "0 items in the app yet" read as if the check-in was lost. Counts live in Shopify.
+    const day = isoDay(new Date()), on = (t, d) => !!t && (d ? isoDay(new Date(t)) : String(t).slice(0,10)) === day;
+    const inToday = (S().receiving || []).filter(x => x.site === site() && (on(x.doneAt, 1) || on(x.desk && x.desk.at, 1) || on(x.arrivedAt))).reduce((a, x) => a + (x.lines || []).reduce((b, l) => b + (l.got || 0), 0), 0);
+    if (!inv().length && inToday && shopReg()) return {n:String(inToday), label:(A.words && A.words().isBook ? (inToday === 1 ? 'book' : 'books') : (inToday === 1 ? 'item' : 'items'))+' checked in today', sub:'Counts live in Shopify, not in the app.', act:{t:'See deliveries', href:A.RANK[S().tier] >= A.RANK.lead ? '#/receiving' : '#/checkin'}};
     if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
       : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
     return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'}; };
@@ -140,7 +150,7 @@
       act:ds.length ? null : {t:'Plan your first decision', href:'#/decide'}}; };
   HEAD.learn = () => { const B = window.SSBasicsData, ids = B ? Object.keys(B.lessons || {}) : [];
     const done = ids.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
-    return {n:done+' of '+ids.length, label:'lessons done', sub:'Each one is 30 seconds on top, and as deep as you want below.'}; };
+    return {n:done+' of '+ids.length, label:'lessons done', teach:'Each one is 30 seconds on top, and as deep as you want below.'}; }; // fixp3: Expert tucks it
   // w18 (a03): the sales tax rate is one line here too, with a link to the box next to the state (Business details)
   HEAD.settings = () => { const r = A.storeTax ? A.storeTax() : null;
     return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
@@ -172,10 +182,11 @@
   const actOk = a => { const ak = a && (a.href.match(/^#\/([a-z]+)/) || [])[1]; return a && (A.listed(ak) || (a.hiddenOk && A.viewOn(ak))) ? a : null; }; // hiddenOk: a screen with no tile
   function headEl(x){
     const act = actOk(x.act), act2 = actOk(x.act2), link = actOk(x.link);
-    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'+(x.wait ? ' adding' : '')}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
+    // fixp9 (p21): the big figure and its label are the page's heading, so a screen reader can jump to them
+    return h('div',{class:'headline'}, x.n || x.label ? h('span',{class:'headfact',role:'heading','aria-level':'1'}, x.n ? h('span',{class:'bignum'+(x.wait ? ' adding' : '')}, x.n) : null, x.n && x.label ? ' ' : null, x.label ? h('span',{class:'biglabel'}, x.label) : null) : null,
       x.line2 ? h('span',{class:'biglabel line2',style:'display:block'}, x.line2) : null, // w32: a second line, label size
       x.note ? x.note() : null, x.how ? x.how() : null, // fixw35: a note next to the figure, and its "How we got this ›" fold
-      link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
+      link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub || x.teach ? h('p',{class:'small muted'}, x.sub || '', x.teach ? [' ', h('span',{class:'teach'}, x.teach)] : null) : null, // p2: teach = how-to words Expert tucks behind "?"
       act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null, act2 ? [' ', h('a',{class:'btn ghost sm act2',href:act2.href}, act2.t)] : null);
   }
   function headline(area){
@@ -184,14 +195,18 @@
     if (!x) return null;
     el = headEl(x); return el;
   }
-  const tileGrid = (list, say) => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,(say && say[k]) || VIEWS[k].t))));
+  // p2 (p07): Expert hides the learning tiles here (still in the Menu and Ask), and each tile gets a small Pin (expert.js)
+  const LEARNISH = ['learn','basics','lesson','stories','ramp','guides','vendorbasics','posguide','oldway','teach','capture','talk','runweek','storesim'];
+  const forMe = list => A.expertOn && A.expertOn() ? list.filter(k => !LEARNISH.includes(k)) : list;
+  const tileGrid = (list, say, noPin) => h('div',{class:'grid g3 tiles'}, forMe(list).map(k => { const a = h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,(say && say[k]) || VIEWS[k].t));
+    return A.pinTile && !noPin ? A.pinTile(k, a) : a; }));
   // Dec 27 (a07): two lookalike tiles under People > Pay, named by their job (the screens keep their names)
   const TILE_SAY = {payroll:'Pay the team (Payroll)', payperiod:'Hours for this pay period'};
   // w33 (a01): Store mode's second tile in Settings says what it sets up (the Today tile keeps its name)
   const AREA_SAY = {settings:{kiosk:'Store tablet (Store mode)'}};
   function groupTiles(sc, area){
     const wrap = h('div',{class:'areagroups'}), say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
-    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
+    for (const g in sc) if (forMe(sc[g]).length) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
     return wrap;
   }
   // fixw36 (a04): Money was a wall of tiles. The four used most come first; the rest fold under "More (N)", open when a
@@ -199,15 +214,22 @@
   const TOP = {money:['sales','expenses','week','books']};
   function tiles(area){
     const sc = screens(area), top = (TOP[area] || []).filter(k => Object.values(sc).some(l => l.includes(k)));
+    // fixp11 (p26): a manager never found Series on the shelf (tile 18 of 24 under Ordering) when setting up a regular's holds
+    const hold = area === 'stock' && Object.values(sc).some(l => l.includes('series')) && forMe(['series']).length ? h('p',{class:'small banklink'}, 'Regulars who collect a series? ', h('a',{href:'#/series'}, 'Series on the shelf and holds ›')) : null;
+    // fixp12 (p27): a gift side (candles, cards, snacks) priced from the case cost: "New gift line" on Add a one-off item
+    const gift = area === 'stock' && forMe(['oneoff']).length && isMgr() ? h('p',{class:'small banklink giftline'}, 'Candles, cards or snacks by the case? ', h('a',{href:'#/oneoff/line'}, 'New gift line ›'),
+      Object.values(sc).some(l => l.includes('changeline')) && forMe(['changeline']).length ? [' · Adding a new side or dropping one? ', h('a',{href:'#/changeline'}, 'Changing what you sell ›')] : null) : null; // fixp13 (p27)
+    if (hold || gift) return h('div',null, hold, gift, groupTiles(sc, area));
     if (top.length < 2) return groupTiles(sc, area);
     const rest = {}; let n = 0;
-    for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += l.length; } }
+    for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += forMe(l).length; } }
     const say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
     // fixw38 (a02): Get loan-ready sat under More (20); a short link under the top tiles finds it
     const bank = area === 'money' && Object.values(sc).some(l => l.includes('loanready')) ? h('p',{class:'small banklink'}, 'Bank meeting coming? ', h('a',{href:'#/loanready'}, 'Get loan-ready ›')) : null;
     return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Most used'}, tileGrid(top, say)), bank,
-      n ? h('details',{class:'areamore'}, h('summary',null,'More ('+n+')'), groupTiles(rest, area)) : null);
+      n ? h('details',{class:'areamore', open:moreOpen[area] || null, ontoggle:e => { if (e.target === e.currentTarget) moreOpen[area] = e.target.open; }}, h('summary',null,'More ('+n+')'), groupTiles(rest, area)) : null);
   }
+  const moreOpen = {}; // fixp11 (p24): "More (N)" stays open after a tile under it (Owner pay) and back, until the page reloads
   function cards(v, area){
     const box = h('div',{class:'grid g2 glance'});
     const run = f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== area) return; try { f(box); } catch(e){ console.error(e); } };
@@ -215,6 +237,17 @@
     if (isOwner()) A.ownerHooks.forEach(run);
     v.append(box);
   }
+  // fixp1 (website demo): visitors land here first. One card shows the app as each person, using View as (hidden in
+  // the Menu on a phone).
+  const SEE_AS = [['owner','Owner'], ['manager','Manager'], ['staff','New hire']];
+  function seeAs(){
+    const sel = document.getElementById('tierSel'); if (!A.demo || !sel) return null;
+    const pick = t => { sel.value = t; sel.dispatchEvent(new Event('change')); };
+    return h('div',{class:'card seeas'}, h('b',null,'See it as:'),
+      h('div',{class:'row'}, SEE_AS.map(([t, n]) => h('button',{class:'btn sm'+(S().tier === t ? '' : ' ghost'),type:'button','aria-pressed':String(S().tier === t),onclick:() => pick(t)}, n))));
+  }
+  // fixp1: the Ask box comes with a later file; until then an empty space its size holds its place, so nothing below jumps
+  const askLine = () => window.SSJune && SSJune.askLine ? SSJune.askLine() : A.allLoaded && !A.allLoaded() ? h('div',{class:'askhold','aria-hidden':'true'}) : null;
   function today(v){
     const a = AREAS[0];
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, A.site().name+' · Today'), headline('home')));
@@ -229,28 +262,38 @@
     const later = () => { if (!window.SSRamp) return; add(SSRamp.askMode && SSRamp.askMode()); add(SSRamp.recap()); };
     // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
     // Wave 7 (zv306 #1, zv314 #3): the owner's "From your team" line and, back after 2+ days, "Changes while you were away"
-    const tops = () => { if (isOwner()){ add(A.teamLine && A.teamLine()); add(A.changesLine && A.changesLine()); }
+    // fixp8 (p19): the owner's inbox counts in one line (glance.js A.inboxLine); fixp9: From your team folded into it
+    const tops = () => { if (isOwner()){ add(A.inboxLine && A.inboxLine()); add(A.changesLine && A.changesLine()); }
       if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); // Dec 27 (a09): a schedule change told in the app
       if (isOwner() && A.drawerTop && (drawerUp = A.drawerTop())) add(drawerUp); }; // w28 (a05): 2+ worked days with no drawer count (till.js)
     let drawerUp = null;
+    add(seeAs()); // fixp1: the demo's first card (in place of Connect Shopify)
     add(A.awayPin && A.awayPin()); // fixw40 (r06): the owner is away: who's in charge leads Today for everyone (away.js)
+    // fixp4 (p11): "We're not open yet": the opening path leads Today; register and Shopify steps come later
+    const osFirst = isOwner() && A.books && A.books.notOpenYet && A.books.notOpenYet() && A.openShopCard ? A.openShopCard(true) : null;
+    add(osFirst);
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
-    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
+    // fixp5 (p11): not open yet: the opening path is the one "Start here"; app setup waits as a quiet link
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(osFirst ? h('p',{class:'small'}, 'Setting up the app itself (register, helper): ', h('a',{href:'#/start'},'Quick start ›')) : card()); add(askLine()); add(A.workingLine && A.workingLine()); add(A.goalCard && A.goalCard()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); if (!osFirst) add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
     // w33 (a08): a manager saw the ask box on the first load, then not: notes and questions that arrive with the sync
     // (and the clock card) pushed it below the fold. For a manager it sits right under those, with
     // Need a decision? (refund and discount limits) next to it.
-    const askUp = isMgr() && !isOwner(); if (askUp){ add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.viewOn('away')) add(h('p',{class:'small decideline'}, 'A refund or a discount? ', h('a',{href:'#/away'},'Need a decision? ›'), ' says what you can OK.')); }
+    const askUp = isMgr() && !isOwner(); if (askUp){ add(askLine()); if (A.viewOn('away')) add(h('p',{class:'small decideline'}, 'A refund or a discount? ', h('a',{href:'#/away'},'Need a decision? ›'), h('span',{class:'teach'},' says what you can OK.'))); }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting) add(cs.card(true));
-    const big = nx && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
+    const big = nx && !(osFirst && nx.kind === 'start') && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
     if (big) add(card());
+    const team = A.teamToday && A.teamToday(); if (team && A.teamFirst && A.teamFirst()) add(team); // fixp14 (p29): a call-out morning: above "A customer wants"
     if (!big && !isOwner() && A.quickJot) add(A.quickJot()); // the counter: nothing waiting, so the customer box leads
-    if (!askUp) add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
+    if (!askUp) add(askLine()); // one slim line to ask anything (Dec 11)
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
+    if (team && !team.parentNode) add(team); // fixp13 (p29): shift leads and whoever is in charge: who is in, who called out (shifts.js)
     add(A.salesBtn && A.salesBtn()); // w32 (a01, a04): no register sends sales in: "Type today's sales ›" (daysales.js)
+    add(A.goalCard && A.goalCard()); // fixp12 (p27): "January: $X of $Y" once a monthly goal is set (daysales.js)
+    if (isOwner() && !osFirst) add(A.openShopCard && A.openShopCard()); // feature 5: opening a new store: "Stage 3 of 8 · 11 of 40 steps" until the first sale (openshop.js)
     let list = needsList();
     if (drawerUp) list = list.filter(x => !(x.top && x.href === '#/drawerlog')); // already in the top block
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
@@ -264,14 +307,16 @@
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
     const SHOW = 3;
-    const li = x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)));
+    // fixp1 (p04): due today or past due: a red date badge in place of the grey area chip
+    const now = isoDay(new Date()), chip = x => x.dueOn && x.dueOn <= now ? h('span',{class:'chip duebadge'}, x.dueOn === now ? 'Due today' : 'Past due') : h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t);
+    const li = x => h('li',{class:x.dueOn && x.dueOn <= now ? 'needdue' : null}, h('a',{href:x.href}, h('span',null,x.t), chip(x)));
     // Wave 7 (zv314 #7): "5 more" says "Show fewer" while open, and stays open when you come back.
     const moreList = () => { const sm = h('summary',null), d = h('details',{class:'needmore'}, sm, h('ul',{class:'needlist'}, list.slice(SHOW).map(li)));
       const say = () => { sm.textContent = d.open ? 'Show fewer' : (list.length - SHOW)+' more'; };
       try { d.open = sessionStorage.getItem(NEEDS_OPEN) === '1'; } catch(e){}
       say(); d.addEventListener('toggle', () => { say(); try { sessionStorage.setItem(NEEDS_OPEN, d.open ? '1' : '0'); } catch(e){} }); return d; };
     const shortList = () => [h('ul',{class:'needlist'}, list.slice(0, SHOW).map(li)), list.length > SHOW ? moreList() : null];
-    const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
+    const ul = () => h('ul',{class:'needlist'}, list.map(li));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
     add(A.pwLine && A.pwLine()); // the password ask, as a line, never a pop-up over Today
@@ -299,10 +344,11 @@
     // Anchor 10 (a08): Need a decision? (refunds and limits) sat under More. An everyday button for anyone but the owner.
     if (!isOwner() && all.includes('away') && !daily.includes('away')) daily.push('away');
     for (const g in sc){ const l = sc[g].filter(k => !daily.includes(k)); if (l.length) rest[g] = l; }
-    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily, {needowner:'Message the owner'})));
-    v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));
+    add(A.pinRow && A.pinRow()); // p2 (p07): Expert's pinned tiles ("Your shortcuts", expert.js)
+    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily, {needowner:'Message the owner'}, true))); // already on Today: no Pin
+    v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner && !(x.id === 'learn' && A.expertOn && A.expertOn())).map(x => door(x))));
     const more = h('details',{class:'card todaymore'}), box = h('div',{class:'grid g2 glance'});
-    const n = Object.values(rest).reduce((t, l) => t + l.length, 0);
+    const n = Object.values(rest).reduce((t, l) => t + forMe(l).length, 0);
     more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools, the drawer and who\'s working'+(isOwner() ? ', and the team\'s messages (Inbox)' : '')+(A.askedOpen && A.askedOpen().length ? '. Questions for you: Asked of you, at the top' : ''))),
       groupTiles(rest), box);
     A.homeHooks.forEach(f => { try { f(box); } catch(e){ console.error(e); } });
@@ -336,16 +382,20 @@
     const x = S().shifts || {}, team = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left);
     const st = S().setup && S().setup[site()];
     const hb = A.handbook ? A.handbook.HB() : {};
+    // fixw42 (b03): not open yet: Shopify waits until the rest is set up (before the first sale)
+    const notOpen = !!(A.books && A.books.notOpenYet && A.books.notOpenYet());
+    const shopStep = {t:notOpen ? 'Connect Shopify before your first sale' : 'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)};
     return [
       {t:'Quick start: store, you, a helper, your register', href:'#/start', done:!!(st && st.quick && st.quick.done)},
       {t:'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
       {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
-      shopReg() ? {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)} : null,
+      shopReg() && !notOpen ? shopStep : null,
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
       {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
       {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
       {t:'Set up the store tablet: open the app there and tap Store mode', href:'#/kiosk', done:!!((x.punches && x.punches[site()]) || []).length || !!(A.tabletDone && A.tabletDone())},
       {t:'Download your first backup', href:'#/setup', done:!!(S().lastExport || (A.lastDownload && A.lastDownload()))},
+      shopReg() && notOpen ? shopStep : null,
       // w37 (a02): open before this year with nothing typed for last year: straight to its month boxes
       A.books && A.books.lastYearAsk && A.books.lastYearAsk() ? {t:'Type '+(new Date().getFullYear() - 1)+' by month (for taxes and the bank)', href:'#/books/months', done:false} : null
     ].filter(Boolean);
@@ -411,11 +461,16 @@
   let cameFrom = null;
   const fromArea = view => { const ev = window.event, here = location.hash;
     if (ev && ev.type === 'hashchange' && ev.oldURL){ const old = '#' + (ev.oldURL.split('#')[1] || ''), ov = (old.match(/^#\/([a-z]+)/) || [])[1] || 'home';
-      cameFrom = {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view))}; }
+      // fixp5 (p11): a page that sends you straight on (#/decide/open -> #/decision/<id>, A.crumbHop) keeps its crumb
+      const prev = cameFrom, hop = prev && (prev.to === old || prev.to === here) && Date.now() - (A.crumbHop || 0) < 1500;
+      cameFrom = hop ? Object.assign({}, prev, {to:here}) : {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view)),
+        // fixp4 (p11): a step opened from the opening path goes back to it (fixp5: its own cards too, #/openshop/afford)
+        path:ov === 'openshop' && (view !== 'openshop' || here !== '#/openshop') && A.VIEWS.openshop ? A.VIEWS.openshop.t : null}; }
     return cameFrom && cameFrom.to === here ? cameFrom.area : null; };
   function crumb(v, view){
     if (view === 'home' || AREAS.some(a => a.id === view)) return;
     const from = fromArea(view);
+    if (cameFrom && cameFrom.to === location.hash && cameFrom.path) return v.append(h('a',{class:'crumb',href:'#/openshop'}, '← '+cameFrom.path));
     const a = from || AREAS.find(x => x.id === areaOf(view)); if (!a) return;
     v.append(h('a',{class:'crumb',href:from ? cameFrom.hash : '#/'+a.id}, '← '+a.t));
   }

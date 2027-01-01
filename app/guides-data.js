@@ -424,6 +424,27 @@
     checked:'2027-01-01', sources:['https://help.shopify.com/en/manual/intro-to-shopify/initial-setup/setup-business-settings','https://help.shopify.com/en/manual/apps/install-setup-apps','https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard','https://shopify.dev/docs/apps/build/authentication-authorization/manage-credentials','https://shopify.dev/docs/apps/launch/protected-customer-data','https://supabase.com/docs/guides/functions/secrets'],
     tags:'shopify pos connect myshopify'},
 
+  // fixp14 (p31): the owner planning online orders, pickup and local delivery could not find out what the app does with
+  // them. Christian's pick: no online store of our own. One honest page: Shopify does it; this is what the app sees.
+  // What the app sees was checked against supabase/functions/shopify-sync (orders keep sourceName and shipping, no
+  // pickup or delivery method) and app/checkout.js (source "web" reads "Online").
+  online: {group:'connect', ic:'🛒', name:'Online orders, pickup and delivery', short:'Online orders',
+    what:'Online orders, pickup in store and local delivery happen in Shopify, not in this app. This page says how to set them up in Shopify and exactly what this app sees.',
+    roles:{staff:'An online order for pickup is in Shopify (its Orders list), not in this app\'s Customer pickup. Find it there, hand it over, and mark it picked up in Shopify.',
+      lead:'Online pickup and delivery orders are in Shopify\'s Orders list. Hand them over and mark them done in Shopify. Customer pickup here is only for special orders and holds.',
+      manager:'Online orders come in from Shopify with the other sales. Pickup and delivery are marked done in Shopify. The owner sets the delivery area and fee in Shopify.'},
+    stepsTitle:'Set it up in Shopify (the owner)',
+    steps:['Your online shop is Shopify\'s Online Store. In Shopify admin, look under Sales channels; add Online Store if it is not there.',
+      'Pickup in store: go to Settings › Shipping and delivery › Pickup in store and open your location. Turn on "Let customers pick up orders directly at this location", pick the expected pickup time, write pickup instructions, then Save.',
+      'Local delivery: go to Settings › Shipping and delivery › Local delivery and open your location. Turn on "Deliver orders to customers directly from this location". Set a delivery radius or postal codes, a minimum order if you want one, and the delivery price (0 means free). Save.',
+      'Check that the location takes online orders: Settings › Locations, your location, fulfills online orders.',
+      'When a pickup order is ready: open it in Orders and tap Ready for pickup. Shopify emails the customer. When they collect it, tap Mark as picked up.'],
+    always:[{t:'What this app sees', p:'Once Shopify is connected, every Shopify order comes in every 15 minutes, online orders too. They count in Sales by day and in Money. On Checkout each order says "Online" or "In store". A delivery fee is part of the order total Shopify sends.'},
+      {t:'What this app does not do', p:'It does not take online orders or payments, and it does not set delivery areas or fees. It cannot tell whether an online order is for pickup, delivery or shipping. Shopify online orders do not show in Customer pickup: that list is only for special orders and holds made in this app.'}],
+    live:() => { const A = window.SSApp; return A && A.deliveryLine ? A.deliveryLine() : ''; },
+    checked:'2027-01-01', sources:['https://help.shopify.com/manual/shipping/setting-up-and-managing-your-shipping/local-methods/local-pickup','https://help.shopify.com/en/manual/fulfillment/setup/delivery-methods/local-delivery'],
+    tags:'online order orders pickup pick up curbside local delivery deliver delivery fee zone radius ship shipping web store ecommerce'},
+
   quickbooks: {group:'connect', ic:'📗', name:'QuickBooks Online', what:'This app makes QuickBooks-ready files (expenses with their account, and a year-end depreciation entry). Nothing is sent to QuickBooks by itself; you or your bookkeeper bring them in.',
     roles:{staff:'Nothing for you here. Log receipts and mileage in the app during your shift; that is what feeds these files.', lead:'Log receipts with a photo when you buy something for the store; the owner sorts the books.', manager:'Make sure every store purchase has a receipt logged in Tax records. The owner or bookkeeper handles QuickBooks.'},
     steps:['First, the big one: if your business bank and card are connected to QuickBooks (most stores), those expenses are ALREADY in QuickBooks. Don\'t upload this file as transactions, or they count twice. Use its Account column to categorize what the bank feed brought in.',

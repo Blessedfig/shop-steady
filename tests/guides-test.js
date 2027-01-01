@@ -119,7 +119,7 @@ const types = {
     bizinfo: 'Where to find it',
     taxsum: 'QuickBooks',
     training: 'How vendor accounts work',
-    shopify: 'Where to find this info',
+    shopify: 'Connect Shopify, step by step',
   };
   // the phone line is paused by default (data.js D.PAUSED): turn it on for this store, as an owner would in Settings
   await p.evaluate(() => {

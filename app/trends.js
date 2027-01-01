@@ -168,6 +168,7 @@
       const list = S().keep = S().keep || []; let x = list.find(y => y.site === site() && norm(y.series) === norm(r.series));
       if (x && x.v1 >= r.keep) return toast('Keep-in-stock already says ' + x.v1);
       if (!x){ x = {id:A.uid(), site:site(), series:r.series, tier:'Carry', why:'', through:r.route.via || ''}; list.push(x); }
+      if (/\bvol\.?\s*0\b/i.test(r.start)) x.zero = true; // p12: "Vol. 0 and Vol. 1" both keep the start number
       Object.assign(x, {v1:Math.max(+x.v1 || 0, r.keep), other:Math.max(+x.other || 0, r.other), why:(x.why ? x.why + '; ' : '') + 'trend #' + r.rank + ' (' + r.conf + ') ' + today(), reviewed:today(), by:A.me()});
       A.save(); toast(r.series + ': keep ' + x.v1 + ' of ' + r.start); e.target.textContent = 'Saved ✓'; e.target.disabled = true; }},
       kp ? (kp.v1 >= r.keep ? 'On keep-in-stock' : 'Raise keep to ' + r.keep) : 'Keep ' + r.keep + ' in stock') : null;

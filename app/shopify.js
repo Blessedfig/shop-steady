@@ -39,8 +39,8 @@
 
   const render = v => draw(v).catch(e => v.append(h('div',{class:'card'}, h('p',null,'Could not load Shopify data: '+e.message))));
   async function draw(v){
-    v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'));
-    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.')), ...[A.guide && A.guide('shopify')].filter(Boolean)); return; }
+    v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'), onlineLine());
+    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.'), S().tier === 'owner' ? guideLink() : null)); return; }
     const p = A.param(); if (p){ v.append(p === 'not-configured' ? A.whyCard('Shopify keys are missing', MSG[p], [['Open Supabase secrets', A.SUPA.secrets()]]) : h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
     const box = h('div',null, h('p',{class:'muted'},'Loading…')); v.append(box);
     const sr = await A.sb.rpc('shopify_status'), st = sr.data;
@@ -60,6 +60,11 @@
     if (!online.error && online.data) box.append(onlineCard(online.data, recent.data || []));
   }
 
+  // fixp14 (p31): online orders, pickup and delivery are Shopify's; one line says so and opens the page that says what
+  // this app sees of them. The full Connect steps open on their own page: the same steps folded three deep under
+  // "For whoever set up the app" opened "empty" twice on a phone.
+  const onlineLine = () => h('p',{class:'small onlineline'}, '🛒 Online orders, pickup in store and local delivery are set up and handled in Shopify. ', h('a',{href:'#/guide/online'},'What this app sees of them ›'));
+  const guideLink = () => h('p',{class:'small shopguide'}, h('a',{href:'#/guide/shopify'},'Connect Shopify, step by step, with pictures ›'));
   function statusCard(st){
     const c = h('div',{class:'card'}, h('h2',null,'Connection'));
     if (st && st.connected){
@@ -110,7 +115,7 @@
       h('h3',null,'1. Find your shop\'s name in Shopify'), whereIsName(),
       h('h3',null,'2. Put it here'), h('div',{class:'row'}, inp, b), said,
       h('p',{class:'small muted'},'Shopify asks you to approve. Then you come back here.'),
-      whereToFind(), A.guide ? A.guide('shopify') : null);
+      whereToFind(), guideLink());
   }
   const OWN_ADDRESS = 'That is not the name Shopify needs. Your shop\'s own web address won\'t work here. Use the word after /store/ shown in step 1.';
   // Two ways to see the name, each with a picture. The one that fits the device in your hand comes first and open.
@@ -141,7 +146,7 @@
       ol(['In Shopify on a computer, go to Settings > Apps and click Develop apps (then Build apps in Dev Dashboard if it asks). Open Downtown Stube, or click Create app and name it that.',
           h('span',null,'Open Versions, then the Active version. "Allowed redirection URL(s)" must include: ', h('code',{style:'word-break:break-all'},fn), ' On a new app, put the same address in App URL. If not right, click Create version, fix it and click Release.'),
           'Open the app\'s Settings. Under Credentials, copy the Client ID and the Client secret.',
-          'New app only: a new version also needs the list of Scopes (the guide under this box has it to copy). Then in Settings > Access requests, next to Protected customer data access, click Manage, pick the customer data the app uses and click Request access. Shopify says yes right away.',
+          'New app only: a new version also needs the list of Scopes (the step by step guide linked below this box has it to copy). Then in Settings > Access requests, next to Protected customer data access, click Manage, pick the customer data the app uses and click Request access. Shopify says yes right away.',
           'In Supabase, go to Edge Functions > Secrets. Add SHOPIFY_CLIENT_ID (the Client ID) and SHOPIFY_CLIENT_SECRET (the Client secret), then Save.',
           'Optional, for a very large store: in the Dev Dashboard, open the app\'s Settings > Access requests and click Enable bulk queries. Products then load faster; without it the app loads them page by page.',
           'Come back here and tap Connect Shopify. Shopify shows Install app. Tap it.']),

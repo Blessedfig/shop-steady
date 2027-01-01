@@ -69,7 +69,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const r1 = (await page.locator('main .list a.item', { hasText: 'Ingram' }).first().innerText()).replace(/\s+/g, ' ');
     await go('#/checkin', 'manager');
     const r2 = (await page.locator('main a.item', { hasText: 'Ingram' }).first().innerText()).replace(/\s+/g, ' ');
-    const want = 'Counted at the front desk by Max Ruiz, a manager finishes it · 3 items counted';
+    const want = 'Counted at the front desk by Max Ruiz, ready to finish · 3 items counted'; // fixp2: a manager reads "ready to finish"
     ok(r1.includes(want) && r2.includes(want) && !/of 0/.test(r1), '1. Receiving and Check in a delivery agree (' + r1 + ' | ' + r2 + ')');
     await shot('staff-w40-receiving');
   });
@@ -79,7 +79,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.evaluate(() => { const S = SSApp.state(); S.handbook = S.handbook || {}; const hb = (S.handbook[S.site] = S.handbook[S.site] || {}); hb.rules = (hb.rules || []).filter(r => r.sid !== 'returns'); hb.awayLog = []; SSApp.save(true); });
     await go('#/rules', 'owner');
     await page.locator('main details.ownrule textarea[name="rule"]').fill('Anything tagged Vintage is final sale. No cash refunds, store credit or card only.');
-    await page.locator('main details.ownrule button', { hasText: 'Save rule' }).click(); await page.waitForTimeout(600);
+    // pass 7/8: the form now has a Save rule under the box and one in the why fold; use the first
+    await page.locator('main details.ownrule button', { hasText: 'Save rule' }).first().click(); await page.waitForTimeout(600);
     const area = await page.evaluate(() => { const S = SSApp.state(); const r = S.handbook[S.site].rules.slice(-1)[0]; return r.area; });
     ok(area === 'Returns', '2. a new rule about returns with no area is filed under Returns (' + area + ')');
     await page.evaluate(() => { const S = SSApp.state(); const r = S.handbook[S.site].rules.slice(-1)[0]; r.area = ''; SSApp.save(true); }); // an old rule saved before this round
@@ -87,6 +88,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const grp = await page.evaluate(() => [...document.querySelectorAll('main .rulegrp')].map(g => g.querySelector('h2').textContent + ':' + (/Vintage/.test(g.textContent) ? 'Y' : 'n')).join(','));
     ok(/Returns:Y/.test(grp), '2. an old rule with no area shows under Returns (' + grp + ')');
     await go('#/away/refund', 'staff');
+    await page.evaluate(() => document.querySelectorAll('main details.retrulefold').forEach(d => { d.open = true; })); // fixp4: folded on a phone
     const top = await page.locator('main .away .card.soft p.small').first().innerText();
     ok(/^Your store's rule: Anything tagged Vintage/.test(top), '2. the Return flow shows the owner\'s rule first (' + top.slice(0, 80) + ')');
     const seg = q => page.locator('main .seg[aria-label="' + q + '"] button');
@@ -126,13 +128,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site] = []; SSApp.save(true); });
     await go('#/ringup/stuck', 'staff');
     const t = await page.locator('main .ringstuck').innerText();
-    ok(!/tell a shift lead/.test(t) && /internet is down\? Write the sale on paper .* text the owner\./.test(t), '4. nobody senior on the clock: "text the owner", not "tell a shift lead"');
+    ok(!/tell a shift lead/.test(t) && /internet is down\?\s+Write the sale on paper[\s\S]*Then text the owner\./.test(t), '4. nobody senior on the clock: "text the owner", not "tell a shift lead"');
     ok(/Wrote a sale on paper\? Keep the paper in the drawer/.test(t) && await page.locator('main .ringstuck .paperwhere a[href="#/till/out"]').count() === 1, '4. where the paper goes, with the count-out link');
     await page.evaluate(() => { const S = SSApp.state(), L = S.shifts.team[S.site].find(p => !p.left && (p.tier === 'manager' || p.tier === 'lead'));
       S.shifts.punches[S.site] = [{ id: 'w40p', pid: L.id, who: L.n, in: new Date(Date.now() - 36e5).toISOString(), out: null, brk: 0 }]; SSApp.save(true); });
     await go('#/ringup/stuck', 'staff');
     const t2 = await page.locator('main .ringstuck').innerText();
-    ok(/internet is down\? Write the sale on paper .* tell [A-Z][a-z]+\./.test(t2) && !/text the owner\. Shopify/.test(t2), '4. a lead on the clock: "tell <name>"');
+    ok(/internet is down\?\s+Write the sale on paper[\s\S]*Then tell [A-Z][a-z]+\./.test(t2) && !/text the owner\. Shopify/.test(t2), '4. a lead on the clock: "tell <name>"');
     await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site] = []; SSApp.save(true); });
   });
   await step('5', async () => {
@@ -143,7 +145,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await pick('Did they buy it here?', 'Yes'); await pick('How is it?', 'Looks read'); await pick('When did they buy it?', 'Longer ago');
     await pick('Proof they bought it here?', 'No receipt');
     const t = (await page.locator('main .away .regsteps').first().textContent()).replace(/\s+/g, ' ');
-    ok(!/Sell them a gift card/.test(t) && /Give them a gift card for \$18\.00 \(no money taken: it is their store credit\)\. Put the item back in stock/.test(t), '5. "Give them a gift card for $18.00 (no money taken…). Put the item back in stock" (' + t.slice(0, 200) + ')');
+    // fixw42 (b02): with no receipt the box is the sticker price, so the gift card adds the store's sales tax
+    const want = await page.evaluate(() => { const r = +SSApp.salesTax() || 0; return '$' + (Math.round(18 * (100 + r)) / 100).toFixed(2); });
+    // fixp4 (p10): with the app's gift card list on, the credit is made in the app, never also a gift card on the register
+    if (await page.evaluate(() => SSApp.viewOn('gift'))) ok(!/gift card for/i.test(t) && /Put the item back in stock/.test(t) && /not as a gift card on the register/.test(t), '5. app store credit: "Put the item back in stock", no gift card on the register (' + t.slice(150, 400) + ')');
+    else ok(!/Sell them a gift card/.test(t) && t.includes('Give them a gift card for ' + want + ' (no money taken: it is their store credit). Put the item back in stock'), '5. "Give them a gift card for ' + want + ' (no money taken…). Put the item back in stock" (' + t.slice(150, 400) + ')');
   });
 
   ok(!errs.length, 'no page errors (' + errs.slice(0, 3).join(' | ') + ')');

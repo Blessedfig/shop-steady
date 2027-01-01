@@ -238,6 +238,13 @@
   // to the owner shows to the owner only. Never the contents of pay or PINs beyond the rate itself.
   const bare = n => String(n || '').replace(/ \(sample\)$/, '');
   const first = n => bare(n).split(/[ @]/)[0].toLowerCase();
+  // fixp8 (p19): "Who" listed the owner twice, by name and by login email. This login's email is this person's name.
+  const whoOf = n => {
+    const b = bare(n),
+      em = String(A.myEmail || '').toLowerCase();
+    return em && b.toLowerCase() === em ? bare(A.me()) : b;
+  };
+  const samePer = (a, b) => a === b || (A.samePerson ? A.samePerson(a, b) : first(a) === first(b));
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
   const dayOf = t => A.fmtDate(String(t).slice(0, 10));
   const tm = t => A.clockAt(t);
@@ -269,7 +276,7 @@
     const s = S(),
       site = s.site,
       out = [],
-      add = (at, by, t, href, kind) => at && out.push({ at, by: bare(by) || 'Someone', t, href, kind });
+      add = (at, by, t, href, kind) => at && out.push({ at, by: whoOf(by) || 'Someone', t, href, kind });
     const x = s.shifts || {},
       team = (x.team || {})[site] || [];
     ((x.punches || {})[site] || []).forEach(p => {
@@ -424,7 +431,7 @@
         .filter(r => TBL[r.tbl] || r.note)
         .map(r => ({
           at: r.at,
-          by: W.plainWho(r.actor),
+          by: whoOf(W.plainWho(r.actor)),
           t:
             (OP[r.op] || r.op) +
             ' ' +
@@ -471,13 +478,13 @@
       n ? null : h('span', { class: 'small muted' }, ' Nothing was changed.'),
     );
   };
-  // "From your team": private notes and questions, one line on the owner's Today.
-  A.teamLine = () => {
-    if (S().tier !== 'owner') return null;
+  // "From your team": private notes and the Inbox, as links for the owner's one "Waiting on you" line on Today
+  // (glance.js A.inboxLine). fixp9 (p19): counts of 0 are left out there; Asked of you is counted by that line.
+  A.teamParts = () => {
+    if (S().tier !== 'owner') return [];
     const notes = (Array.isArray(S().staffnotes) ? S().staffnotes : []).filter(
         n => n.kind === 'owner' && n.site === S().site && !n.seen,
       ),
-      qs = A.askedOpen ? A.askedOpen().length : 0,
       from = [...new Set(notes.map(n => bare(n.by)))],
       bits = [];
     if (notes.length)
@@ -488,12 +495,10 @@
           notes.length + ' private note' + (notes.length > 1 ? 's' : '') + ' from ' + from.join(' and '),
         ),
       );
-    if (qs) bits.push(h('a', { href: '#/asked' }, qs + ' question' + (qs > 1 ? 's' : '')));
     // w28 (a06): the Inbox sat at the bottom of a long Today, under a closed "More on Today". One line here opens it.
     // (Not while Quick start or a first-days plan holds Today: More on Today, with the Inbox, isn't drawn then.)
     const inOn = !(A.quickStartLeft && A.quickStartLeft()) && !(window.SSRamp && SSRamp.focusing && SSRamp.focusing()),
-      inAll = items(),
-      nIn = inAll.filter(i => !i.x.seen).length,
+      nIn = items().filter(i => !i.x.seen).length,
       toInbox = e => {
         const c = document.getElementById('inboxcard'),
           d = c && c.closest('details');
@@ -502,20 +507,9 @@
         if (d) d.open = true;
         c.scrollIntoView({ block: 'start' });
       };
-    return h(
-      'p',
-      { class: 'small teamline' },
-      h('b', null, 'From your team: '),
-      bits.length ? bits.flatMap((b, i) => (i ? [', ', b] : [b])) : 'nothing new',
-      inOn ? ' · ' : null,
-      inOn
-        ? h(
-            'a',
-            { href: '#/home', class: 'inboxline', onclick: toInbox },
-            nIn ? 'Inbox: ' + nIn + ' new' : inAll.length ? 'Inbox: nothing new' : 'Inbox: no messages',
-          )
-        : null,
-    );
+    if (inOn && nIn)
+      bits.push(h('a', { href: '#/home', class: 'inboxline', onclick: toInbox }, 'Inbox: ' + nIn + ' new'));
+    return bits;
   };
   let days = 7;
   function view(v) {
@@ -523,11 +517,11 @@
     if (!isMgr()) return v.append(A.needLevel('manager', 'Changes'));
     loadServer();
     const all = allChanges(),
-      people = [...new Set(all.map(c => c.by))].sort(),
+      people = all.reduce((L, c) => (L.some(p => samePer(p, c.by)) ? L : L.concat(c.by)), []).sort(),
       who = A.param() ? decodeURIComponent(A.param()) : '',
       from = S().tier === 'owner' ? A.awayFrom() : null,
       since = new Date(Date.now() - days * 864e5).toISOString(),
-      list = all.filter(c => c.at >= since && (!who || first(c.by) === first(who)));
+      list = all.filter(c => c.at >= since && (!who || samePer(c.by, who)));
     const daysPick = h(
       'select',
       {
@@ -546,7 +540,7 @@
         onchange: e => (location.hash = '#/changes' + (e.target.value ? '/' + encodeURIComponent(e.target.value) : '')),
       },
       h('option', { value: '' }, 'Everyone'),
-      people.map(n => h('option', { value: n, selected: first(n) === first(who) || null }, n)),
+      people.map(n => h('option', { value: n, selected: (who && samePer(n, who)) || null }, n)),
     );
     v.append(
       h(

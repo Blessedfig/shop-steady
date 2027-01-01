@@ -49,6 +49,8 @@
   const ready = () => all().filter(x => x.status === 'ready' && (x.steps || []).length).concat(routineItems());
   const byId = id => KH().items.find(x => x.id === id) || (/^r:/.test(id) ? routineItems().find(x => x.id === id) : null);
   const visibleTo = x => RANK[S().tier] >= RANK[x.for || 'staff'];
+  // fixp13 (p27): "Between guests (rentals)" only for a rental or service place (or a lesson already filed there)
+  const areasFor = cur => KD().AREAS.filter(a => a[0] !== 'rental' || cur === 'rental' || btypeId() === 'services' || (A.viewOn && A.viewOn('turnover')));
   const areaOf = id => (KD().AREAS.find(a => a[0] === id) || ['', '📝', 'Other']);
   const btypeId = () => (A.btype && A.btype().id) || '';
   const ALL = () => KD().STARTERS.concat(A.D.TYPE_JOBS || []);
@@ -121,12 +123,18 @@
   const hash = s => { let n = 7; for (const c of String(s)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return n; };
   const mix = (arr, seed) => arr.map((x, i) => [hash(seed+'|'+i+'|'+(x && x.length)), x]).sort((a, b) => a[0] - b[0]).map(y => y[1]);
   const cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/,'')+'…' : s; };
+  const RULE = /\b(is|are|isn'?t|aren'?t)\b(?! (you|we|they)\b)/i;
+  const notOf = s => /\b(is|are) not\b/i.test(s) ? s.replace(/\b(is|are) not\b/i, '$1') : /\bisn'?t\b/i.test(s) ? s.replace(/\bisn'?t\b/i, 'is') : /\baren'?t\b/i.test(s) ? s.replace(/\baren'?t\b/i, 'are') : s.replace(/\b(is|are)\b/i, '$1 not');
   function quiz(x){
     const others = ready().filter(y => y.id !== x.id), qs = [];
     const add = (q, right, wrong) => { wrong = [...new Set(wrong.filter(w => w && w !== right))].slice(0, 2); if (wrong.length < 1) return;
       const opts = mix([right, ...wrong], x.id+q); qs.push([q, opts, opts.indexOf(right)]); };
     const st = x.steps || [];
-    if (st.length >= 3) add('What do you do first?', cut(st[0], 90), mix(st.slice(1), x.id).map(s => cut(s, 90)));
+    // fixp12 (p27): a rule ("Candy is taxed. Bread is not taxed.") has no "first": ask true or false about one line
+    const rules = st.filter(s => RULE.test(s));
+    if (rules.length && rules.length * 2 >= st.length){ const s0 = mix(rules, x.id)[0], flip = hash(x.id + s0) % 2 === 1, said = flip ? notOf(s0) : s0;
+      if (said) qs.push(['True or false: "' + cut(said, 110) + '"', ['True', 'False'], flip ? 1 : 0]); }
+    else if (st.length >= 3) add('What do you do first?', cut(st[0], 90), mix(st.slice(1), x.id).map(s => cut(s, 90)));
     else if (st.length === 2) add('What comes after "'+cut(st[0], 60)+'"?', cut(st[1], 90), others.flatMap(y => y.steps || []).map(s => cut(s, 90)).slice(0, 4));
     // where: the place's name when it has one (the exact words are on the lesson), never a look-alike as a wrong answer
     const pz = x.where && x.where.zone && places().find(p => p.id === x.where.zone), wp = pz ? pz.name : (x.where && x.where.text) || '';
@@ -148,8 +156,15 @@
   // A ready item is also a store routine, so checklists, the handbook, the schedule and June all read the same row.
   // Before facts.sql runs on a live store (A.facts.ready() false), the 'knowhow' doc is the only copy.
   const W2R = {during:'daily', asneeded:'as_needed'};
+  // fixp13 (p27): a place from the starter list ("front") is not a room of the store facts (those ids are uuids):
+  // the server refused the whole save ("Something in that entry doesn't fit"). Only a real room goes as the room; any
+  // other place goes as words. The id is picked before the save, so the routine counts as this lesson meanwhile
+  // (it showed "2 ready for the team" for one lesson while the save was on its way).
+  const roomOf = z => { try { return z && A.facts.spaces && A.facts.spaces().some(y => y.id === z) ? z : ''; } catch(e){ return ''; } };
   async function toFacts(x){ if (!factsOn() || !A.facts.saveRoutine || !isMgr() || x.status !== 'ready') return;
-    try { const id = await A.facts.saveRoutine({id:x.rid, site:x.site, title:x.t, when:W2R[x.when] || x.when, role:x.for || 'staff', where:x.where, area:x.area, why:x.why,
+    const zone = roomOf(x.where && x.where.zone), where = {zone, text:(zone ? (x.where.text || '') : placeName(x.where)).slice(0, 200)};
+    if (!x.rid){ x.rid = crypto.randomUUID ? crypto.randomUUID() : A.uid(); A.save(); }
+    try { const id = await A.facts.saveRoutine({id:x.rid, site:x.site, title:x.t, when:W2R[x.when] || x.when, role:x.for || 'staff', where, area:x.area, why:x.why,
       steps:(x.steps || []).map(text => ({text})), check:x.check, whatif:x.whatif, photo:x.photo, active:true, source:x.src || 'typed'});
       if (id && x.rid !== id){ x.rid = id; A.save(); } } catch(e){ console.error(e); toast('Saved here. The shared store record will catch up: '+e.message); } }
   async function dropFacts(x){ if (x.rid && factsOn() && A.facts.removeRoutine && isMgr()) try { await A.facts.removeRoutine(x.rid); } catch(e){ console.error(e); } }
@@ -228,7 +243,9 @@
     const n = me(), l = lvl(n, x.id);
     if (l < 1) setLvl(n, x.id, 1);
     v.append(head('How we do it here', x.t, x.status !== 'ready' ? 'Draft: only managers see it until it\'s ready.' : (x.by ? 'From '+x.by.replace(' (sample)','') : '')));
-    v.append(h('div',{class:'card'}, lessonBody(x)));
+    v.append(h('div',{class:'card'}, lessonBody(x),
+      // fixp12 (p27): a lesson about tax gets the state's own rules and tax site, so a store rule can be checked
+      A.taxDiffer && /\btax(ed|es|able)?\b/i.test([x.t].concat(x.steps || []).join(' ')) ? A.taxDiffer() : null));
     // the ladder: check, help, sign-off
     const qs = quiz(x), card = h('div',{class:'card grid'}, h('h2',null,'Your progress'), h('p',{class:'small'}, [1,2,3,4].map(i => (lvl(n, x.id) >= i ? LV_IC[i] : '○')+' '+LV[i]).join('  ·  ')));
     if (lvl(n, x.id) < 2){
@@ -342,6 +359,8 @@
         .map(name => ({id:(old.find(p => p.name.toLowerCase() === name.toLowerCase()) || {}).id || 'p'+uid(), name})); A.save(); toast('Saved'); A.route(); }},'Save places'));
   }
 
+  const zoneHeld = {}; // lesson id -> place tapped on the "where" question, not saved yet (dropped on ss-lock)
+  document.addEventListener('ss-lock', () => Object.keys(zoneHeld).forEach(k => delete zoneHeld[k]));
   // One question per screen: 0 steps (and title), 1 why, 2 where, 3 how they know it's right, 4 what if, 5 check it and finish.
   function capture(v){
     if (!isMgr()){ v.append(A.needLevel('manager','Teaching the store')); return; }
@@ -359,7 +378,7 @@
       opt ? h('button',{class:'btn quiet',type:'button',onclick:() => go(step + 1)},'Skip') : null);
     if (step === 0){
       const tIn = h('input',{type:'text',name:'t',maxlength:'70',required:true,value:x ? x.t : s ? s[2] : '','aria-label':'What it is called'});
-      const area = h('select',{'aria-label':'Part of the day'}, KD().AREAS.map(([aid, ic, t]) => h('option',{value:aid,selected:(x ? x.area : s ? s[1] : 'counter') === aid}, ic+' '+t)));
+      const area = h('select',{'aria-label':'Part of the day'}, areasFor(x ? x.area : s ? s[1] : '').map(([aid, ic, t]) => h('option',{value:aid,selected:(x ? x.area : s ? s[1] : 'counter') === aid}, ic+' '+t)));
       const box = h('textarea',{rows:'7','aria-label':'The steps',placeholder:s ? 'For example: '+s[4] : 'Say it like you\'d tell someone standing next to you.'}, x ? (x.steps || []).join('\n') : '');
       const f = h('form',{class:'card grid'}, s ? h('p',null, h('b',null, s[3])) : null, h('label',{class:'f'},'What it\'s called', tIn), h('label',{class:'f'},'Part of the day', area),
         h('label',{class:'f'}, x || s ? 'The steps' : 'How do you do it? The steps', box), h('p',{class:'small muted'}, KD().ASK[0][2]), h('div',{class:'row'}, mic(box)), nav());
@@ -374,14 +393,16 @@
     const f = h('form',{class:'card grid'}, h('h2',null, q), h('p',{class:'small muted'}, hint));
     if (key === 'where'){
       const ps = places(), pick = h('div',{class:'chips',role:'radiogroup','aria-label':'Place'});
-      let zone = x.where && x.where.zone || '';
-      const draw = () => pick.replaceChildren(...ps.map(p => h('button',{type:'button',role:'radio','aria-checked':String(zone === p.id),class:'chip'+(zone === p.id ? ' on' : ''),onclick:() => { zone = zone === p.id ? '' : p.id; draw(); }}, p.name)));
+      // fixp14 (p31): a place tapped and then a redraw (a sync) came back unpicked, so only "Exactly where" was kept. The tap
+      // is held for this lesson until Next saves it, and the picked chip says so in words too.
+      let zone = x.id in zoneHeld ? zoneHeld[x.id] : x.where && x.where.zone || '';
+      const draw = () => pick.replaceChildren(...ps.map(p => h('button',{type:'button',role:'radio','aria-checked':String(zone === p.id),class:'chip'+(zone === p.id ? ' on' : ''),onclick:() => { zone = zone === p.id ? '' : p.id; zoneHeld[x.id] = zone; draw(); }}, (zone === p.id ? '✓ ' : '') + p.name)));
       draw();
       const txt = h('input',{type:'text',maxlength:'120','aria-label':'Exactly where',placeholder:'Exactly where (e.g. "bottom shelf, left of the sink")',value:x.where && x.where.text || ''});
       const ph = h('div',null, x.photo ? h('img',{src:x.photo, alt:'Photo of the spot', class:'knowphoto'}) : null);
       const cam = A.scanner && A.scanner.photo ? h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const d = await A.scanner.photo({max:480}); if (!d) return; x.photo = d; A.save(); ph.replaceChildren(h('img',{src:d, alt:'Photo of the spot', class:'knowphoto'})); }}, x.photo ? '📸 New photo' : '📸 Photo of the spot') : null;
       f.append(pick, txt, h('div',{class:'row'}, cam, x.photo ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { x.photo = ''; A.save(); A.route(); }},'Remove photo') : null), ph, nav(null, true));
-      f.addEventListener('submit', e => { e.preventDefault(); x.where = {zone, text:txt.value.trim()}; x.upd = now(); A.save(); toFacts(x); go(3); });
+      f.addEventListener('submit', e => { e.preventDefault(); x.where = {zone, text:txt.value.trim()}; delete zoneHeld[x.id]; x.upd = now(); A.save(); toFacts(x); go(3); });
     } else {
       const box = h('textarea',{rows:'4','aria-label':q}, x[key] || '');
       f.append(box, h('div',{class:'row'}, mic(box)), nav(null, true));
@@ -393,7 +414,7 @@
   function talk(v){
     v.append(h('a',{class:'small',href:'#/teach'},'← Teach your store'), head('Teach your store', 'Talk one job through', 'Say it the way you\'d show someone standing next to you: what you do, why, where things are, and what to do if it goes wrong. The app sorts it; you check it next.'));
     const tIn = h('input',{type:'text',maxlength:'70','aria-label':'What the job is called',placeholder:'e.g. Opening the store'});
-    const area = h('select',{'aria-label':'Part of the day'}, KD().AREAS.map(([aid, ic, t]) => h('option',{value:aid}, ic+' '+t)));
+    const area = h('select',{'aria-label':'Part of the day'}, areasFor('').map(([aid, ic, t]) => h('option',{value:aid}, ic+' '+t)));
     const box = h('textarea',{rows:'9','aria-label':'Talk it through',placeholder:'e.g. Come in the back door and turn on the lights by the middle door. Then flip the sign to Open. We do it in that order because nobody should walk into a dark store. The bags are under the counter. If the register won\'t turn on, unplug it for ten seconds.'});
     let photo = '';
     const ph = h('div');
@@ -540,6 +561,7 @@
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
       h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
+      A.askCust && A.askCust(a.id) ? h('p',{class:'small askcust'}, A.askCust(a.id)) : null, // fixp12 (p21): who it is for (custmem)
       // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
       a.noPin || /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
       pinOutLine(a), // Dec 27 (a10)
@@ -568,18 +590,19 @@
       h('h2',null, '✋ Asked of you ('+(l.length + oks.length)+')'),
       // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
       oks.length ? [h('p',{class:'small'}, h('b',null,'A clock time, a drawer or a team change, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
-      l.length ? h('p',{class:'small muted'}, 'Staff questions, time fixes and time-off asks. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions and time-off asks show here and at the top of Today.'),
+      l.length ? h('p',{class:'small muted teach'}, 'Staff questions, time fixes and time-off asks. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions and time-off asks show here and at the top of Today.'),
       h('ul',{class:'asklist'}, shown.map(askRow)), backRows(), ownFixLine(),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
   // Wave 2 (zv265): with nothing waiting the card was gone, and a manager could not find where staff questions land.
   // Wave 6 (zv302 #2, council r124 B12): the empty line was folded under More on Today, so "nothing waiting" looked the
   // same as "looking in the wrong place". It now always sits near the top of Today, with 0 too.
-  const emptyCard = () => h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: 0 waiting'), ownFixLine(),
-    h('p',{class:'small muted'},'Staff questions, time fixes and time-off asks show here, for the owner and managers. ', h('a',{href:'#/asked'},'Open Asked of you ›')));
+  const emptyCard = () => h('div',{class:'card soft askedempty'}, h('b',{role:'heading','aria-level':'2'},'✋ Asked of you: 0 waiting'), /* fixp9 (p21): a heading to jump to */ ownFixLine(),
+    h('p',{class:'small muted'}, h('span',{class:'teach'},'Staff questions, time fixes and time-off asks show here, for the owner and managers. '), h('a',{href:'#/asked'},'Open Asked of you ›')));
   const setupFirst = () => S().tier === 'owner' && A.quickStartLeft && A.quickStartLeft(); // a brand-new store: setup leads
   const okWaiting = () => [A.okRows, A.drawerOKRows, A.teamOKRows].some(f => f && f().length); // wave 6 roles: owner OKs
-  A.askedCard = () => (!isMgr() ? null : openAsks().length || okWaiting() ? askedCard(false) : setupFirst() ? null : emptyCard());
+  // fixp9 (p19): the owner's "Waiting on you" line (glance.js) already says nothing is waiting; no second empty card
+  A.askedCard = () => (!isMgr() ? null : openAsks().length || okWaiting() ? askedCard(false) : setupFirst() || (S().tier === 'owner' && A.inboxLine) ? null : emptyCard());
   function askedView(v){
     v.append(head('Today', 'Asked of you', 'Questions and time-off asks from the team. Reply, Approve, or mark them done.'));
     if (!isMgr()){ v.append(A.needLevel('manager', 'Asked of you')); return; }
@@ -615,6 +638,17 @@
     know:'Read it, pass the quick check, do it once with help, then a manager signs you off.'};
   A.afterAll(() => { if (A.addScreenTips) A.addScreenTips(help); });
 
+  // fixp12 (p27): the store's own lessons show on the screen of their job ("Ringing up snacks, candles and gift cards" on
+  // Ring up a sale), called from counter.js A.learnThis. A lesson with no starter job, in At the counter, whose title is
+  // about the register, goes on Ring up a sale. New ones (not passed yet by this person) say "New".
+  const TASK_AT = {ringup:['ringup', 'sell'], returns:['refund'], checkin:['checkin'], outof:['out'], drawerin:['till'], specialorder:['cwant']};
+  A.knowOn = id => {
+    const n = me(), t = RANK[tierOf(n)] || 1,
+      L = all().filter(x => x.site === site() && x.status === 'ready' && (x.steps || []).length && t >= (RANK[x.for || 'staff'] || 1)
+        && ((x.task && (TASK_AT[x.task] || [x.task]).includes(id)) || (!x.task && x.area === 'counter' && ['ringup', 'sell'].includes(id) && /\b(ring|sale|register|tax|snacks?|candy|gift cards?|pay)/i.test(x.t))));
+    if (!L.length) return null;
+    return h('p',{class:'small knowon'}, '📘 How we do it here: ', ...L.slice(0, 3).map((x, i) => [i ? ' · ' : '', h('a',{href:'#/know/'+x.id}, x.t), lvl(n, x.id) < 2 ? h('span',{class:'chip amber'},'New') : null]).flat());
+  };
   A.register({id:'knowhow', name:'Teach your store', what:'The owner\'s know-how, captured one question at a time (type, talk or a quick list of the day\'s work), becomes lessons with a quick check, hands-on sign-offs, a "where" in the store, and answers June gives the team.', tiers:['staff','lead','manager','owner'],
     views:{knowhow:{t:'How we do it here', ic:'🏪', render:list, area:'people', group:'Training and files'}, know:{t:'How we do it here', ic:'🏪', render:lesson, hidden:true},
       asked:{t:'Asked of you', ic:'✋', render:askedView, hidden:true, min:'manager', area:'home'},

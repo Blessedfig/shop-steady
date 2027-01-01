@@ -671,6 +671,16 @@
           : '🎉 All done. Their access is closed and every shared password they knew has changed.',
       ),
     );
+    // fixp1 (p04): the store manager left: the owner can write down how the store runs, from here
+    if (S().tier === 'owner' && (teamPerson(L.who) || {}).tier === 'manager')
+      d.append(
+        h(
+          'p',
+          { class: 'msg small takeoverask' },
+          h('a', { href: '#/handover' }, 'Take over from ' + L.who + ': write down how the store runs ›'),
+          ' About 20 minutes: hours, weekly jobs, who you buy from, and what only they knew.',
+        ),
+      );
     if (L.why === LEFT || teamPerson(L.who)) d.append(hasBox(L, redraw));
     // Wave 11 (zv346 #3): tapping a step's words ticked it. Now the words open the step; only the box marks it done.
     const words = s =>

@@ -434,5 +434,7 @@
     else if (n === null || Date.now() - at > 5 * 60e3){ at = Date.now(); if (n === null) n = 0; load(false).then(d => { n = ((d && d.items) || []).filter(i => i.status === 'waiting').length; }); }
     return n ? [{t:n + ' thing' + (n > 1 ? 's' : '') + ' Claude drafted, waiting for your OK', href:'#/okay', area:'home'}] : [];
   });
+  // fixp8 (p19): the count for the owner's one inbox line on Today (glance.js): the same number as Needs you
+  A.okayWaiting = () => { if (rank() < 2) return 0; if (live()) return n || 0; const d = S().okDemo; return d ? d.items.filter(i => i.status === 'waiting' && i.min_rank <= rank()).length : rank() > 2 ? 5 : 1; };
   window.SSOkay = {addExpense, dupExpense, JOBS};
 })();

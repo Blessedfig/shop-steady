@@ -26,6 +26,8 @@ async function open(fresh){
   if (ctx) await ctx.close().catch(() => {});
   ctx = await B.newDevice(br, ROOT, P.device.mobile ? {viewport:P.device.viewport, hasTouch:true, isMobile:true, deviceScaleFactor:1} : {viewport:P.device.viewport});
   page = await ctx.newPage();
+  // A persona with bigText:true reads at the phone's largest text size (about 150%).
+  if (P.bigText) await page.addInitScript(() => { const st = () => { const e = document.createElement('style'); e.textContent = 'html{font-size:160% !important}'; document.head.appendChild(e); }; if (document.head) st(); else document.addEventListener('DOMContentLoaded', st); });
   // A persona can start at a time of day (P.clock = 'HH:MM', today): the app's clock starts there and runs on.
   // The clock keeps running across reopen/newdevice (it used to jump back to P.clock, so a punch made "before" now
   // looked like the future: "Clock times have to be for right now", and newer saves looked older).

@@ -3,6 +3,35 @@
 (function(){
   const D = window.SSSitcomData; if (!D) return;
   Object.assign(D.SCENES, {
+ "guide:online": {
+  "ep": "Online orders",
+  "trope": "Looking for the thing in the wrong drawer",
+  "scenes": [
+   {
+    "at": "now",
+    "title": "The wrong drawer",
+    "art": "sitcom-guide-online",
+    "say": [
+     [
+      "june",
+      "Where do I turn on pickup and delivery in this app?",
+      70
+     ],
+     [
+      "sam",
+      "I checked every screen twice. Then I checked the stapler.",
+      30
+     ],
+     [
+      "june",
+      "It's in Shopify. This app just counts what comes in.",
+      30
+     ]
+    ],
+    "learn": "Online orders, pickup in store and local delivery are set up in Shopify."
+   }
+  ]
+ },
  "guide:ein": {
   "ep": "EIN",
   "trope": "The too-good-to-be-true deal",

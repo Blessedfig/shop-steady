@@ -45,6 +45,9 @@ insert into public.store_fact_keys (key, kind, see, label, opts, min_v, max_v) v
   ('business.zip', 'text', 'staff', 'ZIP', null, null, null),
   ('business.county', 'text', 'staff', 'County', null, null, null),
   ('business.downtown', 'choice', 'staff', 'Inside the downtown district?', array['yes','no','unsure'], null, null),
+  ('delivery.area', 'text', 'staff', 'Local delivery: where you deliver', null, null, null),
+  ('delivery.fee', 'money', 'staff', 'Local delivery: fee', null, 0, 1000),
+  ('delivery.who', 'text', 'staff', 'Local delivery: who drives, and when', null, null, null),
   ('building.ownership', 'choice', 'owner', 'Do you own or rent the building?', array['own','rent','unsure'], null, null),
   ('building.historic', 'choice', 'staff', 'Historic building or district?', array['yes','no','unsure'], null, null),
   ('building.total_sqft', 'sqft', 'staff', 'Whole building', null, null, null),
@@ -52,6 +55,8 @@ insert into public.store_fact_keys (key, kind, see, label, opts, min_v, max_v) v
   ('building.shelf_ft', 'number', 'staff', 'Feet of shelf', null, null, null),
   ('hours.week', 'hours', 'staff', 'Open hours', null, null, null),
   ('money.margin_target', 'percent', 'lead', 'Margin you aim for on orders', null, 0, 0.95),
+  ('money.card_by_hand', 'choice', 'staff', 'Card reader down: may staff type a card in by hand on the register?', array['yes','no','unsure'], null, null),
+  ('money.change_where', 'text', 'staff', 'Where spare coin rolls and small bills are kept, and who can get them', null, null, null),
   ('owner.hours_per_week', 'number', 'owner', 'Hours you work in the business in a usual week', null, 0, 120),
   ('ai.help', 'choice', 'staff', 'How the app uses AI', array['built','off','own'], null, null)
 on conflict (key) do update set kind = excluded.kind, see = excluded.see, label = excluded.label, opts = excluded.opts, min_v = excluded.min_v, max_v = excluded.max_v;

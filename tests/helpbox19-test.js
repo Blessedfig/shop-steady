@@ -35,7 +35,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(r.href === '#/away/pets' && !/Dog Man/.test(r.t), 'are dogs allowed -> pets, not Dog Man books');
   r = await ask('kid spilled soda by register');
   ok(r.href === '#/away/spill' && !/18\+/.test(r.t), 'kid spilled soda -> the spill answer, not the 18+ warning');
-  ok(/\n1\. .+\n2\. /.test(r.t) && /Follow this\. It's the standard way/.test(r.t), 'steps one per line, marked as the standard way until the owner writes one');
+  ok(/\n1\. .+\n2\. /.test(r.t) && !/hasn't written their own rule/.test(r.t), 'steps one per line; staff see no "no rule yet" line (fixp1: managers and the owner only)');
   await shot('helpbox19');
   r = await ask('mop wet floor sign');
   ok(r.href === '#/away/spill', 'mop wet floor sign -> spill, not Sign-in safety');

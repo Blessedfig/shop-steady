@@ -121,7 +121,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!/\bnull\b/.test(await page.locator('main').innerText()), '4. no "null" on the return screen before sending');
     await page.getByRole('button', { name: 'Send to the owner (needed today)' }).click(); await page.waitForTimeout(400);
     const main = await page.locator('main').innerText();
-    ok(/Customer: 608-555-0142/.test(main), '3. it went with the phone');
+    ok(/Customer: phone on file/.test(main) && !/555-0142/.test(main), '3. it went with the phone (fixp12: "phone on file" below manager)');
     ok(!/\bnull\b/.test(main), '4. no "null" under Note after Send to the owner');
     await page.evaluate(() => SSApp.route()); await page.waitForTimeout(300);
     ok(!/\bnull\b/.test(await page.locator('main').innerText()), '4. nor after a redraw');

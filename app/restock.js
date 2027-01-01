@@ -223,7 +223,14 @@
         today: today(),
       }),
     );
-    return Object.assign(list, { at, live, stale: live && stale(at, Date.now()) });
+    // fixw42 (b01): how much the list could see, so an empty list never reads as "all good" with no data
+    return Object.assign(list, {
+      at,
+      live,
+      stale: live && stale(at, Date.now()),
+      soldN: sd.rows.length,
+      shelfN: (shelf || []).length,
+    });
   }
 
   function view(v) {
@@ -519,11 +526,36 @@
           ? h(
               'div',
               { class: 'card soft' },
-              h(
-                'p',
-                null,
-                'Nothing to restock. Everything that sold still has enough on the shelf or is already on its way.',
-              ),
+              ...(!d.live && !A.demo && !d.shelfN
+                ? [
+                    h('h2', null, "I can't see your stock yet"),
+                    A.usesShopify && !A.usesShopify()
+                      ? h(
+                          'p',
+                          null,
+                          'So there is nothing to check. Count a shelf, or add what you sell on Inventory. ',
+                          h('a', { href: '#/inventory' }, 'Open Inventory'),
+                          ' · ',
+                          h('a', { href: '#/count' }, 'Count a shelf'),
+                        )
+                      : h(
+                          'p',
+                          null,
+                          'So there is nothing to check. Connect Shopify and your counts come in by themselves, or count a shelf. ',
+                          h('a', { href: '#/shopify' }, 'Connect Shopify'),
+                          ' · ',
+                          h('a', { href: '#/count' }, 'Count a shelf'),
+                        ),
+                  ]
+                : [
+                    h(
+                      'p',
+                      null,
+                      !d.soldN
+                        ? 'Nothing sold in the last 30 days, so nothing to restock yet.'
+                        : 'Nothing to restock. Everything that sold still has enough on the shelf or is already on its way.',
+                    ),
+                  ]),
             )
           : null,
         ...Object.keys(by).map(ch => group(ch, by[ch])),

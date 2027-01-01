@@ -85,7 +85,8 @@
     const btn = h(
       'button',
       { class: 'linkbtn small confusedbtn', type: 'button', 'aria-expanded': 'false' },
-      '😕 Something here confusing? Tell us',
+      h('span', { 'aria-hidden': 'true' }, '😕 '), // fixp2 (p06): read as "Something here confusing? Tell us"
+      'Something here confusing? Tell us',
     );
     btn.addEventListener('click', () => {
       if (open) {
@@ -123,13 +124,21 @@
           return c;
         }),
       );
+      // fixp4 (p09): the owner is the one who reads these (Store trial), so it never says "goes to the owner" to them
+      const own = S().tier === 'owner';
       open = h(
         'div',
-        { class: 'card confusedcard', role: 'group', 'aria-label': 'Tell the owner what was confusing' },
+        {
+          class: 'card confusedcard',
+          role: 'group',
+          'aria-label': own ? 'Note what was confusing' : 'Tell the owner what was confusing',
+        },
         h(
           'p',
           { class: 'small' },
-          'Thanks. This goes to the owner so the app gets easier. It says which screen you were on.',
+          own
+            ? 'Saved to your own list on Store trial, with the screen you were on, so you can see what to fix or ask about.'
+            : 'Thanks. This goes to the owner so the app gets easier. It says which screen you were on.',
         ),
         chips,
         note,
@@ -153,7 +162,7 @@
                 });
                 T().notes.splice(500);
                 A.save();
-                toast('Sent. Thank you!');
+                toast(own ? 'Saved to your list on Store trial.' : 'Sent. Thank you!');
                 open.remove();
                 open = null;
                 btn.setAttribute('aria-expanded', 'false');

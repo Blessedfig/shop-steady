@@ -1368,10 +1368,22 @@
     );
     const box = h('div', { class: 'grid' }, h('p', { class: 'muted' }, 'Working it out…'));
     v.append(box);
-    const me = await gather(y);
+    // fixp12 (p27): early in a year (or with this year not typed), last year's Tax year numbers fill it in, said so;
+    // a margin not known yet is the typical one for the kind of store, marked as a guess
+    const lack = m => [m.sales == null, m.gm == null, m.profit == null].filter(Boolean).length;
+    let me = await gather(y),
+      usedY = y;
+    if (lack(me)) {
+      const p = await gather(y - 1).catch(() => null);
+      if (p && lack(p) < lack(me)) {
+        me = p;
+        usedY = y - 1;
+      }
+    }
     box.replaceChildren();
     const type = typeOf(),
       gmB = (benchFor('gm', type, st, '')[0] || {}).v || null,
+      gmGuess = me.gm == null && me.sales != null && me.profit != null && gmB ? (me.gm = gmB) : null,
       // Store-type words (Dec 24, zv256): say whose figure it is; the bookstore numbers are named as bookstore numbers
       isBook = type === 'bookstore',
       peer = isBook ? 'bookstore' : typeName(type).toLowerCase();
@@ -1406,6 +1418,16 @@
       );
       return;
     }
+    if (usedY !== y || gmGuess)
+      box.append(
+        h(
+          'p',
+          { class: 'small headfrom' },
+          (usedY !== y ? 'From your ' + usedY + ' numbers on Tax year (' + y + ' has barely started). ' : '') +
+            (gmGuess ? 'Margin: the typical ' + peer + "'s " + gmB + '% until your stock costs are in. ' : ''),
+          h('a', { href: '#/books' }, 'Tax year ›'),
+        ),
+      );
     const P = project(me, { hours: oh, gmBench: gmB }),
       y1 = P.mid[0],
       y3 = P.mid[2];

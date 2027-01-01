@@ -33,6 +33,10 @@
     return f;
   };
   const ownerView = () => S().tier === 'owner';
+  // p30: after Save review / Save entry the form folds shut and the new entry says "Saved ✓"
+  let justSaved = '';
+  window.addEventListener('hashchange', () => (justSaved = ''));
+  const savedMark = r => (r.id && r.id === justSaved ? h('span', { class: 'chip calm hrsaved' }, 'Saved ✓') : null);
   const bossFile = p => p.tier === 'owner';
   // what the person themselves may see of their file: on their own login, or the owner viewing as a store manager
   const asThem = p =>
@@ -204,6 +208,8 @@
       return;
     }
     const f = file(p.id),
+      // fixp15 (p33 #3): the first day typed on Team (or at "Hired") is the start date until the file has its own
+      st0 = f.start || p.start || '',
       them = asThem(p),
       seen = r => !them || r.shared; // reviews and coaching: the person sees them only once shared
     v.append(head('HR file', p.n, A.tierName(p.tier)));
@@ -223,7 +229,7 @@
       'form',
       { class: 'card grid' },
       h('h2', null, 'Basics'),
-      h('label', { class: 'f' }, 'Start date', h('input', { type: 'date', name: 'start', value: f.start || '' })),
+      h('label', { class: 'f' }, 'Start date', h('input', { type: 'date', name: 'start', value: st0 })),
       h(
         'label',
         { class: 'f' },
@@ -345,10 +351,11 @@
             },
           }),
           t + (x && x.done ? ' · ' + A.fmtDate(x.at) + (x.note ? ' · ' + x.note : '') : ''),
+          !(x && x.done) && dueBy(k, st0) ? h('b', { class: 'small hrdue' }, ' · ' + dueBy(k, st0)) : null,
         ),
       );
     });
-    const i9 = i9Until(f);
+    const i9 = i9Until(Object.assign({}, f, { start: st0 }));
     if (i9) pc.append(h('p', { class: 'small' }, h('b', null, 'I-9: '), i9));
     v.append(pc);
 
@@ -393,6 +400,7 @@
             r.grow ? h('p', null, h('b', null, 'To work on: '), r.grow) : null,
             r.goals ? h('p', null, h('b', null, 'Goals: '), r.goals) : null,
             r.next ? h('p', { class: 'small muted' }, 'Next check-in ' + A.fmtDate(r.next)) : null,
+            savedMark(r),
             shareTick(r, p),
           ),
         ),
@@ -438,8 +446,10 @@
     rf.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(rf);
+      justSaved = uid();
+      rf.closest('details').open = false;
       f.reviews.push({
-        id: uid(),
+        id: justSaved,
         at: String(d.get('at')),
         by: A.me(),
         rating: +d.get('rating') || null,
@@ -574,6 +584,7 @@
                 'Print to sign',
               ),
             ),
+            savedMark(a),
             shareTick(a, p),
           ),
         ),
@@ -616,8 +627,10 @@
       const d = new FormData(af),
         t = String(d.get('what') || '').trim();
       if (!t) return;
+      justSaved = uid();
+      det.open = false;
       f.actions.push({
-        id: uid(),
+        id: justSaved,
         kind: String(d.get('kind')),
         at: String(d.get('at')),
         by: A.me(),
@@ -696,7 +709,13 @@
   // fixp13: the owner marks a review or coaching entry as shared with the person (a store manager sees their own only then)
   function shareTick(r, p) {
     if (!ownerView()) return r.shared ? h('p', { class: 'small muted' }, '✓ Shared with them') : null;
-    return h(
+    // p30: other store managers read every entry, shared or not (by design): say who
+    const mgrs = team()
+      .filter(x => x.tier === 'manager' && x.id !== p.id && !x.left)
+      .map(x => x.n);
+    const seeLine = () => (mgrs.length ? 'Visible to: you, ' + mgrs.concat(r.shared ? [p.n] : []).join(', ') : '');
+    const see = h('p', { class: 'small muted hrsee' }, seeLine());
+    const tick = h(
       'label',
       { class: 'checkrow small' },
       h('input', {
@@ -705,12 +724,14 @@
         onchange: e => {
           if (e.target.checked) r.shared = true;
           else delete r.shared;
+          see.textContent = seeLine();
           A.save();
           toast(e.target.checked ? p.n + ' can read this one now.' : 'Only managers and you see this one now.');
         },
       }),
       'Share with ' + p.n,
     );
+    return mgrs.length ? [tick, see] : tick;
   }
   // fixp13: notes only the owner sees, on anyone's file (f.onotes)
   function ownerNotes(p, f) {
@@ -720,7 +741,13 @@
       'div',
       { class: 'card hronotes' },
       h('h2', null, '🔒 Owner only notes'),
-      h('p', { class: 'small muted' }, 'Only you see these. Managers, and ' + p.n + ', never do.'),
+      h(
+        'p',
+        { class: 'small muted' },
+        bossFile(p)
+          ? 'Only you see these. Managers never do.'
+          : 'Only you see these. Managers, and ' + p.n + ', never do.',
+      ),
       list.length
         ? h(
             'div',
@@ -769,6 +796,24 @@
     );
   }
 
+  // fixp15 (p33 #3): due dates from the first day. I-9: by the 3rd business day after it. New-hire report: Wisconsin
+  // 20 days; other states say "about" (most are 20, some shorter).
+  function dueBy(k, start) {
+    if (!start || !/^\d{4}-\d\d-\d\d$/.test(start)) return '';
+    const d = new Date(start + 'T12:00:00');
+    if (k === 'i9') {
+      for (let n = 0; n < 3;) {
+        d.setDate(d.getDate() + 1);
+        if (d.getDay() % 6) n++;
+      }
+      return 'due by ' + A.fmtDate(isoDay(d));
+    }
+    if (k === 'newhire') {
+      d.setDate(d.getDate() + 20);
+      return (A.taxState && !A.taxState().wi ? 'due by about ' : 'due by ') + A.fmtDate(isoDay(d));
+    }
+    return '';
+  }
   // I-9s are kept for 3 years after hiring or 1 year after the job ends, whichever is later, then destroyed.
   function i9Until(f) {
     if (!f.start) return '';

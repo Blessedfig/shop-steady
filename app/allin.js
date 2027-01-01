@@ -306,6 +306,33 @@
     lines.forEach(l => { const m = matchSpecial(l, sp, sh); if (m){ specials.push({line:l, c:m.c, o:m.o}); sp.splice(sp.indexOf(m), 1); } else if (!sh.counted && !sh.autoCounted) stock.push(l); });
     return {specials, stock};
   }
+  // fixp12 (p26): Receiving records for an order: started from it, or typed with the same order number
+  function orderRecs(g){
+    const ids = new Set([...g.orders, ...g.ships].map(n => n.id)), keys = [g.order, g.po].map(normRef).filter(k => k.length >= 3);
+    return (S().receiving || []).filter(r => r.site === site() && (ids.has(r.fromArrival) || (r.ref && keys.includes(normRef(r.ref)))));
+  }
+  const codeIn = (l, ordered, names) => { const c = ncode(l.code), w = words(l.t).join(' ');
+    return c in ordered ? c : (w && Object.keys(ordered).find(k => words(names[k]).join(' ') === w)) || ''; };
+  // the vendor's usual days to arrive (the order list's vendor settings), else a week
+  function usualDays(ven){
+    const U = window.SSListOrder, st = U && U.ui ? U.ui.set() : null;
+    if (!U || !U.CHANNELS || !U.chan) return 7;
+    const id = Object.keys(U.CHANNELS).concat(Object.keys((st && st.channels) || {})).find(k => sameVen(U.chan(st, k).t, ven));
+    return (id && +U.chan(st, id).lead) || 7;
+  }
+  // placed orders nothing has been checked in for yet (Receiving offers them when a box comes)
+  function openOrders(){
+    return check().groups.filter(g => g.orders.length && !orderRecs(g).length && !g.ships.some(sh => received(sh).length) && days(g.date || today(), today()) <= 90)
+      .map(g => ({g, ven:g.ven, ref:g.order || g.po || '', date:g.date || '', lines:bestLines(g)})).filter(o => o.lines.length)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+  const startOrder = (o, stay) => startCheckIn(o.g.orders[0], o.lines, stay);
+  // the placed order with this order number, checked in or not (Receiving fills in a shipment typed by hand)
+  function orderFor(no){
+    const k = normRef(no); if (k.length < 3) return null;
+    const g = check().groups.find(y => y.orders.length && [y.order, y.po].some(r => normRef(r) === k));
+    return g ? {g, ven:g.ven, ref:g.order || g.po || '', date:g.date || '', lines:bestLines(g)} : null;
+  }
   function check(){
     const list = here(), groups = {};
     const gk = n => lc(n.ven)+'|'+(n.po || n.order);
@@ -324,10 +351,14 @@
       const ordered = sum(ords, nm), shipped = sum(g.ships, nm), cancelled = sum(g.cancels, nm);
       if (g.ships.some(x => x.whole && !(x.lines||[]).length)) Object.keys(ordered).forEach(c => { shipped[c] = Math.max(shipped[c]||0, ordered[c] - (cancelled[c]||0)); });
       let open = 0;
-      // what never shipped and wasn't cancelled
-      const lastConf = g.orders.map(o => o.date).sort().slice(-1)[0] || g.date;
-      Object.keys(ordered).forEach(code => { const left = ordered[code] - (shipped[code]||0) - (cancelled[code]||0);
-        if (left > 0){ open++; res.back.push({g, code, t:names[code] || code, qty:left, since:lastConf, age:lastConf ? days(lastConf, today()) : null}); } });
+      // fixp12 (p26): a box checked in on Receiving for this order counts, even with no ship email; same title is enough
+      const rgot = {}, bo = {};
+      orderRecs(g).filter(r => r.status !== 'ordered').forEach(r => (r.lines||[]).forEach(l => { const c = codeIn(l, ordered, names); if (c) rgot[c] = (rgot[c]||0) + (l.got||0); }));
+      ords.forEach(o => (o.lines||[]).forEach(l => { if (l.bo) bo[l.code] = true; }));
+      // what never shipped and wasn't cancelled: "Ordered, waiting" until past the vendor's usual days
+      const lastConf = g.orders.map(o => o.date).sort().slice(-1)[0] || g.date, lead = usualDays(g.ven);
+      Object.keys(ordered).forEach(code => { const left = ordered[code] - Math.max(shipped[code]||0, rgot[code]||0) - (cancelled[code]||0), age = lastConf ? days(lastConf, today()) : null;
+        if (left > 0){ open++; res.back.push({g, code, t:names[code] || code, qty:left, since:lastConf, age, lead, bo:!!bo[code], wait:!bo[code] && age != null && age <= lead}); } });
       // each box: on the way, or delivered and matched against Receiving
       g.ships.forEach(sh => {
         const recs = received(sh), got = {}; let checked = false;
@@ -345,6 +376,7 @@
     });
     res.tocheck.sort((a, b) => a.by.localeCompare(b.by));
     res.back.sort((a, b) => (b.age||0) - (a.age||0));
+    res.waiting = res.back.filter(b => b.wait); res.late = res.back.filter(b => !b.wait); // back: both (keepstock's on-order guard)
     return res;
   }
   // ---------- order mistakes that cost a customer (Dec 18: a paid order that was never placed) ----------
@@ -375,7 +407,7 @@
     if (!n) return here().length ? 'Yes. Everything the vendors said they sent is in.' : 'Nothing to check yet. Add your vendor emails below.';
     const units = a => a.reduce((s, x) => s + (x.qty || 0), 0);
     return 'Not yet: '+[r.tocheck.length ? r.tocheck.length+' box'+(r.tocheck.length>1?'es':'')+' to check' : '', r.after.length ? r.after.length+' box'+(r.after.length>1?'es':'')+' to finish up' : '', r.ontheway.length ? r.ontheway.length+' on the way' : '',
-      r.back.length ? units(r.back)+' book'+(units(r.back)>1?'s':'')+' backordered' : '', r.cancelled.length ? r.cancelled.length+' cancelled by the vendor' : '', r.payments.length ? r.payments.length+' payment problem'+(r.payments.length>1?'s':'') : ''].filter(Boolean).join(', ')+'.'; };
+      r.waiting.length ? units(r.waiting)+' book'+(units(r.waiting)>1?'s':'')+' ordered, waiting' : '', r.late.length ? units(r.late)+' book'+(units(r.late)>1?'s':'')+' late' : '', r.cancelled.length ? r.cancelled.length+' cancelled by the vendor' : '', r.payments.length ? r.payments.length+' payment problem'+(r.payments.length>1?'s':'') : ''].filter(Boolean).join(', ')+'.'; };
 
   // ---------- Shopify counts, after someone counted the box ----------
   // Only what was counted at check-in (got minus damaged), never what the email said. One press per box and title:
@@ -506,13 +538,20 @@
         h('div',{class:'row'}, A.VIEWS.titles ? h('a',{class:'btn ghost sm',href:'#/titles'},'Reorder in Title search') : null,
           h('button',{class:'btn sm',type:'button',onclick:()=>{ x.n.done = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Cleared'); A.route(); }},'Reordered or not needed')))))));
 
-    if (r.back.length){ const byG = {}; r.back.forEach(b => { const k = lc(b.g.ven)+'|'+(b.g.po||b.g.order); (byG[k] = byG[k] || {g:b.g, rows:[], age:b.age}).rows.push(b); });
-      v.append(h('div',{class:'card'}, h('h2',null,'Backordered: ordered, never shipped'),
-        h('p',{class:'small muted'},'The vendor ships these when stock comes in. Past about 30 days, ask the vendor for a date or cancel and buy elsewhere, so the money and the customer aren\'t stuck.'),
+    if (r.late.length){ const byG = {}; r.late.forEach(b => { const k = lc(b.g.ven)+'|'+(b.g.po||b.g.order); (byG[k] = byG[k] || {g:b.g, rows:[], age:b.age}).rows.push(b); });
+      v.append(h('div',{class:'card'}, h('h2',null,'Late: ordered, not in yet'),
+        h('p',{class:'small muted'},'Past the vendor\'s usual time. Backordered ones ship when stock comes in. Past about 30 days, ask the vendor for a date or cancel and buy elsewhere, so the money and the customer aren\'t stuck.'),
         h('div',{class:'list'}, Object.values(byG).map(b => h('div',{class:'item'}, h('b',null, b.g.ven+(ref(b.g) ? ' · '+ref(b.g) : '')),
-          h('span',{class:'small muted'}, 'Ordered '+(b.rows[0].since ? A.fmtDate(b.rows[0].since) : '?')), b.age >= 30 ? chip(b.age+' days waiting', 'amber') : b.age != null ? chip(b.age+' days') : null,
+          h('span',{class:'small muted'}, 'Ordered '+(b.rows[0].since ? A.fmtDate(b.rows[0].since) : '?')), b.rows.some(x => x.bo) ? chip('Backordered', 'amber') : null, b.age >= 30 ? chip(b.age+' days waiting', 'amber') : b.age != null ? chip(b.age+' days') : null,
           h('p',{class:'small'}, b.rows.map(x => x.t+' ×'+x.qty).join(' · ')),
           h('button',{class:'linkbtn small',type:'button',onclick:()=>{ addNotices([{kind:'cancel', ven:b.g.ven, order:b.g.order||'', po:b.g.po||'', date:today(), why:'Cancelled by the store', lines:b.rows.map(x => ({code:x.code, t:x.t, qty:x.qty}))}], 'manual'); toast('Marked as cancelled'); A.route(); }},'I cancelled these')))))); }
+
+    // fixp12 (p26): a same-day order read "Backordered, never shipped". Not late until past the vendor's usual days.
+    if (r.waiting.length){ const byW = {}; r.waiting.forEach(b => { const k = lc(b.g.ven)+'|'+(b.g.po||b.g.order); (byW[k] = byW[k] || {g:b.g, rows:[]}).rows.push(b); });
+      v.append(h('details',{class:'card aiwait'}, h('summary',null, '📦 Ordered, waiting: '+Object.keys(byW).length+' order'+(Object.keys(byW).length>1?'s':'')),
+        h('div',{class:'list'}, Object.values(byW).map(b => h('div',{class:'item'}, h('b',null, b.g.ven+(ref(b.g) ? ' · '+ref(b.g) : '')),
+          h('span',{class:'small muted'}, 'Ordered '+(b.rows[0].since ? A.fmtDate(b.rows[0].since) : '?')+' · usually about '+b.rows[0].lead+' days'),
+          h('p',{class:'small'}, b.rows.map(x => x.t+' ×'+x.qty).join(' · '))))))); }
 
     if (r.allin.length) v.append(h('details',{class:'card'}, h('summary',null, '✅ '+r.allin.length+' order'+(r.allin.length>1?'s':'')+' all in'),
       h('div',{class:'list'}, r.allin.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).map(g => h('div',{class:'item'}, h('span',null, g.ven+(ref(g) ? ' · '+ref(g) : '')+(g.date ? ' · '+A.fmtDate(g.date) : '')))))));
@@ -583,5 +622,5 @@
     if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
     v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
 
-  window.SSAllIn = {countedLines, readNotices, faireMail, faireOrderPage, expected, linesFor, startCheckIn, bestLines, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, orderRisks, check, claimDays, trackUrl, addNotices};
+  window.SSAllIn = {openOrders, startOrder, orderFor, usualDays, countedLines, readNotices, faireMail, faireOrderPage, expected, linesFor, startCheckIn, bestLines, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, orderRisks, check, claimDays, trackUrl, addNotices};
 })();

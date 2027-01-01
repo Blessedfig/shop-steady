@@ -880,9 +880,11 @@
         .filter(Boolean)
         .map(b => b[0] + ' ' + b[1])
         .join(' · ');
+    // fixw42 (b01): Net 60 moves the card (bills sort by due date), and a redraw found "Change the details" by its place
+    // in the list, so it closed under the next tap. Each card and its details are named by the account (data-part).
     const el = h(
       'details',
-      { class: 'card billacct ' + s.cls, open },
+      { class: 'card billacct ' + s.cls, open, 'data-part': a.id ? 'acct-' + a.id : null },
       h(
         'summary',
         null,
@@ -998,7 +1000,7 @@
         terms ? null : payPanel(a),
         h(
           'details',
-          null,
+          { 'data-part': a.id ? 'acctdet-' + a.id : null },
           h('summary', null, 'Change the details'),
           h(
             'div',
@@ -1206,8 +1208,17 @@
               h('a', { href: '#/cashflow' }, 'Can I pay it all?'),
             )
           : null,
+        // fixp15 (p34): the other way round, a school or library paying later
+        A.viewOn('owed')
+          ? h('p', { class: 'small' }, h('a', { href: '#/owed' }, 'Customers who owe the store: Owed to us ›'))
+          : null,
       ),
     );
+    // fixp1 (p04): after a takeover an empty list may only mean the last manager kept the bills on paper
+    if (!list.length && A.takeoverNote) {
+      const tn = A.takeoverNote('bills');
+      if (tn) v.append(tn);
+    }
     // things that need you but aren't a bill (a declined card)
     const notes = c.billNotes.filter(n => !n.done);
     if (notes.length)
@@ -1585,6 +1596,62 @@
         });
       return out;
     });
+  // fixp5 (p13): nothing showed rent coming up when nobody had added it on Bills. A repeat bill is guessed from Expenses:
+  // the same payee (or category) paid in 2 of the last 3 months within 3 days of the same day of the month. Only a guess,
+  // and only for the next 7 days; anything already on Bills with a due date, payroll and stock orders are left out.
+  const SKIPCAT = ['Payroll', 'Payroll taxes', 'Inventory purchases', 'Food and ingredients', 'Owner draw or personal'];
+  A.usualBills = () => {
+    const t0 = today(),
+      k0 = t0.slice(0, 7),
+      mk = i => isoDay(new Date(+k0.slice(0, 4), +k0.slice(5, 7) - 1 + i, 1, 12)).slice(0, 7),
+      last3 = [mk(-1), mk(-2), mk(-3)],
+      day = x => +x.date.slice(8, 10),
+      key = x => String(x.payee || (SKIPCAT.includes(x.cat) ? '' : x.cat) || '').trim(),
+      known = accounts()
+        .filter(a => a.due)
+        .map(a => String(a.who || a.name).toLowerCase()),
+      groups = {};
+    const lc = v =>
+        String(v || '')
+          .trim()
+          .toLowerCase(),
+      mine = (S().exp || []).filter(x => x.site === S().site && x.date && +x.amt > 0 && !x.notStore);
+    mine.filter(key).forEach(x => (groups[key(x).toLowerCase()] = groups[key(x).toLowerCase()] || []).push(x));
+    const out = [],
+      repeat = g =>
+        !!groups[g] && new Set(groups[g].map(x => x.date.slice(0, 7)).filter(m => last3.includes(m))).size >= 2;
+    Object.entries(groups).forEach(([k, L]) => {
+      if (known.includes(k)) return;
+      const old = L.filter(x => last3.includes(x.date.slice(0, 7)));
+      let best = null;
+      old.forEach(x => {
+        const n = new Set(old.filter(y => Math.abs(day(y) - day(x)) <= 3).map(y => y.date.slice(0, 7))).size;
+        if (n >= 2 && (!best || n > best.n)) best = { d: day(x), n };
+      });
+      if (!best) return;
+      const on = m =>
+        m + '-' + String(Math.min(best.d, new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate())).padStart(2, '0');
+      // fixp6 (p13): rent logged this month under another payee ("Pine St Properties") still left "Rent around Jan 1".
+      // An expense with the same payee, or the same category (unless another repeat payee's), dated that month, in the
+      // 10 days before the day, or covering that month, counts as paid.
+      const cats = new Set(L.map(x => x.cat).filter(c => c && c !== 'Other' && !SKIPCAT.includes(c))),
+        pays = new Set(L.map(x => lc(x.payee)).filter(Boolean));
+      const paidFor = d =>
+        mine.some(
+          x =>
+            (pays.has(lc(x.payee)) || (cats.has(x.cat) && !(lc(x.payee) !== k && repeat(lc(x.payee))))) &&
+            (x.date.slice(0, 7) === d.slice(0, 7) ||
+              x.covers === d.slice(0, 7) ||
+              (x.date >= addDays(d, -10) && x.date <= d)),
+        );
+      let due = on(k0) < addDays(t0, -3) ? on(mk(1)) : on(k0);
+      if (paidFor(due)) due = due.slice(0, 7) === k0 ? on(mk(1)) : '';
+      if (!due || paidFor(due) || due > addDays(t0, 7)) return;
+      const last = L.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+      out.push({ name: key(last), due, last: +last.amt, cat: last.cat || '', payee: last.payee || '' });
+    });
+    return out.sort((a, b) => a.due.localeCompare(b.due));
+  };
   if (A.addScreenTips)
     A.addScreenTips({
       bills:

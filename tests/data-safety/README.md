@@ -12,6 +12,8 @@ exactly like the live Supabase (base files + `supabase/go-live-everything.sql`).
   sign-out, a different person on the same tablet.
 - `staff-test.js`: Front desk on a phone and the owner on a computer at once: masking, clock in/out (offline too),
   costs and other people's hours survive staff saves.
+- `gift-test.js`: a gift card on two front desk devices (one of them offline) and a manager: names, a card used twice, a
+  manager's PIN. Needs a fresh database each run.
 - `photos-test.js`: a photo taken offline reaches the shared copy and shows on another device.
 - `every-form-test.js`: fills in and submits every form on every screen, then reports where each entry ended up
   (`WHO=staff@test.local` for Front desk; `ONLY=compare,guides` for some screens).

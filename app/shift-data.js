@@ -287,7 +287,14 @@
     steps:['Add the event: date, time, host.','Pick the books or items to have ready.','Tell customers (social post, sign, rewards message).','On the day: count who came.','Log it so it counts in the impact report.'],
     numbers:[['Revenue local independents recirculate locally','47.7%'],['Revenue chains recirculate locally','13.6%']],
     roles:{lead:'Run the day and count who came.', manager:'Plan the stock for each event.', owner:'Use the impact report when you talk to the city, the paper or a grant.'},
-    deep:[{t:'Why count who came', p:['A number turns "we do lots for the town" into a sentence a grant committee can use.']}],
+    deep:[{t:'Why count who came', p:['A number turns "we do lots for the town" into a sentence a grant committee can use.']},
+      {t:'Running a book club or a signing (rough guide, not a study)', p:['These are common bookstore habits, not tested rules. Use what fits your store.',
+        '1. Pick the date and the book 4 to 6 weeks ahead, so copies can arrive. Plan it under Events: the copies line says how many to order.',
+        '2. Take names at the counter. A free sign-up is a soft yes, so some people won\'t come. A small ticket, or the book bought ahead, makes more of them show up.',
+        '3. Two days before, text or email everyone the date, time and book. The app builds the message; you send it.',
+        '4. On the day: books by the register, a sign-up sheet for the next one, and someone counting who came.',
+        '5. Signings: ask the publisher or the author how many books to have and whether unsold ones can go back. Get it in writing.',
+        '6. After: log how many came and what sold. The log fills in from the plan.']}],
     ev:[['Local independent retailers recirculated 47.7% of their revenue locally, chains 13.6% (survey 2011-2012).', 'Civic Economics with the American Booksellers Association', CIVIC, 'some']],
     links:[['Events','#/events'],['Community impact','#/impact']], sources:[CIVIC],
     unsure:['The study was commissioned by the booksellers\' association, and it measures local spending, not event sales.']},
@@ -407,7 +414,7 @@
     ]}
   });
   Object.assign(B.learnAt, {social:['reviews'], compare:['compare','pivot'],
-    rewards:['rewards','regulars'], teamvoice:['teamvoice'], events:['events'], calendar:['events'], impact:['events'],
+    rewards:['rewards','regulars'], teamvoice:['teamvoice'], events:['events'], signups:['events'], calendar:['events'], impact:['events'],
     skills:['skills'], training:['skills','checklist'], quests:['skills'], myday:['skills']});
   // More existing lessons on their screens (coverage audit, second pass)
   Object.entries({mileage:['writeoffs','records'], buyhistory:['orderonce'], orders:['takeorder','allin'], customers:['regulars'], titles:['listorder'],
@@ -424,6 +431,6 @@
     taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], household:['ownerpay','incometax'], payroll:['hiring'],
     payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], moneymap:['cash','bills'], safe:['cash','drawer'],
     bizinfo:['structure','licenses'], records:['records'], importrec:['records'], vendorsetup:['contracts'], opps:['help'], decide:['cash'],
-    taxsum:['salestax','incometax']};
+    taxsum:['salestax','incometax'], yearpack:['records','salestax','incometax']};
   Object.entries(ONSCREEN).forEach(([view, ids]) => { if (!B.learnAt[view]) B.learnAt[view] = ids; if (B.tipAt) delete B.tipAt[view]; });
 })();

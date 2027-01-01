@@ -170,7 +170,8 @@ const ok = (c, m) => {
     SSApp.save(true);
   });
   await go('#/jot');
-  t = await main();
+  // screen-reader-only words on its buttons (": Wants the new…") name the same note: count what is shown
+  t = await page.evaluate(() => { const m = document.querySelector('main').cloneNode(true); m.querySelectorAll('.sr').forEach(x => x.remove()); document.body.append(m); const s = m.innerText; m.remove(); return s; });
   ok((t.match(/Wants the new lighthouse book/g) || []).length === 1, 'the note shows once on the page (' + (t.match(/Wants the new lighthouse book/g) || []).length + ')');
   ok(/Saved by you today/.test(t), 'it is under Saved by you today');
 
