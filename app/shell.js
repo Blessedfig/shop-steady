@@ -90,7 +90,7 @@
   }
   // Database and network messages in plain words, so nobody sees "JWT expired" or "violates check constraint".
   const PLAIN = [
-    [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection right now. Your change is kept on this device and goes through when you\'re back online.'],
+    [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection right now, so that did not go through. Nothing you typed is lost: try again once you\'re back online.'],
     [/jwt expired|invalid jwt|refresh token|session.*(missing|expired)/i, 'Your sign-in ran out. Sign out and back in, then try again.'],
     [/\bnot-member\b/, 'This login is not on the store\'s team list. Ask the owner to add you under Team logins.'],
     [/\bbig-removal\b/, 'That would remove most of a shared list, so it was not saved. A store manager can make big clean-ups.'],
@@ -1214,7 +1214,8 @@
     const feat = FEATURE[name] || 'This part of the app', soon = ' Everything else works, and you can do this by hand meanwhile.';
     if (code === 'ai-cap'){ if (A.ai) A.ai.noteCap(); msg = feat+' uses AI, and this month\'s AI help is used up. It comes back on the 1st.'+soon; }
     else if (code === 'ai-off') msg = feat+' uses AI, and this store runs without the app\'s AI.'+soon;
-    else if (navigator.onLine === false) msg = 'You\'re offline. '+feat+' needs the internet; it works again once you\'re back online.'+soon;
+    else if (navigator.onLine === false || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message) && A.offline && !(await A.offline.reach())))
+      msg = (navigator.onLine === false ? 'You\'re offline. ' : 'The store\'s server can\'t be reached right now. ')+feat+' needs the internet; it works again once you\'re back online.'+soon;
     else if (/not-configured|no-key/.test(code || '')) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'bad-key') { msg = feat+' stopped working: its account key was turned down. It needs a fresh key.'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'limit') msg = 'That\'s today\'s limit for this login. It resets tomorrow.';

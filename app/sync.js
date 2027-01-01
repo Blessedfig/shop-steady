@@ -129,7 +129,9 @@
     if (PRIVATE.includes(k) && !(role === 'owner' || role === 'manager')) return false;
     if (OWNER_ONLY.includes(k) && role !== 'owner') return false;
     return shareable(k); }
-  const waiting = () => sb ? SHARED.filter(mine).length : 0;
+  // Changes that don't live in a shared area: outbox.js (books, papers, vendors) and store facts (facts.js)
+  const elsewhere = () => (A.outbox ? A.outbox.count() : 0) + (A.facts && A.facts.waiting ? A.facts.waiting() : 0);
+  const waiting = () => sb ? SHARED.filter(mine).length + elsewhere() : 0;
   // Wave 11 (zv344 #7): what the offline line counts: the records changed, not every area a save touched
   const idsOf = (d, out = {}, at = '', depth = 0) => { if (!d || typeof d !== 'object' || depth > 5) return out;
     if (Array.isArray(d)) d.forEach(x => isObj(x) && x.id != null ? (out[at+'#'+x.id] = JSON.stringify(x)) : idsOf(x, out, at, depth + 1));
@@ -137,7 +139,7 @@
     return out; };
   const changedRecs = (a, b) => { const x = idsOf(a), y = idsOf(b); return new Set([...Object.keys(x), ...Object.keys(y)].filter(k => x[k] !== y[k])).size; };
   const changes = () => { if (!sb) return 0; const S = A.state();
-    return SHARED.filter(k => !SYSTEM.includes(k) && mine(k)).reduce((n, k) => n + Math.max(1, changedRecs(base[k], S[k])), 0); };
+    return SHARED.filter(k => !SYSTEM.includes(k) && mine(k)).reduce((n, k) => n + Math.max(1, changedRecs(base[k], S[k])), 0) + elsewhere(); };
   // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
   // Round 44 (zv210, council r91): a waiting redraw fired 300 ms after a box lost focus, which is right after a tap on
   // the form's button, and wiped the warning that tap had just shown. It now also waits 1.5 s after the last tap or key.
@@ -305,6 +307,8 @@
       }
       saveVer(); A.save(true);
       if (stuck) throw new Error('busy');
+      if (A.facts && A.facts.waiting && A.facts.waiting()) await A.facts.flush();
+      if (A.outbox && A.outbox.count() && await A.outbox.pump()) sentAny = true;
       if (bad){ console.error('Not saved: ' + bad); throw new Error(bad.replace(/^\w+: /, '')); }
       // Dec 27 anchor 9 (a03): not the bare word "Saved", which sat in the header above every Save button
       status(turned ? 'Sent, but the server kept part of it as it was. See the screen.' : '✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
@@ -342,7 +346,7 @@
   const WHO = 'shop-steady-who';
   let epoch = 0; // goes up each time the copy is taken off, so an answer still on its way can't put it back
   // What stays: how this device is set up (store tablet, help level, scanner), never what the store's people typed or read.
-  const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
+  const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-outbox','shop-steady-facts-wait','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
     'shop-steady-dev','shop-steady-scan','shop-steady-mode','shop-steady-helpwho','shop-steady-tips','shop-steady-fullapp','shop-steady-uses','shop-steady-keephelp','shop-steady-fadeoffer','shop-steady-alerts',
     'shop-steady-jot-first','shop-steady-learnthis-hide','shop-steady-setup-hidden','stube-store','stube-device','stube-quickstart-hidden','ss-stay-signed-in','ss-last-active',
     'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login','ss-demo-left']);
@@ -359,6 +363,7 @@
       tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); done(); }; }; } catch(e){ done(); } });
   async function forget(o){
     epoch++;
+    if (A.facts && A.facts.park) A.facts.park(!!(o && o.drop));
     const S = A.state();
     [...SHARED, ...LOCAL, 'catalog', 'loanready', 'kioskWho', 'tapId', 'ownTier'].forEach(k => { delete S[k]; });
     Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
@@ -372,6 +377,7 @@
     IDB.db = null;
     await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });
     await dropPhotos(o && o.drop ? [] : pending());
+    if (A.outbox) await A.outbox.forget(!!(o && o.drop));
     if (o && o.drop) await clearStore('shop-steady-count', 'kv', []); // the product list a removed person loaded
     A.demoLeft = false; try { localStorage.removeItem('ss-demo-left'); } catch(e){} // last: until here, closing the app halfway means start over
   }
@@ -424,7 +430,7 @@
     // again, masked), unless a change of their own is still waiting in it; and the facts, sales and photos kept here.
     if ((RANK[before] || 0) > (RANK[role] || 1)){
       if (role !== 'manager') ['gift','usedin'].concat(role === 'staff' ? ['shifts','inv','receiving','oneoff','intake'] : []).forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
-      if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); }
+      if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); if (A.outbox) await A.outbox.clearSeen(); }
     }
     // Receipts someone below manager logged before they had a way out (taxlog.js handIn): in the shared tax area a manager checks them
     if (off.includes('exp')){ const had = new Set((base.exp || []).map(x => x.id)), L = (S.exp || []).filter(x => x && x.status === 'pending' && !had.has(x.id));

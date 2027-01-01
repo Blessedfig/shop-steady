@@ -351,9 +351,11 @@
   async function send(op){
     // Wave 10 (zv331): the store facts not loaded yet (sign-in still loading): keep it waiting, like offline, and show
     // it meanwhile (info); start() sends it once the server copy is in
-    if (!sb || !live){ cache.pending.push(op); keep(); return op.args.p && op.args.p.id; }
+    op.who = meTag();
+    const waits = () => { cache.pending.push(op); keep(); if (A.offline) A.offline.label('Store facts'); if (A.onSaved) A.onSaved(); return op.args.p && op.args.p.id; };
+    if (!sb || !live) return waits();
     try { return await call(op.fn, op.args); }
-    catch(e){ if (offline(e)){ cache.pending.push(op); keep(); return op.args.p && op.args.p.id; } throw e; }
+    catch(e){ if (offline(e)) return waits(); throw e; }
   }
   async function set(k, v, o){ o = o || {};
     const s = o.site || site0(), f = F[k];
@@ -439,11 +441,34 @@
       const app = document.getElementById('app'); if (!typing && app && !app.hidden) { try { A.keepTyped = true; A.route(); } catch(e){ console.error(e); } } }, 0);
     return true;
   }
-  async function flush(){
-    if (!sb || !cache.pending.length) return;
-    const ops = cache.pending.splice(0); keep();
-    for (const op of ops){ try { await call(op.fn, op.args); } catch(e){ if (offline(e)){ cache.pending.push(op); } else toast('A change to your store facts could not be saved: ' + errText(e)); } }
-    keep();
+  // Changes to the facts that wait for a connection. Each belongs to the person who made it, and comes off this device's
+  // list only once the server has it (it used to come off first, so closing the app in that moment lost it).
+  const meTag = () => A.sync && A.sync.tag && A.myEmail ? A.sync.tag(A.myEmail) : '';
+  const own = op => !op.who || op.who === meTag();
+  const waiting = () => A.demo ? 0 : cache.pending.filter(own).length;
+  let flushing = null;
+  const flush = () => flushing || (flushing = flushOwn().finally(() => { flushing = null; }));
+  async function flushOwn(){
+    if (!sb) return;
+    for (const op of cache.pending.filter(own)){
+      try { await call(op.fn, op.args); }
+      catch(e){ if (offline(e)) throw e; toast('A change to your store facts could not be saved: ' + errText(e)); }
+      cache.pending = cache.pending.filter(x => x !== op); keep();
+    }
+  }
+  // Signing out with changes still waiting: they are set aside for the same person's next sign-in here (sync.js forget)
+  const AWAY = 'shop-steady-facts-wait';
+  const aside = () => { try { return JSON.parse(localStorage.getItem(AWAY) || '{}') || {}; } catch(e){ return {}; } };
+  function park(drop){
+    const all = aside(), me = (cache.pending.find(op => op.who) || {}).who || meTag();
+    if (drop) delete all[me]; else if (cache.pending.length) all[me] = (all[me] || []).concat(cache.pending);
+    try { if (Object.keys(all).length) localStorage.setItem(AWAY, JSON.stringify(all)); else localStorage.removeItem(AWAY); } catch(e){}
+    cache = blank(); live = false;
+  }
+  function unpark(){
+    const all = aside(), me = meTag(); if (!me || !all[me]) return;
+    cache.pending = all[me].concat(cache.pending); delete all[me]; keep();
+    try { if (Object.keys(all).length) localStorage.setItem(AWAY, JSON.stringify(all)); else localStorage.removeItem(AWAY); } catch(e){}
   }
 
   // ---------- one-time move of old values into the facts ----------
@@ -485,6 +510,7 @@
   async function start(client){
     sb = client;
     // a staff login never keeps a copy of facts above its level (for example after a manager used this phone)
+    unpark();
     try { await flush(); await pull(); await flush(); } catch(e){ /* offline: the device copy keeps working */ live = !!(cache.rank); }
     if (live){ const n = await migrate().catch(() => 0); if (n) toast('Moved ' + n + ' store fact' + (n === 1 ? '' : 's') + ' into one place. See Store facts.'); }
     setInterval(() => { if (document.visibilityState === 'visible') pull().catch(() => {}); }, 60000);
@@ -837,7 +863,7 @@
     if (!ar && fee == null && !who) return '';
     return 'Our local delivery: ' + [ar, fee == null ? '' : +fee === 0 ? 'free' : A.money(+fee) + ' fee', who].filter(Boolean).join(' · ') + '. Orders and the fee go through Shopify.'; };
   A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, closedKeys, closedDay, setClosedDays, weekFor, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
-    routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
+    routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, waiting, park, migrate, editor};
   A.floorZones = floorZones;
   A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],
     views:{facts:{t:'Store facts', ic:'🧱', render:view, min:'lead', area:'settings', group:'This store'}}});

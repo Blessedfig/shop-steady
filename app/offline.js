@@ -211,6 +211,13 @@
       fails = failing(),
       n = count(),
       stale = !fresh();
+    const no = A.outbox ? A.outbox.refused() : 0; // the server turned these down: they stay until someone deals with them
+    if (!off && !fails && no) {
+      bar.hidden = false;
+      bar.className = 'netbar';
+      bar.replaceChildren(h('span', null, no + (no === 1 ? ' entry was' : ' entries were') + ' not saved to the store.'), h('div', { class: 'offlist' }, h('ul', null, A.outbox.refusedList())));
+      return;
+    }
     if (!off && !fails && n) {
       bar.hidden = true; // sending as usual
       return;
@@ -434,7 +441,7 @@
   // notSent(area, id): the signal is out and this record is only on this device (a line on the screen says "not sent yet")
   const notSent = (k, id) => queued() && !!id && !!A.sync.onServer && !A.sync.onServer(k, id);
   const held = () => queued() && count() > 0;
-  A.offline = { queued, held, notSent, label, tally, where: () => 'this ' + dev(), count, items: () => items().slice(), word: () => (queued() ? WORD() : '') };
+  A.offline = { queued, held, notSent, reach, label, tally, where: () => 'this ' + dev(), count, items: () => items().slice(), word: () => (queued() ? WORD() : '') };
   watch();
   paint();
 })();
