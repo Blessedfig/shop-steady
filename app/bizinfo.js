@@ -209,6 +209,20 @@
       p = A.state().bizDemo || DEMO; // the demo keeps what was saved on this device (zv288)
     } else {
       const r = await A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' });
+      // These hold tax numbers, so no copy is kept on the device: with no connection, the parts that are store facts can
+      // still be changed there, and the rest is on the store's own papers.
+      if (r.error && A.netFail(r.error))
+        return body.replaceChildren(
+          A.offCard({
+            what: 'Business details',
+            many: false,
+            by: 'store name, phone, address, website and hours can be changed on Store facts and go up by themselves later. Tax and permit numbers are never kept on this device: read them off the papers in your folder or binder.',
+            hand: [
+              ['Store facts', '#/facts'],
+              ['Business papers', '#/papers'],
+            ],
+          }),
+        );
       if (r.error) {
         body.replaceChildren(
           h(
@@ -561,8 +575,11 @@
       if (!first) PER.forEach(k => (send[k] = raw[k] ?? ''));
       const r = await A.sb.rpc('business_profile_save', { p: send });
       if (r.error) {
-        status.textContent = 'Not saved: ' + r.error.message;
-        return toast(r.error.message);
+        const why = A.netFail(r.error)
+          ? "no connection right now. Everything you typed is still on this screen: keep it open and save again once you're back online."
+          : A.plain(r.error.message);
+        status.textContent = 'Not saved: ' + why;
+        return toast('Not saved: ' + why);
       }
       try {
         // the phone is a store fact too (Store facts showed it as not set, zv255); the database keeps the rest in step
@@ -708,7 +725,8 @@
     if (!live()) p = A.state().bizDemo || null;
     else {
       const r = await A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' });
-      p = r.error ? null : r.data || null;
+      // no connection: what the store facts hold (name, address, phone) still prints; the rest is left blank to write in
+      p = r.error ? (A.netFail(r.error) ? { _off: true } : null) : r.data || null;
     }
     if (!p) return null;
     const sid = A.state().site,
