@@ -501,10 +501,12 @@
       nIn = items().filter(i => !i.x.seen).length,
       toInbox = e => {
         const c = document.getElementById('inboxcard'),
-          d = c && c.closest('details');
+          up = [];
         if (!c) return;
         e.preventDefault();
-        if (d) d.open = true;
+        // every fold around it: Expert puts "More on Today" inside "More tools", so opening one showed nothing (Jan 2027)
+        for (let d = c.closest('details'); d; d = d.parentNode.closest('details')) up.push(d);
+        up.forEach(d => (d.open = true));
         c.scrollIntoView({ block: 'start' });
       };
     if (inOn && nIn)
