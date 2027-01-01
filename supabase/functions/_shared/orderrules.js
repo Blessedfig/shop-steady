@@ -5867,7 +5867,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           'Tell them now, give the soonest date, and let them choose.',
         ),
       );
-    if (r.noneOk && opts.some(o => o.margin != null))
+    if (r.noneOk && opts.some(o => o.margin != null && (o.open || !LO.ownAccounts(set))))
       card.append(
         h(
           'p',
@@ -5919,7 +5919,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           price
             ? h('p', { style: 'font-size:1.15rem' }, '“' + quoteText(choice, price, A.fmtDate) + '”')
             : hint('Add the list price to get the words to say.'),
-          price ? payBox(d, choice, price, redraw) : null,
+          // the link is a Shopify checkout, so a store on another register isn't offered one
+          price && (A.demo || !A.usesShopify || A.usesShopify() || d.pay) ? payBox(d, choice, price, redraw) : null,
           price && A.depositFor && !(d.pay && d.pay.url) ? depositBox(d, price, choice) : null,
           r.fastest && r.fastest !== choice
             ? h(
