@@ -312,6 +312,15 @@
     return c;
   }
 
+  // First time here with no connection: nothing was kept to show
+  const noNet = retry =>
+    A.offCard({
+      what: 'Live sales from Shopify',
+      many: true,
+      by: 'the register has every sale. In Shopify POS tap Orders. Count the drawer the usual way; the card total is on the POS day report.',
+      hand: [['Count the drawer', '#/till']],
+      retry,
+    });
   async function render(v) {
     stop();
     v.append(
@@ -331,7 +340,18 @@
       );
       return;
     }
-    const st = (await A.sb.rpc('shopify_status')).data;
+    // with no connection this read as "Shopify is not connected yet"
+    let st;
+    try {
+      st = (
+        await A.outbox.seen('shopify-status', () =>
+          A.sb.rpc('shopify_status').then(r => (r.error ? Promise.reject(r.error) : r.data)),
+        )
+      ).data;
+    } catch (e) {
+      if (e.offline || A.netFail(e)) return v.append(noNet());
+      st = null;
+    }
     if (!st || !st.connected) {
       v.append(
         h(
@@ -402,13 +422,21 @@
 
     let lastSync = st.orders_at;
     async function load() {
-      const r = await A.sb
-        .from('shopify_orders')
-        .select('*')
-        .eq('day', day)
-        .order('at', { ascending: false })
-        .limit(1000);
+      const asked = day;
+      const r = await A.outbox
+        .seen('checkout-' + day, () =>
+          A.sb
+            .from('shopify_orders')
+            .select('*')
+            .eq('day', asked)
+            .order('at', { ascending: false })
+            .limit(1000)
+            .then(x => (x.error ? Promise.reject(x.error) : x.data)),
+        )
+        .catch(error => ({ error }));
+      if (asked !== day) return; // another day was picked meanwhile
       box.textContent = '';
+      if (r.error && (r.error.offline || A.netFail(r.error))) return box.append(noNet(load));
       if (r.error) {
         box.append(
           h(
@@ -428,6 +456,7 @@
       const list = r.data || [],
         t = totals(list);
       when.textContent = 'Sales checked ' + (lastSync ? clock(lastSync) : 'not yet');
+      if (r.old) box.append(A.outbox.asOf(r));
       box.append(dayCard(t), payCard(t), hourCard(list), receiptsCard(list));
     }
     async function pull(quiet) {
@@ -436,7 +465,12 @@
         lastSync = new Date().toISOString();
         if (!quiet) toast((x.notes || []).join(' · ') || 'Up to date');
       } catch (e) {
-        if (!quiet) toast('Did not work: ' + e.message);
+        if (!quiet)
+          toast(
+            A.netFail(e)
+              ? 'Checking Shopify needs the internet. These are the sales read before.'
+              : 'Did not work: ' + e.message,
+          );
       }
       await load();
     }
@@ -483,6 +517,10 @@
       .select('total,sales,payments,cancelled')
       .eq('day', isoDay(new Date()))
       .limit(1000)
+      .then(
+        x => x,
+        error => ({ error }),
+      )
       .then(({ data, error }) => {
         c.lastChild.remove();
         if (error) return c.remove();
