@@ -345,12 +345,12 @@
       fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });
       const view = async () => { try { let img = await R.get(x).catch(() => null); if (!img && typeof x.receipt === 'string' && A.photos) img = await A.photos.get(x.receipt); if (!img) return toast('No photo found (a photo from Tax records stays on the phone that took it)'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
       return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+coverSay(x)+(x.unit?' · '+x.unit:'')+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
-        A.expCredit && A.expCredit(x) ? h('div',{class:'small'}, h('span',{class:'chip amber crpend'},'Credit pending '+money(A.expCredit(x))), ' ', h('a',{href:'#/shipment/'+x.ship},'See the claim')) : null,
+        A.expCredit && A.expCredit(x) ? h('div',{class:'small'}, h('span',{class:'chip amber crpend'},'Credit pending '+money(A.expCredit(x))), ' ', h('a',{href:'#/damage/'+x.ship},'See the claim')) : x.credit && x.ship ? h('div',{class:'small'}, h('a',{href:'#/damage/'+x.ship},'See the claim')) : null,
         m ? h('div',{class:'small'}, (m.share === 1 ? 'All counts' : m.share ? 'Half counts' : 'Does not count') + ' (' + money((+x.amt||0) * m.share) + ') · ' + m.t + (x.who ? ' · ' + x.who : '') + (x.why ? ' · ' + x.why : '')) : null,
         need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'}, !x.receipt && noRcptOk(x) ? 'No receipt (bank transfer or lease)' : 'Proof complete')),
         h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:view},'See receipt') : null, fi,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>fi.click()}, x.receipt ? 'Replace receipt photo' : 'Add receipt photo'),
-          h('button',{class:'linkbtn small',type:'button','aria-expanded':'false','aria-label':'Edit the '+money(x.amt)+' '+x.cat+' expense',onclick:e=>editExp(x, e.currentTarget)},'Edit'),
+          x.credit ? null : h('button',{class:'linkbtn small',type:'button','aria-expanded':'false','aria-label':'Edit the '+money(x.amt)+' '+x.cat+' expense',onclick:e=>editExp(x, e.currentTarget)},'Edit'), // fixp18: a vendor credit (minus) is changed on its claim
           h('button',{class:'linkbtn small',type:'button','aria-label':'Remove the '+money(x.amt)+' '+x.cat+' expense',onclick:() => removeExp(x)},'Remove')),
         copyOf(x) ? h('div',{class:'small expcopy'}, h('span',{class:'chip amber'},'Maybe typed twice'), ' Same amount and '+(x.payee ? 'payee' : 'note')+' as '+A.fmtDate(copyOf(x).date).replace(/, \d{4}$/, '')+'. ',
           h('button',{class:'btn ghost sm',type:'button',onclick:() => removeExp(x)},'Remove the copy')) : null,
@@ -409,7 +409,10 @@
     // w37 (a04): the day it came too: "Got Dec 28 · due Jan 7"
     const sd = d => A.fmtDate(d).replace(/, \d{4}$/, ''), gotOf = a => a.got;
     const billLine = a => h('div',{class:'item billdue'}, h('b',null,money(+a.balance)+' · Bill, '+(gotOf(a) ? 'got '+sd(gotOf(a))+' · ' : '')+'due '+sd(a.due)+' (not paid yet)'),
-      h('span',{class:'small muted'}, [a.name, a.cat, a.note].filter(Boolean).join(' · ')), h('div',{class:'small'}, h('a',{href:'#/bills'},'Pay it on Bills and accounts ›')), yearEndLine(a));
+      h('span',{class:'small muted'}, [a.name, a.cat, a.note].filter(Boolean).join(' · ')),
+      // fixp18 (p42): a shipment's bill with a claim open: what to pay once the credit comes
+      a.ship && A.expCredit && A.expCredit(a) ? h('div',{class:'small'}, h('span',{class:'chip amber crpend'},'Credit pending '+money(A.expCredit(a))), ' Pay '+money(Math.max(0, +a.balance - A.expCredit(a)))+' after it. ', h('a',{href:'#/damage/'+a.ship},'See the claim')) : null,
+      h('div',{class:'small'}, h('a',{href:'#/bills'},'Pay it on Bills and accounts ›')), yearEndLine(a));
     v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, bills.map(billLine), mine.slice(0, 60).map(line)),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Unit','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.unit||'',x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
   }

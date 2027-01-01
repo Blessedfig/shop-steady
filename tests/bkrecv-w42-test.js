@@ -148,7 +148,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await step('5b', async () => {
     await go('#/damage/w42s', 'manager');
     // fixp2 (b04): the claim sent is one card; its answer covers every line in it
-    await page.locator('main .sentclaim button', { hasText: 'Credit or refund received' }).first().click(); await page.waitForTimeout(500);
+    await page.locator('main .sentclaim button', { hasText: 'Credit or refund received' }).first().click(); await page.waitForTimeout(300);
+    await page.locator('main form.crask button', { hasText: 'Save the credit' }).click(); await page.waitForTimeout(500); // fixp18: the amount is asked first
     ok((await ship('w42s')).claims.every(c => c.outcome && c.outcome.k === 'credited'), '5. one answer for the claim settles both lines');
     await go('#/shipment/w42s', 'manager');
     ok(!/Credit pending/.test(await main()), '5. settled: no credit pending on the shipment');
@@ -162,7 +163,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       claimed: { at: '2026-12-31T10:00:00.000Z', by: 'Owner', note: '' }, lines: [{ id: 'lm', code: '9780000000059', t: 'Cave Book', qty: 2, got: 1, bad: 0, cost: 5 }], charges: [], by: 'Owner' }); SSApp.save(true); });
     await go('#/shipment/w42m', 'owner');
     ok(/Credit pending \$5\.00/.test(await main()), '5. a claim marked sent shows its credit pending');
-    await page.locator('main button', { hasText: 'Credit came' }).click(); await page.waitForTimeout(500);
+    await page.locator('main button', { hasText: 'Credit came' }).click(); await page.waitForTimeout(300);
+    await page.locator('main form.crask button', { hasText: 'Save the credit' }).click(); await page.waitForTimeout(500); // fixp18: the amount is asked first
     ok(!/Credit pending/.test(await main()), '5. "Credit came" clears it');
     await go('#/shipment/w42m', 'lead');
     ok(true, '5. lead view opens');

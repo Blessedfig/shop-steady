@@ -515,6 +515,32 @@
         'Started ' + A.fmtDate(x.at) + ' by ' + x.by + '.',
       ),
     );
+    // fixp18 (p42): a box started with no number read just "Checked in": type the order, invoice or replacement number
+    if (!x.ref && can(LEAD)) {
+      const rf = h(
+        'form',
+        { class: 'row rcvref' },
+        h('input', {
+          type: 'text',
+          name: 'ref',
+          maxlength: '60',
+          'aria-label': 'Order or invoice number',
+          placeholder: 'Order or invoice number',
+        }),
+        h('button', { class: 'btn ghost sm', type: 'submit' }, 'Save number'),
+      );
+      rf.addEventListener('submit', e => {
+        e.preventDefault();
+        const r = String(new FormData(rf).get('ref') || '').trim();
+        if (!r) return;
+        fresh();
+        x.ref = r;
+        A.save();
+        toast('Saved: ' + r);
+        A.route();
+      });
+      v.append(rf);
+    }
     // add lines
     const fi = h('input', {
       type: 'file',
@@ -744,8 +770,82 @@
               'Everything on the list arrived',
             ),
           ),
+          x.file ? null : addOrdered(),
         ),
       );
+    // fixp18 (p42): no packing list: a book that was ordered but isn't in the box goes on as Ordered N, Received 0
+    function addOrdered() {
+      const tIn = h('input', {
+          type: 'text',
+          maxlength: '200',
+          autocomplete: 'off',
+          'aria-label': 'Title or ISBN ordered',
+        }),
+        nIn = h('input', {
+          type: 'number',
+          min: '1',
+          value: '1',
+          'aria-label': 'How many ordered',
+          style: 'width:5em',
+        });
+      const f = h(
+        'form',
+        { class: 'grid rcvaddord', hidden: true },
+        h('label', { class: 'f' }, 'Title or ISBN', tIn),
+        h('label', { class: 'f' }, 'How many ordered', nIn),
+        h('button', { class: 'btn sm', type: 'submit' }, 'Add the line'),
+      );
+      f.addEventListener('submit', e => {
+        e.preventDefault();
+        fresh();
+        const v0 = tIn.value.trim(),
+          n = Math.max(1, Math.round(+nIn.value || 1)),
+          code = isbnLike(v0) ? norm(v0) : 't:' + v0.toLowerCase();
+        if (!v0) return tIn.focus();
+        let l = x.lines.find(y => norm(y.code) === norm(code) || (!isbnLike(v0) && y.t && wkey(y.t) === wkey(v0)));
+        if (l) {
+          l.qty = n;
+          if (l.check === NOT_ON) delete l.check;
+        } else {
+          l = {
+            id: uid(),
+            code,
+            t: isbnLike(v0) ? '' : v0,
+            a: '',
+            qty: n,
+            cost: null,
+            price: null,
+            got: 0,
+            bad: 0,
+            quote: '',
+            check: '',
+          };
+          x.lines.push(l);
+          if (isbnLike(v0)) lookTitle(x.id, code, () => box.isConnected && redraw());
+        }
+        A.save();
+        tIn.value = '';
+        nIn.value = '1';
+        toast('Added: ' + nameOf(l.t, l.code) + ', ' + n + ' ordered');
+        draw();
+        tIn.focus();
+      });
+      const open = h(
+        'button',
+        {
+          class: 'btn ghost sm',
+          type: 'button',
+          'aria-expanded': 'false',
+          onclick: e => {
+            f.hidden = !f.hidden;
+            e.currentTarget.setAttribute('aria-expanded', String(!f.hidden));
+            if (!f.hidden) tIn.focus();
+          },
+        },
+        '+ Add a line you ordered (not in the box)',
+      );
+      return h('div', null, h('div', { class: 'row' }, open), f);
+    }
     // lines table
     const box = h('div', { class: 'tablewrap', tabindex: '0', role: 'region', 'aria-label': 'Shipment lines' });
     // Typing Received then tapping Damaged: redrawing the table at once would replace the box just tapped and lose
@@ -1001,6 +1101,27 @@
     // finish
     if (x.status !== 'done' && can(LEAD)) {
       const toExp = h('input', { type: 'checkbox', checked: showCost });
+      // fixp18 (p42): an invoice on terms is a bill to pay by its due day (Bills and accounts), not spent on arrival
+      const tm = termsOf(x.ven),
+        dueIn = h('input', {
+          type: 'date',
+          name: 'rcvdue',
+          'aria-label': 'Due on',
+          value: A.addDays(isoDay(new Date()), tm.days),
+        }),
+        paidR = h('input', { type: 'radio', name: 'rcvwhen', value: 'paid', checked: tm.now }),
+        dueR = h('input', { type: 'radio', name: 'rcvwhen', value: 'due', checked: !tm.now }),
+        payBox =
+          showCost && A.billAdd
+            ? h(
+                'div',
+                { class: 'row paidwhen rcvpaid', role: 'radiogroup', 'aria-label': 'Paid yet?' },
+                h('label', { class: 'small' }, paidR, ' Paid already'),
+                h('label', { class: 'small' }, dueR, ' Not paid yet, due on '),
+                dueIn,
+              )
+            : null;
+      if (payBox) toExp.addEventListener('change', () => (payBox.hidden = !toExp.checked));
       v.append(
         h(
           'div',
@@ -1009,6 +1130,7 @@
           showCost
             ? h('label', { class: 'checkrow' }, toExp, 'Add this invoice to Expenses (Inventory purchases)')
             : null,
+          payBox,
           h(
             'p',
             { class: 'small muted' },
@@ -1032,13 +1154,16 @@
                   if (ln && !isNaN(v)) ln[el.dataset.k] = v;
                 });
                 if (!x.lines.some(l => l.got)) return toast('Nothing has been checked in yet');
-                finish(x, showCost && toExp.checked);
+                const due = payBox && toExp.checked && dueR.checked ? dueIn.value : '';
+                if (payBox && toExp.checked && dueR.checked && !due) return toast('Pick the day the invoice is due.');
+                finish(x, showCost && toExp.checked, due);
                 A.timing && A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
                 // fixp12 (p26): series holds and "tell me when it's in", the same as Done checking in on the front desk
                 const n = heldNow(x);
                 A.save();
                 toast(
                   'Checked in' +
+                    (due ? '. Bill due ' + sd(due) + ' is in Bills and accounts' : '') +
                     (n
                       ? '. ' +
                         (can(MGR) ? n + ' for customers: see the top.' : heldSay(n) + ': a manager will text them.')
@@ -1053,6 +1178,10 @@
       );
     }
     if (x.status === 'done' && x.claimBy) v.append(claimCard(x));
+    if (x.status === 'done' && can(MGR)) {
+      const pc = billLater(x);
+      if (pc) v.append(pc);
+    }
     if (x.status === 'done')
       v.append(
         h(
@@ -1256,6 +1385,8 @@
           h('span', { class: 'small muted' }, 'Expenses has the full invoice until it comes.'),
         ),
       );
+    // fixp18 (p42): "Credit came" asks how much, then it is in Money (creditAsk)
+    const askSlot = h('div', { class: 'crslot' });
     if (cr && x.claimed)
       card.append(
         h(
@@ -1272,6 +1403,15 @@
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
+                  if (k === 'credited')
+                    return askSlot.replaceChildren(
+                      creditAsk(
+                        x,
+                        (x.claims || []).filter(c => !c.outcome),
+                        true,
+                        () => askSlot.replaceChildren(),
+                      ),
+                    );
                   x.settled = { k, at: new Date().toISOString(), by: A.me() };
                   A.save();
                   toast(OUTCOME[k]);
@@ -1282,11 +1422,32 @@
             ),
           ),
         ),
+        askSlot,
       );
     if (x.settled && x.claimed)
       card.append(
         h('p', { class: 'small muted' }, OUTCOME[x.settled.k] + ' · ' + A.fmtDate(x.settled.at.slice(0, 10))),
       );
+    if (can(MGR)) card.append(...creditLines(x));
+    // fixp18 (p42): the invoice on terms: what to pay once the credit is off
+    const bl = can(MGR) ? billFor(x) : null;
+    if (bl && +bl.balance > 0)
+      card.append(
+        h(
+          'p',
+          { class: 'small rcvbill' },
+          'Bill ' +
+            money(+bl.balance) +
+            ' due ' +
+            sd(bl.due) +
+            (cr
+              ? ': pay ' + money(Math.max(0, +bl.balance - cr)) + ' if the ' + money(cr) + ' credit comes first.'
+              : '.'),
+        ),
+      );
+    // fixp18 (p42): the shipment links to its claim page
+    if (x.claimed || (x.claims || []).length)
+      card.append(h('a', { class: 'small', href: '#/damage/' + x.id }, 'Open the claim ›'));
     if (!x.claimed && can(LEAD)) {
       const f = h(
         'form',
@@ -1434,8 +1595,8 @@
   };
   A.shipFix = shipFix;
   // fixp2 (p07): a manager finishes a front-desk count on the delivery screen too (frontdesk.js), the same way
-  A.shipFinish = (x, toExp) => {
-    finish(x, toExp);
+  A.shipFinish = (x, toExp, due) => {
+    finish(x, toExp, due);
     if (A.timing) A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
     A.save();
   };
@@ -1443,7 +1604,7 @@
   // items are marked In; anyone else: a count only, and the managers get one note (the same as the front desk's Done).
   const heldSay = n => (n === 1 ? '1 is held for a customer' : n + ' are held for customers');
   function heldNow(x) {
-    if (can(MGR)) return A.custArrivedIn ? A.custArrivedIn(x.lines, x.ven) : 0;
+    if (can(MGR)) return (A.custArrivedIn ? A.custArrivedIn(x.lines, x.ven) : 0) + ordersIn(x);
     const n = A.custHeldIn ? A.custHeldIn(x.lines) : 0;
     if (n && !x.heldNote && A.ownerAsk) {
       x.heldNote = n;
@@ -1460,12 +1621,56 @@
     }
     return n;
   }
+  // fixp18 (p42): good copies in this box that match open customer orders (ISBN or title), and short or damaged ones
+  // a customer waits on
+  const goodRows = x =>
+    x.lines.filter(l => (l.got || 0) > (l.bad || 0)).map(l => ({ code: l.code, t: l.t || typedT(l.code), why: 'in' }));
+  const ordersIn = x => {
+    const ids = new Set();
+    goodRows(x).forEach(r => ordersFor(r.code, r.t).forEach(m => ids.add(m.o.id)));
+    return ids.size;
+  };
+  // fixp18 (p42): a replacement box links back to the claim it answers (same vendor, same book, asked for new copies)
+  function replFor(x) {
+    const codes = new Set(x.lines.filter(l => l.got > 0 && l.code).map(l => norm(l.code)));
+    return here().filter(
+      y =>
+        y.id !== x.id &&
+        ruleFor(y.ven).name === ruleFor(x.ven).name &&
+        (ruleFor(x.ven).id !== 'other' || y.ven === x.ven) &&
+        (y.claims || []).some(
+          c => c.want !== 'refund' && c.sent && (!c.outcome || c.outcome.k === 'replaced') && codes.has(norm(c.code)),
+        ),
+    );
+  }
   function doneBits(x) {
     const c = x.lines.reduce((a, l) => a + Math.max(0, (l.got || 0) - (l.bad || 0)), 0),
       mgr = can(MGR),
       card = mgr && A.custArrivalCard ? A.custArrivalCard(x.lines) : null,
+      ords = custCard(x, goodRows(x), false),
+      late = custCard(x, lateRows(x), true),
       n = !mgr && A.custHeldIn ? A.custHeldIn(x.lines) : 0,
-      today = x.doneAt && isoDay(new Date(x.doneAt)) === isoDay(new Date());
+      today = x.doneAt && isoDay(new Date(x.doneAt)) === isoDay(new Date()),
+      codes = new Set(x.lines.filter(l => l.got > 0).map(l => norm(l.code))),
+      repl = replFor(x).map(y => {
+        const cs = y.claims.filter(k => k.want !== 'refund' && k.sent && !k.outcome && codes.has(norm(k.code)));
+        return h(
+          'p',
+          { class: 'small rcvrepl' },
+          'Replacement for the claim on ' + y.ven + (y.ref ? ' ' + y.ref : '') + '. ',
+          h('a', { href: '#/damage/' + y.id }, 'Open the claim ›'),
+          cs.length && can(LEAD)
+            ? [
+                ' ',
+                h(
+                  'button',
+                  { class: 'btn ghost sm', type: 'button', onclick: () => setOutcome(cs, 'replaced') },
+                  'Mark: replacement arrived',
+                ),
+              ]
+            : null,
+        );
+      });
     return [
       h(
         'div',
@@ -1480,14 +1685,87 @@
                 (n === 1 ? 'it' : 'them') +
                 ' aside for the hold shelf.',
             )
-          : !card && today
-            ? h('p', { class: 'small muted' }, 'No series hold or "tell me when it\'s in" matches these.')
+          : !card && !ords && today
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'No customer order, series hold or "tell me when it\'s in" matches these.',
+              )
             : null,
+        ...repl,
       ),
       card,
+      ords,
+      late,
     ].filter(Boolean);
   }
-  function finish(x, toExp) {
+  // fixp18 (p42): the invoice went in Expenses as paid on arrival, but the vendor bills on terms: make it a bill
+  function billLater(x) {
+    const e = (S().exp || []).find(y => y.ship === x.id && !y.credit && +y.amt > 0);
+    if (!e || !A.billAdd || billFor(x)) return null;
+    const dIn = h('input', {
+      type: 'date',
+      'aria-label': 'Due on',
+      value: A.addDays(String(e.date).slice(0, 10) || isoDay(new Date()), termsOf(x.ven).days),
+    });
+    const go = () => {
+      if (!dIn.value) return toast('Pick the day it is due.');
+      const ex = S().exp || [],
+        i = ex.indexOf(e);
+      if (i < 0) return;
+      ex.splice(i, 1);
+      if (A.closedChange) A.closedChange(e.date, -(+e.amt || 0), 'expense made a bill');
+      const b = A.billAdd({
+        name: e.payee || x.ven,
+        amt: +e.amt,
+        due: dIn.value,
+        got: e.date,
+        cat: e.cat,
+        note: e.note,
+      });
+      b.ship = x.id;
+      A.save();
+      A.route();
+      A.undoToast('Now a bill due ' + sd(dIn.value) + ', not spent until you pay it.', () => {
+        const acc = ((S().cashflow || {})[S().site] || {}).accounts || [],
+          j = acc.indexOf(b);
+        if (j >= 0) acc.splice(j, 1);
+        (S().exp = S().exp || []).splice(Math.min(i, S().exp.length), 0, e);
+        if (A.closedChange) A.closedChange(e.date, +e.amt || 0, 'bill made an expense again');
+        if (window.SSBills && SSBills.syncForecast) SSBills.syncForecast();
+        A.save();
+        A.route();
+      });
+    };
+    return h(
+      'details',
+      { class: 'card rcvlater' },
+      h('summary', null, 'Invoice not paid yet? Make it a bill'),
+      h(
+        'p',
+        { class: 'small' },
+        'Expenses has ' +
+          money(+e.amt) +
+          ' as paid on ' +
+          sd(e.date) +
+          '. If ' +
+          x.ven +
+          ' bills you later, make it a bill: it counts as spent the day you pay it.',
+      ),
+      h('label', { class: 'f' }, 'Due on', dIn),
+      h('button', { class: 'btn sm', type: 'button', onclick: go }, 'Make it a bill'),
+    );
+  }
+  // the vendor's terms (Vendors: "net 30"): days to pay. No "net N" on file: "Paid already" stays the first pick.
+  function termsOf(ven) {
+    const v = ((S().people && S().people.vendors && S().people.vendors[S().site]) || []).find(
+        y => y.name && (y.name === ven || wkey(y.name).split(' ')[0] === wkey(ven).split(' ')[0]),
+      ),
+      t = (v && v.terms) || '',
+      m = /net\s*(\d{1,3})/i.exec(t);
+    return { days: m ? +m[1] : 30, now: !m };
+  }
+  function finish(x, toExp, due) {
     x.lines = x.lines.filter(l => l.got || l.qty || l.bad || l.cost > 0); // fixp3 (p07): 0-copy lines not on the order go
     x.status = 'done';
     x.doneAt = new Date().toISOString();
@@ -1526,11 +1804,22 @@
       const amt =
         x.lines.reduce((a, l) => a + (l.qty || l.got || 0) * (l.cost || 0), 0) +
         x.charges.reduce((a, c) => a + (c.amount || 0), 0);
-      if (amt > 0)
+      const date = x.docDate && /^\d{4}-\d{2}-\d{2}$/.test(x.docDate) ? x.docDate : isoDay(new Date());
+      if (amt > 0 && due && A.billAdd) {
+        const b = A.billAdd({
+          name: x.ven,
+          amt: Math.round(amt * 100) / 100,
+          due,
+          got: date,
+          cat: 'Inventory purchases',
+          note: 'Shipment' + (x.ref ? ' ' + x.ref : '') + ' (' + x.lines.length + ' lines)',
+        });
+        b.ship = x.id;
+      } else if (amt > 0)
         (s.exp = s.exp || []).push({
           id: uid(),
           site: x.site,
-          date: x.docDate && /^\d{4}-\d{2}-\d{2}$/.test(x.docDate) ? x.docDate : isoDay(new Date()),
+          date,
           cat: 'Inventory purchases',
           amt: Math.round(amt * 100) / 100,
           payee: x.ven,
@@ -2013,8 +2302,22 @@
   }
   function sendCard(x, rows) {
     const r = ruleFor(x.ven),
-      text = shipText(x, rows),
       want = rows.every(c => c.want === 'refund') ? 'refund' : 'replace';
+    let text = shipText(x, rows);
+    // fixp18 (p42): photos first, then the claim text and "I sent it" (the text says "Photos attached" once there are some)
+    const pre = h('pre', { class: 'small', style: 'white-space:pre-wrap' }, text),
+      retext = () => (pre.textContent = text = shipText(x, rows)),
+      dmg = rows.filter(c => !isMiss(c)),
+      photoStep = dmg.length
+        ? h(
+            'div',
+            { class: 'grid claimphotos' },
+            h('h3', null, '1. Take the photos'),
+            ...dmg.map(c =>
+              h('div', null, h('b', null, c.n + ' × ' + nameOf(c.t, c.code)), ...photoPart(x, c, true, retext)),
+            ),
+          )
+        : null;
     const pickWant = h(
       'select',
       {
@@ -2072,14 +2375,15 @@
           )
         : null,
       h('label', { class: 'f' }, 'What do you want?', pickWant),
-      h('h3', null, 'Send it to ' + r.where),
+      photoStep,
+      h('h3', null, (photoStep ? '2. ' : '') + 'Send it to ' + r.where),
       h(
         'ol',
         { class: 'small' },
         r.how.map(t => h('li', null, t)),
       ),
       h('p', { class: 'small' }, r.wants[want]),
-      h('pre', { class: 'small', style: 'white-space:pre-wrap' }, text),
+      pre,
       h(
         'div',
         { class: 'row' },
@@ -2115,6 +2419,279 @@
   A.shipCredit = creditOf;
   // Expenses: the shipment expense it came from (finish() keeps x.id on it)
   A.expCredit = e => (e && e.ship ? creditOf(R().find(s => s.id === e.ship)) : 0);
+
+  // fixp18 (p42): the credit the vendor gave goes into Money. A bill for the invoice not paid yet (Bills and accounts)
+  // comes down by it, so the owner pays the statement less the credit; else a minus line in Expenses (Inventory
+  // purchases) on the day the credit came, with the memo number, so stock bought is right. Undo takes it back.
+  const r2 = v => Math.round(v * 100) / 100;
+  const billsOf = () => (((S().cashflow || {})[S().site] || {}).accounts || []).filter(a => a.kind === 'vendor');
+  const billFor = x => billsOf().find(a => a.ship === x.id);
+  const lineCost = (x, c) => {
+    const l = c.line && x.lines.find(y => y.id === c.line);
+    return l && l.cost > 0 ? l.cost * (c.n || 0) : 0;
+  };
+  function recordCredit(x, cs, amt, memo, day, all) {
+    const s = S(),
+      at = new Date().toISOString(),
+      by = A.me(),
+      id = uid(),
+      bill = billFor(x),
+      rec = { id, amt, memo, day, at, by };
+    if (bill && +bill.balance > 0) {
+      rec.bill = bill.id;
+      rec.was = { balance: bill.balance, min: bill.min, note: bill.note || '' };
+      bill.balance = r2(Math.max(0, +bill.balance - amt));
+      bill.min = r2(Math.max(0, (+bill.min || 0) - amt));
+      bill.note =
+        (bill.note ? bill.note + ' · ' : '') + 'less credit ' + money(amt) + (memo ? ' (memo ' + memo + ')' : '');
+    } else {
+      const e = {
+        id: uid(),
+        site: x.site,
+        date: day,
+        cat: 'Inventory purchases',
+        amt: -amt,
+        payee: x.ven,
+        note: 'Credit' + (memo ? ' memo ' + memo : '') + ' · claim on shipment' + (x.ref ? ' ' + x.ref : ''),
+        ship: x.id,
+        credit: true,
+        at,
+        by,
+        status: 'ok',
+      };
+      (s.exp = s.exp || []).push(e);
+      rec.exp = e.id;
+      if (A.closedChange) A.closedChange(day, -amt, 'vendor credit');
+    }
+    (x.credits = x.credits || []).push(rec);
+    cs.forEach(c => {
+      if (!c.outcome) c.outcome = { k: 'credited', at, by };
+      c.cr = id;
+    });
+    if (all && !x.settled) x.settled = { k: 'credited', at, by, cr: id };
+    A.save();
+    A.route();
+    const undo = () => {
+      const y = R().find(z => z.id === x.id) || x,
+        b = rec.bill && billsOf().find(a => a.id === rec.bill);
+      if (b && rec.was) Object.assign(b, rec.was);
+      if (rec.exp) {
+        s.exp = (S().exp || []).filter(e => e.id !== rec.exp);
+        if (A.closedChange) A.closedChange(day, amt, 'vendor credit undone');
+      }
+      y.credits = (y.credits || []).filter(r => r.id !== id);
+      (y.claims || []).forEach(c => {
+        if (c.cr !== id) return;
+        delete c.cr;
+        if (c.outcome && c.outcome.at === at) delete c.outcome;
+      });
+      if (y.settled && y.settled.cr === id) delete y.settled;
+      A.save();
+      A.route();
+    };
+    const said = 'Credit ' + money(amt) + (bill && rec.bill ? ' taken off the bill.' : ' is in Money (Expenses).');
+    if (A.undoToast) A.undoToast(said, undo);
+    else toast(said);
+  }
+  // "How much did they credit?" prefilled with what those copies cost; the memo number and the day it came
+  function creditAsk(x, cs, all, close) {
+    const pre = r2(all ? creditOf(x) : cs.reduce((a, c) => a + lineCost(x, c), 0));
+    const f = h(
+      'form',
+      { class: 'grid crask' },
+      h('p', null, h('b', null, 'How much did they credit?')),
+      h(
+        'label',
+        { class: 'f' },
+        'Amount ($)',
+        h('input', { type: 'number', name: 'amt', min: '0', step: '0.01', value: pre > 0 ? String(pre) : '' }),
+      ),
+      h(
+        'label',
+        { class: 'f' },
+        'Credit memo number (optional)',
+        h('input', { type: 'text', name: 'memo', maxlength: '40', autocomplete: 'off' }),
+      ),
+      h('label', { class: 'f' }, 'Day it came', h('input', { type: 'date', name: 'day', value: isoDay(new Date()) })),
+      h(
+        'p',
+        { class: 'small muted' },
+        billFor(x) && +billFor(x).balance > 0
+          ? 'It comes off the ' + money(+billFor(x).balance) + ' bill, so you pay the statement less the credit.'
+          : 'It goes in Expenses as a minus line on that day, so stock bought is right.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn sm', type: 'submit' }, 'Save the credit'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => close() }, 'Cancel'),
+      ),
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const d = new FormData(f),
+        amt = A.amt ? A.amt(d.get('amt')) : +d.get('amt');
+      if (!(amt > 0)) return toast('Type the amount they credited.');
+      recordCredit(
+        x,
+        cs,
+        r2(amt),
+        String(d.get('memo') || '').trim(),
+        String(d.get('day') || '') || isoDay(new Date()),
+        all,
+      );
+    });
+    setTimeout(() => f.amt && f.amt.focus(), 0);
+    return f;
+  }
+  const creditLines = x =>
+    (x.credits || []).map(r =>
+      h(
+        'p',
+        { class: 'small crgot' },
+        h('span', { class: 'chip calm' }, 'Credit ' + money(r.amt) + ' · ' + A.fmtDate(r.day)),
+        ' ' +
+          (r.memo ? 'Memo ' + r.memo + '. ' : '') +
+          (r.bill ? 'Taken off the bill.' : 'In Expenses as a minus line.'),
+      ),
+    );
+
+  // fixp18 (p42): customer orders waiting on a title (read only: the order screens own them). ISBN in the order's
+  // item, or every word of the title. Names only for a manager or the owner.
+  const OPEN_ORD = ['To order', 'Ordered'];
+  function ordersFor(code, t, sts) {
+    const cs = (((S().people || {}).customers || {})[S().site] || []).filter(c => c && c.orders),
+      ib = isbnLike(code) ? norm(code) : '',
+      tw = wkey(t).split(' ').filter(Boolean);
+    return cs.flatMap(c =>
+      c.orders
+        .filter(o => (sts || OPEN_ORD).includes(o.status || 'To order'))
+        .filter(o => {
+          const it = String(o.item || '');
+          if (ib && it.replace(/[\s-]/g, '').toUpperCase().includes(ib)) return true;
+          const iw = ' ' + wkey(it.replace(/\([^)]*\)/g, ' ')) + ' ';
+          return tw.length >= 2 && tw.every(w => iw.includes(' ' + w + ' '));
+        })
+        .map(o => ({ c, o })),
+    );
+  }
+  const venLead = ven => {
+    const v = ((S().people && S().people.vendors && S().people.vendors[S().site]) || []).find(
+      y => y.name && (y.name === ven || wkey(y.name).split(' ')[0] === wkey(ven).split(' ')[0]),
+    );
+    return (v && +v.lead) || 7;
+  };
+  const sd = d => A.fmtDate(d).replace(/, \d{4}$/, '');
+  // rows: [{code, t, why}] for late copies ('damaged'/'missing') or copies that came in ('in')
+  function custCard(x, rows, late) {
+    // a good copy of the same book in this box is theirs, so it isn't late
+    const seen = new Set(late ? goodRows(x).flatMap(r => ordersFor(r.code, r.t).map(m => m.o.id)) : []),
+      hits = [];
+    rows.forEach(r =>
+      ordersFor(r.code, r.t, late ? OPEN_ORD.concat('Arrived') : OPEN_ORD).forEach(m => {
+        if (seen.has(m.o.id)) return;
+        seen.add(m.o.id);
+        hits.push(Object.assign(m, { r }));
+      }),
+    );
+    if (!hits.length) return null;
+    if (!can(MGR))
+      return h(
+        'p',
+        { class: 'msg small custwait', role: 'status' },
+        hits.length +
+          (hits.length === 1 ? ' customer order waits' : ' customer orders wait') +
+          ' on these. A manager tells ' +
+          (hits.length === 1 ? 'them.' : 'them.'),
+      );
+    const sent = (x.claims || []).find(c => c.sent),
+      about = sd(A.addDays(sent ? sent.sent.at.slice(0, 10) : isoDay(new Date()), venLead(x.ven)));
+    x.told = x.told || {};
+    return h(
+      'div',
+      { class: 'card soft custwait' },
+      h('h2', null, late ? 'Customers waiting on these' : 'Customer orders in this box'),
+      h(
+        'div',
+        { class: 'list' },
+        hits.map(({ c, o, r }) => {
+          const nm = nameOf(r.t, r.code),
+            fn = String(c.n || '').split(' ')[0] || 'there',
+            text = late
+              ? 'Hi ' +
+                fn +
+                ', this is ' +
+                A.site().name +
+                '. The copy of ' +
+                nm +
+                ' we ordered for you ' +
+                (r.why === 'missing' ? "wasn't in the box" : 'came damaged') +
+                '. A new copy is on its way, about ' +
+                about +
+                ". We'll tell you when it's in."
+              : 'Hi ' + fn + ', this is ' + A.site().name + '. ' + nm + ' is in! It is on the hold shelf for you.',
+            t0 = x.told[o.id],
+            sms = c.phone
+              ? 'sms:' + String(c.phone).replace(/[^\d+]/g, '') + '?&body=' + encodeURIComponent(text)
+              : null,
+            told = () => {
+              const y = R().find(z => z.id === x.id) || x;
+              (y.told = y.told || {})[o.id] = { at: new Date().toISOString(), by: A.me(), k: late ? 'late' : 'in' };
+              A.save();
+              toast('Marked: told ' + fn);
+              A.route();
+            };
+          return h(
+            'div',
+            { class: 'item' },
+            h('b', null, c.n + ': ' + nm),
+            h(
+              'span',
+              { class: 'small muted' },
+              (o.status || 'To order') + (+o.paid > 0 ? ' · paid ' + money(+o.paid) : ' · nothing paid yet'),
+            ),
+            h('span', { class: 'small' }, text),
+            t0 && t0.k === (late ? 'late' : 'in')
+              ? h('span', { class: 'chip calm' }, 'Told ' + sd(t0.at.slice(0, 10)) + ' by ' + t0.by)
+              : h(
+                  'div',
+                  { class: 'row' },
+                  sms ? h('a', { class: 'btn sm', href: sms, onclick: told }, 'Text ' + fn) : null,
+                  h(
+                    'button',
+                    { class: 'btn ghost sm', type: 'button', onclick: e => A.copy && A.copy(text, e.currentTarget) },
+                    'Copy message',
+                  ),
+                  h('button', { class: 'btn quiet sm', type: 'button', onclick: told }, 'I told them'),
+                ),
+          );
+        }),
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        late
+          ? 'Their order stays as it is. Change it on their order when the new copy comes.'
+          : 'Mark each order Arrived on the customer order when it is on the hold shelf.',
+      ),
+    );
+  }
+  // the short and damaged copies of a shipment, and the claim lines not settled by a replacement
+  const replacedFor = (x, l, miss) =>
+    (x.claims || []).some(c => c.line === l.id && isMiss(c) === miss && c.outcome && c.outcome.k === 'replaced');
+  const lateRows = x =>
+    x.lines
+      .flatMap(l => [
+        shortOf(x, l) && !replacedFor(x, l, true) ? { code: l.code, t: l.t || typedT(l.code), why: 'missing' } : null,
+        l.bad > 0 && !replacedFor(x, l, false) ? { code: l.code, t: l.t || typedT(l.code), why: 'damaged' } : null,
+      ])
+      .filter(Boolean)
+      .concat(
+        (x.claims || [])
+          .filter(c => !c.line && !(c.outcome && c.outcome.k === 'replaced'))
+          .map(c => ({ code: c.code, t: c.t, why: c.why })),
+      );
+  A.shipCustCard = custCard;
   function damageClaim(v) {
     const [pid, qs] = String(A.param()).split('?'),
       wantLine = (/(?:^|&)line=([^&]+)/.exec(qs || '') || [])[1] || '';
@@ -2188,12 +2765,17 @@
     // fixp2 (b04): lines sent together are one claim (one invoice, one claim number): one card, each line's result in it
     const sentAs = new Map();
     x.claims.forEach(c => {
+      if (!c.sent && !c.outcome) return; // fixp18 (p42): its photos are step 1 of the claim card above
       if (!c.sent) return v.append(claimBox(x, c));
       const k = c.sent.at + '|' + (c.sent.note || '');
       if (!sentAs.has(k)) sentAs.set(k, []);
       sentAs.get(k).push(c);
     });
     sentAs.forEach(cs => v.append(sentCard(x, cs)));
+    {
+      const cw = custCard(x, lateRows(x), true);
+      if (cw) v.append(cw);
+    } // fixp18 (p42)
     // new claim: the copies box follows the picked line's damaged or short count
     const lines = x.lines.filter(l => l.t || l.code);
     const nFor = id => {
@@ -2290,10 +2872,12 @@
     v.append(f, ruleCard(x));
   }
   // a claim line's damage photos and "Add a photo" (missing copies have nothing to photograph)
-  function photoPart(x, c, ask) {
-    const strip = h('div', { class: 'damagephotos' });
+  function photoPart(x, c, ask, after) {
+    const strip = h('div', { class: 'damagephotos' }),
+      nIs = h('span', { class: 'photon' }, String((c.photos || []).length));
     const drawPhotos = () => {
       strip.replaceChildren();
+      nIs.textContent = String((c.photos || []).length); // fixp18 (p42): "0 so far" stayed after a photo
       (c.photos || []).forEach(async id => {
         const d = A.photos ? await A.photos.get(id).catch(() => null) : null;
         strip.append(
@@ -2317,9 +2901,16 @@
       } catch (e) {
         return toast('The photo could not be saved on this device');
       }
-      (c.photos = c.photos || []).push(pid);
+      // fixp18 (p42): a line from the count (no claim saved yet) keeps its photos on the line, for the claim it becomes
+      const y = c.fromCount && (R().find(z => z.id === x.id) || x),
+        ln = y && y.lines.find(l => l.id === c.line);
+      if (ln) {
+        (ln.badPhotos = ln.badPhotos || []).includes(pid) || ln.badPhotos.push(pid);
+        c.photos = ln.badPhotos.slice();
+      } else (c.photos = c.photos || []).push(pid);
       A.save();
       drawPhotos();
+      if (after) after();
       toast('Photo saved');
     };
     drawPhotos();
@@ -2329,9 +2920,9 @@
         'p',
         { class: 'small' },
         h('b', null, 'Photos: '),
-        'one of each damaged copy with the title showing, one close-up of the damage, and one of the box and label. ' +
-          (c.photos || []).length +
-          ' so far.',
+        'one of each damaged copy with the title showing, one close-up of the damage, and one of the box and label. ',
+        nIs,
+        ' so far.',
       ),
       strip,
       h(
@@ -2360,6 +2951,9 @@
       : '',
     cs.some(c => c.outcome && c.outcome.k === 'replaced')
       ? h('p', { class: 'small muted' }, 'Check the new copies in like any delivery, so your counts go up.')
+      : '',
+    !can(MGR) && cs.some(c => c.outcome && c.outcome.k === 'credited' && !c.cr)
+      ? h('p', { class: 'small muted' }, 'Tell a manager the credit amount and memo number, so it goes in Money.')
       : '',
   ];
   // a claim started here and not sent yet: its photos; the claim text and "I sent it" are one for the shipment (sendCard)
@@ -2408,6 +3002,13 @@
               : 'Follow up if you hear nothing in a week.'),
       ),
     );
+    // fixp18 (p42): "Credit or refund received" asks how much (a manager or the owner) and puts it in Money
+    const askSlot = h('div', { class: 'crslot' }),
+      answer = (list, k) =>
+        k === 'credited' && can(MGR)
+          ? askSlot.replaceChildren(creditAsk(x, list, false, () => askSlot.replaceChildren()))
+          : setOutcome(list, k),
+      noAmt = cs.filter(c => c.outcome && c.outcome.k === 'credited' && !c.cr);
     if (open.length)
       card.append(
         h('p', { class: 'small' }, h('b', null, open.length < cs.length ? 'The rest of this claim:' : 'Their answer:')),
@@ -2420,13 +3021,27 @@
               {
                 class: 'btn ' + (k === 'replaced' || k === 'credited' ? 'sm' : 'ghost sm'),
                 type: 'button',
-                onclick: () => setOutcome(open, k),
+                onclick: () => answer(open, k),
               },
               OUTCOME[k],
             ),
           ),
         ),
       );
+    if (noAmt.length && can(MGR))
+      card.append(
+        h(
+          'p',
+          { class: 'small' },
+          'Credit marked, but no amount in Money yet. ',
+          h(
+            'button',
+            { class: 'btn ghost sm', type: 'button', onclick: () => answer(noAmt, 'credited') },
+            'Type the credit',
+          ),
+        ),
+      );
+    card.append(askSlot);
     card.append(
       h(
         'ul',
@@ -2448,7 +3063,7 @@
                     'select',
                     {
                       'aria-label': 'Answer for ' + nameOf(c.t, c.code),
-                      onchange: e => e.target.value && setOutcome([c], e.target.value),
+                      onchange: e => e.target.value && answer([c], e.target.value),
                     },
                     h('option', { value: '' }, 'Waiting for their answer'),
                     Object.keys(OUTCOME).map(k => h('option', { value: k }, OUTCOME[k])),
@@ -2459,6 +3074,7 @@
         ),
       ),
       ...outcomeNotes(cs),
+      ...creditLines({ credits: (x.credits || []).filter(r => cs.some(c => c.cr === r.id)) }),
     );
     return card;
   }
@@ -2474,6 +3090,38 @@
       damage: { t: 'Report damage', ic: '🩹', render: v => (A.param() ? damageClaim(v) : damageFind(v)) },
     },
   });
+  // fixp18 (p42): open claims on the manager's and owner's Today: to send by the vendor's date, or waiting for an answer
+  if (window.SSAreas && window.SSAreas.needs)
+    window.SSAreas.needs.push(() => {
+      if (!can(MGR)) return [];
+      return here()
+        .filter(x => x.claimBy && !x.settled)
+        .map(x => {
+          const bare = x.claimed && !(x.claims || []).length,
+            nm = x.ven + (x.ref ? ' ' + x.ref : ''),
+            href = '#/damage/' + x.id;
+          if (!bare && openRows(x).length)
+            return {
+              t: 'Send the claim for ' + nm + ' by ' + sd(x.claimBy),
+              href,
+              area: 'stock',
+              dueOn: x.claimBy,
+              first: daysLeft(x.claimBy) <= 3, // money at risk: near the vendor's date it leads
+              hiddenOk: true,
+            };
+          const s0 = bare ? x.claimed : ((x.claims || []).find(c => c.sent && !c.outcome) || {}).sent;
+          return s0
+            ? {
+                t: 'Claim for ' + nm + ': waiting for their answer (sent ' + sd(s0.at.slice(0, 10)) + ')',
+                href,
+                area: 'stock',
+                hiddenOk: true,
+                last: true,
+              }
+            : null;
+        })
+        .filter(Boolean);
+    });
   A.ownerHooks.push(v => {
     const open = here().filter(x => x.status !== 'done'),
       claims = here().filter(x => x.claimBy && !x.claimed);
@@ -2488,7 +3136,7 @@
           h(
             'p',
             null,
-            h('a', { href: '#/shipment/' + x.id }, x.ven + (x.ref ? ' ' + x.ref : '')),
+            h('a', { href: '#/damage/' + x.id }, x.ven + (x.ref ? ' ' + x.ref : '')),
             ': vendor claim due ' + A.fmtDate(x.claimBy),
           ),
         ),

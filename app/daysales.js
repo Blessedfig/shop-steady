@@ -1467,7 +1467,8 @@
   // Shipments checked in that month with a cost, and no Inventory purchases expense for them
   function stockUnpaid(from, to) {
     const site = S().site,
-      ex = (S().exp || []).filter(x => x.site === site && x.cat === 'Inventory purchases');
+      ex = (S().exp || []).filter(x => x.site === site && x.cat === 'Inventory purchases'),
+      billed = (((S().cashflow || {})[site] || {}).accounts || []).map(a => a.ship).filter(Boolean); // fixp18: a bill on terms
     return (S().receiving || [])
       .filter(x => x.site === site && x.status === 'done')
       .map(x => ({
@@ -1483,8 +1484,10 @@
           s.d >= from &&
           s.d < to &&
           s.amt > 0 &&
+          !billed.includes(s.x.id) &&
           !ex.some(
             e =>
+              (e.ship === s.x.id && !e.credit) ||
               (s.x.ref && String(e.note || '').includes('Shipment ' + s.x.ref)) ||
               (e.payee === s.x.ven && Math.abs((+e.amt || 0) - s.amt) < 0.01),
           ),
