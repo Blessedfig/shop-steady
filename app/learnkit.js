@@ -714,8 +714,9 @@
           });
           return;
         }
-        // No AI (fact ai.help, Dec 18 2026): point to the lines of this tutorial that share the most words with the question.
-        if (A.ai && !A.ai.ready()) {
+        // No AI (fact ai.help, Dec 18 2026), no connection or no answer: the lines of this tutorial that share the most
+        // words with the question.
+        const fromHere = why => {
           const ws = x =>
               String(x)
                 .toLowerCase()
@@ -731,14 +732,15 @@
           chat.push({
             role: 'assistant',
             content: best.length
-              ? A.ai.why() + '. The closest lines in this tutorial:\n' + best.join('\n')
-              : A.ai.why() +
+              ? why + '. The closest lines in this tutorial:\n' + best.join('\n')
+              : why +
                 ", and no line in this tutorial matches. Try the Ask screen, which searches every guide and the store's own know-how.",
           });
-          return;
-        }
+        };
+        if (A.ai && !A.ai.ready()) return fromHere(A.ai.why());
+        const CANT = "The assistant can't be reached right now";
         const now = new Date();
-        const { data, error } = await A.sb.functions.invoke('ask', {
+        const asked = A.sb.functions.invoke('ask', {
           body: {
             messages: chat,
             site: S().site,
@@ -746,6 +748,10 @@
             tutorial: ('Tutorial: ' + title + '\n' + text()).slice(0, 12000),
           },
         });
+        const late = new Promise(res => setTimeout(() => res({ late: true }), 12000));
+        const r = await Promise.race([asked, late]).catch(error => ({ error }));
+        if (r.late || (r.error && A.netFail(r.error))) return fromHere(CANT);
+        const { data, error } = r;
         if (error) {
           let j = {};
           try {
@@ -758,7 +764,7 @@
               ? "That's today's question limit. The owner can raise it on the Ask screen."
               : j.error === 'not-configured'
                 ? "The assistant isn't set up yet (owner: Ask screen)."
-                : "The assistant didn't answer. Try again in a minute.",
+                : "The assistant didn't answer. Your question is still in the box: try again in a minute.",
           );
           return;
         }

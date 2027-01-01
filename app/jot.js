@@ -1804,7 +1804,8 @@
                 const said = e.results[0][0].transcript;
                 what.value = (what.value ? what.value + ' ' : '') + said;
               };
-              r.onend = r.onerror = () => {
+              r.onerror = e => A.micSay && A.micSay(e);
+              r.onend = () => {
                 mic.textContent = '🎙️ Talk';
                 mic.disabled = false;
                 what.focus();
@@ -2693,6 +2694,16 @@
     const base = A.storeLink('jot.html') + '#k=';
     const load = async () => {
       const r = await A.sb.rpc('jot_links_list', { p_site: S().site });
+      if (r.error && A.netFail(r.error)) {
+        box.replaceChildren(
+          A.offCard({
+            what: 'Seeing, making or stopping a link',
+            by: 'notes still go in the box above, and links already on a phone keep working. To stop a lost phone’s link, do it here from any device that has internet.',
+            retry: load,
+          }),
+        );
+        return;
+      }
       if (r.error) {
         box.replaceChildren(
           h(
@@ -2705,7 +2716,7 @@
         return;
       }
       box.replaceChildren(
-        ...(r.data.length
+        ...((r.data || []).length
           ? r.data.map(l =>
               h(
                 'div',
@@ -2730,7 +2741,15 @@
                         type: 'button',
                         onclick: async () => {
                           if (!confirm('Stop this link? Anyone using it will no longer be able to add notes.')) return;
-                          await A.sb.rpc('jot_link_stop', { p_id: l.id });
+                          const r = await A.sb.rpc('jot_link_stop', { p_id: l.id });
+                          // it said "Stopped" even when nothing was: a lost phone's link stayed open
+                          if (r.error)
+                            return toast(
+                              'NOT stopped: that link still works. ' +
+                                (A.netFail(r.error)
+                                  ? 'Stopping it needs the internet. Try from a phone that has signal.'
+                                  : r.error.message),
+                            );
                           toast('Stopped');
                           load();
                         },
@@ -2763,7 +2782,12 @@
                 p_site: S().site,
                 p_label: label.value.trim() || 'Quick note link',
               });
-              if (r.error) return toast('Could not make a link: ' + r.error.message);
+              if (r.error)
+                return toast(
+                  A.netFail(r.error)
+                    ? 'No link was made: that needs the internet. Tap it again once you’re back online.'
+                    : 'Could not make a link: ' + r.error.message,
+                );
               const url = base + r.data;
               label.value = '';
               made.replaceChildren(

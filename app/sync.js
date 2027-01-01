@@ -318,7 +318,7 @@
       // Wave 10 (zv334 #4, council r127 E): a "rate limit" here is the sign-in server (Supabase Auth, per address), not
       // a limit on saves. Nothing is refused: say the change is kept on this device and wait a minute before sending again.
       const slow = /rate limit|too many requests|\b429\b/i.test(e.message || '');
-      status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : slow ? 'Saved on this device. The server is busy, so sending waits a minute and goes by itself.' : 'Not synced yet: '+A.plain(e.message||'try again in a moment')+' Trying again by itself.', true);
+      status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : slow ? 'Saved on this device. The server is busy, so sending waits a minute and goes by itself.' : A.netFail && A.netFail(e) ? 'Can\'t reach the server. Your changes are kept here and go up by themselves.' : 'Not synced yet: '+A.plain(e.message||'try again in a moment')+' Trying again by itself.', true);
       // try again by itself: 5 s, 10 s, 20 s ... up to every 2 minutes, until it goes through
       retryIn = Math.min(120000, Math.max(slow ? 60000 : 0, retryIn ? retryIn * 2 : 5000)); clearTimeout(retryT); retryT = setTimeout(() => { if (waiting()) push(); }, retryIn);
     }

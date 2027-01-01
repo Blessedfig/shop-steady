@@ -418,7 +418,8 @@
     const mic = Rec ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const r = new Rec(); r.lang = navigator.language || 'en-US'; r.interimResults = false;
       mic.textContent = '🎙️ Listening…'; mic.disabled = true;
       r.onresult = e => { ta.value = (ta.value ? ta.value+' ' : '')+e.results[0][0].transcript; };
-      r.onend = r.onerror = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; ta.focus(); };
+      r.onerror = e => A.micSay && A.micSay(e);
+      r.onend = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; ta.focus(); };
       try { r.start(); } catch(e){ r.onend(); } }},'🎙️ Talk') : null;
     return h('div',{class:'grid'}, ta, h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'+ Note'), mic));
   }
@@ -549,13 +550,13 @@
     const bCard = h('div',{class:'card'}, h('h2',null,'What they bought'),
       k.shopId ? h('p',{class:'small'}, 'In Shopify: '+(k.nOrders || 0)+' order'+(k.nOrders === 1 ? '' : 's')+(k.spent ? ', $'+(+k.spent).toFixed(2)+' spent' : '')+'.') : null,
       A.sb && pushLabel ? h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true;
-        try { await pushShopify(c, k); toast(k.tags.length ? 'Sent to Shopify, with their groups as tags' : 'Added to Shopify'); A.route(); } catch(err){ toast('Shopify: '+err.message); e.target.disabled = false; } }}, pushLabel)) : null,
+        try { await pushShopify(c, k); toast(k.tags.length ? 'Sent to Shopify, with their groups as tags' : 'Added to Shopify'); A.route(); } catch(err){ toast(A.netFail && A.netFail(err) ? 'Not sent to Shopify: that needs the internet. Their card here is saved. Tap it again once you’re back online.' : 'Shopify: '+err.message); e.target.disabled = false; } }}, pushLabel)) : null,
       !k.shopId ? h('p',{class:'small muted'},'In Shopify, POS can attach them at checkout, and their purchases fill in here by themselves. Only their name, email, phone and groups go to Shopify, never your notes.') : null);
     const bList = () => k.bought && k.bought.length ? h('p',{class:'small'}, k.bought.slice(0, 30).map(x => x.t+(x.q > 1 ? ' ×'+x.q : '')+' ('+A.fmtDate(x.at)+')').join(' · '))
       : h('p',{class:'muted small'}, k.boughtAt ? 'No Shopify sales with "'+(k.shop || c.n)+'" attached yet.' : 'Not looked up yet.');
     const bBox = h('div',null, bList());
     bCard.append(bBox, h('div',{class:'row'},
-      A.sb ? h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; try { await loadBought(c); bBox.replaceChildren(bList()); } catch(err){ toast('Couldn\'t read Shopify sales: '+(err.message||err)); } e.target.disabled = false; }},'Look up in Shopify') : null),
+      A.sb ? h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; try { await loadBought(c); bBox.replaceChildren(bList()); } catch(err){ toast(A.netFail && A.netFail(err) ? 'Looking up sales needs the internet. What was read before stays here; the register has the rest.' : 'Couldn\'t read Shopify sales: '+(err.message||err)); } e.target.disabled = false; }},'Look up in Shopify') : null),
       h('p',{class:'small muted'}, 'Shows Shopify POS sales where the customer was added at checkout, under the name "'+(k.shop || c.n)+'". Different name in Shopify? Change it under Edit below.'+(A.sb ? '' : ' Shopify sales show here once you\'re signed in with Shopify connected.')));
     v.append(bCard);
     // notes
@@ -723,7 +724,7 @@
     v.append(h('p',{class:'small muted'}, list.length+' customers. Only you and your store manager see this screen.'+(A.custmemShared === false && A.sb ? ' Notes stay on this device until secure.sql has run again in Supabase (it adds customer memory to the private areas).' : '')));
     if (A.sb){ const st = h('p',{class:'small muted'}, M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(M().shopAt.slice(0, 10))+'.' : 'Shopify customers not brought in yet.');
       const go = async btn => { if (btn) btn.disabled = true; try { const r = await pullShopify(); st.textContent = 'From Shopify: '+r.added+' new, '+r.linked+' matched to people already here.'; if (r.added || r.linked) setTimeout(() => A.route(), 1200); }
-        catch(err){ st.textContent = /shopify_customers|schema cache|does not exist/.test(err.message||'') ? 'Shopify customers aren\'t set up yet: run supabase/customers.sql, then connect Shopify again.' : 'Couldn\'t read Shopify customers: '+err.message; } if (btn) btn.disabled = false; };
+        catch(err){ st.textContent = /shopify_customers|schema cache|does not exist/.test(err.message||'') ? 'Shopify customers aren\'t set up yet: run supabase/customers.sql, then connect Shopify again.' : A.netFail && A.netFail(err) ? 'Bringing in Shopify customers needs the internet. The ones already here still show, and you can add someone by hand above.' : 'Couldn\'t read Shopify customers: '+err.message; } if (btn) btn.disabled = false; };
       v.append(h('div',{class:'card'}, h('h2',null,'Shopify customers'), h('p',{class:'small'},'Customers you attach at checkout in Shopify POS come in here with what they bought. Brought in once a day when you open this screen.'),
         h('button',{class:'btn ghost sm',type:'button',onclick:e => go(e.target)},'Bring in Shopify customers now'), st));
       if (!M().shopAt || Date.now() - new Date(M().shopAt).getTime() > 864e5) go(null); }
@@ -763,7 +764,8 @@
     const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     const mic = Rec ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const r = new Rec(); r.lang = navigator.language || 'en-US';
       mic.textContent = '🎙️ Listening…'; mic.disabled = true; r.onresult = e => { ta.value = (ta.value ? ta.value+' ' : '')+e.results[0][0].transcript; update(); };
-      r.onend = r.onerror = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; ta.focus(); }; try { r.start(); } catch(e){ r.onend(); } }},'🎙️ Talk') : null;
+      r.onerror = e => A.micSay && A.micSay(e);
+      r.onend = () => { mic.textContent = '🎙️ Talk'; mic.disabled = false; ta.focus(); }; try { r.start(); } catch(e){ r.onend(); } }},'🎙️ Talk') : null;
     sheet = h('div',{class:'notesheet',role:'dialog','aria-label':'Quick customer note'}, h('b',null,'Customer note'), ta, who, pick,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save'), mic, h('button',{class:'linkbtn small',type:'button',onclick:()=>{ sheet.remove(); sheet = null; }},'Close')));
     document.body.append(sheet); ta.focus();

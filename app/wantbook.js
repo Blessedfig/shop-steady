@@ -2969,6 +2969,10 @@
       );
       return box;
     }
+    if (p.net) {
+      box.append(h('p', { class: 'small' }, h('b', null, 'No link was made: '), p.why));
+      return box;
+    }
     // No link: say why, and the steps to make it in Shopify by hand (about a minute).
     box.append(
       h('p', { class: 'small' }, h('b', null, 'No link from here: '), p.why || "Shopify isn't connected."),
@@ -2988,6 +2992,8 @@
     );
     return box;
   }
+  const NO_LINK =
+    'a pay link needs the internet. By hand: take the deposit or the full price at the register now, or tap "They want it" below and send the link once you’re back online.';
   async function makePayLink(d, price, when) {
     if (A.demo)
       return {
@@ -3012,6 +3018,7 @@
         },
       });
       if (data && data.url) return { url: data.url, name: data.name, id: data.id || '' };
+      if (error && A.netFail(error)) return { net: true, why: NO_LINK };
       const code = (data && data.error) || (error && error.context && error.context.status) || '';
       return {
         why:
@@ -3022,7 +3029,7 @@
               : (data && data.hint) || "Shopify didn't answer.",
       };
     } catch (e) {
-      return { why: "Shopify didn't answer (" + (e.message || e) + ').' };
+      return A.netFail(e) ? { net: true, why: NO_LINK } : { why: "Shopify didn't answer (" + (e.message || e) + ').' };
     }
   }
   // The deposit, by the store's rule (people.js depositFor): what to take, and a box for what was taken. Ringing it up
@@ -3376,12 +3383,17 @@
       );
     } else if (A.sb) {
       try {
-        const { data } = await A.sb.functions.invoke('shopify-sync', {
+        const { data, error } = await A.sb.functions.invoke('shopify-sync', {
           body: { action: 'paylink-check', ids: open.map(x => x.pay.id).filter(Boolean) },
         });
+        if (error) throw error; // it said nothing at all, and "not paid" and "couldn't ask" looked the same
         paid = (data && data.paid) || {};
       } catch (e) {
-        if (now) toast("Couldn't reach Shopify. Try again in a minute.");
+        lastCheck = 0;
+        if (now)
+          toast(
+            "Couldn't reach Shopify, so we don't know yet who paid. Try again in a minute, or look in Shopify under Orders.",
+          );
         return;
       }
     }

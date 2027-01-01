@@ -175,7 +175,7 @@
       had = live() ? await store('readonly', s => s.get(k)).catch(() => null) : null;
     if (!live() || (!isOff() && Date.now() - downAt > 8000)) {
       try {
-        const data = await (live() ? inTime(read(), had ? 6000 : 0) : read());
+        const data = await (live() ? inTime(read(), had ? 4000 : 0) : read());
         if (live()) store('readwrite', s => s.put({ at: Date.now(), data }, k)).catch(() => {});
         return { data, at: Date.now(), old: false };
       } catch (e) {
@@ -201,7 +201,9 @@
   // ---------- the one card for what can't work offline ----------
   // what: 'Live stock from Shopify' · by: one sentence on the by-hand way · hand: [['Open the count sheet', '#/count'], ['Copy the list', fn]]
   function offCard(o) {
-    const acts = (o.hand || []).map(([t, go]) => (typeof go === 'string' ? h('a', { class: 'btn sm ghost', href: go }, t) : h('button', { class: 'btn sm ghost', type: 'button', onclick: go }, t)));
+    // a screen that is switched off or above this person's level is not offered
+    const open = go => typeof go !== 'string' || !/^#\//.test(go) || !A.viewOn || A.viewOn(go.slice(2).split('/')[0]);
+    const acts = (o.hand || []).filter(([, go]) => open(go)).map(([t, go]) => (typeof go === 'string' ? h('a', { class: 'btn sm ghost', href: go }, t) : h('button', { class: 'btn sm ghost', type: 'button', onclick: go }, t)));
     return h(
       'div',
       { class: 'card warn offcard', role: 'status' },
@@ -228,7 +230,7 @@
         h('button', { class: 'linkbtn', type: 'button', onclick: () => { if (confirm('Remove "' + x.label + '" from this device? It was never saved to the store.')) { drop(x.q); A.route(); } } }, 'Remove')),
     );
 
-  Object.assign(A, { netFail, offCard });
+  Object.assign(A, { netFail, offCard, inTime });
   A.outbox = {
     write, over, pump, seen, asOf, clearSeen, drop, refusedList,
     count: () => waiting().length,
