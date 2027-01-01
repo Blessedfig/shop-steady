@@ -257,6 +257,9 @@
   // nothing is written, so the next start finds the same leftovers.
   const DEMOLEFT = 'ss-demo-left';
   let demoLeft = false; try { demoLeft = !demo && !!localStorage.getItem(DEMOLEFT); } catch(e){}
+  // The demo opened first after that update: what was typed in the old one is still under the plain name. Bring it along.
+  if (demo) try { const L = window.STUBE && window.STUBE.raw, k = 'demo:' + KEY, was = L && !L.getItem(k) && !L.getItem('shop-steady-who') && !Object.keys(JSON.parse(L.getItem('shop-steady-sync') || '{}') || {}).length && L.getItem(KEY);
+    if (was && scrubSamples(JSON.parse(was))){ L.setItem(k, was); S = JSON.parse(was); S.setup = S.setup || {}; } } catch(e){}
   if (demoLeft) S = fresh();
   else if (!demo){
     const over = startedOver(), n = scrubSamples(S), only = (over || n) && oldDemo();

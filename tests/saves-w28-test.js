@@ -29,6 +29,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
   const page = await ctx.newPage(); const errs = [];
+  await page.clock.install({ time: new Date('2026-12-31T11:00:00') }); // the Tax year list holds this year and the two before: pinned so 2024 stays on it
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => { errs.push('browser dialog: ' + d.message()); d.dismiss(); });
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;

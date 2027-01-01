@@ -4,6 +4,7 @@
 //   B. the store tablet with its own Front desk login, a manager tapped in: no schedule, count review or drawer settings
 //      controls, and a line that says to use their own phone; the week itself still shows
 //   C. when the database keeps something as it was (save_doc_kept), the screen shows what is there and says so
+//   E. the merge: a decision beats the same record still waiting; fields in another order are not a change
 //   D. a manager's own paid time off reads as waiting for the owner from the start
 const { open, ok, end } = require('./helpers-signedin.js');
 const pad = n => String(n).padStart(2, '0'), iso = d => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-'), day = iso(new Date());
@@ -134,6 +135,12 @@ const docs = () => ({
   const n = asks;
   await p.waitForTimeout(1800);
   ok(asks === n, 'C. it does not keep sending the same thing');
+  const m = await p.evaluate(() => {
+    const M = SSApp.sync.merge, wait = { id: 'r1', amt: 5, status: 'pending' }, no = { id: 'r1', amt: 5, status: 'no', okBy: 'Mo Reed' };
+    return [M([], [wait], [no]), M([], [no], [wait]), M([{ id: 'a', x: 1, y: { p: 1, q: 2 } }], [], [{ y: { q: 2, p: 1 }, x: 1, id: 'a' }]), M([{ x: 1, y: 2 }], [{ x: 1, y: 2 }, { x: 3, y: 4 }], [{ y: 2, x: 1 }, { y: 4, x: 3 }]).length];
+  });
+  ok(m[0][0].status === 'no' && m[1][0].status === 'no', 'E. a decision on a receipt beats the same one still waiting, whichever device has it');
+  ok(m[2].length === 0 && m[3] === 2, 'E. a removed record stays removed, and nothing doubles, when the fields come back in another order: ' + JSON.stringify(m.slice(2)));
   ok(!x.errs.length, 'no page errors' + (x.errs.length ? ': ' + x.errs.join(' | ') : ''));
   await x.b.close();
   end();

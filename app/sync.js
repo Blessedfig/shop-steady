@@ -47,7 +47,12 @@
     async put(k, v){ const db = await this.open(); return new Promise(ok => { const t = db.transaction('b','readwrite'); t.objectStore('b').put(v, k); t.oncomplete = ok; t.onerror = ok; }); },
     async del(ks){ try { const db = await this.open(); await new Promise(ok => { const t = db.transaction('b','readwrite'); ks.forEach(k => t.objectStore('b').delete(k)); t.oncomplete = t.onerror = t.onabort = ok; }); } catch(e){} } };
   const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // The database hands a record's fields back in its own order, so the order never counts as a change: a record added here and
+  // then removed here looked changed by someone else, and came back.
+  const same = (a, b) => { if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
+    if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => same(x, b[i]));
+    return Object.keys(a).every(k => same(a[k], b[k])) && Object.keys(b).every(k => k in a || b[k] === undefined); };
+  const plain = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(f => [f, v[f]])) : v);
   // The versions say "this device's copy matches the server's version N". If the copy itself could not be written
   // (storage full, see shell.js), don't record the newer versions: an old copy plus a new version number would
   // later be sent as if it were current and undo newer work.
@@ -61,10 +66,12 @@
   // keep their entries. (Before Dec 8 one record without an id made the whole list "this device wins", and the
   // other device's new entries were dropped.)
   const recList = a => Array.isArray(a) && a.length > 0 && a.every(isObj);
-  const keysOf = a => { const n = {}; return (Array.isArray(a) ? a : []).map(x => { if (x.id != null) return 'i:' + x.id; const s = 'j:' + JSON.stringify(x); n[s] = (n[s] || 0) + 1; return s + '#' + n[s]; }); };
+  const keysOf = a => { const n = {}; return (Array.isArray(a) ? a : []).map(x => { if (x.id != null) return 'i:' + x.id; const s = 'j:' + plain(x); n[s] = (n[s] || 0) + 1; return s + '#' + n[s]; }); };
   function merge(b, l, r){
     if (same(l, b)) return clone(r);
     if (same(r, b) || same(l, r)) return clone(l);
+    // Two devices took in the same waiting record (a receipt a Lead handed in) and one of them answered it: the answer stays.
+    if (b === undefined && isObj(l) && isObj(r) && l.status === 'pending' && ['ok', 'no'].includes(r.status)) return clone(r);
     if (isObj(l) && isObj(r)){ const out = {}, bb = isObj(b) ? b : {};
       new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => { const v = merge(bb[k], l[k], r[k]); if (v !== undefined) out[k] = v; }); return out; }
     if ((recList(l) || Array.isArray(l) && !l.length) && (recList(r) || Array.isArray(r) && !r.length) && (l.length || r.length)){
@@ -356,7 +363,7 @@
     ver = {}; base = {}; saveVer();
     if (o && o.drop) try { localStorage.removeItem('shop-steady-photoq'); } catch(e){}
     // Store facts, a talk not saved yet, half-typed requests with a customer's name and phone, notes to the owner...
-    const off = st => { for (const k of A.storeKeys(st)) if (/^(ss[-_M]|shop-steady-|stube-)/.test(k) && !STAYS.has(k) && k !== 'shop-steady-demo' && k !== 'ss-idle-signed-out') try { st.removeItem(k); } catch(e){} };
+    const off = st => { for (const k of A.storeKeys(st)) if (/^(ss[-_M]|shop-steady-|stube-)/.test(k) && !STAYS.has(k) && !(o && o.spare && /^(shop-steady-jot-link$|ss-needowner-draft)/.test(k)) && k !== 'shop-steady-demo' && k !== 'ss-idle-signed-out') try { st.removeItem(k); } catch(e){} };
     off(localStorage); try { off(sessionStorage); } catch(e){}
     A.save(true);
     try { if (IDB.db) (await IDB.db).close(); } catch(e){}
@@ -491,7 +498,7 @@
     try { base = await IDB.all(); } catch(e){ base = {}; }
     try {
       const was = localStorage.getItem(WHO);
-      if (A.demoLeft) await forget(); // what the demo once left on this device (shell.js)
+      if (A.demoLeft) await forget({spare:!was}); // (nobody signed in here before: the Quick notes link and a note to the owner are this person's own) what the demo once left on this device (shell.js)
       if (was && was !== me){
         const keep = unsent(), n = Object.keys(keep).length;
         await forget();

@@ -46,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // B: a real store, signed in, nothing connected yet
   await page.evaluate(() => {
-    const A = SSApp, S = A.state(), q = { select: () => q, gte: () => q, lt: () => q, eq: () => q, in: () => q, is: () => q, neq: () => q, not: () => q, or: () => q, order: () => q, maybeSingle: () => Promise.resolve({ data: null }), single: () => Promise.resolve({ data: null }), limit: () => Promise.resolve({ data: [] }), then: (f, g) => Promise.resolve({ data: [] }).then(f, g) };
+    const A = SSApp, S = A.state(), q = { select: () => q, gte: () => q, lt: () => q, eq: () => q, in: () => q, is: () => q, neq: () => q, not: () => q, or: () => q, order: () => q, range: () => Promise.resolve({ data: [] }), maybeSingle: () => Promise.resolve({ data: null }), single: () => Promise.resolve({ data: null }), limit: () => Promise.resolve({ data: [] }), then: (f, g) => Promise.resolve({ data: [] }).then(f, g) };
     A.demo = false; A.myRole = 'owner';
     A.sb = { from: () => q, rpc: async n => (n === 'shopify_status' ? { data: { connected: false } } : { data: null }), functions: { invoke: async () => ({ data: {} }) } };
     S.exp = []; S.inv = { main: [] }; if (S.shifts){ S.shifts.punches = {}; S.shifts.team = { main: [{ id: 'me', n: 'Christian', tier: 'owner' }] }; }

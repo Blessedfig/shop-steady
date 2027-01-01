@@ -72,11 +72,14 @@ const MADE = /Sample|\(sample\)|Faire \(net 60/;
     await x.start('olive@t.local'); await x.wait('saved'); await p.waitForTimeout(1800);
     ok(/REAL-CUST/.test(server()) && /REAL-BILL/.test(server()) && /REAL-ITEM/.test(server()) && !MADE.test(server()) && await p.evaluate(() => /REAL-CUST/.test(JSON.stringify(SSApp.state())) && !localStorage.getItem('ss-demo-left')), 'D. ' + how + ': the store\'s records are all still there after');
   }
+  // (both ways round: the plain page opened first after the update, or the demo)
+  for (const first of ['plain', 'demo']) {
   // typed into the older demo by someone who never signed in: it moves to the demo's own names, and never into the store
   await fresh(); await demo(); await p.evaluate(() => { SSApp.state().exp.push({id:'t1', site:'main', date:'2026-12-02', cat:'Supplies', amt:9, note:'TYPED-IN-DEMO'}); SSApp.save(true);
-    const L = STUBE.raw; L.setItem('shop-steady-v1', localStorage.getItem('shop-steady-v1')); localStorage.clear(); });
-  await p.goto(x.APP); await x.wait('gate'); await demo(); ok(/TYPED-IN-DEMO/.test(await p.evaluate(() => JSON.stringify(SSApp.state()))), 'D. what was typed in the older demo is still in the demo');
+    const L = STUBE.raw; L.setItem('shop-steady-v1', localStorage.getItem('shop-steady-v1')); localStorage.clear(); L.setItem('shop-steady-jot-link', 'MY-LINK'); L.setItem('ss-needowner-draft:x', 'MY-DRAFT'); });
+  if (first === 'plain') { await p.goto(x.APP); await x.wait('gate'); } await demo(); ok(/TYPED-IN-DEMO/.test(await p.evaluate(() => JSON.stringify(SSApp.state()))), 'D. what was typed in the older demo is still in the demo, ' + first + ' page first');
   await x.start('olive@t.local'); await x.wait('saved'); await p.waitForTimeout(1500); ok(!/TYPED-IN-DEMO/.test(server()) && !/TYPED-IN-DEMO/.test(await real()), 'D. and never in the store');
+  ok(await p.evaluate(() => STUBE.raw.getItem('shop-steady-jot-link') === 'MY-LINK' && STUBE.raw.getItem('ss-needowner-draft:x') === 'MY-DRAFT'), 'D. their Quick notes link and note to the owner stay, ' + first + ' page first'); }
 
   // a device someone uses with work not sent yet is never taken for that
   await fresh(); await x.start('olive@t.local'); await x.wait('saved'); db.mode = 'net';
