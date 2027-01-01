@@ -495,10 +495,10 @@
 
   // ---------- "Where this is used" ----------
   // Wave 8 (zv317): only tools this store has on (no "Order a book for a customer" in a fabric shop)
-  function usedBy(k){ return (FD.USED[k] || []).filter(v => A.VIEWS[v] && (!A.viewOn || A.viewOn(v))).map(v => ({id:v, t:A.VIEWS[v].t, ic:A.VIEWS[v].ic})); }
+  function usedBy(k){ const at = (FD.USEAT || {})[k] || {}; return (FD.USED[k] || []).filter(v => A.VIEWS[v] && (!A.viewOn || A.viewOn(v))).map(v => ({id:v, t:at[v] ? at[v][1] : A.VIEWS[v].t, ic:A.VIEWS[v].ic, href:at[v] ? at[v][0] : '#/'+v})); }
   function usedLine(k, here){
     const u = usedBy(k).filter(x => x.id !== here); if (!u.length) return null;
-    return h('p',{class:'small muted factused'}, h('span',{'aria-hidden':'true'},'🔗 '), 'Also used by ', u.map((x, i) => [i ? (i === u.length - 1 ? ' and ' : ', ') : '', A.viewOn(x.id) ? h('a',{href:'#/'+x.id}, x.t) : x.t]), '. Change it once and they all follow.');
+    return h('p',{class:'small muted factused'}, h('span',{'aria-hidden':'true'},'🔗 '), 'Also used by ', u.map((x, i) => [i ? (i === u.length - 1 ? ' and ' : ', ') : '', A.viewOn(x.id) ? h('a',{href:x.href}, x.t) : x.t]), '. Change it once and they all follow.');
   }
 
   // ---------- showing values ----------
@@ -779,7 +779,7 @@
         const book = A.words().isBook, lbl = !book && f.tAny ? f.tAny : f.t, help = !book && f.helpAny ? f.helpAny : f.help;
         card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, lbl), value, act),
           h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
-            u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
+            u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:y.href}, y.t) : y.t])] : null),
           help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, help) : null, slot)); });
       if (keys.includes('hours.week')) card.append(closedRow(draw));
       v.append(card);

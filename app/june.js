@@ -145,17 +145,29 @@
     const owner = A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [], away = A.VIEWS.away && A.viewOn('away'), txt = A.textOwnerSay ? A.textOwnerSay() : '';
     if (k === 'shaken') return {t:'Sorry. That sounds hard. You did nothing wrong.\n1. Take a minute in the back if you can. Breathe slowly.\n2. Tell the owner what happened. You don\'t have to handle it alone.'+(txt ? '\n'+txt : '')
       +'\n3. Write down what happened while you remember it.\nIf you feel unsafe, call 911.', acts:(away ? [['😣 Rough moment with a customer','#/away/rudeme']] : []).concat(owner)};
-    const sit = A.situationInfo && A.situationInfo(k), r = sit && A.situationRule(k); if (!r) return null;
+    const sid = k === 'creep' ? 'uncomfortable' : k, sit = A.situationInfo && A.situationInfo(sid), r = sit && A.situationRule(sid); if (!r) return null; // fixp15 (p32 #3)
     const st = A.splitSteps(r.t), body = st.steps.length ? (st.intro ? st.intro.replace(/[:.]\s*$/, '')+':\n' : '')+st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t;
     const L = window.SSBasicsData && SSBasicsData.lessons, les = k === 'theft' && A.VIEWS.lesson && L && L.caught ? [['The '+(L.caught.min || 3)+'-minute lesson','#/lesson/caught']] : [];
     // the rest of the question ("…and wants a refund") keeps its own answer, one tap away
     const also = away && /\b(refund|return|exchange|money back)/i.test(q) ? A.situationInfo('refund') : null;
     return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt ? '\n'+txt : ''),
-      acts:(away ? [['Open the full answer','#/away/'+k]] : []).concat(les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
+      acts:(away ? [['Open the full answer','#/away/'+sid]] : []).concat(les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
   }
   const INV_CUST = /\b(make|send|create|write|draw up|print|email|schools?|library|libraries|customers?|church|district|fair|club|teachers?|class|tax[- ]?exempt)\b/,
     INVOICE = { test: q => /\b(net[- ]?(10|15|30|45|60|90)( days?)?|(owes?|owed|owing) (us|the store)|accounts? receivable|bill (the|a|our) (school|library|customer|district))\b/.test(q)
       || (/\b(invoic\w*|purchase orders?|p\.?o\.? (number|#|no\.?))\b/.test(q) && INV_CUST.test(q)) };
+  // fixp15 (p31 #3): online orders in the last 7 days, from Shopify's orders (Checkout marks them Online). Managers and the owner.
+  async function onlineCount(){
+    const no = {t:'Shopify isn\'t connected, so no online orders are counted yet. Once it is, Checkout marks each order Online or In store. The app can\'t tell pickup from delivery.', acts:[['Online orders, pickup and delivery', '#/guide/online']]};
+    if (A.RANK[S().tier] < A.RANK.manager) return {t:'The owner and managers see online orders on Checkout. Pickup and delivery happen in Shopify.', acts:[['Online orders, pickup and delivery', '#/guide/online']]};
+    if (A.demo || !A.sb) return no;
+    const d0 = A.isoDay(new Date()), from = A.addDays(d0, -6);
+    try { const r = await A.sb.from('shopify_orders').select('total,source').eq('cancelled', false).gte('day', A.addDays(d0, -59)).lte('day', d0).limit(5000);
+      if (r.error || !(r.data || []).length) return no;
+      const wk = await A.sb.from('shopify_orders').select('total,source').eq('cancelled', false).eq('source', 'web').gte('day', from).lte('day', d0).limit(5000); if (wk.error) return no;
+      const L = wk.data || [], sum = L.reduce((a, o) => a + (Number(o.total) || 0), 0);
+      return {t:(L.length ? L.length+' online order'+(L.length === 1 ? '' : 's')+' in the last 7 days, '+A.money(sum)+' taken (with tax).' : 'No online orders in the last 7 days.')+' Pickup and delivery aren\'t told apart here: Shopify has that.', acts:A.viewOn('checkout') ? [['Checkout', '#/checkout']] : []};
+    } catch(e){ return no; } }
   const ONLINE = /\b(online (orders?|store|shop|sales?|ordering)|orders? (placed |made )?online|(buy|order|ordering|shop|shopping|bought|ordered) online|pick ?-?ups? in[- ]store|in[- ]store pick ?-?ups?|curbside|local deliver(y|ies)|we deliver\b|deliver (books |orders |it |them )?to (customers|people|their homes?|homes?)|deliver(y|ies) (area|zone|radius|fee|charge)s?|(ship|shipping) (orders )?to customers|e-?commerce)\b/;
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
@@ -165,6 +177,11 @@
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
     // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
+    // fixp15 (p31 #2, #3): "who on my staff gets told" and "how many online orders this week" get a sentence, not links
+    const onl = ONLINE.test(s) || (/\b(online|web ?site|shopify)\b/.test(s) && /\borders?\b/.test(s));
+    if (onl && /\b(who|staff|team|employees?)\b/.test(s) && /\b(told|tell|notif\w*|alert\w*|emails?|knows?|hears?)\b/.test(s))
+      return {t:'Shopify emails the people on its staff list for new orders (in Shopify: Settings › Notifications › Staff notifications › Add recipient). This app doesn\'t alert anyone about online orders.', acts:[['Online orders, pickup and delivery', '#/guide/online']]};
+    if (onl && /\b(online|web ?site)\b/.test(s) && /\b(how many|count|number of|earn\w*|made|brought in|total)\b/.test(s)) return onlineCount();
     if (ONLINE.test(s) && !/\b(products?|listings?|publish\w*|rules?|photos?)\b/.test(s)){ const dl = A.deliveryLine ? A.deliveryLine() : '';
       return {t:'Online orders, pickup in store and local delivery happen in Shopify, not in this app. The owner sets them up in Shopify (Settings › Shipping and delivery: Pickup in store, Local delivery), including the delivery area and fee.'
         + '\nThis app counts Shopify online orders in sales once Shopify is connected. It does not list them in Customer pickup: that list is for special orders and holds made here.' + (dl ? '\n' + dl : ''),

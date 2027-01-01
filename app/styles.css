@@ -1240,6 +1240,8 @@ dialog.rule-show::backdrop{background:rgba(20,30,25,.55)}
 .card blockquote{margin:.5rem 0;padding:.6rem .9rem;border-left:4px solid var(--calm);background:var(--surface);border-radius:8px}
 .sit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.6rem}
 .sit-grid button{display:flex;gap:.5rem;align-items:center;text-align:left;min-height:56px;padding:.7rem .9rem;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+/* fixp15 (p32 #3): display:flex beat [hidden], so a search still listed every topic */
+.sit-grid button[hidden]{display:none}
 .sit-grid button[aria-pressed="true"]{border-color:var(--calm);background:var(--calm-soft)}
 .card.away{border-left:5px solid var(--calm)}
 /* Staying safe (staysafe.js): the Going downstairs bar, the edgy-post warning, the 5 x 7 no-weapons sign */

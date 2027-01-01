@@ -38,6 +38,8 @@
 
   // ---------- who sees what ----------
   const forMe = l => myRank() >= (RANK[l.who] || 3) || !!(l.roles && l.roles[S().tier]);
+  // fixp15 (p32 #2): the theft note lives on Need a decision? (hint + gentle check); Incidents if that screen is off
+  const goTo = href => /^#\/away\//.test(href) && !(A.VIEWS.away && A.viewOn && A.viewOn('away')) ? '#/incidents' : href;
   const artImg = (id, alt) => { const src = id && D.art(id); return src ? h('img',{class:'gart', src, alt:alt || '', loading:'lazy', onerror:e => e.target.remove()}) : null; };
 
   // ---------- progress (ticks), kept on this device ----------
@@ -72,7 +74,7 @@
         const bar = li.closest('.bas-lesson') && li.closest('.bas-lesson').querySelector('.gprog'); if (bar) bar.replaceWith(progressBar(l));
         if (cb.checked && finished(l)) A.toast('🎉 '+l.t+': done!'); });
       li.append(h('label',{class:'gstep'}, cb, h('span',null, o.t)), ...stepPics(l, o));
-      if (o.href) li.append(h('a',{class:'small bas-go', href:o.href}, 'Open it in the app →'));
+      if (o.href) li.append(h('a',{class:'small bas-go', href:goTo(o.href)}, 'Open it in the app →'));
       // optional extras (learnkit.js): fill it in here, show me, and a playtest note
       const tick = () => { if (!cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change')); } };
       const act = A.stepActions && A.stepActions('lesson:'+l.id, k, tick); if (act) li.append(act);
@@ -243,7 +245,9 @@
     seen(l.id);
     v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const mn = A.storeWay && A.storeWay.moneyNote(l.id); if (mn) v.append(mn); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
     const ids = Object.keys(L).filter(k => forMe(L[k])), i = ids.indexOf(l.id), next = L[ids[i+1]];
-    if (next) v.append(h('a',{class:'card bas-next', href:'#/lesson/'+next.id}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, next.ic+' '+next.t)));
+    // fixp15 (p32 #4): not "If someone starts shooting" right after a theft: the lesson's own next step
+    const nl = l.next && L[l.next] && forMe(L[l.next]) ? L[l.next] : null, nx = nl ? ['#/lesson/'+nl.id, nl.ic+' '+nl.t] : l.nextDo ? [goTo(l.nextDo[1]), l.nextDo[0]] : next ? ['#/lesson/'+next.id, next.ic+' '+next.t] : null;
+    if (nx) v.append(h('a',{class:'card bas-next', href:nx[0]}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, nx[1])));
   }
 
   // ---------- the "What am I missing?" checkup ----------

@@ -58,8 +58,11 @@
   const THEFT = /\b(steal\w*|stole|stolen|shoplift\w*|thie(f|ves)|theft|pocket(ed|ing)|walk(ed|s|ing)? out with|(left|ran|run|walked) (out )?without paying|(took|take|takes|taking)\b[^.?!]{0,30}\b(without paying|and (left|ran|walked))|(put|puts|putting|hid|hide|hiding|slipped|slip|stuffed|stuck)\b[^.?!]{0,30}\b(in|into|under|up) (their|his|her|a) (bag|pocket|backpack|purse|coat|jacket|sleeve|shirt|pants))\b/;
   const RUDE = /\b(angry|furious|yell\w*|rude|swear\w*|scream\w*|shout\w*|cuss\w*|cursing|cursed|insult\w*|abusive)\b|\b(customer|guy|man|woman|lady|person|he|she|they)('s| is| was| are| were| got| gets)? (so |really |very )?(upset|mad)\b|\bupset (customer|guy|man|woman|lady|person)\b/;
   const SHAKEN = /\b(shaken|shook up|shaky|scared|frightened|afraid|terrified|crying|cry|cried|tears|rough (day|shift|moment|night)|bad day|freaked( out)?|panick\w*|anxious|trembling|upset)\b/;
+  // fixp15 (p32 #3): "guy keeps asking for my number and won't leave" got "Charge a phone". 'creep' = Someone is making me uncomfortable.
+  const CREEP = /\b(creep\w*|stalk\w*|harass\w*|(following|follows|followed) (me|her|us)\b|won'?t leave (me|her|us)?|will not leave|keeps? (asking|staring|hitting on|touching|bothering|coming back)|(ask\w*|wants?) (for )?my (number|phone|cell|address)|hitting on me|staring at me|uncomfortable|unsafe|(scared|afraid) of (him|her|them|this|that|a|the)\b|(he|she|they|guy|man) (scares|scared) me|makes? me (feel )?(scared|uneasy|unsafe))/;
   A.safeTopic = q => { const s = String(q || '').toLowerCase().replace(/\u2019/g, "'"); if (!s.trim()) return null;
     if (THEFT.test(s)) return 'theft';
+    if (CREEP.test(s) && !/\b(co-?workers?|staff|employees?|clerks?|cashiers?|teammates?|boss|manager|owner)\b/.test(s)) return 'creep';
     if (RUDE.test(s) && !/\b(co-?workers?|staff|employees?|clerks?|cashiers?|teammates?|boss|manager|owner)\b/.test(s)) return 'rudeme';
     return SHAKEN.test(s) && !/\b(tax(es)?|money|bills?|loan|payroll|sales|rent|pay)\b/.test(s) ? 'shaken' : null; };
   // The owner's number the way this person already sees it (Opening alone's "Who to text"; hidden on a locked tablet)
@@ -345,8 +348,10 @@
         h('div',{class:'msg'}, h('b',null, full ? 'Full refund, '+({cash:'in cash', card:'back to their card', gift:'back to the gift card or store credit'}[q.paid] || 'the way they paid')+upto+'. ' : gift ? 'Store credit'+upto+', or swap it for another '+(book ? 'book' : 'item')+'. ' : 'Store credit'+upto+'. '),
         full ? (fit.except && !ban ? 'First check the store rule above: some things get no refund. ' : '')+'Then check the amount above against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'),
-        cash ? h('p',{class:'msg warn cashfetch'}, h('b',null, cash)) : '', how(st.v),
-        full ? '' : h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.')));
+        cash ? h('p',{class:'msg warn cashfetch'}, h('b',null, cash)) : '', how(st.v)),
+        // fixp15 (p32 #6): out of the fold, and I need the owner opens with the ask written
+        full ? '' : h('p',{class:'small nocredit'}, 'They won\'t take store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', isOwner() || !A.needOwnerDraft
+          ? h('a',{href:'#/needowner'},'I need the owner') : h('button',{class:'linkbtn',type:'button',onclick:() => A.needOwnerDraft('A customer won\'t take store credit for a return'+(q.rec === 'no' ? ' (no receipt)' : '')+'. They want their money back. What should I do?')},'I need the owner'), '.'));
     };
     // Wave 7 (zv312 #1): a closer logged a cash refund as a Paid out, so the sale stayed on the books. Register first.
     // Anchor 2 (a08): a clerk did the register step first and had given back $48 over a $25 limit. The limit check comes first.
@@ -842,17 +847,18 @@
     const gifthint = h('p',{class:'msg gifthint', hidden:true}, h('b',null,'Selling a gift card? '), h('a',{href:'#/ringup/giftcard'},'Steps on Ring up a sale ›'), ' Checking what\'s left: the Gift card balance button below.');
     find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(), w = q.split(/\s+/).filter(x => x.length > 1); let shown = 0;
       { const u = A.emergency(find.value); urgent.hidden = !u; urgent.replaceChildren(...(u ? [h('p',null,h('b',null,u.t)), h('div',{class:'row'}, u.acts.map(([t, href]) => h('a',{class:'btn',href}, t)))] : [])); }
-      const tp = A.safeTopic(find.value), hits = new Set(tp === 'theft' ? ['theft'] : findSituations(q).map(x => x.id)); if (tp) hits.add(tp === 'theft' ? 'theft' : 'rudeme'); // theft: only that answer
+      const tp = A.safeTopic(find.value), fm = tp === 'theft' || tp === 'creep' ? [] : findSituations(q), hits = new Set(fm.map(x => x.id)); if (tp) hits.add(tp === 'theft' ? 'theft' : tp === 'creep' ? 'uncomfortable' : 'rudeme'); // theft, creep: only that answer
+      const weak = !tp && fm.length > 0 && fm.every(x => !x.strong); // fixp15 (p32 #3): only loose matches: say Nothing found too
       // fixp14 (p32): "shoplifter", "stole", "yelling", "I'm shaken": the safety answer leads, above the buttons
-      safelead.hidden = !tp; safelead.replaceChildren(...(!tp ? [] : [h('b',null, tp === 'theft' ? '🕵️ Think someone is taking something? ' : tp === 'rudeme' ? '😣 A customer is rude or yelling? ' : 'Shaken up? You did nothing wrong. '),
-        h('a',{href:'#/away/'+(tp === 'shaken' ? 'rudeme' : tp)}, tp === 'theft' ? 'Safety steps first ›' : 'What to do ›')]));
+      safelead.hidden = !tp; safelead.replaceChildren(...(!tp ? [] : [h('b',null, tp === 'theft' ? '🕵️ Think someone is taking something? ' : tp === 'creep' ? '🛑 Someone making you uncomfortable? ' : tp === 'rudeme' ? '😣 A customer is rude or yelling? ' : 'Shaken up? You did nothing wrong. '),
+        h('a',{href:'#/away/'+(tp === 'shaken' ? 'rudeme' : tp === 'creep' ? 'uncomfortable' : tp)}, tp === 'theft' || tp === 'creep' ? 'Safety steps first ›' : 'What to do ›')]));
       grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit);
         b.hidden = !!w.length && st[0] !== 'other' && !hits.has(st[0]); if (!b.hidden && st[0] !== 'other') shown++; });
-      none.hidden = !w.length || shown > 0;
+      none.hidden = !w.length || (shown > 0 && !weak);
       payhint.hidden = !PAYWAY.test(q); gifthint.hidden = !/gift ?(card|cert)/.test(q);
       none.replaceChildren(...(SAFETY.test(q) ? [h('b',null,'Anyone sick, hurt or unsafe: '), 'their safety comes first. Stay with them and call 911 if you\'re not sure. Then tap 🚑 Someone got hurt below, and text the owner.']
         : MONEY.test(q) ? [h('b',null,'A money or price question: '), 'don\'t promise anything you\'re not sure of. Anything inside your limits (discount, refund) is yours to give. Otherwise say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.']
-        : [h('b',null,'Nothing found. '), 'Nothing written for that yet. Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else', ...(isOwner() ? ['.'] : [', or ', h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner')])])); });
+        : [h('b',null,'Nothing found. '), (weak ? 'Nothing written for that exactly. ' : 'Nothing written for that yet. ')+'A customer asking? Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else', ...(isOwner() ? ['.'] : [', or ', h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner')]), ' If you feel unsafe, call 911.'])); });
     const s = pick && R.SITUATIONS.find(x => x[0] === pick);
     // Dec 27 (a11): a direct link (Return or refund) opens on that topic; the other topics fold under it.
     const direct = !!s && pick === prm, rest = [h('label',{class:'f'}, 'Find what\'s going on', find), urgent, safelead, payhint, gifthint, none, grid];
