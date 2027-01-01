@@ -3734,6 +3734,19 @@ Object.assign(module.exports, {
   p36: {port:48272, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p36', clock:'21:00', group:'book',
     who:'Nadia, 47, owner planning spring buying: which sections and series sold last year, what sat, and how much she can spend.',
     week:['See last year\'s best and worst sellers by section.','Find books that sat for months.','Decide a spring buying budget she can afford.','Build the spring order by vendor.','Set a reminder to check in 60 days.']},
+  // Jan 1 pass 17 angles: p37 owner answering a bad review, p38 manager chasing missing stock, p39 older part-timer doing returns, p40 owner planning holiday staffing.
+  p37: {port:48273, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p37', clock:'19:40', group:'book',
+    who:'Grace, 52, owner who just got a one-star online review and an angry email about a special order that came late.',
+    week:['Find out what happened with that order.','Answer the review calmly and well.','Make it right with the customer.','Change something so it does not happen again.','Tell the staff without blaming anyone.']},
+  p38: {port:48274, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p38', clock:'09:30', group:'book',
+    who:'Omar, 36, manager who thinks books are going missing: the manga shelf looks thin and sales do not match.',
+    week:['Work out whether stock is really missing or miscounted.','Find where it is happening (shelf, time, person?) without accusing anyone.','Change how the shelf and the counter are watched.','Tell the owner with numbers.','Check again in two weeks.']},
+  p39: {port:48275, email:'staff@test.local', device:tablet, bigText:true, seed:'lived', db:'pt_p39', clock:'11:05', group:'book',
+    who:'Bev, 68, retired teacher working Saturdays; today three people want returns or exchanges (a gift with no receipt, a damaged book, a wrong edition).',
+    week:['Learn the store return rules.','Do an exchange for the wrong edition.','Handle the gift with no receipt.','Handle the damaged book.','Know when to call the owner.']},
+  p40: {port:48276, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p40', clock:'20:15', group:'book',
+    who:'Hank, 58, owner planning next November and December: extra hours, a seasonal hire, longer store hours, and what it will cost.',
+    week:['See last holiday season\'s busiest days and hours.','Plan longer store hours and who covers them.','Decide whether to hire a seasonal clerk.','See the labor cost against expected sales.','Set reminders for when to start.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
