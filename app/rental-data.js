@@ -213,7 +213,10 @@ window.SSRentalData = (function(){
       rules:(u.rules || []).map(s => str(s)).filter(Boolean).slice(0, 20), quirks:(u.quirks || []).map(s => str(s)).filter(Boolean).slice(0, 30),
       plans:(u.plans || []).map(p => typeof p === 'string' ? {t:str(p), st:'planned', when:''} : {t:str(p.t), st:PLAN[p.st] ? p.st : 'planned', when:str(p.when, 40)}).filter(p => p.t).slice(0, 30),
       rooms:(u.rooms || []).map(s => str(s)).filter(Boolean).slice(0, 20), links:(u.links || []).filter(l => l && /^https:\/\//.test(l.url || '')).map(l => ({t:str(l.t, 60), url:str(l.url, 300)})).slice(0, 6),
-      region:str(u.region, 4), checked:str(u.checked, 10)};
+      region:str(u.region, 4), checked:str(u.checked, 10),
+      // a client's home (units.js): kind 'home' or 'rental'; blank = by the kind of business
+      kind:/^(home|rental)$/.test(u.kind) ? u.kind : '', address:str(u.address), every:str(u.every, 40), day:str(u.day, 60), pets:str(u.pets), products:str(u.products),
+      extras:(u.extras || []).map(s => str(s)).filter(Boolean).slice(0, 20)};
   }
   // words a shared password or door code would use: these never go in a unit sheet (keys-and-access rule, Dec 5)
   const SECRET = /\b(password|passcode|pin|door code|code is|wifi key)\b\s*[:=]?\s*\S*\d/i;

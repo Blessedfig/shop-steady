@@ -2596,6 +2596,8 @@
   };
   // fixp11 (p24): "How did event nights do in December?": the events logged that month (managers and the owner, like the
   // impact report), with what "How it went" keeps. Plans not logged are counted apart.
+  // today's events, for the checklist step that gets the tables ready (shifts.js)
+  A.eventsToday = () => door().filter(x => x.date <= today());
   A.eventsIn = mk => {
     if (!can(MGR)) return null;
     const inM = x => String(x.date || '').startsWith(mk),

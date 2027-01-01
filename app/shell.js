@@ -488,7 +488,8 @@
                   ['signups','🎟️','Event sign-ups'], // feature 2 (Dec 31): only while an event is planned in the next 2 weeks (events.js tileGate), added last
                   ['gift','🎁','Gift card or store credit'], // feature 3 (Dec 31): gift.js, added last
                   ['sellus','📚','Someone\'s selling us books','#/usedin/buy','usedin'],
-                  ['unsafe','🆘','I feel unsafe','#/away/unsafe','away'], ['lowsup','🧴','Supplies are low','#/out','out']]; // fixp6 (p16): step 6 of Price used books, added last
+                  ['unsafe','🆘','I feel unsafe','#/away/unsafe','away'], ['lowsup','🧴','Supplies are low','#/out','out'],
+                  ['cleanhouse','🧽','Clean a house','#/turnover','turnover'], ['houses','🏠','Houses you clean','#/units','units']]; // k08 (round 2): cleaning only, added last // fixp6 (p16): step 6 of Price used books, added last
   const SIMPLE_MORE = [['doors','🔑','Door codes'],['fast','🎤','Listen for an order'],['trace','🔎','Where is it?'],['neworder','📝','Take a customer order'],['calendar','🗓️','What\'s coming up'],['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['cardcheck','📇','Check a rewards phone number'],['turnover','🛏️','Turnover between guests'],['teamvoice','💬','Let it out: rants and ideas'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
                   ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
@@ -496,7 +497,7 @@
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
   const badges = {};
   // A tile can also wait for a module's own yes: SSApp.tileGate.socialhub = () => onTheTeam. No yes, no tile.
-  const tileGate = {unsafe:() => noCounter(), lowsup:() => noCounter()}, menuGate = {}; // fixp3 (p08): menuGate[k] shows a front desk Menu entry its Home tile hides
+  const tileGate = {unsafe:() => noCounter(), lowsup:() => noCounter(), cleanhouse:() => suits({only:['cleaning']}), houses:() => suits({only:['cleaning']}), turnover:() => !suits({only:['cleaning']})}, menuGate = {}; // fixp3 (p08): menuGate[k] shows a front desk Menu entry its Home tile hides
   const badgeOf = k => { try { const b = badges[k] && badges[k](); return b && b.t ? b : null; } catch(e){ console.error(e); return null; } };
   const WEEKDAY = {weekday:'long', month:'long', day:'numeric'};
   // The person's first name for "Good morning, Christian". The sign-in name falls back to the email when nobody typed a

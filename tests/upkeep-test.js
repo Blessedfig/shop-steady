@@ -120,7 +120,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     await p.click('button.to-low:has-text("Furniture polish")'); await p.click('button.to-low:has-text("Mop and bucket")');
     await p.fill('textarea[aria-label="Broken or left behind"]', 'Lamp shade bent in the bedroom');
     if (label === 'phone'){ await p.evaluate(() => document.querySelector('.to-finish').scrollIntoView()); await clearToasts(); await p.screenshot({path:OUT + '/turnover-2-low-phone.png'}); }
-    await p.click('button:has-text("Finish turnover")'); await p.waitForTimeout(200);
+    await p.click('button:has-text("Finish turnover")'); await p.waitForTimeout(200); await p.click('.to-left button:has-text("Finish anyway")'); await p.waitForTimeout(200); // k08: open steps are asked about first
     const sup = await p.evaluate(() => { const s = SSApp.state(); return s.upkeep.stays.supplies.map(x => x.item + '|' + x.unit + '|' + x.status); });
     if (sup.length === 2 && sup.every(x => /\|Unit B\|asked$/.test(x))) ok(label + ': tapped items go on the supply list for Unit B'); else bad(label + ' supplies ' + sup);
     await setTier('owner'); await go('#/home');

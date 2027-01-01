@@ -127,7 +127,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok([jb, jc, jg, jh].every(x => x.v === ''), 'j. nothing is picked for you');
   ok(jb.l.includes('Under 18 in the 18+ area') && ![jc, jg, jh].some(x => x.l.includes('Under 18 in the 18+ area')), 'j. the 18+ kind: a bookstore only');
   ok(jc.l.includes('Customer got sick') && jc.l.includes('Equipment or temperature problem') && jh.l.includes("Something broke in a client's home"), 'j. café and cleaning kinds');
-  await page.selectOption('main select[name=kind]', 'broke'); ok(/same day/.test(await page.locator('main .incnow').innerText()), 'j. it says what to do now');
+  await page.selectOption('main select[name=kind]', 'broke'); ok(/today, before they find it/.test(await page.locator('main .incnow').innerText()), 'j. it says what to do now');
   await shot('kinds-stock-incidents');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

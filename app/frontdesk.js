@@ -441,7 +441,7 @@
     const add = kind => { const val = code.value.trim(); if (!val) return toast('Scan or type the item first');
       const c = /^[\dXx -]{8,}$/.test(val) ? norm(val) : '', t = c ? (titleOf(c) || (hit && hit.code === c && hit.title) || '') : val;
       REQ().unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:c, t, kind, asked:asked.checked, status:'open'});
-      if (REQ().length > 300) REQ().length = 300; A.save(); code.value = ''; asked.checked = false; toast('Added. Thanks!'); A.route(); };
+      if (REQ().length > 300) REQ().length = 300; if (A.lowTick) A.lowTick(t || c); A.save(); code.value = ''; asked.checked = false; toast('Added. Thanks!'); A.route(); };
     code.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); add('out'); } });
     v.append(h('div',{class:'card'}, code, found, h('div',{class:'row'}, A.scanner.camButton(fill, camBox, {once:true})), camBox, h('label',{class:'checkrow'}, asked, 'A customer asked for it'),
       h('div',{class:'row'}, big('Out', () => add('out')), big('Running low', () => add('low'), 'quiet'))));

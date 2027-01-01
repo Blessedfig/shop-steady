@@ -29,6 +29,15 @@
   const fmtD = iso => { try { return new Date(iso).toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch(e){ return ''; } };
   const mins = t => t.end ? Math.round((new Date(t.end) - new Date(t.start)) / 60000) : null;
   const lesson = id => id && window.SSBasicsData && SSBasicsData.lessons[id] ? '#/lesson/' + id : null;
+  // k08 (round 2): the cleaning company's own 16-step list sat under "Turnover between guests"
+  const homes = () => !!(A.cleansHomes && A.cleansHomes()), livesIn = name => homes() && !(A.isHome && !A.isHome(name));
+  // "Saving…", then "Saved": a tick looked lost on another phone a few seconds later. One line that stays across redraws.
+  const savedEl = h('p', {class:'small muted to-saved', role:'status'}); let savT = 0;
+  const sayPut = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  function saving(){ clearTimeout(savT); const t0 = Date.now(), live = A.sb && !A.demo && A.sync && A.sync.changes;
+    const look = () => { if (!live || !A.sync.changes()) return sayPut(savedEl, '✓ Saved');
+      sayPut(savedEl, navigator.onLine === false || Date.now() - t0 > 20000 ? 'Saved on this phone. It sends when the internet is back.' : 'Saving…'); savT = setTimeout(look, 700); };
+    if (live) sayPut(savedEl, 'Saving…'); savT = setTimeout(look, live ? 700 : 0); }
   const MONEY = n => '$' + (+n || 0).toFixed(2);
   // a unit's own list (units.js + rental-data.js, Dec 7): the standard steps plus the ones the rules and its features add
   const R = window.SSRentalData, infoOf = name => (A.unitInfo && A.unitInfo(name)) || null;
@@ -45,13 +54,13 @@
   function bought(list, ids, exp){ list.filter(s => ids.includes(s.id)).forEach(s => { s.status = 'bought'; s.exp = exp.id; s.boughtAt = exp.date; s.amt = null; }); }
   // the expense note and unit for a set of items
   function expFill(items){ const units = [...new Set(items.map(s => s.unit).filter(Boolean))];
-    return {cat:'Cleaning and janitorial', note:('Turnover supplies: ' + items.map(s => s.item).join(', ') + (units.length ? ' (' + units.join(', ') + ')' : '')).slice(0, 120), unit:units.join(', ')}; }
+    return {cat:'Cleaning and janitorial', note:((homes() ? 'Cleaning supplies: ' : 'Turnover supplies: ') + items.map(s => s.item).join(', ') + (units.length ? ' (' + units.join(', ') + ')' : '')).slice(0, 120), unit:units.join(', ')}; }
 
   // ---------- 1 + 2: the turnover ----------
   function stepRow(t, st, redraw){
     const x = peek(), notes = x.notes[st.id] || [], done = !!(t.done || {})[st.id];
     const cb = h('input', {type:'checkbox', class:'gtick', checked:done, 'aria-label':'Done: ' + st.t});
-    cb.addEventListener('change', () => { const T = X().turns.find(z => z.id === t.id); T.done = T.done || {}; if (cb.checked) T.done[st.id] = true; else delete T.done[st.id]; A.save(true); redraw(); });
+    cb.addEventListener('change', () => { const T = X().turns.find(z => z.id === t.id); T.done = T.done || {}; if (cb.checked) T.done[st.id] = true; else delete T.done[st.id]; A.save(true); saving(); redraw(); });
     const noteBox = h('div', {class:'to-note', hidden:true});
     const ta = h('textarea', {rows:'2', maxlength:'400', 'aria-label':'How you do it: ' + st.t, placeholder:'How you do it here (type, or tap the mic on your keyboard and say it)'});
     noteBox.append(ta, h('div', {class:'row'}, h('button', {type:'button', class:'btn sm', onclick:() => { const v = ta.value.trim(); if (!v) return toast('Type or say how you do it first.');
@@ -71,16 +80,31 @@
       b.addEventListener('click', () => { if (low.has(item)) low.delete(item); else low.add(item); b.setAttribute('aria-pressed', String(low.has(item))); b.classList.toggle('on', low.has(item)); }); return b; };
     const other = h('input', {type:'text', maxlength:'80', placeholder:'Something else (e.g. light bulbs)', 'aria-label':'Something else that is low'});
     const issue = h('textarea', {rows:'2', maxlength:'400', placeholder:t.home ? 'What, and which room (optional)' : 'Broken, stained, missing, or left by the guest (optional)', 'aria-label':t.home ? 'Broken or damaged' : 'Broken or left behind'});
+    // k08: 2 of 16 ticked still said "Cleaning done. Thank you!"
+    const leftBox = h('div', {class:'msg warn to-left', role:'alert', hidden:true});
+    const finish = (btn, go) => { const T = X().turns.find(z => z.id === t.id), L = stepsFor(t.unit, t.home).filter(x => x.id !== 'low' && !((T || {}).done || {})[x.id]); if (!L.length) return go();
+      leftBox.hidden = false; leftBox.replaceChildren(h('p', null, h('b', null, L.length + (L.length > 1 ? ' steps are' : ' step is') + ' not ticked.'), ' ' + L.slice(0, 3).map(x => x.t.split('. ')[0].replace(/\.$/, '')).join('. ') + (L.length > 3 ? '. And ' + (L.length - 3) + ' more.' : '.')),
+        h('div', {class:'row'}, h('button', {type:'button', class:'btn quiet sm', onclick:go}, 'Finish anyway'), h('button', {type:'button', class:'btn sm', onclick:() => { leftBox.hidden = true; const el = document.querySelector('.to-steps li:not(.done)'); if (el) el.scrollIntoView({block:'center'}); }}, 'Go back to them'))); leftBox.scrollIntoView({block:'nearest'}); };
     return h('div', {class:'card to-finish'}, h('h2', null, 'Before you leave'),
       h('p', null, h('b', null, 'Anything low or out?'), ' Tap each one. It goes straight on the supply list, so nobody has to ask.'),
       h('p', {class:'small muted'}, 'Cleaning kit'), h('div', {class:'row to-chips'}, U.SUPPLIES.kit.map(chip)),
       ...(t.home ? [] : [h('p', {class:'small muted'}, 'For guests'), h('div', {class:'row to-chips'}, [...new Set(U.SUPPLIES.guest.concat(R ? R.chipsFor(infoOf(t.unit)) : []))].map(chip))]), other,
       h('p', null, h('b', null, t.home ? 'Anything broken or damaged?' : 'Anything broken or left behind?')), issue,
-      h('div', {class:'row'}, h('button', {type:'button', class:'btn', onclick:() => {
+      h('div', {class:'row'}, h('button', {type:'button', class:'btn', onclick:e => finish(e.currentTarget, () => {
         const x = X(), T = x.turns.find(z => z.id === t.id), items = [...low].concat(other.value.trim() ? [other.value.trim()] : []);
         T.end = now(); T.by = T.by || who(); T.low = items; T.issue = issue.value.trim(); T.doneN = Object.keys(T.done || {}).length; T.n = stepsFor(T.unit, T.home).length;
         const added = ask(x.supplies, items, T.unit, who(), isoDay(new Date()), A.uid);
-        A.save(true); toast((t.home ? 'Cleaning done' : 'Turnover done') + (added.length ? '. ' + added.length + ' on the supply list' : '') + '. Thank you!'); redraw(); }}, t.home ? 'Finish cleaning' : 'Finish turnover')));
+        if (items.length && A.lowTick) A.lowTick(items.join(', ')); A.save(true); sayPut(savedEl, ''); toast((t.home ? 'Cleaning done' : 'Turnover done') + (added.length ? '. ' + added.length + ' on the supply list' : '') + '. Thank you!'); redraw(); })}, t.home ? 'Finish cleaning' : 'Finish turnover')), leftBox);
+  }
+  // the whole list to read, before (or without) starting one
+  const readCard = () => h('details', {class:'card to-read', open:!peek().turns.length || null}, h('summary', null, h('b', null, 'The steps, in order'), h('span', {class:'small muted'}, ' · read them any time')),
+    ...Object.entries(U.TURN_ROOMS).flatMap(([k, [ic, name]]) => { const L = U.homeSteps().filter(x => x.room === k); return L.length ? [h('h3', null, ic + ' ' + name), h('ol', {class:'small'}, L.map(x => h('li', null, x.t, h('div', {class:'muted'}, 'Why: ' + x.why))))] : []; }));
+  function startHouse(redraw){
+    const x = peek(), start = u => { if (!X().units.includes(u)) X().units.push(u); X().turns.push({id:A.uid(), unit:u, by:who(), start:now(), done:{}, home:livesIn(u) || undefined}); A.save(true); saving(); redraw(); };
+    const nm = h('input', {type:'text', maxlength:'40', placeholder:'e.g. Garcia house', 'aria-label':'House name'});
+    return h('div', {class:'card'}, h('h2', null, 'Start cleaning a house'), x.units.length ? h('p', {class:'small'}, 'Which house?') : null,
+      x.units.length ? h('div', {class:'row'}, x.units.map(u => h('button', {type:'button', class:'btn', onclick:() => start(u)}, u))) : null,
+      h('label', {class:'f'}, x.units.length ? 'Another house' : 'Which house?', nm), h('button', {type:'button', class:'btn quiet sm', onclick:() => { const v = nm.value.trim(); if (!v){ nm.focus(); return toast('Type a name for the house.'); } start(v); }}, 'Start'));
   }
   function startCard(redraw){
     const x = peek(), card = h('div', {class:'card'}, h('h2', null, 'Start a turnover'));
@@ -98,23 +122,24 @@
     const all = stepsFor(t.unit, t.home), n = all.length, d = all.filter(s => (t.done || {})[s.id]).length, info = infoOf(t.unit);
     const card = h('div', {class:'card'}, h('h2', null, t.unit + (t.home ? ' · house cleaning' : ' · turnover')),
       h('p', {class:'small muted'}, 'Started ' + fmtT(t.start) + ' by ' + t.by + ' · ' + d + ' of ' + n + ' done'),
-      h('div', {class:'gprog' + (d === n ? ' all' : '')}, h('div', {class:'gprog-bar'}, h('span', {style:'width:' + Math.round(d / n * 100) + '%'}))));
+      savedEl, h('div', {class:'gprog' + (d === n ? ' all' : '')}, h('div', {class:'gprog-bar'}, h('span', {style:'width:' + Math.round(d / n * 100) + '%'}))));
     Object.entries(U.TURN_ROOMS).forEach(([k, [ic, name]]) => { const steps = all.filter(s => s.room === k && s.id !== 'low'); if (!steps.length) return;
       card.append(h('h3', null, ic + ' ' + name), h('ol', {class:'gsteps to-steps'}, steps.map(st => stepRow(t, st, redraw)))); });
     // what's different about this unit, before the first step
-    const know = info && ((info.quirks || []).length || info.checkout || info.supplies) ? h('div', {class:'card to-know'}, h('h2', null, 'Before you start: ' + t.unit),
+    const house = t.home ? [['How you get in', info && info.entry], ['Pets', info && info.pets], ['Products', info && info.products], ['Extras', info && (info.extras || []).join(', ')]].filter(r => r[1]) : [];
+    const know = info && (house.length || (info.quirks || []).length || info.checkout || info.supplies) ? h('div', {class:'card to-know'}, h('h2', null, 'Before you start: ' + t.unit), ...house.map(([a, b]) => h('p', {class:'small'}, h('b', null, a + ': '), b)),
       info.checkin && !t.home ? h('p', {class:'small'}, h('b', null, 'Next guest can arrive at '), (m => m ? ((+m[1] + 11) % 12 + 1) + (m[2] === '00' ? '' : ':' + m[2]) + (+m[1] < 12 ? ' AM' : ' PM') : info.checkin)(String(info.checkin).match(/^(\d{1,2}):(\d{2})$/))) : null, info.supplies ? h('p', {class:'small'}, h('b', null, 'Supplies and spare linens: '), info.supplies) : null,
       (info.quirks || []).length ? h('ul', {class:'small'}, info.quirks.map(q => h('li', null, q))) : null,
-      h('a', {class:'small', href:'#/units/' + encodeURIComponent(t.unit)}, 'This unit\'s whole sheet →')) : null;
+      h('a', {class:'small', href:'#/units/' + encodeURIComponent(t.unit)}, t.home ? 'This house\'s whole sheet →' : 'This unit\'s whole sheet →')) : null;
     return [know, card, finishCard(t, redraw),
-      h('p', {class:'small'}, h('button', {type:'button', class:'linkbtn small', onclick:() => { if (!confirm('Cancel this turnover? Ticks are lost.')) return; const x = X(); x.turns = x.turns.filter(z => z.id !== t.id); A.save(true); redraw(); }}, t.home ? 'Cancel this cleaning' : 'Cancel this turnover'))].filter(Boolean); // no sheet for this unit: nothing (it printed "null")
+      h('p', {class:'small'}, h('button', {type:'button', class:'linkbtn small', onclick:() => { if (!confirm(t.home ? 'Cancel this cleaning? Ticks are lost.' : 'Cancel this turnover? Ticks are lost.')) return; const x = X(); x.turns = x.turns.filter(z => z.id !== t.id); A.save(true); redraw(); }}, t.home ? 'Cancel this cleaning' : 'Cancel this turnover'))].filter(Boolean); // no sheet for this unit: nothing (it printed "null")
   }
 
   // ---------- 3 + 4: supplies ----------
   function suppliesCard(redraw){
     const x = peek(), asked = x.supplies.filter(s => s.status === 'asked'), ok = x.supplies.filter(s => s.status === 'ok');
     const card = h('div', {class:'card to-supplies', id:'to-supplies'}, h('h2', null, 'Supplies asked for'));
-    if (!asked.length && !ok.length) card.append(h('p', {class:'small muted'}, 'Nothing asked for right now. Items tapped as low at the end of a turnover show up here.'));
+    if (!asked.length && !ok.length) card.append(h('p', {class:'small muted'}, 'Nothing asked for right now. Items tapped as low at the end of a ' + (homes() ? 'cleaning' : 'turnover') + ' show up here.'));
     const line = (s, btns) => h('div', {class:'item'}, h('b', null, s.item), h('span', {class:'small muted'}, (s.unit ? s.unit + ' · ' : '') + 'asked by ' + s.by + ', ' + fmtD(s.at + 'T12:00:00')), btns ? h('div', {class:'row'}, btns) : null);
     const set = (s, st) => { const z = X().supplies.find(q => q.id === s.id); z.status = st; A.save(true); redraw(); };
     if (asked.length) card.append(h('h3', {class:'small'}, 'New'), h('div', {class:'list'}, asked.map(s => line(s, [
@@ -145,20 +170,20 @@
   }
   function recentCard(){
     const x = peek(), done = x.turns.filter(t => t.end).slice(-8).reverse(); if (!done.length) return null;
-    return h('details', {class:'card'}, h('summary', null, h('b', null, 'Recent turnovers'), h('span', {class:'small muted'}, ' · ' + done.length)),
+    return h('details', {class:'card'}, h('summary', null, h('b', null, homes() ? 'Recent cleanings' : 'Recent turnovers'), h('span', {class:'small muted'}, ' · ' + done.length)),
       h('div', {class:'list'}, done.map(t => h('div', {class:'item'}, h('b', null, t.unit + ' · ' + fmtD(t.start)), h('span', {class:'small muted'}, t.by + ' · ' + mins(t) + ' min · ' + (t.doneN || 0) + ' of ' + (t.n || U.TURNOVER.length) + ' steps'),
         t.low && t.low.length ? h('div', {class:'small'}, 'Low: ' + t.low.join(', ')) : null, t.issue ? h('div', {class:'small'}, '⚠️ ' + t.issue) : null))));
   }
 
   function view(v){
-    v.append(head('Today · ' + A.site().name, 'Turnover between guests', 'Every step with its why, your own notes on how you do it, and the supply list filled in as you go.'));
+    v.append(homes() ? head('Today · ' + A.site().name, 'Clean a house', 'The steps in order, each with its why. Your own notes stay for the next person.') : head('Today · ' + A.site().name, 'Turnover between guests', 'Every step with its why, your own notes on how you do it, and the supply list filled in as you go.'));
     const body = h('div', {class:'grid'}); v.append(body);
     const redraw = () => body.replaceChildren(...draw());
     const draw = () => { const out = [], t = open();
-      if (t) out.push(...turnCard(t, redraw)); else out.push(startCard(redraw));
+      if (t) out.push(...turnCard(t, redraw)); else if (homes()) out.push(startHouse(redraw), readCard()); else out.push(startCard(redraw));
       if (isMgr()){ out.push(suppliesCard(redraw)); const hc = historyCard(); if (hc) out.push(hc); }
       const rc = recentCard(); if (rc) out.push(rc);
-      out.push(h('p', {class:'small'}, h('a', {href:'#/units'}, 'Your units: each one\'s sheet →'), ' · ', h('a', {href:'#/teach'}, 'Teach it: answer the turnover questions once →'), ' · ', h('a', {href:'#/upkeep'}, 'Cleaning guides →')));
+      out.push(h('p', {class:'small'}, h('a', {href:'#/units'}, homes() ? 'Houses you clean: each one\'s sheet →' : 'Your units: each one\'s sheet →'), ' · ', ...(homes() ? [] : [h('a', {href:'#/teach'}, 'Teach it: answer the turnover questions once →'), ' · ']), h('a', {href:'#/upkeep'}, 'Cleaning guides →')));
       return out; };
     redraw();
     if (A.param && A.param() === 'supplies') setTimeout(() => { const el = document.getElementById('to-supplies'); if (el) el.scrollIntoView({block:'start'}); }, 50);
@@ -174,7 +199,7 @@
   A.expPrefill = (form, cat) => { const b = pending(); if (!b) return null;
     const items = peek().supplies.filter(s => b.ids.includes(s.id)); if (!items.length){ delete S().upkeepBuy; return null; }
     const f = expFill(items); cat.value = f.cat; form.note.value = f.note;
-    return h('p', {class:'msg small'}, '🛏️ Logging turnover supplies: ' + items.map(s => s.item).join(', ') + '. Take the receipt photo, check the amount, then Add expense. ',
+    return h('p', {class:'msg small'}, (homes() ? '🧽 Logging cleaning supplies: ' : '🛏️ Logging turnover supplies: ') + items.map(s => s.item).join(', ') + '. Take the receipt photo, check the amount, then Add expense. ',
       h('button', {type:'button', class:'linkbtn small', onclick:() => { delete S().upkeepBuy; A.save(true); A.route(); }}, 'Not these'));
   };
   A.expSaved = x => { const b = pending(); if (!b) return; const list = X().supplies, items = list.filter(s => b.ids.includes(s.id));
@@ -183,7 +208,7 @@
   // Things that need you: supplies asked for, and a turnover that found something broken or left behind
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('turnover')) return [];
     const x = peek(), out = [], n = x.supplies.filter(s => s.status === 'asked').length;
-    if (n) out.push({t:n + ' supply item' + (n > 1 ? 's' : '') + ' asked for after turnovers', href:'#/turnover/supplies', area:'home'});
+    if (n) out.push({t:n + ' supply item' + (n > 1 ? 's' : '') + ' asked for after ' + (homes() ? 'cleanings' : 'turnovers'), href:'#/turnover/supplies', area:'home'});
     x.turns.filter(t => t.end && t.issue && !t.seen && Date.now() - new Date(t.end) < 7 * 864e5).forEach(t => out.push({t:t.unit + ': ' + t.issue.slice(0, 60), href:'#/turnover', area:'home'}));
     return out; });
 

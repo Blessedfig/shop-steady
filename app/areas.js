@@ -341,7 +341,7 @@
     // "More on Today" (Christian's plan, Dec 6: each role's home is ~6 daily buttons plus More). Nothing is removed:
     // every screen is still one tap away here and in its area.
     const sc = screens('home'), all = [].concat(...Object.values(sc));
-    const daily = DAILY.filter(k => all.includes(k)).slice(0, 6), rest = {};
+    const daily = DAILY.filter(k => all.includes(k)).slice(0, 6).concat(Object.keys(DAILY_MORE).filter(k => all.includes(k) && A.suits && A.suits({only:DAILY_MORE[k]}))), rest = {};
     // Anchor 9 (a09): a manager had to dig under More for I need the owner. It is one more everyday button for them.
     if (isMgr() && !isOwner() && all.includes('needowner')) daily.push('needowner');
     // Anchor 10 (a08): Need a decision? (refunds and limits) sat under More. An everyday button for anyone but the owner.
@@ -375,6 +375,7 @@
   }
   // The everyday buttons on Today for shift leads, managers and the owner, in order; the first six that this person can open show.
   const DAILY = ['checklists','till','pickup','checkin','handoff','calendar','notes','out'];
+  const DAILY_MORE = {units:['cleaning'], turnover:['cleaning']}; // k07 (round 2): a cleaning company's houses, after the six
   const MORE_OPEN = 'shop-steady-today-more', NEEDS_OPEN = 'shop-steady-today-needs', NEW_OPEN = 'shop-steady-today-new';
   // ---------- getting started (owner, Today) ----------
   // A short list for a new store, ticked off by itself as things get done. Hidden for good once done or dismissed.
@@ -395,7 +396,7 @@
       shopReg() && !notOpen ? shopStep : null,
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
       {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
-      {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
+      {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()]) || !!(A.facts && A.facts.ready && A.facts.ready() && (A.facts.ownSteps('open') || A.facts.ownSteps('close')))} /* k01: a saved list is in the store facts */,
       {t:'Set up the store tablet: open the app there and tap Store mode', href:'#/kiosk', done:!!((x.punches && x.punches[site()]) || []).length || !!(A.tabletDone && A.tabletDone())},
       {t:'Download your first backup', href:'#/setup', done:!!(S().lastExport || (A.lastDownload && A.lastDownload()))},
       shopReg() && notOpen ? shopStep : null,

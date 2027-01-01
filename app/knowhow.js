@@ -454,7 +454,8 @@
         x.status !== 'ready' ? h('button',{class:'btn quiet',type:'button',onclick:() => { x.when = when.value; x.for = forSel.value; A.save(); toast('Kept as a draft'); A.go('teach'); }},'Keep as a draft') : null,
         h('button',{class:'btn quiet',type:'button',onclick:() => { if (!confirm('Delete "'+x.t+'"?')) return; KH().items = KH().items.filter(y => y.id !== x.id); A.save(); dropFacts(x); A.go('teach'); }},'Delete')));
     f.addEventListener('submit', e => { e.preventDefault(); const first = x.status !== 'ready'; Object.assign(x, {when:when.value, for:forSel.value, status:'ready', upd:now()}); A.save(); toFacts(x);
-      toast(first ? 'Ready. Your team can learn it now, and Ask a question knows it.' : 'Saved'); location.hash = first ? '#/teach' : '#/know/'+x.id; });
+      const tw = first && /^(open|close)$/.test(x.when) && A.stepTwin && A.stepTwin(x.when, x.t);
+      toast(tw ? 'Ready. It looks like a step you already have: "'+cut(tw, 60)+'". Open Checklists to join them.' : first ? 'Ready. Your team can learn it now, and Ask a question knows it.' : 'Saved'); location.hash = first ? '#/teach' : '#/know/'+x.id; });
     v.append(f);
     const cb = checklistBtn(Object.assign({}, x)); if (cb && x.status === 'ready') v.append(h('p',null, cb));
   }
@@ -525,7 +526,7 @@
   // Signed in and viewing below your own level ("View as"): what you send goes out under your own login.
   A.askTest = () => !!(A.myRole && RANK[A.myRole] > (RANK[S().tier] || 1));
   // For Today's checklist: the how-to behind a step with the same title.
-  A.knowFor = t => { const k = String(t || '').trim().toLowerCase(); const x = k && ready().find(y => y.t.toLowerCase() === k); return x ? '#/know/'+x.id : null; };
+  A.knowFor = t => { const k = String(t || '').trim().toLowerCase(); const x = k && (ready().find(y => String(y.step || '').trim().toLowerCase() === k) || ready().find(y => y.t.toLowerCase() === k)); return x ? '#/know/'+x.id : null; };
   // For "How this store runs": everything taught, by part of the day.
   A.knowSection = () => { const r = ready().filter(visibleTo); if (!r.length) return null;
     return h('section',{class:'card grid hbsec'}, h('h2',null, h('span',{'aria-hidden':'true'},'🏪 '),'How we do it here'),

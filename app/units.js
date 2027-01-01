@@ -21,6 +21,17 @@
     x.units = x.units || []; x.info = x.info || {}; x.deep = x.deep || {}; return x; };
   const peek = () => { const x = ((S().upkeep || {})[S().site]) || {}; return {units:x.units || [], info:x.info || {}, deep:x.deep || {}}; };
   const infoOf = name => peek().info[name] || {name};
+  // k05, k06, k07 (round 2): a cleaning company's regular customer opened as a vacation rental: guest supplies, an evacuation
+  // map "required", a short-stay license. A client's home has its own sheet; the lodging rules, supplies and license jobs
+  // are for a place marked as a rental. Other businesses keep the rental sheet.
+  const homes = () => !!(A.suits && A.suits({only:['nocounter'], not:['stays']}));
+  const isHome = u => homes() && !(u && u.kind === 'rental');
+  A.cleansHomes = homes; A.isHome = name => isHome(peek().info[name]);
+  // The client's name, phone and price: managers and the owner only, in the private customer area (like gift.js gcc);
+  // a crew login never receives it. The sheet itself (address, day, pets) is for the crew.
+  const canPriv = () => isMgr() && (A.demo || !A.sb || (RANK[A.loginRole || A.myRole] || 0) >= 3);
+  const priv = name => canPriv() ? ((((S().custmem || {})[S().site] || {}).houses || {})[name] || {}) : {};
+  const setPriv = (name, v) => { if (!canPriv()) return; const s = S(), c = s.custmem = s.custmem || {}, m = c[s.site] = c[s.site] || {}; m.houses = m.houses || {}; if (v) m.houses[name] = v; else delete m.houses[name]; };
   const fmt = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch(e){ return d; } };
   const SRC = k => R.SRC[k] || U.SRC[k];
   const lvl = l => { const L = R.LEVELS[l] || R.LEVELS.best; return h('span', {class:'chip un-lvl un-' + l, title:L[2]}, L[0] + ' ' + L[1]); };
@@ -30,18 +41,18 @@
 
   // ---------- the deep-clean schedule for one unit ----------
   const stat = (u, t) => U.status(t, ((peek().deep[u.name] || {})[t.id] || {}).d || null, today());
-  function dueFor(u){ return R.deepFor(u).map(t => ({t, s:stat(u, t)})).filter(o => o.s.state === 'due'); }
+  function dueFor(u){ return isHome(u) ? [] : R.deepFor(u).map(t => ({t, s:stat(u, t)})).filter(o => o.s.state === 'due'); }
   function markDone(u, t){ const x = X(), d = x.deep[u.name] = x.deep[u.name] || {}; d[t.id] = {d:today(), by:String(A.me() || '').replace(/ \(sample\)$/, '')}; A.save(true); toast('✓ ' + t.t); }
 
   // ---------- 1. the list ----------
   function unitCard(name){
-    const u = infoOf(name), due = dueFor(u), law = due.filter(o => o.t.level === 'law').length;
-    const bits = [u.sleeps ? 'sleeps ' + u.sleeps : '', u.bedrooms ? u.bedrooms + ' bedroom' + (u.bedrooms > 1 ? 's' : '') : '', u.baths ? u.baths + ' bath' : ''].filter(Boolean);
+    const u = Object.assign({name}, infoOf(name)), due = dueFor(u), law = due.filter(o => o.t.level === 'law').length;
+    const bits = isHome(u) ? [u.address, [u.every, u.day].filter(Boolean).join(', '), u.pets ? 'Pets: ' + u.pets : ''].filter(Boolean) : [u.sleeps ? 'sleeps ' + u.sleeps : '', u.bedrooms ? u.bedrooms + ' bedroom' + (u.bedrooms > 1 ? 's' : '') : '', u.baths ? u.baths + ' bath' : ''].filter(Boolean);
     return h('a', {class:'card un-card', href:'#/units/' + encodeURIComponent(name)},
       h('div', {class:'row'}, h('b', null, name), u.status && u.status !== 'live' ? h('span', {class:'chip grey'}, statusOf()[u.status]) : null),
       bits.length ? h('div', {class:'small muted'}, bits.join(' · ')) : h('div', {class:'small muted'}, 'No details yet: open it to fill in the sheet.'),
       due.length ? h('div', {class:'small'}, '🧽 ' + due.length + ' deep-clean job' + (due.length > 1 ? 's' : '') + ' due' + (law ? ' (' + law + ' the law asks for)' : '')) : null,
-      h('span', {class:'small'}, 'About this unit →'));
+      h('span', {class:'small'}, isHome(u) ? 'Open this house →' : 'About this unit →'));
   }
   function rulesCard(){
     const reg = region(), rules = R.rulesFor(reg), card = h('details', {class:'card un-rules', id:'un-rules'},
@@ -59,15 +70,15 @@
     return card;
   }
   function addCard(redraw){
-    const nm = h('input', {type:'text', maxlength:'60', placeholder:'Name, e.g. Unit A', 'aria-label':'New unit name'});
+    const nm = h('input', {type:'text', maxlength:'60', placeholder:homes() ? 'A short name the crew knows, e.g. Garcia house' : 'Name, e.g. Unit A', 'aria-label':homes() ? 'New house name' : 'New unit name'});
     const file = h('input', {type:'file', accept:'.json,application/json', 'aria-label':'Unit sheets file'});
     file.addEventListener('change', async () => { const f = file.files[0]; if (!f) return;
       try { const n = bring(JSON.parse(await f.text())); toast(n ? n + ' unit sheet' + (n > 1 ? 's' : '') + ' brought in' : 'No units found in that file.'); redraw(); }
       catch(e){ toast('That file isn\'t a unit sheets file.'); } file.value = ''; });
-    return h('details', {class:'card'}, h('summary', null, h('b', null, 'Add a unit')),
-      h('div', {class:'row'}, nm, h('button', {type:'button', class:'btn sm', onclick:() => { const v = nm.value.trim(); if (!v) return toast('Type the unit\'s name.');
+    return h('details', {class:'card'}, h('summary', null, h('b', null, homes() ? 'Add a house' : 'Add a unit')),
+      h('div', {class:'row'}, nm, h('button', {type:'button', class:'btn sm', onclick:() => { const v = nm.value.trim(); if (!v) return toast(homes() ? 'Type a name for the house.' : 'Type the unit\'s name.');
         const x = X(); if (!x.units.includes(v)) x.units.push(v); x.info[v] = x.info[v] || R.clean({name:v}); A.save(true); location.hash = '#/units/' + encodeURIComponent(v); }}, 'Add')),
-      h('p', {class:'small muted'}, 'Or bring in unit sheets someone already wrote (a .json file of units): '), file);
+      ...(homes() ? [] : [h('p', {class:'small muted'}, 'Or bring in unit sheets someone already wrote (a .json file of units): '), file]));
   }
   // merge units from a file: {units:[...]} or [...]; a unit already here keeps anything the file leaves blank
   function bring(data){ const list = Array.isArray(data) ? data : (data && data.units) || []; const x = X(); let n = 0;
@@ -77,12 +88,13 @@
     A.save(true); return n; }
 
   function listView(v){
-    v.append(head('Today · ' + A.site().name, unitsT(), 'Each place you clean or rent, on one page anyone can follow: how to get in, what\'s different about it, what\'s planned, and what it needs.'));
+    v.append(head('Today · ' + A.site().name, unitsT(), homes() ? 'Each customer\'s house on one page the crew can follow: the address, the day, how to get in, pets, products and extras.' : 'Each place you clean or rent, on one page anyone can follow: how to get in, what\'s different about it, what\'s planned, and what it needs.'));
     const body = h('div', {class:'grid'}); v.append(body);
     const redraw = () => { const x = peek(), out = [];
-      out.push(x.units.length ? h('div', {class:'un-list'}, x.units.map(unitCard)) : h('div', {class:'card'}, h('p', null, 'No units yet.'), h('p', {class:'small muted'}, isMgr() ? 'Add one below.' : 'Ask a manager to add them.')));
+      out.push(x.units.length ? h('div', {class:'un-list'}, x.units.map(unitCard)) : h('div', {class:'card'}, h('p', null, homes() ? 'No houses yet.' : 'No units yet.'), h('p', {class:'small muted'}, isMgr() ? 'Add one below.' : 'Ask a manager to add them.')));
       if (isMgr()) out.push(addCard(redraw));
-      out.push(rulesCard(), h('p', {class:'small'}, h('a', {href:'#/turnover'}, 'Start a turnover →'), ' · ', h('a', {href:'#/upkeep'}, 'Cleaning guides →')));
+      if (!homes() || x.units.some(n => !isHome(infoOf(n)))) out.push(rulesCard());
+      out.push(h('p', {class:'small'}, h('a', {href:'#/turnover'}, homes() ? 'Clean a house: the steps →' : 'Start a turnover →'), ' · ', h('a', {href:'#/upkeep'}, 'Cleaning guides →')));
       body.replaceChildren(...out); };
     redraw();
     if (A.param() === 'rules') setTimeout(() => { const d = document.getElementById('un-rules'); if (d){ d.open = true; d.scrollIntoView({block:'start'}); } }, 50);
@@ -94,11 +106,54 @@
   // ---------- 2. about one unit ----------
   const FACTS = [['entry', 'Getting in'], ['keys', 'Keys and door codes are kept'], ['supplies', 'Cleaning supplies and spare linens'], ['laundry', 'Laundry'],
     ['trash', 'Trash and recycling'], ['parking', 'Parking'], ['wifi', 'Wi-Fi details are'], ['about', 'About it']];
+  const EVERY = ['', 'Every week', 'Every 2 weeks', 'Every 3 weeks', 'Every 4 weeks', 'Once a month', 'One time', 'When they call'];
+  // [key, its name on the sheet, the box's hint]
+  const HOME_F = [['address', 'Address', ''], ['entry', 'How you get in', 'e.g. side door, they are home, key on the board'], ['pets', 'Pets', 'e.g. one cat, keep the porch door shut'],
+    ['products', 'Products to use or avoid', 'e.g. no bleach, use their wood soap'], ['parking', 'Parking', ''], ['trash', 'Trash and recycling', ''], ['about', 'Anything else about the job', '']];
+  const line = (a, b) => h('tr', null, h('th', null, a), h('td', null, b));
+  function homeView(body, u){
+    const card = (t, ...kids) => h('div', {class:'card'}, h('h2', null, t), ...kids), p = priv(u.name), out = [];
+    out.push(h('div', {class:'row noprint'}, h('a', {class:'btn quiet sm', href:'#/units'}, '← All houses'), h('a', {class:'btn sm', href:'#/turnover'}, '🧽 Clean this house: the steps'),
+      h('button', {type:'button', class:'btn quiet sm', onclick:() => window.print()}, '🖨️ Print this sheet')));
+    const rows = [], put = (a, b) => b && rows.push(line(a, b));
+    put('Address', u.address ? h('a', {href:'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(u.address), target:'_blank', rel:'noopener'}, u.address) : '');
+    put('How often', u.every); put('Day and time', u.day); HOME_F.slice(1).forEach(([k, t]) => put(t, u[k]));
+    out.push(card('The house', rows.length ? h('table', {class:'t un-facts'}, h('tbody', null, rows)) : h('p', {class:'small muted'}, 'Nothing filled in yet.' + (isMgr() ? ' Tap Change this sheet below.' : ' Ask a manager.'))));
+    if (canPriv()) out.push(h('div', {class:'card un-priv noprint'}, h('h2', null, 'The customer'), h('p', {class:'small muted'}, '🔒 Managers and the owner only. The crew doesn\'t see this part.'),
+      p.who || p.phone || p.price ? h('table', {class:'t un-facts'}, h('tbody', null, p.who ? line('Name', p.who) : null, p.phone ? line('Phone', h('a', {href:'tel:' + p.phone.replace(/[^\d+]/g, '')}, p.phone)) : null, p.price ? line('Price', p.price) : null)) : h('p', {class:'small muted'}, 'No name, phone or price yet.')));
+    if (u.rooms.length) out.push(card('Rooms', h('ul', null, u.rooms.map(x => h('li', null, x)))));
+    if (u.extras.length) out.push(card('Extras they asked for', h('ul', null, u.extras.map(x => h('li', null, x)))));
+    if (u.quirks.length) out.push(card('Things to know', h('ul', null, u.quirks.map(x => h('li', null, x)))));
+    if (u.checked) out.push(h('p', {class:'small muted'}, 'Sheet checked ' + fmt(u.checked)));
+    if (isMgr()) out.push(homeEdit(u, p));
+    body.replaceChildren(...out); }
+  // four or more digits in "how you get in" is a code, not a place ("key 3 on the board" is fine)
+  const CODEY = /\d[\d\s#*-]{2,}\d|\b\d{4,}\b/;
+  function homeEdit(u, p){
+    const f = {}, inp = (k, label, val, at) => { f[k] = h('input', Object.assign({type:'text', value:val || '', maxlength:'200'}, at || {})); return h('label', {class:'f'}, label, f[k]); };
+    const area = (k, label, L, ph) => { f[k] = h('textarea', {rows:'3', maxlength:'3000', placeholder:ph || ''}); f[k].value = (L || []).join('\n'); return h('label', {class:'f'}, label, f[k]); };
+    const every = h('select', null, EVERY.concat(u.every && !EVERY.includes(u.every) ? [u.every] : []).map(x => h('option', {value:x, selected:(u.every || '') === x}, x || 'Not set')));
+    const st = h('select', null, Object.entries(statusOf()).map(([k, t]) => h('option', {value:k, selected:(u.status || 'live') === k}, t)));
+    const save = () => { const val = k => f[k].value.trim(), lines = k => f[k].value.split('\n').map(x => x.trim()).filter(Boolean);
+      if (R.SECRET.test(Object.values(f).map(e => e.value).join('\n')) || CODEY.test(val('entry'))){ f.entry.focus(); return toast('That looks like a door or alarm code. Write who has it or where it\'s kept, not the code itself.'); }
+      X().info[u.name] = R.clean(Object.assign({}, u, Object.fromEntries(HOME_F.map(([k]) => [k, val(k)])), {status:st.value, every:every.value, day:val('day'), rooms:lines('rooms'), extras:lines('extras'), quirks:lines('quirks'), checked:today()}));
+      if (canPriv()) setPriv(u.name, {who:val('who'), phone:val('phone'), price:val('price')});
+      A.save(true); toast('Saved. The crew sees the new sheet.'); A.route(); };
+    return h('details', {class:'card noprint un-edit', open:!u.checked || null}, h('summary', null, h('b', null, '✏️ Change this sheet')),
+      ...(canPriv() ? [h('p', {class:'small muted'}, '🔒 Name, phone and price: managers and the owner only.'), inp('who', 'Customer\'s name', p.who, {maxlength:'80', autocomplete:'off'}), inp('phone', 'Phone', p.phone, {type:'tel', maxlength:'30', autocomplete:'off'}), inp('price', 'Price', p.price, {maxlength:'40', placeholder:'e.g. $140 a visit'}), h('p', {class:'small muted'}, 'The crew sees everything below.')] : []),
+      inp('address', 'Address', u.address, {autocomplete:'off'}), h('label', {class:'f'}, 'How often', every), inp('day', 'Day and time', u.day, {maxlength:'60', placeholder:'e.g. Fridays at 9'}),
+      ...HOME_F.slice(1).flatMap(([k, t, ph]) => [inp(k, t, u[k], {placeholder:ph}), k === 'entry' ? h('p', {class:'small muted'}, 'Never type a door or alarm code here. Write who has it or where it\'s kept.') : null]).filter(Boolean),
+      area('rooms', 'Rooms, one per line', u.rooms, 'Kitchen\n2 bathrooms'), area('extras', 'Extras they asked for, one per line', u.extras, 'Inside of the oven, every other visit'), area('quirks', 'Things to know, one per line', u.quirks, 'The bathroom fan switch is outside the door'),
+      h('label', {class:'f'}, 'Status', st), h('div', {class:'row'}, h('button', {type:'button', class:'btn', onclick:save}, 'Save the sheet')),
+      h('p', {class:'small'}, h('button', {type:'button', class:'linkbtn small', onclick:() => { X().info[u.name] = R.clean(Object.assign({}, u, {kind:'rental'})); A.save(true); A.route(); }}, 'This one is a vacation rental: use the rental sheet')),
+      h('p', {class:'small'}, h('button', {type:'button', class:'linkbtn small', onclick:() => { if (!confirm('Remove ' + u.name + '? Past cleanings stay in the records.')) return;
+        const x = X(); x.units = x.units.filter(n => n !== u.name); delete x.info[u.name]; setPriv(u.name, null); A.save(true); location.hash = '#/units'; }}, 'Remove this house'))); }
   function aboutView(v, name){
-    const u = Object.assign({name, feat:[], quirks:[], plans:[], rules:[], rooms:[], links:[]}, infoOf(name));
-    if (!peek().units.includes(name)){ v.append(head(unitsT(), name, ''), h('div', {class:'card'}, h('p', null, 'There\'s no unit by that name here.'), h('a', {href:'#/units'}, '← Your units'))); return; }
-    v.append(head(unitsT(), name, statusOf()[u.status || 'live'] + (u.sleeps ? ' · sleeps ' + u.sleeps : '')));
+    const u = Object.assign({name, feat:[], quirks:[], plans:[], rules:[], rooms:[], extras:[], links:[]}, infoOf(name));
+    if (!peek().units.includes(name)){ v.append(head(unitsT(), name, ''), h('div', {class:'card'}, h('p', null, homes() ? 'There\'s no house by that name here.' : 'There\'s no unit by that name here.'), h('a', {href:'#/units'}, '← ' + unitsT()))); return; }
+    v.append(head(unitsT(), name, statusOf()[u.status || 'live'] + (u.sleeps && !isHome(u) ? ' · sleeps ' + u.sleeps : '')));
     const body = h('div', {class:'grid un-sheet'}); v.append(body);
+    if (isHome(u)) return homeView(body, u);
     const card = (t, ...kids) => h('div', {class:'card'}, h('h2', null, t), ...kids);
     const out = [];
     out.push(h('div', {class:'row noprint'}, h('a', {class:'btn quiet sm', href:'#/units'}, '← All units'), h('a', {class:'btn sm', href:'#/turnover'}, '🛏️ Start a turnover'),
@@ -163,6 +218,7 @@
       X().info[u.name] = next; A.save(true); toast('Saved. Everyone sees the new sheet.'); A.route(); };
     const bedsTxt = (u.beds || []).join(', ');
     return h('details', {class:'card noprint un-edit'}, h('summary', null, h('b', null, '✏️ Change this sheet')),
+      homes() ? h('p', {class:'small'}, h('button', {type:'button', class:'linkbtn small', onclick:() => { X().info[u.name] = R.clean(Object.assign({}, u, {kind:'home'})); A.save(true); A.route(); }}, 'Someone lives here: use the house sheet')) : null,
       h('label', {class:'f'}, 'Status', st),
       h('div', {class:'row'}, inp('sleeps', 'Sleeps', {type:'number', min:'0', max:'30'}), inp('bedrooms', 'Bedrooms', {type:'number', min:'0', max:'20'}), inp('baths', 'Bathrooms', {type:'number', min:'0', max:'10'})),
       (() => { const l = inp('beds', 'Beds (e.g. 2 queen, queen, daybed)'); f.beds.value = bedsTxt; return l; })(),
@@ -195,7 +251,7 @@
     return peek().units.map(n => infoOf(n)).filter(u => u.status !== 'paused').flatMap(u => dueFor(u).filter(o => o.t.level === 'law' && o.s.state === 'due' && o.s.late > 0)
       .map(o => ({t:u.name + ': ' + o.t.t, href:'#/units/' + encodeURIComponent(u.name), area:'home'}))).slice(0, 5); });
 
-  const help = () => A.addScreenTips && A.addScreenTips({units:'Open a unit for its one-page sheet: getting in, things to know, plans, what it keeps on hand, and its deep-clean schedule. "What the rules ask" shows the law, Airbnb/Vrbo and best practice, and where each is covered.'});
+  const help = () => A.addScreenTips && A.addScreenTips({units:homes() ? 'Open a house for its one-page sheet: the address, the day, how to get in, pets, products and extras. The customer\'s name, phone and price show to managers and the owner only.' : 'Open a unit for its one-page sheet: getting in, things to know, plans, what it keeps on hand, and its deep-clean schedule. "What the rules ask" shows the law, Airbnb/Vrbo and best practice, and where each is covered.'});
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', help); else help();
   window.SSUnits = {bring};
 })();

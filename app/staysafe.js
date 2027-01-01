@@ -227,6 +227,32 @@
     sick:['Be kind. Don\'t guess the cause and don\'t argue.', 'Write down what they ate or drank, the day and time, and a phone number if they offer it.', 'Set the same food aside, marked "Do not use". Don\'t throw it out yet.', 'Tell the manager now. The manager calls the local health department for what to do next.'],
     temp:['Take the temperature and write it down with the time.', 'Move cold food to a fridge that reads 41°F or colder.', 'Not sure how long it was warm? Don\'t serve it. Set it aside and ask the manager.', 'Put a note on the machine so nobody uses it, and tell the manager now.']};
 
+  // k06 (round 2): the owner was told to "call the manager or the owner". What the person in charge does next.
+  const KIND_BOSS = {
+    broke:['Call the customer today, before they find it. Say what happened and that you will make it right.', 'See it or get a photo, and agree: repair, replace or pay. Get a price first.', 'More than you want to pay? Ask your insurance agent before you promise anything.', 'Put what you agreed in a text or email, and keep the receipt.', 'Come back here and mark it settled.'],
+    sick:['Ask kindly what they had, when, and when they felt sick. Don\'t say it was your food, and don\'t say it wasn\'t.', 'Set the same food aside, marked "Do not use", and check today\'s fridge readings on Checklists.', 'Call your local health department and do what they say.', 'Anyone on the team sick too? They go home.'],
+    temp:['Move cold food to a fridge that reads 41°F or colder.', 'Decide on the food: the steps are in the full answer below.', 'Put a note on the machine and call for the repair.', 'Write the next good reading on Checklists.']};
+  const BOSS_LINK = {broke:['#/away/brokehome', 'What to say to the customer ›'], temp:['#/away/cooler', 'The cooler is too warm: the full answer ›']};
+  // k03, k06 (round 2): a broken lamp asked what the person looked like. Each of these kinds asks its own questions; the
+  // ones about a person (looks, told to leave, police) stay for the rest. [key, label, type, managers only].
+  const SETTLED = {'':'Not settled yet', repaired:'Repaired', replaced:'Replaced', paid:'Paid them', insurance:'With the insurance', none:'They asked for nothing'};
+  const KIND_F = {
+    broke:[['client', 'Which customer or house', 'house'], ['address', 'Address', 'text', 1], ['item', 'What broke', 'text'], ['cost', 'What it costs to fix or replace, in $', 'money', 1], ['settled', 'Settled?', 'settled', 1]],
+    sick:[['item', 'What they ate or drank', 'text'], ['ate', 'When they had it (day and time)', 'text'], ['felt', 'When they started to feel sick', 'text'], ['phone', 'Their phone number, if they gave it', 'tel', 1]],
+    temp:[['item', 'Which fridge or machine', 'text'], ['temp', 'What it read, in °F', 'text']]};
+  const houses = () => (((S().upkeep || {})[site()] || {}).units || []);
+  const houseAddr = n => ((((S().upkeep || {})[site()] || {}).info || {})[n] || {}).address || '';
+  function kindFields(k, was){ const f = {}, els = (KIND_F[k] || []).filter(x => !x[3] || isMgr()).map(([key, label, type]) => {
+      const val = (was || {})[key] == null ? '' : String(was[key]);
+      const el = f[key] = type === 'settled' ? h('select', null, Object.entries(SETTLED).map(([x, t]) => h('option', {value:x, selected:x === val}, t)))
+        : h('input', Object.assign({type:type === 'money' ? 'number' : type === 'tel' ? 'tel' : 'text', maxlength:'160', value:val}, type === 'money' ? {min:'0', step:'0.01', inputmode:'decimal'} : {}, type === 'house' ? {list:'inc-houses'} : {}));
+      if (type === 'house') el.addEventListener('change', () => { if (f.address && !f.address.value) f.address.value = houseAddr(el.value.trim()); });
+      return h('label', {class:'f'}, label, el); });
+    if (f.client) els.push(h('datalist', {id:'inc-houses'}, houses().map(n => h('option', {value:n}))));
+    return {els, read:() => { const o = {}; Object.entries(f).forEach(([key, el]) => { const x = el.value.trim(); if (x) o[key] = key === 'cost' ? Math.max(0, +x || 0) : x; }); return o; }}; }
+  const moreSay = r => { const m = r.more || {}; return (KIND_F[r.kind] || []).filter(([key]) => m[key] != null && m[key] !== '' && key !== 'settled').map(([key, label]) => label.replace(/,? in \$$|, if they gave it$| \(day and time\)$/, '') + ': ' + (key === 'cost' ? '$' + (+m[key]).toFixed(2) : m[key])).join(' · '); };
+  const whenSay = r => A.fmtDate(r.date || String(r.at || '').slice(0, 10)) + (r.at ? ', ' + A.clockAt(r.at) : r.time ? ', ' + r.time : '');
+
   function incView(v){
     const x = X();
     v.append(head('Write it down', 'Incidents and trespass', isMgr() ? 'What happened, who was asked to leave, and who isn\'t welcome back. The full log is for managers and the owner only.' : 'Who to get a manager for, and a quick way to tell them what happened.'));
@@ -239,39 +265,47 @@
 
     // quick report (anyone)
     const now = h('div',{class:'card soft incnow',role:'status',hidden:true});
-    const kindSel = h('select',{name:'kind', required:true, onchange:e => { const L = KIND_NOW[e.target.value]; now.hidden = !L;
-      now.replaceChildren(...(L ? [h('b',null,'Do this now'), h('ol',null, L.map(t => h('li',null,t)))] : [])); }},
+    const own = h('div',{class:'grid inc-own'}), person = h('div',{class:'grid inc-person'}); let kf = kindFields('');
+    const kindSel = h('select',{name:'kind', required:true, onchange:e => { const k = e.target.value, L = (isMgr() && KIND_BOSS[k]) || KIND_NOW[k], lk = BOSS_LINK[k]; now.hidden = !L;
+      now.replaceChildren(...(L ? [h('b',null,'Do this now'), h('ol',null, L.map(t => h('li',null,t))), lk && A.VIEWS.away && A.viewOn('away') ? h('a',{class:'small', href:lk[0]}, lk[1]) : ''] : []));
+      kf = kindFields(k); own.replaceChildren(...kf.els, k === 'sick' && !isMgr() ? h('p',{class:'small muted'}, 'They gave a phone number? Hand it to the manager, don\'t type it here.') : ''); person.hidden = !!KIND_F[k]; }},
     h('option',{value:''}, 'Pick one'), kindsHere().map(k => h('option',{value:k}, KINDS[k])));
     const rf = h('form',{class:'card grid'}, h('h2',null, isMgr() ? 'Add to the log' : 'Tell a manager what happened'),
-      h('label',{class:'f'}, 'What kind', kindSel), now,
+      h('label',{class:'f'}, 'What kind', kindSel), now, own,
       h('label',{class:'f'}, 'What happened', h('textarea',{name:'what', rows:'3', maxlength:'800', required:true, placeholder:A.noCounter() ? 'What happened, which room, what you did next.' : 'What they did, what you said, what happened next.'})),
-      isMgr() ? h('label',{class:'f'}, 'What they look like (for the "get a manager" list)', h('input',{type:'text', name:'desc', maxlength:'120', placeholder:'e.g. tall man, gray beard, red Packers jacket'})) : null,
-      isMgr() ? h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'toldLeave'}), 'Told them not to come back (adds them to the list above)') : null,
-      isMgr() ? h('label',{class:'f'}, 'Police report number (if called)', h('input',{type:'text', name:'report', maxlength:'40'})) : null,
+      isMgr() ? person : null,
       h('div',{class:'row'}, h('button',{class:'btn', type:'submit'}, isMgr() ? 'Save to the log' : 'Send to the manager')),
       isMgr() && helpNew() ? h('p',{class:'small muted'}, 'Describe what they did and what they look like, not who you think they are. A written "don\'t come back", with the date, is what makes a later visit trespass.') : null);
+    if (isMgr()) person.append(h('label',{class:'f'}, 'What they look like (for the "get a manager" list)', h('input',{type:'text', name:'desc', maxlength:'120', placeholder:'e.g. tall man, gray beard, red Packers jacket'})),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'toldLeave'}), 'Told them not to come back (adds them to the list above)'),
+      h('label',{class:'f'}, 'Police report number (if called)', h('input',{type:'text', name:'report', maxlength:'40'})));
     rf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(rf), now = new Date();
-      const rec = {id:uid(), date:today(), time:now.toTimeString().slice(0, 5), kind:d.get('kind'), what:String(d.get('what') || '').trim(), by:A.me ? A.me() : '', at:now.toISOString()};
-      if (isMgr()){ rec.desc = String(d.get('desc') || '').trim(); rec.toldLeave = !!d.get('toldLeave'); rec.report = String(d.get('report') || '').trim();
+      const rec = {id:uid(), date:today(), time:now.toTimeString().slice(0, 5), kind:d.get('kind'), what:String(d.get('what') || '').trim(), by:A.me ? A.me() : '', at:now.toISOString()}, more = kf.read(), ppl = !KIND_F[rec.kind]; // what was typed about a person goes only with a kind that asks it
+      if (Object.keys(more).length) rec.more = more;
+      if (isMgr()){ rec.desc = ppl ? String(d.get('desc') || '').trim() : ''; rec.toldLeave = ppl && !!d.get('toldLeave'); rec.report = ppl ? String(d.get('report') || '').trim() : '';
         LOG().push(rec);
         if (rec.toldLeave) x.dontServe.push({id:rec.id, since:rec.date, desc:rec.desc || KINDS[rec.kind]});
         A.save(); toast(rec.toldLeave ? 'Saved, and added to the "get a manager" list.' : 'Saved to the log.'); }
-      else { x.reports.push({id:rec.id, at:rec.at, by:rec.by, kind:rec.kind, what:rec.what}); A.save(); toast('Sent. A manager will see it on this screen.'); }
+      else { x.reports.push(Object.assign({id:rec.id, at:rec.at, by:rec.by, kind:rec.kind, what:rec.what}, rec.more ? {more:rec.more} : {})); A.save(); toast('Sent. A manager will see it on this screen.'); }
       A.route(); });
     v.append(rf);
     if (!isMgr()) return;
 
     if (x.reports.length) v.append(h('div',{class:'card'}, h('h2',null,'Reports from the team'),
       h('div',{class:'list'}, x.reports.map(r => h('div',{class:'item'},
-        h('span',null, h('b',null, KINDS[r.kind] || r.kind), ' · ' + r.what), h('span',{class:'small muted'}, ' ' + (r.by || '') + ', ' + r.at.slice(0, 10)),
+        h('span',null, h('b',null, KINDS[r.kind] || r.kind), ' · ' + r.what), moreSay(r) ? h('span',{class:'small'}, ' ' + moreSay(r)) : null, h('span',{class:'small muted'}, ' ' + (r.by || '') + ', ' + A.fmtDate(r.at) + ', ' + A.clockAt(r.at)),
         h('button',{class:'btn ghost sm', type:'button', onclick:() => {
-          LOG().push({id:r.id, date:r.at.slice(0, 10), time:r.at.slice(11, 16), kind:r.kind, what:r.what, by:r.by, at:r.at});
+          const t0 = new Date(r.at); LOG().push(Object.assign({id:r.id, date:A.isoDay(t0), time:t0.toTimeString().slice(0, 5), kind:r.kind, what:r.what, by:r.by, at:r.at}, r.more ? {more:r.more} : {})); // its own day and time here, not the server's
           x.reports = x.reports.filter(y => y.id !== r.id); A.save(); toast('Moved into the private log.'); A.route(); }}, 'Move to the log'))))));
 
     const log = LOG().slice().sort((a, b) => (b.at || '').localeCompare(a.at || ''));
     v.append(h('div',{class:'card'}, h('h2',null,'The log (' + log.length + ')'),
       log.length ? h('div',{class:'list'}, log.map(r => h('div',{class:'item'},
-        h('span',null, h('b',null, r.date + (r.time ? ' ' + r.time : '') + ' · ' + (KINDS[r.kind] || r.kind)), ' ', r.what),
+        h('span',null, h('b',null, whenSay(r) + ' · ' + (KINDS[r.kind] || r.kind)), ' ', r.what),
+        moreSay(r) ? h('span',{class:'small'}, ' ' + moreSay(r)) : null,
+        KIND_F[r.kind] && KIND_F[r.kind].some(x => x[2] === 'settled') ? h('span',{class:'chip ' + ((r.more || {}).settled ? 'calm' : 'amber')}, SETTLED[(r.more || {}).settled || ''] || 'Not settled yet') : null,
+        KIND_F[r.kind] ? h('details',{class:'small'}, h('summary',null,'Change'), (() => { const k = kindFields(r.kind, r.more); return h('div',{class:'grid'}, ...k.els.filter(x => x.tagName !== 'DATALIST'), h('button',{class:'btn sm', type:'button', onclick:() => {
+          const y = LOG().find(z => z.id === r.id); if (!y) return; y.more = k.read(); A.save(); toast('Saved.'); A.route(); }}, 'Save')); })()) : null,
         r.desc ? h('span',{class:'small'}, ' Looks: ' + r.desc) : null,
         r.toldLeave ? h('span',{class:'chip'}, 'Told not to come back') : null,
         r.report ? h('span',{class:'small muted'}, ' Police report ' + r.report) : null,

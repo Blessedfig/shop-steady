@@ -284,10 +284,14 @@
   // the same rows the training database, the handbook and June read. Before that, the list saved here.
   // A list the store never wrote is the built-in one, with any how-to marked ready for that part added after it
   // (facts.js ownSteps): one published how-to used to replace both built-in lists.
+  // k02 (round 2): a how-to for a job the list already has made two steps of it. A how-to joined to a step (x.step, the
+  // owner's tap on Checklists) opens from that step's "how?" and is not a step of its own.
+  const joined = (L, rows) => { const K = ((S().knowhow || {}).items || []).filter(k => k && k.step && k.site === S().site), low = t => String(t || '').trim().toLowerCase();
+    return K.length ? L.filter(t => !(rows.has(low(t)) && K.some(k => low(k.t) === low(t) && low(k.step) !== low(t) && L.some(y => low(y) === low(k.step))))) : L; };
   const baseLists = () => { const b = Object.assign({}, A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail, X().lists[S().site]);
     const F = A.facts; if (!F || !F.ready()) return b;
-    const part = p => { const rows = F.routines({when:p}).map(x => x.title); if (F.ownSteps(p)) return rows;
-      const L = (b[p] || []).slice(); rows.forEach(t => { if (!L.some(y => y.trim().toLowerCase() === t.trim().toLowerCase())) L.push(t); }); return L; };
+    const part = p => { const rows = F.routines({when:p}).map(x => x.title), set = new Set(rows.map(t => t.trim().toLowerCase())); if (F.ownSteps(p)) return joined(rows, set);
+      const L = (b[p] || []).slice(); rows.forEach(t => { if (!L.some(y => y.trim().toLowerCase() === t.trim().toLowerCase())) L.push(t); }); return joined(L, set); };
     return {open:part('open'), close:part('close')}; };
   // w31 (a06): a store with no register sending sales in gets "Type today's register total" last on the closing list
   // (managers and the owner, who can type sales). It ticks itself when today's sales are saved. Never saved into the
@@ -333,6 +337,8 @@
       if (!tickId(done, part, i)) done[freeId(done, part, i)] = Object.assign({t:steps[i], by:who, at:new Date().toISOString(), photo:null, auto:true}, more); } catch(e){ console.error(e); }
   }
   A.autoTick = autoTick;
+  // k04 (round 2): "oat milk · low" was on the list and "Note low supplies" stayed undone. Noting one at closing ticks it.
+  A.lowTick = item => { if (partNow() === 'close' || partPick === 'close') autoTick('close', /\blow supplies\b|\b(supplies|supply)\b.*\b(running )?low\b/i, A.me(), {note:String(item || '').slice(0, 80)}); };
   // A count in or out ticks the drawer step in this store's words: "Count the cash drawer" and "Count the drawer and fill
   // in the cash sheet" (coffee shop, game shop) say neither in nor out, and stayed unticked (k01-k12).
   A.drawerTick = (part, who) => { const L = lists()[part] || [], own = part === 'close' ? /drawer out|count .*\bout\b/i : /drawer in\b|count .*\bin\b/i;
@@ -2530,7 +2536,10 @@
   // passed over, not taken out: turning the drawer back on brings it back, and today's other ticks stay put.
   const DRAWER_STEP = /\b(count|balance)\b.*\b(drawer|till)\b/i;
   // Quick close (till.js): nobody counts the drawer in, so only that step goes.
-  const stepOff = t => DRAWER_STEP.test(t) && (!A.drawerOn() || (!!A.tillQuick && A.tillQuick() && /\bin\b/i.test(t) && !/\bout\b/i.test(t)));
+  // k12 (round 2): "Set up the play tables for tonight's event" stood there with no event. It shows on a day with one, by name.
+  const EVENT_STEP = /\b(tonight|today)'s event\b/i, evToday = () => A.eventsToday && A.modOn && A.modOn('events') ? A.eventsToday() : null;
+  const evSay = t => { const L = EVENT_STEP.test(t) && evToday(); return L && L.length ? t.replace(EVENT_STEP, () => L.slice(0, 3).map(x => (x.title || 'the event')+(x.start ? ' ('+tShort(x.start)+')' : '')).join(' and ')) : t; };
+  const stepOff = t => (EVENT_STEP.test(t) && (L => !!L && !L.length)(evToday())) || DRAWER_STEP.test(t) && (!A.drawerOn() || (!!A.tillQuick && A.tillQuick() && /\bin\b/i.test(t) && !/\bout\b/i.test(t)));
   // Each tick keeps the words of its step (t). It used to be found by its place in the list alone, so adding a step in the
   // morning moved everyone's ticks down one, under their names (stress test, Dec 24). '' = not ticked.
   function tickId(done, part, i){ const L = lists()[part] || [], at = done[part+i];
@@ -2574,7 +2583,7 @@
   const PINSTEP = /\s*\(or tap your PIN on the store tablet\)/i;
   // fixw38 (anchor 26, a10): "doors locked" came before Clock out, so a tick there came before the lock. It says when.
   const LOCKUP = /^lights off\b.*\bdoors? locked\b/i;
-  const stepText = t => LOCKUP.test(t) && !/\btick\b/i.test(t) ? t+'. Tick it as you lock up.' : !PINSTEP.test(t) ? t : sharedDevice() ? t.replace(/^Clock in on Today\s*\(or tap your PIN on the store tablet\)/i, 'Clock in with your PIN').replace(PINSTEP, ' (with your PIN)')
+  const stepText = t => EVENT_STEP.test(t) ? evSay(t) : LOCKUP.test(t) && !/\btick\b/i.test(t) ? t+'. Tick it as you lock up.' : !PINSTEP.test(t) ? t : sharedDevice() ? t.replace(/^Clock in on Today\s*\(or tap your PIN on the store tablet\)/i, 'Clock in with your PIN').replace(PINSTEP, ' (with your PIN)')
     : myClockOn() ? t.replace(PINSTEP, '') : t;
   // Dec 27 (a10): at closing nobody saw that a coworker who had gone home was still on the clock. The closer can't clock
   // anyone else out; one tap tells the owner, who sets the real time on Timesheets.
@@ -2734,7 +2743,7 @@
   const tempsOf = (from, to) => { const out = [], pre = S().site+':'; Object.keys(X().checks || {}).forEach(k => { if (!k.startsWith(pre)) return; const d = k.slice(pre.length);
     if (d >= from && d <= to) ((X().checks[k] || {})._temps || []).forEach(r => out.push(Object.assign({d}, r))); }); return out.sort((a, b) => String(b.at).localeCompare(String(a.at))); };
   const tempText = f => f.map(n => n+'°F').join(', '), tooWarm = f => (f || []).some(n => n > COLD);
-  const warmBox = f => h('div',{class:'msg err cl-warm',role:'alert'}, h('b',{style:'color:var(--red)'}, 'Too warm: '+tempText(f.filter(n => n > COLD))+'. Cold food stays at 41°F or colder.'),
+  const warmBox = f => h('div',{class:'msg err cl-warm',role:'alert'}, h('b',{style:'color:var(--red)'}, 'Too warm: '+tempText(f.filter(n => n > COLD))+'. Cold food stays at 41°F or colder. This step stays open until a good reading.'),
     h('ol',{class:'small'}, ['Move the food to a fridge that reads 41°F or colder, or onto ice.', 'Don\'t serve or throw out anything yet. Tell the owner or manager now; they decide.', 'Check the door is shut and the fridge is on.', 'Take a new reading after it is fixed.'].map(t => h('li',null,t))),
     h('a',{class:'small',href:'#/away/cooler'},'What to do when a cooler is warm ›'));
   const tempBox = go => { const last = tempsOf(addDays(today(), -14), today())[0], rows = h('div'), min = () => rows.children.length;
@@ -2748,6 +2757,8 @@
     const b = h('div',{class:'cl-tempbox',role:'group','aria-label':'Fridge and cooler temperatures'}, rows,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save reading'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (min() < 8) add().focus(); }},'+ Another fridge'), less));
     b.save = save; return b; };
+  // k03 (round 2): a second reading was missing from the record until a reload
+  const tempSlot = () => { const s = document.querySelector('main .cl-tempslot'); if (!s) return; const was = s.querySelector('details'), n = tempCard(); if (n && was) n.open = was.open; s.replaceChildren(...(n ? [n] : [])); };
   // The record, for the owner and managers: on screen for two weeks, printed for 90 days.
   function tempCard(){ const t = today(), all = tempsOf(addDays(t, -90), t); if (!all.length) return null;
     const line = r => A.fmtDate(r.d)+', '+clockT(r.at)+' · '+tempText(r.f)+(tooWarm(r.f) ? ' · TOO WARM' : '')+' · '+shownName(r.by);
@@ -2826,15 +2837,22 @@
       // a stop time sent to the owner ticks Clock out (anchor 7), marked as a time fix (anchor 10)
       const stopDone = () => { const n2 = X().checks[key] = X().checks[key] || {}; id = idNow(); if (!n2[id]) n2[id] = {t:task, by:who, at:new Date().toISOString(), photo:null, fix:true}; saved(); };
       const soldGo = nt => { soldNote[key+'|'+task] = nt; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); };
-      const tempGo = f => { tempNow[key+'|'+task] = f; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); };
-      // after the tick: the red steps when it's too warm, and a second reading that leaves the first one on the record
+      // k03, k04 (round 2): 47°F ticked the step ("1 of 6 done") with the warning showing. A warm reading is kept and the
+      // step stays open; the next good one ticks it. Every reading of the day stands under the step.
+      const tempGo = f => { const n2 = X().checks[key] = X().checks[key] || {}; id = idNow();
+        if (!tooWarm(f) && !n2[id]){ tempNow[key+'|'+task] = f; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); return; }
+        n2._temps = (n2._temps || []).concat({at:new Date().toISOString(), by:who, part, f}).slice(-40);
+        if (tooWarm(f)) delete n2[id]; else n2[id].temps = f;
+        if (saved()) tempDone(f); };
+      const tempsNow = () => ((X().checks[key] || {})._temps || []).filter(r => r.part === part);
       const tempDone = f => { let n = row.nextElementSibling; while (n && /cl-(tempbox|warm|tempmore)/.test(n.className)){ const z = n.nextElementSibling; n.remove(); n = z; }
-        const more = h('p',{class:'cl-tempmore'}, h('button',{class:'linkbtn small',type:'button',onclick:() => { const bx = tempBox(v => { const n2 = X().checks[key] = X().checks[key] || {}, at = new Date().toISOString();
-          n2._temps = (n2._temps || []).concat({at, by:who, part, f:v}).slice(-40); const tk = n2[idNow()]; if (tk) tk.temps = v; if (saved()) tempDone(v); }); more.replaceWith(bx); bx.querySelector('input').focus(); }},'Add a new reading'));
-        row.after(...(tooWarm(f) ? [warmBox(f)] : []), more); };
+        const L = tempsNow(), more = h('p',{class:'cl-tempmore'}, h('button',{class:tooWarm(f) ? 'btn sm' : 'linkbtn small',type:'button',onclick:() => { const bx = tempBox(tempGo); more.replaceWith(bx); bx.querySelector('input').focus(); }},'Add a new reading'));
+        row.after(...[tooWarm(f) ? warmBox(f) : null, L.length > 1 || tooWarm(f) ? h('p',{class:'small cl-tempmore'}, 'Today: '+L.map(r => tempText(r.f)+' at '+A.fmtTime(r.at)+(tooWarm(r.f) ? ' (too warm)' : '')).join(' · ')) : null, more].filter(Boolean)); tempSlot(); };
       const photoBits = () => { const now = (X().checks[key] || {})[idNow()], o = row.nextElementSibling; if (o && o.classList.contains('cl-photo')) o.remove();
         row.after(h('div',{class:'cl-photo'}, now && now.photo ? h('details',null, h('summary',{class:'small'},'See the photo'), h('img',{src:now.photo,alt:'Photo for: '+task,class:'proof'}))
-          : now ? null : h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await A.scanner.photo({max:640, quality:0.6}); if (!p) return; photoNow[key+'|'+task] = p; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); }},'📷 Add a photo and tick'))); };
+          // k08 (round 2): ticked with no photo, the button was gone. It stays, and the photo joins the tick.
+          : now ? h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await A.scanner.photo({max:640, quality:0.6}), n2 = p && (X().checks[key] || {})[idNow()]; if (!n2) return; n2.photo = p; if (saved()) photoBits(); }},'📷 Add a photo')
+          : h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await A.scanner.photo({max:640, quality:0.6}); if (!p) return; photoNow[key+'|'+task] = p; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); }},'📷 Add a photo and tick'))); };
       const tick = h('input',{type:'checkbox',checked:!!x,onchange:e => { const want = e.target.checked;
         tickQ = tickQ.then(() => doTick(e, want)).catch(err => { console.error(err); tick.checked = false; toast('That tick did not save. Tap it again.'); }); }});
       const doTick = async (e, want) => {
@@ -2896,7 +2914,7 @@
         const hOf = el => el ? el.getBoundingClientRect().height : 0, soldH = sold != null ? hOf(row) + hOf(soldBx(row)) : 0;
         now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null, temps ? {temps} : null);
         if (temps) now._temps = (now._temps || []).concat({at:now[id].at, by:who, part, f:temps}).slice(-40);
-        if (!saved()) return; if (temps) tempDone(temps); if (photo) photoBits(); if (ck) A.route();
+        if (!saved()) return; if (temps) tempDone(temps); if (photo || PHOTO_STEP.test(task) && A.scanner && A.scanner.photo) photoBits(); if (ck) A.route();
         if (A.toastDone) A.toastDone('tick:'+key+'|'+task); // anchor 20 (a10): ticked again, so "Unticked: … Undo" goes
         if (sold != null) soldDone(row, soldH);
         if (sold){ const R = Array.isArray(S().requests) ? S().requests : (S().requests = []); R.unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:'', t:sold, kind:'out', asked:false, status:'open'}); A.save(); toast('Ticked. "'+sold+'" is on the reorder list.'); }
@@ -2938,7 +2956,8 @@
       row.append(tick, h('span',null, h('span',{id:stepId},stepText(task)), lastCust, ...stepLinks(task, part), trainB ? ' ' : null, trainB, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
       list.append(row);
       if (SOLD_STEP.test(task) && !x) list.append(soldBox(soldGo));
-      if (TEMP_STEP.test(task)){ if (!x) list.append(tempBox(tempGo)); else tempDone(x.temps || []); }
+      if (TEMP_STEP.test(task)){ const r = tempsNow().slice(-1)[0]; if (x) tempDone(x.temps || []); else if (r && tooWarm(r.f)) tempDone(r.f); else list.append(tempBox(tempGo)); }
+      { const hw = A.stepHow && A.stepHow(task); if (hw) list.append(hw); const wb = A.wasteBox && A.wasteBox(task); if (wb) list.append(wb); }
       if (A.scanner && A.scanner.photo && PHOTO_STEP.test(task)) photoBits();
       // Dec 27 anchor 10 (a12): a stop time being typed comes back after a redraw, until it is sent or cancelled
       if (part === 'close' && /\bclock out\b/i.test(task) && !(X().checks[key] || {})[idNow()]){ const p = myClockOn() ? mePerson() : person(who); if (p && draftFor(p, 'list')) stopBox(row, p, stopDone); } });
@@ -3802,6 +3821,18 @@
   }
 
   // ---------- checklists editor (managers) ----------
+  // k02 (round 2): "Check the fridges … write the numbers down" and the owner's own "Take the fridge temperatures" stood
+  // side by side. One card offers to join them; the how-to then opens from the step that was there first.
+  const SMALL = /^(the|and|for|with|our|your|all|from|into|that|this|then|out|off|every|each|before|after|take|check|make|down|them|again)$/;
+  const bigWords = t => new Set(String(t || '').toLowerCase().replace(/[^a-z ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !SMALL.test(w)).map(w => w.replace(/(es|s)$/, '')));
+  A.stepTwin = (part, t) => { const w = bigWords(t); return curList(part).find(x => x.trim().toLowerCase() !== String(t).trim().toLowerCase() && !knowOf(x) && ((TEMP_STEP.test(x) && TEMP_STEP.test(t)) || (n => n > 1 && n >= w.size * .6)([...bigWords(x)].filter(y => w.has(y)).length))) || ''; };
+  const knowOf = t => ((S().knowhow || {}).items || []).find(k => k && k.site === S().site && k.status === 'ready' && k.t && k.t.trim().toLowerCase() === String(t).trim().toLowerCase());
+  function twinCard(){ const out = [];
+    ['open', 'close'].forEach(part => curList(part).forEach(t => { const k = knowOf(t), a = k && !k.keepStep && !k.step && A.stepTwin(part, t); if (!a) return;
+      out.push(h('div',{class:'card soft cl-twin'}, h('p',null, h('b',null,'Two '+PARTS[part].toLowerCase()+' steps look like one job'),': "'+a+'" and your how-to "'+t+'".'),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { k.step = a; A.save(); toast('Joined. "how?" on the step opens your how-to.'); A.route(); }},'Keep one step, with your how-to on it'),
+          h('button',{class:'btn quiet sm',type:'button',onclick:() => { k.keepStep = true; A.save(); A.route(); }},'They are two jobs')))); }));
+    return out.slice(0, 2); }
   function checklists(v){
     v.append(head('Daily · '+A.site().name, 'Checklists', bossHere() ? 'Opening and closing steps your team ticks off each day. One step per line.' : 'Tap each step when it\'s done.'));
     // w30 (a08): "Go: Open the store" on Today landed at the top of this page, which looked like nothing happened.
@@ -3826,7 +3857,7 @@
       const long = ['open','close'].filter(k => (L[k]||[]).length > 9);
       if (long.length) f.append(h('p',{class:'msg'}, 'Your '+long.map(k => k === 'open' ? 'opening' : 'closing').join(' and ')+' list has more than 9 steps. Short lists get done: keep the 5 to 9 steps that really matter, and move the rest to a how-to note.'));
       // Ticking comes first, editing one tap below (bot playtest, Dec 9: the owner tapped "Open the store" and landed in an editor).
-      v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f)); const tc = tempCard(); if (tc) v.append(tc); toCard();
+      v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f)); const tc = tempCard(); v.append(...(twinCard() || []), h('div',{class:'cl-tempslot'}, tc)); { const wc = A.wasteCard && A.wasteCard(); if (wc) v.append(wc); } toCard();
       const reps = (X().reports || []).filter(r => r.site === S().site);
       v.append(h('div',{class:'card'}, h('h2',null,'Reports: steps not done and repairs'),
         h('p',{class:'small muted'},'A report with a photo is a record, not hearsay. Talk it through with the person before it goes in their file.'),

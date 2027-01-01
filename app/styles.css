@@ -390,7 +390,7 @@ body.simple .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;
 .cl-progress .bar i{display:block;height:100%;background:var(--pine)}
 .cl-steps{display:grid;gap:.4rem;margin:.4rem 0 .8rem}
 /* anchor 19 (a10, a12): the sold-out box stands under its step; each safety check is one boxed row with its own buttons */
-.cl-soldbox,.cl-tempbox,.cl-tempmore,.cl-warm,.cl-photo{margin:-.2rem 0 .2rem 2rem}
+.cl-soldbox,.cl-tempbox,.cl-tempmore,.cl-warm,.cl-photo,.cl-how,.cl-waste{margin:-.2rem 0 .2rem 2rem}
 .cl-photo img{max-width:100%}
 .up-safety [data-task]{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:.5rem .65rem;margin:.45rem 0}
 .up-safety [data-task] .up-safebtns{margin-top:.35rem}

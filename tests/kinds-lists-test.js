@@ -56,12 +56,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await p.locator('.cl-tempbox button', { hasText: 'Another fridge' }).first().click();
   const ins = p.locator('.cl-tempbox').first().locator('input'); await ins.nth(0).fill('38'); await ins.nth(1).fill('47');
   await p.locator('.cl-tempbox button', { hasText: 'Save reading' }).first().click(); await p.waitForTimeout(300);
-  ok(await box.isChecked() && /38°F, 47°F/.test(await row.innerText()), 'cafe: (b) ticked, with both readings on the row');
+  // round 2 (k03, k04): a warm reading is kept, and the step stays open until a good one
+  ok(!(await box.isChecked()) && /38°F, 47°F at .*\(too warm\)/.test(await p.locator('.cl-tempmore').first().innerText()), 'cafe: (b) too warm: not ticked, both readings under the step');
   ok(/Too warm: 47°F/.test(await text()) && await p.locator('.cl-warm a[href="#/away/cooler"]').count() === 1 && await p.locator('.cl-warm li').count() === 4, 'cafe: (b) over 41: red, four steps and the answer');
   await shot('temps-warm');
   await p.locator('.cl-tempmore button').first().click(); await p.locator('.cl-tempbox').first().locator('input').nth(0).fill('37'); await p.locator('.cl-tempbox').first().locator('input').nth(1).fill('39');
   await p.locator('.cl-tempbox button', { hasText: 'Save reading' }).first().click(); await p.waitForTimeout(300);
-  ok(await p.locator('.cl-warm').count() === 0, 'cafe: (b) a good second reading clears the red box');
+  ok(await box.isChecked() && await p.locator('.cl-warm').count() === 0, 'cafe: (b) a good second reading clears the red box');
   await box.click(); await p.waitForTimeout(300);
   ok(!(await box.isChecked()) && await p.locator('.cl-tempbox').count() >= 1, 'cafe: (b) unticked, the box is back');
   await go('#/checklists'); await p.locator('.cl-temps summary').click();
@@ -83,13 +84,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await p.locator('.cl-photo img').count() === 1 && await p.locator('.cl-steps .checkrow', { hasText: 'done photos' }).locator('input').isChecked(), 'cleaning: (g) the photo ticks the step and can be seen');
   // (e)
   await p.evaluate(() => { const S = SSApp.state(); S.turnover = undefined; }); await go('#/turnover');
-  if (!await p.locator('main button', { hasText: 'Unit A' }).count()) { await p.locator('main input[aria-label="Unit name"]').fill('Oak St'); await p.locator('main button', { hasText: /^Add/ }).first().click(); await p.waitForTimeout(200); }
-  ok(await p.locator('.to-lives input').count() === 1, 'cleaning: (e) "Someone lives here" is asked');
-  await p.locator('.to-lives input').setChecked(true); await p.locator('main .card').first().locator('.row button').first().click(); await p.waitForTimeout(300);
+  // round 2: a house is the default here; a place marked as a rental (units.js) keeps the guest list
+  await p.evaluate(() => { const S = SSApp.state(); S.upkeep = { [S.site]: { units: ['Oak St', 'Loft'], info: { Loft: SSRentalData.clean({ name: 'Loft', kind: 'rental' }) } } }; }); await go('#/turnover');
+  await p.locator('main button', { hasText: 'Oak St' }).click(); await p.waitForTimeout(300);
   t = await text(); ok(!/null/.test(t) && !/freezer of guest food|in drawers|next guest|listing photos|lodging/i.test(t) && /Clean the bathroom/.test(t), 'cleaning: (e) their fridge and drawers are left alone, and no "null"');
   await shot('home-clean');
   await p.locator('main button', { hasText: 'Cancel this cleaning' }).click(); await p.waitForTimeout(200);
-  await p.locator('.to-lives input').setChecked(false); await p.locator('main .card').first().locator('.row button').first().click(); await p.waitForTimeout(300);
+  await p.locator('main button', { hasText: 'Loft' }).click(); await p.waitForTimeout(300);
   t = await text(); ok(!/null/.test(t) && /Empty the fridge/.test(t), 'cleaning: (e) a rental keeps the full list');
 
   // (h)

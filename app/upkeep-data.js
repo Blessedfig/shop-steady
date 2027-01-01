@@ -22,6 +22,12 @@
 window.SSUpkeepData = (function(){
   const CHECKED = '2026-12-06';
   const SRC = {
+    dialin:['A starting recipe is 18 g of coffee in, 36 g of espresso out, in 26 to 30 seconds. Too fast: grind finer. Too slow: grind coarser.',
+      'La Marzocco Home, How to Dial In Your Grinder for Espresso', 'https://home.lamarzoccousa.com/how-to-dial-in-your-grinder-for-espresso/', 'industry'],
+    cafiza:['Backflush each group with a blind filter and up to 1/2 teaspoon (3 g) of cleaner: 10 seconds on, 10 seconds off, 5 times; then 5 times without cleaner; then make and discard an espresso.',
+      'Urnex, Cafiza instructions for professional espresso machines', 'https://www.webstaurantstore.com/documents/pdf/cafiza_espresso_machine_cleaning_powder_-_urnex_professional.pdf', 'industry'],
+    sanibucket:['Sanitizer for wiping cloths: chlorine 50 to 100 ppm, quat 200 to 400 ppm or as the maker says. Check it with test strips, keep the cloths under the solution, and change it every 2 to 4 hours or when it is cloudy.',
+      'Brazos County Health District, Sanitizer Fact Sheet', 'https://health.brazoscountytx.gov/wp-content/uploads/2025/11/Sanitizer-Fact-SheetHoja-informative-sobre-desinfectante-accessible.pdf', 'official'],
     truecoil:['Check the condenser coil every 30 days and clean it monthly or as needed: brush away from the fins, not across them, or vacuum them. Clean door gaskets with warm soapy water, no sharp tools.',
       'True Manufacturing, Quick Start Manual (commercial refrigerators)', 'https://www.truemfg.com/wp-content/uploads/2026/02/Quick-Start-Manual_EN.pdf', 'industry'],
     // (Hoshizaki Australia says at least twice a year: https://hoshizaki.com.au/announcements/hoshizaki-maintenance/)
@@ -342,6 +348,13 @@ window.SSUpkeepData = (function(){
   // air out and look first, start laundry first (longest step), then high to low and clean to dirty, bathroom after the
   // rooms, floors last, then reset, restock and the "anything low?" question that feeds the supply list.
   // Each step: [id, room, what to do, why, guide (a lesson id) or null, sources]. by = who said it (the owner's own reasons).
+  // k04 (round 2): the opening and closing steps a new barista can't guess, three to five short lines each. A store's own
+  // how-to for the step comes first (shifts.js knowFor). [words in the step, steps, source in SRC or null].
+  // Sanitizer strengths are the health department sheet's; the label of the product in the store wins.
+  const HOWS = [
+    [/\bdial in\b/i, ['Turn the machine on early: it needs to be fully hot first. Your machine\'s guide says how long.', 'Weigh 18 g of ground coffee, tamp it level, and start a timer with the shot.', 'Aim for 36 g of espresso in 26 to 30 seconds. Your store\'s own recipe wins.', 'Too fast? Grind finer. Too slow? Grind coarser. Change one thing, then pull another.', 'Taste it before the first customer. Never done it? Ask someone to stand with you the first time.'], 'dialin'],
+    [/\bbackflush/i, ['Gloves and eye protection on: the water is hot and the cleaner is strong.', 'Put the blind filter (no holes) in the handle with up to 1/2 teaspoon (3 g) of espresso machine cleaner. Lock it in.', 'Run the brew 10 seconds, stop 10 seconds. Do that 5 times.', 'Take the handle out, rinse it under the group, and do the same 5 times with no cleaner.', 'Pull one espresso and throw it away. Your machine\'s own guide wins: some machines must not be backflushed.'], 'cafiza'],
+    [/\bsanitizer\b/i, ['Mix it as the label says, in the marked bucket. Never mix two cleaners.', 'Dip a test strip made for that sanitizer. Bleach (chlorine): 50 to 100 ppm. Quat: 200 to 400 ppm, or what its label says.', 'Too weak or too strong? Pour it out and mix again.', 'Keep the cloths down in the bucket between wipes.', 'Make a new bucket every 2 to 4 hours, or as soon as it looks cloudy.'], 'sanibucket']];
   const TURN_ROOMS = {arrive:['🚪','Walk in'], kitchen:['🍳','Kitchen'], rooms:['🛏️','Bedrooms and living room'], bath:['🛁','Bathroom'], floors:['🧹','Floors last'], reset:['✨','Reset and check']};
   const TURNOVER = [
     ['air', 'arrive', 'Open a window or run the fan.', 'Fresh air clears the last guest\'s smells better than any spray, and you\'ll be using cleaners.', null, ['airbnb', 'cdcbleach']],
@@ -454,7 +467,7 @@ window.SSUpkeepData = (function(){
   // only or not as a list names kinds of business: the screen checks those with A.suits (shell.js)
   const fits = (x, kind) => !x.only || Array.isArray(x.only) || x.only === kind;
 
-  return {CHECKED, SRC, GUIDES, TASKS, AREAS, TURN_ROOMS, TURNOVER, homeSteps, SUPPLIES, TURN_ASK, KIT, KIT_GROUPS, status, everyOf, everyLabel, seasonLabel, fits};
+  return {CHECKED, SRC, GUIDES, TASKS, AREAS, TURN_ROOMS, TURNOVER, homeSteps, HOWS, SUPPLIES, TURN_ASK, KIT, KIT_GROUPS, status, everyOf, everyLabel, seasonLabel, fits};
 })();
 
 // ---------- the guides as lessons (chapter "Cleaning and upkeep") ----------

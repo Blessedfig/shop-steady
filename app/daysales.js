@@ -83,7 +83,12 @@
     // Money (drawn after) said it. When the answer is "no register", Today and Money draw again with it.
     if (shopSeen == null && !shopAsk)
       shopAsk = shopOn().then(v => {
-        if (v === false && /^#\/(home|money)?(\/|$)/.test(location.hash || '#/home') && workedNoSales().length) {
+        // k03 (round 2): Closing read 0/7, then 0/8 once this answer was in, so Checklists draws again too
+        if (
+          v === false &&
+          (/^#\/checklists(\/|$)/.test(location.hash) ||
+            (/^#\/(home|money)?(\/|$)/.test(location.hash || '#/home') && workedNoSales().length))
+        ) {
           A.keepTyped = true;
           A.route();
         }
