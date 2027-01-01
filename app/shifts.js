@@ -824,7 +824,7 @@
     if (!phoneAllowed()) return 'Clock in and out on the store tablet.';
     // An owner or manager links themselves; telling the owner to "ask a manager" was a dead end (Dec 10 check run).
     if (A.myRole === 'owner' || A.myRole === 'manager') return h('span',null,'Clock in on the store tablet with your PIN. For one tap on your own phone, link your login to your name on ', h('a',{href:'#/team'},'Team'), '.');
-    return 'Clock in on the store tablet with your PIN. Want one tap on your own phone? Ask a manager to link your login on the Team screen.';
+    return A.noCounter() ? 'To clock in here with one tap, ask the owner to link your login to your name.' : 'Clock in on the store tablet with your PIN. Want one tap on your own phone? Ask a manager to link your login on the Team screen.';
   };
 
   // ---------- workers under 16 (federal child labor rules; Wisconsin also caps the week at 6 days, not checked here) ----------
@@ -1116,6 +1116,8 @@
   const reCover = e => { const c = e.target.closest('.cover'); if (c) c.querySelectorAll('.coveradd').forEach(x => { x.textContent = coverSay(x.dataset.n, coverAt); }); };
   // k05: a new cover shift started in the past (10 AM at 2 PM). Starts at the next quarter hour, to closing when that is known.
   const coverNow = c => { const n = new Date(), m = Math.ceil((n.getHours()*60 + n.getMinutes())/15)*15, hm = x => pad(Math.floor(x/60))+':'+pad(x%60);
+    // k03: at 6:15 AM it offered 10:00 to 15:00. With no usual times to go by, it starts now (or at opening, when that is later)
+    if (!c.from && m <= 1410){ const h0 = A.handbook && A.handbook.todayHours && A.handbook.todayHours(), go = Math.max(m, h0 ? h0.open - 30 : 0); if (!c.start || tmin(c.start) > go){ c.start = hm(go); if (!c.end || tmin(c.end) <= go) c.end = hm(Math.min(go + 300, 1425)); } }
     if (!c.start || tmin(c.start) >= m || m > 1410) return; const th = A.handbook && A.handbook.todayHours && A.handbook.todayHours(), shut = th && th.close < 1440 ? th.close : 0;
     c.start = hm(m); if (c.from) c.from = 'From now. '+c.from; if (!c.end || tmin(c.end) <= m + 15) c.end = hm(Math.min(shut > m + 15 ? shut : m + 240, 1425)); };
   // k05: late is not sick. The shift stays theirs, with when they expect to be here.
@@ -1124,6 +1126,17 @@
       h('button',{class:'btn sm',type:'button',onclick:() => { if (!t.value || t.value <= s.start || t.value >= s.end) return toast('Pick a time during the shift ('+tShort(s.start)+' to '+tShort(s.end)+').');
         const was = s.late, id = s.id; s.late = t.value; schedLog(bareN(s.who)+' is running late on '+fmtDay(s.date)+': here by '+tShort(s.late), 'late', s.id); A.save(); A.route();
         A.undoToast(bareN(s.who)+' is running late: here by '+tShort(s.late)+'. The shift stays theirs.', () => { const x = sched().find(y => y.id === id); if (x){ if (was) x.late = was; else delete x.late; } A.save(); A.route(); toast('Put back.'); }); }},'Save'),
+      h('button',{class:'btn quiet sm',type:'button',onclick:() => box.replaceWith(btn)},'Cancel'));
+    btn.replaceWith(box); t.focus(); }
+  // k03 (Jan 1 2027): with no shift on the schedule nobody could be marked late. Their time goes on today's note (Today and
+  // Schedule show it); no shift or hours are made up.
+  function lateNote(p, e){ const t = h('input',{type:'time',name:'lateby','aria-label':bareN(p.n)+' will be here by'}), btn = e.currentTarget, d = today();
+    const box = h('div',{class:'row latebox'}, h('label',{class:'f small'}, bareN(p.n)+' will be here by', t),
+      h('button',{class:'btn sm',type:'button',onclick:() => { if (!t.value) return toast('Pick the time they said.');
+        const N = dayNotes(), was = N[d] && Object.assign({}, N[d]), f = bareN(p.n), old = was ? was.t.split(' · ').filter(x => x.indexOf(f+' is running late') !== 0) : [], txt = old.concat(f+' is running late: here by '+tShort(t.value)).join(' · ');
+        if (txt.length > NOTEMAX) return toast('Today\'s note is full. Shorten it on Schedule first.');
+        N[d] = {t:txt, by:A.me(), at:new Date().toISOString()}; A.save(); A.route();
+        A.undoToast(f+' is running late: here by '+tShort(t.value)+'. It is on today\'s note.', () => { const M = dayNotes(); if (was) M[d] = was; else delete M[d]; A.save(); A.route(); toast('Put back.'); }); }},'Save'),
       h('button',{class:'btn quiet sm',type:'button',onclick:() => box.replaceWith(btn)},'Cancel'));
     btn.replaceWith(box); t.focus(); }
   const lateChip = s => s.who && s.late ? h('span',{class:'chip amber lateby'},'Running late: here by '+tShort(s.late)) : null;
@@ -1165,7 +1178,8 @@
       mgr && (on.length || free.length) && !picked ? h('div',{class:'sickpick'}, h('p',{class:'small'}, h('b',null,'1. Who is sick? '), on.length ? 'Tap their name. A shift stays on the schedule, open.' : 'Tap their name. They don\'t need a shift on the schedule.'),
         h('div',{class:'row'}, on.map(s => h('button',{class:'btn sm'+(on.length === 1 ? '' : ' ghost'),type:'button',onclick:() => markOut(s, 'sick')}, s.who.replace(' (sample)','')+' is sick ('+tShort(s.start)+' to '+tShort(s.end)+')')),
           free.map(p => h('button',{class:'btn ghost sm sicknoshift',type:'button',onclick:() => sickNoShift(p)}, p.n.replace(' (sample)','')+' is sick (no shift today)'))),
-        bossHere() && on.length ? [h('p',{class:'small'}, h('b',null,'Only running late? '), 'They keep the shift.'), h('div',{class:'row'}, on.map(s => s.late ? lateChip(s) : h('button',{class:'btn ghost sm runlate',type:'button',onclick:e => lateMark(s, e)}, bareN(s.who)+' is running late')))] : null) : null,
+        bossHere() && (on.length || free.length) ? [h('p',{class:'small'}, h('b',null,'Only running late? '), on.length ? 'They keep the shift.' : 'It goes on today\'s note, so everyone sees it.'), h('div',{class:'row'}, on.map(s => s.late ? lateChip(s) : h('button',{class:'btn ghost sm runlate',type:'button',onclick:e => lateMark(s, e)}, bareN(s.who)+' is running late')),
+          free.map(p => h('button',{class:'btn ghost sm runlate latenote',type:'button',onclick:e => lateNote(p, e)}, bareN(p.n)+' is running late')))] : null) : null,
       open.length && !picked ? h('p',{class:'msg'}, h('b',null, open.length === 1 ? '1 shift needs someone. ' : open.length+' shifts need someone. '), !free.length ? null : mgr ? (on.length ? '2. Who covers? ' : '')+'Pick a person below, or tap No one yet.' : 'Pick a person below.') : null,
       mgr && list.length && !target && !sickWho ? h('p',{class:'small muted'},'Tap who is sick first. Their shift then goes to the person who covers, so no hours count twice.') : null,
       mgr && canAdd && !target && free.length ? h('div',{class:'row covertimes'}, h('label',{class:'f'},'Cover from', h('input',{type:'time',name:'cfrom',value:coverAt.start,oninput:e => { coverAt.start = e.target.value; coverAt.typed = true; reCover(e); }})),
@@ -1267,6 +1281,17 @@
       : left.length === open.length ? 'All '+open.length+(open.length < 7 ? ' open' : '')+' days covered.' : 'Every day left this week is covered.',
       shut.length ? ' Closed: '+shut.map(nm).join(', ')+'.' : '');
   }
+  // k03 (Jan 1 2027): a day with shifts but nobody on at opening said nothing. Open hours with no one on, from the posted hours.
+  function gapLine(days){ if (A.noCounter() || A.suits({only:['bookstore']}) || !(A.handbook && A.handbook.todayHours)) return null;
+    const out = openDays(days).filter(d => d >= today()).map(d => { const hr = A.handbook.todayHours(new Date(d+'T12:00:00')); if (!hr || hr.close <= hr.open) return '';
+      const L = sched().filter(s => s.date === d && s.who).map(s => [tmin(s.start), tmin(s.end)]).sort((a, b) => a[0] - b[0]); if (!L.length) return '';
+      let at = hr.open; const g = [], say = m => tShort(pad(Math.floor(m/60))+':'+pad(m%60));
+      L.forEach(([a, b]) => { if (a > at) g.push(say(at)+' to '+say(Math.min(a, hr.close))); at = Math.max(at, b); }); if (at < hr.close) g.push(say(at)+' to '+say(hr.close));
+      return g.length ? DOW[new Date(d+'T12:00:00').getDay()]+' '+g.join(', ') : ''; }).filter(Boolean);
+    return out.length ? h('p',{class:'small gaphours'}, h('b',null,'Open with nobody on: '), out.join(' · ')+'.') : null; }
+  // k05, k07: customer visits on the store calendar, under their day. Who goes where is not planned here.
+  const visitsOn = d => { const C = window.SSCalendar, L = A.noCounter() && C && A.viewOn('calendar') ? C.items(d, addDays(d, 1)).filter(x => !x.fromEvents) : [];
+    return L.length ? h('ul',{class:'small dayvisits'}, L.map(x => h('li',null, (C.kindOf ? C.kindOf(x.kind)[0] : '📌')+' '+(x.time ? C.fmtTime(x.time)+' ' : '')+x.t+(x.note ? ' · '+x.note : '')))) : null; };
   // Someone leaving can't be booked after their last day (zv276).
   const pastLast = (p, d) => !!(p && p.leaving && d > p.leaving);
   // Dec 27 (a09): staff ask for a day off in the app. A manager taps Approve under Asked of you (knowhow.js): it becomes
@@ -1726,7 +1751,7 @@
       v.append(nav);
       if (isMgr()){ const tc = tellCard(wk); if (tc) v.append(tc); A.add(v, tellWkCard(wk)); }
       if (isMgr() && A.masterCalendar && A.viewOn('calendar')) v.append(h('p',{class:'small'}, h('a',{href:'#/calendar'},'Drag shifts around and see what the week costs: Master calendar ›')));
-      if (isMgr()){ const c = coveredLine(days); if (c) v.append(c); }
+      if (isMgr()){ const c = A.noCounter() ? null : coveredLine(days), g = gapLine(days); if (c) v.append(c); if (g) v.append(g); }
       const grid = h('div',{class:'grid g3'});
       days.forEach(d => {
         const list = sched().filter(s => s.date === d && (!mine || s.who === mine)).sort((a,b) => a.start.localeCompare(b.start));
@@ -1739,6 +1764,7 @@
         grid.append(h('div',{class:'card'+(isClosed(d) || reg ? ' closedday' : '')+(bare ? ' emptyday' : ''),'data-day':d}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)+(A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : ''),
             addB && !bare ? [' ', addB] : null),
           isClosed(d) || reg ? h('p',null, h('span',{class:'chip grey'},'Closed'), reg ? h('span',{class:'small muted regshut'},' Closed every '+day.toLocaleDateString('en-US', {weekday:'long'})+' (Store facts).') : null, list.length ? h('span',{class:'small muted'},' Shifts here still count. Remove them if nobody works.') : null) : null,
+          visitsOn(d),
           list.length ? h('div',{class:'list'}, list.map(s => h('div',{class:'item'},
             h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, isMgr() && notTold(s) ? h('span',{class:'chip amber nottold'},'Not told yet') : null, isMgr() ? tellBtns(s) : null, lateChip(s), h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
             // Dec 27 (a08): who was out and who covered stays on the day
@@ -2485,7 +2511,9 @@
     let photo = null;
     const photoBtn = h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await takePhoto(); if (p){ photo = p; photoBtn.textContent = '📷 Photo added ✓ (tap to retake)'; } }},'📷 Add a photo (optional)');
     return h('details',{class:'card brokecard',open:open || null}, h('summary',null, h('b',null,'🔧 Something broke')),
-      h('p',{class:'small muted'},'It goes to the owner as a repair. Unsafe? Keep people away from it first.'),
+      // k08 (Jan 1 2027): a customer's vase was sent "as a repair", with no photo or call first
+      A.noCounter() ? h('div',{class:'msg small brokewhose'}, h('b',null,'Is it the customer\'s? '), 'Don\'t use this form. ', h('a',{href:'#/away/brokehome'},'We broke something at a customer\'s place ›'), ' has the steps: photo first, keep the pieces, call before you leave.') : null,
+      h('p',{class:'small muted'}, A.noCounter() ? 'Ours (a vacuum, a tool, the van)? It goes to the owner as a repair.' : 'It goes to the owner as a repair. Unsafe? Keep people away from it first.'),
       h('label',{class:'f'},'What broke?', what), h('label',{class:'f'},'Where?', where), h('div',{class:'row'}, photoBtn),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => A.reportRepair(what.value, where.value, photo)},'Send the repair')));
   };
@@ -4015,12 +4043,13 @@
   // Wave 9 (zv329 #5): Today says who works today, for a manager or the owner, one tap from Schedule.
   A.workingLine = () => { if (!ready2() || !bossHere() || !A.viewOn('schedule')) return null;
     const list = sched().filter(s => s.date === today() && s.who).sort((a,b) => a.start.localeCompare(b.start));
+    if (!list.length && !A.demo && !dayNote(today()) && A.books && A.books.notOpenYet && A.books.notOpenYet()) return null; // k09 (Jan 1 2027): not open yet
     const also = clockedToday(list);
     const tmw = A.evTomorrow ? A.evTomorrow() : ''; // fixp7 (p15): tomorrow's events, next to today's note
-    return h('p',{class:'small workingline'}, dayNote(today()) ? [h('b',null,'Today: '), dayNote(today())+'. '] : null, tmw ? [h('b',null,'Tomorrow: '), tmw+'. '] : null, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)).join(', ')+'. ', also]
+    return h('p',{class:'small workingline'}, dayNote(today()) ? [h('b',null,'Today: '), dayNote(today())+'. '] : null, tmw ? [h('b',null,'Tomorrow: '), tmw+'. '] : null, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)+(s.late ? ' (running late: here by '+tShort(s.late)+')' : '')).join(', ')+'. ', also]
       // Anchor 20 (a08, a09, a03): one line in reading order: nobody scheduled, who is in, last week's guess, the button.
       // fixw38 (anchor 26, a08): with shifts later this week (no clock-ins button) it says "today", not "yet"
-      : (fc => [sched().some(s => s.date >= weekStart(today()) && s.date < addDays(weekStart(today()), 7)) ? 'Nobody scheduled today. ' : 'Nobody scheduled yet. ', also, (fc && lastWkLine()) || probLine() || (also ? null : usualLine(today(), 'span')), ' ', fc, ' '])(fromClock(weekStart(today()), true)), h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : nextWkLine(),
+      : (fc => [sched().some(s => s.date >= weekStart(today()) && s.date < addDays(weekStart(today()), 7)) ? 'Nobody scheduled today. ' : 'Nobody scheduled yet. ', also, (fc && lastWkLine()) || probLine() || (also ? null : usualLine(today(), 'span')), fc && !also ? usualLine(today(), 'span') : null, ' ', fc, ' '])(fromClock(weekStart(today()), true)), h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : nextWkLine(),
       // anchor 17 (a06): "Nobody on the schedule today. Schedule › Staff see these now." read as one thought. Own line.
       tellWks()[weekStart(today())] ? h('span',{class:'tellwkline'}, h('br'), 'New shifts this week: staff see them, but nobody was told. ', wkPrev(weekStart(today()), 'span'), ' ', h('button',{class:'linkbtn tellalllink',type:'button',onclick:() => tellWeek(weekStart(today()))},'Tell everyone ›')) : null); };
   // Wave 7 (zv309 #1): "when do I work, my hours" in Ask got the store's hours. The person's own shifts and hours.
@@ -4123,7 +4152,7 @@
       if (!A.ownerAsk || !A.ownerAsk(bareN(p.n)+' said yes to cover '+span+' today. Please add the shift on the schedule.', true, false, {quiet:true})) return;
       toast('Sent to '+(A.askWho ? A.askWho() : 'the owner')+': '+f+' said yes. A manager adds the shift.'); };
     return h('span',{class:'row coverask'}, ph.replace(/\D/g, '').length >= 7 ? [h('a',{class:'btn ghost sm covertext',href:'sms:'+ph+'?&body='+encodeURIComponent(t)},'Text '+f), h('a',{class:'btn ghost sm',href:'tel:'+ph},'Call '+f)]
-      : h('span',{class:'small muted'},'No phone for '+f+' in the app.'), addIt || isMgr() ? null : h('button',{class:'btn quiet sm coveryes',type:'button',onclick:yes}, f+' said yes')); }
+      : [addIt && h('button',{class:'btn ghost sm coveraskcopy',type:'button',onclick:e => A.copy(t, e.currentTarget)},'Copy "can you cover?"'), h('span',{class:'small muted'},'No phone for '+f+' in the app.')], addIt || isMgr() ? null : h('button',{class:'btn quiet sm coveryes',type:'button',onclick:yes}, f+' said yes')); }
   // Need a decision? > Event changed or cancelled (weather) (away.js): the words, then everyone to tell, one tap each.
   // The words typed stay per person and go on ss-lock (the away.js pattern).
   let wx = null;

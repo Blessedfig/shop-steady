@@ -276,10 +276,12 @@
     // 2. The checklist the time of day calls for.
     const hrs = A.handbook && A.handbook.todayHours(), now = new Date(), m = now.getHours()*60 + now.getMinutes();
     // w22 (a06): not on a day the store is closed (regular closed day or "Closed that day")
-    if (A.viewOn('checklists') && window.SSShifts && SSShifts.checkCount && !(A.storeShut && A.storeShut(A.isoDay(now)))){ const part = hrs ? (m < hrs.open + 90 ? 'open' : m > hrs.close - 60 ? 'close' : null) : (now.getHours() < 12 ? 'open' : now.getHours() >= 16 ? 'close' : null);
+    // k09 (Jan 1 2027): a store that told us it isn't open yet has no opening checklist to do
+    const preOpen = !A.demo && isMgr() && !!(A.books && A.books.notOpenYet && A.books.notOpenYet());
+    if (!preOpen && A.viewOn('checklists') && window.SSShifts && SSShifts.checkCount && !(A.storeShut && A.storeShut(A.isoDay(now)))){ const part = hrs ? (m < hrs.open + 90 ? 'open' : m > hrs.close - 60 ? 'close' : null) : (now.getHours() < 12 ? 'open' : now.getHours() >= 16 ? 'close' : null);
       // Wave 3 (zv275): a new clerk with no shift at 4 PM was told to close the store. Below manager, the closing card is
       // for whoever closes today (shifts.js); the list stays one tap away on Checklists.
-      if (part && !(part === 'close' && !isMgr() && A.closingToday && !A.closingToday())){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:part === 'open' ? 'Opening time' : 'Closing time', t:(part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', teach:true, href:'#/checklists/'+part}; } }
+      if (part && !(part === 'close' && !isMgr() && A.closingToday && !A.closingToday())){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:A.noCounter() ? 'Today\'s checklist' : part === 'open' ? 'Opening time' : 'Closing time', t:(A.noCounter() ? (part === 'open' ? 'Start the day' : 'End the day') : part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', teach:true, href:'#/checklists/'+part}; } }
     // 3. What needs you (managers and up).
     if (!A.simple() && window.SSAreas){ const n = SSAreas.needsList(); if (n.length) return {kind:'need', kicker:'Needs you', t:n[0].t, href:n[0].href, more:n.length - 1}; }
     // 3b. The most urgent gap from the "What am I missing?" checkup (basics.js), managers and up.

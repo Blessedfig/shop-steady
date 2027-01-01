@@ -7986,6 +7986,7 @@
   // null when Shopify sends sales in. {t, link: [text, href] or null, typed: today has a day saved}
   async function soFar() {
     if (!ringsHere() && (await shopOn())) return null;
+    if (A.books && A.books.notOpenYet && A.books.notOpenYet() && !/^#\/sales/.test(location.hash)) return null; // k09: not open yet
     const l = typed(today(), addDays(today(), 1), S().site);
     if (l.length)
       return {

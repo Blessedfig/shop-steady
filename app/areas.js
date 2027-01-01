@@ -305,7 +305,7 @@
     // w28 (a06): "Open the store: 0 of 7" led on a day with no shifts and nobody in (closed, but not marked closed): last too.
     // A day marked closed (A.storeShut) never gets it (ramp.js).
     const noShifts = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).sched || {})[site()] || []).some(x => x.date === d && x.who); };
-    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && nobodyIn() && (/^Close/.test(nx.t) || (/^Open/.test(nx.t) && noShifts())) ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && nobodyIn() && (/^(Close|End the day)/.test(nx.t) || (/^(Open|Start the day)/.test(nx.t) && noShifts())) ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
@@ -352,7 +352,7 @@
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner && !(x.id === 'learn' && A.expertOn && A.expertOn())).map(x => door(x))));
     const more = h('details',{class:'card todaymore'}), box = h('div',{class:'grid g2 glance'});
     const n = Object.values(rest).reduce((t, l) => t + forMe(l).length, 0);
-    more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools, the drawer and who\'s working'+(isOwner() ? ', and the team\'s messages (Inbox)' : '')+(A.askedOpen && A.askedOpen().length ? '. Questions for you: Asked of you, at the top' : ''))),
+    more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools'+(A.noCounter() ? '' : ', the drawer')+' and who\'s working'+(isOwner() ? ', and the team\'s messages (Inbox)' : '')+(A.askedOpen && A.askedOpen().length ? '. Questions for you: Asked of you, at the top' : ''))),
       groupTiles(rest), box);
     A.homeHooks.forEach(f => { try { f(box); } catch(e){ console.error(e); } });
     if (isOwner()) A.ownerHooks.forEach(f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== 'home') return; try { f(box); } catch(e){ console.error(e); } });

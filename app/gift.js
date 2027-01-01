@@ -468,6 +468,16 @@
     return c;
   }
   // Undo of a new card: a line that takes its whole amount off (kept in its history).
+  window.addEventListener('hashchange', () => {
+    if (!/^#\/gift/.test(location.hash)) A.giftPre = null;
+  });
+  // What an event gave out in prizes: store credit with its words at the start of the note, not undone
+  A.giftPrizes = tag =>
+    r2(
+      cards()
+        .filter(c => c.from === 'prize' && String(c.note || '').startsWith(tag) && !(c.hist || []).some(x => x.void))
+        .reduce((a, c) => a + (+c.amt || 0), 0),
+    );
   const voidCard = c => {
     const b = bal(c);
     if (b > 0) c.hist.push(line(-b, 'Undone: card not given', { void: true }));
@@ -1299,6 +1309,7 @@
           if (w && A.creditClose) A.creditClose(w.id, c.no, said);
           d.gave = { id: c.id, at: c.at, log: e ? e.id : '', wait: w ? w.id : '', said };
           A.save();
+          A.giftPre = null;
           amt.value = note.value = who.value = ph.value = '';
           findWait();
           out.replaceChildren(gaveBox() || '');
@@ -1307,10 +1318,33 @@
       'Give store credit',
     );
     if (d.gave) out.append(gaveBox() || '');
+    // Jan 1 2027 (k11): "Give a prize" on an event (events.js) fills in who, why and which event; the amount is typed here
+    const pre = A.giftPre && Date.now() - A.giftPre.at < 10 * 6e4 ? A.giftPre : null;
+    if (pre) {
+      if (![...why.options].some(o => o.value === pre.from))
+        why.append(h('option', { value: pre.from }, FROM[pre.from]));
+      why.value = pre.from;
+      note.value = pre.note;
+      who.value = pre.who;
+      if (!pre.seen)
+        setTimeout(() => {
+          amt.closest('details').scrollIntoView({ block: 'start' });
+          amt.focus({ preventScroll: true });
+        }, 60);
+      pre.seen = true;
+    }
     return h(
       'details',
-      { class: 'card gccredit', open: d.gave ? '' : null },
+      { class: 'card gccredit', open: d.gave || pre ? '' : null },
       h('summary', null, h('b', null, '+ Give store credit')),
+      pre
+        ? h(
+            'p',
+            { class: 'small' },
+            'A prize for ' + pre.t + '. Type the amount. ',
+            h('a', { href: pre.back }, 'Back to the event ›'),
+          )
+        : '',
       h('label', { class: 'f' }, 'Amount ($)', amt),
       h('label', { class: 'f' }, 'Why', why),
       h('label', { class: 'f' }, 'Note', note),
