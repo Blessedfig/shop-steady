@@ -3666,7 +3666,8 @@
           h('button',{class:'btn ghost sm',type:'submit'},'Not a real shift (remove from pay, keep the record)'));
         f.addEventListener('submit', e => { e.preventDefault(); const w = why.value.trim(); if (!w){ why.focus(); return toast('Type why first. It\'s kept with the record.'); } mark(true, w); });
         return h('details',{class:'notreal'}, h('summary',null,'Not a real shift?'), f); };
-      const brkText = p => { const u = unpaidMin(p), n = brkSeen(p).length + (p.brk ? 1 : 0); return n ? ' · '+(u ? u+' min unpaid break' : 'paid break only') : ''; };
+      const brkText = p => { const u = unpaidMin(p), n = brkSeen(p).length + (p.brk ? 1 : 0); const z = (p.breaks||[]).length - brkSeen(p).length; // a break taken off still says so here: the time under it is paid
+        return (n ? ' · '+(u ? u+' min unpaid break' : 'paid break only') : '')+(z ? ' · '+(z > 1 ? z+' breaks' : 'break')+' taken off'+(p.breaks||[]).filter(b => b.undo).map(b => ' (started '+clockT(b.s)+')').join('') : ''); };
       const VIA = {phone:'📱 own phone', tablet:'🔢 tablet PIN', added:'✍️ added on Timesheets'};
       // w31 (a06, a09): the badge says how this punch was recorded; if that person has no PIN now, it says so.
       const gone = p => (p.via === 'tablet' || p.outVia === 'tablet') && (VIA[p.via] || (p.out && VIA[p.outVia])) ? pinSlot(team().find(t => mine(p, t)), 'gone') : null;
