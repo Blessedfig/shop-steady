@@ -95,6 +95,39 @@
 
   // ---------- the screens ----------
   const A = W.SSApp, {h} = A;
+  // kinds: the grey examples in the plan boxes (Business plan and Get loan-ready) for a store that isn't a bookstore.
+  // Made up, no real store and no figure to lean on. An id with no example here shows none when the shared one is about books.
+  const EG = {
+    cafe:{ask:'We are asking for $25,000 over 5 years for a second espresso machine and a pastry case. It pays back from faster mornings: about $1,400 a month in gross profit against a $522 payment.',
+      whynow:'The morning line turns people away: we count about 15 walk-outs a week.', biz:'A coffee shop on Main Street since 2022, one owner: espresso, breakfast and bagged beans.',
+      mission:'A warm room where people in a small town can sit down, eat something good and be known by name.', legal:'Sample Coffee LLC, single-member, owned 100% by the founder.',
+      lines:'Drinks 60% of sales, food 30%, beans and mugs 10%. What each keeps after its cost: from your recipes.', edge:'The same drink every time, baked here each morning, and we know our regulars.',
+      customers:'Commuters before 9, families on weekends, and a few offices that order trays.', competition:'The nearest coffee shop is 4 miles away; the gas station sells brewed coffee only.',
+      marketing:'Photos of the day\'s bake, a rewards card and trays for local offices, about $150 a month.', keep:'Rewards card, a drink of the month, names on cups.',
+      ops:'Card reader and register; roaster and dairy deliver weekly; written opening and closing lists; temperatures logged twice a day.', team:'Owner runs the bar and the ordering, 4 years in food; a part-time baker; free SBDC advice each year.',
+      bplan:'Roof in 2028 from savings; finish the back room as more seating this spring.', use:'Espresso machine $12,000; pastry case $5,000; wiring $2,000; cushion $6,000.',
+      risks:'If a machine fails, the old one is the backup; the payment is under 10% of a slow month\'s sales.'},
+    cleaning:{ask:'We are asking for $25,000 over 5 years for a van and a second crew\'s equipment. It pays back from about 8 more homes: about $1,400 a month after pay and supplies against a $522 payment.',
+      whynow:'We have a waiting list for weekday mornings and turn away office work.', biz:'A home and office cleaning company since 2022, one owner and two part-time cleaners.',
+      mission:'Homes people are glad to come back to, cleaned by someone they trust with a key.', legal:'Sample Cleaning LLC, single-member, owned 100% by the founder.', goal3:'Two full crews, 60 regular homes, and the owner out of the daily cleaning.',
+      lines:'Regular homes 70% of sales, one-time cleans 20%, offices 10%. What each keeps after pay and supplies.', edge:'The same cleaner each visit, photos when we finish, insured and bonded.',
+      customers:'Working families every two weeks, older couples monthly, three small offices weekly.', competition:'Two national franchises and many people on their own; we answer the same day and bring the same crew.',
+      marketing:'Google reviews, a thank-you for each referral, yard signs, about $150 a month.', keep:'The same day and crew each time, a check-in after the first visit, easy rescheduling.',
+      ops:'Jobs on the calendar; a checklist for each house; keys in a locked box with numbered tags; supplies restocked each Friday.', team:'Owner runs scheduling and quality, 4 years cleaning; one crew lead; free SBDC advice each year.',
+      backup:'The crew lead has the schedule and the key list; the hand-over plan names who steps in.', place:'Run from a home office with a storage unit; jobs within 20 minutes.', bplan:'No building. A bigger storage unit when the second crew starts.',
+      use:'Used van $16,000; two vacuums and a carpet machine $4,000; insurance $2,000; cushion $3,000.', ownin:'$5,000 cash from savings plus $4,000 of equipment already owned.',
+      assume:'Sales +8% next year from the second crew, then +5%; one more part-time cleaner from year 2.', risks:'If a customer stops, the waiting list fills the day; the payment is under 10% of a slow month\'s sales.'},
+    games:{ask:'We are asking for $25,000 over 5 years for play tables and a deeper board game wall. It pays back from event nights and the sales they bring: about $1,400 a month in gross profit against a $522 payment.',
+      whynow:'Friday events are full and we turn players away for lack of seats.', biz:'A game and hobby shop on Main Street since 2022, one owner: cards, board games, minis and paints, with play tables.',
+      mission:'A friendly table in a small town where anyone can learn a game and find people to play with.', legal:'Sample Games LLC, single-member, owned 100% by the founder.',
+      lines:'Cards 50% of sales, board games 25%, minis and paints 15%, events and snacks 10%. What each keeps after cost.', edge:'Tables to play at, staff who teach the game, and preorders held by name.',
+      customers:'Regulars who come for a weekly event, families near the holidays, and parents buying gifts.', competition:'The nearest game shop is 45 minutes away; big-box stores have no tables and no one to teach.',
+      marketing:'A Discord for players, event posts weekly, school game nights, about $150 a month.', keep:'Weekly events, preorders, store credit for prizes.',
+      ops:'Register, two distributors and direct accounts; written opening and closing lists; an events calendar.', team:'Owner runs buying and events, 4 years in retail; a part-time judge; free SBDC advice each year.',
+      bplan:'Roof in 2028 from savings; finish the back room as more play space this spring.', use:'Tables and chairs $4,000; opening stock $17,000; signs $1,000; cushion $3,000.',
+      risks:'If one game slows, we order less of it and run events for another; the payment is under 10% of a slow month\'s sales.'}};
+  A.planEg = x => { if (A.words().isBook) return x.eg; const k = EG[(A.site() || {}).type], id = x.id === 'market' ? 'competition' : x.id;
+    return k && k[id] ? k[id] : /book|manga|series|titles|Faire|publishers|clerk|wall/i.test(x.eg || '') ? null : x.eg; };
   const S = () => A.state();
   const save = () => A.save();
   const usd = n => n == null || !isFinite(n) ? '—' : (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
@@ -238,13 +271,13 @@
       const filled = () => fields.filter(x => String(getF(x) || '').trim()).length;
       const cnt = h('span', {class:'small muted'}, fields.length ? ' · ' + filled() + ' of ' + fields.length : '');
       const look = m.aud === 'master' ? [['A lender', s.look.lender], ['An investor', s.look.investor]] : [[D().aud[m.aud].t, s.look[m.aud]]];
-      const explain = [h('p', {class:'small'}, h('b', null, 'What goes here: '), s.what), h('p', {class:'small'}, h('b', null, 'Why: '), s.why),
+      const explain = [h('p', {class:'small'}, h('b', null, 'What goes here: '), s.what), h('p', {class:'small'}, h('b', null, 'Why: '), A.words && !A.words().isBook ? s.why.replace('the book business', 'your kind of business') : s.why),
         ...look.filter(x => x[1]).map(([w, t]) => h('p', {class:'small bp-look'}, h('b', null, w + ' looks for: '), t))];
       const d = h('details', {class:'card bp-sec', id:'bp-' + s.id},
         h('summary', null, h('h2', {style:'display:inline'}, s.ic + ' ' + s.t), cnt),
         expert() ? h('details', {class:'bp-explain'}, h('summary', {class:'small'}, 'Explain this'), ...explain) : h('div', {class:'bp-explain'}, ...explain),
         autoBox(s.auto.flatMap(k => auto(k, n, m.aud))),
-        ...fields.map(x => { const t = h('textarea', {rows:'3', placeholder:x.eg, 'aria-label':x.t}, getF(x) || '');
+        ...fields.map(x => { const t = h('textarea', {rows:'3', placeholder:A.planEg(x), 'aria-label':x.t}, getF(x) || '');
           t.addEventListener('change', () => { setF(x, t.value); cnt.textContent = ' · ' + filled() + ' of ' + fields.length; after(drawTop); });
           return h('label', {class:'f'}, h('b', null, x.t, x.need || (x.needFor || []).includes(m.aud) ? '' : h('span', {class:'small muted'}, ' (optional)')), h('span', {class:'small muted'}, x.q), t,
             x.lr ? h('span', {class:'small muted'}, 'Also on Get loan-ready\'s short plan.') : null); }),

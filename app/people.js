@@ -270,7 +270,7 @@
       h('label',{class:'f'},'No deposit for orders under ($)', h('input',{type:'number',name:'depUnder',min:'0',step:'1',value:String(r.under)})),
       h('label',{class:'f'},'Sales tax (%)', h('input',{type:'number',name:'taxPct',min:'0',max:'20',step:'0.01',value:A.salesTax() == null ? '' : String(A.salesTax())})),
       h('label',{class:'f'},'Deposit on everything else (%)', h('input',{type:'number',name:'depPct',min:'0',max:'100',step:'5',value:String(Math.round(r.pct * 100))})),
-      h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". Books the vendor won\'t take back are always paid in full.'),
+      h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". '+(A.words().isBook ? 'Books' : 'Items')+' the vendor won\'t take back are always paid in full.'),
       h('button',{class:'btn',type:'submit'},'Save pricing'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100)));
       P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); if (A.setStoreTax) A.setStoreTax(d.get('taxPct') === '' ? null : Math.min(20, Math.max(0, +d.get('taxPct') || 0))); else P().margin.taxPct = Math.min(20, Math.max(0, +d.get('taxPct') || 0)); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });

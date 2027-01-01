@@ -233,7 +233,7 @@
     v.append(h('p',{class:'glsum'}, quiet ? 'All clear for today. Nothing needs you right now.'
       : [by.now.length ? by.now.length+' need'+(by.now.length === 1 ? 's' : '')+' you now' : '', by.today.length ? by.today.length+' for today' : '', by.week.length ? by.week.length+' this week' : ''].filter(Boolean).join(' · ')+'.'));
     if (S().tier === 'owner' && A.viewOn('moneyweek')){ const n = mwNew(); v.append(h('p',{class:'small glmw'}, h('a',{href:'#/moneyweek'}, 'Money this week'+(n ? ': '+n+' new to look over' : '')+' ›'))); }
-    if (by.now.length) v.append(section('Needs you now', 'Money or books at risk, soonest first.', by.now, ''));
+    if (by.now.length) v.append(section('Needs you now', A.words().isBook ? 'Money or books at risk, soonest first.' : 'Money or orders at risk, soonest first.', by.now, ''));
     v.append(section('Today', null, by.today, 'Nothing else for today.'));
     v.append(section('This week', null, by.week, 'A quiet week so far.'));
 
@@ -359,7 +359,7 @@
   const mwNew = () => { if (S().tier !== 'owner') return 0; const r = revd(); return moves(addDays(wkStart(today()), -7)).filter(x => !r[x.id] && !x.me).length; }; // your own expenses aren't "new" to you
   A.moneyWeekNew = mwNew;
   function mwView(v){
-    v.append(head('Money · '+A.site().name, 'Money this week', 'Every refund decision, store credit, gift card, paid-out, used-book buy and expense (yours too). Look them over, tick Reviewed.'));
+    v.append(head('Money · '+A.site().name, 'Money this week', 'Every refund decision, store credit, gift card, paid-out'+(A.words().isBook ? ', used-book buy' : '')+' and expense (yours too). Look them over, tick Reviewed.'));
     if (S().tier !== 'owner'){ v.append(A.needLevel('owner', 'Money this week')); return; }
     // fixp10 (p24): "Whole month" for last month too (closing the month), so the list reaches back to its 1st
     const t0 = today(), w0 = wkStart(t0), lw = addDays(w0, -7), m1 = addDays(t0.slice(0, 8)+'01', -1).slice(0, 8)+'01', m0 = t0.slice(0, 8)+'01',

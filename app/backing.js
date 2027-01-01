@@ -47,9 +47,12 @@
   };
 
   const ORDER = ['none','weak','some','strong','official','fact','howto','rule'];
+  // kinds: what is about books (or, with no shop floor, about shelves and the counter) is left out for the other kinds
+  const fits = t => (!A.words || A.words().isBook || !/\b(books?|manga|S-211)\b|shelf on purpose/i.test(t)) && (!A.noCounter || !A.noCounter() || !/\b(shelf|shelves|counter|eye level|browse)\b/i.test(t));
+  const own = t => (!A.words || A.words().isBook || typeof t !== 'string' ? t : A.ownWords(t.replace(/, not bookstores/g, '').replace(/\bfor a bookstore\b/g, 'for a small store').replace(/\ba bookstore's\b/g, "a small store's").replace(/\bbookstore special orders\b/g, 'special orders').replace(/\bbookstore/g, 'store').replace(/\bbook customers\b/g, 'store customers')));
   function view(v){
     v.append(head('Grow', 'The evidence behind every tutorial', 'Each lesson, course and guide, with how strong the research behind it is. The ones that need work are first.'));
-    const rows = A.allTutorials().map(t => Object.assign(t, {b:back(t.key)})).sort((a, b) => ORDER.indexOf(a.b.level) - ORDER.indexOf(b.b.level));
+    const rows = A.allTutorials().filter(t => fits(t.t)).map(t => Object.assign(t, {b:back(t.key)})).sort((a, b) => ORDER.indexOf(a.b.level) - ORDER.indexOf(b.b.level));
     const count = lv => rows.filter(r => r.b.level === lv).length;
     v.append(h('div',{class:'card'}, h('p',null, h('b',null, rows.length+' tutorials. '),
       count('strong')+' strong, '+count('some')+' some evidence, '+count('weak')+' weak, '+count('none')+' not backed yet. ',
@@ -58,7 +61,7 @@
     const group = (title, list) => list.length ? h('section',{class:'grid'}, h('h2',null, title), h('div',{class:'list'}, list.map(r =>
       h('a',{class:'item', href:r.href, 'data-key':r.key, style:'display:block;text-decoration:none;color:inherit'},
         h('div',{class:'row'}, h('b',null, r.ic+' '+r.t), chip(r.b)),
-        h('p',{class:'small muted'}, r.what+(r.b.gap ? ' · still to research: '+E.topics[r.b.gap].t : '')+(r.b.note ? ' · '+r.b.note : '')))))) : null;
+        h('p',{class:'small muted'}, r.what+(r.b.gap ? ' · still to research: '+E.topics[r.b.gap].t : '')+(r.b.note ? ' · '+own(r.b.note) : '')))))) : null;
     if (A.state().tier === 'owner' || A.state().tier === 'manager') v.append(worthCard());
     v.append(group('Needs research', rows.filter(r => E.needsWork.includes(r.b.level))),
       group('Backed by studies', rows.filter(r => r.b.level === 'strong' || r.b.level === 'some')),
@@ -69,14 +72,14 @@
   function worthCard(){
     const box = h('div',{class:'card ev-worth'}, h('h2',null,'💵 What it could be worth a year'), h('p',{class:'small muted'},'Working out your sales…'));
     const draw = (sales, gm, from) => {
-      const rows = E.worth(sales), count = rows.filter(r => r.m.sure === 'count'), gmf = gm ? gm / 100 : null;
+      const rows = E.worth(sales).filter(r => fits(r.m.t)), count = rows.filter(r => r.m.sure === 'count'), gmf = gm ? gm / 100 : null;
       const sum = k => count.reduce((t, r) => t + r[k], 0);
       box.replaceChildren(h('h2',null,'💵 What it could be worth a year'),
         h('p',{class:'small'}, 'On '+usd(sales)+' of yearly sales ('+from+'). Extra sales = your sales × the share a move touches × the lift the studies found. Ranges run from cautious to what the studies saw.'),
         h('div',{class:'list'}, rows.map(r => h('div',{class:'item', 'data-move':r.m.id},
-          h('div',{class:'row'}, h('b',null, r.m.t), h('span',{class:'chip '+(r.m.sure === 'count' ? 'calm' : 'grey')}, r.m.sure === 'count' ? 'Backed by studies' : 'Our estimate')),
+          h('div',{class:'row'}, h('b',null, own(r.m.t)), h('span',{class:'chip '+(r.m.sure === 'count' ? 'calm' : 'grey')}, r.m.sure === 'count' ? 'Backed by studies' : 'Our estimate')),
           h('p',null, usd(r.lo)+' to '+usd(r.hi)+' more sales'+(gmf ? ' · '+usd(r.lo * gmf)+' to '+usd(r.hi * gmf)+' more gross profit' : '')+(r.m.when ? ' · '+r.m.when : '')),
-          h('p',{class:'small muted'}, r.m.why, ' ', ...r.m.ids.filter(id => E.findings[id]).map((id, i) => [i ? ', ' : 'Sources: ', h('a',{href:E.findings[id].url, target:'_blank', rel:'noopener'}, E.findings[id].src.split(',')[0])]).flat())))),
+          h('p',{class:'small muted'}, own(r.m.why), ' ', ...r.m.ids.filter(id => E.findings[id]).map((id, i) => [i ? ', ' : 'Sources: ', h('a',{href:E.findings[id].url, target:'_blank', rel:'noopener'}, E.findings[id].src.split(',')[0])]).flat())))),
         h('p',null, h('b',null,'The study-backed moves together: '+usd(sum('lo'))+' to '+usd(sum('hi'))+' more sales a year'), gmf ? ' ('+usd(sum('lo') * gmf)+' to '+usd(sum('hi') * gmf)+' gross profit).' : '.'),
         h('p',{class:'small muted'},'Our estimates are not added in. Effects can overlap, so treat the total as a ceiling, not a promise. It grows with your sales: the same moves at five times the sales are worth five times as much.'));
     };

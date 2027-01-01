@@ -32,6 +32,13 @@
   const stateNote = () => { const ts = A.taxState ? A.taxState() : {wi:true}; if (ts.wi) return 'Rules shown are Wisconsin\'s; other states are coming.';
     const x = (A.stateTaxHelp && ts.code && A.stateTaxHelp(ts.code)) || {};
     return h('span',null, 'Permits and forms differ by state. ', x.site ? h('a',{href:x.site,target:'_blank',rel:'noopener'}, (x.label || 'Your state') + '\'s tax department ↗') : 'Your state\'s tax department has yours.'); };
+  // kinds (k05): the same lines for a store outside Wisconsin (or with no state picked): "your state", never Wisconsin's rule
+  // as if it were theirs. Workers' comp rule: dwd.wisconsin.gov/wc/employers (read Jan 1, 2027).
+  const STATE_SAY = [[/(Workers' compensation once you hire): required in Wisconsin with.*$/, '$1. Your state sets when it is required; many states need it from the first employee.'],
+    [/A Wisconsin retail food establishment license from DATCP or your county's health agent/, 'A food license from your state or county health department'],
+    [/ within 90 days of opening \(an approved exam, renewed every 5 years\)/, ', if your state asks for one (many do)'],
+    [/ \(Wisconsin's rules follow it\)/, ''], [/A Wisconsin seller's permit/, 'A seller\'s permit from your state (if it has a sales tax)']];
+  const stSay = t => (A.taxState && A.taxState().wi) || typeof t !== 'string' ? t : STATE_SAY.reduce((a, [re, to]) => a.replace(re, to), t);
   function page(v, id){
     const t = T()[id], p = t.plan || {}, fold = false; // a reading page: open for everyone
     v.append(h('p',{class:'small'}, h('a',{href:'#/whatittakes'},'‹ All kinds of business')),
@@ -40,7 +47,7 @@
       'Checklists, guides and startup numbers made for this kind of business are coming, so this page only says what we\'re sure of. Money and tax numbers in the app work the same for every store.'));
     if (p.day && p.day.length) v.append(sect('A normal day', list(p.day), fold));
     if (p.open && p.open.length || t.gov) v.append(sect('To open one', h('div',null,
-      p.open && p.open.length ? list(A.resaleFix ? A.resaleFix(p.open) : p.open) : null,
+      p.open && p.open.length ? list((A.resaleFix ? A.resaleFix(p.open) : p.open).map(stSay)) : null,
       p.open && p.open.length ? h('p',{class:'small muted'}, stateNote()) : null,
       t.gov ? h('p',null, h('a',{class:'btn ghost sm',href:'#/govpath'},'Every government step, in order')) : null)));
     // feature 5: someone not open yet gets the whole path, in order (openshop.js, owner only)
@@ -49,8 +56,8 @@
     if (A.openShop && A.openShop.tick && id === (D.BUSINESS_TYPES[kindMine] ? kindMine : 'bookstore')) A.openShop.tick('what');
     if (A.viewOn('openshop') && A.openShop && A.openShop.notSelling()) v.append(h('p',{class:'card'}, 'Opening one? ', h('a',{href:'#/openshop'}, (A.VIEWS.openshop || {}).t || 'Opening a bookstore'), ': every step from the idea to your first 90 days, in order.'));
     if (p.money && p.money.length){
-      const rows = p.money.map(([what, num, src, url, str]) => { const s = STRENGTH[str] || STRENGTH.rough;
-        return h('tr',null, h('th',{scope:'row'}, what), h('td',null, num, h('div',{class:'small muted'}, url ? h('a',{href:url,target:'_blank',rel:'noopener'}, src) : src, ' · ', h('span',{title:s[1]}, s[0])))); });
+      const wi = A.taxState && A.taxState().wi, rows = p.money.filter(r => wi || !/^Wisconsin/.test(r[2])).map(([what, num, src, url, str]) => { const s = STRENGTH[str] || STRENGTH.rough;
+        return h('tr',null, h('th',{scope:'row'}, what), h('td',null, stSay(num), h('div',{class:'small muted'}, url ? h('a',{href:url,target:'_blank',rel:'noopener'}, stSay(src)) : stSay(src), ' · ', h('span',{title:s[1]}, s[0])))); });
       v.append(sect('The money', h('div',null, h('table',{class:'biztable'}, h('tbody',null, rows)),
         h('p',{class:'small muted'},'Averages from the sources named. Your town, rent and prices will differ, so use them to check a plan, not to make one. Checked ' + (p.checked || (D.BIZ || {}).CHECKED || '') + '.'))));
     }

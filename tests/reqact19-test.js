@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.evaluate(() => SSApp.state().wants.list.find(x => x.id === 'ra1').status) === 'new', 'no price typed: nothing is marked (asks for the price first)');
   await page.fill('input[aria-label="Price on the register ($)"]', '28'); await page.locator('button', { hasText: 'Picked up: show what to collect' }).click(); await page.waitForTimeout(300);
   let t = await text();
-  ok(/Picked up: The Wager for Joel Reqact/.test(t) && /Collect \$23\.00 \+ tax on the register/.test(t) && !/Not found under/.test(t), 'picked up: collect $23.00 (price minus the $5 deposit) stays on screen');
+  ok(/Picked up: The Wager for Joel Reqact/.test(t) && /Collect \$24\.54 \(tax included\) on the register/.test(t) && !/Not found under/.test(t), 'picked up: collect $24.54 (price and its tax minus the $5 deposit) stays on screen');
   await shot('reqact19-picked');
   await toastUndo(); await page.waitForTimeout(300);
   ok(await page.evaluate(() => SSApp.state().wants.list.find(x => x.id === 'ra1').status) === 'new' && !/Picked up: The Wager/.test(await text()), 'undo puts the request back');

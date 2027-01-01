@@ -1311,7 +1311,8 @@
         h(
           'p',
           { class: 'small muted' },
-          'Your accountant decides the final treatment. Charities: keep their letter. Discounts: ring them in the register too.',
+          'Your accountant decides the final treatment. Charities: keep their letter.' +
+            (A.noCounter && A.noCounter() ? '' : ' Discounts: ring them in the register too.'),
         ),
       ),
     );
@@ -1578,7 +1579,10 @@
         'Gift cards and store credit owed on Dec 31: ' +
         money(r2((g ? g.sum : 0) + (+reg || 0))) +
         (reg != null ? ' (with ' + money(+reg) + ' from your register)' : ''),
-      more: "Counts cards sold or typed in this app, store credit, and gift cards sold on the register typed on Today's sales. Your register keeps its own cards? Type its Dec 31 balance on this page.",
+      more:
+        A.noCounter && A.noCounter()
+          ? 'Counts gift cards sold or typed in this app, and credit you gave customers.'
+          : "Counts cards sold or typed in this app, store credit, and gift cards sold on the register typed on Today's sales. Your register keeps its own cards? Type its Dec 31 balance on this page.",
       href: '#/giftlist',
       go: 'Gift cards ›',
       reg: true,
@@ -1796,6 +1800,7 @@
       rows = await packRows(y, c);
     const todo = rows.filter(r => r.ok === false).length;
     const regBox = () => {
+      if (A.noCounter && A.noCounter()) return null; // no register, no register cards
       const inp = h('input', {
         type: 'number',
         step: '0.01',

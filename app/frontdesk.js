@@ -35,12 +35,13 @@
     // Prices are before tax and deposits are rung with tax off, so the tax on the whole price is still to come (a $64 part
     // said "Collect $64.00", Dec 24). Paid in full already had its tax.
     const pct = A.salesTax ? A.salesTax() : null, tax = Math.round(price * (pct || 0) / 100);
-    const plus = pct === 0 ? '' : ' + tax', about = left => pct ? ', about '+m(left + tax)+' with '+pct+'% tax' : '';
+    // kinds (k01): one figure to collect. The tax is in it when the rate is known ("$56.70 + tax" sat beside $63.30).
+    const plus = pct == null ? ' + tax' : pct ? ' (tax included)' : '', about = pct ? ' plus '+m(tax)+' tax ('+pct+'%)' : '';
     if (!price) return {collect:'Price not set yet', note:paid ? 'they paid a '+m(paid)+' deposit: take it off the price' : 'no deposit'};
-    if (!paid) return {collect:'Collect '+m(price)+plus, note:'no deposit'+about(price)};
+    if (!paid) return {collect:'Collect '+m(price + tax)+plus, note:'no deposit'+(about ? ', price '+m(price)+about : '')};
     if (paid === price || (tax && paid > price && paid <= price + tax + 1)) return {collect:'Collect $0.00', note:'paid in full: '+m(paid)};
     if (paid > price) return {collect:'Collect $0.00', note:'they paid '+m(paid)+' already, overpaid '+m(paid - price)+': refund '+m(paid - price)};
-    return {collect:'Collect '+m(price - paid)+plus, note:'they paid a '+m(paid)+' deposit, total '+m(price)+about(price - paid)};
+    return {collect:'Collect '+m(price - paid + tax)+plus, note:'they paid a '+m(paid)+' deposit, total '+m(price)+about};
   }
   A.pickupDue = due;
   function pickup(v){

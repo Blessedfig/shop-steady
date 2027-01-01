@@ -139,7 +139,7 @@ const ok = (c, m) => {
     return out;
   });
   ok(
-    due.part.collect === 'Collect $64.00 + tax' && /about \$67\.52 with 5\.5% tax/.test(due.part.note),
+    due.part.collect === 'Collect $67.52 (tax included)' && /\$64\.00 plus \$3\.52 tax/.test(due.part.note),
     'a $64 part: ' + due.part.collect + ', ' + due.part.note,
   );
   ok(
