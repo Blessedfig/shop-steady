@@ -1338,6 +1338,25 @@
           ),
       );
   }
+  // A first month made of files: sales came in, but the pay behind the old hours and the bills did not. The books are
+  // left alone (the owner logs what was paid); this says what the two figures below are missing.
+  function notIn(m) {
+    const old = !m.payExp && A.bringPay ? A.bringPay(m.from, m.end) : null,
+      bare = !m.nExp && !m.costs && !m.grid;
+    if (!(m.sales > 0) || !(old || bare)) return '';
+    return h(
+      'p',
+      { class: 'small notin' },
+      'Not in these numbers: ' +
+        (old
+          ? 'pay for the hours you brought in' +
+            (old.pay ? ' (about ' + money(Math.round(old.pay)).replace(/\.00$/, '') + ')' : '') +
+            ', and '
+          : '') +
+        'any bills you haven’t logged. ',
+      h('a', { href: '#/expenses' }, 'Add what you paid ›'),
+    );
+  }
   // Anchor 10 (a07): "left $3,077.58" counted $10,019 of stock as spent and read as profit. Both figures, and why they
   // differ: profit counts stock when it sells, with the same item-cost estimate as Money's month (A.cogsGuess).
   function cashProfit(m) {
@@ -1350,6 +1369,7 @@
       'div',
       { class: 'cashprofit' },
       h('p', null, h('b', null, 'Cash left: ' + amt(cash))),
+      notIn(m),
       profit == null
         ? ''
         : [
