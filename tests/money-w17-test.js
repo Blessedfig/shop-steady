@@ -168,7 +168,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok((await page.locator('main .sofar').count()) === 0, '6. today typed: the line is not on Today\'s sales (the form shows it)');
   await go('#/home', 5000);
   const th2 = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
-  ok(/^(\$300 in sales today|\$317 taken in today \(\$300 yours after sales tax(, before staff pay)?\))/.test(th2) && !/isn't connected/.test(th2), '6. Today: "' + th2.slice(0, 160) + '"');
+  ok(/^(\$300 in sales today|\$317 taken in today \(\$300 after sales tax, before stock( and staff)? costs\))/.test(th2) && !/isn't connected/.test(th2), '6. Today: "' + th2.slice(0, 160) + '"');
 
   // ---------- 7. tax wording ----------
   await go('#/money', 6000);

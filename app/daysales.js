@@ -1048,6 +1048,7 @@
                 ]
               : '',
           ),
+          A.drawerPaidBox ? A.drawerPaidBox(m.from, m.end, () => fillMonth(c)) : '',
           // anchor 15 (a03, a04): a bill paid in one month for another says where it counts
           ...(m.moved || [])
             .slice(0, 2)
@@ -1857,7 +1858,18 @@
       );
     });
     // 2. usual bills not logged
-    const um = usualMissing(k);
+    const um = usualMissing(k),
+      skips = (dutyD().closeSkip || {})[k] || [],
+      // a tick only for what is logged, or what the owner said there was none of
+      billsIn =
+        skips.length > 0 ||
+        m.costs > 0 ||
+        (S().exp || []).some(
+          x =>
+            x.site === S().site &&
+            !NOT_USUAL.includes(x.cat) &&
+            (x.covers === k || String(x.date || '').slice(0, 7) === k),
+        );
     const skipIt = cat => () => {
       const d = dutyD();
       d.closeSkip = d.closeSkip || {};
@@ -1891,7 +1903,19 @@
               ),
             ),
           )
-        : row(true, 'The usual monthly bills are logged.'),
+        : billsIn
+          ? row(true, 'The usual monthly bills are logged.')
+          : row(
+              false,
+              'No bills are logged for ' + name + ' yet (rent, power, phone). ',
+              h('a', { href: '#/expenses', onclick: addIt('') }, 'Add one'),
+              ' · ',
+              h(
+                'button',
+                { class: 'linkbtn nobills', type: 'button', onclick: skipIt('*bills') },
+                'No bills that month',
+              ),
+            ),
     );
     // 3. pay runs, and clock-ins with no clock-out
     const runs = ((S().payroll || {}).runs || []).filter(
@@ -1900,6 +1924,15 @@
       runTot = r2(runs.reduce((a, r) => a + (r.rows || []).reduce((b, x) => b + (+x.gross || 0), 0), 0)),
       unpaid = runs.filter(r => r.status !== 'paid').length,
       miss = A.missedText ? A.missedText(from, end) : '',
+      // people on the team and no pay logged at all: not a tick until the owner says nobody was paid
+      payAsk = () =>
+        !runs.length &&
+        !(outPay > 0) &&
+        !(m.costs > 0) &&
+        !skips.includes('*pay') &&
+        (((S().shifts || {}).team || {})[S().site] || []).some(
+          p => p.tier !== 'owner' && !(p.left && String(p.left) < from),
+        ),
       // Anchor 8 (a07): pay typed in Expenses (paid outside the app) counts as the month's pay
       outPay = r2(
         (S().exp || [])
@@ -1913,7 +1946,7 @@
       .replace(/\.$/, '');
     ul.append(
       row(
-        !unpaid,
+        !unpaid && !payAsk(),
         !runs.length && outPay > 0
           ? 'Pay: ' + money(outPay) + ' logged as expenses (paid outside the app). '
           : runs.length
@@ -1923,8 +1956,20 @@
               money(runTot) +
               ' gross' +
               (unpaid ? ' (' + unpaid + ' not marked paid). ' : '. ')
-            : 'Pay runs: none in ' + name + '. ',
+            : payAsk()
+              ? 'No pay is logged for ' + name + ' yet. '
+              : 'Pay runs: none in ' + name + '. ',
         A.viewOn('payroll') ? h('a', { href: '#/payroll' }, 'Payroll') : '',
+        payAsk()
+          ? [
+              ' · ',
+              h(
+                'button',
+                { class: 'linkbtn nopay', type: 'button', onclick: skipIt('*pay') },
+                'Nobody was paid that month',
+              ),
+            ]
+          : '',
       ),
       row(
         !miss,
@@ -3938,7 +3983,7 @@
     return h(
       'p',
       { class: 'small openmonth' },
-      h('b', null, 'Did you open this month? '),
+      h('b', null, 'Did you open or take over this store this month? '),
       h(
         'button',
         { class: 'btn sm', type: 'button', onclick: () => A.books.saveOpened(mine[0]) },
@@ -3972,7 +4017,7 @@
     return h(
       'p',
       { class: 'small stopen' },
-      'Earlier periods: tell us when you opened. ',
+      'Earlier periods: tell us when you opened or took over. ',
       inp,
       ' ',
       h('button', { class: 'btn sm', type: 'button', onclick: () => A.books.saveOpened(inp.value) }, 'Save'),
@@ -4090,6 +4135,45 @@
       n++;
     }
     return n;
+  }
+  // No due day known for this state: the owner types the date on their permit letter once. Kept as Owner duties keeps it
+  // (salesDay: the day of the month after the period), so every later period, and Today, has its date.
+  function letterDay(p, redo) {
+    const inp = h('input', {
+        type: 'date',
+        min: p.to,
+        'aria-label': 'Due date for ' + p.name + ' on your permit letter',
+      }),
+      month = new Date(p.to + 'T12:00:00').toLocaleString('en-US', { month: 'long' }),
+      save = () => {
+        const d = inp.value;
+        if (!/^\d{4}-\d\d-\d\d$/.test(d)) return toast('Pick the due date on your letter.');
+        if (d.slice(0, 7) !== p.to.slice(0, 7))
+          return toast(
+            'This box takes a day in ' +
+              month +
+              ', the month after ' +
+              p.name +
+              '. Your letter says another month? Check how often you file, or ask your state.',
+          );
+        dutyA().salesDay = addDays(d, 1).slice(0, 7) === d.slice(0, 7) ? String(+d.slice(8)) : 'last';
+        A.save();
+        A.undoToast('Saved: ' + p.name + ' sales tax is due ' + A.fmtDate(d) + '.', () => {
+          delete dutyA().salesDay;
+          A.save();
+          redo();
+        });
+        redo();
+      };
+    return h(
+      'p',
+      { class: 'small stletter' },
+      'When is ' + p.name + ' due? Your sales tax permit letter says. Type the date: ',
+      inp,
+      ' ',
+      h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Save'),
+      h('span', { class: 'muted', style: 'display:block' }, 'Later ones then use the same day of the month.'),
+    );
   }
   // The compact list on Money, folded: period, collected, due, Paid or Not paid, and "I paid it" (day and amount).
   function stList(redo) {
@@ -4398,6 +4482,7 @@
                     h('a', { href: '#/money', onclick: e => openList(e) }, 'Sales tax by period ›'),
                   )
                 : '',
+              stDay() ? '' : letterDay(topP, redo),
             ]
           : []),
       );
@@ -4738,7 +4823,7 @@
   const shelfWarn = o => {
     const d = o && o.known && o.d,
       n = today().slice(5);
-    return !!(d && d.noShelf && (n >= '10' || +d.y < +today().slice(0, 4)) && A.books.toShelf);
+    return !!(d && d.noShelf && (d.allStock || n >= '10' || +d.y < +today().slice(0, 4)) && A.books.toShelf);
   };
   const incTag = o => (shelfWarn(o) ? ' (may be low)' : '') + (o && o.d && o.d.assumedN > 0 ? ' (assumed)' : '');
   function shelfLow(t) {
@@ -5752,7 +5837,7 @@
               ? h('li', { class: 'stlate' }, '+ ' + money(lateAmt) + ' from earlier periods not marked paid.')
               : '',
             // Anchor 9 (a05): Tax year's warning, carried here near year end (stock bought counts in full until then)
-            known && d.noShelf && (+today().slice(5, 7) >= 10 || +d.y < +today().slice(0, 4))
+            shelfWarn(o)
               ? h(
                   'li',
                   { class: 'noshelfsa' },
@@ -5992,6 +6077,20 @@
       // fixw34 (a04): a period that is over shows from 30 days before its due date, with its own I paid form
       // fixw40 (r07, r11): due within 7 days: at the top of Needs you, with a guessed schedule too (said so)
       const soon = st.amt > 0 && st.dayKnown && st.due <= addDays(today(), 7);
+      // no due day known for this state: the period is over, so it may be due any day now. Ask for the day, never guess
+      if (st.amt > 0 && !st.dayKnown && st.ended)
+        out.push({
+          t:
+            'Sales tax for ' +
+            st.name +
+            (st.chosen ? '' : ' (schedule is our guess)') +
+            ': about ' +
+            money(st.amt) +
+            ' to send to the state. Type the due date from your permit letter ›',
+          href: '#/money',
+          area: 'money',
+          first: true,
+        });
       if (soon || (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), st.ended ? 30 : 10)))
         out.push({
           t:

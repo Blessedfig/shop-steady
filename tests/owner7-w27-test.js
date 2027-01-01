@@ -271,7 +271,7 @@ const ok = (c, m) => {
     });
     await money();
     const q = flat(await page.locator('main .openmonth').innerText().catch(() => ''));
-    ok(/^Did you open this month\? Yes, on Dec 10 No, earlier/.test(q), '6. asked once: "' + q + '"');
+    ok(/^Did you open or take over this store this month\? Yes, on Dec 10 No, earlier/.test(q), '6. asked once: "' + q + '"');
     await page.locator('main .openmonth button:has-text("No, earlier")').click();
     ok(await page.locator('main .openmonth input[type=date]').isVisible(), '6. No, earlier: pick the day');
     await page.locator('main .openmonth button:has-text("Yes, on Dec 10")').click();

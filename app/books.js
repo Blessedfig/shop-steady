@@ -946,6 +946,8 @@
       own = P.mode === 'typed' && P.profitTyped != null && P.profitTyped !== '';
     return resale && !own && c.salesTotal > 0 && c.cogs < c.salesTotal * 0.1;
   }
+  // No Dec 31 stock count yet: every dollar of stock bought counts as a cost, so profit and its tax look too low
+  const stockAll = c => !cogsLow(c) && c.cogsSrc === 'purchases' && c.purchases > 0;
   const SUPPLIERS = "Can't tell yet: add what you paid suppliers";
   // w15 (a01): a supplier bill on Bills and accounts not paid yet is named (the books count stock when it is paid)
   const unpaidSup = () =>
@@ -4549,6 +4551,14 @@
                   ' (estimate, not tax advice). ',
             h('a', { href: '#/books' }, 'Open'),
           ),
+          stockAll(c)
+            ? h(
+                'p',
+                { class: 'small msg warn stocklow' },
+                'Profit and income tax here are likely too low. All the stock you bought counts as a cost until the app knows what is still on your shelves. ',
+                h('a', { href: '#/books', onclick: toShelf }, 'Type what it cost you ›'),
+              )
+            : '',
         );
         // w14 (a05): the set-aside here is Money's one sum, in the same parts
         if (!low && A.daySales && A.daySales.taxOwed)
@@ -4751,10 +4761,16 @@
   }
   function nextTaxDate(t) {
     const y = +t.slice(0, 4);
+    // a payment for months that were over before the owner opened or took over is not theirs (opened Jan 2, 2027: no
+    // Jan 15, 2027 payment for 2026)
+    const before = x => {
+      const o = openedFor(x.y);
+      return !!o && x.end <= o;
+    };
     return taxDates(y - 1)
       .slice(3)
-      .concat(taxDates(y))
-      .find(x => x.date >= t);
+      .concat(taxDates(y), taxDates(y + 1))
+      .find(x => x.date >= t && !before(x));
   }
   // "Jan to Aug" for months in a row, else "Jan, Mar and May"
   const monthRun = ms => {
@@ -4778,6 +4794,7 @@
       // wave 10 (zv333 #3): the year's tax is spread over the payments due after opening, so they add up to the year
       open = taxDates(n.y).map(x => !(opened && x.end <= opened)),
       nOpen = Math.max(1, open.filter(Boolean).length),
+      allStock = stockAll(c) && (!(set > 0) || (opened || openedFor(0) || '').startsWith(String(n.y))),
       share = q => (open[q - 1] ? set / nOpen : 0),
       byNow = open.slice(0, n.q).filter(Boolean).length;
     const amount = noSales || unsure ? null : Math.max(0, Math.round((set * byNow) / nOpen - paidFull)),
@@ -4952,6 +4969,8 @@
       unsure,
       // Anchor 9 (a05): Tax year's "likely low until you add shelf value", for Money's set-aside too (same test)
       noShelf: !unsure && c.cogsSrc === 'purchases' && c.purchases > 0,
+      // all of it may still be on the shelf: no profit at all, or the store's first year (its opening stock)
+      allStock: !unsure && allStock,
       // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
       why: unsure ? supWhat(c) : null,
       rough: unsure ? Math.max(0, Math.round((set * n.q) / 4 - paidFull)) : null,
@@ -5015,9 +5034,13 @@
                   ' (estimate)' +
                   (earlier > 1 ? ': ' + usd(qAmt) + ' for this payment and ' + usd(earlier) + ' for earlier ones' : '')
                 : // Anchor 12 (a04): nothing paid and no profit is not "what is paid covers it"
-                  !(set > 0) && !paid
-                  ? 'Nothing owed yet: no profit so far this year. Next estimated tax is due ' + when + '.'
-                  : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
+                  !(set > 0) && !paid && allStock
+                  ? 'No income tax shows yet, and that is likely too low: all the stock you bought counts as a cost until your Dec 31 stock count. Next estimated tax is due ' +
+                    when +
+                    '.'
+                  : !(set > 0) && !paid
+                    ? 'Nothing owed yet: no profit so far this year. Next estimated tax is due ' + when + '.'
+                    : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
     if (partSay && amount > 0) out.text = out.text.replace(/\(estimate/, '(partial estimate') + '. ' + partSay.trim();
     // fixp1 (p04): counted from the day a new owner took over, and said so
@@ -5674,7 +5697,7 @@
     return h(
       'span',
       { class: 'small taxopen', style: 'display:block' },
-      'Estimated tax is due only for the months the store was open. When did it open? ',
+      'Estimated tax is due only for the months the store was yours and open. When did it open? (Took it over? Type that day.) ',
       inp,
       ' ',
       h('button', { class: 'btn sm', type: 'button', onclick: () => saveOpened(inp.value) }, 'Save'),
