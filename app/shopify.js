@@ -13,7 +13,8 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || A.myRole === 'owner');
   const MSG = {connected:'Shopify is connected. The first sync starts now; products can take a few minutes.',
     'bad-signature':'Shopify\'s answer could not be verified. Try Connect again.', expired:'That approval took too long or was started twice. Tap Connect again.',
-    'different-shop':'This store is already connected to another Shopify shop. To change it, tap Connect here first.', 'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet (secrets SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, from the Shopify app\'s settings).'};
+    'different-shop':'This store is already connected to another Shopify shop. To change it, tap Connect here first.', 'not-saved':'Shopify said yes, but the app couldn\'t save it. Tap Connect again.',
+    'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet (secrets SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, from the Shopify app\'s settings).'};
 
   async function call(fn, body){
     const {data, error} = await A.sb.functions.invoke(fn, {body});
@@ -67,7 +68,12 @@
   const guideLink = () => h('p',{class:'small shopguide'}, h('a',{href:'#/guide/shopify'},'Connect Shopify, step by step, with pictures ›'));
   function statusCard(st){
     const c = h('div',{class:'card'}, h('h2',null,'Connection'));
-    if (st && st.connected){
+    // Shopify stopped the link (a renewal it refused, or a call it turned down): say so first, with the way back open.
+    if (st && st.connected && (st.relink || (st.last && !st.last.ok && /Connect the store again/.test(st.last.note || '')))){
+      c.append(h('p',null, h('span',{class:'chip red'},'Connect again'), ' '+st.shop),
+        h('p',{class:'relink'},'Shopify needs your OK again. Until then, no new sales or stock come in and nothing goes to Shopify. Everything already here stays. Sales checked '+ago(st.orders_at)+'.'),
+        isOwner() ? connectForm(st.shop) : h('p',{class:'why small'},'Connecting Shopify is for the owner. Ask the owner to do this.'));
+    } else if (st && st.connected){
       c.append(h('p',null, h('span',{class:'chip calm'},'Connected'), ' '+st.shop),
         h('p',{class:'small muted'}, (st.variants||0)+' products and variants · products refreshed '+ago(st.full_at)+' · sales checked '+ago(st.orders_at)+(st.bulk_running ? ' · products still loading' : '')));
       if (st.last) c.append(h('p',{class:'small',style:'overflow-wrap:anywhere'}, st.last.ok ? '' : h('span',{class:'chip red'},'Problem'), ' Last run '+ago(st.last.at)+': '+plainNote(st.last.note)));

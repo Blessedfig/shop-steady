@@ -42,7 +42,8 @@
     try { const r = await A.sb.rpc('shopify_status');
       if (r.error) x = {state:'missing', note:'Shopify isn\'t set up in the database yet. It is part of the merge-day setup.'};
       else { const st = r.data || {};
-        x = st.connected ? {state:'ok', note:'Connected'+(st.shop ? ' to '+st.shop : '')+(st.orders_at ? ', sales checked '+A.fmtDate(st.orders_at) : '')+'.'}
+        x = st.connected && st.relink ? {state:'ok', note:'Shopify needs to be connected again, so nothing new comes in for now. The owner can do it on the Shopify screen.'}
+          : st.connected ? {state:'ok', note:'Connected'+(st.shop ? ' to '+st.shop : '')+(st.orders_at ? ', sales checked '+A.fmtDate(st.orders_at) : '')+'.'}
           : {state:'missing', note:'Not connected yet, so sales, orders and item costs stay at zero.'}; } }
     catch(e){ x = {state:'missing', note:'Couldn\'t check Shopify just now.'}; }
     shopCache = {at:Date.now(), x}; return x;

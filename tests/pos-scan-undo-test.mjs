@@ -38,7 +38,8 @@ globalThis.__sb2 = t => { let rows = (DB[t] ||= []).slice(), patch = null; const
     update(v) { patch = structuredClone(v); return q; }, async insert(v) { DB[t].push(structuredClone(v)); return { error: null }; }, async single() { return { data: run().data[0] ?? null, error: null }; }, async maybeSingle() { return { data: run().data[0] ?? null, error: null }; }, then: (a, b) => Promise.resolve(run()).then(a, b) }; return q; };
 fs.writeFileSync(path.join(TMP, 'sb.mjs'), 'export const createClient = () => ({ from: globalThis.__sb2 });');
 fs.copyFileSync(path.join(ROOT, 'supabase/functions/_shared/orderrules.js'), path.join(TMP, 'rules.mjs'));
-fs.writeFileSync(path.join(TMP, 'api.mts'), fs.readFileSync(path.join(ROOT, 'supabase/functions/pos-api/index.ts'), 'utf8').replace(/"npm:@supabase[^"]*"/, '"./sb.mjs"').replace('"../_shared/orderrules.js"', '"./rules.mjs"'));
+fs.writeFileSync(path.join(TMP, 'api.mts'), fs.readFileSync(path.join(ROOT, 'supabase/functions/pos-api/index.ts'), 'utf8').replace(/"npm:@supabase[^"]*"/, '"./sb.mjs"').replace('"../_shared/orderrules.js"', '"./rules.mjs"').replace('"../_shared/shopify-token.ts"', '"./token.mts"'));
+fs.copyFileSync(path.join(ROOT, 'supabase/functions/_shared/shopify-token.ts'), path.join(TMP, 'token.mts'));
 const env = { SHOPIFY_CLIENT_SECRET: 's', SHOPIFY_CLIENT_ID: 'c', SUPABASE_URL: 'https://fn', SUPABASE_SERVICE_ROLE_KEY: 'k' };
 let fn, web = true; globalThis.Deno = { env: { get: k => env[k] }, serve: f => { fn = f; } };
 globalThis.fetch = async u => { if (!web) throw new Error('down'); return { ok: true, json: async () => ({ docs: /9780141439587/.test(u) ? [{ title: 'Emma' }] : [] }) }; };
