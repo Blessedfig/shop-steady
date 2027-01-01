@@ -393,6 +393,35 @@
     return null;
   }
 
+  // fixp16 (p35): books scanned into boxes for a fair (a section called "Book fair boxes going out") were one tick away
+  // from setting the rest of the store to 0. A count that looks partial says why, at the tick and at the download.
+  function partialSay() {
+    if (!CAT) return '';
+    const { counts } = resolve(),
+      stocked = Object.entries(CAT.items || {}).filter(([, it]) => (it.onhand || 0) > 0),
+      seen = stocked.filter(([k]) => counts[k] > 0).length,
+      secs = ((SC().plan || {}).sections || []).map(x => x.n),
+      areas = [
+        ...new Set(
+          (shared() ? Object.values(SC().devices).map(d => d.area) : [C().area]).filter(a => a && String(a).trim()),
+        ),
+      ],
+      odd = areas.filter(a => secs.length && !secs.includes(a)),
+      done = Object.keys(doneMap()).length;
+    const why = [];
+    if (stocked.length >= 10 && seen < stocked.length / 2)
+      why.push(
+        'Only ' +
+          seen.toLocaleString() +
+          ' of the ' +
+          stocked.length.toLocaleString() +
+          ' products in stock were scanned.',
+      );
+    if (odd.length) why.push('Scans were saved under "' + odd.slice(0, 2).join('", "') + '", not a store section.');
+    else if (secs.length && areas.length && done < secs.length)
+      why.push('Only ' + done + ' of ' + secs.length + ' sections are marked done.');
+    return why.length ? why.join(' ') + ' This looks like part of the store.' : '';
+  }
   function exportInventory() {
     if (!CAT || !CAT.inv) return toast('Load the Shopify inventory export first');
     const { counts } = resolve(),
@@ -405,9 +434,16 @@
             r[col(h0, 'Location')] === CAT.location &&
             counts[keyOf(r[col(h0, 'Handle')], col(h0, 'SKU') >= 0 ? r[col(h0, 'SKU')] : '')] == null,
         ).length;
+      const part = partialSay();
       if (
         n &&
-        !confirm(n.toLocaleString() + ' items nobody scanned will be set to 0 in Shopify. Is the whole store counted?')
+        !confirm(
+          (part ? part + '\n\n' : '') +
+            n.toLocaleString() +
+            ' items nobody scanned will be set to 0 in Shopify. ' +
+            (part ? 'Only go on if the WHOLE store was counted. ' : '') +
+            'Is the whole store counted?',
+        )
       )
         return;
     }
@@ -928,12 +964,26 @@
               type: 'checkbox',
               checked: c.zeroMissing,
               onchange: e => {
+                const part = e.target.checked && partialSay();
+                if (
+                  part &&
+                  !confirm(part + '\n\nSet everything nobody scanned to 0 anyway? Only if the whole store was counted.')
+                )
+                  return (e.target.checked = false);
                 c.zeroMissing = e.target.checked;
                 A.save();
+                A.route();
               },
             }),
             'Set anything nobody scanned to 0 at this location',
           ),
+          c.zeroMissing && partialSay()
+            ? h(
+                'p',
+                { class: 'msg warn small zeropart' },
+                partialSay() + ' Untick this unless the whole store was counted.',
+              )
+            : null,
           h(
             'div',
             { class: 'row' },

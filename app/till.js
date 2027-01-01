@@ -2838,9 +2838,9 @@
       .sort((a, b) => a.at.localeCompare(b.at))
       .slice(-1)[0];
     const since = lastCount ? lastCount.at : '';
-    const inSince = drops
-        .filter(d => d.at > since)
-        .reduce((a, d) => a + (sf.checked[d.id] ? sf.checked[d.id].amt : d.amt), 0), // what was really in the envelope
+    const inSince =
+        drops.filter(d => d.at > since).reduce((a, d) => a + (sf.checked[d.id] ? sf.checked[d.id].amt : d.amt), 0) + // what was really in the envelope
+        sf.log.filter(e => e.at > since && e.k === 'in').reduce((a, e) => a + e.amt, 0), // fixp16 (p35): money put in
       outSince = sf.log
         .filter(e => e.at > since && (e.k === 'deposit' || e.k === 'out'))
         .reduce((a, e) => a + e.amt, 0);
@@ -2967,6 +2967,13 @@
       'form',
       { class: 'card grid' },
       h('h2', null, 'Log safe money'),
+      lastCount
+        ? null
+        : h(
+            'p',
+            { class: 'msg small safefirst' },
+            'First, count everything in the safe once and log it as a Full safe count. Then money in and out adds up from there.',
+          ),
       h(
         'label',
         { class: 'f' },
@@ -2976,7 +2983,10 @@
           { name: 'k' },
           h('option', { value: 'deposit' }, 'Bank deposit taken out'),
           h('option', { value: 'out' }, 'Other money taken out (change order, petty cash...)'),
-          h('option', { value: 'count' }, 'Full safe count'),
+          // fixp16 (p35): a cash box back from a book fair (its float and its cash) had no way in
+          h('option', { value: 'in' }, 'Money put in (a cash box back from an event, change...)'),
+          // the first count comes first: without it the safe reads below $0 after money goes out
+          h('option', { value: 'count', selected: !lastCount || null }, 'Full safe count'),
         ),
       ),
       h(
@@ -3020,13 +3030,19 @@
       A.route();
     });
     v.append(f);
-    const NAMES = { deposit: 'Bank deposit', out: 'Taken out', count: 'Safe count', adjust: 'Difference' };
+    const NAMES = {
+      deposit: 'Bank deposit',
+      out: 'Taken out',
+      in: 'Put in',
+      count: 'Safe count',
+      adjust: 'Difference',
+    };
     const all = [
       ...drops.map(d => ({ at: d.at, t: 'In · ' + d.what, amt: d.amt, by: d.who })),
       ...sf.log.map(e => ({
         at: e.at,
         t: NAMES[e.k] + (e.note ? ' · ' + e.note : ''),
-        amt: e.k === 'count' || e.k === 'adjust' ? e.amt : -e.amt,
+        amt: e.k === 'count' || e.k === 'adjust' || e.k === 'in' ? e.amt : -e.amt,
         by: e.by,
       })),
     ]

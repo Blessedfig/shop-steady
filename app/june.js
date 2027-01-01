@@ -175,6 +175,7 @@
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
+    { const u = A.fairAsk && A.fairAsk(q); if (u) return u; } // fixp16 (p35): a book fair or other off-site sale, before buying books
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
     // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
     // fixp15 (p31 #2, #3): "who on my staff gets told" and "how many online orders this week" get a sentence, not links

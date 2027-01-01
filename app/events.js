@@ -151,8 +151,11 @@
     workshop: 'Class or workshop',
     opening: 'Opening day or grand opening', // fixp4 (p11)
     sale: 'Sale or promotion', // fixp9 (p22): a trade-in week, a sale
+    offsite: 'Off-site sale or book fair', // fixp16 (p35): selling away from the store (a school book fair, a market)
     other: 'Other',
   };
+  // fixp16 (p35): a sale or an off-site sale has no sign-ups, tickets or places
+  const noSign = k => k === 'sale' || k === 'offsite';
   const GIVING = 'Donations and sponsorships';
   if (!A.D.EXP_CATS.includes(GIVING)) A.D.EXP_CATS.splice(A.D.EXP_CATS.length - 1, 0, GIVING);
   // The counter's sign-up screen is its own module so the front desk can open it; it starts on wherever Events does.
@@ -366,9 +369,48 @@
       h(
         'label',
         { class: 'f' },
-        'Where in the store (optional)',
+        h('span', { class: 'evwhere' }, 'Where in the store (optional)'),
         h('input', { type: 'text', name: 'where', maxlength: '60', value: v.where || '', placeholder: 'Back room' }),
       ),
+      // fixp16 (p35): an off-site sale: the partner and their share of the sales, and who goes (more than one person)
+      h(
+        'label',
+        { class: 'f evfair' },
+        'Partner (optional)',
+        h('input', {
+          type: 'text',
+          name: 'partner',
+          maxlength: '60',
+          value: v.partner || '',
+          placeholder: 'The school PTO',
+        }),
+      ),
+      h(
+        'label',
+        { class: 'f evfair' },
+        "Partner's share of sales (%, optional)",
+        h('input', { type: 'text', name: 'share', inputmode: 'decimal', value: v.share ? String(v.share) : '' }),
+      ),
+      team().length
+        ? h(
+            'fieldset',
+            { class: 'f evfair evcrew' },
+            h('legend', null, 'Who goes (optional)'),
+            team().map(p =>
+              h(
+                'label',
+                { class: 'checkrow' },
+                h('input', {
+                  type: 'checkbox',
+                  name: 'crew',
+                  value: p.n,
+                  checked: (v.crew || []).some(n => A.samePerson(n, p.n)) || null,
+                }),
+                h('span', null, p.n),
+              ),
+            ),
+          )
+        : null,
       h(
         'label',
         { class: 'f evnosale' },
@@ -436,10 +478,18 @@
       return L;
     };
     // fixp10 (p22): a sale has no sign-ups, tickets or places
-    const saleSay = () =>
+    const saleSay = () => {
+      const k = f.elements.kind.value;
       f.querySelectorAll('.evnosale').forEach(l => {
-        l.hidden = f.elements.kind.value === 'sale';
+        l.hidden = noSign(k);
       });
+      f.querySelectorAll('.evfair').forEach(l => {
+        l.hidden = k !== 'offsite';
+      });
+      f.querySelector('.evwhere').textContent =
+        k === 'offsite' ? 'Where (the place and address)' : 'Where in the store (optional)';
+      f.elements.where.placeholder = k === 'offsite' ? 'School gym, 12 Oak St' : 'Back room';
+    };
     saleSay();
     f.addEventListener('change', saleSay);
     f.addEventListener('input', repSay);
@@ -450,10 +500,13 @@
       const again = !!(e.submitter && e.submitter.name === 'again');
       const d = new FormData(f),
         get = k => String(d.get(k) || '').trim();
-      const sale = get('kind') === 'sale',
+      const sale = noSign(get('kind')),
         price = sale ? 0 : A.amt ? A.amt(get('price')) : +get('price') || 0;
       if (!get('title') || !get('date')) return toast('Type a name and pick a date first.');
       if (!get('kind')) return toast('Pick a kind first.');
+      const share = get('kind') === 'offsite' && get('share') ? A.amt(get('share')) : 0;
+      if (share == null || isNaN(share) || share < 0 || share > 100)
+        return toast("The partner's share is a percent, like 20.");
       if (price == null || isNaN(price) || price < 0)
         return toast('The ticket price should be a number, like 10 or 0.');
       if (get('end') && get('start') && get('end') <= get('start')) return toast('The end time is before the start.');
@@ -493,6 +546,14 @@
         run: get('run'),
         note: get('note'),
       });
+      // fixp16 (p35): only an off-site sale keeps a partner, a share and who goes
+      if (y.kind === 'offsite')
+        Object.assign(y, {
+          partner: get('partner'),
+          share: Math.round(share * 100) / 100,
+          crew: d.getAll('crew').map(String),
+        });
+      else ['partner', 'share', 'crew'].forEach(k => delete y[k]);
       if (was.date && was.bit) spanSet(was, t => dropBit(t, was.bit));
       // a log typed in after the fact (no plan) never goes on the Schedule
       if (y.plan || was.bit) {
@@ -1496,6 +1557,429 @@
     );
   }
 
+  // ---------- fixp16 (p35): an off-site sale or book fair ----------
+  const r2 = n => Math.round(n * 100) / 100;
+  const bare = n => String(n || '').replace(' (sample)', '');
+  // "at Lincoln Elementary book fair" on the shifts of the people who go (Today and Today's team show it)
+  const placeOf = x => String(x.title || x.where || 'the event').slice(0, 60);
+  function crewLines(x) {
+    const P = window.SSShifts && SSShifts.plan,
+      crew = x.crew || [];
+    if (!crew.length || !P || !isMgr() || x.date < today()) return null;
+    const at = placeOf(x),
+      mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5),
+      hm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60),
+      from = hm(Math.max(0, mins(x.start || '09:00') - 30)),
+      to = x.end || hm(Math.min(23 * 60 + 59, mins(x.start || '09:00') + 8 * 60));
+    let list;
+    try {
+      list = P.sched();
+    } catch (e) {
+      return null;
+    }
+    const rows = crew.map(n => {
+      const p = P.person(n),
+        first = bare(n).split(' ')[0];
+      if (!p) return h('li', null, bare(n) + ': not on the team now.');
+      const sh = list.filter(s => s.date === x.date && s.who && A.samePerson(s.who, p.n));
+      if (sh.length)
+        return h(
+          'li',
+          null,
+          first + ' ' + sh.map(s => tShort(s.start) + '–' + tShort(s.end)).join(', '),
+          sh.every(s => s.at === at)
+            ? ' · at ' + at + ' ✓'
+            : [
+                ' ',
+                h(
+                  'button',
+                  {
+                    class: 'linkbtn evcrewat',
+                    type: 'button',
+                    onclick: () => {
+                      const was = sh.map(s => s.at);
+                      sh.forEach(s => (s.at = at));
+                      A.save();
+                      A.route();
+                      A.undoToast(first + "'s shift now says: at " + at + '.', () => {
+                        sh.forEach((s, i) => (was[i] ? (s.at = was[i]) : delete s.at));
+                        A.save();
+                        A.route();
+                      });
+                    },
+                  },
+                  'Put "at ' + at + '" on the shift',
+                ),
+              ],
+        );
+      return h(
+        'li',
+        null,
+        first + ' has no shift that day. ',
+        SSShifts.addOne
+          ? h(
+              'button',
+              {
+                class: 'linkbtn evcrewadd',
+                type: 'button',
+                onclick: () => {
+                  const r = SSShifts.addOne({ date: x.date, start: from, end: to, who: p.n, at });
+                  if (r.err) return toast(r.err);
+                  A.route();
+                  A.undoToast(
+                    'Added a shift for ' + first + ', ' + tShort(from) + '–' + tShort(to) + ', at ' + at + '.',
+                    () => {
+                      const l = P.sched(),
+                        i = l.indexOf(r.s);
+                      if (i >= 0) l.splice(i, 1);
+                      A.save();
+                      A.route();
+                    },
+                  );
+                },
+              },
+              'Give ' + first + ' a shift ' + tShort(from) + '–' + tShort(to),
+            )
+          : null,
+      );
+    });
+    return h('ul', { class: 'small evcrewlist' }, rows);
+  }
+  function fairCard(x) {
+    if (x.kind !== 'offsite' || !can(LEAD)) return null;
+    const crew = (x.crew || []).map(bare),
+      c = h(
+        'div',
+        { class: 'card evfaircard' },
+        h('h2', null, 'Selling off-site'),
+        h(
+          'p',
+          { class: 'small' },
+          (x.where ? 'Where: ' + x.where + '. ' : '') +
+            (crew.length ? 'Who goes: ' + crew.join(', ') + '.' : 'Who goes: not picked yet (Change the plan).'),
+        ),
+        crewLines(x),
+      );
+    if (!isMgr()) return c;
+    const D = A.daySales,
+      L = D && D.evLines ? D.evLines(x.id, x.date, lastDay(x)) : [],
+      tot = r2(L.reduce((a, l) => a + (+l.total || 0), 0)),
+      nt = r2(L.reduce((a, l) => a + l.net, 0)),
+      base = L.length ? nt : +x.sales || 0,
+      pct = +x.share || 0,
+      cut = r2((base * pct) / 100),
+      who = x.partner || 'The partner',
+      day = x.date <= today() ? (lastDay(x) <= today() ? x.date : today()) : '';
+    c.append(
+      h(
+        'p',
+        { class: 'small evfairsales' },
+        L.length
+          ? 'Sales typed for it: ' + money(tot) + ' (' + money(nt) + ' after sales tax and refunds). '
+          : x.sales
+            ? 'Sales at the event (from How it went): ' + money(x.sales) + '. '
+            : 'No sales typed for it yet. ',
+        day && D && D.placeFor
+          ? h(
+              'a',
+              { href: '#/sales/' + day, onclick: () => D.placeFor(day, x.title, x.id) },
+              (L.length ? 'Change or add its sales' : "Type the fair's sales") + ' ›',
+            )
+          : null,
+      ),
+      day && !L.length
+        ? h(
+            'p',
+            { class: 'small muted' },
+            "On Today's sales it is its own line, next to the store's day. Both count on Money.",
+          )
+        : '',
+    );
+    if (pct > 0)
+      c.append(
+        base > 0
+          ? h(
+              'p',
+              { class: 'evkeep' },
+              h(
+                'b',
+                null,
+                'Sales ' +
+                  money(base) +
+                  ' − ' +
+                  who +
+                  ' ' +
+                  pct +
+                  '% (' +
+                  money(cut) +
+                  ') = you keep ' +
+                  money(r2(base - cut)),
+              ),
+            )
+          : h('p', { class: 'small' }, 'After the fair: sales − ' + who + ' ' + pct + '% = what you keep.'),
+      );
+    if (pct > 0 && base > 0 && A.billAdd) {
+      const same = x.billAmt != null && Math.abs(x.billAmt - cut) < 0.005;
+      c.append(
+        x.billAt
+          ? h(
+              'p',
+              { class: 'small evbill' },
+              '✓ ' + who + "'s share is on Bills: " + money(x.billAmt) + '.',
+              same ? '' : ' Sales changed since, so it is now ' + money(cut) + ': change it on Bills. ',
+              h('a', { href: '#/bills' }, 'Bills ›'),
+            )
+          : h(
+              'button',
+              {
+                class: 'btn sm evbilladd',
+                type: 'button',
+                onclick: () => {
+                  const due = A.addDays(lastDay(x), 14),
+                    b = A.billAdd({
+                      name: (x.partner || 'Event partner').slice(0, 60),
+                      amt: cut,
+                      due,
+                      got: today(),
+                      cat: 'Marketing and events',
+                      note: pct + '% of ' + x.title + ' sales (' + money(base) + ')',
+                    });
+                  x.billAt = new Date().toISOString();
+                  x.billAmt = cut;
+                  A.save();
+                  A.route();
+                  toast(
+                    'Added to Bills: ' +
+                      money(cut) +
+                      ' to ' +
+                      who +
+                      ', due ' +
+                      A.fmtDate(due) +
+                      '. Change the day on Bills.',
+                  );
+                  return b;
+                },
+              },
+              'Add ' + (x.partner ? x.partner + "'s" : "the partner's") + ' share as a bill',
+            ),
+      );
+    }
+    return c;
+  }
+  // Books out and back: scan or type what goes to the fair, then what comes home; sold = out - back. Kept on the event
+  // (x.stock = [{k, t, out, back}]). Shopify's own counts move with its locations and transfers (steps below).
+  const stockDir = {};
+  const isbnLike = t => /^(\d{9}[\dXx]|\d{12,13})$/.test(t);
+  function stockCard(x) {
+    if (x.kind !== 'offsite' || !can(LEAD)) return null;
+    const L = x.stock || [],
+      dir = stockDir[x.id] || 'out',
+      inp = h('input', {
+        type: 'text',
+        name: 'evbook',
+        autocomplete: 'off',
+        'data-scan': '',
+        placeholder: 'Scan or type the ISBN or title',
+        'aria-label': 'ISBN or title',
+      }),
+      qty = h('input', { type: 'number', name: 'evqty', min: '1', step: '1', value: '1', style: 'width:5em' });
+    const add = raw => {
+      raw = String(raw || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!raw) return toast('Scan or type a book first.');
+      const n = Math.max(1, Math.min(999, parseInt(qty.value, 10) || 1)),
+        code = raw.replace(/[-\s]/g, ''),
+        isb = isbnLike(code) ? code.toUpperCase() : '',
+        k = isb || 'T:' + raw.toLowerCase(),
+        w = stockDir[x.id] || 'out';
+      x.stock = x.stock || [];
+      let row = x.stock.find(r => r.k === k);
+      if (!row) x.stock.push((row = { k, t: isb ? '' : raw.slice(0, 120), out: 0, back: 0 }));
+      row[w] = (row[w] || 0) + n;
+      A.save();
+      if (isb && !row.t && A.scanner && A.scanner.lookup)
+        A.scanner
+          .lookup(isb)
+          .then(r => {
+            if (r && r.title && !row.t) {
+              row.t = String(r.title).slice(0, 120);
+              A.save();
+              A.route();
+            }
+          })
+          .catch(() => {});
+      toast((w === 'out' ? 'Going out: ' : 'Came back: ') + n + ' × ' + (row.t || isb) + '.');
+      A.route();
+    };
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        add(inp.value);
+      }
+    });
+    if (A.scanner && A.scanner.listen) A.scanner.listen(inp, code => add(code));
+    const pick = w =>
+      h(
+        'label',
+        { class: 'checkrow' },
+        h('input', {
+          type: 'radio',
+          name: 'evdir',
+          value: w,
+          checked: dir === w || null,
+          onchange: () => (stockDir[x.id] = w),
+        }),
+        h('span', null, w === 'out' ? 'Going out to the fair' : 'Came back to the store'),
+      );
+    const sold = r => Math.max(0, (r.out || 0) - (r.back || 0)),
+      sum = k => L.reduce((a, r) => a + (k === 'sold' ? sold(r) : r[k] || 0), 0),
+      name = r => r.t || r.k;
+    return h(
+      'div',
+      { class: 'card evstock' },
+      h('h2', null, 'Books out and back'),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Scan or type each book as it goes in the boxes, then again as it comes back. Sold = out − back.',
+      ),
+      h('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Scanning' }, pick('out'), pick('back')),
+      h(
+        'div',
+        { class: 'row' },
+        h('label', { class: 'f' }, 'ISBN or title', inp),
+        h('label', { class: 'f' }, 'How many', qty),
+        h('button', { class: 'btn sm evstockadd', type: 'button', onclick: () => add(inp.value) }, 'Add'),
+      ),
+      L.length
+        ? h(
+            'div',
+            { class: 'tablewrap' },
+            h(
+              'table',
+              { class: 't daystack evstocktbl' },
+              h(
+                'thead',
+                null,
+                h(
+                  'tr',
+                  null,
+                  ['Book', 'Out', 'Back', 'Sold', ''].map(t => h('th', null, t)),
+                ),
+              ),
+              h(
+                'tbody',
+                null,
+                L.map(r =>
+                  h(
+                    'tr',
+                    null,
+                    h(
+                      'td',
+                      { 'data-l': 'Book' },
+                      name(r),
+                      r.t && isbnLike(r.k) ? h('div', { class: 'small muted' }, r.k) : null,
+                    ),
+                    h('td', { 'data-l': 'Out' }, String(r.out || 0)),
+                    h(
+                      'td',
+                      { 'data-l': 'Back' },
+                      String(r.back || 0),
+                      (r.back || 0) > (r.out || 0)
+                        ? h('div', { class: 'small warnc' }, 'More back than out: check it')
+                        : null,
+                    ),
+                    h('td', { 'data-l': 'Sold' }, h('b', null, String(sold(r)))),
+                    h(
+                      'td',
+                      null,
+                      h(
+                        'button',
+                        {
+                          class: 'linkbtn',
+                          type: 'button',
+                          'aria-label': 'Take ' + name(r) + ' off the list',
+                          onclick: () => {
+                            const i = x.stock.indexOf(r);
+                            if (i < 0) return;
+                            x.stock.splice(i, 1);
+                            A.save();
+                            A.route();
+                            A.undoToast(name(r) + ' taken off the list.', () => {
+                              x.stock.splice(i, 0, r);
+                              A.save();
+                              A.route();
+                            });
+                          },
+                        },
+                        '✕',
+                      ),
+                    ),
+                  ),
+                ),
+                h(
+                  'tr',
+                  { class: 'evstocktot' },
+                  h('td', { 'data-l': 'Book' }, h('b', null, 'All')),
+                  h('td', { 'data-l': 'Out' }, String(sum('out'))),
+                  h('td', { 'data-l': 'Back' }, String(sum('back'))),
+                  h('td', { 'data-l': 'Sold' }, h('b', null, String(sum('sold')))),
+                  h('td', null, ''),
+                ),
+              ),
+            ),
+          )
+        : h('p', { class: 'small muted' }, 'Nothing listed yet.'),
+      L.length
+        ? h(
+            'button',
+            {
+              class: 'btn ghost sm',
+              type: 'button',
+              onclick: () =>
+                download(
+                  'event-books-' + x.date + '.csv',
+                  'text/csv',
+                  toCsv([
+                    ['Title', 'ISBN', 'Out', 'Back', 'Sold'],
+                    ...L.map(r => [r.t || '', isbnLike(r.k) ? r.k : '', r.out || 0, r.back || 0, sold(r)]),
+                  ]),
+                ),
+            },
+            'Download the list',
+          )
+        : null,
+      h(
+        'details',
+        { class: 'evshopify' },
+        h('summary', null, "Keep Shopify's stock counts right"),
+        h(
+          'p',
+          { class: 'small' },
+          "This list doesn't change Shopify. For Shopify's counts, give the fair its own location:",
+        ),
+        h(
+          'ol',
+          { class: 'small' },
+          h('li', null, 'In Shopify admin: Settings › Locations › Add location. Name it for the fair.'),
+          h(
+            'li',
+            null,
+            'Products › Transfers › Create transfer: from the store to the fair location. Add the books going out, save, then receive it at the fair location.',
+          ),
+          h('li', null, "At the fair, set Shopify POS to the fair's location, so sales come off its stock."),
+          h(
+            'li',
+            null,
+            'After: a transfer back from the fair to the store, with the books that came back. Receive it at the store.',
+          ),
+        ),
+        h('p', { class: 'small muted' }, "From Shopify's Help Center, checked Jan 2027. Shopify may move buttons."),
+      ),
+    );
+  }
+
   function oneView(v, x, back) {
     v.append(
       h('p', { class: 'small' }, h('a', { href: back }, '← All events')),
@@ -1511,6 +1995,8 @@
     if (x.note) v.append(h('p', { class: 'card soft small' }, h('b', null, 'Notes: '), x.note));
     const rl = runLine(x);
     if (rl) v.append(rl);
+    const fc = fairCard(x); // fixp16 (p35): an off-site sale: who goes, its own sales, the partner's share, books out and back
+    if (fc) v.append(fc, stockCard(x));
     const after = afterCard(x),
       night = x.date === today(),
       // fixp6 (p15): before the start, sign-ups come first; fixp9 (p20): and on the day once it is logged (late arrivals)
@@ -1531,7 +2017,7 @@
         ),
       );
     if (first) v.append(after);
-    if ((x.plan || night) && x.kind !== 'sale') v.append(signupCard(x));
+    if ((x.plan || night) && !noSign(x.kind)) v.append(signupCard(x));
     else if ((x.signups || []).length || (x.walk || []).length) v.append(signupCard(x)); // fixp10 (p22): a sale has none
     if (after && !first) v.append(after);
     const cp = copiesCard(x);
@@ -1691,7 +2177,7 @@
         { class: 'small muted' },
         (x.endDate ? spanSay(x) : dayName(x.date)) +
           (x.start ? ' ' + tShort(x.start) : '') +
-          (x.kind === 'sale' && !n ? '' : ' · ' + n + (x.cap ? ' of ' + x.cap : '') + ' signed up') + // fixp10 (p22)
+          (noSign(x.kind) && !n ? '' : ' · ' + n + (x.cap ? ' of ' + x.cap : '') + ' signed up') + // fixp10 (p22)
           (done || (lastDay(x) < today() ? ' · How did it go? Log it ›' : ' ›')),
       ),
     );
@@ -2243,7 +2729,7 @@
     const W = waits();
     if (!W.length) return null;
     const see = isMgr() && canKeep(),
-      up = upcoming().filter(x => x.kind !== 'sale');
+      up = upcoming().filter(x => !noSign(x.kind));
     return h(
       'div',
       { class: 'card evwaits' },
@@ -2339,7 +2825,7 @@
     );
     const up = plans()
       .filter(x => x.date < today() && !can(LEAD) && logOk(x))
-      .concat(door().filter(x => x.kind !== 'sale'));
+      .concat(door().filter(x => !noSign(x.kind)));
     v.append(
       h(
         'div',
@@ -2365,8 +2851,7 @@
   // Front desk: a tile only while an event is coming up, with the next one on it.
   // fixp3 (p08): the next 60 days (a book club a month away couldn't be signed up for at the counter). The front desk
   // Menu has it whenever any event is planned (shell.js menuGate).
-  const soon = () =>
-    A.modOn('events') ? door().filter(x => x.date <= A.addDays(today(), 60) && x.kind !== 'sale') : []; // fixp10 (p22)
+  const soon = () => (A.modOn('events') ? door().filter(x => x.date <= A.addDays(today(), 60) && !noSign(x.kind)) : []); // fixp10 (p22)
   A.tileGate.signups = () => soon().length > 0;
   // fixp7 (p15): tomorrow's events for the Today line next to today's note (shifts.js workingLine): "Story time 10:30 AM"
   A.evTomorrow = () =>
@@ -2425,7 +2910,7 @@
   A.evTodayPeople = () =>
     A.modOn('events')
       ? door()
-          .filter(x => x.plan && x.kind !== 'sale' && x.date <= today() && lastDay(x) >= today())
+          .filter(x => x.plan && !noSign(x.kind) && x.date <= today() && lastDay(x) >= today())
           .map(x => ({
             t: x.title,
             start: x.start || '',
@@ -2465,6 +2950,29 @@
   // fixp8 (p20): Ask the app: "author event check in" got personal checks, "event sign up list" got packages
   const EVQ =
     /^(?!.*\b(rewards?|loyalty|points|newsletter|e-?mail list|mailing list|log ?in|account|password|delivery|shipment|package|parcel|box)\b).*\b(events?|sign[- ]?ups?|rsvps?|author (night|visit|event|signing|talk|reading)|book ?club|story ?time|book signing|launch party)\b/i;
+  // fixp16 (p35): "how do I take 300 books to a book fair and track what comes back" got the sign-up steps. Selling away
+  // from the store (a book fair, a market, a pop-up) gets its own steps (june.js asks this first).
+  const FAIRQ =
+    /\b(book ?fairs?|off[- ]?site|pop[- ]?ups?|market (stall|table|booth)|vendor (table|booth)|(take|taking|bring|bringing|took|sell|selling)\b[^.?!]{0,40}\b(to|at) (an?|the) (event|fair|school|market|festival|conference))\b/i;
+  A.fairAsk = q => {
+    if (!A.modOn('events') || !FAIRQ.test(String(q || ''))) return null;
+    const lead = A.viewOn('events') && can(LEAD);
+    if (!lead)
+      return {
+        t: 'Selling away from the store (a book fair, a market) is planned by a manager under Events, as an "Off-site sale or book fair". It shows who goes and lists the books going out and coming back.',
+        acts: A.viewOn('signups') ? [['Event sign-ups', '#/signups']] : [],
+      };
+    return {
+      t:
+        'Selling away from the store (a book fair, a market):\n' +
+        '1. Events › + Plan an event ahead. Kind: Off-site sale or book fair. Add the place, who goes and the partner’s share (like 20%).\n' +
+        '2. On the event, scan or type each book going out, then again as it comes back. The app shows what sold.\n' +
+        '3. Sell with Shopify POS as usual. For Shopify’s own counts, give the fair a location and transfer the books (steps on the event).\n' +
+        '4. After, type the fair’s sales on Today’s sales as its own line, so the store’s day stays.\n' +
+        '5. The event shows what you keep after the partner’s share, and adds their share as a bill.',
+      acts: [['Plan it on Events', '#/events/plan']],
+    };
+  };
   A.eventAsk = {
     re: { test: q => A.modOn('events') && EVQ.test(String(q || '')) },
     t: () => (A.viewOn('events') ? 'Events' : 'Event sign-ups'),

@@ -3910,7 +3910,7 @@
     const list = sched().filter(s => s.date === today() && s.who).sort((a,b) => a.start.localeCompare(b.start));
     const also = clockedToday(list);
     const tmw = A.evTomorrow ? A.evTomorrow() : ''; // fixp7 (p15): tomorrow's events, next to today's note
-    return h('p',{class:'small workingline'}, dayNote(today()) ? [h('b',null,'Today: '), dayNote(today())+'. '] : null, tmw ? [h('b',null,'Tomorrow: '), tmw+'. '] : null, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)).join(', ')+'. ', also]
+    return h('p',{class:'small workingline'}, dayNote(today()) ? [h('b',null,'Today: '), dayNote(today())+'. '] : null, tmw ? [h('b',null,'Tomorrow: '), tmw+'. '] : null, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)+atSay(s)).join(', ')+'. ', also]
       // Anchor 20 (a08, a09, a03): one line in reading order: nobody scheduled, who is in, last week's guess, the button.
       // fixw38 (anchor 26, a08): with shifts later this week (no clock-ins button) it says "today", not "yet"
       : (fc => [sched().some(s => s.date >= weekStart(today()) && s.date < addDays(weekStart(today()), 7)) ? 'Nobody scheduled today. ' : 'Nobody scheduled yet. ', also, (fc && lastWkLine()) || probLine() || (also ? null : usualLine(today(), 'span')), ' ', fc, ' '])(fromClock(weekStart(today()), true)), h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : nextWkLine(),
@@ -3949,7 +3949,9 @@
   function teamDay(){ const d = today(), L = sched().filter(s => s.date === d).sort((a, b) => a.start.localeCompare(b.start)), on = L.filter(s => s.who), gaps = L.filter(s => !s.who);
     const outs = away().filter(r => r.date === d && !gaps.some(s => s.out && A.samePerson(s.out.who, awayName(r))));
     return {d, on, gaps, outs, extra:active().filter(p => workState(p) && !on.some(s => A.samePerson(s.who, p.n)))}; }
-  const onNames = T => [...new Set(T.on.map(s => bareN(s.who)))];
+  // fixp16 (p35): a shift away from the store (an off-site event, events.js) says where: " at Lincoln Elementary book fair"
+  const atSay = s => s && s.at ? ' at '+String(s.at).slice(0, 60) : '';
+  const onNames = T => [...new Set(T.on.map(s => bareN(s.who)+atSay(s)))];
   // fixp14 (p29): who called out and what is open, in one sentence ("Max and Sam called out today. Open: 9am to 5pm, 12pm to 6pm.")
   // for the owner's message and the texts. It never reads as if the person writing is the one calling out.
   const outSay = () => { const T = teamDay(), L = [...new Set([...T.gaps.filter(s => s.out).map(s => bareN(s.out.who)), ...T.outs.map(awayName)])];
@@ -3973,7 +3975,7 @@
     if (!runsDay()){ const n = onNames(T); return n.length ? h('p',{class:'small teamtoday'}, h('b',null,'Working today: '), n.join(', ')+'.'+(c ? ' In charge: '+bareN(c.n)+'.' : '')) : null; }
     if (bossHere() && !T.outs.length && !T.gaps.length && !c) return null; // a manager's Working today line says the rest
     const can = canMarkOut(), me = meP(), mark = s => can && !(me && A.samePerson(s.who, me.n)) ? [' ', h('button',{class:'linkbtn markedout',type:'button','aria-label':'Mark '+bareN(s.who)+' called out',onclick:() => chargeOut(s)},'Called out')] : null;
-    const rows = [...T.on.map(s => h('li',null, h('b',null,bareN(s.who)), ' '+tShort(s.start)+' to '+tShort(s.end)+' · '+shiftSay(s)+(s.out || s.coverFor ? ' (covering for '+bareN(s.out ? s.out.who : s.coverFor)+')' : ''), mark(s))),
+    const rows = [...T.on.map(s => h('li',null, h('b',null,bareN(s.who)), ' '+tShort(s.start)+' to '+tShort(s.end)+atSay(s)+' · '+shiftSay(s)+(s.out || s.coverFor ? ' (covering for '+bareN(s.out ? s.out.who : s.coverFor)+')' : ''), mark(s))),
       ...T.gaps.map(s => h('li',{class:'teamgap'}, h('b',null,'Open '+tShort(s.start)+' to '+tShort(s.end)), s.out ? ' · '+bareN(s.out.who)+' '+(OUTSAY[s.out.why] || 'out') : ' · nobody yet')),
       ...T.outs.map(r => h('li',null, h('b',null,awayName(r)), ' · '+(OUTSAY[r.why] || 'out'))),
       ...T.extra.map(p => h('li',null, h('b',null,bareN(p.n)), ' · '+workSay(p)+' (no shift today)'))];
@@ -3990,7 +3992,7 @@
   // Ask the app "who is working today" (june.js), from the same card
   A.teamTodayText = () => { if (!ready2()) return ''; const T = teamDay(), c = chargeOf(T.d), ch = c ? 'In charge today: '+bareN(c.n)+'.' : '';
     if (!runsDay()) return [onNames(T).length ? 'Working today: '+onNames(T).join(', ')+'.' : 'Nobody is on today\'s schedule.', ch].filter(Boolean).join(' ');
-    return [ch, T.on.length ? 'Scheduled: '+T.on.map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)+' ('+shiftSay(s)+')').join(', ')+'.' : 'Nobody is on today\'s schedule.',
+    return [ch, T.on.length ? 'Scheduled: '+T.on.map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)+atSay(s)+' ('+shiftSay(s)+')').join(', ')+'.' : 'Nobody is on today\'s schedule.',
       T.gaps.length ? 'Open: '+T.gaps.map(s => tShort(s.start)+' to '+tShort(s.end)+(s.out ? ' ('+bareN(s.out.who)+' '+(OUTSAY[s.out.why] || 'out')+')' : '')).join(', ')+'.' : '',
       T.outs.length ? 'Out: '+T.outs.map(r => awayName(r)+' ('+(OUTSAY[r.why] || 'out')+')').join(', ')+'.' : '',
       T.extra.length ? 'Also working: '+T.extra.map(p => bareN(p.n)+' ('+workSay(p)+')').join(', ')+'.' : ''].filter(Boolean).join('\n'); };

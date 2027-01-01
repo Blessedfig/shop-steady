@@ -40,6 +40,29 @@
     const n = r2((+e.total || 0) - (+e.refunds || 0) - (+e.tax || 0) - (+e.gcSold || 0));
     return e.rung ? n : Math.max(0, n); // a day of only returns, rung up here, takes away from the month
   };
+  // fixp16 (p35): a day sold in two places (the store and a book fair) keeps one line each: e.lines = [{p: where,
+  // ev: event id, ...that line's numbers}]. The day's own numbers are their sum, so every screen that reads the day
+  // (Money, Weekly, Tax year, the set-aside) adds both. A day saved before has no lines: it is one line.
+  const LINE_SUM = ['total', 'tips', 'cash', 'card', 'gcPaid', 'gcSold', 'refunds', 'untaxed', 'tax', 'returned'];
+  const linesOf = e => (!e ? [] : Array.isArray(e.lines) && e.lines.length ? e.lines : [e]);
+  function sumLines(L) {
+    if (L.length === 1) return Object.assign({}, L[0]);
+    const x = {
+      lines: L,
+      at: L.map(l => l.at || '')
+        .sort()
+        .pop(),
+    };
+    LINE_SUM.forEach(k => L.some(l => l[k] != null) && (x[k] = r2(L.reduce((a, l) => a + (+l[k] || 0), 0))));
+    const dp = {};
+    L.forEach(l => Object.entries(l.dept || {}).forEach(([k, v]) => (dp[k] = r2((dp[k] || 0) + v))));
+    if (Object.keys(dp).length) x.dept = dp;
+    if (L.every(l => l.noTax)) ((x.noTax = true), delete x.tax);
+    if (L.every(l => l.taxEst)) x.taxEst = true;
+    if (L.some(l => l.taxAsk)) x.taxAsk = true;
+    if (L.some(l => l.netIn)) x.netIn = true;
+    return x;
+  }
   const rungOf = site => (A.registerDays ? A.registerDays(site) : {});
   const ringsHere = () => !!A.registerKind && A.registerKind() === 'none';
   const sitesOf = site =>
@@ -6055,8 +6078,14 @@
       Object.assign(raw, JSON.parse(sessionStorage.getItem(k) || '{}'));
     } catch (e) {}
   };
+  // fixp16 (p35): which line of a day the form is on ('add' or a line's number), and the place an event sent
+  // ({site, d, p, ev, at}: "Type the fair's sales" on an off-site event). This device only; a lock drops both.
+  const lineAt = {};
+  let placePre = null;
   document.addEventListener('ss-lock', () => {
     Object.keys(raw).forEach(x => delete raw[x]);
+    Object.keys(lineAt).forEach(x => delete lineAt[x]);
+    placePre = null;
     draftFor = null;
   });
   // Dec 27 (a03): Sign out asks first while a day is typed here and not saved (shell.js signOutHere)
@@ -6500,7 +6529,11 @@
         ),
       ),
       say,
-      h('p', { class: 'small' }, h('a', { href: '#/sales/depts' }, 'Rename or add departments ›')),
+      h(
+        'p',
+        { class: 'small' },
+        h('a', { href: '#/sales/depts' }, isOwner() ? 'Rename or add departments ›' : 'See the departments ›'),
+      ),
     );
     d.upd = f => {
       const t = A.amt((f.querySelector('input[name=total]') || {}).value) || 0,
@@ -6524,6 +6557,30 @@
       ),
       c = h('div', { class: 'card depteditor', id: 'depteditor' }),
       msg = h('p', { class: 'small', role: 'status' });
+    // fixp16 (p35): a manager's typed department vanished on reload (only the owner saves them). Below the owner the
+    // list is read-only, with what to do instead.
+    if (!isOwner()) {
+      c.append(
+        h('h2', null, 'Departments and margins'),
+        h(
+          'ul',
+          { class: 'deptro' },
+          L.map(x =>
+            h(
+              'li',
+              null,
+              x.n + (x.tax === false ? ' · not taxed' : '') + (x.m != null ? ' · margin ' + x.m + '%' : ''),
+            ),
+          ),
+        ),
+        h(
+          'p',
+          { class: 'small muted' },
+          'The owner changes these. Sold somewhere else, like a book fair? On Today’s sales, save it as another line for that day.',
+        ),
+      );
+      return c;
+    }
     const draw = () => {
       c.replaceChildren(
         ...[
@@ -6784,8 +6841,24 @@
     const split = svcSplit();
     const e = daysOf(S().site)[d],
       rung = rungOf(S().site)[d],
-      dk = S().site + '|' + d,
-      dr = drafts[dk];
+      dk = S().site + '|' + d;
+    // fixp16 (p35): which line the boxes are for: 'add' (a new line), a line's number, or the whole day (no lines yet)
+    const L0 = e && e.lines ? e.lines : null,
+      pre =
+        placePre && placePre.d === d && placePre.site === S().site && Date.now() - placePre.at < 36e5 ? placePre : null;
+    if (pre && e && lineAt[dk] == null) {
+      const i = linesOf(e).findIndex(l => l.ev && l.ev === pre.ev);
+      lineAt[dk] = i >= 0 && L0 ? i : i >= 0 ? null : 'add';
+    }
+    let mode = lineAt[dk];
+    if (mode === 'add' && !e) mode = null;
+    if (L0 && (mode == null || (mode !== 'add' && !L0[mode]))) mode = 0;
+    if (!L0 && mode !== 'add') mode = null;
+    const cur = mode === 'add' ? null : L0 ? L0[mode] : e,
+      mk = mode == null ? '' : String(mode),
+      dr = drafts[dk] && (drafts[dk].line || '') === mk ? drafts[dk] : null,
+      placeOn = mode != null || !!pre || !!(e && e.p),
+      placeVal = dr && dr.place != null ? dr.place : cur ? cur.p || '' : pre ? pre.p : '';
     // fixp3 (p08): what the gift card list says for this day. A day not saved yet starts with it (change it if wrong).
     const ga = giftDay(d),
       gl = { gcSold: ga.sold, gcPaid: ga.used },
@@ -6802,9 +6875,9 @@
           // an estimated sales tax is worked out again from the total, so it is shown as the suggestion, not typed
           value: dr
             ? dr[k] || ''
-            : e && e[k] != null && !(k === 'tax' && e.taxEst)
-              ? String(e[k])
-              : !e && gl[k] > 0
+            : cur && cur[k] != null && !(k === 'tax' && cur.taxEst)
+              ? String(cur[k])
+              : !cur && mode !== 'add' && gl[k] > 0
                 ? String(gl[k])
                 : '',
         }),
@@ -6846,7 +6919,7 @@
     // and saved that way unless the owner types their own or ticks "No sales tax on these". With no rate known
     // (outside Wisconsin), it says "can't tell yet" and Money asks for the rate.
     const taxSay = h('p', { class: 'small taxest', 'aria-live': 'polite' }),
-      noTax = h('input', { type: 'checkbox', name: 'noTax', checked: (dr ? dr.noTax : e && e.noTax) ? '' : null });
+      noTax = h('input', { type: 'checkbox', name: 'noTax', checked: (dr ? dr.noTax : cur && cur.noTax) ? '' : null });
     const taxBox = h('div', null, taxSay, h('label', { class: 'small' }, noTax, ' No sales tax on any of it'));
     const ccSay = h('p', { class: 'small warnc ccoff', 'aria-live': 'polite' });
     const ccUpd = () => {
@@ -6874,9 +6947,12 @@
       // change, the old tax no longer fits. Worked out again at that day's own rate (old tax x new taxed part / old),
       // and asked, never changed by itself.
       const base = o => (+o.total || 0) - (+o.refunds || 0) - (+o.untaxed || 0) - (+o.gcSold || 0),
-        was = e && e.tax > 0 && !e.taxEst && !noTax.checked && A.amt(tb.value) === +e.tax ? +e.tax : null,
+        was = cur && cur.tax > 0 && !cur.taxEst && !noTax.checked && A.amt(tb.value) === +cur.tax ? +cur.tax : null,
         nb = base(x),
-        now = was != null && base(e) > 0 && nb >= 0 && Math.abs(nb - base(e)) >= 0.01 ? r2((was * nb) / base(e)) : null;
+        now =
+          was != null && base(cur) > 0 && nb >= 0 && Math.abs(nb - base(cur)) >= 0.01
+            ? r2((was * nb) / base(cur))
+            : null;
       if (now != null && Math.abs(now - was) >= 0.01) {
         taxSay.replaceChildren(
           'Tax was ' + money(was) + ' for the old totals; now about ' + money(now) + '. ',
@@ -6912,7 +6988,98 @@
             : "Sales tax: can't tell yet. Type it from your register report, or tick No sales tax. Money asks for your rate.";
     };
     const ask = h('div', { class: 'msg small warn salesask', role: 'alert', hidden: true });
-    const dpt = deptBoxes(e, dr); // fixp12 (p27): the optional split by department
+    const dpt = deptBoxes(cur, dr); // fixp12 (p27): the optional split by department
+    // fixp16 (p35): the lines of this day (the store, a book fair), each to change or take out, and "+ Add another line"
+    const swap = m => {
+      const o = drafts[dk];
+      if (
+        o &&
+        FIELDS.some(([k]) => String(o[k] || '').trim()) &&
+        !confirm('The numbers you typed are not saved. Leave them?')
+      )
+        return;
+      delete drafts[dk];
+      if (m == null) delete lineAt[dk];
+      else lineAt[dk] = m;
+      A.route();
+    };
+    const lineOut = i => {
+      const site = S().site,
+        old = daysOf(site)[d],
+        nd = sumLines(L0.filter((_, j) => j !== i));
+      A.closedChange(d, net(nd) - net(old), 'sales taken out');
+      box(site).days[d] = nd;
+      delete lineAt[dk];
+      delete drafts[dk];
+      A.save();
+      A.route();
+      A.undoToast((L0[i].p || 'Store') + ' ' + money(L0[i].total) + ' taken out of ' + dayLabel(d) + '.', () => {
+        box(site).days[d] = old;
+        A.save();
+        A.route();
+      });
+    };
+    const linesBox =
+      e && !e.closedNoSales
+        ? h(
+            'div',
+            { class: 'salelines' },
+            L0
+              ? [
+                  h(
+                    'p',
+                    { class: 'small' },
+                    h('b', null, dayLabel(d) + ': ' + money(e.total) + ' from ' + L0.length + ' places'),
+                  ),
+                  h(
+                    'ul',
+                    { class: 'salelinelist' },
+                    L0.map((l, i) =>
+                      h(
+                        'li',
+                        null,
+                        (l.p || 'Store') + ' ' + money(l.total) + (i === mode ? ' (in the boxes below) ' : ' '),
+                        i === mode
+                          ? null
+                          : h(
+                              'button',
+                              {
+                                class: 'linkbtn',
+                                type: 'button',
+                                'aria-label': 'Change ' + (l.p || 'Store'),
+                                onclick: () => swap(i),
+                              },
+                              'Change',
+                            ),
+                        ' ',
+                        h(
+                          'button',
+                          {
+                            class: 'linkbtn',
+                            type: 'button',
+                            'aria-label': 'Take out ' + (l.p || 'Store'),
+                            onclick: () => lineOut(i),
+                          },
+                          'Take out',
+                        ),
+                      ),
+                    ),
+                  ),
+                ]
+              : null,
+            mode === 'add'
+              ? h(
+                  'button',
+                  { class: 'btn ghost sm', type: 'button', onclick: () => swap(null) },
+                  'Cancel: back to the saved day',
+                )
+              : h(
+                  'button',
+                  { class: 'btn ghost sm lineaddbtn', type: 'button', onclick: () => swap('add') },
+                  '+ Add another line (sold somewhere else, like a book fair)',
+                ),
+          )
+        : null;
     const f = h(
       'form',
       {
@@ -7036,23 +7203,117 @@
           }
           delete f.dataset.closedOk;
           x.at = new Date().toISOString();
-          const was = daysOf(S().site)[day];
+          const site = S().site,
+            was = daysOf(site)[day],
+            wasL = linesOf(was),
+            md = day === d ? mode : null, // a line's boxes only for the day on screen
+            pl = String(fd.get('place') || '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 60),
+            old = md === 'add' ? null : md != null ? wasL[md] : was; // what these numbers replace
           // zv313 #2: a day from Square's Net Sales already has its returns out. Typing them in Refunds takes them off twice.
           if (
             x.refunds &&
-            isNetDay(was) &&
+            isNetDay(old) &&
             !confirm(
               'Refunds are already out of this day: it came from Net Sales' +
-                (was.returned ? ', with ' + money(was.returned) + ' in returns' : '') +
+                (old.returned ? ', with ' + money(old.returned) + ' in returns' : '') +
                 '. Take ' +
                 money(x.refunds) +
                 ' off again? Only if these are other refunds.',
             )
           )
             return toast('Not saved. Clear Refunds, then Save.');
-          if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
-          A.closedChange(day, net(x) - (was ? net(was) : 0), 'sales');
-          box(S().site).days[day] = x;
+          if (old) KEEP.forEach(k => old[k] != null && (x[k] = old[k]));
+          // fixp16 (p35): the fair's total typed over the store's day wiped the store's $900. A saved day and another
+          // total: add it as another line, or replace it? Asked in the page.
+          if (
+            was &&
+            md == null &&
+            !was.lines &&
+            !was.closedNoSales &&
+            Math.abs((+was.total || 0) - x.total) >= 0.005 &&
+            f.dataset.lineOk !== sig
+          ) {
+            const pbox = h('input', {
+                type: 'text',
+                name: 'askplace',
+                maxlength: '60',
+                value: was.p ? 'Store' : pre ? pre.p : '',
+                placeholder: 'Like: Book fair at the school',
+              }),
+              go = add => {
+                Object.assign(f.dataset, { lineOk: sig, sure: sig, closedOk: sig });
+                if (add) f.dataset.lineAdd = pbox.value.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Other place';
+                else delete f.dataset.lineAdd;
+                ask.hidden = true;
+                f.requestSubmit();
+              };
+            ask.replaceChildren(
+              h(
+                'p',
+                null,
+                dayLabel(day) +
+                  ' already has ' +
+                  money(was.total) +
+                  (was.p ? ' (' + was.p + ')' : '') +
+                  '. Add these ' +
+                  money(x.total) +
+                  ' as another line, or replace the ' +
+                  money(was.total) +
+                  '?',
+              ),
+              h('label', { class: 'f' }, 'Where were these ' + money(x.total) + ' sold?', pbox),
+              h(
+                'div',
+                { class: 'row' },
+                h(
+                  'button',
+                  { class: 'btn sm lineadd', type: 'button', onclick: () => go(true) },
+                  'Add as another line',
+                ),
+                h(
+                  'button',
+                  { class: 'btn ghost sm linerep', type: 'button', onclick: () => go(false) },
+                  'Replace ' + money(was.total),
+                ),
+                h(
+                  'button',
+                  { class: 'btn ghost sm', type: 'button', onclick: () => (ask.hidden = true) },
+                  'Let me check',
+                ),
+              ),
+            );
+            ask.hidden = false;
+            ask.scrollIntoView({ block: 'center' });
+            return;
+          }
+          const add = md === 'add' || (f.dataset.lineOk === sig && !!f.dataset.lineAdd);
+          let nd;
+          if (add) {
+            x.p = md === 'add' ? pl || 'Other place' : f.dataset.lineAdd;
+            if (pre && pre.ev && x.p === pre.p) x.ev = pre.ev;
+            nd = sumLines((was.lines ? wasL.slice() : [Object.assign({}, was, { p: was.p || 'Store' })]).concat([x]));
+          } else if (md != null) {
+            x.p = pl || old.p || 'Store';
+            if (old.ev) x.ev = old.ev;
+            const L = wasL.slice();
+            L[md] = x;
+            nd = sumLines(L);
+          } else {
+            if (pl) x.p = pl;
+            const ev =
+              pre && (!placeOn || pl === pre.p) ? pre.ev : old && old.ev && (!pl || pl === old.p) ? old.ev : '';
+            if (ev) x.ev = ev;
+            nd = x;
+          }
+          delete f.dataset.lineOk;
+          delete f.dataset.lineAdd;
+          A.closedChange(day, net(nd) - (was ? net(was) : 0), 'sales');
+          box(site).days[day] = nd;
+          delete lineAt[site + '|' + day];
+          if (pre) placePre = null;
           // w31 (a06): the closing step "Type today's register total" ticks itself
           if (day === today() && A.autoTick) A.autoTick('close', /register total/i, (A.me && A.me()) || S().tier);
           // saved on the day they were moved to: the copy left on the first day goes too, if nobody changed it
@@ -7066,10 +7327,30 @@
           const both = x.cash != null && x.card != null,
             cc = both ? r2(x.cash + x.card + (x.gcPaid || 0)) : 0,
             apart = both && x.tips && Math.abs(cc - x.total) <= 0.01,
-            off = ccOff(x);
-          toast(
-            (was ? 'Changed. ' : 'Saved. ') +
-              money(net(x)) +
+            off = ccOff(x),
+            msg =
+              (add
+                ? 'Added ' +
+                  x.p +
+                  ': ' +
+                  money(x.total) +
+                  '. ' +
+                  dayLabel(day) +
+                  ' now has ' +
+                  money(nd.total) +
+                  ' from ' +
+                  nd.lines.length +
+                  ' places. '
+                : old
+                  ? 'Changed' +
+                    (md != null ? ' ' + x.p : '') +
+                    ': was ' +
+                    money(old.total) +
+                    ', now ' +
+                    money(x.total) +
+                    '. '
+                  : 'Saved. ') +
+              money(net(nd)) +
               ' for the books on ' +
               A.fmtDate(day) +
               '.' +
@@ -7085,15 +7366,32 @@
                   ' in tips is on top of them.'
                 : off
                   ? ' ' + off
-                  : ''),
-          );
+                  : '');
           // wave 10 (zv334 #4): typing several past days, the form moves on to the next day not typed yet, not today
           const nx = addDays(day, 1);
           location.hash = day < today() && !daysOf(S().site)[nx] ? '#/sales/' + nx : '#/sales';
           A.route();
+          // fixp16 (p35): a change says what it was, with Undo
+          if (was)
+            A.undoToast(msg, () => {
+              box(site).days[day] = was;
+              A.save();
+              A.route();
+            });
+          else toast(msg);
         },
       },
-      h('h2', null, e ? 'Change ' + A.fmtDate(d) : 'Sales for one day'),
+      h(
+        'h2',
+        null,
+        mode === 'add'
+          ? 'Add a line for ' + A.fmtDate(d)
+          : L0
+            ? 'Change ' + A.fmtDate(d) + ': ' + (cur.p || 'Store')
+            : e
+              ? 'Change ' + A.fmtDate(d)
+              : 'Sales for one day',
+      ),
       rung
         ? h(
             'p',
@@ -7122,6 +7420,7 @@
             // Dec 27 anchor 9 (a04): a day after today snapped back without a word
             if (nd > today()) {
               ev.target.value = d;
+              f.querySelector('.savingfor').textContent = 'Saving for ' + dayLabel(d);
               return toast('You can type sales for today or earlier.');
             }
             if (drafts[dk] && nd && !daysOf(S().site)[nd] && !drafts[nk]) {
@@ -7202,17 +7501,34 @@
       ]),
       ccSay,
       ask,
+      // fixp16 (p35): under the boxes, so the Total box stays put when the day changes (w35)
+      linesBox,
+      placeOn
+        ? h(
+            'label',
+            { class: 'f saleplace' },
+            'Where was it sold?',
+            h('input', {
+              type: 'text',
+              name: 'place',
+              maxlength: '60',
+              value: placeVal,
+              placeholder: 'Store, or: Book fair at the school',
+            }),
+          )
+        : null,
       // Dec 27 (a04): what is saved for this day, in sight while you type over it
-      e
+      cur
         ? h(
             'p',
             { class: 'small muted savedline' },
             'Saved for ' +
               A.fmtDate(d) +
+              (L0 ? ' (' + (cur.p || 'Store') + ')' : '') +
               ': ' +
               ['total', 'tips', 'cash', 'card', 'gcPaid', 'gcSold']
-                .filter(k => e[k] != null)
-                .map(k => (({ gcPaid: 'gift cards used', gcSold: 'gift cards sold' })[k] || k) + ' ' + money(e[k]))
+                .filter(k => cur[k] != null)
+                .map(k => (({ gcPaid: 'gift cards used', gcSold: 'gift cards sold' })[k] || k) + ' ' + money(cur[k]))
                 .join(' · ') +
               '.',
           )
@@ -7231,12 +7547,12 @@
         { class: 'small muted' },
         'For the books = total - refunds - sales tax' +
           (gcOn ? ' - gift cards sold' : '') +
-          '. One line per day: saving the same day again changes it.',
+          '. Sold in two places that day (a book fair)? Add another line: both count.',
       ),
       h(
         'div',
         { class: 'row' },
-        h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
+        h('button', { class: 'btn', type: 'submit' }, mode === 'add' ? 'Add this line' : e ? 'Save changes' : 'Save'),
         // w29 (a02): the day it saves for, in sight beside Save (a total once went on today while the Day box said otherwise)
         h('span', { class: 'small savingfor', 'aria-live': 'polite' }, 'Saving for ' + dayLabel(d)),
         !e && !rung && !isShut(d) && d <= today() && (isOwner() || (S().shifts || {}).v === 1)
@@ -7280,12 +7596,16 @@
     f.addEventListener('input', ev => {
       if (ev.target.name === 'd') {
         const v = ev.target.value;
-        if (/^\d{4}-\d\d-\d\d$/.test(v)) f.querySelector('.savingfor').textContent = 'Saving for ' + dayLabel(v);
+        // fixp16 (p35): a day after today is never saved for, so the line never names it (it said Jan 2, saved Jan 1)
+        if (/^\d{4}-\d\d-\d\d$/.test(v) && v <= today())
+          f.querySelector('.savingfor').textContent = 'Saving for ' + dayLabel(v);
         return;
       }
       const o = {};
       FIELDS.forEach(([k]) => (o[k] = f.querySelector('input[name=' + k + ']').value));
       o.noTax = noTax.checked;
+      o.line = mk;
+      if (f.elements.place) o.place = f.elements.place.value;
       o.dept = {};
       f.querySelectorAll('input[name^=dp_]').forEach(b => b.value !== '' && (o.dept[b.name.slice(3)] = b.value));
       drafts[dk] = o;
@@ -7374,6 +7694,10 @@
                       { 'data-l': 'Day' },
                       h('a', { href: (x.rung ? '#/receipts/' : '#/sales/') + x.d }, A.fmtDate(x.d)),
                       x.rung ? h('span', { class: 'small muted' }, ' rung up here') : null,
+                      // fixp16 (p35): a day sold in two places says so (the total is both)
+                      x.lines
+                        ? h('span', { class: 'small muted' }, ' ' + x.lines.map(l => l.p || 'Store').join(' + '))
+                        : null,
                     ),
                     h(
                       'td',
@@ -7563,12 +7887,18 @@
       : r2((Math.max(0, (x.total || 0) - (x.refunds || 0) - (x.untaxed || 0) - (x.gcSold || 0)) * pct) / (100 + pct));
   // Wave 8 (zv319 #2): days saved with no sales tax and no rate get it worked out once a rate is typed.
   function fillAsked(site, pct) {
-    Object.values(daysOf(site)).forEach(x => {
-      if (!x.taxAsk) return;
-      delete x.taxAsk;
-      x.tax = taxGuess(x, pct);
-      x.taxEst = true;
-    });
+    const D = daysOf(site);
+    Object.keys(D).forEach(d => D[d].taxAsk && (D[d] = refigd(D[d], pct)));
+  }
+  // fixp16 (p35): one day's sales tax worked out again at `pct`, line by line (a new object: the old one stays for Undo)
+  function refigd(x, pct) {
+    const one = l => {
+      if (l.noTax || !(l.taxAsk || l.taxEst || !x.lines)) return l;
+      const y = Object.assign({}, l, { tax: taxGuess(l, pct), taxEst: true });
+      delete y.taxAsk;
+      return y;
+    };
+    return x.lines ? sumLines(x.lines.map(one)) : one(x);
   }
   // Anchor 10 (a02): a rate set somewhere else (Business details, the register) left days saved before it at their full
   // total "for the books", and days worked out at an old rate kept it. Money offers to refigure them; the owner picks.
@@ -7589,11 +7919,8 @@
     const yes = () => {
       const was = {};
       l.forEach(d => {
-        const x = daysOf(site)[d];
-        was[d] = Object.assign({}, x);
-        delete x.taxAsk;
-        x.tax = taxGuess(x, pct);
-        x.taxEst = true;
+        was[d] = daysOf(site)[d];
+        daysOf(site)[d] = refigd(was[d], pct);
       });
       A.save();
       A.route(); // Sales in and Left change too, not only the set-aside
@@ -8130,8 +8457,21 @@
       used: A.usedMonth ? A.usedMonth(mk) : null,
     };
   };
+  // fixp16 (p35): an off-site event's own sales: the lines saved for it (ev) from `from` to `to` (both included)
+  const evLines = (ev, from, to) => {
+    const out = [];
+    Object.entries(daysOf(S().site)).forEach(([d, e]) => {
+      if (d >= from && d <= to)
+        linesOf(e).forEach(l => l.ev === ev && out.push(Object.assign({ d }, l, { net: net(l) })));
+    });
+    return out;
+  };
   A.daySales = {
     typed,
+    linesOf,
+    evLines,
+    // the event's "Type the fair's sales ›" opens Today's sales on a new line for it (placePre, this device)
+    placeFor: (d, p, ev) => (placePre = { site: S().site, d, p: String(p || '').slice(0, 60), ev, at: Date.now() }),
     net,
     deptsOf, // fixp12 (p27): departments, their sums, the card for Money and Tax year, the goal
     deptSum,

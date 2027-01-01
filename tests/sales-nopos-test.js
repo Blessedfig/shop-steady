@@ -1,7 +1,7 @@
 // Run: node tests/sales-nopos-test.js [screenshot folder]
 // Sales without Shopify (Christian, Dec 24 2026; playtest zv263 F3), in the demo app on Dec 24 2026:
 //   1. A store with no Shopify: the money screens offer "Type your sales instead" next to Connect Shopify
-//   2. Today's sales: one line per day, saving the same day changes it; for the books = total - refunds - tax
+//   2. Today's sales: one line per day, saving the same day changes it (after Replace); for the books = total - refunds - tax
 //   3. Money home "This month": sales in (typed), spent, left, and the tax set-aside the Tax year screen shows
 //   4. Tax year: the days add up to the month and replace that month's typed total; an old typed month still counts
 //   5. Paste import: preview "N days, $X, nothing doubled"; a day already in is replaced only after asking
@@ -122,6 +122,9 @@ const done = () => {
   ok((await page.locator('main input[name=total]').inputValue()) === '500', 'opening the day shows what was typed');
   await fill({ total: 520 });
   await page.click('main form button[type=submit]');
+  await page.waitForTimeout(300);
+  // fixp16 (p35): another total for a saved day asks "Add as another line" or "Replace"
+  await page.click('main .salesask .linerep');
   await page.waitForTimeout(500);
   d = await days();
   ok(Object.keys(d).length === 1 && d['2026-12-24'].total === 520, 'saving the same day changes it: still one line');
