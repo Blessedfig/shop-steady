@@ -721,6 +721,9 @@
   function countForm(label, onDone, hint, draft, extra) {
     const total = h('b', null, '$0.00'),
       f = h('form', { class: 'grid' });
+    // fixp2 (p06): a screen reader hears the total once typing stops (the counted cash only, never over or short)
+    const totalSay = h('span', { class: 'sr', 'aria-live': 'polite' });
+    let sayT = null;
     const keep = () => {
       if (!draft) return;
       const d = {};
@@ -751,6 +754,7 @@
               ? '= ' + money(r2(n * v))
               : '';
           o.classList.toggle('warn', !!bad);
+          o.setAttribute('aria-hidden', bad ? 'false' : 'true'); // fixp2: a "Whole bills only" warning is read with the box
         }
         // the phone's own "not a valid value" pop-up says it in the same words
         if (f.elements[k] && f.elements[k].setCustomValidity)
@@ -759,6 +763,8 @@
           );
       });
       total.textContent = money(r2(t));
+      clearTimeout(sayT);
+      sayT = setTimeout(() => (totalSay.textContent = 'Total ' + total.textContent), 900);
       return r2(t);
     };
     f.append(
@@ -770,7 +776,16 @@
           h(
             'label',
             { class: 'f' },
-            h('span', null, l, ' ', k === 'roll' ? '' : h('span', { class: 'small muted rowsum', 'data-k': k })),
+            // fixp2 (p06): read as "How many $20 bills", without the row's "= $100.00" (no aria-label: shell.js keeps
+            // typed boxes by it)
+            h(
+              'span',
+              null,
+              k[0] === 'b' ? h('span', { class: 'sr' }, 'How many ') : '',
+              l,
+              ' ',
+              k === 'roll' ? '' : h('span', { class: 'small muted rowsum', 'data-k': k, 'aria-hidden': 'true' }),
+            ),
             h('input', {
               type: 'number',
               name: k,
@@ -787,6 +802,7 @@
         ),
       ),
       h('p', { class: 'big' }, 'Total: ', total),
+      totalSay,
       h('button', { class: 'btn', type: 'submit' }, label),
     );
     f.addEventListener('submit', e => {
@@ -3088,7 +3104,9 @@
         h(
           'ol',
           { class: 'grid' },
-          LESSONS.map(([t, b]) => h('li', null, h('b', null, t), h('p', { class: 'small' }, b))),
+          LESSONS.map(([t, b]) =>
+            h('li', null, h('b', { role: 'heading', 'aria-level': '2' }, t), h('p', { class: 'small' }, b)),
+          ), // fixp2 (p06): each topic is a heading
         ),
       ),
     );
@@ -3110,7 +3128,7 @@
           quiz.wrong[i]
             ? h(
                 'p',
-                { class: 'msg err', role: 'status' },
+                { class: 'msg err' }, // fixp2 (p06): read out once, in the line by Check my answers
                 quiz.wrong[i] === 'none'
                   ? 'Not answered yet: pick one.'
                   : 'Look again: not this one yet. Re-read the cards above, then pick again.',
@@ -4247,6 +4265,7 @@
         min: '0',
         inputmode: 'decimal',
         'aria-label': 'Cash counted ($)',
+        'aria-describedby': 'ccfloat-' + d,
       }),
       // Wave 9 (zv325 #5): that day's cash sales and starting cash, so over or short can be shown
       num = (label, ph) =>
@@ -4362,7 +4381,18 @@
                     : 'Type ' + dayName(d) + "'s cash sales from the register, so the app can show over or short.",
                 ),
               ]),
-              h('label', { class: 'f' }, 'Cash counted ($)', amt),
+              // fixp2 (b04): said up front, so nobody types only the day's sales cash
+              h(
+                'label',
+                { class: 'f' },
+                'Cash counted ($)',
+                amt,
+                h(
+                  'span',
+                  { class: 'small muted', id: 'ccfloat-' + d },
+                  'All the cash, including the ' + money(T().float || 0) + ' float.',
+                ),
+              ),
               h(
                 'label',
                 { class: 'f' },

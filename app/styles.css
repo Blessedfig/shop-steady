@@ -1089,6 +1089,7 @@ li.right{font-weight:600;color:var(--pine)}
 /* wave 5 (zv289), anchor 9 (a09): label.f's display beat [hidden], so I need the owner showed the start time, Who are you? and end time fields */
 label.f[hidden]{display:none}
 /* fixw42 (b02): the hold limit warning under the Hold until date */
+.holdph{display:grid;gap:.3rem;align-content:start;font-size:.88rem;font-weight:600;color:var(--muted)} /* fixp2: phone box + its tick box */
 label.f > .holdlong{color:var(--red);font-weight:600}
 /* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
 .bas-gem .bas-gem-t{font-size:1.15rem;font-weight:600;color:var(--pine);margin:.2rem 0 .6rem}
