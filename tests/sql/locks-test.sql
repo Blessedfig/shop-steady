@@ -314,6 +314,7 @@ do $$ declare r text := 'ok'; i int := 0; begin
 end $$;
 
 -- ---------- 5. a manager's own pay and time ----------
+reset role; select set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{team,main,3,tier}', '"staff"'), version = version + 1 where key = 'shifts'; -- part 4 made Kay an owner on Team
 select public.t_be('mgr');
 do $$ declare d jsonb; n int; begin
   perform public.t_is(public.t_save('pay', '{"people":{"p1":{"rate":15.5,"email":"kay@test.local"},"p2":{"rate":16,"email":"mgr@test.local"},"m1":{"rate":95,"email":""},"l1":{"rate":17,"email":"lead@test.local"}}}'), 'ok', 'a manager saves pay');

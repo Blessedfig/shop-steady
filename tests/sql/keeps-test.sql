@@ -166,6 +166,7 @@ do $$ declare sh jsonb := public.t_doc('shifts'); py jsonb := public.t_doc('pay'
   perform public.t_set('mgr', 'pay', '{people,m2}', null);
   perform public.t_is(public.t_doc('pay', '{people}') - 'p1', was - 'p1', 'a manager''s or the owner''s pay changed');
   perform public.t_set('mgr', 'pay', '{people,m2,wasEmail}', '"mo@test.local"'); perform public.t_is(public.t_doc('pay', '{people,m2}'), '{"rate":21,"wasEmail":"mo@test.local"}'::jsonb, 'a leaving manager''s login line');
+  perform public.t_set('mgr', 'pay', '{people,m2,email}', '"lee@test.local"'); perform public.t_set('mgr', 'pay', '{people,m2,rate}', '40'); perform public.t_is(public.t_doc('pay', '{people,m2,rate}'), '21'::jsonb, 'a manager linked to a clerk''s login first');
   perform public.t_set('mgr', 'pay', '{people,p1,rate}', '17'); perform public.t_is(public.t_doc('pay', '{people,p1,rate}'), '17'::jsonb, 'a manager still sets staff pay');
   perform public.t_set('owner', 'pay', '{people,m2,rate}', '22'); perform public.t_is(public.t_doc('pay', '{people,m2,rate}'), '22'::jsonb, 'the owner sets a manager''s pay');
   perform public.t_put('shifts', sh); perform public.t_put('pay', py);
