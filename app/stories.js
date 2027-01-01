@@ -20,7 +20,7 @@
 
   function listView(v){
     v.append(head('Grow', 'Owners who lived it', 'Real small-business stories next to the textbook advice and the research, and where they disagree.'));
-    const f = listView.f || 'all', all = Object.values(ST), n = k => all.filter(s => s.verdict === k).length;
+    const f = listView.f || 'all', all = Object.values(ST).filter(s => A.suits(s)), n = k => all.filter(s => s.verdict === k).length;
     v.append(h('div',{class:'chips',role:'group','aria-label':'Show'}, [['all','All '+all.length], ['conflict','Clash '+n('conflict')], ['agree','Agree '+n('agree')], ['depends','Depends '+n('depends')]]
       .map(([k, t]) => h('button',{class:'chip'+(f === k ? ' calm' : ' grey'), type:'button', 'aria-pressed':String(f === k), onclick:()=>{ listView.f = k; A.route(); }}, t))));
     v.append(h('div',{class:'list'}, all.filter(s => f === 'all' || s.verdict === f).map(s =>

@@ -38,7 +38,7 @@
     const u = infoOf(name), due = dueFor(u), law = due.filter(o => o.t.level === 'law').length;
     const bits = [u.sleeps ? 'sleeps ' + u.sleeps : '', u.bedrooms ? u.bedrooms + ' bedroom' + (u.bedrooms > 1 ? 's' : '') : '', u.baths ? u.baths + ' bath' : ''].filter(Boolean);
     return h('a', {class:'card un-card', href:'#/units/' + encodeURIComponent(name)},
-      h('div', {class:'row'}, h('b', null, name), u.status && u.status !== 'live' ? h('span', {class:'chip grey'}, R.STATUS[u.status]) : null),
+      h('div', {class:'row'}, h('b', null, name), u.status && u.status !== 'live' ? h('span', {class:'chip grey'}, statusOf()[u.status]) : null),
       bits.length ? h('div', {class:'small muted'}, bits.join(' · ')) : h('div', {class:'small muted'}, 'No details yet: open it to fill in the sheet.'),
       due.length ? h('div', {class:'small'}, '🧽 ' + due.length + ' deep-clean job' + (due.length > 1 ? 's' : '') + ' due' + (law ? ' (' + law + ' the law asks for)' : '')) : null,
       h('span', {class:'small'}, 'About this unit →'));
@@ -77,7 +77,7 @@
     A.save(true); return n; }
 
   function listView(v){
-    v.append(head('Today · ' + A.site().name, 'Your units', 'Each place you clean or rent, on one page anyone can follow: how to get in, what\'s different about it, what\'s planned, and what it needs.'));
+    v.append(head('Today · ' + A.site().name, unitsT(), 'Each place you clean or rent, on one page anyone can follow: how to get in, what\'s different about it, what\'s planned, and what it needs.'));
     const body = h('div', {class:'grid'}); v.append(body);
     const redraw = () => { const x = peek(), out = [];
       out.push(x.units.length ? h('div', {class:'un-list'}, x.units.map(unitCard)) : h('div', {class:'card'}, h('p', null, 'No units yet.'), h('p', {class:'small muted'}, isMgr() ? 'Add one below.' : 'Ask a manager to add them.')));
@@ -88,13 +88,16 @@
     if (A.param() === 'rules') setTimeout(() => { const d = document.getElementById('un-rules'); if (d){ d.open = true; d.scrollIntoView({block:'start'}); } }, 50);
   }
 
+  // k08: a customer's house isn't "Taking guests"
+  const statusOf = () => A.noCounter() ? {live:'Regular customer', getting:'Starting soon', paused:'Paused'} : R.STATUS, unitsT = () => A.noCounter() ? 'Houses you clean' : 'Your units';
+
   // ---------- 2. about one unit ----------
   const FACTS = [['entry', 'Getting in'], ['keys', 'Keys and door codes are kept'], ['supplies', 'Cleaning supplies and spare linens'], ['laundry', 'Laundry'],
     ['trash', 'Trash and recycling'], ['parking', 'Parking'], ['wifi', 'Wi-Fi details are'], ['about', 'About it']];
   function aboutView(v, name){
     const u = Object.assign({name, feat:[], quirks:[], plans:[], rules:[], rooms:[], links:[]}, infoOf(name));
-    if (!peek().units.includes(name)){ v.append(head('Your units', name, ''), h('div', {class:'card'}, h('p', null, 'There\'s no unit by that name here.'), h('a', {href:'#/units'}, '← Your units'))); return; }
-    v.append(head('Your units', name, R.STATUS[u.status || 'live'] + (u.sleeps ? ' · sleeps ' + u.sleeps : '')));
+    if (!peek().units.includes(name)){ v.append(head(unitsT(), name, ''), h('div', {class:'card'}, h('p', null, 'There\'s no unit by that name here.'), h('a', {href:'#/units'}, '← Your units'))); return; }
+    v.append(head(unitsT(), name, statusOf()[u.status || 'live'] + (u.sleeps ? ' · sleeps ' + u.sleeps : '')));
     const body = h('div', {class:'grid un-sheet'}); v.append(body);
     const card = (t, ...kids) => h('div', {class:'card'}, h('h2', null, t), ...kids);
     const out = [];
@@ -144,7 +147,7 @@
   function editCard(u){
     const f = {}, inp = (k, label, attrs) => { f[k] = h('input', Object.assign({type:'text', value:u[k] == null ? '' : String(u[k]), maxlength:'200'}, attrs || {})); return h('label', {class:'f'}, label, f[k]); };
     const area = (k, label, val, ph) => { f[k] = h('textarea', {rows:'3', maxlength:'3000', placeholder:ph || ''}); f[k].value = val; return h('label', {class:'f'}, label, f[k]); };
-    const st = h('select', {'aria-label':'Status'}, Object.entries(R.STATUS).map(([k, t]) => h('option', {value:k, selected:(u.status || 'live') === k}, t)));
+    const st = h('select', {'aria-label':'Status'}, Object.entries(statusOf()).map(([k, t]) => h('option', {value:k, selected:(u.status || 'live') === k}, t)));
     const feats = new Set(u.feat || []), chips = h('div', {class:'row'}, R.FEATURES.map(F => { const b = h('button', {type:'button', class:'chip to-low' + (feats.has(F.id) ? ' on' : ''), 'aria-pressed':String(feats.has(F.id))}, F.ic + ' ' + F.t);
       b.addEventListener('click', () => { feats.has(F.id) ? feats.delete(F.id) : feats.add(F.id); b.classList.toggle('on', feats.has(F.id)); b.setAttribute('aria-pressed', String(feats.has(F.id))); }); return b; }));
     const planTxt = (u.plans || []).map(p => (p.st && p.st !== 'planned' ? R.PLAN[p.st] + ': ' : '') + p.t + (p.when ? ' | ' + p.when : '')).join('\n');

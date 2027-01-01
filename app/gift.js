@@ -254,6 +254,8 @@
     return: 'Return',
     paper: 'Paper card typed in',
     free: 'Given free (prize or donation)',
+    prize: 'Event prize',
+    trade: 'Card or game trade-in',
     lot: 'Books bought as a lot', // fixp3 (p08): Give store credit
     other: 'Given by a manager',
   };
@@ -1045,11 +1047,15 @@
   // Every credit given here by anyone but the owner goes on the owner's list (While you were away, away.js A.creditLog).
   function creditBox() {
     const d = D(),
+      books = A.suits({ only: ['bookstore'] }),
+      games = A.suits({ only: ['games'] }),
       amt = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'type amount' }),
       why = h(
         'select',
         null,
-        h('option', { value: 'lot' }, 'Bought books as a lot'),
+        // k12: a game store gave a prize as "Bought books as a lot". Each kind has its own reasons, and none is picked for it
+        books ? h('option', { value: 'lot' }, 'Bought books as a lot') : h('option', { value: '' }, 'Pick why'),
+        games ? [h('option', { value: 'prize' }, FROM.prize), h('option', { value: 'trade' }, FROM.trade)] : null,
         h('option', { value: 'return' }, 'Return'),
         h('option', { value: 'other' }, 'Other (say why)'),
       ),
@@ -1057,7 +1063,11 @@
         type: 'text',
         autocomplete: 'off',
         maxlength: '200',
-        placeholder: 'Like: box of paperbacks',
+        placeholder: books
+          ? 'Like: box of paperbacks'
+          : games
+            ? 'Like: first place, Friday tournament'
+            : 'Like: wrong order, made it right',
       }),
       who = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Optional' }),
       ph = h('input', { type: 'tel', autocomplete: 'off', placeholder: 'Optional' }),
@@ -1217,6 +1227,7 @@
             nt = note.value.trim(),
             isRet = why.value === 'return';
           if (!(a > 0)) return toast('Type the amount of store credit, like 30', { mood: 'thinking' });
+          if (!why.value) return toast('Pick why first, so the history makes sense later.', { mood: 'thinking' });
           if (why.value === 'other' && !nt)
             return toast('Say why in the note, so the history makes sense later.', { mood: 'thinking' });
           // fixp10: an answered refund (given, or a yes) and no "different return" tick: refused, nothing given
@@ -1311,7 +1322,8 @@
             { class: 'small gclim' },
             'A return over ' +
               money(A.refundLim()) +
-              ' (your refund limit) goes to the owner first, like a refund. Books bought as a lot: the used-book buying rules, not the refund limit.', // fixp12 (p21)
+              ' (your refund limit) goes to the owner first, like a refund.' +
+              (books ? ' Books bought as a lot: the used-book buying rules, not the refund limit.' : ''), // fixp12 (p21)
           )
         : '',
       waitBox,

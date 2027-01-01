@@ -14,6 +14,24 @@
   };
   const here = () => L().filter(n => n.site === S().site);
   const who = () => A.me();
+  // examples in the kind's own words (a bookstore keeps its own)
+  const EX = {
+    nocounter: {
+      left: 'The upstairs bath still needs the floor; the windows wait for next time',
+      promised: 'Mrs. Olson wants the oven done next visit; told a new customer we would call',
+      coming: 'The new mop heads come tomorrow',
+      odd: 'The side gate sticks; the dog was loose in the yard',
+      numbers: '3 jobs done; 1 moved to Friday',
+    },
+    cafe: {
+      left: 'Half the cups are still in the back; the pastry case needs its signs',
+      promised: 'Mrs. Olson picks up two dozen scones Saturday at 9',
+      coming: 'The milk delivery comes tomorrow morning',
+    },
+    other: { promised: "Mrs. Olson picks up her order Thursday; told a man we'd call when it is in" },
+  };
+  const exOf = (k, ex) =>
+    A.words().isBook ? ex : (A.noCounter() ? EX.nocounter : A.suits({ only: ['cafe'] }) ? EX.cafe : EX.other)[k] || ex;
   const FIELDS = [
     ['left', 'Not finished yet', 'Half the new boxes are still in the back; the window display needs its sign'],
     [
@@ -269,7 +287,7 @@
           t,
           h(
             'textarea',
-            { name: k, rows: '2', maxlength: '400', placeholder: 'e.g. ' + ex, oninput: keep },
+            { name: k, rows: '2', maxlength: '400', placeholder: 'e.g. ' + exOf(k, ex), oninput: keep },
             draft[k] || '',
           ),
         ),

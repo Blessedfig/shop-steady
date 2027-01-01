@@ -44,7 +44,7 @@
   }
   A.pickupDue = due;
   function pickup(v){
-    v.append(head('Front desk', 'Customer pickup', 'Type part of their name or phone number.'));
+    v.append(head('Front desk', A.noCounter() ? 'Customer requests' : 'Customer pickup', 'Type part of their name or phone number.'));
     const q = h('input',{type:'search',placeholder:'Name or phone',autocomplete:'off','aria-label':'Customer name or phone',style:'font-size:1.2rem'});
     if (A.pickupFind){ q.value = A.pickupFind; A.pickupFind = ''; } // jot.js "Fix it" on a phone that looks off (round 30)
     const out = h('div',{class:'list'});
@@ -425,7 +425,7 @@
 
   // ---------- we're out of ----------
   function out(v){
-    v.append(head('Front desk', 'We\'re out of…', 'Scan it or type the title. Tap Out or Running low.'));
+    v.append(head('Front desk', A.noCounter() ? 'Supplies are low' : 'We\'re out of…', A.noCounter() ? 'Type what it is, like glass cleaner. Tap Out or Running low.' : A.words().isBook ? 'Scan it or type the title. Tap Out or Running low.' : 'Scan it or type the name. Tap Out or Running low.'));
     const code = h('input',{type:'text',autocomplete:'off',placeholder:'Scan, or type a title','aria-label':'Item',style:'font-size:1.2rem'});
     const found = h('p',{class:'small','aria-live':'polite'});
     // a scan (scanner anywhere on this screen, or the camera) fills the box and shows what it is
@@ -518,6 +518,11 @@
     return h('section',{class:'card soft','aria-label':'Do we have it?'}, h('h2',null,'🔎 Do we have it?'), h('label',{class:'f'}, w.find, q), out, said);
   }
   // "Customer wants...": one door at the counter for every kind of ask, so nobody has to pick between five buttons.
+  // k04, k08: a food order is made here and a cleaning is a job to book: neither is "not ordered yet"
+  const waitKind = () => A.noCounter() ? 'away' : A.words().kind === 'food' ? 'food' : 'shop';
+  const WAIT = {shop:['Not ordered yet', 'Not ordered yet: the owner or a manager orders it.', 'Orders waiting to be looked up and ordered, and holds waiting on the shelf. Soonest needed first.'],
+    food:['Not made yet', 'Not made yet: we make it. Check the day and the price with them.', 'Orders to make, and holds waiting for pickup. Soonest needed first.'],
+    away:['New customer request', 'New customer request: call them, agree the day and the price, then tap Booked.', 'New customer requests. Call them back, soonest needed first.']};
   const WANTS = [['wantbook','📚','A book we don\'t have','Look it up, see how fast it can come, take their name.'],
     ['away/refund','↩️','A refund or return','Checks what you can do on your own, and tells the owner.'],
     ['jot/hold','🗂️','Hold something we have','On our shelf, kept behind the counter until a date. Not an order.'],
@@ -593,7 +598,8 @@
   const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h(x.hold ? 'h3' : 'b',x.hold ? {class:'hb inl'} : null, x.hold ? String(x.text || '').replace(/^hold\s+(?=\S)/i, '') : x.text),
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
     x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
-    h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.said ? ' · they said "'+x.said+'"' : '')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
+    h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.said ? ' · they said "'+x.said+'"' : '')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+(x.paid ? ' · $'+(+x.paid).toFixed(2)+' deposit taken' : A.noCounter() ? '' : ' · no deposit')),
+    !act && !x.hold && waitKind() !== 'shop' ? h('span',{class:'chip grey'}, WAIT[waitKind()][0]) : null,
     x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null,
     A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate of: '+A.reqTitle(A.sameCustomer(x)[0])+(A.sameCustomer(x).length > 1 ? ' +'+(A.sameCustomer(x).length - 1)+' more' : ''),
       act ? h('button',{class:'linkbtn small',type:'button',onclick:() => { A.sameCustomer(x).forEach(y => { x.notDup = (x.notDup || []).concat(y.id); y.notDup = (y.notDup || []).concat(x.id); }); A.save(); act.redraw(); }},' · Not the same') : null) : null,
@@ -642,10 +648,10 @@
       const muCheck = () => { if (!mu) return; const hd = A.heldElse({text:t.value, name:nm.value, contact:ph.value, id:x.id});
         muSay.textContent = (mu.value > lim ? 'Past the store\'s '+max+'-day limit: ask for a deposit, or ask the owner. ' : '')+(hd.length ? A.heldSay(hd)+' Hold another copy only if we have one.' : ''); };
       if (mh){ mh.onchange = () => { muBox.hidden = !mh.checked; if (nbBox) nbBox.hidden = mh.checked; muCheck(); }; mu.oninput = mu.onchange = muCheck; muCheck(); }
-      box.replaceChildren(mh ? h('label',{class:'checkrow'}, mh, ' Make this a hold: we have it, it waits behind the counter') : '', h('div',{class:'grid g2 reqedit'}, h('label',{class:'f'},'Book or item', t), h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph), un ? h('label',{class:'f'},'Hold until', un) : '', muBox, nbBox, dp ? h('label',{class:'f'},'Deposit taken ($), after ringing it on the register', dp) : ''),
+      box.replaceChildren(mh ? h('label',{class:'checkrow'}, mh, ' Make this a hold: we have it, it waits behind the counter') : '', h('div',{class:'grid g2 reqedit'}, h('label',{class:'f'}, A.words().isBook ? 'Book or item' : A.noCounter() ? 'What they need' : 'What they want', t), h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph), un ? h('label',{class:'f'},'Hold until', un) : '', muBox, nbBox, dp ? h('label',{class:'f'},'Deposit taken ($), after ringing it on the register', dp) : ''),
         x.paid ? h('p',{class:'small muted'}, 'The '+money2(x.paid)+' deposit stays on it.') : '',
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => {
-          if (!t.value.trim()) return toast('The book or item can\'t be empty.');
+          if (!t.value.trim()) return toast(A.words().isBook ? 'The book or item can\'t be empty.' : 'Say what they want first.');
           if (x.paid && !nm.value.trim()) return toast('A deposit was taken: keep the customer\'s name on it.');
           const pv = ph.value.trim(); if (pv && !/@/.test(pv) && pv.replace(/\D/g, '').length < 7) return toast('That phone looks short: check the number (at least 7 digits), or type an email.');
           const dv = dp ? Math.round((+dp.value || 0) * 100) / 100 : 0; if (dp && dp.value.trim() && !(dv > 0)) return toast('Type the deposit as an amount, like 10.');
@@ -668,7 +674,12 @@
     if (x.phoneCheck) box.append(h('p',{class:'small'}, h('span',{class:'chip amber'},'Check this number'), ' '+x.contact+' doesn\'t have 7 or 10 digits. ', h('button',{class:'linkbtn',type:'button',onclick:edit},'Fix it')));
     // fixp2 (p06): which one, for screen readers; fixp3: as words hidden inside each button, not an aria-label
     const of = ': '+String(x.text || '').replace(/^hold\s+(?=\S)/i, '')+(x.name ? ', for '+x.name : ''), sr = () => h('span',{class:'sr'}, of);
-    box.append(h('p',{class:'small muted'}, x.hold ? 'Behind the counter with a slip (name, phone, hold-until date). Not picked up by then: back on the shelf, and tap Remove.' : 'Not ordered yet: the owner or a manager orders it.'),
+    box.append(h('p',{class:'small muted'}, x.hold ? 'Behind the counter with a slip (name, phone, hold-until date). Not picked up by then: back on the shelf, and tap Remove.' : WAIT[waitKind()][1]),
+      A.noCounter() ? h('div',{class:'row'}, // k08: a cleaning isn't picked up
+        h('button',{class:'btn sm bookedbtn',type:'button',onclick:() => { const was = x.status; Object.assign(x, {status:'done', bookedAt:new Date().toISOString(), bookedBy:A.me()}); A.save(); act.redraw();
+          A.undoToast('Booked: '+(x.name || String(x.text || '').slice(0, 30))+'. Put the day on the calendar.', () => { x.status = was; delete x.bookedAt; delete x.bookedBy; A.save(); act.redraw(); }, 10000); }}, 'Booked', sr()),
+        h('button',{class:'btn ghost sm reqeditbtn',type:'button',onclick:edit},'Fix name, phone or what they need', sr()),
+        h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove', sr())) :
       h('div',{class:'row'},
         h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
           const was = x.paid; x.paid = Math.max(0, Math.round((+v || 0) * 100) / 100); A.save(); act.redraw();
@@ -679,7 +690,7 @@
           Object.assign(x, {price, status:'done', pickedUp:true, pickedAt:new Date().toISOString(), pickedBy:A.me()}); A.save();
           const d = due({price, paid:x.paid}); act.picked(x, d); act.redraw();
           const tt = String(x.text || ''), ut = A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }, 10000, 'Undo: picked up '+(tt.length > 30 ? tt.slice(0, 30)+'…' : tt));
-          const ub = ut && ut.querySelector('button'); if (ub) ub.setAttribute('aria-label', 'Undo: picked up '+tt); }, 'Picked up: show what to collect'))}, 'It\'s here: picked up', sr()),
+          const ub = ut && ut.querySelector('button'); if (ub) ub.setAttribute('aria-label', 'Undo: picked up '+tt); }, 'Picked up: show what to collect'))}, waitKind() === 'food' && !x.hold ? 'It\'s ready: picked up' : 'It\'s here: picked up', sr()),
         h('button',{class:'btn ghost sm reqeditbtn',type:'button',onclick:edit},'Fix name, phone or '+(A.words().isBook ? 'title' : 'item'), sr()),
         !x.hold ? h('button',{class:'btn ghost sm mkholdbtn',type:'button',onclick:() => edit(true)},'Make this a hold', sr()) : null,
         h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove', sr())),
@@ -698,19 +709,19 @@
     const locked = !!(A.sharedTablet && A.sharedTablet()) && !(A.whoNow && A.whoNow()), day = new Date().toDateString();
     const mine = locked ? [] : savedReqs().filter(x => x.by && A.samePerson(x.by, A.me()) && new Date(x.at).toDateString() === day);
     if (mine.length) v.append(h('p',{class:'small mysavedcw'}, h('a',{href:'#/pickup'}, 'Saved by you today ('+mine.length+') ›')));
-    const w = A.words(), on = WANTS.filter(([k]) => A.VIEWS[k.split('/')[0]] && A.viewOn(k.split('/')[0]))
-      .map(([k, ic, t, sub]) => w.isBook ? [k, ic, t, sub] : k === 'wantbook' ? [k, '📦', w.dontHave, 'See how fast it can come, take their name.'] : k === 'jot' ? [k, ic, t, 'What they asked for, to sort out later. Takes ten seconds.'] : [k, ic, t, sub]);
-    v.append(haveBox());
+    const w = A.words(), on = WANTS.filter(([k]) => !A.noCounter() || ['jot', 'custvoice', 'away/refund'].includes(k)).filter(([k]) => A.VIEWS[k.split('/')[0]] && A.viewOn(k.split('/')[0]))
+      .map(([k, ic, t, sub]) => w.isBook ? [k, ic, t, sub] : k === 'wantbook' ? [k, '📦', w.dontHave, 'See how fast it can come, take their name.'] : k === 'jot' && A.noCounter() ? [k, ic, A.VIEWS.jot.t, 'What they need, the address and how often.'] : k === 'jot' ? [k, ic, t, 'What they asked for, to sort out later. Takes ten seconds.'] : [k, ic, t, sub]);
+    if (!A.noCounter()) v.append(haveBox());
     v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
-    v.append(h('p',{class:'small muted'}, 'Found it above? Walk them to the shelf. '+(A.words().isBook ? 'A special order' : 'An order')+' waiting for them? Use Customer pickup.'));
+    if (!A.noCounter()) v.append(h('p',{class:'small muted'}, 'Found it above? Walk them to the shelf. '+(A.words().isBook ? 'A special order' : 'An order')+' waiting for them? Use Customer pickup.'));
     // Saved requests (bot playtest round 2, Dec 10: "Saved requests wait under Customer wants", but nothing was listed).
     const reqs = savedReqs();
     if (reqs.length){
       reqs.sort((a, b) => (a.needBy || '9') < (b.needBy || '9') ? -1 : 1);
       v.append(h('section',{class:'card','aria-label':'Saved requests'}, h('h2',null,'Saved requests ('+reqs.length+')'),
-        h('p',{class:'small muted'},'Orders waiting to be looked up and ordered, and holds waiting on the shelf. Soonest needed first.'),
+        h('p',{class:'small muted'},WAIT[waitKind()][2]),
         // fixp1 (p02): holds under their own heading
-        ...(reqs.some(x => x.hold) ? [h('h3',null,'On hold behind the counter'), reqLines(reqs.filter(x => x.hold)), reqs.some(x => !x.hold) ? h('h3',null,'Not ordered yet') : null] : []),
+        ...(reqs.some(x => x.hold) ? [h('h3',null,'On hold behind the counter'), reqLines(reqs.filter(x => x.hold)), reqs.some(x => !x.hold) ? h('h3',null, WAIT[waitKind()][0]) : null] : []),
         reqs.some(x => !x.hold) ? reqLines(reqs.filter(x => !x.hold)) : null,
         reqs.length > 12 ? h('p',{class:'small muted'},'And '+(reqs.length - 12)+' more in Notes.') : null));
     }
@@ -996,6 +1007,7 @@
   A.rushRow = () => {
     if ((A.RANK[A.state().tier] || 0) >= A.RANK.manager || !window.matchMedia || !matchMedia('(max-width: 700px)').matches) return null;
     const ev = A.evToday && A.viewOn('signups') ? A.evToday().slice(0, 1).map(e => ['signups', e.href, '🎟️ ' + e.t]) : []; // fixp9 (p20): event day only, first
+    if (A.noCounter()) return null; // k08: no counter, no counter row
     const L = ev.concat([['away', '#/away/refund', '↩️ Return'], ['gift', '#/gift', '🎫 Gift card or credit'], ['jot', '#/jot/hold', '📌 Hold']]).filter(([k]) => A.VIEWS[k] && A.viewOn(k));
     return L.length ? h('nav',{class:'row rushrow','aria-label':'Quick at the counter'}, L.map(([, href, t]) => h('a',{class:'btn ghost sm',href}, t))) : null; };
   // fixp4 (p10): Pass on today's numbers (till.js) also says what the next shift has to follow up

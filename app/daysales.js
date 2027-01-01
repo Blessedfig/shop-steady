@@ -7919,7 +7919,9 @@
         'Sales so far today: ' +
         (shop
           ? "Shopify isn't linked: see Orders › Today in Shopify POS, and type today's total at close."
-          : "check your register's daily report (X report), and type today's total at close."),
+          : A.noCounter && A.noCounter()
+            ? "nothing typed yet. Add up today's jobs and type the total at the end of the day."
+            : "check your register's daily report (X report), and type today's total at close."),
       link: ["Type today's sales ›", '#/sales'],
       // on Today's sales itself (the boxes are right there): how to stop typing it
       link2: shop ? ['Connect Shopify', '#/shopify'] : ['Bring in from your register', '#/sales/import'],

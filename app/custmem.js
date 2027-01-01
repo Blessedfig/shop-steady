@@ -38,7 +38,7 @@
   function custs(){ if (A.peopleData) { const P = A.peopleData(); return P.customers[site()] = P.customers[site()] || []; }
     const s = S(); s.people = s.people || {vendors:{}, customers:{}}; s.people.customers = s.people.customers || {}; return s.people.customers[site()] = s.people.customers[site()] || []; }
   const byId = id => custs().find(c => c.id === id);
-  const first = n => String(n||'').trim().split(/\s+/)[0] || 'there';
+  const first = n => A.hiName ? A.hiName(n) : String(n||'').trim().split(/\s+/)[0] || 'there'; // a person's first name, or the whole name of a church, school or company
 
   // Things the owner might notice about a regular. From the owner's own rule (the "talkers" lesson): be a good neighbor,
   // and spend the most time on the people who give back. Traits are about how they shop, never about who they are.

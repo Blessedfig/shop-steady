@@ -41,6 +41,9 @@
   // (wave 8, zv316), until the store has a unit or a stay in; Modules can turn them on. "Another kind of service" keeps
   // them (a second location with rentals starts as that kind).
   const NO_RENT = ['staymoney', 'units', 'turnover'];
+  // Work done at the customer's place (k08): no basement of their own, and plain names for
+  // the two lists a crew does use. The owner can turn a screen back on from the link.
+  const AWAY_OFF = ['downstairs'], AWAY_TITLES = {pickup:'Customer requests', out:'Supplies are low'};
   // Tools that only work with Shopify POS (live sync, the Shopify POS guide).
   const SHOPIFY_ONLY = ['shopify', 'posguide'];
   const TOAST = 'https://pos.toasttab.com/blog/on-the-line/how-much-do-coffee-shops-make';
@@ -91,7 +94,7 @@
   cleaning: {ic:'🧽', name:'Home or office cleaning', fam:'away', base:'services', depth:'full', gov:'cleaning',
     tiers:{staff:'Cleaner', lead:'Crew lead', manager:'Manager', owner:'Owner'},
     words:{thing:'cleaning', things:'cleanings', place:'business', ready:'we\'re all done at your place', job:'job'},
-    hide:BOOKISH.concat(NO_SHELF, NO_COUNTER), titles:{jot:'Someone wants a cleaning'},
+    hide:BOOKISH.concat(NO_SHELF, NO_COUNTER), titles:Object.assign({units:'Houses you clean'}, AWAY_TITLES, {jot:'Someone wants a cleaning'}), hideViews:AWAY_OFF,
     checklists:{
       open:['Check today\'s jobs: address, time, crew and any notes from the customer', 'Load the car: vacuums, mops, cloths, the right products for each house', 'Keys and entry codes for today\'s houses', 'Text the first customer you\'re on the way'],
       close:['Take done photos of each room before you leave a house', 'Lock up and put the key back where the customer said', 'Wash the cloths and mop heads; restock the caddies', 'Write down any damage, breakage or customer request the same day', 'Note supplies that are running low']},
@@ -163,9 +166,9 @@
     plan:{line:'Cars in bays, parts ordered same day, and estimates customers trust.', hard:['Estimates that grow after the car is apart.', 'Parts markup and comebacks.'], vendors:[['Local parts stores and warehouses', 'same-day parts deliveries']]}},
   daycare: {ic:'🧸', name:'Child care center', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Teacher', lead:'Lead teacher', manager:'Director', owner:'Owner'}, words:{thing:'child', things:'children', place:'center', ready:'see you at pickup', job:'day'}, hide:BOOKISH.concat(NO_SHELF, ['shopify'], NO_RENT),
     plan:{line:'Children, ratios, a state license and parents who need you every weekday.', hard:['Staff-to-child ratios on every shift.', 'Licensing paperwork and inspections.'], vendors:[]}},
-  lawn: {ic:'🌱', name:'Lawn and landscaping', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Crew member', lead:'Crew lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done at your place', job:'job'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:{jot:'Someone wants a job done'},
+  lawn: {ic:'🌱', name:'Lawn and landscaping', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Crew member', lead:'Crew lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done at your place', job:'job'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:Object.assign({}, AWAY_TITLES, {jot:'Someone wants a job done'}), hideViews:AWAY_OFF,
     plan:{line:'Seasonal crews, trucks and equipment, and a route of yards.', hard:['Winter, when the money stops (plowing fills the gap for some).', 'Equipment breakdowns mid-season.'], vendors:[['A landscape supply yard', 'mulch, stone, plants'], ['An equipment dealer', 'mowers and repairs']]}},
-  contractor: {ic:'🔨', name:'Contractor or handyman', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Helper', lead:'Lead carpenter', manager:'Project manager', owner:'Owner'}, words:{thing:'project', things:'projects', place:'business', ready:'your project is done', job:'project'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:{jot:'Someone wants a project done'},
+  contractor: {ic:'🔨', name:'Contractor or handyman', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Helper', lead:'Lead carpenter', manager:'Project manager', owner:'Owner'}, words:{thing:'project', things:'projects', place:'business', ready:'your project is done', job:'project'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:Object.assign({}, AWAY_TITLES, {jot:'Someone wants a project done'}), hideViews:AWAY_OFF,
     plan:{line:'Bids, materials, permits and crews on job sites.', hard:['Bids that miss the real cost.', 'Getting paid on time.'], vendors:[['A lumber yard with a contractor account', 'materials on account, delivered']]}},
   services: {ic:'🧰', name:'Another kind of service', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Front desk', lead:'Lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done', job:'job'}, hide:BOOKISH,
     plan:{line:'Any business that sells work and time instead of goods.', hard:['Pricing your time high enough.'], vendors:[]}},

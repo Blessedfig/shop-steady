@@ -114,14 +114,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const cv = page.locator('#sched-cover');
   await cv.locator('button.sicknoshift', { hasText: 'Alex' }).click(); await page.waitForTimeout(800);
   const from = cv.locator('input[name=cfrom]'), to = cv.locator('input[name=cto]');
-  ok(await from.inputValue() === '09:00' && await to.inputValue() === '14:00', '4. From/To are filled from Alex\'s usual Monday (' + (await from.inputValue()) + ' to ' + (await to.inputValue()) + ')');
+  ok(await from.inputValue() === '10:00' && await to.inputValue() === '14:00', '4. From/To are filled from Alex\'s usual Monday 9 to 2, never starting before now (10 AM) (' + (await from.inputValue()) + ' to ' + (await to.inputValue()) + ')');
   await to.fill('16:00');
   const jb = cv.locator('button', { hasText: 'Add Jordan to cover' });
-  ok(/9am to 4pm/.test(await jb.innerText()), '4. the button follows the times: ' + (await jb.innerText()));
+  ok(/10am to 4pm/.test(await jb.innerText()), '4. the button follows the times: ' + (await jb.innerText()));
   await shot('mgr4-w23-cover');
   await jb.click(); await page.waitForTimeout(800);
   const js = (await sched()).find(s => s.who === 'Jordan (sample)') || {};
-  ok(js.start === '09:00' && js.end === '16:00' && js.coverFor === 'Alex (sample)', '4. Jordan covers 9 to 4 for Alex (' + js.start + '-' + js.end + ')');
+  ok(js.start === '10:00' && js.end === '16:00' && js.coverFor === 'Alex (sample)', '4. Jordan covers 10 to 4 for Alex (' + js.start + '-' + js.end + ')');
 
   // ---------- 5. Give to ----------
   await set(() => { const s = SSApp.state(); s.shifts.sched[s.site] = [{ id: 'g1', date: '2026-12-29', start: '10:00', end: '14:00', who: null }]; s.shifts.away = {}; SSApp.save(true); });
