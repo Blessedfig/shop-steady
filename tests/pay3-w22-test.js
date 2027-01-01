@@ -110,7 +110,13 @@ const ok = (c, m) => {
   ok(/works out pay before taxes and the store's share of taxes, not withholding/.test(note), 'one line up front: ' + note);
   ok(/Use a payroll service instead/.test(note), 'with "Use a payroll service instead"');
   await page.click('main .diynote button');
-  ok(await page.evaluate(() => document.activeElement && document.activeElement.name === 'provider'), 'it goes to the service choice');
+  // fixp15 (p33): it now shows the services; a pick sets the setup box and focuses it
+  ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label') === 'Payroll service'), 'it shows the service choice');
+  await page.selectOption('main select[aria-label="Payroll service"]', 'gusto');
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(() => document.activeElement && document.activeElement.name === 'provider' && document.activeElement.value === 'gusto'), 'it goes to the service choice');
+  await page.selectOption('main select[name=provider]', 'self'); // back to ourselves for the rest
+  await page.waitForTimeout(200);
   await page.fill('main input[name=anchor]', '2026-12-13');
   await page.fill('main input[name=lag]', '5');
   await page.click('main button:has-text("Save")');
