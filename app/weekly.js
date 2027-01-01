@@ -54,16 +54,17 @@
     const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[], noPayHot:[], plan:0, planWho:[]};
     const byWho = sh.weekHours(S().site, wk), team = (S().shifts.team && S().shifts.team[S().site]) || [], pay = (S().pay && S().pay.people) || {};
     const out = p => skip === 'all' || (skip && skip.has(p.id));
-    let cost = 0, hrs = 0; const unknown = [], who = [], ids = new Set();
+    let wage = 0, cost = 0, hrs = 0; const unknown = [], who = [], ids = new Set();
     (sh.weekPay ? sh.weekPay(wk, byWho) : []).forEach(r => { if (!r.m && !r.off) return; hrs += r.m/60; who.push(r.p.n); ids.add(r.p.id);
-      if (out(r.p)) return; if (!r.rate && r.m) unknown.push(r.p.n); cost += r.x.pay * (1 + A.PAYROLL_TAX); });
+      if (out(r.p)) return; if (!r.rate && r.m) unknown.push(r.p.n); wage += r.x.pay; });
     // an owner with an hourly rate who clocks in (Timesheets leaves owners out)
     const dm = sh.dayMins ? sh.dayMins(S().site, wk) : {}, wkPay = (p, days, m) => sh.payDays ? sh.payDays(p, days, wk).pay : sh.payFor(+A.rateOn(p), m).pay;
     team.filter(p => p.tier === 'owner' && byWho[sh.keyOf(p)] && pay[p.id] && +pay[p.id].rate > 0).forEach(p => { const m = byWho[sh.keyOf(p)];
-      hrs += m/60; who.push(p.n); cost += wkPay(p, dm[sh.keyOf(p)], m) * (1 + A.PAYROLL_TAX); });
+      hrs += m/60; who.push(p.n); wage += wkPay(p, dm[sh.keyOf(p)], m); });
     const min = hrs * 60;
-    if (A.payroll && !A.laborNoOwner) cost += A.payroll.ownerWeekly() * (1 + A.PAYROLL_TAX); // an owner on salary (Payroll > Owner pay), owner's device only
-    let est = 0, estMin = 0, plan = 0; const estWho = [], noPay = [], noPayP = [], noPayHot = [], planWho = [], P = sh.plan;
+    if (A.payroll && !A.laborNoOwner) wage += A.payroll.ownerWeekly(); // an owner on salary (Payroll > Owner pay), owner's device only
+    cost = A.withTax(wage); // one rounding, the same as Timesheets
+    let est = 0, estW = 0, estMin = 0, plan = 0; const estWho = [], noPay = [], noPayP = [], noPayHot = [], planWho = [], P = sh.plan;
     lo = lo || wk; hi = hi || addDays(wk, 6);
     // Anchor 9 (a04): a shift later today counted as spent at 7:30 AM. Only shifts that have ended count; the rest is
     // planned pay (not yet worked), said on its own and left out of labor and Left over.
@@ -90,7 +91,7 @@
       const byDay = list => list.reduce((o, s) => (o[s.date] = (o[s.date] || 0) + shiftMin(s), o), {}), dAll = byDay(L), dEnd = byDay(L.filter(ended));
       if (all > m){ plan += (wkPay(p, dAll, all) - wkPay(p, dEnd, m)) * (1 + A.PAYROLL_TAX); planWho.push(p.n); }
       if (!m){ if (!L.length && !openP(p)){ noPay.push(p.n); noPayP.push(p); if (hot(p)) noPayHot.push(p.n); } return; }
-      est += wkPay(p, dEnd, m) * (1 + A.PAYROLL_TAX); estMin += m; estWho.push(p.n); });
+      estW += wkPay(p, dEnd, m); estMin += m; estWho.push(p.n); });
     // fixw36 (anchor 24, a08): fixing Sam's Sunday clock-out gave him clock-in hours, and his shifts still to come left
     // Planned pay. Someone with clock-ins this week keeps planned pay for shifts not ended yet on days with no clock-in.
     if (P) P.active().filter(p => p.tier !== 'owner' && (byWho[sh.keyOf(p)] || ids.has(p.id)) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
@@ -99,10 +100,21 @@
       const m0 = byWho[sh.keyOf(p)] || 0, d2 = Object.assign({}, wd); let add = 0;
       L.forEach(s => { d2[s.date] = (d2[s.date] || 0) + shiftMin(s); add += shiftMin(s); });
       plan += (wkPay(p, d2, m0 + add) - wkPay(p, wd, m0)) * (1 + A.PAYROLL_TAX); planWho.push(p.n); });
+    est = A.withTax(estW);
+    // Shifts that ended with no clock-in, for someone who clocked in on other days that week: their hours left labor with
+    // no word, so Left over went up. Counted here to say so; never added to labor (they may not have come in).
+    const gone = {n:0, min:0, cost:0};
+    if (P) P.active().filter(p => p.tier !== 'owner' && (byWho[sh.keyOf(p)] || ids.has(p.id)) && !out(p) && !pun.some(q => q.typedWk && q.in && isoDay(new Date(q.in)) >= wk && isoDay(new Date(q.in)) <= addDays(wk, 6) && (q.pid ? q.pid === p.id : same(q.who, p.n)))).forEach(p => {
+      const wd = dm[sh.keyOf(p)] || {}, off = ((S().shifts.away || {})[S().site]) || [], mine = x => sh.awayFor ? sh.awayFor(x, p) : x.who === p.n,
+        L = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi && s.date >= wk && s.date <= addDays(wk, 6) && ended(s) && !wd[s.date] && !off.some(r => r.date === s.date && mine(r))
+          && !pun.some(q => q.in && (sh.dayOf ? sh.dayOf(q.in) : isoDay(new Date(q.in))) === s.date && (q.pid ? q.pid === p.id : same(q.who, p.n))));
+      L.forEach(s => { const m = shiftMin(s); gone.n++; gone.min += m; gone.cost += m/60 * (A.rateOn(p, s.date) || 0) * (1 + A.PAYROLL_TAX); }); });
     // fixw38 (a03): someone on Team with no pay set was never named (Team's "No pay yet")
     const noRate = P ? P.active().filter(p => p.tier !== 'owner' && !out(p) && !(+P.rateOf(p) > 0)).map(p => p.n) : [];
-    return {cost:cost + est, hours:(min + estMin)/60, unknown, noRate, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, noPayHot, plan, planWho};
+    return {cost:cost + est, hours:(min + estMin)/60, unknown, noRate, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, noPayHot, plan, planWho, gone};
   }
+  // "2 scheduled shifts have no clock-in (17 h, about $415 with employer taxes)", with what it does to the number
+  A.goneSay = g => g && g.n ? (g.n === 1 ? '1 scheduled shift has' : g.n+' scheduled shifts have')+' no clock-in ('+Math.round(g.min / 6) / 10+' h'+(g.cost >= 1 ? ', about '+whole(g.cost)+' with employer taxes' : '')+'). '+(g.n === 1 ? 'Its' : 'Their')+' pay is not taken off here. ' : '';
   function other(wk){
     const end = addDays(wk, 7);
     return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && !SKIP_EXP.includes(x.cat) && !spread(x)).reduce((a, x) => a + (+x.amt || 0), 0);
@@ -244,7 +256,7 @@
       return all.length && x.s && x.s.net > 0 && !x.l.clockHours && !x.l.est ? h('span',{class:'small nohrsleft'}, 'Not in this: pay for '+nm(all)+' (no hours yet). ', hrsA()) : null; };
     // fixw35 (a04): "after bills due" left this cell: Free to spend above is the one figure after bills
     const left = x => { const n = noHrs(x), w = n && (x.l.noPayHot || []).length ? '' : warn(x), v = est(h('b',null,m(x.left)), x);
-      return [v, n ? [h('br'), n] : null, w ? [h('br'), h('span',{class:'small warnc'}, w)] : null]; };
+      return [v, n ? [h('br'), n] : null, w ? [h('br'), h('span',{class:'small warnc'}, w)] : null, goneA(x)]; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
     // w24 (a05, a06, a08): "Closed that day" right next to each day it waits for (same rule as Today's sales)
@@ -256,6 +268,7 @@
     const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk), wkof = x => 'week of '+A.fmtDate(x.wk); // w33 (a08): not "dec 13"
     const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkof(x))];
     const unt = x => (x.s && x.s.typedUntaxed) || 0, split2 = unt(a) > 0 || unt(b) > 0;
+    const goneA = x => x.l.gone && x.l.gone.n ? [h('br'), h('span',{class:'small warnc noclockin'}, A.goneSay(x.l.gone), x === a ? h('a',{href:'#/timesheets/wk.'+x.wk},'Fix on Timesheets ›') : null)] : null;
     return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null, now ? 'This week so far ('+wkof(a)+')' : wkOf(a)), h('th',null,'Week before ('+wkof(b)+')'))),
       h('tbody',null,
         r('Sales', sh(m(a.s && a.s.net), m(b.s && b.s.net)), true),
@@ -364,8 +377,8 @@
     // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
     // fixw36 (a03): one plain sentence each (it read as if Money counted rent two ways)
     // fixw37 (a04, a05): one method sentence, with the dollar difference counted as cash (rent in full on the day paid)
-    const pe = paidEarly(a), diff = Math.round((pe.amt - pe.back)*100)/100,
-      diffT = Math.abs(diff) >= 1 ? ' Counted as cash (rent in full on the day paid), this week comes out '+whole(Math.abs(diff))+(diff > 0 ? ' lower: that is Free to spend.' : ' higher: that is Free to spend.') : '';
+    const pe = paidEarly(a), stk = stockCash(a), diff = Math.round((pe.amt - pe.back + stk.out - stk.back)*100)/100,
+      diffT = Math.abs(diff) >= 1 ? ' Counted as cash (rent'+(stk.out ? ' and stock' : '')+' in full on the day paid), this week comes out '+whole(Math.abs(diff))+(diff > 0 ? ' lower: that is Free to spend.' : ' higher: that is Free to spend.') : '';
     if (a.rent.amt) out.push(['Rent is this week\'s share: '+(a.rent.part ? a.rent.part+'.' : money(a.rent.amt)+' of the '+money(a.rent.of)+' rent for the month.')+' Money takes the whole month\'s rent off that month instead.'+diffT+' ', h('a',{href:'#/money'},'Money ›')]);
     // Anchor 9 (a03, a04): "January rent, paid Dec 27: counts in January's weeks" (Money counts it on Dec 27)
     a.rent.moved.slice(0, 2).forEach(x => out.push(moName(covers(x))+' '+(x.cat === RENT ? 'rent' : x.cat.toLowerCase())+', paid '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+': counts in '+moName(covers(x))+'\'s weeks here and in '+moName(covers(x))+' on Money. Your tax return counts it the day you paid.'));
@@ -516,16 +529,20 @@
   // fixw35 (a04, a05): the one weekly figure and its parts (Money's "This week" line shows this same figure)
   // fixw37 (a06): in the week still going, pay still to come is only for days up to today (Monday's "−$796" took
   // off the whole week's planned pay against one day of sales)
+  // Next to a week with no stock bought, Left over swaps the stock bought for an estimate (align), and Free to spend took
+  // that: $2,300 to a supplier was in neither. Free to spend is cash, so the estimate goes back in and the stock paid
+  // for comes off, as Expenses and Tax year say the week counts it.
+  const stockCash = a => a.same && a.s && a.s.bought > 0 ? {back:Math.round(a.s.cogs*100)/100, out:Math.round(a.s.bought*100)/100} : {back:0, out:0};
   function freeCalc(a, t){
     if (!t || a.left == null || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return null;
     const td = isoDay(new Date()), now = a.wk === weekStart(td);
     const lim = soonDay(), later = A.billsOwed ? A.billsOwed(45).filter(x => x.due > lim) : [], owe = sum2(billsSoon()), inc = t.inc || 0,
-      pay = now ? Math.round((((() => { try { return labor(a.wk, a.wk, td, payExp(a.wk).skip); } catch(e){ return a.l; } })()).plan || 0)*100)/100 : 0, pe = paidEarly(a), out = pe.amt, back = pe.back;
+      pay = now ? Math.round((((() => { try { return labor(a.wk, a.wk, td, payExp(a.wk).skip); } catch(e){ return a.l; } })()).plan || 0)*100)/100 : 0, pe = paidEarly(a), stk = stockCash(a), out = Math.round((pe.amt + stk.out)*100)/100, back = pe.back;
     if (!(owe > 0 || inc > 0 || pay > 0 || out > 0 || back > 0 || later.length)) return null;
-    const v = Math.round((a.left + back - owe - pay - inc - out)*100)/100,
+    const v = Math.round((a.left + back + stk.back - owe - pay - inc - out)*100)/100,
       what = [out > 0 && 'what you paid out this week', owe > 0 && 'bills due by '+mdy(lim), pay > 0 && 'pay still to come', inc > 0 && 'income tax set-aside'].filter(Boolean);
     const rest = A.billsOwed ? sum2(A.billsOwed(3650).filter(x => x.due > lim)) : 0;
-    return {v, what, lim, later, owe, inc, pay, pe, out, back, rest, all:Math.round((v - rest)*100)/100};
+    return {v, what, lim, later, owe, inc, pay, pe, stk, out, back, rest, all:Math.round((v - rest)*100)/100};
   }
   // fixw37 (a01): bills due after the 7 days, said under Free to spend at the same size: "You also owe $640 (Yarn Co, due Jan 27)"
   A.alsoOwe = (lim, cls) => { lim = lim || soonDay();
@@ -541,14 +558,14 @@
   function freeLine(a, t){
     const c = freeCalc(a, t);
     if (!c) return '';
-    const {v, what, lim, later, owe, inc, pay, pe, out, back, rest, all} = c, md = mdy;
+    const {v, what, lim, later, owe, inc, pay, pe, stk, out, back, rest, all} = c, md = mdy;
     // fixw37 (a04): the rent share is put back and the rent paid this week taken off, so the steps say both
-    const rentSt = back >= 0.005 || out > 0 ? ' + rent share in it '+money(back)+(out > 0 ? ' − paid out this week '+money(out) : '') : '';
+    const rentSt = back >= 0.005 || out > 0 ? (back >= 0.005 || !stk.out ? ' + rent share in it '+money(back) : '')+(stk.out ? ' + item cost estimate in it '+money(stk.back) : '')+(out > 0 ? ' − paid out this week '+money(out) : '') : '';
     // fixw35: one figure on top with its span and what it is after; every other figure under "How we got this ›"
     // fixw37 (a04): income tax is figured on Left over with the rent share, so it says so
     const how = h('details',{class:'weekhow small'}, h('summary',null,'How we got this ›'),
       h('p',{class:'small'}, 'Left over '+money(a.left)+rentSt+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+' = '+(v < 0 ? '−' : '')+money(Math.abs(v))+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')+(inc > 0 && rentSt ? (inc < Math.round(a.left * (t.r || 0) * 100) / 100 - 0.005 ? ' Income tax is from Money, where rent counts in full.' : ' Income tax is figured on Left over (rent as the week\'s share).') : '')),
-      out > 0 ? h('p',{class:'small weekpaidout'}, 'Paid out this week: '+money(out)+' ('+pe.l.map(x => x.t).join('; ')+').') : '',
+      out > 0 ? h('p',{class:'small weekpaidout'}, 'Paid out this week: '+money(out)+' ('+pe.l.map(x => x.t).concat(stk.out ? ['stock bought '+money(stk.out)] : []).join('; ')+').') : '',
       // fixw36 (a01): one rule. Free to spend takes off bills due in 7 days; the later ones are a line of their own, named so
       rest > 0 ? h('p',{class:'small weekallbills'}, 'If you also paid the bills due after '+md(lim)+' ('+whole(rest)+'): '+(all < 0 ? '−' : '')+whole(Math.abs(all))) : '',
       later.length ? h('p',{class:'small muted weeklater'}, 'Free to spend takes off only bills due in the next '+SOON+' days.') : '');
@@ -560,7 +577,7 @@
       A.alsoOwe(lim, 'alsoowe weekalso'),
       paidSince(a),
       // fixw38 (a04, a06): it is the week's Left over, not a cost
-      rentSt ? h('p',{class:'small weektrue'}, LEFT_RS+': '+(a.left < 0 ? '−' : '')+whole(Math.abs(a.left))+(rs ? ' ('+rs+')' : '')+'.') : '',
+      rentSt ? h('p',{class:'small weektrue'}, leftName(a)+': '+(a.left < 0 ? '−' : '')+whole(Math.abs(a.left))+(rs ? ' ('+rs+')' : '')+'.') : '',
       missSales(a), how);
   }
   // fixw39 (a04): last week's Free to spend ($2,001) said nothing of the $2,200 rent paid Dec 28, after the week ended:
@@ -647,15 +664,15 @@
   // daysales.js uses it for Money's "This month" card and headline.
   // Wave 8 (zv322 #2): A.laborDetail also says how much is a schedule estimate and whose hourly pay is missing.
   A.laborDetail = (start, end) => {
-    let lab = 0, est = 0, plan = 0; const estWho = new Set(), paid = new Set(), noPay = new Set();
+    let lab = 0, est = 0, plan = 0; const gone = {n:0, min:0, cost:0}, estWho = new Set(), paid = new Set(), noPay = new Set();
     // wave 7 (zv308 F6): a past month's last week counts only its days up to `end` (Nov 30 left out Dec's hours)
     const past = end < isoDay(new Date());
     for (let wk = weekStart(start); wk <= end; wk = addDays(wk, 7)){ const from = wk < start ? start : wk, to = past && addDays(wk, 6) > end ? end : addDays(wk, 6);
       const l = labor(wk, from, to > end ? end : to); // shifts count only from `start` up to `end` (today, this month)
       // fixw39 (a07): a week cut by the range counts its own days' punches (Payroll's rule), not a share of the week's pay
-      lab += (from === wk && to === addDays(wk, 6) ? l.clock : clockDays(wk, from, to > end ? end : to)) + l.est; est += l.est; plan += l.plan;
+      lab += (from === wk && to === addDays(wk, 6) ? l.clock : clockDays(wk, from, to > end ? end : to)) + l.est; est += l.est; plan += l.plan; if (l.gone) ['n', 'min', 'cost'].forEach(k => gone[k] += l.gone[k]);
       l.estWho.forEach(n => estWho.add(n)); l.clockWho.forEach(n => paid.add(n)); l.noPay.forEach(n => noPay.add(n)); }
-    return {cost:lab, est, plan, estWho:[...estWho], noPay:[...noPay].filter(n => !paid.has(n) && !estWho.has(n))};
+    return {cost:lab, est, plan, gone, estWho:[...estWho], noPay:[...noPay].filter(n => !paid.has(n) && !estWho.has(n))};
   };
   // fixw39 (a07): Money said $1,340.58 pay for Dec 16-28 while Payroll's Dec 16-31 said $1,441.08: Money took 4/7 of
   // the Dec 13-19 week's pay. Clock pay for days `from` to `to` inside week `wk`, by the punches' own days
@@ -670,7 +687,7 @@
       if (d) c += sh.rangePay(p, d).pay;
       c += Math.round(off.filter(r => sh.awayFor(r, p)).reduce((t, r) => t + (+r.hours || 0)*A.rateOn(p, r.date), 0)*100)/100; });
     const n = Math.round((new Date(to+'T12:00:00') - new Date(from+'T12:00:00'))/864e5) + 1;
-    return c * (1 + A.PAYROLL_TAX) + (A.payroll && !A.laborNoOwner ? A.payroll.ownerWeekly() * (1 + A.PAYROLL_TAX) * n/7 : 0);
+    return A.withTax(c + (A.payroll && !A.laborNoOwner ? A.payroll.ownerWeekly() * n/7 : 0));
   }
   // Dec 27 (a04): hourly people with no clock-ins or shifts yet. Shifts scheduled after `after` are said as such (pay
   // comes once they clock in), not as missing. Money and the weekly summary both use these words.

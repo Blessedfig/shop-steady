@@ -1351,7 +1351,10 @@
       .sort((a, b) => String(a.payday).localeCompare(String(b.payday))).pop();
     if (u){ const g = u.rows.reduce((t, x) => t + (+x.gross || 0), 0); if (g > 0) k = A.payroll.employerCost(u.rows, y, u).total / g; }
     if (!r && !u && A.payroll && A.payroll.ytdTax) k = A.payroll.ytdTax(y) || 0; // fixp1 (p03): wages before the app saved
-    return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : null;
+    // no pay yet this year, in a state whose unemployment rate only the owner knows: the pay run's own rates (7.65%, 0.6%
+    // and the state rate once typed), so Timesheets and the first pay run agree. Wisconsin keeps the usual 11%.
+    if (!(k > 0) && S.payroll && A.payroll && A.payroll.suiNow && A.taxState && A.taxState().picked && !A.taxState().wi) k = 0.0765 + 0.006 + (A.payroll.suiNow().pct || 0) / 100;
+    return k > 0 && k < 0.25 ? Math.round(k * 1e6) / 1e6 : null; // rounded to a tenth of a percent, $131.93 of taxes read $131.22
   } catch(e){ return null; } };
   Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => runTax() || 0.11});
   // Dec 28 (a09): a pay rate has a start day, so a raise never reprices weeks already worked. pay.people[id].hist =
@@ -1366,7 +1369,11 @@
     return +r.rate || 0;
   };
   // Timesheets: "Employer taxes add about 8.9% on top (from your last pay run: ...)", or the usual 11% with why it varies
-  window.SSApp.payTaxSay = () => { const k = runTax();
+  // pay plus employer taxes, each to the cent: one rounding for Timesheets, Weekly and Money
+  window.SSApp.withTax = pay => (Math.round(pay * 100) + Math.round(pay * window.SSApp.PAYROLL_TAX * 100)) / 100;
+  window.SSApp.payTaxSay = () => { const k = runTax(), A = window.SSApp, y = isoDay(new Date()).slice(0, 4),
+      run = (((A.state().payroll || {}).runs) || []).some(r => r.site === A.state().site && String(r.payday || '').slice(0, 4) === y);
+    if (k && !run && !A.taxState().wi) return 'Employer taxes add about ' + Math.round(k * 1000) / 10 + '% on top (Social Security, Medicare and ' + (A.payroll.suiNow().pct == null ? "federal unemployment; your state's unemployment tax is not in it until you type its rate on Payroll" : 'unemployment') + ').';
     return 'Employer taxes add about ' + (k ? Math.round(k * 1000) / 10 + '% on top (from your last pay run: Social Security, Medicare, unemployment).'
       : '11% on top (Social Security, Medicare, unemployment; less once someone passes the yearly wage caps).'); };
   window.SSApp.payTax = cost => { const pay = Math.round(cost / (1 + window.SSApp.PAYROLL_TAX) * 100) / 100; return money(pay) + ' pay + about ' + money(Math.round((cost - pay) * 100) / 100) + ' employer taxes'; };
