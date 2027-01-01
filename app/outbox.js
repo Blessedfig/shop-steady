@@ -191,6 +191,7 @@
   }
   const again = go => {
     downAt = 0;
+    A.keepTyped = true; // what is typed on the screen stays (shell.js)
     go();
   };
   const clearSeen = () => store('readwrite', s => s.clear()).catch(() => {});

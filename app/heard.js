@@ -142,7 +142,7 @@
     storeAt = '';
   const ERR = /could not find the function|schema cache|does not exist/i;
   const plainErr = e =>
-    live() && navigator.onLine === false
+    live() && A.netFail(e)
       ? "You're offline, so it isn't sent. Keep this open and try again when you're back online."
       : ERR.test(e.message || '')
         ? // Wave 7 (zv314 #2): the owner gets what it does and who turns it on, not a dead end
@@ -929,7 +929,7 @@
       })
       .catch(e => {
         if (had) return;
-        const off = live() && navigator.onLine === false;
+        const off = live() && A.netFail(e);
         box.append(
           h(
             'p',
