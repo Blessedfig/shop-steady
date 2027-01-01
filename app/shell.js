@@ -406,6 +406,14 @@
     return Object.assign({name:'item name', dontHave:'Something we don\'t have'}, out, {kind:b, isBook:b === 'bookstore', thing, things, a:(/^[aeiou]/.test(thing) ? 'an ' : 'a ')+thing, type:t.name || '',
       who, whos:tw.whos || who + 's', Who:who.charAt(0).toUpperCase() + who.slice(1), service:tw.service || thing, services:tw.services || things});
   }
+  // Jan 1 2027 (k01-k12: the app played as a coffee shop, a cleaning company and a game shop): does a built-in lesson,
+  // answer, rule or choice belong to this kind of business? only:[...] = just these, not:[...] = all but these. Each name
+  // is a kind (games), its base (bookstore, retail, cafe = every food kind, services) or 'nocounter' (work done at the
+  // customer's place: cleaning, lawn, contractor). Nothing said = it suits everyone. Data stays plain: {.., only:['cafe']}.
+  const noCounter = () => btype().fam === 'away' && (btype().hide || []).includes('till');
+  const kindNames = () => { const t = btype(); return [t.id || site().type, t.base].concat(noCounter() ? ['nocounter'] : []); };
+  const suits = x => { const k = kindNames(), has = l => l.some(n => k.includes(n));
+    return !x || ((!x.only || has(x.only)) && (!x.not || !has(x.not))); };
   // Book words in a shared lesson line, swapped for this store's words (a bookstore gets the line untouched).
   const ownWords = s => { const w = words(); if (w.isBook || typeof s !== 'string') return s;
     if (w.kind === 'services') s = s.replace(/\bevery shelf\b/g, 'every room'); // w37 (a03): a salon's backup tip
@@ -1314,7 +1322,7 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, suits, noCounter, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
