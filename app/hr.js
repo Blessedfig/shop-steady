@@ -798,7 +798,7 @@
 
   // fixp15 (p33 #3): due dates from the first day. I-9: by the 3rd business day after it. New-hire report: Wisconsin
   // 20 days; other states say "about" (most are 20, some shorter).
-  function dueBy(k, start) {
+  function dueDay(k, start) {
     if (!start || !/^\d{4}-\d\d-\d\d$/.test(start)) return '';
     const d = new Date(start + 'T12:00:00');
     if (k === 'i9') {
@@ -806,13 +806,18 @@
         d.setDate(d.getDate() + 1);
         if (d.getDay() % 6) n++;
       }
-      return 'due by ' + A.fmtDate(isoDay(d));
+      return isoDay(d);
     }
     if (k === 'newhire') {
       d.setDate(d.getDate() + 20);
-      return (A.taxState && !A.taxState().wi ? 'due by about ' : 'due by ') + A.fmtDate(isoDay(d));
+      return isoDay(d);
     }
     return '';
+  }
+  function dueBy(k, start) {
+    const d = dueDay(k, start);
+    if (!d) return '';
+    return (k === 'newhire' && A.taxState && !A.taxState().wi ? 'due by about ' : 'due by ') + A.fmtDate(d);
   }
   // I-9s are kept for 3 years after hiring or 1 year after the job ends, whichever is later, then destroyed.
   function i9Until(f) {
@@ -864,6 +869,56 @@
     w.print();
   }
 
+  // fixp16 (p33 #1): Payroll > Setup "Each new hire" and this file's paperwork were two lists of the same papers. The
+  // file is the one source: payroll reads and ticks these keys here (its old keys nh and dd are newhire and deposit).
+  const PAY_KEY = { nh: 'newhire', dd: 'deposit' };
+  A.hrPaper = {
+    on: (id, k) => {
+      const x = file(id).paper[PAY_KEY[k] || k];
+      return x && x.done ? x.at || true : null;
+    },
+    set: (id, k, on) => {
+      const f = file(id);
+      k = PAY_KEY[k] || k;
+      if (on) f.paper[k] = Object.assign({}, f.paper[k], { done: true, at: today(), by: A.me() });
+      else delete f.paper[k];
+    },
+  };
+  // fixp16 (p33 #2): the owner's Today "Waiting on you": a new hire's first day, and the I-9 and new-hire report due
+  // dates from their file, until each is ticked. Shown from 14 days before the first day.
+  A.hireParts = () => {
+    if (!ownerView()) return [];
+    const out = [];
+    team().forEach(p => {
+      const f = file(p.id),
+        st = f.start || p.start || '';
+      if (!/^\d{4}-\d\d-\d\d$/.test(st) || f.status === 'left' || p.left) return;
+      const n = String(p.n)
+          .replace(/ \(sample\)$/, '')
+          .split(' ')[0],
+        soon = A.addDays(today(), 14),
+        href = '#/hrfile/' + encodeURIComponent(p.id);
+      if (st > soon || st < A.addDays(today(), -30)) return; // hires from more than 30 days ago: the file says it
+      if (st >= today()) out.push(h('a', { href }, n + ' starts ' + (st === today() ? 'today' : A.fmtDate(st))));
+      ['i9', 'newhire'].forEach(k => {
+        if (f.paper[k] && f.paper[k].done) return;
+        const d = dueBy(k, st).replace(/^due by (about )?/, ''),
+          late = d && dueDay(k, st) < today();
+        if (d)
+          out.push(
+            h(
+              'a',
+              { href, class: late ? 'hrlate' : null },
+              (late ? '! ' : '') +
+                (k === 'i9' ? n + "'s I-9" : 'New-hire report for ' + n) +
+                (late ? ' was due ' : ' due ') +
+                d,
+            ),
+          );
+      });
+    });
+    return out;
+  };
   A.register({
     id: 'hr',
     name: 'HR files',

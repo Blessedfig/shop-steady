@@ -14,28 +14,38 @@
   const off = () => S().sitcomOff === true || (S().sitcomOff !== false && way() === 'none');
   // 'A little': only the opening scene, the rest one tap away.
   const fewer = () => way() === 'some' && !S().sitcomAll;
-  const name = who => D.WHO[who] || who;
+  // fixp16 (p33 #7): a store with a real Sam on the team read the comic's new kid "Sam" as their Sam. A cast name that
+  // matches someone on the team is swapped for a spare name, in the name tag and in the lines.
+  const SPARE = ['Theo', 'Nell', 'Otis', 'Ruby', 'Milo', 'Ivy'];
+  function swaps(){
+    const s = S(), tm = (((s.shifts || {}).team || {})[s.site] || []).filter(p => !/\(sample\)/.test(p.n || '')).map(p => String(p.n || '').trim().split(/\s+/)[0].toLowerCase()).filter(Boolean);
+    const cast = Object.values(D.WHO), used = new Set(tm.concat(cast.map(n => n.toLowerCase()))), out = {};
+    cast.forEach(n => { if (!tm.includes(n.toLowerCase())) return; const sp = SPARE.find(x => !used.has(x.toLowerCase())); if (sp){ out[n] = sp; used.add(sp.toLowerCase()); } });
+    return out; }
+  const swapText = t => { const m = swaps(), ks = Object.keys(m); return ks.length && typeof t === 'string' ? t.replace(new RegExp('\\b(' + ks.join('|') + ')\\b', 'g'), k => m[k]) : t; };
+  A.castName = swapText;
+  const name = who => swapText(D.WHO[who] || who);
 
   function balloons(say, cap){
     const list = say || [];  // speaking order, top to bottom; each balloon leans toward its speaker's side of the picture
     return h('div',{class:'sc-band'}, cap ? h('div',{class:'sc-cap'}, cap) : null, h('div',{class:'sc-bals'}, list.map(([who, t, x, mood]) => h('div',{class:'sc-msg '+((x || 50) > 55 ? 'sc-r' : 'sc-l')},
       mood && A.emote ? Object.assign(A.emote(who, mood, 40), {className:'sc-face emote'}) : h('img',{class:'sc-face', src:'art/faces/'+who+'.webp', alt:'', width:'40', height:'40', loading:'lazy'}),
-      h('div',{class:'sc-bal sc-'+who}, h('b',{class:'sc-who'}, name(who)), h('span',null, t))))));
+      h('div',{class:'sc-bal sc-'+who}, h('b',{class:'sc-who'}, name(who)), h('span',null, swapText(t)))))));
   }
   function still(sc, n){
     const src = D.art(sc.art);
-    const alt = 'Comic still: ' + (sc.say || []).map(([who, t]) => name(who)+' says "'+t+'"').join(' ');
+    const alt = 'Comic still: ' + (sc.say || []).map(([who, t]) => name(who)+' says "'+swapText(t)+'"').join(' ');
     const pic = src ? h('div',{class:'sc-frame'}, h('img',{src, alt, loading:'lazy', onerror:e => e.target.closest('.sc-frame').classList.add('sc-noart')}))
       : h('div',{class:'sc-frame sc-noart'}, h('span',{class:'sc-soon'}, '🎬 Picture on the way. Here\'s the script.'));
     return h('figure',{class:'sc-still'},
-      h('div',{class:'sc-slate'}, h('span',{class:'sc-ep'}, (n.ep ? '“'+n.ep+'” · ' : '') + 'Scene ' + n.i), h('b',null, sc.title),
+      h('div',{class:'sc-slate'}, h('span',{class:'sc-ep'}, (n.ep ? '“'+n.ep+'” · ' : '') + 'Scene ' + n.i), h('b',null, swapText(sc.title)),
         n.trope && n.i === 1 ? h('span',{class:'sc-trope', title:'The classic sitcom setup this episode is built on'}, 'A classic: ' + n.trope) : null),
       balloons(sc.say, sc.cap), pic,
-      sc.after && sc.after.length ? h('div',{class:'sc-after'}, sc.after.map(([who, t]) => h('p',null, h('b',{class:'sc-'+who}, name(who)+': '), t))) : null,
+      sc.after && sc.after.length ? h('div',{class:'sc-after'}, sc.after.map(([who, t]) => h('p',null, h('b',{class:'sc-'+who}, name(who)+': '), swapText(t)))) : null,
       // w18 (a03): Wisconsin-only numbers ("wi": true) show only to a Wisconsin store
       sc.numbers && !(sc.numbers.wi && A.taxState && !A.taxState().wi) ? numbers(A.resaleLesson ? A.resaleLesson(sc.numbers) : sc.numbers) : null,
       sc.learn ? h('figcaption',{class:'sc-learn'}, h('span',{class:'sc-learn-ic','aria-hidden':'true'}, '💡'),
-        h('div',null, h('b',null,'What this means for you'), h('p',null, sc.learn), sc.step ? h('a',{class:'small', href:'#sc-step-'+sc.step, onclick:e => { e.preventDefault(); goStep(sc.step); }}, 'Go to step '+sc.step+' →') : null)) : null);
+        h('div',null, h('b',null,'What this means for you'), h('p',null, swapText(sc.learn)), sc.step ? h('a',{class:'small', href:'#sc-step-'+sc.step, onclick:e => { e.preventDefault(); goStep(sc.step); }}, 'Go to step '+sc.step+' →') : null)) : null);
   }
   const money = n => '$' + Math.round(n).toLocaleString('en-US');
   // The numbers next to the picture: one headline, then one bar per row, every bar labeled with its words and its value

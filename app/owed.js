@@ -8,7 +8,9 @@
 //   #/owed/certs      "Tax-exempt forms on file", one row per customer, with the keep-until date
 // Data: the private 'cashflow' area (store manager and owner only; the server never sends it to other logins):
 // cashflow[site].owed = [{id, no, who, what, amt, po, sent, terms, due, note, rung, ex:{type, num, kept}, at, by,
-// paid:{on, how, by, at}}], cashflow[site].owedHow (how to pay, printed on every invoice).
+// paid:{on, how, num, by, at}, cust, removed:{by, at}}], cashflow[site].owedHow (how to pay, printed on every invoice).
+// fixp16 (p34): cust = the Customer memory id (picked or matched by name when saved; old entries match by name). Remove
+// keeps the entry as removed:{by, at}: gone from every list and sum, and the owner sees it in a "Removed" fold.
 // Money: a paid one that was NOT rung on the register counts in Sales in on the day it was paid (A.owedPaidIn);
 // one rung on the register is already in the register's sales and never counts twice.
 (function () {
@@ -25,7 +27,24 @@
     c.owed = c.owed || [];
     return c;
   };
-  const all = site => (((S().cashflow || {})[site || S().site] || {}).owed || []).filter(x => x && x.id);
+  const all = site => (((S().cashflow || {})[site || S().site] || {}).owed || []).filter(x => x && x.id && !x.removed);
+  const gone = () => (((S().cashflow || {})[S().site] || {}).owed || []).filter(x => x && x.id && x.removed);
+  const clean = n =>
+    String(n || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  // Customer memory's list (people.js), for the Who box and the link to a card
+  const custList = () => {
+    try {
+      return A.peopleData ? A.peopleData().customers[S().site] || [] : [];
+    } catch (e) {
+      return [];
+    }
+  };
+  const custOf = name => (A.custMatch ? A.custMatch(custList(), name) : null);
+  // this customer's entries: linked by id, or (old entries, no id) the same name
+  const mineOf = c => all().filter(x => (x.cust ? x.cust === c.id : clean(x.who) === clean(c.n)));
   const days = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
   const shopReg = () => !A.usesShopify || A.usesShopify();
   const fact = k => {
@@ -47,7 +66,13 @@
   const stateOf = x =>
     x.paid ? 'paid' : x.due && x.due < today() ? 'late' : x.due && days(today(), x.due) <= 7 ? 'soon' : 'open';
   const dueSay = x => {
-    if (x.paid) return 'Paid ' + A.fmtDate(x.paid.on) + (x.paid.how ? ' · ' + (HOW[x.paid.how] || x.paid.how) : '');
+    if (x.paid)
+      return (
+        'Paid ' +
+        A.fmtDate(x.paid.on) +
+        (x.paid.how ? ' · ' + (HOW[x.paid.how] || x.paid.how) : '') +
+        (x.paid.num ? ' ' + x.paid.num : '')
+      );
     if (!x.due) return 'No due date';
     const n = days(today(), x.due);
     return n < 0
@@ -66,10 +91,15 @@
           'select',
           { 'aria-label': 'How they paid' },
           Object.entries(HOW).map(([k, t]) => h('option', { value: k }, t)),
-        );
+        ),
+        // fixp16 (p34): the check number, kept with the payment (shown for a check only)
+        num = h('input', { type: 'text', autocomplete: 'off', maxlength: '30' }),
+        numBox = h('label', { class: 'f owednum' }, 'Check number (optional)', num);
+      how.addEventListener('change', () => (numBox.hidden = how.value !== 'check'));
       pay.replaceChildren(
         h('label', { class: 'f' }, 'Day paid', on),
         h('label', { class: 'f' }, 'How they paid', how),
+        numBox,
         h(
           'button',
           {
@@ -78,6 +108,7 @@
             onclick: () => {
               if (!on.value) return toast('Type the day it was paid.');
               x.paid = { on: on.value, how: how.value, by: A.me ? A.me() : '', at: new Date().toISOString() };
+              if (how.value === 'check' && num.value.trim()) x.paid.num = num.value.trim();
               A.save();
               redraw();
               A.undoToast(
@@ -115,9 +146,29 @@
       h(
         'div',
         { class: 'row' },
-        h('a', { class: 'btn ghost sm', href: '#/owed/inv.' + x.id }, 'Invoice'),
-        x.paid ? null : h('button', { class: 'btn sm', type: 'button', onclick: payForm }, 'Mark paid'),
-        h('a', { class: 'linkbtn small', href: '#/owed/edit.' + x.id }, 'Change'),
+        // fixp16 (p34): each button names its invoice for a screen reader
+        h(
+          'a',
+          { class: 'btn ghost sm', href: '#/owed/inv.' + x.id, 'aria-label': 'Invoice: ' + x.who + ', ' + money(x.amt) },
+          'Invoice',
+        ),
+        x.paid
+          ? null
+          : h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                onclick: payForm,
+                'aria-label': 'Mark paid: ' + x.who + ', ' + money(x.amt),
+              },
+              'Mark paid',
+            ),
+        h(
+          'a',
+          { class: 'linkbtn small', href: '#/owed/edit.' + x.id, 'aria-label': 'Change: ' + x.who + ', ' + money(x.amt) },
+          'Change',
+        ),
       ),
       pay,
     );
@@ -189,6 +240,46 @@
           ),
         ),
       );
+    // fixp16 (p34): removed entries, for the owner only: who removed each one and when
+    const rm = S().tier === 'owner' ? gone() : [];
+    if (rm.length)
+      v.append(
+        h(
+          'details',
+          { class: 'card owedgone' },
+          h('summary', null, 'Removed (' + rm.length + ')'),
+          h(
+            'ul',
+            { class: 'owedlist' },
+            rm.slice(-30).map(x =>
+              h(
+                'li',
+                null,
+                h('p', null, h('b', null, x.who), ' · ' + money(x.amt) + (x.no ? ' · Invoice ' + x.no : '')),
+                h(
+                  'p',
+                  { class: 'small muted' },
+                  'Removed by ' + (x.removed.by || 'someone') + ' on ' + A.fmtDate(String(x.removed.at).slice(0, 10)) + '. ',
+                  h(
+                    'button',
+                    {
+                      class: 'linkbtn',
+                      type: 'button',
+                      onclick: () => {
+                        delete x.removed;
+                        A.save();
+                        redraw();
+                        toast('Put back: ' + x.who + ', ' + money(x.amt) + '.');
+                      },
+                    },
+                    'Put it back',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     const certs = certList();
     v.append(
       h(
@@ -227,14 +318,28 @@
   function form(v, x) {
     const c = C(),
       isNew = !x,
-      o = x || {};
-    const who = h('input', {
+      // fixp16 (p34): Ask the app's "make an invoice ... 647.40 net 30" fills the form (same person, used once)
+      pre = isNew && A.owedPre && A.owedPre.by === (A.me ? A.me() : '') ? A.owedPre : {},
+      o = x || pre;
+    A.owedPre = null;
+    // fixp16 (p34): Who owes it picks from Customer memory, so the customer's card shows what they owe
+    const dl = h(
+        'datalist',
+        { id: 'owedcusts' },
+        custList()
+          .slice(0, 300)
+          .map(k => h('option', { value: k.n })),
+      ),
+      who = h('input', {
         type: 'text',
         value: o.who || (isNew ? A.param().split('.').slice(1).join('.') : ''),
         autocomplete: 'off',
+        list: 'owedcusts',
       }),
+      openSay = h('p', { class: 'small owedopen', role: 'status' }),
       what = h('input', { type: 'text', value: o.what || '', placeholder: 'For example: 60 copies of a class novel' }),
       amt = h('input', { type: 'text', inputmode: 'decimal', value: o.amt != null ? String(o.amt) : '' }),
+      amtMsg = h('span', { class: 'small muted', hidden: !pre.amt }, 'From your question. Check it.'),
       po = h('input', { type: 'text', value: o.po || '', autocomplete: 'off' }),
       sent = h('input', { type: 'date', value: o.sent || today() }),
       terms = h(
@@ -246,7 +351,8 @@
       dueBox = h('label', { class: 'f', hidden: (o.terms || '30') !== 'date' }, 'Due on', due),
       dueSayP = h('p', { class: 'small muted owedduesay' }),
       note = h('textarea', { rows: 2 }, o.note || '');
-    const rungDef = o.rung != null ? o.rung : shopReg(),
+    // fixp16 (p34): no answer is picked for a new one: a school invoice not rung yet must not be left at Yes
+    const rungDef = x && o.rung != null ? o.rung : null,
       rung = [true, false].map(b =>
         h('input', { type: 'radio', name: 'owedrung', value: b ? 'yes' : 'no', checked: rungDef === b }),
       );
@@ -278,20 +384,39 @@
     due.addEventListener('change', sayDue);
     exOn.addEventListener('change', () => (exBox.hidden = !exOn.checked));
     sayDue();
+    // fixp16 (p34): the same customer already owes on an open entry: said under Who, before a second one is added
+    const sayOpen = () => {
+      const k = clean(who.value),
+        l = k ? all().filter(y => y !== x && !y.paid && clean(y.who) === k) : [];
+      openSay.textContent = l.length
+        ? 'Already on the list, not paid: ' +
+          l.map(y => money(y.amt) + (y.no ? ' (invoice ' + y.no + ')' : '') + ', ' + dueSay(y)).join('; ') +
+          '.'
+        : '';
+    };
+    who.addEventListener('input', sayOpen);
+    sayOpen();
     const save = () => {
       const a = A.amt ? A.amt(amt.value) : +amt.value;
       if (!who.value.trim()) return toast('Type who owes it first.');
       if (!(a > 0)) return toast('Type the amount they owe.');
       const d = dueOf();
       if (!d) return toast('Pick the day it is due.');
+      if (!rung[0].checked && !rung[1].checked) {
+        rung[0].focus();
+        return toast('Answer "Rung on the register already?" first.');
+      }
       const y = x || {
         id: uid(),
         no: (c.owedNo = (+c.owedNo || 1000) + 1),
         at: new Date().toISOString(),
         by: A.me ? A.me() : '',
       };
+      const k = custOf(who.value.trim()),
+        cust = k ? k.id : x && clean(x.who) === clean(who.value) ? x.cust || null : null;
       Object.assign(y, {
         who: who.value.trim(),
+        cust,
         what: what.value.trim(),
         amt: Math.round(a * 100) / 100,
         po: po.value.trim(),
@@ -299,7 +424,7 @@
         terms: terms.value,
         due: d,
         note: note.value.trim(),
-        rung: rung[0].checked ? true : rung[1].checked ? false : null,
+        rung: rung[0].checked,
         ex: exOn.checked ? { type: exType.value, num: exNum.value.trim(), kept: exKept.checked } : null,
       });
       if (isNew) c.owed.push(y);
@@ -313,8 +438,10 @@
         { class: 'card owedform' },
         h('h2', null, isNew ? 'Add what someone owes' : 'Change: ' + o.who),
         h('label', { class: 'f' }, 'Who owes it (school, library, group)', who),
+        dl,
+        openSay,
         h('label', { class: 'f' }, 'What for', what),
-        h('label', { class: 'f' }, 'Amount ($)', amt),
+        h('label', { class: 'f' }, 'Amount ($)', amt, amtMsg),
         h('label', { class: 'f' }, 'Their purchase order (PO) number', po),
         h('label', { class: 'f' }, 'Invoice date (the day you send it)', sent),
         h('label', { class: 'f' }, 'They pay in', terms),
@@ -323,15 +450,15 @@
         h(
           'fieldset',
           { class: 'f' },
-          h('legend', null, 'Rung on the register already?'),
+          h('legend', null, 'Rung on the register already? (pick one)'),
+          h(
+            'p',
+            { class: 'small' },
+            'If you rang it on the register, pick Yes: the register already counts it. Not rung: pick No, and Money counts it on the day it is paid.',
+          ),
           h('label', null, rung[0], ' Yes'),
           ' ',
           h('label', null, rung[1], ' No'),
-          h(
-            'p',
-            { class: 'small muted' },
-            'Yes: the register counts the sale. No: Money counts it on the day it is paid.',
-          ),
         ),
         h('label', null, exOn, ' Tax-exempt (they gave an exemption form)'),
         exBox,
@@ -352,13 +479,12 @@
                   class: 'linkbtn',
                   type: 'button',
                   onclick: () => {
-                    const i = c.owed.indexOf(x);
-                    if (i < 0) return;
-                    c.owed.splice(i, 1);
+                    // fixp16 (p34): kept as removed (the owner sees who and when), never deleted
+                    x.removed = { by: A.me ? A.me() : '', at: new Date().toISOString() };
                     A.save();
                     location.hash = '#/owed';
                     A.undoToast('Removed: ' + x.who + ', ' + money(x.amt) + '.', () => {
-                      C().owed.splice(Math.min(i, C().owed.length), 0, x);
+                      delete x.removed;
                       A.save();
                       A.route();
                     });
@@ -370,7 +496,7 @@
           : null,
       ),
     );
-    if (isNew) setTimeout(() => (who.value ? what : who).focus(), 0);
+    if (isNew) setTimeout(() => (who.value ? (what.value ? amt : what) : who).focus(), 0);
   }
 
   // ---------- the invoice ----------
@@ -552,29 +678,41 @@
         .filter(x => x.paid && x.rung === false && x.paid.on >= from && x.paid.on < to)
         .reduce((a, x) => a + (+x.amt || 0), 0) * 100,
     ) / 100;
-  // Customer memory card (custmem.js): what this customer still owes, or one link to add it
-  A.owedCustLine = name => {
+  // Customer memory card (custmem.js): one link to add an invoice, when this customer owes nothing here
+  A.owedCustLine = c => {
     if (!isMgr() || !A.viewOn('owed')) return null;
-    const k = String(name || '')
-        .trim()
-        .toLowerCase(),
-      mine = all().filter(x => !x.paid && String(x.who).trim().toLowerCase() === k);
+    c = typeof c === 'string' ? { n: c } : c;
+    if (c.id && mineOf(c).some(x => !x.paid)) return null;
     return h(
       'p',
       { class: 'small owedcust' },
-      mine.length
-        ? h(
-            'a',
-            { href: '#/owed' },
-            'Owes the store ' + money(mine.reduce((a, x) => a + (+x.amt || 0), 0)) + ' (' + dueSay(mine[0]) + ') ›',
-          )
-        : h(
-            'a',
-            { href: '#/owed/new.' + encodeURIComponent(String(name || '').trim()) },
-            'Paying later (invoice, net 30)? Add it to Owed to us ›',
-          ),
+      h(
+        'a',
+        { href: '#/owed/new.' + encodeURIComponent(String(c.n || '').trim()) },
+        'Paying later (invoice, net 30)? Add it to Owed to us ›',
+      ),
     );
   };
+  // fixp16 (p34 #1): the card's "Not paid yet" said "They don't owe anything" while Owed to us had them 17 days late.
+  // Their open invoices (linked by id, or old ones by the same name), late ones first, for that card.
+  A.owedRows = c => {
+    if (!isMgr() || !A.viewOn('owed') || !c) return [];
+    return mineOf(c)
+      .filter(x => !x.paid)
+      .sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')))
+      .map(x =>
+        h(
+          'div',
+          { class: 'item owedcustrow' + (stateOf(x) === 'late' ? ' owedlate' : '') },
+          h('b', null, (x.no ? 'Invoice ' + x.no + ': ' : 'Invoice: ') + money(x.amt)),
+          h('span', { class: 'small' + (stateOf(x) === 'late' ? ' owedlate' : ' muted') }, (stateOf(x) === 'late' ? '! ' : '') + dueSay(x) + (x.what ? ' · ' + x.what : '')),
+          h('a', { class: 'linkbtn small', href: '#/owed' }, 'Open Owed to us ›'),
+        ),
+      );
+  };
+  // Ask the app (june.js): open entries not paid yet, for "already on the list"
+  A.owedOpen = () => (isMgr() ? all().filter(x => !x.paid) : []);
+  A.owedDue = dueSay;
   // Need a decision? > Tax-exempt customer (away.js): the Shopify steps and the one button to tell the owner
   const SHOP_CHECKED = 'Jan 1, 2027';
   A.taxExemptBox = () => {
@@ -670,7 +808,8 @@
       ];
     });
   const B = window.SSBasicsData;
-  if (B) B.learnAt = Object.assign(B.learnAt || {}, { owed: ['bills'] });
+  // fixp16 (p34): its own short lesson (backroom-data.js), not the Bills one (what the store owes)
+  if (B) B.learnAt = Object.assign(B.learnAt || {}, { owed: ['owedus'] });
   if (A.addScreenTips)
     A.addScreenTips({
       owed: 'Add who owes, the amount and the due date. Print the invoice, then tap Mark paid when the money comes.',

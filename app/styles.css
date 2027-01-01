@@ -1650,6 +1650,8 @@ button.pcchip{cursor:pointer}
 .macct{padding:.7rem 0;border-bottom:1px solid var(--line)}.macctop{display:flex;align-items:center;gap:.8rem;margin-bottom:.4rem}.mbal{flex:none;display:flex;align-items:center;gap:.3rem}.mbal input{width:7.5rem;text-align:right}
 .mbar{height:.8rem;border-radius:999px;background:var(--line);overflow:hidden;margin:.4rem 0}.mbar i{display:block;height:100%;background:#1d7fa8}.mbar i.over{background:#c0562a}
 .mtable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.mtable th,.mtable td{padding:.45rem .6rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.mtable th:first-child{text-align:left}
+/* fixp16 (p34): the limits table ran off an 820px tablet (long words in nowrap cells): it wraps, columns share the width */
+.limtable{table-layout:fixed}.limtable th,.limtable td{white-space:normal;overflow-wrap:anywhere;text-align:left;vertical-align:top}
 .cfadd+.msg{margin-top:.7rem}
 .quicksay{font-weight:700;margin:0}.quicksay:empty{display:none}
 

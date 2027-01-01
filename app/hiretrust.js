@@ -38,12 +38,19 @@
     /Wisconsin/.test(t) && A.taxState && !A.taxState().wi
       ? 'Your state sets when it is required; many states need it from the first employee. Price depends on payroll and job type.'
       : t;
-  const qsFor = () =>
+  const qsAll = () =>
     D.QUESTIONS.filter(q => q[0] !== 'home' || inHome()).map(q =>
       svc() || !/clean a kitchen/.test(q[1])
         ? q
         : ['work', "Walk me through how you'd open the store from start to finish.", q[2]],
     );
+  // fixp16 (p33 #8): Light ("the few must-dos") asks 4: two trust questions, the walk-through, and the schedule one
+  const qsFor = () => {
+    const l = qsAll();
+    if (T().level !== 'light') return l;
+    const of = k => l.filter(q => q[0] === k);
+    return of('trust').slice(0, 2).concat(of('work').slice(0, 1), of('fit').slice(-1));
+  };
   const expert = () => !!(A.helpLevel && A.helpLevel() === 'expert');
   const shown = () => {
     const t = T();
@@ -91,6 +98,7 @@
     }
     return b;
   }
+  const cast = t => (A.castName ? A.castName(t) : t);
   const says = s =>
     h(
       'div',
@@ -99,8 +107,9 @@
       h(
         'div',
         null,
-        h('b', { class: 'small' }, D.CAST[s.who].name + ' · ' + D.CAST[s.who].role),
-        h('p', null, '“' + s.say + '”'),
+        // fixp16 (p33 #7): a cast name that matches someone on the team is swapped (sitcom.js A.castName)
+        h('b', { class: 'small' }, cast(D.CAST[s.who].name) + ' · ' + D.CAST[s.who].role),
+        h('p', null, '“' + cast(s.say) + '”'),
       ),
     );
   const sources = ids =>
@@ -186,9 +195,10 @@
   // fixp15 (p33 #5): the job lines, must-haves and pay range as a post to put up (window, local groups, a job board)
   const money2 = n => '$' + (+n).toFixed(2).replace(/\.00$/, '');
   function postText(what, musts, lo, hi) {
+    // fixp16 (p33 #12): "Saturdays, likes books, can lift 30 lb" on one line is three bullets (never "1,000")
     const m = String(musts || '')
-        .split(/\n|;/)
-        .map(x => x.trim().replace(/^[-•*\d.)\s]+/, ''))
+        .split(/[\n;]/.test(String(musts || '')) ? /\n|;/ : /,(?!\d)/)
+        .map(x => x.trim().replace(/^([-•*]|\d+[.)](?!\d))\s*/, '')) // a list mark, not "1,000" or "30 lb"
         .filter(Boolean),
       pay = lo && hi && +hi > +lo ? money2(lo) + ' to ' + money2(hi) : lo || hi ? money2(lo || hi) : '';
     return [
@@ -869,35 +879,58 @@
       ),
     );
     const list = shown(),
-      left = list.filter(s => !stepDone(s));
+      left = list.filter(s => !stepDone(s)),
+      // fixp16 (p33 #4): after Hired the page read "1 of 4 steps done". The hire wraps it up, until a new candidate
+      hired = t.cands
+        .filter(c => c.decision === 'hired')
+        .sort((a, b) => String(b.decided || '').localeCompare(String(a.decided || '')))[0],
+      wrap = hired && !t.cands.some(c => !c.decision && String(c.added || '') >= String(hired.decided || ''));
+    if (wrap) firstOpen = '';
     v.append(
-      h(
-        'p',
-        { class: 'small muted' },
-        list.length -
-          left.length +
-          ' of ' +
-          list.length +
-          ' steps done' +
-          (left.length ? '. Next: ' : ". You're ready to hire well."),
-        left.length
-          ? h(
-              'a',
-              {
-                href: '#/hire',
-                onclick: e => {
-                  e.preventDefault();
-                  const d = document.getElementById('hire-' + left[0].id);
-                  if (!d) return;
-                  d.open = true;
-                  d.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                },
-              },
-              left[0].t,
-            )
-          : null,
-        left.length ? '.' : null,
-      ),
+      wrap
+        ? h(
+            'p',
+            { class: 'msg ok hirewrap' },
+            h('b', null, 'Hired ' + hired.n + '. Steps done.'),
+            ' ',
+            h('a', { href: '#/hirecand/' + encodeURIComponent(hired.id) }, 'Their welcome card ›'),
+            h('br'),
+            h(
+              'span',
+              { class: 'small muted' },
+              'Hiring again? The steps are below; add the new person under Candidates.',
+            ),
+          )
+        : '',
+      wrap
+        ? ''
+        : h(
+            'p',
+            { class: 'small muted' },
+            list.length -
+              left.length +
+              ' of ' +
+              list.length +
+              ' steps done' +
+              (left.length ? '. Next: ' : ". You're ready to hire well."),
+            left.length
+              ? h(
+                  'a',
+                  {
+                    href: '#/hire',
+                    onclick: e => {
+                      e.preventDefault();
+                      const d = document.getElementById('hire-' + left[0].id);
+                      if (!d) return;
+                      d.open = true;
+                      d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    },
+                  },
+                  left[0].t,
+                )
+              : null,
+            left.length ? '.' : null,
+          ),
     );
     if (firstOpen == null) firstOpen = left.length ? left[0].id : '';
     list.forEach(s => v.append(stepCard(s, s.id === firstOpen)));

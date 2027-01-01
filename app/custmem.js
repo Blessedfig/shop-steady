@@ -481,7 +481,7 @@
     if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here anymore. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
     migrate(c); const k = card(c.id);
     v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
-    v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')), (A.owedCustLine && A.owedCustLine(c.n)) || ''); // fixp15 (p34): invoices
+    v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')), (A.owedCustLine && A.owedCustLine(c)) || ''); // fixp15 (p34): invoices
     // traits: one tap each
     // VIP (Dec 18 2026: "You guys get the VIP treatment"): a star so their asks are never dropped. It lists them first under
     // VIPs on Who's this?, puts a star on their name, and an open order of theirs shows on the owner's list sooner.
@@ -514,13 +514,14 @@
     const oIn = h('input',{type:'text',maxlength:'120','aria-label':'What they owe for',placeholder:'e.g. Count of Monte Cristo, $18'});
     const addO = () => { const t = oIn.value.trim(); if (!t) return oIn.focus(); k.owes.unshift({id:uid(), t, at:today(), status:'open', by:A.me()}); A.save(); A.route(); };
     oIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addO(); } });
-    const owing = k.owes.filter(x => !DONE.includes(x.status));
-    v.append(h('div',{class:'card'+(owing.length ? ' warn' : '')}, h('h2',null,'Not paid yet'),
+    const owing = k.owes.filter(x => !DONE.includes(x.status)), invs = A.owedRows ? A.owedRows(c) : []; // fixp16 (p34): invoices from Owed to us
+    v.append(h('div',{class:'card'+(owing.length || invs.length ? ' warn' : '')}, h('h2',null,'Not paid yet'),
+      invs.length ? h('div',{class:'list owedcustlist'}, invs) : null,
       owing.length ? h('div',{class:'list'}, owing.map(x => h('div',{class:'item'}, h('b',null,x.t),
         h('span',{class:'small muted'}, x.status === 'check' ? 'From your old sheet (could be years old): still owed?' : 'Since '+A.fmtDate(x.at)+(x.by ? ' · '+x.by : '')),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{ x.status = 'paid'; x.paidAt = today(); A.save(); toast('Marked paid'); A.route(); }},'Paid now'),
           x.status === 'check' ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.status = 'open'; x.checked = today(); A.save(); toast('Kept: still owed'); A.route(); }},'Still owed') : null,
-          h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ x.status = 'off'; x.offAt = today(); x.offBy = A.me(); A.save(); toast('Let go'); A.route(); }},'Let it go'))))) : h('p',{class:'muted'},'They don\'t owe anything.'),
+          h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ x.status = 'off'; x.offAt = today(); x.offBy = A.me(); A.save(); toast('Let go'); A.route(); }},'Let it go'))))) : invs.length ? null : h('p',{class:'muted'},'They don\'t owe anything.'),
       h('div',{class:'quickjot'}, oIn, h('button',{class:'btn sm',type:'button',onclick:addO},'Add'))));
     }
     // notify me

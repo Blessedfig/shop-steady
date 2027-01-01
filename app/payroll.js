@@ -363,6 +363,22 @@
   // w33: a week split by two pay runs shows only this run's days of it
   const wkLabel = w => (w.from || w.wk) + ' to ' + (w.to || addDays(w.wk, 6));
   const hasOff = run => run.rows.some(x => x.off);
+  // fixp16 (p33 #6): the pay run named no number for the service's fee. The hiring cost tool's figures (lib/ripple.js,
+  // prices checked Jan 2027): a base of about $40 to $80 a month plus about $6 to $12 a person.
+  const feeSay = run => {
+    const R = (window.Ripple && window.Ripple.RATES) || {},
+      base = R.payrollBase || 49,
+      per = R.payrollPer || 6,
+      n = run.rows.filter(x => x.gross > 0).length || run.rows.length;
+    return (
+      "the service's fee: about " +
+      money(base + per * n) +
+      ' a month for ' +
+      n +
+      (n === 1 ? ' person' : ' people') +
+      ' (a base of about $40 to $80, plus $6 to $12 a person; your bill has the real one)'
+    );
+  };
   const offCol = (run, m) => (hasOff(run) ? [m ? hrs(m) : ''] : []); // only when someone has paid time off
   function byWeekCsv(run) {
     // Gusto reads a workweek column to check overtime per week
@@ -1248,7 +1264,7 @@
         h(
           'span',
           { class: 'small muted' },
-          (diy(run.provider) ? '' : ", plus the service's fee") +
+          (diy(run.provider) ? '' : ', plus ' + feeSay(run)) +
             // Anchor 9 (a07): a payday already gone by asks "Already paid?" above instead
             (run.status && run.payday < today()
               ? '. Payday was ' + A.fmtDate(run.payday) + '.'
@@ -2365,7 +2381,60 @@
     ];
   }
 
+  let payMoved = null;
+  window.addEventListener('hashchange', () => (payMoved = null));
+  // "Payday: Fri Jan 8" for the Tell note: the next payday on the saved schedule
+  const nextPay = () => {
+    const PP = A.payPeriods,
+      per = PP.periodOf(today()),
+      prev = PP.periodOf(addDays(per.start, -1)),
+      d = PP.payday(prev) >= today() ? PP.payday(prev) : PP.payday(per);
+    return A.fmtDate(d);
+  };
+  function movedBox() {
+    if (payMoved == null || !A.handoffAdd) return null;
+    const lag = payMoved,
+      t =
+        'Payday is changing: pay now comes ' +
+        lag +
+        ' days after each pay period ends. Next payday: ' +
+        nextPay() +
+        '.',
+      told = (A.handoffNotes ? A.handoffNotes() : []).some(n => n.soon === t);
+    return h(
+      'div',
+      { class: 'msg warn paymoved', role: 'status' },
+      h('b', null, 'This changes when the team gets paid: tell them.'),
+      ' ',
+      told
+        ? h('span', null, "✓ Told. It shows at the top of everyone's Today until they tap Got it.")
+        : h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                const n = A.handoffAdd({ soon: t });
+                A.route();
+                A.undoToast(
+                  'Sent as a Note for next shift: "' + t + '"',
+                  () => {
+                    const s = S();
+                    s.handoff = (s.handoff || []).filter(y => y.id !== n.id);
+                    A.save();
+                    A.route();
+                  },
+                  15000,
+                );
+              },
+            },
+            'Tell the team ›',
+          ),
+    );
+  }
   function setupFirst(v) {
+    const mb = movedBox();
+    if (mb) v.append(mb);
     const st = P().settings,
       ps = PS(),
       g = A.payPeriods.guess ? A.payPeriods.guess() : null, // Anchor 7 (a07): from past pay, not today
@@ -2606,6 +2675,9 @@
           ])
           .slice(-50);
       st.picked = true;
+      // fixp16 (p33 #5): a payday that moved (a new service's lead time) is news for the team: said after Save
+      const lagWas = ps.anchor && ps.lag != null ? +ps.lag : g && g.lag != null ? +g.lag : null;
+      payMoved = lagWas != null && +d.get('lag') !== lagWas && staff().length ? +d.get('lag') : null;
       A.payPeriods.setSched({ freq: String(d.get('freq')), anchor: String(d.get('anchor')), lag: d.get('lag') });
       toast('Saved');
       A.route();
@@ -3315,11 +3387,20 @@
           h(
             'p',
             { class: 'small muted' },
-            'Tick these per person. The forms themselves go to the payroll service or a locked folder, not this app (they hold Social Security numbers).',
+            'Tick these per person: they tick in their HR file too. The forms themselves go to the payroll service or a locked folder, not this app (they hold Social Security numbers).',
           ),
           ...staff().map(m => {
             const e = (p.people[m.id] = p.people[m.id] || {}),
-              done = e.hire || (e.hire = {});
+              old = e.hire || {},
+              // fixp16 (p33 #1): one list with the HR file's paperwork (A.hrPaper, hr.js); old ticks here move over once
+              HP = A.hrPaper,
+              on = k => (HP ? !!HP.on(m.id, k) : !!old[k]),
+              cnt = () => HIRE.filter(([k]) => on(k)).length + ' of ' + HIRE.length + ' done';
+            if (HP && HIRE.some(([k]) => old[k])) {
+              HIRE.forEach(([k]) => old[k] && (HP.on(m.id, k) || HP.set(m.id, k, true), (old[k] = null)));
+              A.save();
+            }
+            const cntSp = h('span', { class: 'small muted hirecount' }, cnt());
             const nameIn = h('input', {
               type: 'text',
               value: e.name || '',
@@ -3333,17 +3414,7 @@
             return h(
               'details',
               { class: 'item' },
-              h(
-                'summary',
-                null,
-                h('b', null, m.n),
-                ' ',
-                h(
-                  'span',
-                  { class: 'small muted' },
-                  HIRE.filter(([k]) => done[k]).length + ' of ' + HIRE.length + ' done',
-                ),
-              ),
+              h('summary', null, h('b', null, m.n), ' ', cntSp),
               h('label', { class: 'f' }, 'Name in the payroll service (if different)', nameIn),
               ...forState(HIRE).map(([k, t, w]) =>
                 h(
@@ -3351,10 +3422,13 @@
                   { class: 'checkrow' },
                   h('input', {
                     type: 'checkbox',
-                    checked: !!done[k],
+                    checked: on(k),
                     onchange: ev => {
-                      done[k] = ev.target.checked ? today() : null;
+                      if (HP) HP.set(m.id, k, ev.target.checked);
+                      if (e.hire) e.hire[k] = HP ? null : ev.target.checked ? today() : null;
+                      else if (!HP) e.hire = { [k]: ev.target.checked ? today() : null };
                       A.save();
+                      cntSp.textContent = cnt();
                     },
                   }),
                   h('span', null, h('b', null, t), h('br'), h('span', { class: 'small muted' }, w)),
