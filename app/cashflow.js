@@ -354,7 +354,8 @@
     // schedule use a usual week. The pay schedule from Pay period when it is set, else every week or two from Friday.
     const len = o.payEvery === 'week' ? 7 : 14,
       pays = {},
-      PS = o.payFrom === 'schedule' && PP && PP.isSet && PP.isSet() ? PP : null,
+      // fixp4 (p09): the saved pay schedule's paydays whatever the amount comes from (it ran every 2 weeks from Friday)
+      PS = PP && PP.isSet && PP.isSet() ? PP : null,
       md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
       runs = ((S().payroll || {}).runs || []).filter(r => r.site === S().site && r.status === 'paid');
     const pers = [];
@@ -362,14 +363,40 @@
       for (let per = PS.periodOf(addDays(t0, -45)), n = 0; n < 30; per = PS.periodOf(addDays(per.end, 1)), n++) {
         const pd = PS.payday(per);
         if (pd >= end) break;
-        if (pd >= t0 && !runs.some(r => r.start === per.start)) pers.push({ pd, from: per.start, to: per.end });
+        // fixp4 (p09): a period marked paid (run, outside the app or pay in Expenses) is not paid again
+        if (pd >= t0 && !runs.some(r => r.start === per.start) && !(PS.paidOut && PS.paidOut(per, pd)))
+          pers.push({ pd, from: per.start, to: per.end });
       }
     else
       for (let d = payDay, n = 0; d < end && n < 20; d = addDays(d, len), n++)
         pers.push({ pd: paidOn(d), from: addDays(d, -len), to: addDays(d, -1) });
     pers.forEach(x => {
       if (o.payFrom !== 'schedule') {
-        pays[x.pd] = { amt: o.payroll * (len / 7) };
+        // fixp4 (p09): a period's own days; with no number typed, the last pay run's pay for as many days
+        const n = Math.round((new Date(x.to + 'T12:00:00') - new Date(x.from + 'T12:00:00')) / 864e5) + 1,
+          last = o.payFrom === 'you' ? null : runs.slice().sort((a, b) => (a.end < b.end ? 1 : -1))[0],
+          lastDays = last
+            ? Math.round((new Date(last.end + 'T12:00:00') - new Date(last.start + 'T12:00:00')) / 864e5) + 1
+            : 0,
+          lastPay = last ? (last.rows || []).reduce((a, r) => a + (+r.gross || 0), 0) : 0;
+        pays[x.pd] =
+          lastPay > 0 && lastDays > 0
+            ? {
+                amt: Math.round(((lastPay * n) / lastDays) * (1 + A.PAYROLL_TAX)),
+                how:
+                  'Pay for ' +
+                  md(x.from) +
+                  ' to ' +
+                  md(x.to) +
+                  ': like the last pay run (' +
+                  A.money(lastPay) +
+                  ' for ' +
+                  md(last.start) +
+                  ' to ' +
+                  md(last.end) +
+                  ') + employer taxes.',
+              }
+            : { amt: Math.round(o.payroll * (PS ? n / 7 : len / 7)) };
         return;
       }
       const s0 = x.from > t0 ? x.from : t0,
@@ -1236,6 +1263,23 @@
     loadSeason();
     try {
       return forecast(Object.assign({}, settings(), { salesAdj: 0, buy: 0, buyOn: today() }, o || {}));
+    } catch (e) {
+      return null;
+    }
+  };
+  // fixp4 (p09): the owner's "safe to take" cushion: bills and staff pay in the forecast for the next `days` days (taxes
+  // are set aside on their own). {amt, pay, bills: how many bill dates}, or null.
+  A.cashCushion = days => {
+    try {
+      const end = addDays(today(), days || 30),
+        f = forecast(Object.assign({}, settings(), { bank: 0, salesAdj: 0, buy: 0, buyOn: today() })),
+        ev = f.events.filter(e => e.d < end && !e.tax && !e.buy),
+        pay = ev.filter(e => e.pay).reduce((a, e) => a + e.amt, 0);
+      return {
+        amt: Math.round(ev.reduce((a, e) => a + e.amt, 0)),
+        pay: Math.round(pay),
+        bills: ev.filter(e => !e.pay).length,
+      };
     } catch (e) {
       return null;
     }

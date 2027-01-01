@@ -220,6 +220,12 @@
       if (!o || !o.known || o.st.unknown) return {t:'Money works out what to set aside once your sales and sales tax rate are in. I won\'t guess a number.', acts:go};
       return {t:'Set aside about '+A.money(o.left)+' for tax.\n'+A.money(o.sales)+' sales tax not paid + '+A.money(o.inc)+' income tax for '+o.d.y+(o.paid > 0 ? ' − '+A.money(o.paid)+' estimated tax paid' : '')+'.'
         +(o.hi - o.lo >= 1 ? '\nIf your earlier payments were made: '+A.money(o.lo)+' · if not: '+A.money(o.hi)+'. Answer the questions on Money to be sure.' : ''), acts:go}; }
+    // fixp4 (p09): "how much can I take home this month" got "Not sure". The owner gets Money's safe-to-take line.
+    if (/\b(take home|take out|pay myself|draw|take for myself|keep for myself)\b/.test(s) && /\b(how much|can i|safe|should i|much)\b/.test(s) && !/\b(tax(es)?|bills?)\b[^?.!]{0,10}\b(take out|draw)\b/.test(s)){
+      if (S().tier !== 'owner' || !A.daySales || !A.daySales.safeTake) return {t:'What the owner takes out is the owner\'s call. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
+      const t = await A.daySales.safeTake().catch(() => null);
+      if (!t) return {t:'Owner pay works it out once last month\'s sales are in. I won\'t guess a number.', acts:[['Owner pay','#/ownerpay']]};
+      return {t:A.daySales.safeSay(t)+'\nA rough guide, not a rule. The cushion is the bills and staff pay in Can I pay my bills?', acts:[['Owner pay','#/ownerpay'],['Can I pay my bills?','#/cashflow']]}; }
     // Dec 27 (a07): "close last month", "month end" open the Close <Month> card on Money > Last month (owner only).
     if (/\b(close|closing)( out)? (the |last |this |my )?(month|books)\b|\bmonth[- ]end\b/.test(s)){
       const nm = new Date(A.addDays(A.isoDay(new Date()).slice(0, 8) + '01', -1) + 'T12:00:00').toLocaleString('en-US', {month:'long'});

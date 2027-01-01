@@ -277,15 +277,18 @@
   // fixw39 (anchor 27, a07): the cut-off said is the last payroll expense's day ("Pay through Nov 30"), not the day the
   // schedule was saved, so it never sits next to "No pay recorded: Dec 1 to Dec 15" claiming to cover it
   function payBeforeSay() {
+    // fixp4 (p09): a schedule saved Jan 1 looked only in the new year and said "not in Expenses yet" while the
+    // December close counted $3,766 of pay logged. The year of the last pay logged before it is the one summed.
     const at = PS().at,
-      y = at.slice(0, 4),
-      L = (S().exp || [])
+      all = (S().exp || [])
         .filter(x => x.site === site() && x.cat === 'Payroll' && !String(x.src || '').startsWith('payroll:'))
-        .filter(x => String(x.date || '').startsWith(y) && x.date < at),
-      amt = r2(L.reduce((a, x) => a + (+x.amt || 0), 0)),
-      last = L.map(x => x.date)
+        .filter(x => x.date && x.date < at),
+      last = all
+        .map(x => x.date)
         .sort()
-        .pop();
+        .pop(),
+      y = (last || at).slice(0, 4),
+      amt = r2(all.filter(x => x.date.startsWith(y)).reduce((a, x) => a + (+x.amt || 0), 0));
     return amt > 0
       ? 'Pay through ' + A.fmtDate(last) + ' is in Expenses (' + money(amt) + ' in ' + y + ').'
       : 'Pay before ' + A.fmtDate(at) + ' is not in Expenses yet.';
@@ -903,7 +906,32 @@
       { class: 'outsidebox' },
       h('p', { class: 'small' }, h('b', null, 'Already paid through a payroll service or the bank?')),
       f,
+      outsideCheck(per),
       h('p', { class: 'small muted' }, 'Nothing is added to Expenses, so pay you typed there never counts twice.'),
+    );
+  }
+  // fixp4 (p09): marked paid outside the app, with pay in Expenses for the period that differs from the hours:
+  // "Expenses show $1,883.25 paid for this period; hours say $1,658.58. Check it." (Payroll expenses from the day after
+  // the period, or payday, to two weeks after payday: the paidOut rule)
+  function outsideCheck(per) {
+    const pd = payday(per),
+      to = addDays(pd, 14),
+      exp = r2(
+        (S().exp || [])
+          .filter(x => x.site === site() && x.cat === 'Payroll' && !String(x.src || '').startsWith('payroll:'))
+          .filter(x => x.date && (x.date > per.end || x.date >= pd) && x.date <= to)
+          .reduce((a, x) => a + (+x.amt || 0), 0),
+      ),
+      hrs = r2(figure(per).rows.reduce((a, x) => a + (+x.gross || 0), 0));
+    if (!(exp > 0) || !(hrs > 0) || Math.abs(exp - hrs) < 1) return null;
+    return h(
+      'p',
+      { class: 'small msg warn outsidecheck' },
+      'Expenses show ' +
+        money(exp) +
+        ' paid for this period; hours say ' +
+        money(hrs) +
+        ' (before employer taxes). Check it.',
     );
   }
   function outsideCard(per, o) {
@@ -916,6 +944,7 @@
         h('span', { class: 'chip calm' }, 'Paid outside the app'),
         ' Paid ' + A.fmtDate(o.on) + '. Nothing was added to Expenses for it.',
       ),
+      outsideCheck(per),
       beforeSched(per) ? h('p', { class: 'small muted' }, payBeforeSay()) : null,
       h(
         'button',
@@ -3533,6 +3562,9 @@
         ),
       ),
     );
+    // fixp4 (p09): "How much can I take home this month?" on top, for this year (daysales.js safeLine)
+    if (ys === String(new Date().getFullYear()) && A.daySales && A.daySales.safeLine)
+      v.append(card('What you can take out', A.daySales.safeLine()));
     const st = p.settings,
       sal = salaryMode();
     const pick = (val, t, why) =>
@@ -3646,6 +3678,12 @@
       ),
       h('button', { class: 'btn sm', type: 'submit' }, sal ? 'Add distribution' : 'Add draw'),
     );
+    // fixp4 (p09): "Record this draw" (the safe-to-take line) fills the amount; the owner checks it and taps Add draw
+    if (A.drawWant > 0) {
+      df.elements.a.value = String(A.drawWant);
+      A.drawWant = 0;
+      setTimeout(() => df.isConnected && (df.scrollIntoView({ block: 'center' }), df.elements.a.focus()), 50);
+    }
     df.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(df);

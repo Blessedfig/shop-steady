@@ -3269,7 +3269,9 @@
       x.amt += +r.x.amt;
     });
     const f = n => (+n || 0).toFixed(2),
-      tax = ((m.days && m.days.tax) || 0) + (m.tax ? m.tax.amt : 0);
+      tax = ((m.days && m.days.tax) || 0) + (m.tax ? m.tax.amt : 0),
+      end = A.addDays(A.addDays(k + '-01', 32).slice(0, 8) + '01', -1),
+      gc = site === S().site && A.giftOwedOn ? A.giftOwedOn(end) : null;
     download(
       'month-' + k + '-' + site + '.csv',
       'text/csv',
@@ -3300,6 +3302,10 @@
           '',
         ]),
         ['Pay', 'From the time clock, with employer taxes', f(m.pay), 'Only pay not already under Spending'],
+        // fixp4 (p09): gift cards and store credit still owed at month end (a debt, not income)
+        ...(gc
+          ? [['Owed', 'Gift cards and store credit on ' + end, f(gc.sum), gc.n + ' with money left; owed, not income']]
+          : []),
         [],
         ['Date', 'Paid to', 'Category', 'Amount', 'Schedule C line', 'Note'],
         ...rows.map(r => [r.x.date, r.x.payee || '', r.x.cat, f(r.x.amt), r.line, r.x.note || '']),

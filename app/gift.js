@@ -96,7 +96,22 @@
     gift: owed(cards.filter(c => c.kind !== 'credit')),
     credit: owed(cards.filter(c => c.kind === 'credit')),
   });
-  const api = { bal, norm, useSay, idle, lastDay, owed, owedBy, makeNo, find, addDaysIso, dayAct };
+  // fixp4 (p09): what was owed at the end of a day, from each card's start and its dated lines (the month-end figure)
+  const balOn = (c, d) =>
+    (c.day || '') > d
+      ? 0
+      : r2((+c.amt || 0) + (c.hist || []).filter(x => (x.day || '') <= d).reduce((a, x) => a + (+x.amt || 0), 0));
+  const owedOn = (cards, d) => {
+    const one = L => {
+      const b = L.map(c => balOn(c, d)).filter(x => x > 0);
+      return { n: b.length, sum: r2(b.reduce((a, x) => a + x, 0)) };
+    };
+    return Object.assign(one(cards), {
+      gift: one(cards.filter(c => c.kind !== 'credit')),
+      credit: one(cards.filter(c => c.kind === 'credit')),
+    });
+  };
+  const api = { bal, norm, useSay, idle, lastDay, owed, owedBy, owedOn, makeNo, find, addDaysIso, dayAct };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     return;
@@ -298,6 +313,12 @@
     if (n) A.save();
   }
   // Used-book buying's "Store credit owed" card (usedin.js visits page): the real list now.
+  // fixp4 (p09): "Owed on Dec 31: $X" for the month close, the list and the month download (managers and owner)
+  A.giftOwedOn = d => {
+    if (!isMgr()) return null;
+    const L = ((S().gift || {})[S().site] || {}).cards || [];
+    return L.length ? owedOn(L, d) : null;
+  };
   A.giftOwedCard = () => {
     if (!isMgr()) return null;
     fromOld();
@@ -1105,6 +1126,20 @@
             : null;
         })(),
         h('p', { class: 'small' }, 'It is money you owe customers, not income, until they use it.'),
+        // fixp4 (p09): the last month-end's figure, for the books
+        (() => {
+          const me = addDaysIso(today().slice(0, 8) + '01', -1),
+            oe = owedOn(all, me);
+          return h(
+            'p',
+            { class: 'small gcmonthend' },
+            'Owed on ' +
+              A.fmtDate(me).replace(/, \d{4}$/, '') +
+              ': ' +
+              money(oe.sum) +
+              ' (for your books at month end).',
+          );
+        })(),
         h(
           'p',
           { class: 'small muted' },
