@@ -256,7 +256,7 @@
     const pinSay = quiet => { const how = st.v, amt = st.amt ? st.credit(st.amt.value) : 0; if (quiet === true){ pin.setAttribute('aria-live','off'); setTimeout(() => pin.removeAttribute('aria-live'), 1500); }
       // fixw35 (anchor 23, a11): the rule's answer, in one big line above Check, as soon as the answers decide it. The
       // line keeps its space while empty, so Check doesn't move under a finger.
-      rule.replaceChildren(h('b',null,'The rule says: '+(how ? retRes(how, q.paid) : '…'))); rule.style.visibility = how ? '' : 'hidden';
+      rule.replaceChildren(h('b',null,'The rule says: '+(how ? retRes(how, q.paid) : '…'))); rule.style.visibility = how ? '' : 'hidden'; if (st.taxSay) st.taxSay();
       out.hidden = false; pin.hidden = !how; if (!how) return pin.replaceChildren();
       const over = !noRef(how) && st.lim && amt > st.lim, line = A.retLine({how, paid:q.paid, amt});
       // Anchor 7 (a11): "You can do this" sat next to "Get a manager to hand over the cash". Only the line that fits this person.
@@ -267,6 +267,8 @@
       const doneYes = !!(logged && logged.ok && !over && !noRef(how) && how !== 'ask' && (logged.how || null) === how);
       if (doneYes){ out.hidden = pin.hidden = true; rule.style.visibility = 'hidden'; return pin.replaceChildren(); }
       // w29 (a11): once it went to the owner, an old "send it… Next: tap Check" read as more to do. It says sent, no Next.
+      // fixp11 (p25 #3): sent to the owner as "Ask the owner": done, no "Next: tap Check my limit"
+      if (logged && logged.sent && how === 'ask') return pin.replaceChildren(h('b',{class:'retline'}, '→ Sent to the owner.'), ' Done. Tell the customer the owner will call.');
       if (logged && logged.sent && over) return pin.replaceChildren(h('b',{class:'retline'}, '→ Over your limit: sent to the owner.'), ' '+overSay(amt, st.lim)+'.');
       const typeIt = t => st.amt ? h('button',{class:'linkbtn amtnow',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }}, t) : t;
       pin.replaceChildren(h('b',{class:'retline'}, '→ '+(noRef(how) ? line+'.' : how === 'ask' && st.stop ? 'Ask the owner: your store\'s rule says '+st.stop+'.' : how === 'ask' ? 'Ask the owner. The store rule doesn\'t decide this one.'
@@ -462,11 +464,13 @@
       const amtLab = h('span',null, key === 'discount' ? 'How much off (%)' : 'How much'), cr = v => key === 'refund' && rh.credit ? rh.credit(v) : +v || 0;
       const taxSay = () => { if (!tin) return; const r = A.salesTax ? +A.salesTax() || 0 : 0, v = +amt.value || 0, nr = rh.noRec && rh.noRec();
         amtLab.textContent = nr ? 'Price on the sticker' : 'How much';
+        // fixp11 (p25 #3): "Ask the owner" gives nothing yet, so no "Store credit: $…" line
+        if (nr && rh.v === 'ask') return tin.textContent = 'No receipt: type the price on the sticker. Nothing is given until the owner answers.';
         if (nr) return tin.textContent = !(r > 0) ? 'No receipt: type the price on the sticker. No sales tax rate is set, so the credit is the sticker price.'
           : rh.taxRule === 'no' ? (v > 0 ? 'Store credit: '+money(v)+'. Your store\'s rule says no tax added.' : 'No receipt: type the price on the sticker. Your store\'s rule says no tax added.')
           : (v > 0 ? 'Store credit: '+money(cr(v))+' ('+money(v)+' + '+r+'% sales tax).' : 'No receipt: type the price on the sticker, before tax. The app adds the '+r+'% sales tax.')+(rh.taxRule ? '' : ' Your store\'s rule doesn\'t say, so tax is added.');
         tin.textContent = r > 0 && v > 0 ? 'Receipt total, tax included. That\'s '+money(Math.round(v * 10000 / (100 + r)) / 100)+' before tax.' : 'Type the total on the receipt, tax included.'; };
-      rh.recSay = () => { taxSay(); if (chk) chkSet(); };
+      rh.recSay = () => { taxSay(); if (chk) chkSet(); }; rh.taxSay = taxSay;
       const keepDraft = () => { amtDrafts[id] = {v:amt.value, n:note.value, at:Date.now()}; taxSay(); chkSet(); }; amt.addEventListener('input', keepDraft); note.addEventListener('input', keepDraft);
       // w29 (a11): after "✓ Sent", Check lit up again and read like a step still to do. It stays off until something changes.
       // Anchor 19 (a11): a refund's Check waits for every question, and says which: "Answer: How did they pay?"

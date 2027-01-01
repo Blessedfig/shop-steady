@@ -38,9 +38,10 @@
   function full(view, id, ls, l){
     if (A.resaleLesson) l = A.resaleLesson(l); // fixp5 (p11): not Wisconsin: no S-211 in the strip's tip
     const x = learn(l.id), course = B.learnCourse && B.learnCourse[id], c = course && A.viewOn && A.viewOn('training') ? course : null;
+    // fixp11 (p25 #6): on Cash training the quiz is needed to run the register, so "optional" read wrong there
     const box = h('details',{class:'card learnthis', 'data-lesson':l.id},
       h('summary',null, h('span',{class:'lt-ic','aria-hidden':'true'},'🎓'),
-        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, ' · optional'+(l.min ? ' · '+l.min+' min' : '')), h('span',{class:'lt-tip small'}, ow(tipOf(l, id))))));
+        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, (id === 'cashtrain' ? ' · needed for the drawer' : ' · optional')+(l.min ? ' · '+l.min+' min' : '')), h('span',{class:'lt-tip small'}, ow(tipOf(l, id))))));
     let drawn = false;
     // the inside is drawn on first open, so the screen stays light until someone asks
     box.addEventListener('toggle', () => { if (box.open) openOn = {id, hash:location.hash, k:seenKey(id)}; else if (drawn){ setSeen(seenKey(id)); openOn = null; }
