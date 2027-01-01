@@ -57,7 +57,32 @@
     );
     return { stage: stage || stages.length, of: stages.length, done, all, next };
   };
-  const api = { BUD, budget, progress };
+  // fixp4 (p11): "Can I afford it?" Savings minus what it takes to open is what's left for slow months. Monthly costs
+  // plus the owner's own pay: how many months that covers with no sales, and the sales a week that cover both at the
+  // gross margin typed. Nulls until the boxes it needs are filled.
+  const afford = x => {
+    x = x || {};
+    const n = k => (isFinite(+x[k]) && x[k] !== '' && x[k] != null ? +x[k] : null);
+    const save = n('save'),
+      open = n('open') || 0,
+      mo = n('mo'),
+      pay = n('pay') || 0,
+      m = n('margin'),
+      burn = (mo || 0) + pay,
+      left = save == null ? null : r2(save - open);
+    return {
+      left,
+      burn: r2(burn),
+      months:
+        left != null && left > 0 && burn > 0
+          ? Math.floor((left / burn) * 10) / 10
+          : left != null && burn > 0
+            ? 0
+            : null,
+      week: burn > 0 && m > 0 && m < 100 ? Math.ceil(burn / (m / 100) / 4.33) : null,
+    };
+  };
+  const api = { BUD, budget, progress, afford };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     return;
@@ -117,6 +142,10 @@
       (((S().shifts || {}).team || {})[site()] || []).some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n)),
     lists: () => !!((S().shifts || {}).lists || {})[site()],
     event: () => (S().events || []).some(x => x.site === site()),
+    afford: () => {
+      const o = peek();
+      return o.save != null && +o.mo > 0;
+    },
   };
 
   // ---------- the path ----------
@@ -137,6 +166,8 @@
             'Read what it takes to run one',
             'A normal day, the money and what trips new owners, on one page.',
             '#/whatittakes/' + (A.D.BUSINESS_TYPES[kind] ? kind : 'bookstore'),
+            null,
+            { visit: true },
           ),
           s(
             'hours',
@@ -145,22 +176,22 @@
           ),
           s(
             'moneypic',
-            'Write down your money picture',
-            'Your starting money, rent and costs. The app turns them into the sales you need each week.',
-            '#/handover/money',
-            ho('money'),
+            'Can I afford it?',
+            'Your savings, opening costs, monthly costs and your own pay. The app turns them into months covered and the sales you need each week.',
+            '#/openshop/afford',
+            AUTO.afford,
           ),
           s(
             'margin',
             'See how prices and margins work',
             'A $20 ' + w.thing + ' might leave you $8. This shows where the rest goes.',
-            '#/ripple',
+            '#/ripple/price',
           ),
           s(
             'decide',
             'Plan the decision to open',
-            'Sliders for rent, hours and stock show break-even before you commit.',
-            '#/decide',
+            'Opening costs, monthly costs and your pay: the sales you need, and what is deducted when.',
+            '#/decide/open',
             AUTO.decided,
           ),
           s(
@@ -313,7 +344,7 @@
             ? s(
                 'wholesale',
                 'Open a wholesaler account',
-                'One account for many publishers and smaller orders (Bookazine is one).',
+                "One account for many publishers and small orders. Most stores use a national book wholesaler (Bookazine has a guide here). The booksellers' association is an option: members share vendor tips.",
                 '#/guide/bookazine',
                 guide('bookazine'),
               )
@@ -557,7 +588,17 @@
         'div',
         { class: 'row' },
         box,
-        x.href ? h('a', { href: x.href }, x.t + ' ›') : h('b', null, x.t),
+        x.href
+          ? h(
+              'a',
+              {
+                href: x.href,
+                // fixp4 (p11): a reading step ticks itself once it was opened from here
+                onclick: x.visit && !on ? () => ((OP().tick[x.id] = today()), A.save()) : null,
+              },
+              x.t + ' ›',
+            )
+          : h('b', null, x.t),
         auto ? h('span', { class: 'chip calm' }, 'Done in the app') : null,
       ),
       h('p', { class: 'small muted' }, x.how),
@@ -600,13 +641,17 @@
         h('input', {
           type: 'text',
           inputmode: 'decimal',
+          class: k === 'mo' ? 'os-mo' : null,
           value: val == null ? '' : String(val),
           'aria-label': label + ' ($)',
           oninput: e => {
             const n = A.amt(e.target.value);
             if (n === null || (isFinite(n) && n >= 0)) {
               set(n === null ? undefined : n);
+              if (k === 'mo')
+                document.querySelectorAll('input.os-mo').forEach(el => el !== e.target && (el.value = e.target.value));
               say();
+              if (aff) aff();
             }
           },
           onchange: () => A.save(),
@@ -643,6 +688,126 @@
       ),
     );
     say();
+    budSay = say;
+    return card;
+  }
+
+  // fixp4 (p11): "Can I afford it?" Savings (owner only: 'bizplan' never leaves the owner's devices), the budget's
+  // opening costs and the same monthly costs box as the budget, plus the owner's own pay and a gross margin.
+  let aff = null,
+    budSay = null; // each card's redraw, so a box in one updates the other
+  const bookMargin = () => (W().isBook ? 46.6 : null); // ABA ABACUS-18 typical independent bookstore (backroom-data.js)
+  function affordCard() {
+    const o = peek(),
+      out = h('div', { class: 'os-afftot', 'aria-live': 'polite' });
+    const nums = () => {
+      const x = OP();
+      return afford({
+        save: x.save,
+        open: budget(x.bud).start,
+        mo: x.mo,
+        pay: x.pay,
+        margin: x.margin != null ? x.margin : bookMargin(),
+      });
+    };
+    const say = () => {
+      const x = nums(),
+        b = budget(OP().bud);
+      out.replaceChildren(
+        x.left == null
+          ? h('p', { class: 'small muted' }, 'Type your savings to see what is left after opening.')
+          : x.left < 0
+            ? h(
+                'p',
+                null,
+                h('b', null, 'Short by ' + A.money(-x.left)),
+                ": your savings don't cover the " + A.money(b.start) + ' to open (startup budget below).',
+              )
+            : h(
+                'p',
+                null,
+                h('b', null, A.money(x.left) + ' left after opening'),
+                ' (' +
+                  A.money(b.start) +
+                  ' to open, from the startup budget below' +
+                  (b.filled ? '' : ': still empty') +
+                  ').',
+              ),
+        x.months != null
+          ? h(
+              'p',
+              null,
+              'That covers about ' +
+                x.months +
+                ' month' +
+                (x.months === 1 ? '' : 's') +
+                ' of costs and your pay (' +
+                A.money(x.burn) +
+                ' a month) if sales covered nothing.' +
+                (x.months < 3 ? ' A common goal is 3.' : ''),
+            )
+          : h('p', { class: 'small muted' }, 'Type your monthly costs to see how many months that covers.'),
+        x.week != null
+          ? h(
+              'p',
+              null,
+              h('b', null, 'Break-even: about ' + A.money(x.week) + ' in sales a week'),
+              ' covers your costs and your pay.',
+            )
+          : '',
+      );
+    };
+    const box = (label, val, set, cls) =>
+      h(
+        'label',
+        { class: 'f' },
+        label,
+        h('input', {
+          type: 'text',
+          inputmode: 'decimal',
+          class: cls || null,
+          value: val == null ? '' : String(val),
+          'aria-label': label,
+          oninput: e => {
+            const n = A.amt(e.target.value);
+            if (n === null || (isFinite(n) && n >= 0)) {
+              set(n === null ? undefined : n);
+              if (cls)
+                document.querySelectorAll('input.' + cls).forEach(el => el !== e.target && (el.value = e.target.value));
+              say();
+              if (cls && budSay) budSay();
+            }
+          },
+          onchange: () => A.save(),
+        }),
+      );
+    const put = k => n => {
+      if (n === undefined) delete OP()[k];
+      else OP()[k] = n;
+    };
+    const bm = bookMargin();
+    const card = h(
+      'div',
+      { class: 'card', id: 'os-afford' },
+      h('h2', null, 'Can I afford it?'),
+      h('div', { class: 'os-budlines' }, [
+        box('Savings you can put in ($)', o.save, put('save')),
+        box('Monthly costs once open (rent, pay, bills) ($)', o.mo, put('mo'), 'os-mo'),
+        box('Pay for yourself each month ($)', o.pay, put('pay')),
+        box('Gross margin (%)', o.margin != null ? o.margin : bm, put('margin')),
+      ]),
+      bm
+        ? h(
+            'p',
+            { class: 'small muted' },
+            '46.6% is the typical independent bookstore margin (ABA, 2018 data). Type your own if you know it.',
+          )
+        : h('p', { class: 'small muted' }, 'Margin: sales minus what the goods cost you, as a share of sales.'),
+      out,
+      h('p', { class: 'small muted' }, 'Rough guide for planning. Owner only.'),
+    );
+    say();
+    aff = say;
     return card;
   }
 
@@ -704,28 +869,47 @@
         h('p', { class: 'small muted' }, 'Owner only: managers and staff never see this page or your budget.'),
       ),
     );
+    // fixp4 (p11): the stages someone opened stay open when they come back (this device, per person)
+    const OPEN = A.personKey ? A.personKey('ss-os-open:' + site()) : 'ss-os-open:' + site();
+    let opened = null;
+    try {
+      opened = JSON.parse(localStorage.getItem(OPEN) || 'null');
+    } catch (e) {}
     st.forEach((x, i) => {
       const left = x.steps.filter(y => !isDone(y)).length;
-      v.append(
+      const d = h(
+        'details',
+        {
+          class: 'card os-stage',
+          open: (opened ? opened.includes(i) : i + 1 === p.stage && p.next) ? true : null,
+        },
         h(
-          'details',
-          { class: 'card os-stage', open: i + 1 === p.stage && p.next ? true : null },
+          'summary',
+          null,
+          h('b', null, i + 1 + '. ' + x.t),
           h(
-            'summary',
-            null,
-            h('b', null, i + 1 + '. ' + x.t),
-            h(
-              'span',
-              { class: 'small muted' },
-              ' · ' + (x.steps.length - left) + ' of ' + x.steps.length + (left ? '' : ' ✓'),
-            ),
+            'span',
+            { class: 'small muted' },
+            ' · ' + (x.steps.length - left) + ' of ' + x.steps.length + (left ? '' : ' ✓'),
           ),
-          h('ul', { class: 'os-steps' }, x.steps.map(stepRow)),
-          h('p', { class: 'small os-not' }, x.not),
         ),
+        h('ul', { class: 'os-steps' }, x.steps.map(stepRow)),
+        h('p', { class: 'small os-not' }, x.not),
       );
+      // a tap on the heading only (a redraw's own open/close must not count as a choice)
+      d.querySelector('summary').addEventListener('click', () =>
+        setTimeout(() => {
+          const now = [...v.querySelectorAll('details.os-stage')]
+            .map((el, j) => (el.open ? j : -1))
+            .filter(j => j >= 0);
+          try {
+            localStorage.setItem(OPEN, JSON.stringify(now));
+          } catch (e) {}
+        }, 0),
+      );
+      v.append(d);
     });
-    v.append(budgetCard());
+    v.append(affordCard(), budgetCard());
     v.append(
       h(
         'p',
@@ -741,9 +925,9 @@
             ),
       ),
     );
-    if (A.param() === 'budget')
+    if (A.param() === 'budget' || A.param() === 'afford')
       setTimeout(() => {
-        const el = document.getElementById('os-budget');
+        const el = document.getElementById('os-' + A.param());
         if (el) el.scrollIntoView({ block: 'start' });
       }, 0);
   }
@@ -793,5 +977,5 @@
   });
   const B = window.SSBasicsData;
   if (B) B.learnAt = Object.assign(B.learnAt || {}, { openshop: ['cash', 'property', 'structure', 'insurance'] });
-  A.openShop = { stages, where, opening, notSelling, budget };
+  A.openShop = { stages, where, opening, notSelling, budget, data: () => peek() };
 })();

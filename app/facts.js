@@ -274,6 +274,14 @@
   // Other states: the tax department's site (DOR) is the link.
   const LOOKUP = {MN:'https://www.revenue.state.mn.us/sales-tax-rate-calculator', TX:'https://gis.cpa.texas.gov/search/',
     OH:'https://thefinder.tax.ohio.gov/', WI:'https://revenue.wi.gov/Pages/FAQS/pcs-county.aspx'};
+  // fixp4 (p11): the S-211 is Wisconsin's resale certificate. Any other state reads "resale certificate" (its own form).
+  // Text only, for vendor guides, papers and What it takes; links stay as written.
+  const RESALE = [[/\s*\((?:(?:in|for) )?Wisconsin[:,]? (?:form |your )?S-211\)/g, ''], [/\(Wisconsin S-211\)/g, '(your state\'s form)'],
+    [/ The S-211 is Wisconsin's\./g, ''], [/Resale cert \(S-211\)/g, 'Resale certificate'], [/(resale certificate) \(S-211\)/gi, '$1'],
+    [/\bWisconsin seller's permit\b/g, 'seller\'s permit'], [/\bS-211E?\b/g, 'resale certificate']];
+  A.resaleSay = s => typeof s !== 'string' || taxState().wi || !/S-211|Wisconsin seller's/.test(s) ? s : RESALE.reduce((t, [a, b]) => t.replace(a, b), s);
+  A.resaleFix = o => taxState().wi ? o : (function fix(x){ return typeof x === 'string' ? A.resaleSay(x) : Array.isArray(x) ? x.map(fix)
+    : x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fix(v)])) : x; })(o);
   A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code], n = NOTES[code] || {};
     return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '', lookup:LOOKUP[code] || null,
       due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null, city:n.city || '', license:n.license || ''}; };

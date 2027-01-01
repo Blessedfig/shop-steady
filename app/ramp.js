@@ -106,9 +106,9 @@
     founder: {t:'Opening your own store', unit:'Stage', days:[
       {t:'Is this a business?', intro:'Before you sign a lease, check that the numbers can work. Most new stores that close never ran these.', tasks:[
         T('money','Write down your money picture','Your starting money, rent and costs. The app turns them into the sales you need each week.','#/handover/money',15,{auto:ho('money')}),
-        T('ripple','See how prices and margins work','A $20 book might leave you $8. This shows where the rest goes.','#/ripple',15,{basic:true,visit:true,tip:'Move a slider and watch every number it touches. Nothing here is saved or spent.'}),
+        T('ripple','See how prices and margins work','A $20 book might leave you $8. This shows where the rest goes.','#/ripple/price',15,{basic:true,visit:true,tip:'Move a slider and watch every number it touches. Nothing here is saved or spent.'}),
         T('firststock','Choose what to sell first','Compare what you could sell, test one line, then size the first order, so a wrong guess stays small.','#/firststock',20,{auto:() => !!(A.firststock && A.firststock.started())}),
-        T('decide0','Plan the decision to open','Sliders for rent, hours and stock show the break-even and the risk before you commit.','#/decide',20,{auto:decided}),
+        T('decide0','Plan the decision to open','Opening costs, monthly costs and your pay: the sales you need, and what is deducted when.','#/decide/open',20,{auto:decided}),
         L('property','Lease or own the building?','The lease is the biggest contract you will sign. Know what to ask before you do.',5)]},
       {t:'Money to start', intro:'How much you need, where it comes from, and how to not run out in month three.', tasks:[
         L('cash','Cash flow and a safety cushion','Profitable stores still close when the cash runs out. Here is how to see it coming.',5),

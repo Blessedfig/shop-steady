@@ -115,7 +115,7 @@
   // ---------- one guide ----------
   function docChips(needs){
     return h('div',{class:'row gneeds'}, needs.map(k => { const d = G[k]; if (!d) return null;
-      return h('a',{class:'chip', href:'#/guide/'+k, title:d.what}, (d.ic || '📄')+' '+d.short); }));
+      return h('a',{class:'chip', href:'#/guide/'+k, title:d.what}, (d.ic || '📄')+' '+(A.resaleSay ? A.resaleSay(d.short) : d.short)); }));
   }
   // the guide as plain text, for the "Ask about this" assistant
   function guideText(g){
@@ -124,8 +124,14 @@
       ...(g.more || []).map(m => m.t+': '+(m.steps || []).map(st).join(' ')+(m.p ? ' '+m.p : '')), ...(g.expect || []), g.keep || '', ...(g.unsure || []).map(x => 'Not confirmed: '+x)].filter(Boolean).join('\n'); }
   function body(g, opts){
     opts = opts || {};
+    // fixp4 (p11): the S-211 is Wisconsin's: another state's store reads "resale certificate" (facts.js A.resaleFix)
+    const wiForm = g.id === 's211' && A.taxState && !A.taxState().wi;
+    if (A.resaleFix && !wiForm) g = A.resaleFix(g);
     const r = opts.role || myRole(), expert = level() === 'expert', fullBox = h('div',{class:'gbody'}), full = {append:(...xs) => fullBox.append(...xs.flat(9).filter(x => x != null && x !== false))};
     const out = h('div',{class:'gbody gbody-root'});
+    if (wiForm){ const ts = A.taxState(), x = A.stateTaxHelp && ts.code ? A.stateTaxHelp(ts.code) : {};
+      out.append(h('div',{class:'msg'}, 'This guide is for Wisconsin\'s form. ' + (ts.picked ? ts.label : 'Your state') + ' has its own resale certificate: get it from ' + (ts.picked ? ts.label + '\'s' : 'your state\'s') + ' tax department. ',
+        x.site ? ext(x.site, (x.label || 'Your state') + '\'s tax department') : 'Or ask your accountant.')); }
     if (g.what && !expert) out.append(h('p',{class:'small'}, g.what));
     const part = expert && r !== 'customer' ? (partFor(g, r) ? h('p',{class:'small'}, h('b',null,'Your part: '), partFor(g, r)) : null) : yourPart(g, r);
     if (part) out.append(part);
@@ -152,7 +158,8 @@
     const extra = expert ? h('div') : null, more = expert ? {append:(...xs) => extra.append(...xs.flat(9).filter(x => x != null && x !== false))} : full;
     if (g.fields && g.fields.length) full.append(h('h3',null,'Where each answer is'),
       h('table',{class:'tbl small gfields'}, h('thead',null, h('tr',null, h('th',null,'The box asks for'), h('th',null,'Where to find it'))),
-        h('tbody',null, g.fields.map(([f, w]) => h('tr',null, h('td',null, f), h('td',null, w))))));
+        h('tbody',null, g.fields.map(([f, w]) => h('tr',null, h('td',null, f), h('td',null, w,
+          /^Years in business/.test(f) && A.openShop && A.openShop.notSelling() ? h('div',{class:'muted'}, 'Not open yet: pick the lowest choice and write "new store, opening soon" where they let you.') : null))))));
     if (g.steps && g.steps.length) full.append(h('h3',null, expert ? 'Quick steps' : g.stepsTitle || 'Step by step'), stepList(g.steps, g, 's', expert));
     (g.more || []).forEach((m, j) => full.append(h('h3',null, m.t), m.steps ? stepList(m.steps, g, 'm'+j+'-', expert) : '', m.p && !expert ? h('p',{class:'small'}, m.p) : '', expert ? null : pic(m)));
     if (expert){ (g.steps || []).concat(...(g.more || []).map(m => m.steps || [])).forEach(st => { if (st && (st.path || st.form || st.svg)) more.append(h('p',{class:'small'}, st.t), pic(st)); });

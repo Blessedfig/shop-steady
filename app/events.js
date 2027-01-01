@@ -81,6 +81,7 @@
     fundraiser: 'Fundraiser or benefit',
     market: 'Market, festival or downtown event',
     workshop: 'Class or workshop',
+    opening: 'Opening day or grand opening', // fixp4 (p11)
     other: 'Other',
   };
   const GIVING = 'Donations and sponsorships';
@@ -151,7 +152,8 @@
 
   // ---------- plan an event ----------
   function planForm(x) {
-    const v = x || { kind: 'club', price: 0 };
+    // fixp4 (p11): a store not open yet starts on its opening
+    const v = x || { kind: A.openShop && A.openShop.notSelling() ? 'opening' : 'club', price: 0 };
     const f = h(
       'form',
       { class: 'grid g2 evplan' },
