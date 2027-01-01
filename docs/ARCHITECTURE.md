@@ -110,8 +110,12 @@ Locally: `npm install` once, then `npm run lint` (style) and `npm test` (every f
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `code-style.yml`   | ESLint (real mistakes), Prettier (layout, for files that have joined), SQL house rules                                 |
 | `site-check.yml`   | Syntax, feature tests, SQL applies twice, WCAG 2.2 AA accessibility, every screen at every level on phone and computer |
+| `publish.yml`      | Publishes only the website and the app (`tools/build-site.sh`), once Settings > Pages > Source is GitHub Actions       |
 | `guides-check.yml` | The how-to guides' outside links still work                                                                            |
 | `android-test.yml` | The Android wrapper builds                                                                                             |
+
+In a private repository checks cost money, so `site-check.yml` then runs a short `quick` job on each change. Run everything on
+the branch before a release: Actions > Site check > Run workflow.
 
 ## Where to go next
 

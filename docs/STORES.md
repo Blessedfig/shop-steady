@@ -17,6 +17,9 @@ Worth another look at around 50 to 100 stores.
 - `app/stores/<code>.json` holds a store's code, address and public key. Never a name, an email or a secret.
 - `app/store.html` asks for the code. Links with `?store=code` go through it. A device already in use never switches without a tap.
 - `app/stores.js` points the app at the store and keeps everything saved in the browser under that store's name.
+  The demo (`?demo`) has its own names the same way, so it never touches a real store's copy on the device.
+- A tab keeps the store it opened with, so switching the device in one tab doesn't change another that is open.
+- `app/lib/linkask.js`: a link that holds a sign-in asks first, unless that person asked for the email on this device.
 - The timers read their address from the table `project_home` through `fn_url()`. Before, every timer had the home store's address typed in.
 
 ## Set up a store

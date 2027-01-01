@@ -1,0 +1,69 @@
+# Publishes the website and the app, and only those: tools/build-site.sh picks the files, so tests, database files and
+# notes are not on the web. Runs on every merge to main.
+# It waits until it is switched on: Settings > Pages > Build and deployment > Source: "GitHub Actions". Until then
+# GitHub publishes the whole main branch by itself and this job says so and stops. To go back, pick "Deploy from a branch".
+name: Publish site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [Android test build]
+    types: [completed]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+
+jobs:
+  ready:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      how: ${{ steps.on.outputs.how }}
+    steps:
+      - name: Is it switched on?
+        id: on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          how=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          echo "how=$how" >> "$GITHUB_OUTPUT"
+          [ "$how" = workflow ] || echo "::notice::Not switched on yet, so nothing was published from here: GitHub publishes the main branch itself (Settings > Pages > Source)."
+  publish:
+    needs: ready
+    if: needs.ready.outputs.how == 'workflow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/_art/
+      - name: Pick the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download android-test --pattern shop-steady-test.apk --dir "$RUNNER_TEMP"
+          bash tools/build-site.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/shop-steady-test.apk"
+          tar -C "$RUNNER_TEMP/site" -cf "$RUNNER_TEMP/artifact.tar" . # the shape deploy-pages reads, dot files included
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/deploy-pages@v4
+        id: deploy

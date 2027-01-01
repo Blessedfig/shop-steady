@@ -1,7 +1,6 @@
 // Everything at a glance (#/glance): one owner screen for everything the app now watches by itself.
-// Christian, Dec 9 2026, on the things he kept asking Claude to check by hand (vendor replies, declined cards, cancel
-// deadlines, which box is whose, "did we order X?", room bookings, bills coming due): "Yes, a meta screen of data
-// would be great."
+// It gathers the things an owner would otherwise check by hand: vendor replies, declined cards, cancel deadlines, which
+// box is whose, "did we order X?", room bookings, bills coming due.
 //
 // It builds nothing new to watch. It reads what the other screens already know and puts it in one calm order:
 //   Needs you now  : money or books at risk (a vendor cancels on a date, a card was declined, a bill is past due,
@@ -75,13 +74,13 @@
     if (n) A.save();
     return n;
   }
-  // "The Clermont: Above Your Bookstore" -> the unit whose name is in the listing name
+  // "Unit A: Over the Shop" -> the unit whose name is in the listing name
   function unitFromName(listing){
     const units = (((S().upkeep || {})[S().site] || {}).units || []).map(u => typeof u === 'string' ? u : u && u.name).filter(Boolean);
     const l = norm(listing); return units.find(u => l.includes(norm(u).replace(/^the /, ''))) || '';
   }
 
-  // "THE CLERMONT: ABOVE YOUR BOOKSTORE, SLEEPS 2" -> "The Clermont" when no unit is set up to match it
+  // "UNIT A: OVER THE SHOP, SLEEPS 2" -> "Unit A" when no unit is set up to match it
   const listingName = l => String(l || '').split(/[:,–-]/)[0].trim().toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 
   // ---------- gathering ----------

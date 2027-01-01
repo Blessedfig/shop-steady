@@ -100,7 +100,7 @@ ok(D.forGlance().filter(x => x.from === 'Owner duties' && /^Missed: \d+ owner du
       S.tier = 'owner'; if (window.SSRamp) SSRamp.setMode('expert');
       (S.duties = S.duties || {})[S.site] = { since: d(-16), a: { rentals: 'yes', building: 'yes', salesTax: 'quarter', entity: 'llc', llcMonth: '8', cash: 'yes' },
         dates: { insurance: d(24) }, todos: [] };
-      SSDuties.importTodos('Call the credit union: who is on each account, reset the online login | ' + d(-1) + '\nSign pages 3 and 6 of the publisher form and send photos | ' + d(2) + '\nMake the comics distributor login');
+      SSDuties.importTodos('Call the bank about the new card | ' + d(-1) + '\nSign the sample vendor form | ' + d(2) + '\nOrder more gift bags');
       SSApp.save(true); location.hash = '#/duties';
     });
     await page.waitForTimeout(500);
@@ -111,7 +111,7 @@ ok(D.forGlance().filter(x => x.from === 'Owner duties' && /^Missed: \d+ owner du
   let t = await txt();
   ok(/Owner duties/.test(t) && /Missed/.test(t) && /This week/.test(t) && /Coming up/.test(t), 'Owner sees Missed, Today, This week and Coming up');
   ok(/Weekly look back[\s\S]{0,80}Missed [23] times/.test(t), 'A weekly duty missed more than once shows how many times, with each date');
-  ok(/Call the credit union/.test(t) && /Make the comics distributor login/.test(t), 'To-dos show: the late one in Missed, the undated one under My to-dos');
+  ok(/Call the bank about the new card/.test(t) && /Order more gift bags/.test(t), 'To-dos show: the late one in Missed, the undated one under My to-dos');
   if (OUT){ await page.evaluate(() => { const s = document.querySelector('section[aria-label="Missed"]'); window.scrollTo(0, s.getBoundingClientRect().top + scrollY - 70); }); await page.waitForTimeout(200); await page.screenshot({ path: path.join(OUT, 'duties-1-agenda-phone.png') }); await page.evaluate(() => window.scrollTo(0, 0)); }
   if (OUT) await page.screenshot({ path: path.join(OUT, 'duties-2-agenda-full-phone.png'), fullPage: true });
   await page.fill('input[aria-label="New to-do"]', 'Ask the city clerk about the room tax'); await page.click('form.dtadd button'); await page.waitForTimeout(200);
@@ -137,7 +137,7 @@ ok(D.forGlance().filter(x => x.from === 'Owner duties' && /^Missed: \d+ owner du
   await page.evaluate(() => { location.hash = '#/duties'; }); await page.waitForTimeout(300);
   ok(!/Look at Everything at a glance/.test((await page.textContent('section[aria-label="Today"]')).replace(/✓ Look at Everything at a glance/, '')), 'Opening Everything at a glance ticks today\'s "look at it" duty');
   await page.evaluate(() => { SSApp.state().tier = 'manager'; SSApp.save(true); location.hash = '#/duties'; SSApp.route(); }); await page.waitForTimeout(300);
-  ok(!/Call the credit union/.test(await txt()), 'A store manager can\'t see the owner\'s duties or to-dos');
+  ok(!/Call the bank about the new card/.test(await txt()), 'A store manager can\'t see the owner\'s duties or to-dos');
   ok(page.errs.length === 0, 'No page errors' + (page.errs.length ? ': ' + page.errs.join(' | ') : ''));
   if (OUT){ const d = await mk({ width: 1280, height: 900 }); await d.screenshot({ path: path.join(OUT, 'duties-6-desktop.png'), fullPage: true }); }
   await br.close(); done();

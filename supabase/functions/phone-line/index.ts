@@ -150,7 +150,13 @@ async function think(s: Any, caller: Any, lines: Line[], site: string, lookups: 
       model: MODEL,
       max_tokens: 600,
       output_config: { effort: "low" },
-      system: [{ type: "text", text: P.systemPrompt(s, caller, today(), d), cache_control: { type: "ephemeral" } }],
+      system: [
+        {
+          type: "text",
+          text: P.systemPrompt(s, caller, today(), d, P.knows(caller, lines)),
+          cache_control: { type: "ephemeral" },
+        },
+      ],
       tools: [P.RESPOND_TOOL as Any],
       tool_choice: { type: "tool", name: "respond" },
       messages: P.toMessages(lines) as Any,
@@ -187,6 +193,8 @@ async function saveRequest(
 ) {
   const qty = Math.min(99, Math.max(1, Number(r.qty) || 1));
   const phone = r.callback && !/caller/i.test(String(r.callback)) ? (P.e164(r.callback) ?? fromPhone) : fromPhone;
+  // Texts only go to the number they called from. For any other number a person checks it and sends the link.
+  const textOk = r.text_ok === true && !!fromPhone && phone === fromPhone;
   const m = r.item_key ? lookups.get(String(r.item_key)) : null;
   let match: Any = null;
   if (m) {
@@ -210,7 +218,7 @@ async function saveRequest(
     budget: Number.isFinite(Number(r.budget)) && r.budget ? Number(r.budget) : null,
     need_by: r.need_by ? String(r.need_by).slice(0, 80) : null,
     notes: r.notes ? String(r.notes).slice(0, 600) : null,
-    text_ok: r.text_ok === true && !!phone,
+    text_ok: textOk,
     item_key: match?.item_key ?? null,
     title: match?.title ?? null,
     vendor_id: match?.vendor_id ?? null,
@@ -225,12 +233,14 @@ async function saveRequest(
       match?.in_store > 0
         ? "On the shelf when they called: pull it and set it aside."
         : match
-          ? null
+          ? r.text_ok === true && !textOk
+            ? "They asked for a text at another number. Check the number, then send the deposit link yourself."
+            : null
           : "No catalog match: find it and call back with a price.",
   };
   const { error } = await admin.from("phone_requests").insert(row);
   if (error) console.error("save request", error.message);
-  if (caller?.id && (r.text_ok === true || r.text_ok === false))
+  if (caller?.id && phone === fromPhone && (r.text_ok === true || r.text_ok === false))
     await admin.from("phone_callers").update({ text_ok: r.text_ok }).eq("id", caller.id);
 }
 
@@ -376,10 +386,50 @@ async function textDepositLink(req: Any, s: Any) {
     to_phone: req.phone,
     channel: "sms",
     body:
-      `Hi${req.name ? " " + req.name : ""}, it's the order robot from ${s.store_name ?? "the store"}. ${req.title ?? req.item}: deposit $${Number(req.deposit).toFixed(2)}` +
+      `Hi${P.textName(req.name) ? " " + P.textName(req.name) : ""}, it's the order robot from ${s.store_name ?? "the store"}. ${req.title ?? req.item}: deposit $${Number(req.deposit).toFixed(2)}` +
       `${left > 0 ? `, then $${left.toFixed(2)} plus tax at pickup` : ""}. Pay here (good for 23 hours): ${link} Rather pay at the counter? That works too.`,
   });
   return link;
+}
+
+// After a call: one deposit link by text, to the number that called. The rest of the call's orders, and any past the
+// day's limit, wait on the Requests screen with a note, and a person sends those.
+const TEXTS_A_DAY = 20,
+  TEXTS_A_NUMBER = 3;
+async function textAfterCall(callSid: string, from: string | null, s: Any) {
+  const { data: all } = await admin.from("phone_requests").select("*").eq("call_sid", callSid).order("created_at");
+  const quoted = ((all ?? []) as Any[]).filter(r => r.status === "quoted" && r.text_ok === true && r.phone === from);
+  if (!from || !quoted.length) return;
+  // Twilio may tell us twice that the call ended, even at the same moment. A key can go in only once, so one of them sends.
+  const { error: taken } = await admin.from("ok_seen").insert({ ref: "phone-text:" + callSid.slice(0, 80) });
+  if (taken?.code === "23505") return;
+  const { data: day, error } = await admin
+    .from("phone_requests")
+    .select("phone")
+    .eq("site", s.site)
+    .gte("link_sent_at", new Date(Date.now() - 864e5).toISOString())
+    .limit(TEXTS_A_DAY);
+  const full =
+    !!taken ||
+    !!error ||
+    (day ?? []).length >= TEXTS_A_DAY ||
+    (day ?? []).filter(r => r.phone === from).length >= TEXTS_A_NUMBER;
+  let texted = (all ?? []).some((r: Any) => r.link_sent_at);
+  for (const r of quoted) {
+    if (!texted && !full) {
+      texted = true;
+      try {
+        if (await textDepositLink(r, s)) continue;
+      } catch (e) {
+        console.error("deposit link", (e as Error).message);
+      }
+    }
+    if (!r.auto_note)
+      await admin
+        .from("phone_requests")
+        .update({ auto_note: "No deposit link was texted for this one. Send it yourself with the button here." })
+        .eq("id", r.id);
+  }
 }
 
 // ---------- outbox ----------
@@ -468,7 +518,7 @@ async function appStep(req: Request, step: string) {
     : P.dayOff(s);
   if (!lines.length)
     return json({
-      lines: [{ role: "robot", text: d.on ? P.dayOffGreeting(s, caller, d) : P.greeting(s, caller) }],
+      lines: [{ role: "robot", text: d.on ? P.dayOffGreeting(s, d) : P.greeting(s) }],
       action: "continue",
     });
   const lookups = new Map<string, Any>();
@@ -513,7 +563,7 @@ async function callStep(req: Request, step: string) {
     const caller = await callerFor(s.site, from, true);
     const d = P.dayOff(s);
     const vip = d.on && caller?.vip && P.mayRing(s, "vip");
-    const hello = vip ? P.vipRing(s, caller) : d.on ? P.dayOffGreeting(s, caller, d) : P.greeting(s, caller);
+    const hello = vip ? P.vipRing(s) : d.on ? P.dayOffGreeting(s, d) : P.greeting(s);
     await admin.from("phone_calls").upsert({
       sid: callSid,
       site: s.site,
@@ -725,21 +775,7 @@ async function callStep(req: Request, step: string) {
 
   if (step === "status") {
     await save({ ended_at: new Date().toISOString(), outcome: call.outcome ?? "hangup" });
-    if (s.texts_on !== false && Deno.env.get("PHONE_STRIPE_KEY")) {
-      const { data: reqs } = await admin
-        .from("phone_requests")
-        .select("*")
-        .eq("call_sid", callSid)
-        .eq("status", "quoted")
-        .eq("text_ok", true);
-      for (const r of (reqs ?? []) as Any[]) {
-        try {
-          await textDepositLink(r, s);
-        } catch (e) {
-          console.error("deposit link", (e as Error).message);
-        }
-      }
-    }
+    if (s.texts_on !== false && Deno.env.get("PHONE_STRIPE_KEY")) await textAfterCall(callSid, call.from_phone, s);
     return new Response("ok");
   }
   return new Response("unknown step", { status: 404 });

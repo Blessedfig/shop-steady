@@ -171,7 +171,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await kiosk(true);
     // the person was typing when the tablet locked: the count's own draft and the lock draft both hold numbers
     await page.evaluate(P => { localStorage.setItem('ss-till-out-w25s', JSON.stringify({ b20: '5' }));
-      localStorage.setItem('ss-lockdraft', JSON.stringify({ id: P.id, hash: '#/till/out', vals: { 'b20#1': '5', 'b10#1': '3', 'b5#1': '1' }, at: Date.now() })); }, P);
+      localStorage.setItem('ss-lockdraft', JSON.stringify({ id: P.id, hash: '#/till/out', vals: { 'Finish my drawer: b20#1': '5', 'Finish my drawer: b10#1': '3', 'Finish my drawer: b5#1': '1' }, at: Date.now() })); }, P);
     await go('#/till/out', 'staff');
     const f = page.locator('main form:has(button:text-is("Finish my drawer"))');
     await f.locator('input[name="b10"]').fill('7'); await f.locator('input[name="b1"]').fill('4');

@@ -24,7 +24,7 @@
       const sd = A.daySales ? await A.daySales.shopDays(wk, end) : null;
       const x = sd && !sd.days.size ? {net:0, cogs:0, covered:0, missing:0, orders:0, lines:0} : A.demoSales(wk, end);
       x.days = sd ? [...sd.days] : []; return mix(x); }
-    if (!A.sb) return mix(null);
+    if (!A.sb || !A.shopHere(S().site)) return mix(null); // two places: Shopify's sales count at the first
     const r = await A.sb.from('shopify_order_lines').select('day,order_id,variant_id,qty,net').gte('day', wk).lt('day', end).eq('cancelled', false).limit(5000);
     if (r.error) throw r.error;
     const lines = r.data || [], ids = [...new Set(lines.map(l => l.variant_id).filter(Boolean))];
@@ -597,15 +597,16 @@
       const wk = weekStart(pick.value), [a, b] = await pair(wk);
       const src = A.fillIn && !A.demo ? await A.fillIn.status('week') : [], shop = src.find(x => x.id === 'sales'), noShop = !!(shop && shop.state === 'missing');
       const empty = (!a.s || !a.s.lines) && !a.l.cost && !a.o && (!b.s || !b.s.lines) && !b.l.cost && !b.o;
+      const away = !A.shopHere(S().site) && A.daySales && await A.daySales.shopOn() ? h('p',{class:'small shopaway'}, A.shopElse()) : '';
       if (empty && !A.demo){ // nothing in at all: say what fills it instead of a table of $0.00
         box.replaceChildren(h('h2',null,'Nothing to add up for this week yet'),
           h('p',null, noShop ? (shopReg() ? 'Sales come from Shopify, which isn\'t connected yet, or from the days you type on Today\'s sales.' : 'Sales come from the days you type on Today\'s sales.') + ' Labor comes from the time clock and other costs from Expenses. As soon as any of them is in, this fills itself.'
-            : 'No sales, hours or expenses landed in the week of '+A.fmtDate(wk)+'. Pick another week above, or check that the store was open.'),
+            : 'No sales, hours or expenses landed in the week of '+A.fmtDate(wk)+'. Pick another week above, or check that the store was open.'), away,
           noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
       const tb = noShop ? null : await taxBits(a);
       if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && A.books && A.books.isOwner && A.books.isOwner()) a.stockSrc = await A.books.compute(+a.wk.slice(0, 4), S().site).then(c => c.cogsSrc || '').catch(() => null);
-      box.replaceChildren(noShop ? '' : await lastRes(wk), freeLine(a, tb) || missSales(a), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), owedStock(), notes(a));
+      box.replaceChildren(noShop ? '' : await lastRes(wk), freeLine(a, tb) || missSales(a), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), away, owedStock(), notes(a));
       // fixw35 (a03): from Money's "Pay not counted yet: Type hours ›", the hours box opens
       if (A.weekHrsOpen){ A.weekHrsOpen = false; const d = box.querySelector('details.weekhrsbox'); if (d){ d.open = true; setTimeout(() => d.scrollIntoView({block:'center'}), 0); } }
       if (noShop){ const ex = example(); if (ex) v.append(ex); }

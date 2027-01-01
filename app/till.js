@@ -8,8 +8,7 @@
 //   - Only someone who passed Cash training can count a drawer in.
 //   - Safe log (store manager and owner): drops waiting to be checked, deposits to the bank, other money out and
 //     safe counts. It is a private area in the database (supabase/private-areas.sql), so staff phones never get it.
-//   - Quick close (Christian, Dec 24 2026: a full count "takes a lot out of a shift"; "keeping it at 100 ... honor
-//     system locking it"): the owner or manager can switch it on. Nobody counts in. At closing the float stays in the
+//   - Quick close (some stores don't count every shift): the owner or manager can switch it on. Nobody counts in. At closing the float stays in the
 //     drawer, the rest goes in a dated envelope, and one typed amount is checked against the register's cash. The
 //     float itself is counted once a week, and a full count is one tap away. It saves a normal finished shift
 //     (quick: true), so Drawer counts, the Safe log and over/short all keep working.
@@ -238,6 +237,7 @@
     }
   }; // counting takes a while: keep them tapped in
   const isMgr = () => MGR.includes(actor().tier);
+  const canSet = () => isMgr() && !A.lowLogin(); // reviews and drawer settings: the tablet's own login can't save them
   // Anchor 11 (a08): a manager's drawer note goes to the owner, not "the manager" (themselves)
   const noteFor = () =>
     actor().tier === 'owner'
@@ -699,7 +699,7 @@
   };
   function countForm(label, onDone, hint, draft, extra) {
     const total = h('b', null, '$0.00'),
-      f = h('form', { class: 'grid' });
+      f = h('form', { class: 'grid', 'data-boxes': label + ': ' }); // a redraw never carries count-in numbers into the count-out
     const keep = () => {
       if (!draft) return;
       const d = {};
@@ -2270,9 +2270,9 @@
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
                   // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
-                  isMgr() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
+                  canSet() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
                   // fixw40 (r02): one review action. It saves the typed words (if any), marks it reviewed and says so.
-                  isMgr() && toReview(x, st.allow) && !ownCount(countNames(x))
+                  canSet() && toReview(x, st.allow) && !ownCount(countNames(x))
                     ? reviewForm(
                         t => {
                           const at = new Date().toISOString();
@@ -2292,7 +2292,8 @@
           : null,
       ),
     );
-    if (isMgr()) {
+    if (isMgr() && !canSet()) v.append(A.ownPhone('Review counts and change the drawer settings'));
+    if (canSet()) {
       v.append(
         quickOffer(st),
         h(

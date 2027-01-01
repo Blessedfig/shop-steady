@@ -10,7 +10,8 @@ The app side is **Customers › Phone orders** (Grow area, managers and the owne
 ## How a call goes
 
 1. **Greeting (always the same few lines, never made up by the AI).** Every one says "robot" in the first breath.
-   Repeat callers are greeted by name, with their last order ("By the way, Dune is waiting for you at the counter").
+   It uses no name and no title until the caller says their name or the title (caller ID can be faked). Then a repeat
+   caller hears about their last order ("By the way, Dune is waiting for you at the counter").
 2. **The conversation (Claude Haiku).** One question at a time, plain words, no tech talk. It collects what they want,
    how many, their name, callback number, budget and when they need it.
 3. **Look-up.** It searches your title catalog (and ISBNs read out loud), checks what's on your shelf, picks the best
@@ -76,8 +77,7 @@ No stored passwords and no logging into vendor sites for you, by design. The mos
 >
 > **Robot:** Thanks for calling, Abby. I'll go back to sitting by the phone. Literally. I'm plugged into it. Goodbye!
 
-Next time Abby calls: "Well, look who it is. Abby! It's the order robot at The Blessed Fig Tree. I remember you, which
-is either sweet or a little spooky. By the way, Little House in the Big Woods is waiting for you at the counter."
+Next time Abby calls and says her name: "Abby! I remember you, which is either sweet or a little spooky. By the way, Little House in the Big Woods is waiting for you at the counter."
 
 **Cheekiness setting** (Settings tab): Mild (polite, a light joke now and then), Medium (above), Spicy (a robot with a
 big ego, jokes in most replies). At every level: it says it's a robot first, admits it whenever asked, and the jokes are

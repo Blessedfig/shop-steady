@@ -130,7 +130,7 @@ The `mailbox` function reads the Zoho mailbox every 30 minutes for shipping emai
 The timer runs only after Shopify is connected (it reuses that timer key).
 
 **Order and bill emails (Email watch).** The same run also keeps every order, shipping, receipt and bill email from Faire,
-PRH, Amazon, eBay, AbeBooks, U.S. Bank, CoVantage, Shopify and the utility in `order_mail` (run `supabase/order-watch.sql`).
+PRH, Amazon, eBay, AbeBooks, U.S. Bank, some credit unions, Shopify and the utility in `order_mail` (run `supabase/order-watch.sql`).
 The app reads them with the "Are my orders all in?" and "Bills and accounts" readers when a manager opens it.
 A second mailbox: add `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` (Google OAuth client, scope
 `gmail.readonly` only), or simply forward vendor mail from Gmail to the store inbox with a Gmail filter.

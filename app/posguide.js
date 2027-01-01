@@ -179,7 +179,7 @@
         handsFree ? '⏹ Stop talking' : '🎧 Talk me through it') : ''));
     if (handsFree) setTimeout(readNow, 150);
     if (g.check) v.append(checkCard(g));
-    v.append(h('p',{class:'small muted'}, 'Steps from ', h('a',{href:g.src, target:'_blank', rel:'noopener'}, 'Shopify\'s help page'), ', checked ' + g.checked + '. Shopify changes POS often; if a button looks different, tap I\'m stuck.'));
+    v.append(h('p',{class:'small muted'}, 'Steps ', ...(g.src ? ['from ', h('a',{href:g.src, target:'_blank', rel:'noopener'}, 'Shopify\'s help page')] : ['for this app\'s own button']), ', checked ' + g.checked + '. Shopify changes POS often; if a button looks different, tap I\'m stuck.'));
   }
   function showStuck(box, g, st){
     box.replaceChildren(h('div',{class:'card soft small'},

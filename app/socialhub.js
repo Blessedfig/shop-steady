@@ -33,8 +33,7 @@
     youtube:  {t:'YouTube', ic:'▶️', base:'https://www.youtube.com/@'},
     twitch:   {t:'Twitch', ic:'🟣', base:'https://www.twitch.tv/'}
   };
-  // Video and going live (Christian set up a Wi-Fi store camera, Dec 20 2026, for TikTok/Facebook videos and Twitch
-  // streams). Each network's own upload or live page; the camera or OBS streams there with the key the network gives.
+  // Video and going live (TikTok and Facebook videos, Twitch streams). Each network's own upload or live page; the camera or OBS streams there with the key the network gives.
   const VIDEO = [
     ['tiktok','Post a video','https://www.tiktok.com/tiktokstudio/upload'],
     ['facebook','Post a reel or go live','https://www.facebook.com/live/producer'],

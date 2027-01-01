@@ -4,8 +4,7 @@
 const LO = (() => { const window = undefined; const module = {exports:{}}; const exports = module.exports;
   const require = p => {  throw new Error('not bundled: ' + p); };
 // Order a customer's list (a Christmas list, a teacher's class list, a grandparent's "one book for each grandkid").
-// Christian, Dec 5 2026, after a customer's handwritten 14-kid Christmas list was sourced by hand: "We need the app
-// to do this. Without AI." So everything here is rules, lookups and the store's own data:
+// No AI: everything here is rules, lookups and the store's own data:
 //   1. Type, paste or scan the list. One line per book; "Ana: House of Hades", an ISBN, "x2" all work.
 //   2. Shelf first: Shopify's count for each book (the store's synced stock, or the Shopify file from Stock count).
 //   3. Each line is Order / From shelf / Sold now / Skip. Lines on the shelf start as From shelf.
@@ -328,14 +327,14 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     ss: ['ssd', 'faire', 'amazon'],
     scholastic: ['scholastic', 'faire', 'amazon'],
     harper: ['faire', 'amazon', 'ebay'],
-    macmillan: ['faire', 'amazon'], // Macmillan's Faire shop until the direct account is signed (Dec 6 2026)
+    macmillan: ['faire', 'amazon'], // Macmillan's Faire shop until a store has a direct account
     sourcebooks: ['amazon'],
     other: ['bookazine', 'amazon', 'ebay'],
   };
-  // How Faire ships, per publisher (real Faire orders, Nov 2026): Harper and stalled S&S took about 2 weeks.
+  // How Faire usually ships, per publisher, in days.
   const FAIRE_LEAD = { harper: 14, viz: 14, ss: 14, scholastic: 10, yen: 7, hachette: 7 };
-  // Each publisher's Faire shop: wholesale as a share off list, and the brand's order minimum (Faire search, Dec 11
-  // 2026: In the Devil Wind $10 of $20 MSRP, HarperCollins $200 min; S&S, Hachette, Scholastic $150; Macmillan $100).
+  // Each publisher's Faire shop: wholesale as a share off list, and the brand's order minimum (Faire search, Dec
+  // 2026: half off list; HarperCollins $200 min; S&S, Hachette, Scholastic $150; Macmillan $100).
   // A one-book customer order rides along with the next order from that shop unless the owner fills it up now.
   const FAIRE_SHOP = {
     harper: { off: 0.5, min: 200, shop: 'HarperCollins' },
@@ -378,8 +377,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     return { pick: open[0] || 'amazon', fallbacks: open.slice(1), skipped };
   }
   // ---------- the "checked" trail: every vendor, in the store's order, for every book ----------
-  // Christian, Dec 5 2026, on the hand-sourced list: "Like checked penguin house and faire? See this is the issue."
-  // So each book shows PRH, then Faire, then Amazon Business, then eBay / AbeBooks, each with what was found and how
+  // Each book shows PRH, then Faire, then Amazon Business, then eBay / AbeBooks, each with what was found and how
   // the app knows: the vendor's data feed (Title search), the person's own check (one tap, dated), or a store rule
   // (account not open, never-buy list). A book can't be ordered from a later vendor while an earlier one is unchecked.
   const CHECK_ORDER = ['prh', 'ssd', 'hbg', 'scholastic', 'faire', 'bookazine', 'amazon', 'ebay', 'abebooks'];
@@ -747,9 +745,8 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     return out;
   }
   // ---------- the running order list: everything waiting to be ordered, by vendor ----------
-  // Christian, Dec 5 2026: "Then we should have a larger ordering list going." Customer list lines, special orders still
-  // "To order", restock and counter asks wait under the vendor they should come from. A closed account (Faire unpaid,
-  // S&S/Hachette/Scholastic not open yet) keeps its lines waiting, so when it opens the whole batch goes in one order
+  // Customer list lines, special orders still "To order", restock and counter asks wait under the vendor they should
+  // come from. A closed or paused account keeps its lines waiting, so when it opens the whole batch goes in one order
   // (and opening-order minimums are easier to reach).
   const vendorOf = name => {
     const n = String(name || '');
@@ -2912,7 +2909,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
             ? h(
                 'p',
                 { class: 'small muted' },
-                'Faire lead times by publisher when you leave this as is: Harper and S&S about 14 days, Scholastic 10, Hachette/Yen 7 (real Faire orders, Nov 2026).',
+                'Faire lead times by publisher when you leave this as is: Harper and S&S about 14 days, Scholastic 10, Hachette/Yen 7 (typical, checked Nov 2026).',
               )
             : null,
         ),
@@ -2966,9 +2963,7 @@ return module.exports; })();
 const WB = (() => { const window = undefined; const module = {exports:{}}; const exports = module.exports;
   const require = p => { if (p.endsWith('listorder.js')) return LO; throw new Error('not bundled: ' + p); };
 // "Order a book for a customer": one book, one customer, while they are still standing at the counter.
-// Christian, Dec 5 2026, after a sale was lost because about a week
-// was too slow: "We need an auto request for this."
-//   1. When do they need it? Asked FIRST, because speed decided that sale.
+//   1. When do they need it? Asked FIRST, because speed often decides the sale.
 //   2. What did they ask for? Type it, paste the text from a screenshot of a search (on a phone, press and hold the text in
 //      the photo and Copy), scan the barcode, or (optional, AI) send the photo and the app reads the titles off it.
 //   3. Pick the edition. If the search showed several books with that name, the screen says so: ask which one they mean.
@@ -3584,7 +3579,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     if (o && o.id === 'direct' && o.cost == null) no.push("Wait for the publisher's quote.");
     return { ok: !no.length, why: no };
   }
-  // ---------- which book, which edition (Christian, Dec 9 2026, testing Huck Finn for a customer) ----------
+  // ---------- which book, which edition (Dec 9 2026) ----------
   // "There's so many versions it is a confusing mess. We should probably scan our publishers and vendors first."
   // So: the store's own shelf and vendor lists come first; then different BOOKS are kept apart from EDITIONS of the
   // same book; then only editions a store can actually order new are shown (an ISBN, printed recently, in English,
@@ -6309,8 +6304,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
   // ---------- paid pay links order themselves ----------
-  // Christian, Dec 11 2026: "Tell him you will automatically order it when he
-  // purchases it." So when a link's Shopify order shows paid, the request is approved on its own and goes on the order
+  // When a link's Shopify order shows paid, the request is approved on its own and goes on the order
   // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
   // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).
   const autoOn = () => {

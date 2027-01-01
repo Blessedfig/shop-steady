@@ -53,9 +53,11 @@ const T = {
   phone_calls: [],
   phone_requests: [],
   phone_outbox: [],
+  ok_seen: [],
   shopify_conn: [{ id: 1, cron_key: 'k' }],
 };
-const PK = { phone_calls: 'sid', phone_settings: 'site' };
+const PK = { phone_calls: 'sid', phone_settings: 'site', ok_seen: 'ref' };
+let slow = 0; // how long the pretend Stripe takes
 let seq = 1;
 class Q {
   constructor(t) {
@@ -77,6 +79,10 @@ class Q {
   }
   lt(c, v) {
     this.f.push(r => r[c] < v);
+    return this;
+  }
+  gte(c, v) {
+    this.f.push(r => r[c] != null && r[c] >= v);
     return this;
   }
   order() {
@@ -122,6 +128,7 @@ class Q {
     if (this.op === 'insert' || this.op === 'upsert') {
       const out = this.rows.map(r => {
         const ex = r[pk] != null && tab.find(x => x[pk] === r[pk]);
+        if (ex && this.t === 'ok_seen') return null;
         if (ex) return Object.assign(ex, r);
         const row = { ...r };
         if (row[pk] == null)
@@ -134,6 +141,7 @@ class Q {
         tab.push(row);
         return row;
       });
+      if (out.includes(null)) return { data: null, error: { code: '23505', message: 'duplicate key' } };
       return { data: this.one ? out[0] : out, error: null };
     }
     let rows = tab.filter(r => this.f.every(f => f(r)));
@@ -207,6 +215,8 @@ globalThis.__stripeMod = {
         sessions: {
           create: async p => {
             sessions.push(p);
+            if (slow) await new Promise(r => setTimeout(r, slow));
+            if (slow < 0) throw new Error('Stripe is down');
             return { id: 'cs_1', url: 'https://pay.example/cs_1' };
           },
         },
@@ -377,9 +387,19 @@ assert(rpcs.find(x => x[0] === 'phone_tell')[1].p_sms.includes('is ordered'));
 r = await twilio('voice', { CallSid: 'CA2' }, true);
 assert.strictEqual(r.status, 403);
 
-// 8. Second call: greeted by name, remembers the order. Silence three times -> polite hang-up.
+// 8. Second call from the same number: no name and no order until the caller says who they are. Silence three times ->
+// polite hang-up.
 r = await twilio('voice', { CallSid: 'CA3' });
-assert(r.text.includes('Abby Yoder') && /robot/i.test(r.text), r.text);
+assert(!/Abby|Yoder|Dune/.test(r.text) && /robot/i.test(r.text), r.text);
+await twilio('voice', { CallSid: 'CA3b' });
+script.push(
+  { say: 'What name is it under?', action: 'continue' },
+  { say: 'It is on its way, Abby.', action: 'continue' },
+);
+await twilio('turn', { CallSid: 'CA3b', SpeechResult: 'Is my order in yet?' });
+assert(!/Abby|Yoder|Dune/.test(JSON.stringify(seen.at(-1))), 'the AI is not told who has this number');
+await twilio('turn', { CallSid: 'CA3b', SpeechResult: 'This is Abby.' });
+assert(/Abby Yoder/.test(seen.at(-1).system[0].text) && /Dune/.test(seen.at(-1).system[0].text), 'then it knows them');
 for (let i = 0; i < 2; i++) {
   r = await twilio('turn', { CallSid: 'CA3', SpeechResult: '' });
   assert(r.text.includes('<Gather'));
@@ -527,4 +547,49 @@ assert(
   r.text.includes('<Gather') &&
     T.phone_requests.some(x => x.kind === 'message' && x.item === 'Card processing offer' && !x.while_away),
 );
+// 12. Texts after a call: only to the number that called, one a call, and a limit a day.
+{
+  const order = async (sid, from, reqs, times = 1) => {
+    await twilio('voice', { CallSid: sid, From: from });
+    // a call that already looked Dune up
+    T.phone_calls.find(c => c.sid === sid).messages.push({ role: 'lookup', q: 'Dune', text: JSON.stringify([DUNE]) });
+    for (const q of reqs) {
+      script.push({
+        say: 'Saved.',
+        action: 'save_request',
+        caller_name: q.name ?? 'Dale',
+        request: { item: 'Dune', item_key: DUNE.item_key, qty: 1, text_ok: true, callback: q.callback ?? 'caller id' },
+      });
+      await twilio('turn', { CallSid: sid, From: from, SpeechResult: 'Dune please, texts are fine.' });
+    }
+    for (let i = 0; i < times; i++) await twilio('status', { CallSid: sid, From: from, CallStatus: 'completed' });
+    return T.phone_requests.filter(x => x.call_sid === sid);
+  };
+  const texts = () => T.phone_outbox.filter(x => /deposit \$/.test(x.body));
+  T.phone_requests.forEach(x => delete x.link_sent_at);
+  let n = texts().length;
+  let got = await order('CB1', '+17155550120', [{ callback: '715 555 0199' }]);
+  assert(got[0].phone === '+17155550199' && got[0].text_ok === false && /another number/.test(got[0].auto_note));
+  assert.strictEqual(texts().length, n, 'another number: nothing is texted by itself');
+  got = await order('CB2', '+17155550121', [{ name: 'your bank: call 555 0100' }, {}, {}], 2);
+  assert.strictEqual(texts().length, n + 1, 'three orders on one call, told twice that it ended: one text');
+  assert(texts().at(-1).to_phone === '+17155550121' && texts().at(-1).body.startsWith("Hi, it's the order robot"));
+  assert(got[1].status === 'quoted' && /Send it yourself/.test(got[1].auto_note), 'the others wait for a person');
+  // told at the same moment, while Stripe is slow: still one
+  slow = 40;
+  await order('CB6', '+17155550123', [{}], 0);
+  const ends = () => twilio('status', { CallSid: 'CB6', From: '+17155550123', CallStatus: 'completed' });
+  await Promise.all([ends(), ends()]);
+  assert.strictEqual(texts().filter(x => x.to_phone === '+17155550123').length, 1, 'told twice at once: one text');
+  slow = -1;
+  got = await order('CB7', '+17155550124', [{}]);
+  assert(/Send it yourself/.test(got[0].auto_note), 'the link could not be made: a person is told');
+  slow = 0;
+  T.phone_requests.filter(x => x.call_sid === 'CB6').forEach(x => delete x.link_sent_at);
+  n++;
+  for (let i = 0; i < 4; i++) await order('CB3' + i, '+17155550122', [{}]);
+  assert.strictEqual(texts().filter(x => x.to_phone === '+17155550122').length, 3, 'one number: three a day');
+  for (let i = 0; i < 20; i++) await order('CB4' + i, '+171555502' + (10 + i), [{}]);
+  assert.strictEqual(texts().length, n + 20, 'and twenty a day in all');
+}
 console.log('phone-line function: all checks passed');

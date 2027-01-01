@@ -63,7 +63,7 @@ window.SSRegion = (function(){
         {say:'Come with?', src:'North Central dialect (Antigo regional culture and population studies, weak: region extrapolated to Antigo)', ok:true, by:"Christian, Dec 6 2026"},
         {say:'Bring it with.', src:'same', ok:true, by:"Christian, Dec 6 2026"},
         {say:'How goes it?', src:'same', ok:true, by:"Christian, Dec 6 2026"},
-        // Wisconsin Englishes Project and Salmons, via the Midwest research doc (claude.ai/artifact/5vTSaTcU9qtbdTBe4zbqt1).
+        // Wisconsin Englishes Project and Salmons, via our Midwest research notes.
         // Grammar features first; never spell an accent; the strongest local voice goes to the warmest, smartest character.
         {say:'Come here once.', note:'"once" as a softener (German mal)', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
         {say:'Is the coffee on yet?', note:'"yet" meaning still', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},

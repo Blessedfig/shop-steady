@@ -16,7 +16,7 @@
 //   copy     Business details fields the form asks for, shown with Copy buttons (never typed into the site for you)
 //   url/urlT the official page (never a paid filing service), guide: the how-to guide id in guides-data.js, paper: papers kit id
 //   say      [cast id, line] one line that teaches the point people get wrong (the PURPOSE rule: no decoration)
-//   example  how a real Antigo store did it (no numbers, names or ids)
+//   example  a made-up example of how it goes
 //   unsure   what we could not confirm on the official page
 //   src      source keys (SRC)
 // Nothing here files anything. The owner opens the official page and presses Submit themselves.
@@ -153,7 +153,7 @@
         ['Also search the name on the web and Facebook in your area.','The state only checks state records. A shop with the same name one town over can still confuse customers.'],
         ['Optional: register a Wisconsin trademark for your logo or name with DFI.','It is cheap protection for a local brand; a federal trademark is a bigger, later step.']],
       url:'https://dfi.wi.gov/apps/CorpSearch/Search.aspx', urlT:'DFI Business Entity Search',
-      example:'The first store on this app registered Wisconsin trademarks for its two logos the same summer it formed its LLC.',
+      example:'A shop with a name and two logos can register each one with the state in the same season it forms its LLC.',
       src:['dfiOnline']},
 
     // ---------- 2. make it official ----------
@@ -168,7 +168,7 @@
       copy:['legal_name','street','city','zip','contact_name'],
       url:'https://dfi.wi.gov/apps/CorpFormation/directions.aspx?type=12', urlT:'DFI: Articles of Organization (Form 502)', paper:'articles',
       say:['margot','Separate on paper only works if it\'s separate in practice. One business bank account, from day one.'],
-      example:'The first store on this app filed its LLC online in August 2022, the same summer it registered for sales tax.',
+      example:'A shop can file its LLC online and register for sales tax in the same month.',
       src:['dfiFees','dfiOnline']},
     {id:'ein', stage:'official', lv:'federal', who:'IRS', ic:'🏛️', t:'Get your EIN (federal tax number)', kind:'do', show:() => true,
       why:'Banks, vendors and payroll all ask for it, and it keeps your Social Security number off every form you hand out. It is free and takes one sitting.',
@@ -179,7 +179,7 @@
         ['Save the letter right away and type the number into Business details.','A lost letter means a phone call to the IRS for a 147C letter.']],
       copy:['legal_name','street','city','zip','contact_name'], guide:'ein', paper:'ein',
       url:'https://www.irs.gov/businesses/small-businesses-self-employed/get-an-employer-identification-number', urlT:'IRS: get an EIN',
-      example:'The first store on this app got its EIN letter in September 2022, a few weeks after its LLC.',
+      example:'A shop that forms its LLC first can apply for the EIN the same week, using the exact name on the LLC papers.',
       src:['irsEin']},
     {id:'boi', stage:'official', lv:'federal', who:'FinCEN (U.S. Treasury)', ic:'🛡️', t:'Beneficial ownership report: not needed', kind:'clear', show:a => a.entity !== 'sole',
       why:'Since August 2026, companies formed in the U.S. don\'t file this report. Letters and websites that still charge you to "file your BOI" are selling you nothing. Knowing this saves you the fee and the worry.',
@@ -201,7 +201,7 @@
         ['Type the permit number into Business details.','The S-211 and many vendor forms ask for it.']],
       copy:['legal_name','ein','street','city','zip','phone','email'], guide:'permit', paper:'permit', renew:'Every 2 years ($10). The state mails a notice the month before.',
       url:'https://tap.revenue.wi.gov/BTR/', urlT:'Wisconsin Business Tax Registration',
-      example:'The first store on this app finished its One Stop registration in July 2022, before it even had its EIN, and the account number arrived by email.',
+      example:'A shop registers online, saves the confirmation number, and waits for the account number to come by email.',
       say:['margot','Sales tax isn\'t your money. Move it to its own account the day you collect it, and filing day is boring.'],
       src:['btr']},
     {id:'s211', stage:'sell', lv:'state', who:'WI Department of Revenue (you give it to vendors)', ic:'📝', t:'Fill in a resale certificate (S-211) for each vendor', kind:'do', show:a => SELLS_GOODS.includes(a.type),
@@ -262,7 +262,7 @@
       copy:['legal_name','street','city','zip','phone','email'],
       url:'https://datcp.wi.gov/Pages/Programs_Services/TouristRoomingHouses.aspx', urlT:'DATCP: tourist rooming houses',
       renew:'Every year by June 30.',
-      example:'Three apartments above an Antigo store were licensed together as one 2-to-4-unit rooming house in November 2026 through the county health department, the state\'s agent there. The inspector asked for a utensil-washing notice in each unit and ruled that a windowless room can\'t be a bedroom.',
+      example:'Three apartments over a shop can share one license. Ask the inspector about notices and windowless rooms.',
       say:['roscoe','Ten nights. That\'s the whole free ride. After that, the state wants its license, and the guests want to know you have one.'],
       src:['trh','s1014']},
     {id:'clerkstr', stage:'sell', lv:'city', who:'Municipal clerk', ic:'✉️', t:'Tell the clerk about your rentals (and any local license)', kind:'do', show:a => a.type === 'stays',
@@ -385,7 +385,7 @@
       copy:['legal_name','dba','street','city','zip'],
       url:'https://dfi.wi.gov/Pages/BusinessServices/Trademarks/GeneralInformation.aspx', urlT:'WI DFI: trademarks',
       renew:'Every 10 years.',
-      example:'The first store on this app registered both of its logos as Wisconsin trademarks, notarized, in July 2022, before it opened.',
+      example:'A shop with two logos files two forms, one for each, and has both signed in front of a notary.',
       src:['tmwi','tmfaq']},
     {id:'tmus', stage:'official', lv:'federal', who:'U.S. Patent and Trademark Office', ic:'®️', t:'Federal trademark (only if you\'ll grow beyond your area)', kind:'do', show:() => true,
       why:'A federal registration protects the name nationwide and lets you use ®. It matters when you sell online, open a second town, or license the brand. For one local shop, a state trademark is often enough to start.',

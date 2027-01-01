@@ -160,6 +160,8 @@
           r.missing.map(x => '  - ' + x).join('\n')
         : 'Every part downloaded.',
       '',
+      "This is a copy to read and keep. The app can't load it back in, so it does not replace the store's backups.",
+      '',
       "What's inside",
       '  this-device.json    The app as this device had it, including changes not sent yet.',
       "  this-device/        Each area of this device's copy as a spreadsheet file (.csv).",
@@ -172,6 +174,7 @@
       '',
       'Left out on purpose',
       '  - Passwords, PINs and the keys that connect Shopify, social media and other services. You connect those again.',
+      '  - Door and alarm codes. Keep those written down somewhere safe.',
       '  - Who sent a team post with no name.',
       '  - Older saved versions of the same records, and counters the app keeps for itself.',
       '',

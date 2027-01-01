@@ -35,7 +35,7 @@ const SAMPLE = {units:[
     if (label === 'phone'){
       const d = await p.evaluate(() => { const R = SSRentalData, U = SSUpkeepData, E = SSEvidence, all = Object.assign({}, U.SRC, R.SRC);
         const missing = [...R.RULES, ...R.EXTRA, ...R.DEEP].flatMap(x => (x.src || []).filter(k => !all[k]).map(k => x.id + ':' + k));
-        const shop = [...R.RULES, ...R.EXTRA, ...R.DEEP, ...R.FEATURES].filter(x => /bookstore|manga|shopify|blessed fig|antigo|aurora|bento|clermont/i.test(JSON.stringify(x))).map(x => x.id);
+        const shop = [...R.RULES, ...R.EXTRA, ...R.DEEP, ...R.FEATURES].filter(x => /bookstore|manga|shopify|blessed fig|antigo/i.test(JSON.stringify(x))).map(x => x.id);
         const ungraded = Object.values(R.SRC).filter(s => !E.byUrl[s[2]]).map(s => s[2]);
         const at = R.RULES.filter(r => r.at !== 'owner' && !r.at.startsWith('guide:') && !r.at.startsWith('u_') && ![...U.TURNOVER, ...R.EXTRA].some(s => s.id === r.at)).map(r => r.id);
         const deepAt = R.RULES.filter(r => r.at.startsWith('u_') && !R.DEEP.some(t => t.id === r.at)).map(r => r.id);

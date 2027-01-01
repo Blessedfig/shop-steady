@@ -260,7 +260,7 @@ ok(
     await page
       .locator('.factsay textarea')
       .fill(
-        'The front room is 20 by 40 and the middle room is 18 by 30. We are open Monday through Friday 10 to 6, Saturday 10 to 4, closed Sunday. We aim for a 50% margin. We own the building, in Antigo, WI, Langlade County. I work about 55 hours a week.',
+        'The front room is 20 by 40 and the middle room is 18 by 30. We are open Monday through Friday 10 to 6, Saturday 10 to 4, closed Sunday. We aim for a 50% margin. We own the building, in Antigo, WI, Langlade County. I work about 40 hours a week.',
       );
     await page.locator('.factsay button', { hasText: 'Read it' }).click();
     await page.waitForTimeout(300);

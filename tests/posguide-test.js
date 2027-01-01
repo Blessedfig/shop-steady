@@ -13,7 +13,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 const ex = P.guideById('exchange');
 ok(P.stepsFor(ex, false).some(s => s.id === 'lite') && !P.stepsFor(ex, false).some(s => s.id === 'pro'), 'exchange without POS Pro: return, then a new sale');
 ok(P.stepsFor(ex, true).some(s => s.id === 'pro') && !P.stepsFor(ex, true).some(s => s.id === 'lite'), 'exchange with POS Pro: one step');
-ok(P.GUIDES.every(g => (g.tile ? /^https:\/\//.test(g.src) : g.src.startsWith('https://help.shopify.com/')) && g.checked && g.steps.every(s => s.see && s.do)), 'every guide links Shopify\'s page (or our own for our tiles), has a checked date, every step says what you see and what to do');
+ok(P.GUIDES.every(g => (g.tile ? g.src === '' || /^https:\/\//.test(g.src) : g.src.startsWith('https://help.shopify.com/')) && g.checked && g.steps.every(s => s.see && s.do)), 'every guide links Shopify\'s page (none for our own tiles), has a checked date, every step says what you see and what to do');
 ok(/no "select all"/i.test(P.guideById('return').steps.find(s => s.id === 'qty').do), 'return guide says there is no select all');
 
 const day = 86400000, now = Date.parse('2026-12-19T15:00:00Z');

@@ -35,6 +35,25 @@
 --   pins.sql      tablet PINs and logins, tightened: who sets the owner's PIN, unlocking, the level the server gives (Dec 24)
 --   doors.sql     door, alarm and safe codes: one at a time, only to people allowed that door, every look written down (Dec 26)
 begin;
+-- Wait for a quiet moment first (Dec 31): all the store's tables at once, so this update and people saving never wait on each
+-- other. Each try gives up within half a second and lets go of everything; saves made meanwhile go in right after. Most calls
+-- read the access list first and then their table, some the other way around, so the tries take turns; every third doesn't wait.
+do $wait$
+declare every text[]; usual text := current_setting('lock_timeout');
+begin
+  for i in 0..79 loop
+    begin
+      select array_agg(format('public.%I', c.relname) order by case c.relname when 'desk_members' then 1 when 'app_docs' then 2 else case when i % 3 = 1 then 0 else 3 end end, c.relname) into every
+        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p') and pg_has_role(c.relowner, 'USAGE');
+      if every is null then return; end if;
+      perform set_config('lock_timeout', '400ms', true);
+      execute 'lock table ' || array_to_string(every, ', ') || ' in access exclusive mode' || case when i % 3 = 2 then ' nowait' else '' end;
+      perform set_config('lock_timeout', usual, true);
+      return;
+    exception when lock_not_available or deadlock_detected then perform pg_sleep(0.05 + random() * 0.2); end;
+  end loop;
+  raise exception 'The store is busy saving right now. Nothing was changed. Run this again in a minute.';
+end $wait$;
 
 -- ######################################################################
 -- go-live.sql
@@ -1633,8 +1652,7 @@ do $$ begin
 end $$;
 
 -- 15. Price changes to Shopify (Shopify screen > Propose a change > Propose price; the owner sends them like cost changes).
-alter table public.shopify_changes drop constraint if exists shopify_changes_kind_check;
-alter table public.shopify_changes add constraint shopify_changes_kind_check check (kind in ('cost','vendor','stock','price'));
+--   The kinds of change are listed in shopify.sql and product-fix.sql.
 
 -- 16. Restock what sold (Orders > Restock what sold). Pick dates and a word (manga, a publisher, a series, a
 --   Shopify product type); every title that sold in those dates comes back with how many sold, how many are on
@@ -4970,6 +4988,170 @@ begin
   return n;
 end $$;
 
+-- "Out sick and time off" for one location, after a store manager's save. Paid hours in it are pay, so for themselves (mine:
+-- their team ids, names: their names) only the owner grants them: a record of theirs with hours stays as it was, and hours on
+-- a new one are kept as hoursAsk, which pay does not count. Everyone else's records are the manager's to add, change or remove.
+create or replace function public.away_keep(ol jsonb, nl jsonb, t jsonb, mine text[], names text[]) returns jsonb language sql immutable as $$
+  with o as (select e.value v, e.i, coalesce('i:' || (e.value ->> 'id'), 'j:' || e.value::text) k, coalesce(public.punch_is(e.value, t, mine, names), false) own, coalesce(e.value ->> 'hours', '') not in ('', '0') paid
+               from jsonb_array_elements(case when jsonb_typeof(ol) = 'array' then ol else '[]'::jsonb end) with ordinality e(value, i) where jsonb_typeof(e.value) = 'object'),
+  n as (select e.value v, e.i, coalesce('i:' || (e.value ->> 'id'), 'j:' || e.value::text) k, coalesce(public.punch_is(e.value, t, mine, names), false) own, coalesce(e.value ->> 'hours', '') not in ('', '0') paid
+          from jsonb_array_elements(case when jsonb_typeof(nl) = 'array' then nl else '[]'::jsonb end) with ordinality e(value, i) where jsonb_typeof(e.value) = 'object'),
+  o1 as (select distinct on (k) * from o order by k, i), n1 as (select distinct on (k) * from n order by k, i),
+  x as (
+    select n1.i::numeric ord, case when not n1.own and not coalesce(o1.own and o1.paid, false) then n1.v
+        when o1.paid or not o1.own then o1.v
+        else (n1.v - 'hours') || case when n1.paid then jsonb_build_object('hoursAsk', n1.v -> 'hours') else '{}'::jsonb end end v
+      from n1 left join o1 using (k)
+    union all
+    select o1.i - 0.5, o1.v from o1 where o1.own and o1.paid and not exists (select 1 from n1 where n1.k = o1.k))
+  select coalesce(jsonb_agg(v order by ord), '[]'::jsonb) from x $$;
+
+-- Pay after a store manager's save (o, n: pay.people before and after; mine: their own ids, already put back). A manager may
+-- change pay, and the owner is told: the database makes sure of the line the owner's notice reads (app/shifts.js payTold),
+-- with who, the old and the new rate. Nobody is dropped, and lines already there stay. A first rate is not a
+-- change; a rate after one was cleared is.
+create or replace function public.pay_told(o jsonb, n jsonb, mine text[], who text) returns jsonb language plpgsql volatile as $$
+declare s text; a jsonb; b jsonb; al jsonb; bl jsonb; ah jsonb; bh jsonb; prev jsonb; l jsonb; back text; at text; was jsonb; now_is jsonb; frm text;
+begin
+  for s in select jsonb_object_keys(o) loop
+    a := o -> s; b := n -> s; back := null;
+    if s = any(mine) or jsonb_typeof(a) is distinct from 'object' or a = b then continue; end if;
+    if jsonb_typeof(b) is distinct from 'object' then n := n || jsonb_build_object(s, a); continue; end if;
+    al := case when jsonb_typeof(a -> 'log') = 'array' then a -> 'log' else '[]'::jsonb end; bl := case when jsonb_typeof(b -> 'log') = 'array' then b -> 'log' else '[]'::jsonb end;
+    ah := case when coalesce(a -> 'hist', '[]'::jsonb) in ('[]'::jsonb, 'null'::jsonb) then jsonb_build_array(jsonb_build_object('rate', a -> 'rate', 'from', '')) else a -> 'hist' end;
+    bh := case when coalesce(b -> 'hist', '[]'::jsonb) in ('[]'::jsonb, 'null'::jsonb) then jsonb_build_array(jsonb_build_object('rate', b -> 'rate', 'from', '')) else b -> 'hist' end;
+    if al = '[]'::jsonb and nullif(a -> 'rate', 'null'::jsonb) is null and coalesce(a -> 'hist', '[]'::jsonb) in ('[]'::jsonb, 'null'::jsonb) then ah := bh; end if;
+    l := null;
+    if ah is distinct from bh or (nullif(a -> 'rate', 'null'::jsonb) is not null and a -> 'rate' is distinct from b -> 'rate') then
+      -- Undo puts the rate back to what the newest line says it was: that line is marked, no new one
+      prev := al -> 0 -> 'prev';
+      if prev is not null and not al -> 0 ? 'undone' and al -> 0 -> 'now' in (a -> 'rate', ah -> -1 -> 'rate') and prev -> 'rate' = b -> 'rate' and nullif(prev -> 'hist', 'null'::jsonb) is not distinct from nullif(b -> 'hist', 'null'::jsonb) then back := al -> 0 ->> 'at';
+      else
+        -- what changed: the rate in the history that wasn't there before, and what it was on that day
+        was := coalesce(nullif(a -> 'rate', 'null'::jsonb), '0'::jsonb); now_is := coalesce(nullif(b -> 'rate', 'null'::jsonb), '0'::jsonb); frm := bh -> -1 ->> 'from';
+        select coalesce(nullif(e -> 'rate', 'null'::jsonb), now_is), e ->> 'from' into now_is, frm from (select x.value e from jsonb_array_elements(case when jsonb_typeof(bh) = 'array' then bh else '[]'::jsonb end) with ordinality x(value, i)
+          where jsonb_typeof(x.value) = 'object' and not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(ah) = 'array' then ah else '[]'::jsonb end) y where y.value = x.value)
+          order by case when x.value ->> 'rate' ~ '^\d{1,9}(\.\d+)?$' then (x.value ->> 'rate')::numeric else 0 end desc, x.i desc limit 1) z;
+        if was = now_is then was := coalesce((select y.value -> 'rate' from jsonb_array_elements(case when jsonb_typeof(ah) = 'array' then ah else '[]'::jsonb end) with ordinality y(value, i) where coalesce(y.value ->> 'from', '') <= coalesce(frm, '') order by y.i desc limit 1), was); end if;
+        l := case when jsonb_typeof(bl -> 0) = 'object' and coalesce(bl -> 0 ->> 'at', '') <> '' and not exists (select 1 from jsonb_array_elements(al) y where y.value ->> 'at' = bl -> 0 ->> 'at') then bl -> 0 else '{}'::jsonb end;
+        at := l ->> 'at'; l := (l - array['seen','undone']) || jsonb_build_object('at', coalesce(at, public.clock_text(now())), 'by', who, 'mgr', true, 'was', was, 'now', now_is,
+          'prev', jsonb_build_object('rate', a -> 'rate', 'hist', a -> 'hist', 'oppUntil', a -> 'oppUntil'));
+        l := (l - 'from') || case when coalesce(frm, '') <> '' then jsonb_build_object('from', frm) else '{}'::jsonb end;
+      end if;
+    end if;
+    with x as (select l v, 0::bigint i where l is not null
+      union all select (y.value - array['seen','prev']) || jsonb_build_object('by', who, 'mgr', true), y.i from jsonb_array_elements(bl) with ordinality y(value, i) where jsonb_typeof(y.value) = 'object' and y.value ->> 'at' is distinct from l ->> 'at' and not exists (select 1 from jsonb_array_elements(al) z where z.value ->> 'at' = y.value ->> 'at')
+      union all select case when y.value ->> 'at' = back then y.value || jsonb_build_object('undone', jsonb_build_object('by', who, 'at', public.clock_text(now()))) else y.value end, 1000 + y.i from jsonb_array_elements(al) with ordinality y(value, i)),
+    k as (select v, row_number() over (order by i) rn from x)
+    select coalesce(jsonb_agg(v order by rn), '[]'::jsonb) into bl from k where rn <= 100 or (v ->> 'mgr' = 'true' and not v ? 'seen' and not v ? 'undone');
+    if bl <> '[]'::jsonb then b := b || jsonb_build_object('log', bl); end if;
+    n := n || jsonb_build_object(s, b);
+  end loop;
+  return n;
+end $$;
+
+-- One location of the cash drawer after a save below store manager (app/till.js). The settings (allow, float, cap, mode) are a
+-- manager's. A finished count keeps its numbers. What can still be added: a late cash sale, a note, and one recount, whose first figures
+-- come from the count itself. A recount later than the screen allows (15 minutes) goes to the manager's list (afterOut). "Reviewed" is a
+-- manager's word. Late counts for a missed day (missFix) are only added.
+create or replace function public.till_keep(o jsonb, n jsonb) returns jsonb language plpgsql stable as $$
+declare k text; d record; ol jsonb; out jsonb := '[]'::jsonb; e record; p jsonb; q jsonb; v numeric; lf numeric; rc jsonb; ra timestamptz; ca timestamptz; mf jsonb := '{}'::jsonb;
+        boss constant text[] := array['reviewed','note','fixes'];
+begin
+  if jsonb_typeof(o) is distinct from 'object' then o := '{}'::jsonb; end if; if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
+  foreach k in array array['allow','float','cap','mode'] loop n := (n - k) || case when o ? k then jsonb_build_object(k, o -> k) else '{}'::jsonb end; end loop;
+  ol := case when jsonb_typeof(o -> 'sessions') = 'array' then o -> 'sessions' else '[]'::jsonb end;
+  if jsonb_typeof(n -> 'sessions') = 'array' and n -> 'sessions' <> ol then
+    for e in select x.value as x, y.p from jsonb_array_elements(n -> 'sessions') with ordinality x(value, i)
+               left join (select distinct on (value ->> 'id') value ->> 'id' id, value p from jsonb_array_elements(ol) order by value ->> 'id') y on y.id = x.value ->> 'id' order by x.i loop
+      p := e.p; q := e.x;
+      if jsonb_typeof(q) is distinct from 'object' then continue; end if;
+      if p is null or coalesce(p ->> 'closeAt', '') = '' then -- new, or still open
+        q := (q - boss) || (select coalesce(jsonb_object_agg(f, p -> f), '{}'::jsonb) from unnest(boss) f where p ? f);
+      elsif p <> q then
+        rc := q -> 'recountOut'; ca := public.ts_of(p ->> 'closeAt'); ra := coalesce(public.ts_of(rc ->> 'at'), now());
+        if jsonb_typeof(q -> 'late') = 'array' then
+          p := p || jsonb_build_object('late', coalesce(p -> 'late', '[]'::jsonb) || (select coalesce(jsonb_agg(l.value order by l.i), '[]'::jsonb) from jsonb_array_elements(q -> 'late') with ordinality l(value, i) where not coalesce(p -> 'late', '[]'::jsonb) @> jsonb_build_array(l.value))); end if;
+        if coalesce(q ->> 'staffNote', '') <> '' and coalesce(p ->> 'staffNote', '') = '' then p := p || jsonb_build_object('staffNote', left(q ->> 'staffNote', 200)); end if;
+        if jsonb_typeof(rc) = 'object' and not p ? 'recountOut' and jsonb_typeof(q -> 'outTotal') = 'number' and jsonb_typeof(p -> 'outTotal') = 'number' and jsonb_typeof(p -> 'expected') = 'number'
+           and (q ->> 'outTotal')::numeric >= 0 and ra between ca and ca + interval '18 hours' then
+          v := round((q ->> 'outTotal')::numeric, 2); lf := least(v, case when jsonb_typeof(o -> 'float') = 'number' then (o ->> 'float')::numeric else 150 end);
+          p := p || jsonb_build_object('outTotal', v, 'diff', round(v - (p ->> 'expected')::numeric, 2), 'left', lf, 'toSafe', round(v - lf, 2),
+            'recountOut', rc || jsonb_build_object('was', p -> 'outTotal', 'wasAt', p -> 'closeAt', 'want', p -> 'expected', 'at', public.clock_text(ra))
+              || case when ra > ca + interval '16 minutes' and not rc ? 'afterOut' then jsonb_build_object('afterOut', public.clock_text(ra)) else '{}'::jsonb end);
+        end if;
+        q := p;
+      end if;
+      out := out || jsonb_build_array(q);
+    end loop;
+    n := n || jsonb_build_object('sessions', out);
+  end if;
+  if o ? 'missFix' or n ? 'missFix' then
+    for d in select z.k from (select jsonb_object_keys(case when jsonb_typeof(o -> 'missFix') = 'object' then o -> 'missFix' else '{}'::jsonb end) k union select jsonb_object_keys(case when jsonb_typeof(n -> 'missFix') = 'object' then n -> 'missFix' else '{}'::jsonb end)) z loop
+      ol := case when jsonb_typeof(o #> array['missFix', d.k]) = 'array' then o #> array['missFix', d.k] else '[]'::jsonb end;
+      mf := mf || jsonb_build_object(d.k, ol || (select coalesce(jsonb_agg(x.value - array['reviewed','fixes','seen'] order by x.i), '[]'::jsonb)
+        from jsonb_array_elements(case when jsonb_typeof(n #> array['missFix', d.k]) = 'array' then n #> array['missFix', d.k] else '[]'::jsonb end) with ordinality x(value, i)
+       where jsonb_typeof(x.value) = 'object' and not exists (select 1 from jsonb_array_elements(ol) y where y.value ->> 'at' is not distinct from x.value ->> 'at' and y.value ->> 'by' is not distinct from x.value ->> 'by')));
+    end loop;
+    n := n || jsonb_build_object('missFix', mf);
+  end if;
+  return n;
+end $$;
+
+-- "While you were away" (handbook.<location>.awayLog) after a save below store manager. What someone decided at the counter
+-- stays: who, when, what, the amount, the limit and whether the owner looked at it. They can still send it to the owner, add
+-- a note or the customer's phone, and take it back. The newest 200 are kept, and every one the owner hasn't looked at yet;
+-- one save adds 200 at most.
+create or replace function public.decided_keep(ol jsonb, nl jsonb) returns jsonb language sql immutable as $$
+  with a as (select distinct on (k) * from (select e.value v, e.i, coalesce('i:' || (e.value ->> 'id'), 'j:' || e.value::text) k from jsonb_array_elements(case when jsonb_typeof(ol) = 'array' then ol else '[]'::jsonb end) with ordinality e(value, i) where jsonb_typeof(e.value) = 'object') z order by k, i),
+  b as (select distinct on (k) * from (select e.value v, e.i, coalesce('i:' || (e.value ->> 'id'), 'j:' || e.value::text) k from jsonb_array_elements(case when jsonb_typeof(nl) = 'array' then nl else '[]'::jsonb end) with ordinality e(value, i) where jsonb_typeof(e.value) = 'object') z order by k, i),
+  x as (
+    select coalesce(b.i::numeric, a.i - 0.5) ord, case when a.v is null then b.v || '{"seen":false}'::jsonb when b.v is null or a.v = b.v then a.v
+      else a.v || (b.v - array['id','at','by','sit','amt','ok','lim','again','seen','seenBy','seenAt'])
+        || (select coalesce(jsonb_object_agg(f, a.v -> f), '{}'::jsonb) from unnest(array['note','undone','sent','askId','cashAsk','phone'] || case when coalesce(a.v ->> 'sent', '') <> '' then array['how','paid','ans','res','stop'] else '{}'::text[] end) f where coalesce(a.v ->> f, '') not in ('', 'false')) end v,
+      a.v is not null and coalesce(a.v ->> 'seen', 'false') <> 'true' waits, a.v is null fresh
+      from a full join b using (k)),
+  y as (select *, row_number() over (order by ord) rn, row_number() over (partition by fresh order by ord) nth from x)
+  select coalesce(jsonb_agg(v order by rn), '[]'::jsonb) from y where waits or case when fresh then nth <= 200 else rn <= 200 end $$;
+
+-- Social posts (area 'social') after a save below store manager. The settings are the owner's; someone on the social team still
+-- marks comments done. A post needs an OK: written or changed here it waits, unless the owner lets this person post without one
+-- at that store (me: their login and names); moved to another store, at both. One that has the OK can be marked as posted.
+create or replace function public.social_keep(o jsonb, n jsonb, me text[]) returns jsonb language plpgsql immutable as $$
+declare os jsonb := case when jsonb_typeof(o -> 'settings') = 'object' then o -> 'settings' else '{}'::jsonb end; ns jsonb := n -> 'settings'; s text; h jsonb; out jsonb := '[]'::jsonb; e record; p jsonb; q jsonb; st text; free boolean; nm text;
+        what constant text[] := array['caption','photo','nets','item','kind','site'];
+begin
+  for s in select jsonb_object_keys(os) loop
+    h := ns #> array[s, 'hub'];
+    if jsonb_typeof(os #> array[s, 'hub']) = 'object' and jsonb_typeof(h) = 'object' then
+      os := jsonb_set(os, array[s, 'hub'], (os #> array[s, 'hub']) || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(h) where key in ('done','seen'))); end if;
+  end loop;
+  n := (n - 'settings') || case when o ? 'settings' then jsonb_build_object('settings', os) else '{}'::jsonb end;
+  if jsonb_typeof(n -> 'posts') is distinct from 'array' then return n; end if;
+  for e in select x.value as x, y.p from jsonb_array_elements(n -> 'posts') with ordinality x(value, i)
+             left join (select distinct on (value ->> 'id') value ->> 'id' id, value p from jsonb_array_elements(case when jsonb_typeof(o -> 'posts') = 'array' then o -> 'posts' else '[]'::jsonb end) order by value ->> 'id') y on y.id = x.value ->> 'id' order by x.i loop
+    p := e.p; q := e.x;
+    if jsonb_typeof(q) = 'object' and p is distinct from q then
+      st := coalesce(q ->> 'status', 'waiting'); free := true;
+      foreach s in array array[coalesce(p ->> 'site', q ->> 'site', ''), coalesce(q ->> 'site', '')] loop
+        h := os #> array[s, 'hub']; nm := null;
+        select coalesce(nullif(trim(t.value ->> 'who'), ''), me[1]) into nm from jsonb_array_elements(case when jsonb_typeof(h -> 'team') = 'array' then h -> 'team' else '[]'::jsonb end) t
+         where t.value ->> 'post' = 'true' and (lower(trim(t.value ->> 'email')) = any(me) or lower(trim(t.value ->> 'who')) = any(me)) limit 1;
+        free := free and h ->> 'on' is distinct from 'false' and nm is not null;
+      end loop;
+      if st in ('approved','posted') and p ->> 'status' in ('approved','posted') and not exists (select 1 from unnest(what) f where coalesce(q -> f, 'null'::jsonb) <> coalesce(p -> f, 'null'::jsonb)) then
+        q := q || case when p ->> 'status' = 'posted' then '{"status":"posted"}'::jsonb else '{}'::jsonb end;
+      elsif st in ('approved','posted') and free then q := q || jsonb_build_object('okBy', nm || ' (no OK needed)');
+      elsif st = 'waiting' or p is null or p ->> 'status' in ('approved','posted') then q := q || '{"status":"waiting"}'::jsonb;
+      else q := q || jsonb_build_object('status', coalesce(p -> 'status', '"waiting"'::jsonb)); end if;
+      if not (q ->> 'status' in ('approved','posted') and free) then
+        q := (q - array['okBy','okAt']) || (select coalesce(jsonb_object_agg(f, p -> f), '{}'::jsonb) from unnest(array['okBy','okAt']) f where p ? f); end if;
+    end if;
+    out := out || jsonb_build_array(q);
+  end loop;
+  return n || jsonb_build_object('posts', out);
+end $$;
+
 create or replace function public.app_docs_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare r int := public.role_rank(public.my_role()); was jsonb := '{}'::jsonb; o int; n int; s text; ot jsonb; nt jsonb; mine text[]; names text[]; own jsonb; pun jsonb; ask jsonb := '{}'::jsonb; me text; em text;
@@ -4998,6 +5180,16 @@ begin
     end if;
     -- clock settings (phone clock-in, tablet lock time) are a manager's
     if r < 3 then new.data := (new.data - 'opts') || coalesce((select jsonb_build_object('opts', was -> 'opts') where was ? 'opts'), '{}'::jsonb); end if;
+    -- so are the schedule, its closed days and "Opening alone" (staff ask on their phone, and a manager answers), and who was out
+    -- sick or off: its paid hours are pay (Dec 31)
+    if r < 3 then
+      new.data := (new.data - array['away','closed','openNote','sched']) || case when new.data ? 'sched' then '{"sched":{}}'::jsonb else '{}'::jsonb end
+        || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(was) where key in ('away','closed','openNote','sched'));
+    elsif new.data ? 'away' or was ? 'away' then
+      ot := case when jsonb_typeof(was -> 'away') = 'object' then was -> 'away' else '{}'::jsonb end; pun := case when jsonb_typeof(new.data -> 'away') = 'object' then new.data -> 'away' else '{}'::jsonb end;
+      select coalesce(jsonb_object_agg(z.k, public.away_keep(ot -> z.k, pun -> z.k, nt -> z.k, mine, names)), '{}'::jsonb) into pun from (select jsonb_object_keys(ot) k union select jsonb_object_keys(pun)) z;
+      new.data := new.data || jsonb_build_object('away', pun);
+    end if;
     -- the time clock
     ot := case when jsonb_typeof(was -> 'punches') = 'object' then was -> 'punches' else '{}'::jsonb end; pun := case when jsonb_typeof(new.data -> 'punches') = 'object' then new.data -> 'punches' else '{}'::jsonb end;
     for s in select z.k from (select jsonb_object_keys(ot) k union select jsonb_object_keys(pun)) z order by 1 loop
@@ -5023,6 +5215,15 @@ begin
       new.data := jsonb_set(new.data, array[s], ((case when jsonb_typeof(new.data -> s) = 'object' then new.data -> s else '{}'::jsonb end) - 'away')
         || coalesce((select jsonb_build_object('away', was -> s -> 'away') where jsonb_typeof(was -> s) = 'object' and was -> s ? 'away'), '{}'::jsonb));
     end loop;
+    -- below store manager also who to call when stuck, and what was already decided at the counter (Dec 31)
+    if r < 3 then
+      for s in select z.k from (select key k from jsonb_each(new.data) where jsonb_typeof(value) = 'object' union select key from jsonb_each(was) where jsonb_typeof(value) = 'object' and value ?| array['awayLog','stuck']) z loop
+        ot := case when jsonb_typeof(was -> s) = 'object' then was -> s else '{}'::jsonb end; nt := case when jsonb_typeof(new.data -> s) = 'object' then new.data -> s else '{}'::jsonb end;
+        nt := (nt - 'stuck') || case when ot ? 'stuck' then jsonb_build_object('stuck', ot -> 'stuck') else '{}'::jsonb end;
+        if (ot ? 'awayLog' or nt ? 'awayLog') and ot -> 'awayLog' is distinct from nt -> 'awayLog' then nt := nt || jsonb_build_object('awayLog', public.decided_keep(ot -> 'awayLog', nt -> 'awayLog')); end if;
+        new.data := new.data || jsonb_build_object(s, nt);
+      end loop;
+    end if;
   end if;
   -- a manager's own pay: only the owner sets it (Team hides the button too)
   if new.key = 'pay' and r = 3 then
@@ -5049,11 +5250,34 @@ begin
     for s in select key from jsonb_each(nt) where lower(trim(value ->> 'email')) is distinct from lower(trim(ot -> key ->> 'email'))
         and exists (select 1 from public.desk_members m where m.role = 'owner' and m.email = lower(trim(value ->> 'email'))) loop
       nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
+    -- pay changed for somebody else always leaves the line the owner is told by, and nobody drops off the list (Dec 31)
+    nt := public.pay_told(ot, nt, mine, coalesce(nullif(public.my_name(), ''), em));
     new.data := new.data || jsonb_build_object('people', nt);
     -- the pay schedule and the record of its changes are the owner's (Dec 31): a manager's save keeps both as they were
     new.data := (new.data - 'period' - 'setLog') || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(case when jsonb_typeof(was) = 'object' then was else '{}'::jsonb end) where key in ('period', 'setLog'));
   end if;
+  -- what a manager may order each month without asking (cashflow.<location>.stockMoney) is the owner's to set (Jan 2 2027)
+  if new.key = 'cashflow' and jsonb_typeof(new.data) = 'object' then
+    for s in select z.k from (select key k from jsonb_each(new.data) where jsonb_typeof(value) = 'object' union select key from jsonb_each(was) where jsonb_typeof(value) = 'object' and value ? 'stockMoney') z loop
+      new.data := new.data || jsonb_build_object(s, ((case when jsonb_typeof(new.data -> s) = 'object' then new.data -> s else '{}'::jsonb end) - 'stockMoney')
+        || coalesce((select jsonb_build_object('stockMoney', was -> s -> 'stockMoney') where jsonb_typeof(was -> s) = 'object' and was -> s ? 'stockMoney'), '{}'::jsonb));
+    end loop;
+  end if;
   if new.key = 'quests' then new.data := public.quests_keep(was, new.data, r); end if;
+  -- the cash drawer: "already trained" is the owner's mark; the rest is a manager's (till_keep)
+  if new.key = 'till' then
+    if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
+    new.data := (new.data - 'vouched') || case when was ? 'vouched' then jsonb_build_object('vouched', was -> 'vouched') else '{}'::jsonb end;
+    if r < 3 then
+      ot := case when jsonb_typeof(was -> 'sites') = 'object' then was -> 'sites' else '{}'::jsonb end; nt := case when jsonb_typeof(new.data -> 'sites') = 'object' then new.data -> 'sites' else '{}'::jsonb end;
+      select coalesce(jsonb_object_agg(z.k, public.till_keep(ot -> z.k, nt -> z.k)), '{}'::jsonb) into nt from (select jsonb_object_keys(ot) k union select jsonb_object_keys(nt)) z;
+      new.data := new.data || jsonb_build_object('sites', nt);
+    end if;
+  end if;
+  if new.key = 'social' and r < 3 then
+    if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
+    new.data := public.social_keep(was, new.data, array[lower(coalesce(auth.jwt() ->> 'email', ''))] || public.my_names(false));
+  end if;
   return new;
 end $$;
 drop trigger if exists app_docs_guard on public.app_docs;
@@ -5144,7 +5368,7 @@ do $$ begin
 end $$;
 -- the lowest level that gets an area whole (null: everyone who may read it does)
 create or replace function public.mask_rank(k text) returns int language sql immutable as $$
-  select case when k in ('voice','staysafe','till','intake') then 3 when k in ('inv','receiving','shifts','usedin','oneoff') then 2 end $$;
+  select case when k in ('hr','staffnotes','handmoney') then 4 when k in ('voice','staysafe','till','intake','handbook') then 3 when k in ('inv','receiving','shifts','usedin','oneoff') then 2 end $$;
 grant execute on function public.mask_rank(text) to authenticated;
 create or replace function public.masked_doc(k text) returns boolean language sql immutable as $$
   select public.mask_rank(k) is not null $$;
@@ -5165,7 +5389,8 @@ create or replace function public.strip_keys(j jsonb, ks text[]) returns jsonb l
 create or replace function public.rec_key(j jsonb) returns text language sql immutable as $$
   select case when jsonb_typeof(j) = 'object' then coalesce(j ->> 'id', nullif(j ->> 'isbn', ''), nullif(j ->> 'sku', ''), nullif(j ->> 'code', '')) end $$;
 
--- puts back keys a masked save left out: walks n next to o and copies any of ks that o has and n doesn't
+-- puts back the keys a masked save couldn't see: walks n next to o and copies any of ks that o has. Someone who isn't shown a
+-- number doesn't change it either (Dec 31); one that was still empty can be filled in.
 create or replace function public.restore_keys(o jsonb, n jsonb, ks text[]) returns jsonb language plpgsql stable as $$
 declare out jsonb; k text; e record;
 begin
@@ -5174,7 +5399,7 @@ begin
     if o - ks = n then return o; end if; -- untouched, like nearly every row of a list
     out := '{}'::jsonb;
     for e in select * from jsonb_each(n) loop out := out || jsonb_build_object(e.key, public.restore_keys(o -> e.key, e.value, ks)); end loop;
-    foreach k in array ks loop if o ? k and not n ? k then out := out || jsonb_build_object(k, o -> k); end if; end loop;
+    foreach k in array ks loop if o ? k and (not n ? k or coalesce(o ->> k, '') <> '') then out := out || jsonb_build_object(k, o -> k); end if; end loop;
     return out;
   elsif jsonb_typeof(n) = 'array' then
     return public.restore_rows(o, n, ks);
@@ -5183,7 +5408,7 @@ begin
 end $$;
 
 -- The same for a list. Which old row is which new one? The one that is the same but for these keys, when an id or ISBN is on
--- two rows (one of them may have been sold); else the first, second... row with that id or ISBN (or that title, when it has neither); else, for a
+-- two rows, before or after (one of them may have been sold, or a second copy was just added); else the first, second... row with that id or ISBN (or that title, when it has neither); else, for a
 -- corrected ISBN, a left-over row with the same title, in the same place first.
 -- (Planned without nested loops: a store's whole inventory is one list, and those took 20 seconds on 8,000 items.)
 create or replace function public.restore_rows(o jsonb, n jsonb, ks text[]) returns jsonb language sql stable set enable_nestloop = off as $$
@@ -5191,7 +5416,7 @@ create or replace function public.restore_rows(o jsonb, n jsonb, ks text[]) retu
     from jsonb_array_elements(o) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
   b as (select x.value v, x.i, coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name') ttl, coalesce(public.rec_key(x.value), 't:' || coalesce(x.value ->> 't', x.value ->> 'title', x.value ->> 'n', x.value ->> 'name'), 'c:' || (x.value - ks)::text) rk
     from jsonb_array_elements(n) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object'),
-  many as (select a.rk from a group by 1 having count(*) > 1),
+  many as (select a.rk from a group by 1 having count(*) > 1 union select b.rk from b group by 1 having count(*) > 1),
   a1 as (select v - ks c, min(i) i from a where rk in (select many.rk from many) group by 1 having count(*) = 1),
   b1 as (select v - ks c, min(i) i from b where rk in (select many.rk from many) group by 1 having count(*) = 1),
   m1 as (select a1.i ai, b1.i bi from a1 join b1 using (c)),
@@ -5245,6 +5470,132 @@ create or replace function public.rows_by(l jsonb, names text[]) returns jsonb l
   select coalesce(jsonb_agg(x.value order by i), '[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(l) = 'array' then l else '[]'::jsonb end) with ordinality x(value, i)
    where lower(trim(x.value ->> 'by')) = any(names) and coalesce(x.value ->> 'anon', 'false') <> 'true' $$;
 
+-- Owner-only parts of shared areas (Jan 2 2027, p30: an owner stepping back). A store manager's login reads these areas
+-- without (and its saves keep as they were, app_docs_unmask):
+--   hr         : the owner's own HR file; "Owner only" notes on any file (onotes); and, on their own file, the reviews and
+--                coaching the owner hasn't marked "shared with them" (shared), the "performance or personal?" checks (fair)
+--                and the decisions about them not explained yet (calls without told).
+--   staffnotes : employee file notes about themselves or the owner.
+--   handmoney  : the owner's "If I can't run the store" plan (access.plan: will, who takes over, lawyer, emergency kit).
+--   handbook   : below store manager, the store rules marked "Only managers and the owner see this" (mgr).
+-- Phones that hold these areas whole fetch the shorter copy: count them as changed, once.
+do $$ begin
+  if to_regprocedure('public.hr_mask(jsonb,text[],text[])') is null then
+    update public.app_docs set version = version + 1 where key in ('hr','staffnotes','handmoney','handbook');
+  end if;
+end $$;
+-- a list, or an empty one
+create or replace function public.list_of(j jsonb) returns jsonb language sql immutable as $$ select case when jsonb_typeof(j) = 'array' then j else '[]'::jsonb end $$;
+-- the team ids of the owner: the owner's level on Team, or linked to an owner's login
+create or replace function public.owner_team_ids() returns text[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(distinct z.x), '{}') from (
+    select t.id x from public.team_rows() t where t.p ->> 'tier' = 'owner' and t.id is not null
+    union select p.key from public.app_docs d, jsonb_each(case when jsonb_typeof(d.data -> 'people') = 'object' then d.data -> 'people' else '{}'::jsonb end) p
+     where d.key = 'pay' and exists (select 1 from public.desk_members m where m.role = 'owner' and m.email = lower(trim(p.value ->> 'email')))) z $$;
+revoke all on function public.owner_team_ids() from public, anon, authenticated;
+-- the names (small letters) of these team ids, every location, names shared with someone else included
+create or replace function public.team_names(ids text[]) returns text[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(distinct t.n), '{}') from public.team_rows() t where t.id = any(ids) and coalesce(t.n, '') <> '' $$;
+revoke all on function public.team_names(text[]) from public, anon, authenticated;
+-- whose file counts as the signed-in manager's own here: their team ids; a login the team list can't place (not linked, no
+-- such name) could be any of the managers, so every manager's file is treated as theirs until it is linked on Team
+create or replace function public.hr_self_ids() returns text[] language sql stable security definer set search_path = public as $$
+  select case when public.my_own_ids() <> '{}' then public.my_own_ids()
+    else (select coalesce(array_agg(distinct t.id), '{}') from public.team_rows() t where t.id is not null and t.p ->> 'tier' = 'manager') end $$;
+revoke all on function public.hr_self_ids() from public, anon, authenticated;
+-- "shared with them" on a review or coaching entry is the owner's tick: a manager's save keeps it as it was
+create or replace function public.share_keep(ol jsonb, nl jsonb) returns jsonb language sql immutable as $$
+  select case when jsonb_typeof(nl) is distinct from 'array' then nl else (select coalesce(jsonb_agg(case when jsonb_typeof(x.value) <> 'object' then x.value else (x.value - 'shared')
+      || coalesce((select jsonb_build_object('shared', y.value -> 'shared') from jsonb_array_elements(public.list_of(ol)) y
+           where jsonb_typeof(y.value) = 'object' and y.value ? 'shared' and (y.value = x.value or y.value ->> 'id' = x.value ->> 'id') limit 1), '{}'::jsonb) end order by x.i), '[]'::jsonb)
+    from jsonb_array_elements(nl) with ordinality x(value, i)) end $$;
+-- the rows of a list the owner marked shared
+create or replace function public.shared_rows(l jsonb) returns jsonb language sql immutable as $$
+  select case when jsonb_typeof(l) <> 'array' then l else (select coalesce(jsonb_agg(x.value order by x.i), '[]'::jsonb)
+    from jsonb_array_elements(l) with ordinality x(value, i) where jsonb_typeof(x.value) = 'object' and x.value ->> 'shared' = 'true') end $$;
+-- a list after a save by someone shown only part of it (seen): what they sent, less anything with the id of a row they
+-- weren't shown, then the rows they weren't shown, as they were
+create or replace function public.hidden_keep(o jsonb, seen jsonb, n jsonb) returns jsonb language sql immutable as $$
+  with hid as (select x.value v, x.i from jsonb_array_elements(public.list_of(o)) with ordinality x(value, i)
+               where not exists (select 1 from jsonb_array_elements(public.list_of(seen)) z where z.value = x.value))
+  select case when not exists (select 1 from hid) then n else
+    (select coalesce(jsonb_agg(y.value order by y.i), '[]'::jsonb) from jsonb_array_elements(public.list_of(n)) with ordinality y(value, i)
+      where not exists (select 1 from hid where hid.v = y.value or (hid.v ->> 'id' is not null and hid.v ->> 'id' = y.value ->> 'id')))
+    || (select jsonb_agg(hid.v order by hid.i) from hid) end $$;
+create or replace function public.hr_mask(d jsonb, mine text[], boss text[]) returns jsonb language sql immutable as $$
+  select case when jsonb_typeof(d) <> 'object' then d else d
+    || case when jsonb_typeof(d -> 'people') = 'object' then jsonb_build_object('people', (select coalesce(jsonb_object_agg(p.key,
+         case when jsonb_typeof(p.value) <> 'object' then p.value
+              when p.key = any(mine) then (p.value - array['onotes','fair'])
+                || case when p.value ? 'reviews' then jsonb_build_object('reviews', public.shared_rows(p.value -> 'reviews')) else '{}'::jsonb end
+                || case when p.value ? 'actions' then jsonb_build_object('actions', public.shared_rows(p.value -> 'actions')) else '{}'::jsonb end
+              else p.value - 'onotes' end), '{}'::jsonb) from jsonb_each(d -> 'people') p where not p.key = any(boss))) else '{}'::jsonb end
+    || case when jsonb_typeof(d -> 'calls') = 'array' then jsonb_build_object('calls', (select coalesce(jsonb_agg(c.value order by c.i), '[]'::jsonb)
+         from jsonb_array_elements(d -> 'calls') with ordinality c(value, i) where not (coalesce(c.value ->> 'pid', '') = any(mine || boss) and coalesce(c.value ->> 'told', '') = ''))) else '{}'::jsonb end end $$;
+-- hr after a manager's save: the owner's file and "Owner only" notes as they were; on their own file, every review, coaching entry and check as it was
+create or replace function public.hr_keep(o jsonb, n jsonb, mine text[], boss text[]) returns jsonb language plpgsql immutable as $$
+declare op jsonb := case when jsonb_typeof(o -> 'people') = 'object' then o -> 'people' else '{}'::jsonb end; np jsonb; f jsonb; k text; seen jsonb := public.hr_mask(o, mine, boss);
+begin
+  if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
+  np := case when jsonb_typeof(n -> 'people') = 'object' then n -> 'people' else '{}'::jsonb end;
+  for k in select jsonb_object_keys(np) union select jsonb_object_keys(op) loop
+    if k = any(boss) then
+      np := (np - k) || coalesce((select jsonb_build_object(k, op -> k) where op ? k), '{}'::jsonb); continue;
+    end if;
+    if jsonb_typeof(op -> k) <> 'object' then
+      if jsonb_typeof(np -> k) = 'object' then np := np || jsonb_build_object(k, ((np -> k) - 'onotes' - case when k = any(mine) then array['fair','reviews','actions'] else '{}'::text[] end)
+        || case when k = any(mine) then '{}'::jsonb else (select coalesce(jsonb_object_agg(z, public.share_keep(null, np -> k -> z)), '{}'::jsonb) from unnest(array['reviews','actions']) z where np -> k ? z) end); end if;
+      continue;
+    end if;
+    f := case when jsonb_typeof(np -> k) = 'object' then np -> k else '{}'::jsonb end;
+    f := (f - 'onotes') || coalesce((select jsonb_build_object('onotes', op -> k -> 'onotes') where op -> k ? 'onotes'), '{}'::jsonb);
+    if k = any(mine) then
+      -- what is written about them is written by others: reviews, coaching and checks stay as they were, shared ones too
+      f := (f - array['fair','reviews','actions']) || (select coalesce(jsonb_object_agg(z, op -> k -> z), '{}'::jsonb) from unnest(array['fair','reviews','actions']) z where op -> k ? z);
+    else
+      f := f || (select coalesce(jsonb_object_agg(z, public.share_keep(op -> k -> z, f -> z)), '{}'::jsonb) from unnest(array['reviews','actions']) z where f ? z);
+    end if;
+    if np ? k or f <> '{}'::jsonb then np := np || jsonb_build_object(k, f); end if;
+  end loop;
+  n := n || jsonb_build_object('people', np);
+  if o ? 'calls' then n := n || jsonb_build_object('calls', public.hidden_keep(o -> 'calls', seen -> 'calls', n -> 'calls')); end if;
+  return n;
+end $$;
+create or replace function public.notes_mask(l jsonb, names text[]) returns jsonb language sql immutable as $$
+  select case when jsonb_typeof(l) <> 'array' then l else (select coalesce(jsonb_agg(x.value order by x.i), '[]'::jsonb)
+    from jsonb_array_elements(l) with ordinality x(value, i) where not coalesce(lower(trim(x.value ->> 'about')) = any(names), false)) end $$;
+-- handmoney without any location's access.plan; handbook without the rules marked for managers
+create or replace function public.plan_mask(d jsonb) returns jsonb language sql immutable as $$
+  select case when jsonb_typeof(d) <> 'object' then d else (select coalesce(jsonb_object_agg(s.key, case when jsonb_typeof(s.value -> 'access') = 'object' and s.value -> 'access' ? 'plan'
+    then jsonb_set(s.value, '{access}', (s.value -> 'access') - 'plan') else s.value end), '{}'::jsonb) from jsonb_each(d) s) end $$;
+create or replace function public.rules_mask(d jsonb) returns jsonb language sql immutable as $$
+  select case when jsonb_typeof(d) <> 'object' then d else (select coalesce(jsonb_object_agg(s.key, case when jsonb_typeof(s.value -> 'rules') = 'array'
+    then s.value || jsonb_build_object('rules', (select coalesce(jsonb_agg(r.value order by r.i), '[]'::jsonb) from jsonb_array_elements(s.value -> 'rules') with ordinality r(value, i)
+      where coalesce(r.value ->> 'mgr', '') <> 'true')) else s.value end), '{}'::jsonb) from jsonb_each(d) s) end $$;
+-- the owner's plan after a manager's save: as it was, at every location (one they sent is dropped)
+create or replace function public.plan_keep(o jsonb, n jsonb) returns jsonb language plpgsql immutable as $$
+declare s record;
+begin
+  if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
+  n := public.plan_mask(n);
+  for s in select * from jsonb_each(case when jsonb_typeof(o) = 'object' then o else '{}'::jsonb end) where jsonb_typeof(value -> 'access') = 'object' and value -> 'access' ? 'plan' loop
+    n := n || jsonb_build_object(s.key, (case when jsonb_typeof(n -> s.key) = 'object' then n -> s.key else '{}'::jsonb end)
+      || jsonb_build_object('access', (case when jsonb_typeof(n -> s.key -> 'access') = 'object' then n -> s.key -> 'access' else '{}'::jsonb end) || jsonb_build_object('plan', s.value -> 'access' -> 'plan')));
+  end loop;
+  return n;
+end $$;
+-- the rules marked for managers after a save below store manager: as they were
+create or replace function public.rules_keep(o jsonb, n jsonb) returns jsonb language plpgsql immutable as $$
+declare s record; seen jsonb := public.rules_mask(o);
+begin
+  if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
+  for s in select * from jsonb_each(case when jsonb_typeof(o) = 'object' then o else '{}'::jsonb end) where jsonb_typeof(value -> 'rules') = 'array' and (value -> 'rules') <> (seen -> key -> 'rules') loop
+    n := n || jsonb_build_object(s.key, (case when jsonb_typeof(n -> s.key) = 'object' then n -> s.key else '{}'::jsonb end)
+      || jsonb_build_object('rules', public.hidden_keep(s.value -> 'rules', seen -> s.key -> 'rules', n -> s.key -> 'rules')));
+  end loop;
+  return n;
+end $$;
+
 -- Finished drawer counts as someone below manager gets them: their own whole (by name, or counted out on this login within
 -- 18 hours, so the store tablet can still show the result), today's and the very last one without the money details.
 create or replace function public.till_mask(l jsonb, names text[], me text) returns jsonb language sql stable as $$
@@ -5262,6 +5613,10 @@ declare ids text[]; names text[]; out jsonb; s record; r int := public.role_rank
 begin
   if r >= coalesce(public.mask_rank(k), 0) or d is null then return d; end if;
   if public.mask_keys(k, r) <> '{}' then return public.strip_keys(d, public.mask_keys(k, r)); end if;
+  if k = 'hr' then return public.hr_mask(d, public.hr_self_ids(), public.owner_team_ids()); end if;
+  if k = 'staffnotes' then return public.notes_mask(d, array_remove(public.team_names(public.hr_self_ids() || public.owner_team_ids()) || lower(trim(coalesce(public.my_name(), ''))), '')); end if;
+  if k = 'handmoney' then return public.plan_mask(d); end if;
+  if k = 'handbook' then return public.rules_mask(d); end if;
   if jsonb_typeof(d) <> 'object' then return d; end if;
   if k = 'voice' then
     names := public.my_names(true); out := d;
@@ -5336,6 +5691,19 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.read_new_docs(jsonb) from public, anon;
 grant execute on function public.read_new_docs(jsonb) to authenticated;
 
+-- save_doc, also saying when the shared copy is not what was sent (the guard kept an older value): {v, kept, data}. v is what
+-- save_doc returns; data is the area as this login may read it, so the device shows the truth at once. Older apps use save_doc.
+create or replace function public.save_doc_kept(p_key text, p_data jsonb, p_base bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare nv bigint := public.save_doc(p_key, p_data, p_base); d jsonb;
+begin
+  if nv <= 0 then return jsonb_build_object('v', nv); end if;
+  select public.mask_doc(a.key, a.data) into d from public.app_docs a where a.key = p_key;
+  return jsonb_build_object('v', nv) || case when d is distinct from p_data then jsonb_build_object('kept', true, 'data', d) else '{}'::jsonb end;
+end $$;
+revoke all on function public.save_doc_kept(text, jsonb, bigint) from public, anon;
+grant execute on function public.save_doc_kept(text, jsonb, bigint) to authenticated;
+
 drop policy if exists "members read app data" on public.app_docs;
 create policy "members read app data" on public.app_docs for select to authenticated
   using (public.is_desk_member()
@@ -5366,6 +5734,13 @@ declare s record; keep jsonb; seen jsonb; here jsonb; ids text[]; names text[]; 
 begin
   if r < 1 or r >= coalesce(public.mask_rank(new.key), 0) or old.data is null then return new; end if;
   if public.mask_keys(new.key, r) <> '{}' then new.data := public.restore_keys(old.data, new.data, public.mask_keys(new.key, r)); return new; end if;
+  -- the owner-only parts (Jan 2 2027): as they were
+  if new.key = 'hr' then new.data := public.hr_keep(old.data, new.data, public.hr_self_ids(), public.owner_team_ids()); return new; end if;
+  if new.key = 'staffnotes' then
+    new.data := public.hidden_keep(old.data, public.mask_doc('staffnotes', old.data), new.data); return new;
+  end if;
+  if new.key = 'handmoney' then new.data := public.plan_keep(old.data, new.data); return new; end if;
+  if new.key = 'handbook' then new.data := public.rules_keep(old.data, new.data); return new; end if;
   if jsonb_typeof(old.data) <> 'object' then return new; end if;
   if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
   -- the asks they couldn't see (before the size check in app_docs_guard, which would take them for a wipe)
@@ -6621,6 +6996,159 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.safekeep_status() from public, anon;
 grant execute on function public.safekeep_status() to authenticated;
 
+-- 6. Vendors: only the owner removes one, and changes can be put back (Dec 31) -----------------------------------------
+-- A vendor takes its discounts and price list with it, so removing a vendor or its papers through the web is the owner's.
+-- The app has no such button; a manager still removes a single discount line and changes everything else.
+create or replace function public.vendor_owner_removes() returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user in ('anon', 'authenticated') and public.my_role() is distinct from 'owner' then
+    raise exception 'owner-only' using hint = 'Set the vendor to Not using instead, or ask the owner to remove it.'; end if;
+  return old;
+end $$;
+-- What a vendor, discount, alias, price list or supplier email said before a person changed or removed it, for 90 days
+create table if not exists public.vendor_before (
+  id  bigint generated always as identity primary key,
+  at  timestamptz not null default now(),
+  who text not null,
+  tbl text not null,
+  op  text not null,
+  ref text not null,
+  was jsonb not null
+);
+create index if not exists vendor_before_at on public.vendor_before (at);
+alter table public.vendor_before enable row level security;
+revoke all on public.vendor_before from public, anon, authenticated;
+create or replace function public.vendor_keep() returns trigger language plpgsql security definer set search_path = public as $$
+declare o jsonb := to_jsonb(old);
+begin
+  if coalesce(auth.jwt() ->> 'email', '') = '' or (tg_op = 'UPDATE' and o - array['updated_at','updated_by'] = to_jsonb(new) - array['updated_at','updated_by']) then return null; end if;
+  insert into public.vendor_before (who, tbl, op, ref, was) values (public.actor(), tg_table_name, lower(tg_op), coalesce(o ->> 'id', o ->> 'shopify_vendor'), o);
+  delete from public.vendor_before where at < now() - interval '90 days';
+  return null;
+end $$;
+revoke all on function public.vendor_keep() from public, anon, authenticated;
+-- A vendor's price list and emails go with it. They can be long, so they are kept a few thousand lines to a row, only then.
+create or replace function public.vendor_keep_list() returns trigger language plpgsql security definer set search_path = public as $$
+declare t text;
+begin
+  if coalesce(auth.jwt() ->> 'email', '') = '' then return old; end if;
+  foreach t in array array['vendor_offers','vendor_mail'] loop
+    execute format('insert into public.vendor_before (who, tbl, op, ref, was) select public.actor(), %1$L, ''delete'', $1 || '':'' || z.k, jsonb_agg(z.j) from (select to_jsonb(r) j, (row_number() over () - 1) / 5000 k from public.%1$I r where r.vendor_id = $1) z group by z.k', t) using old.id;
+  end loop;
+  return old;
+end $$;
+revoke all on function public.vendor_keep_list() from public, anon, authenticated;
+drop trigger if exists b_keep_list on public.vendors;
+create trigger b_keep_list before delete on public.vendors for each row execute function public.vendor_keep_list();
+do $$
+declare t text;
+begin
+  foreach t in array array['vendors','vendor_docs'] loop
+    execute format('drop trigger if exists a_owner_removes on public.%I', t);
+    execute format('create trigger a_owner_removes before delete on public.%I for each row execute function public.vendor_owner_removes()', t);
+  end loop;
+  foreach t in array array['vendors','vendor_discounts','vendor_aliases','vendor_docs'] loop
+    execute format('drop trigger if exists zz_keep on public.%I', t);
+    execute format('create trigger zz_keep after update or delete on public.%I for each row execute function public.vendor_keep()', t);
+  end loop;
+end $$;
+
+-- 7. Rows put back from a backup exactly as they were saved (Dec 31) -----------------------------------------------------
+-- For the restore tool (server key only). Keeps the numbers the database gave, skips columns it works out itself, replaces a
+-- row with the same key, then moves the table's counters past the highest number. The table's own triggers rest meanwhile, so
+-- no row is re-stamped, no message goes out and no price is worked out again; the change log gets one line per call.
+-- Shared areas (app_docs) keep theirs: what was there stays as an undo copy, and the version only goes up, so phones notice.
+create or replace function public.restore_rows(p_table text, p_rows jsonb) returns integer
+language plpgsql security definer set search_path = public as $$
+declare tbl oid; pk text[]; cols text[]; sets text; ks text[]; part jsonb; n int := 0; m int; c record; was text; trg text[] := '{}'; t text; hi bigint; cur bigint; more text;
+begin
+  select k.oid into tbl from pg_class k where k.relnamespace = 'public'::regnamespace and k.relname = p_table and k.relkind in ('r','p');
+  if tbl is null or not has_table_privilege('service_role', tbl, 'INSERT') then raise exception 'unknown-table'; end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' or exists (select 1 from jsonb_array_elements(p_rows) x where jsonb_typeof(x.value) <> 'object') then raise exception 'rows-not-a-list'; end if;
+  select array_agg(a.attname::text) into pk from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey) where i.indrelid = tbl and i.indisprimary;
+  if pk is null then raise exception 'no-key'; end if;
+  if p_table = 'app_docs' then was := coalesce(current_setting('stube.restoring', true), ''); perform set_config('stube.restoring', 'on', true);
+  else
+    select coalesce(array_agg(g.tgname::text), '{}') into trg from pg_trigger g where g.tgrelid = tbl and not g.tgisinternal and g.tgenabled <> 'D';
+    foreach t in array trg loop execute format('alter table public.%I disable trigger %I', p_table, t); end loop;
+  end if;
+  -- rows with the same columns go together; a column a row doesn't have gets its usual value
+  for ks, part in select z.k, jsonb_agg(z.v) from (select x.value v, (select array_agg(j order by j) from jsonb_object_keys(x.value) j) k from jsonb_array_elements(p_rows) x) z group by z.k loop
+    select array_agg(a.attname::text order by a.attnum) into cols from pg_attribute a where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped and a.attgenerated = '' and a.attname = any(ks);
+    if cols is null or not pk <@ cols then raise exception 'key-missing'; end if;
+    select string_agg(case when p_table = 'app_docs' and x = 'version' then 'version = greatest(excluded.version, r.version + case when r.data is distinct from excluded.data then 1 else 0 end)' else format('%1$I = excluded.%1$I', x) end, ', ') into sets from unnest(cols) x where not x = any(pk);
+    execute format('insert into public.%I as r (%s) overriding system value select %s from jsonb_populate_recordset(null::public.%I, $1) on conflict (%s) do %s', p_table,
+      (select string_agg(quote_ident(x), ', ') from unnest(cols) x), (select string_agg(quote_ident(x), ', ') from unnest(cols) x), p_table, (select string_agg(quote_ident(x), ', ') from unnest(pk) x),
+      case when sets is null then 'nothing' else 'update set ' || sets end) using part;
+    get diagnostics m = row_count; n := n + case when sets is null then jsonb_array_length(part) else m end;
+  end loop;
+  if p_table = 'app_docs' then
+    update public.app_docs_history h set pinned = true where h.why = 'restore' and not h.pinned and h.key in (select x.value ->> 'key' from jsonb_array_elements(p_rows) x)
+      and h.id = (select max(y.id) from public.app_docs_history y where y.key = h.key);
+    perform set_config('stube.restoring', was, true);
+  else
+    foreach t in array trg loop execute format('alter table public.%I enable trigger %I', p_table, t); end loop;
+  end if;
+  -- the counters, never backward
+  for c in select a.attname::text col, pg_get_serial_sequence(format('public.%I', p_table), a.attname) sq from pg_attribute a where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped
+           union all select 'po_number', 'public.po_number_seq' where p_table = 'purchase_orders' and to_regclass('public.po_number_seq') is not null loop
+    if c.sq is null then continue; end if;
+    more := case when c.col = 'po_number' then $q$max(substring(po_number from '^PO-(\d{1,15})$')::bigint)$q$ else format('max(%I)', c.col) end;
+    execute format('select %s from public.%I', more, p_table) into hi;
+    execute format('select case when is_called then last_value else last_value - 1 end from %s', c.sq) into cur;
+    if hi > cur then perform setval(c.sq, hi); end if;
+  end loop;
+  -- last, so a change log put back doesn't share a number with this line
+  if p_table <> 'app_docs' then perform public.audit_write(p_table, 'restore', null, null, null, null, n || ' rows put back'); end if;
+  return n;
+end $$;
+revoke all on function public.restore_rows(text, jsonb) from public, anon, authenticated;
+grant execute on function public.restore_rows(text, jsonb) to service_role;
+
+-- The owner's list of vendor changes, and putting them back as they were at a time (all, or one vendor, discount or paper).
+-- A vendor that was removed comes back with its discounts, price list and supplier emails. What was added since stays. Putting back can itself be put back.
+-- changed: each field that differs from what came next (the next change, else what is there now), as {f, was, now}. A long
+-- paper, a list and the like are named without their values. A delete has none.
+drop function if exists public.vendor_changes(int);
+create or replace function public.vendor_changes(p_limit int default 200)
+returns table (at timestamptz, who text, tbl text, op text, ref text, name text, changed jsonb) language sql stable security definer set search_path = public as $$
+  select b.at, b.who, b.tbl, b.op, b.ref, coalesce(b.was ->> 'name', b.was ->> 'shopify_vendor', b.was ->> 'product_class'),
+         case when b.op <> 'delete' and n.v is not null then (
+           select jsonb_agg(jsonb_build_object('f', k) || case when k = 'body' or jsonb_typeof(b.was -> k) in ('array', 'object') or jsonb_typeof(n.v -> k) in ('array', 'object') then '{}'::jsonb
+                                                              else jsonb_build_object('was', left(b.was ->> k, 200), 'now', left(n.v ->> k, 200)) end order by k)
+             from jsonb_object_keys(b.was || n.v) k where b.was -> k is distinct from n.v -> k and k not in ('updated_at', 'updated_by')) end
+    from public.vendor_before b
+    cross join lateral (select coalesce((select x.was from public.vendor_before x where x.tbl = b.tbl and x.ref = b.ref and x.id > b.id order by x.id limit 1),
+      case b.tbl when 'vendors' then (select to_jsonb(r) from public.vendors r where r.id::text = b.ref) when 'vendor_discounts' then (select to_jsonb(r) from public.vendor_discounts r where r.id::text = b.ref)
+                 when 'vendor_aliases' then (select to_jsonb(r) from public.vendor_aliases r where r.shopify_vendor = b.ref) when 'vendor_docs' then (select to_jsonb(r) from public.vendor_docs r where r.id::text = b.ref) end) v) n
+   where public.my_role() = 'owner' and b.tbl not in ('vendor_offers','vendor_mail') order by b.id desc limit least(greatest(coalesce(p_limit, 200), 1), 1000) $$;
+create or replace function public.vendor_put_back(p_since timestamptz, p_ref text default null) returns integer
+language plpgsql security definer set search_path = public as $$
+declare b record; n int := 0; now_is jsonb;
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  if p_since is null then raise exception 'say-when'; end if;
+  for b in select * from (select distinct on (x.tbl, x.ref) x.* from public.vendor_before x where x.at >= p_since and (p_ref is null or x.ref = p_ref or x.was ->> 'vendor_id' = p_ref or split_part(x.ref, ':', 1) = p_ref) order by x.tbl, x.ref, x.id) y
+           order by y.tbl <> 'vendors', y.id loop
+    begin
+      if b.tbl in ('vendor_offers','vendor_mail') then -- only the lines that are gone; a newer price stays
+        execute format('select coalesce(jsonb_agg(x.value), ''[]''::jsonb) from jsonb_array_elements($1) x where not exists (select 1 from public.%I r where %s)', b.tbl,
+          case when b.tbl = 'vendor_mail' then 'r.id::text = x.value ->> ''id'' or r.source_id = x.value ->> ''source_id''' else 'r.vendor_id::text = x.value ->> ''vendor_id'' and r.item_key = x.value ->> ''item_key'') and exists (select 1 from public.catalog_titles c where c.item_key = x.value ->> ''item_key''' end) into now_is using b.was;
+        if now_is <> '[]'::jsonb then perform public.restore_rows(b.tbl, now_is); end if;
+        continue;
+      end if;
+      execute format('select to_jsonb(r) from public.%I r where r.%I::text = $1', b.tbl, case when b.tbl = 'vendor_aliases' then 'shopify_vendor' else 'id' end) into now_is using b.ref;
+      if now_is is not distinct from b.was then continue; end if;
+      perform public.restore_rows(b.tbl, jsonb_build_array(b.was));
+      if now_is is not null then insert into public.vendor_before (who, tbl, op, ref, was) values (public.actor(), b.tbl, 'put back', b.ref, now_is); end if;
+      n := n + 1;
+    exception when unique_violation or foreign_key_violation then null; end; -- the name was used again, or its vendor is really gone
+  end loop;
+  return n;
+end $$;
+revoke all on function public.vendor_changes(int), public.vendor_put_back(timestamptz, text) from public, anon;
+grant execute on function public.vendor_changes(int), public.vendor_put_back(timestamptz, text) to authenticated;
+
 select public.safekeep_status() is null as owner_only_ok;
 
 -- ######################################################################
@@ -7794,10 +8322,10 @@ create or replace function public.takeout_tables() returns jsonb language sql im
     "shopify_capital_txns":[], "shopify_changes":[], "shopify_costs":[], "shopify_customers":[], "shopify_order_lines":[],
     "shopify_orders":[], "shopify_variants":[], "social_log":[], "social_team":[], "stock_adds":[], "stock_counts":[],
     "store_door_looks":[], "store_facts":[], "store_routines":[], "store_spaces":[], "team_voice":["by_email","key_hash"], "trial_codes":[], "trials":[],
-    "vendor_aliases":[], "vendor_discounts":[], "vendor_docs":[], "vendor_mail":[], "vendor_offers":[], "vendors":[]
+    "vendor_aliases":[], "vendor_before":[], "vendor_discounts":[], "vendor_docs":[], "vendor_mail":[], "vendor_offers":[], "vendors":[]
   }'::jsonb $$;
 create or replace function public.takeout_left_out() returns text[] language sql immutable as $$
-  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets','store_doors',
+  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets','desk_gone','store_doors',
     'project_home','security_settings','setup_applied','backup_runs','app_docs_history','book_lookup_cache','product_lookups',
     'store_fact_keys','shopify_stock_seen','shopify_sync_log','ai_spend','ai_usage','ask_usage','page_assist_cap',
     'page_assist_uses','ok_seen','records_ai','rewards_join_log'] $$;
@@ -7855,6 +8383,7 @@ create policy "social photos: owner lists" on storage.objects for select to auth
 --   clear_pin_locks() : a manager still unlocks a clerk or the store tablet (3 times a day each), but not their own login, so
 --                       nobody can guess, unlock and guess again. The owner can unlock their own login 3 times a day, and
 --                       its next lock is still a longer one.
+--   remove_member()   : also ends that person's PIN and door codes (Dec 31).
 --   check_pin_level() : what level the server says a person on the team list has, for the shared tablet.
 --   check_pin()       : with a name tapped first (the tablet's normal way in), wrong PINs lock that name only, not everyone.
 --                       The tablet as a whole still stops after 15 of them. PINs typed with no name are counted apart: 5 misses
@@ -7888,6 +8417,23 @@ end $$;
 revoke all on function public.set_member(text,text,text), public.remove_member(text) from public, anon;
 grant execute on function public.set_member(text,text,text), public.remove_member(text) to authenticated;
 
+-- Logins the owner took away (Dec 31). Their person's PIN goes too, and with it the door codes and the store tablet, until a
+-- manager gives them a new PIN (they still work here) or the login comes back. Kept by a trigger, so every way a login goes counts.
+create table if not exists public.desk_gone (email text primary key, at timestamptz not null default now());
+alter table public.desk_gone enable row level security;
+revoke all on public.desk_gone from public, anon, authenticated;
+create or replace function public.member_gone() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then delete from public.desk_gone where email = lower(new.email); return null; end if;
+  insert into public.desk_gone (email) values (lower(old.email)) on conflict (email) do update set at = now();
+  delete from public.desk_pins d using public.app_docs p, jsonb_each(case when jsonb_typeof(p.data -> 'people') = 'object' then p.data -> 'people' else '{}'::jsonb end) x
+   where p.key = 'pay' and d.person_id = x.key and lower(trim(coalesce(nullif(trim(x.value ->> 'email'), ''), x.value ->> 'wasEmail'))) = lower(old.email);
+  return null;
+end $$;
+revoke all on function public.member_gone() from public, anon, authenticated;
+drop trigger if exists member_gone on public.desk_members;
+create trigger member_gone after insert or delete on public.desk_members for each row execute function public.member_gone();
+
 -- how often a login was unlocked, and how many PINs a login set, today
 alter table public.desk_pin_fails add column if not exists clears int not null default 0;
 alter table public.desk_pin_fails add column if not exists clears_since timestamptz;
@@ -7903,16 +8449,19 @@ alter table public.desk_pin_sets enable row level security;
 revoke all on public.desk_pin_sets from anon, authenticated;
 
 -- The server's own idea of a person's level: the access list when their login is linked on Team, else the team list (which
--- only managers and the owner can set levels on, see secure.sql). Null: not on the list, or no longer working here.
+-- only managers and the owner can set levels on, see secure.sql). Null: not on the list, no longer working here, or their login
+-- was taken away and they have no new PIN since. Someone who never had a login works on the tablet as before.
 create or replace function public.person_level(p_site text, p_person text) returns text
 language plpgsql stable security definer set search_path = public as $$
-declare p jsonb; em text; lv text;
+declare p jsonb; em text; was text; lv text;
 begin
   select t.p into p from public.team_rows() t where t.id = p_person and t.site = p_site limit 1;
   if p is null or coalesce(p ->> 'left', '') <> '' or (p ->> 'leaving' ~ '^\d{4}-\d\d-\d\d$' and p ->> 'leaving' < to_char(now() at time zone 'America/Chicago', 'YYYY-MM-DD')) then return null; end if;
-  select lower(trim(d.data -> 'people' -> p_person ->> 'email')) into em from public.app_docs d where d.key = 'pay';
+  select lower(trim(d.data -> 'people' -> p_person ->> 'email')), lower(trim(d.data -> 'people' -> p_person ->> 'wasEmail')) into em, was from public.app_docs d where d.key = 'pay';
+  if coalesce(em, '') <> '' then select m.role into lv from public.desk_members m where m.email = em; end if;
+  if lv is null and exists (select 1 from public.desk_gone g where g.email = case when coalesce(em, '') <> '' then em when coalesce(p ->> 'loginOff', '') <> '' then was end
+      and not exists (select 1 from public.desk_pins d where d.site = p_site and d.person_id = p_person and d.updated_at >= g.at)) then return null; end if;
   if coalesce(em, '') <> '' then
-    select m.role into lv from public.desk_members m where m.email = em;
     return coalesce(lv, 'staff'); -- linked to a login that was taken away (or never made): no more than front desk
   end if;
   if coalesce(p ->> 'loginOff', '') <> '' then return 'staff'; end if;
@@ -8092,7 +8641,7 @@ grant execute on function public.clear_pin_locks() to authenticated;
 -- ######################################################################
 -- doors.sql
 -- ######################################################################
--- Door codes (Dec 26 2026, app/doors.js, #/doors). Christian: staff kept forgetting the codes, and calling was the only way in.
+-- Door codes (Dec 26 2026, app/doors.js, #/doors). Codes are easy to forget; this is where to look one up.
 -- Part of go-live-everything.sql. Run after pins.sql (it uses check_pin and person_level). Running it again is safe; no code changes.
 --
 -- The codes are never in the shared areas (app_docs) that every phone keeps a copy of. They sit in one table no login can

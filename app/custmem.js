@@ -1,8 +1,5 @@
 // Customer memory (#/whois, #/regular/<id>): one place to remember every customer, found from any scrap you recall.
-// Christian, Dec 4 2026: "I have a hard time remembering customers... a Google Sheet, etc. It's a terrible system.
-// I have to search it with a find, for book ordering and to remember key features."
-// So: one search box at the counter. Type a name, a nickname, part of a phone number, a book or series ("black butler"),
-// or something about them ("diana dors", "talks a lot") and their card comes up, with why it matched.
+// For anyone who has a hard time remembering customers, or keeps them in a spreadsheet that has to be searched by hand.
 // The card pulls together what the app already knows and adds what only you know:
 //   - special orders and finder orders (from Customers, 'people' area) with the pickup message, and quick notes (jot.js)
 //   - notify-me requests ("tell me when Black Butler is back"), matched against the shelf and incoming boxes
@@ -10,7 +7,7 @@
 //   - your notes, typed or spoken, and a few traits (talks a lot, brings friends, gives back)
 // Import: paste or upload the old Google Sheet (File > Download > CSV) or Shopify's customer export. Columns are guessed,
 // nothing is lost (unknown columns become notes), and people already in the app are merged, not doubled.
-// PRIVACY (Christian's rule): only a store manager or the owner sees this. The memory lives in the private 'custmem'
+// PRIVACY: only a store manager or the owner sees this. The memory lives in the private 'custmem'
 // area, which staff phones never receive (supabase/secure.sql). No health or other sensitive details: notes that look
 // like them are refused, and imported cells that look like them are left out. Names and contact details stay in the
 // shared Customers list, because the front desk needs them to hand over special orders.
@@ -208,7 +205,7 @@
     return 'Hi '+first(c.n)+', it\'s '+A.site().name+'. '+(s ? 'Want us to order the next '+s.s+' for you?' : 'Anything you\'d like us to order in for you?')+' Reply STOP and we won\'t send these.'; };
   // The mailing list: only people who said yes, as CSV for whatever newsletter tool the store uses.
   function mailList(){ return custs().filter(c => { const k = peek(c.id); return k.mail && k.mail.ok; }).map(c => { const k = peek(c.id);
-    return [c.n, c.email || '', c.phone || '', k.mail.how || 'email', k.mail.ok].map(x => '"'+String(x).replace(/"/g,'""')+'"').join(','); }); }
+    return [c.n, c.email || '', c.phone || '', k.mail.how || 'email', k.mail.ok].map(x => /^\+?[\d ().-]+$/.test(x) ? x : A.csvCell(x)).join(','); }); } // csvCell: nothing typed in a name can run as a formula; a phone number stays as it is
   function profileCard(c, k){
     const p = prof(k), box = h('div',{class:'card'}, h('h2',null,'Reading profile'));
     if (!p.ok){

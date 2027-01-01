@@ -121,7 +121,7 @@
         {id:'detail', see:'One product\'s page', spot:['product','stock'], do:'Read the price and the count for this store. Zero here? Offer to order it (Customer order tile).',
           why:'A "no" is a lost sale; "I can get it by Friday" often isn\'t.', stuck:[]}]},
     {id:'order', t:'Order a book for a customer', ic:'📦', checked:CHECKED, check:'',
-      src:'https://github.com/Blessedfig/shop-steady/blob/main/shopify-app/README.md',
+      src:'', // our own button, so no Shopify page
       when:'They want a book we don\'t have on the shelf.',
       rule:'', tile:'Customer order',
       steps:[

@@ -8,6 +8,7 @@
 --   clear_pin_locks() : a manager still unlocks a clerk or the store tablet (3 times a day each), but not their own login, so
 --                       nobody can guess, unlock and guess again. The owner can unlock their own login 3 times a day, and
 --                       its next lock is still a longer one.
+--   remove_member()   : also ends that person's PIN and door codes (Dec 31).
 --   check_pin_level() : what level the server says a person on the team list has, for the shared tablet.
 --   check_pin()       : with a name tapped first (the tablet's normal way in), wrong PINs lock that name only, not everyone.
 --                       The tablet as a whole still stops after 15 of them. PINs typed with no name are counted apart: 5 misses
@@ -42,6 +43,23 @@ end $$;
 revoke all on function public.set_member(text,text,text), public.remove_member(text) from public, anon;
 grant execute on function public.set_member(text,text,text), public.remove_member(text) to authenticated;
 
+-- Logins the owner took away (Dec 31). Their person's PIN goes too, and with it the door codes and the store tablet, until a
+-- manager gives them a new PIN (they still work here) or the login comes back. Kept by a trigger, so every way a login goes counts.
+create table if not exists public.desk_gone (email text primary key, at timestamptz not null default now());
+alter table public.desk_gone enable row level security;
+revoke all on public.desk_gone from public, anon, authenticated;
+create or replace function public.member_gone() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then delete from public.desk_gone where email = lower(new.email); return null; end if;
+  insert into public.desk_gone (email) values (lower(old.email)) on conflict (email) do update set at = now();
+  delete from public.desk_pins d using public.app_docs p, jsonb_each(case when jsonb_typeof(p.data -> 'people') = 'object' then p.data -> 'people' else '{}'::jsonb end) x
+   where p.key = 'pay' and d.person_id = x.key and lower(trim(coalesce(nullif(trim(x.value ->> 'email'), ''), x.value ->> 'wasEmail'))) = lower(old.email);
+  return null;
+end $$;
+revoke all on function public.member_gone() from public, anon, authenticated;
+drop trigger if exists member_gone on public.desk_members;
+create trigger member_gone after insert or delete on public.desk_members for each row execute function public.member_gone();
+
 -- how often a login was unlocked, and how many PINs a login set, today
 alter table public.desk_pin_fails add column if not exists clears int not null default 0;
 alter table public.desk_pin_fails add column if not exists clears_since timestamptz;
@@ -57,16 +75,19 @@ alter table public.desk_pin_sets enable row level security;
 revoke all on public.desk_pin_sets from anon, authenticated;
 
 -- The server's own idea of a person's level: the access list when their login is linked on Team, else the team list (which
--- only managers and the owner can set levels on, see secure.sql). Null: not on the list, or no longer working here.
+-- only managers and the owner can set levels on, see secure.sql). Null: not on the list, no longer working here, or their login
+-- was taken away and they have no new PIN since. Someone who never had a login works on the tablet as before.
 create or replace function public.person_level(p_site text, p_person text) returns text
 language plpgsql stable security definer set search_path = public as $$
-declare p jsonb; em text; lv text;
+declare p jsonb; em text; was text; lv text;
 begin
   select t.p into p from public.team_rows() t where t.id = p_person and t.site = p_site limit 1;
   if p is null or coalesce(p ->> 'left', '') <> '' or (p ->> 'leaving' ~ '^\d{4}-\d\d-\d\d$' and p ->> 'leaving' < to_char(now() at time zone 'America/Chicago', 'YYYY-MM-DD')) then return null; end if;
-  select lower(trim(d.data -> 'people' -> p_person ->> 'email')) into em from public.app_docs d where d.key = 'pay';
+  select lower(trim(d.data -> 'people' -> p_person ->> 'email')), lower(trim(d.data -> 'people' -> p_person ->> 'wasEmail')) into em, was from public.app_docs d where d.key = 'pay';
+  if coalesce(em, '') <> '' then select m.role into lv from public.desk_members m where m.email = em; end if;
+  if lv is null and exists (select 1 from public.desk_gone g where g.email = case when coalesce(em, '') <> '' then em when coalesce(p ->> 'loginOff', '') <> '' then was end
+      and not exists (select 1 from public.desk_pins d where d.site = p_site and d.person_id = p_person and d.updated_at >= g.at)) then return null; end if;
   if coalesce(em, '') <> '' then
-    select m.role into lv from public.desk_members m where m.email = em;
     return coalesce(lv, 'staff'); -- linked to a login that was taken away (or never made): no more than front desk
   end if;
   if coalesce(p ->> 'loginOff', '') <> '' then return 'staff'; end if;

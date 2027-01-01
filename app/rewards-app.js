@@ -226,6 +226,7 @@
                 await fn('rewards', { action: 'join', email });
                 const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
                 if (error) throw new Error(error.message);
+                if (window.SSLink) window.SSLink.asked(email); // a link in that email then needs no question
                 step2();
               });
             },

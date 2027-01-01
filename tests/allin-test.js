@@ -134,7 +134,7 @@ ok(ac[0] && ac[0].kind === 'cancel' && ac[0].lines.length === 1, 'Amazon cancell
 const eb = X.readNotices(fx('ebay-confirmed.txt')),
   eo = X.readNotices(fx('ebay-out-for-delivery.txt'));
 ok(
-  eb[0] && eb[0].kind === 'order' && eb[0].order === '10-00000-00001' && /Diana Dors/.test(eb[0].lines[0].t),
+  eb[0] && eb[0].kind === 'order' && eb[0].order === '10-00000-00001' && /Sample Film Classics/.test(eb[0].lines[0].t),
   'eBay order confirmed: order number and item',
 );
 ok(

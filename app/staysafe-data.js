@@ -1,11 +1,8 @@
 // "Staying safe and well thought of": lessons for working alone in a big old building, taking people into the
 // basement and back rooms, protecting yourself (a neutral overview of the options and Wisconsin law), age-limited
 // products, asking someone to leave, and how the town sees you and can push back.
-// Christian, Dec 7 2026: "Do we have a self-security kind of part of this? We should have that." He works close to
-// 70 hours a week, mostly alone, and leads customers (kids and women too) down to a basement full of valuable stock;
-// he sells adult toys and has had to turn kids away and put out unruly adults; his own edgy posting drew eyes and
-// enemies before the town came around. The basement and side rooms are needed parts of the store, so the lessons
-// teach how to use them safely, never "don't".
+// For anyone who works alone, uses a basement or back room, or sells age-limited products. The lessons teach how to use
+// those rooms safely, never "don't".
 // RULES: calm and practical, never alarmist. The app explains options and the law; it never tells anyone to carry a
 // weapon or not to, and never teaches how to use force. The robbery rule stays "hand it over" (training.js).
 // Same lesson fields as shift-data.js (tip, 30-second version + tick steps, folded go-deeper, ev = research checked on

@@ -215,8 +215,8 @@
   // Demo mode: no Supabase set up yet, or someone chose "Try the demo" (?demo in the address). Sample data only.
   // Signed in, a device starts empty and fills from the shared copy: sample records must never reach real data.
   const cfg = window.DESK_CONFIG || {};
-  let demo = /[?&]demo\b/.test(location.search); try { demo = demo || sessionStorage.getItem('shop-steady-demo') === '1'; } catch(e){}
-  demo = demo || !cfg.supabaseUrl || !window.supabase || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
+  // stores.js decides, and gives the demo its own saved names, so it never touches a real store's copy on this device.
+  const demo = window.STUBE ? !!window.STUBE.demo : /[?&]demo\b/.test(location.search) || !cfg.supabaseUrl || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
   // Any store but the home store (stores.js) starts as one unnamed shop; its owner names it in quick start.
   if (!demo && window.STUBE && window.STUBE.other) D.SITES.splice(0, D.SITES.length, {id:'main', name:'Your store', type:'retail'});
   // A link to an app page that opens this same store on any device.
@@ -244,7 +244,31 @@
       Object.keys(v).forEach(k => { if (/^Sample (loft|suite)$/.test(k)){ delete v[k]; n++; } else walk(v[k], d + 1); }); return v; };
     (keys || Object.keys(st)).forEach(k => { if (!['tier','site','setup','mods'].includes(k) && st[k] && typeof st[k] === 'object') walk(st[k], 0); });
     return n; }
-  if (!demo && scrubSamples(S)) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  // Before the demo had its own names (Dec 31 2026) it was saved where a real store's copy goes. Two kinds of leftovers,
+  // and all of such a copy goes, not just the records marked as samples (it also holds made-up bills, people and pay):
+  //   - nobody signed in to it and it never synced: it is only the demo's
+  //   - it holds the demo's own stock list: someone tapped "Start over with sample data" over a real copy. Sent on, that
+  //     would read as every real record removed, so the real one loads again from the shared copy instead.
+  // sync.js start() clears the rest of it.
+  const oldDemo = () => { try { return !localStorage.getItem('shop-steady-who') && !Object.keys(JSON.parse(localStorage.getItem('shop-steady-sync') || '{}') || {}).length; } catch(e){ return false; } };
+  const startedOver = () => Object.values(S.inv || {}).some(l => Array.isArray(l) && l.filter(x => x && (SAMPLE_CODES.has(String(x.isbn || '')) || SAMPLE_CODES.has(String(x.sku || '')))).length > 2);
+  // The mark stays on the device until sync.js forget() has taken the leftovers off: closed halfway, opened offline or
+  // signed out in between, the app must not take what is left for changes someone made. Without room for the mark,
+  // nothing is written, so the next start finds the same leftovers.
+  const DEMOLEFT = 'ss-demo-left';
+  let demoLeft = false; try { demoLeft = !demo && !!localStorage.getItem(DEMOLEFT); } catch(e){}
+  // The demo opened first after that update: what was typed in the old one is still under the plain name. Bring it along.
+  if (demo) try { const L = window.STUBE && window.STUBE.raw, k = 'demo:' + KEY, was = L && !L.getItem(k) && !L.getItem('shop-steady-who') && !Object.keys(JSON.parse(L.getItem('shop-steady-sync') || '{}') || {}).length && L.getItem(KEY);
+    if (was && scrubSamples(JSON.parse(was))){ L.setItem(k, was); S = JSON.parse(was); S.setup = S.setup || {}; } } catch(e){}
+  if (demoLeft) S = fresh();
+  else if (!demo){
+    const over = startedOver(), n = scrubSamples(S), only = (over || n) && oldDemo();
+    demoLeft = over || !!only;
+    // Nobody ever signed in to it: what was typed there is still in the demo. (Over a real copy it can't be told apart: it goes.)
+    if (only) try { const L = window.STUBE && window.STUBE.raw, k = 'demo:' + KEY; if (L && !window.STUBE.other && !L.getItem(k)) L.setItem(k, L.getItem(KEY)); } catch(e){}
+    if (demoLeft) S = fresh();
+    if (demoLeft || n) try { if (demoLeft) localStorage.setItem(DEMOLEFT, '1'); localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  }
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
   // If this device's storage is full the write fails: say so plainly (once a minute at most) instead of silently
   // losing it; the change still goes to the server when signed in, and sync.js stops trusting this device's copy.
@@ -268,6 +292,12 @@
   // Dec 27 (a01, a02, a05): the places the owner made: the named ones and the one you are in. Store pickers, "All
   // stores" lines and all-store sums use these, so a second place nobody made never shows or counts.
   const liveSites = () => D.SITES.filter(s => s.id === S.site || setupOf(s.id).named);
+  // Shopify's sales come in without saying which of these places made them, so with two or more they count once, at the
+  // first. shopHere(place): do they count there ('all' too)? The demo has its own made-up sales for each place.
+  const shopSite = () => (liveSites()[0] || D.SITES[0]).id;
+  const shopHere = id => demo || !id || id === 'all' || liveSites().length < 2 || id === shopSite();
+  const shopName = () => setupOf(shopSite()).name;
+  const shopElse = () => 'Shopify\'s sales all count at '+shopName()+', so no sale counts twice. If some of them were made here, they are in the numbers there. Sales Shopify doesn\'t have can be typed on Today\'s sales here.';
   const siteLive = id => liveSites().some(s => s.id === id);
   // a place the app knows that nobody made (all-store sums leave its records out; records with no store still count)
   const siteGone = id => D.SITES.some(s => s.id === id) && !siteLive(id);
@@ -401,7 +431,7 @@
     else { if (S.ownTier) S.tier = S.ownTier; delete S.tapId; delete S.ownTier; }
     save(true); try { if (rendered) window.SSApp.fillSwitchers(); } catch(e){ /* not drawn yet */ } }
   const clampTier = () => { tapSync(); if ((RANK[S.tier] || 1) > myRank()){ S.tier = rankTier(myRank()); save(true); } };
-  // Counting a cash drawer is the store's choice (Christian, Dec 24: his store doesn't). Off hides the count screens, steps
+  // Counting a cash drawer is the store's choice: some stores don't count every shift. Off hides the count screens, steps
   // and reminders; nothing counted before is erased, and sales, refunds, the Safe log and the money pages never read it.
   const DRAWER_VIEWS = ['till', 'drawerlog', 'cashtrain'];
   const drawerOn = () => modState('till').on && !(((S.mods[S.site] || {}).nodrawer || {}).on);
@@ -656,6 +686,10 @@
   function tierHere(){ if (!sharedTablet()) return S.tier;
     const kw = whoNow(), t = kw ? levelOf(kw) : 'staff';
     return (RANK[t] || 1) < (RANK[S.tier] || 1) ? t : S.tier; }
+  // The device's own login is below manager: the server keeps the schedule, the clock settings, the drawer settings and the
+  // like as they were (supabase/secure.sql), whoever typed a PIN here. Those controls are not shown then, only ownPhone().
+  const lowLogin = () => !demo && !!loginRole && (RANK[loginRole] || 1) < RANK.manager;
+  const ownPhone = what => h('p',{class:'small muted ownphone'}, what + ' on your own phone, signed in as you.');
   const highLogin = () => (RANK[S.ownTier] || 1) > 1; // the tablet is signed in above Front desk
   // Wave 7 (zv305 #4): screens a manager's PIN never opens (Settings, Team logins) say "Only the owner".
   function ownerOnly(v){ const a = window.SSAreas && SSAreas.AREAS.find(x => x.id === v); if (a) return !!a.owner;
@@ -963,7 +997,8 @@
   // fixw30 (a01): the box being typed in can be a PIN box too (kept in memory only, never in a draft): a PIN typed as a
   // redraw landed came out short ("Use 4 to 6 digits")
   const CARRY = TYPED+',input[type=password]';
-  const fieldKey = (el, seen) => { const t = el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
+  // Two forms with the same box names (count in, count out) name themselves with data-boxes, so typing never crosses from one to the other.
+  const fieldKey = (el, seen) => { const t = ((el.form && el.form.dataset.boxes) || '') + (el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''); seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
   // Selects count too (a bot's "Question" pick on Team voice came back as "Idea" after a sync redraw).
   const dflt = el => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0] || {}).value : el.defaultValue;
   function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== dflt(el)) out[k] = el.value; }); return out; }
@@ -1249,9 +1284,9 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
   // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.
@@ -1301,14 +1336,19 @@
     const soft = $('sendBtn') && $('sendBtn').closest('.card'); if (soft) soft.hidden = on;
     if ($('demoBtn')) $('demoBtn').hidden = on;
     $('mfaForm').hidden = !on; if (on) setTimeout(() => $('mfaCode').focus(), 50); }
-  window.SSApp.demo = demo;
-  $('demoBtn') && $('demoBtn').addEventListener('click', () => { try { sessionStorage.setItem('shop-steady-demo','1'); } catch(e){} location.reload(); });
+  window.SSApp.demo = demo; window.SSApp.demoLeft = demoLeft;
+  $('demoBtn') && $('demoBtn').addEventListener('click', () => location.assign(location.pathname+'?demo#/home'));
   if (window.SSApp.demo){
     $('gate').hidden = true; $('app').hidden = false; $('whoEmail').textContent = 'Demo with sample data';
+    $('signOut').textContent = 'Leave demo'; $('signOut').addEventListener('click', () => location.assign(location.pathname+'#/home')); // back to the real store
     const show = () => whenAll(1500).then(() => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); fillSwitchers(); route(); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
     return;
   }
+  let user = null, how = '';
+  // The sign-in part did not download: say so. (It used to open as the demo, over this device's real copy.)
+  if (!window.supabase){ gate('The app didn\'t finish loading. Check the internet and reload this page. Nothing on this device was lost.', true);
+    document.querySelectorAll('#gate form, #gate .card.soft').forEach(x => { x.hidden = true; }); const fl = $('firstload'); if (fl) fl.remove(); return; }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
   // Name this device's own store, never the app's built-in first store (zv301, council r124 A9). Sign-out wipes the
@@ -1320,7 +1360,6 @@
   const nm = known();
   const gEye = document.querySelector('#gate .eyebrow'); if (gEye && nm) gEye.textContent = nm; // fixw22: the store's own name once known
   if (gs && T) gs.append(nm ? 'This sign-in is for '+nm+'. ' : '', T.other ? 'Store code: '+T.code+'. ' : '', h('a',{href:'store.html'},'Not your store?'));
-  let user = null, how = '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
     e.preventDefault(); gate(''); how = 'password';
@@ -1331,6 +1370,7 @@
     const email = emailVal(); if (!email){ gate('Type your email above first.', true); return; }
     const {error} = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
     if (error) return gate(/signups? not allowed|not found/i.test(error.message) ? 'That email is not set up yet. Ask the owner to add you.' : 'Could not send the email: '+error.message, true);
+    if (window.SSLink) SSLink.asked(email); // their own link then signs them in with one tap (lib/linkask.js)
     gate('Check '+email+' for a sign-in email. Type the code below, or tap the link.'); $('codeForm').hidden = false; $('code').focus();
   });
   $('codeForm').addEventListener('submit', async e => {

@@ -135,7 +135,7 @@
       ev:['strong', 'In the 47-store trial, domes, public-view screens and locked boxes all reduced theft of targeted items.', 'Loss Prevention Research Council trial', 'https://www.ojp.gov/ncjrs/virtual-library/abstracts/controlling-retail-theft-cctv-domes-cctv-public-view-monitors-and']},
     onedoor: {w:62, saves:'theft', t:'Use one public door when one person is working.',
       why:'Every door is a place to watch. One door, beside the counter, lets one person greet everyone and see everyone leave.',
-      how:'Lock or sign the second door ("Please use the Fifth Ave door") during single-staff hours, if the fire code allows. Ask the fire inspector.',
+      how:'Lock or sign the second door ("Please use the front door") during single-staff hours, if the fire code allows. Ask the fire inspector.',
       ev:['thin', 'Standard loss-prevention practice; not measured in small shops. Exits required by fire code must stay usable.', 'Shopify, small store design', 'https://www.shopify.com/blog/design-for-small-store']},
     seats: {w:40, saves:'sales', t:'Put a seat or two where the counter can see them.',
       why:'A seat keeps companions happy, which keeps the shopper browsing longer. Kids\' corners work when parents can see them.',
