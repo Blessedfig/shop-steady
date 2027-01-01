@@ -874,7 +874,7 @@
     return h('table',{class:'mtable limtable'}, h('thead',null, h('tr',null, h('th',{scope:'col'},'Decision'), h('th',{scope:'col'},'A clerk'), h('th',{scope:'col'}, mine || 'A manager'))),
       h('tbody',null, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('tr',null, h('th',{scope:'row'}, s[5].replace(/ \(%\)$/, '').replace(/ up to\b/, '')), h('td',null, fmtLim(s[4], a.lim[s[4]])), h('td',null, fmtLim(s[4], a.lim[s[4]])))),
         // fixp12 (p21): store credit for books bought as a lot isn't a refund: the used-book buying rules apply (usedin.js)
-        A.giftNewMax && A.VIEWS.gift && A.viewOn('gift') ? h('tr',{class:'limlot'}, h('th',{scope:'row'}, 'Store credit for books bought as a lot'), h('td',null, 'Used-book buying rules: over '+money(A.giftNewMax())+' a manager\'s PIN'), h('td',null, 'No refund limit (it isn\'t a refund)')) : null));
+        A.giftNewMax && A.words().isBook && A.VIEWS.gift && A.viewOn('gift') ? h('tr',{class:'limlot'}, h('th',{scope:'row'}, 'Store credit for books bought as a lot'), h('td',null, 'Used-book buying rules: over '+money(A.giftNewMax())+' a manager\'s PIN'), h('td',null, 'No refund limit (it isn\'t a refund)')) : null));
   }
   // w33 (a08): What I can do › Returns named no limit. The same table there (read only).
   A.limitsTable = () => A.VIEWS.away && A.viewOn('away') ? h('div',{class:'mylimits'}, limTable(S().tier === 'manager' ? 'You (manager)' : null),

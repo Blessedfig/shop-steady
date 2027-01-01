@@ -60,8 +60,12 @@
   const areaOf = id => (areas().find(a => a[0] === id) || ['', '📝', 'Other']);
   const btypeId = () => (A.btype && A.btype().id) || '';
   const ALL = () => KD().STARTERS.concat(A.D.TYPE_JOBS || []);
-  const starters = () => ALL().filter(s => !s[7] || s[7].includes(btypeId())).filter(s => !(KH().skip[site()] || {})[s[0]]);
-  const starter = id => ALL().find(s => s[0] === id);
+  // Jan 1 2027 (k01-k12): jobs only a bookstore (or only a place with a counter) has are not asked elsewhere, and the
+  // rest are asked in this kind's words. Answers already saved keep their job.
+  const notAsked = id => !!A.suits && (KD().NOT_ASKED || []).some(([fits, ids]) => ids.includes(id) && A.suits(fits));
+  const inKind = s => { if (!s || !A.plainLine || A.words().isBook) return s; const o = ((KD().SAY_FOR || []).find(x => x[1] === s[0] && A.suits(x[0])) || [])[2] || []; return s.map((x, i) => i < 2 || i > 4 ? x : o[i - 2] || A.plainLine(x)); };
+  const starters = () => ALL().filter(s => !notAsked(s[0])).map(inKind).filter(s => !s[7] || s[7].includes(btypeId())).filter(s => !(KH().skip[site()] || {})[s[0]]);
+  const starter = id => inKind(ALL().find(s => s[0] === id));
   const me = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const now = () => new Date().toISOString();
 
@@ -209,6 +213,15 @@
       x.whatif ? h('p',{class:'small'}, h('b',null,'⚠️ If something goes wrong: '), x.whatif) : null);
   }
 
+  // Jan 1 2027 (k01, k02): a coffee shop starts with three short drink cards (knowhow-data.js DRINKS). They land as drafts,
+  // marked "Starter", and the team sees one only after a manager or the owner taps Ready on it.
+  const drinksLeft = () => A.suits && A.suits({only:['cafe']}) && ['cafe'].includes(btypeId()) && isMgr() ? (KD().DRINKS || []).filter(d => !all().some(x => x.task === d.task)) : [];
+  function drinkCard(){ const left = drinksLeft(); if (!left.length) return null;
+    return h('section',{class:'card grid drinkstart'}, h('h2',null,'☕ Start with '+(left.length === 1 ? 'a drink card' : left.length+' drink cards')),
+      h('p',null, left.map(d => d.t).join(', ')+'. Common starting points, not your recipe. Change the numbers to match your machine and your cups, then tap Ready.'),
+      h('button',{class:'btn',type:'button',onclick:() => { left.forEach(d => newItem({task:d.task, area:'counter', t:d.t, steps:d.steps.slice(), why:d.why, check:d.check, whatif:d.whatif})); A.save(); toast('Added as drafts. Your team sees each one after you tap Ready.'); if (/^#\/teach\b/.test(location.hash)) A.route(); else location.hash = '#/teach'; }},'Add them as drafts'),
+      h('p',{class:'small muted'},'Where the numbers come from: ', ...left.map((d, i) => [i ? ', ' : '', h('a',{href:d.src[1],target:'_blank',rel:'noopener'}, d.src[0])]).flat(), '. Your team doesn\'t see these until they are ready.')); }
+
   // ---------- How we do it here (everyone) ----------
   function list(v){
     const r = ready().filter(visibleTo), n = me();
@@ -227,7 +240,7 @@
           h('p',null,'Tell it the way you\'d show a new hire, one job at a time. Talk or type; the app sorts it into steps, the why, and where things are, and you OK it before your team sees it.'),
           h('a',{class:'btn knowmic',href:'#/capture/talk/0'},'🎙️ Talk one job through'),
           h('div',{class:'row'}, h('a',{class:'btn ghost',href:'#/teach'},'Teach your store, one question at a time'),
-            drafts ? h('a',{class:'btn quiet',href:'#/teach'}, drafts+' draft'+(drafts > 1 ? 's' : '')+' waiting for your OK') : null))
+            drafts ? h('a',{class:'btn quiet',href:'#/teach'}, drafts+' draft'+(drafts > 1 ? 's' : '')+' waiting for your OK') : null), drinkCard())
         : h('div',{class:'card'}, h('h2',null,'Nothing written down yet'), h('p',null,'The owner is still writing these down. Ask above and your question goes on their list; the Training courses cover the basics meanwhile.'),
           A.VIEWS.training ? h('a',{class:'btn ghost',href:'#/training'},'Training courses') : null));
       return; }
@@ -258,7 +271,7 @@
     const qs = quiz(x), card = h('div',{class:'card grid'}, h('h2',null,'Your progress'), h('p',{class:'small'}, [1,2,3,4].map(i => (lvl(n, x.id) >= i ? LV_IC[i] : '○')+' '+LV[i]).join('  ·  ')));
     if (lvl(n, x.id) < 2){
       if (qs.length){ const f = h('form',{class:'grid'}, h('h3',null,'Quick check'), qs.map(([q, opts], i) => h('fieldset',{class:'grid'}, h('legend',null, (i+1)+'. '+q),
-          opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true}), o)))), h('button',{class:'btn',type:'submit'},'Check my answers'));
+          opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true,'data-need':'Answer question '+(i+1)+' first.'}), o)))), h('button',{class:'btn',type:'submit'},'Check my answers'));
         f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), wrong = qs.map(([,,a], i) => +d.get('q'+i) === a ? null : i+1).filter(Boolean);
           if (wrong.length) return toast('Not yet: look again at question'+(wrong.length > 1 ? 's ' : ' ')+wrong.join(', ')+'.'); setLvl(n, x.id, 2); toast('Nice! Next: do it once with someone beside you.'); A.route(); });
         card.append(f); }
@@ -317,6 +330,7 @@
     v.append(bar(r.length, Math.max(r.length, st.length), r.length+' ready for the team · day one: '+d1+' of '+day1.length));
     const c = askCard(); v.append(c || h('div',{class:'card'}, h('h2',null,'🎉 Everything on the list is answered'), h('p',{class:'small'},'Add anything else your store does with "Something not on the list".')));
     v.append(h('div',{class:'row'}, h('a',{class:'btn knowmic',href:'#/capture/talk/0'},'🎙️ Talk one job through'), h('a',{class:'btn ghost',href:'#/dump'},'📝 Today\'s work, as a list'), h('a',{class:'btn ghost',href:'#/capture/new/0'},'➕ Something not on the list'), h('a',{class:'btn quiet',href:'#/knowhow'},'See it as your team does')));
+    { const dc = drinkCard(); if (dc) v.append(dc); }
     v.append(importCard());
     // drafts
     const drafts = all().filter(x => x.status === 'draft');
@@ -463,7 +477,7 @@
   function dump(v){
     if (!isMgr()){ v.append(A.needLevel('manager','Teaching the store')); return; }
     v.append(h('a',{class:'small',href:'#/teach'},'← Teach your store'), head('Teach your store', 'Today\'s work, as a list', 'Everything you did today, one thing per line, in order. Don\'t explain yet: the app asks why one at a time, later.'));
-    const box = h('textarea',{rows:'10','aria-label':'What you did today, one thing per line',placeholder:'Unlocked, lights, sign\nCounted the drawer to $150\nChecked in the Faire box\nCalled Mrs. Olson about her order\nWatered the window plant'});
+    const box = h('textarea',{rows:'10','aria-label':'What you did today, one thing per line',placeholder:A.forKind({bookstore:'Unlocked, lights, sign\nCounted the drawer to $150\nChecked in the Faire box\nCalled Mrs. Olson about her order\nWatered the window plant', cafe:'Unlocked, lights, sign\nWrote the fridge temperatures\nDialed in the espresso\nCalled Mrs. Olson about her order\nCleaned the machine', nocounter:'Loaded the car\nTexted the first customer\nDid the kitchen and both bathrooms\nPut the key back\nWashed the cloths'}, 'Unlocked, lights, sign\nCounted the drawer to $150\nChecked in a delivery\nCalled Mrs. Olson about her order\nTidied the front')});
     const out = h('div',{class:'grid','aria-live':'polite'});
     const f = h('form',{class:'card grid'}, box, h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Turn it into lessons'), mic(box)), out);
     f.addEventListener('submit', e => { e.preventDefault(); const lines = box.value.split(/\n+/).map(x => x.replace(/^\s*(\d+[.)]|[-*•])\s*/,'').trim()).filter(x => x.length > 2).slice(0, 40);

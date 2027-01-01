@@ -86,7 +86,7 @@
           h('a',{class:'btn ghost', href:'tel:911'}, 'Call 911')),
         helpNew() && p.phone ? h('p',{class:'small muted'}, 'The text button opens your phone\'s Messages with the words filled in; you tap Send. The app can\'t send a text by itself.') : null));
     } else {
-      const note = h('input',{type:'text', maxlength:'80', placeholder:'Optional: who with, what for ("customer, manga order")', 'aria-label':'Who with or what for'});
+      const note = h('input',{type:'text', maxlength:'80', placeholder:A.words().isBook ? 'Optional: who with, what for ("customer, manga order")' : 'Optional: who with, what for ("customer, looking for a chair")', 'aria-label':'Who with or what for'});
       const minsSel = h('select',{'aria-label':'Minutes'}, [5, 10, 15, 20, 30].map(m => h('option',{value:m, selected:(d.mins || 15) === m}, m + ' minutes')));
       v.append(h('div',{class:'card'},
         h('h2',null,'Start the timer'), h('label',{class:'f'}, 'Back up within', minsSel), note,

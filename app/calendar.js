@@ -392,7 +392,9 @@
       head(
         'Today · ' + A.site().name,
         'Store calendar',
-        "What's coming up at the store: events, visits, deliveries, closed days and meetings.",
+        A.noCounter()
+          ? "What's coming up: visits, days off, supply runs and meetings."
+          : "What's coming up at the store: events, visits, deliveries, closed days and meetings.",
       ),
     );
     if (editing) {
@@ -416,7 +418,17 @@
               'p',
               { class: 'muted' },
               can()
-                ? 'Nothing on the calendar yet. Add the next story time, a school visit or a delivery day below.'
+                ? 'Nothing on the calendar yet. Add ' +
+                    A.forKind(
+                      {
+                        bookstore: 'the next story time, a school visit or a delivery day',
+                        games: 'the next game night, a release day or a delivery day',
+                        cafe: 'the next big order, a music night or a delivery day',
+                        nocounter: 'the next visit, a day off or a supply run',
+                      },
+                      'the next event, a visit or a delivery day',
+                    ) +
+                    ' below.'
                 : 'Nothing on the calendar yet.',
             ),
         ahead.length

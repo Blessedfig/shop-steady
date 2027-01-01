@@ -1201,7 +1201,8 @@
       trace:
         'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
       neworder: sw(
-        'One line per book, with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
+        (window.SSApp.words && !window.SSApp.words().isBook ? 'One line per item' : 'One line per book') +
+          ', with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
       ),
     });
   // "Orders all in?" already warns about paid-not-ordered and cancelled orders, so this adds the other broken promises.

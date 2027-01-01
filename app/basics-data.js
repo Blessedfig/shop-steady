@@ -493,5 +493,59 @@
 
   Object.keys(L).forEach(k => { L[k].id = k; L[k].checked = L[k].checked || CHECKED; });
   Object.entries(VOICE).forEach(([k, v]) => { if (L[k]) L[k].mentor = {lead:v[0], say:v[1], add:v[2] ? {id:v[2], say:v[3]} : null}; });
-  window.SSBasicsData = {lessons:L, chapters:CHAPTERS, tipAt:TIP_AT, art, mentors:MENTORS, checked:CHECKED};
+  // ---------- lessons that say something else for a kind (Jan 1 2027; basics.js byKind) ----------
+  // {id, fits (A.suits), set:{fields to replace; keep the same number of steps}, drop:[deep titles], deep:{title:new part}, add:[parts]}
+  // Cleaning insurance figures: Insureon medians for its own cleaning customers, the same page What it takes uses (biztypes-data.js).
+  const INSUREON = 'https://www.insureon.com/blog/steps-to-get-your-cleaning-business-bonded-and-insured-and-how-much-it-costs';
+  const AWAY_TABLE = {t:'What each kind covers', table:[['Coverage','What it pays for','Do you need it?'],
+    ['General liability','You break something or damage a customer\'s home, or someone trips over your gear; also pays the lawyer','Yes, before the first job'],
+    ['Bond (janitorial bond)','Pays a customer if someone who works for you steals from them. You pay the bond company back','Once you have helpers; many customers ask for it'],
+    ['Workers\' compensation','Your helpers getting hurt at work','Wisconsin requires it once you have 3 employees, or pay $500 or more in wages in a quarter (see Hiring). Other states differ (Texas usually leaves it up to the employer), so check yours'],
+    ['Commercial auto','A crash in a car used for work. A personal car policy may not pay for one','Ask before anyone drives to a job'],
+    ['Tools and gear','Vacuums and tools stolen from the car or broken on the job','If losing them would stop you working'],
+    ['Lost keys','Changing a customer\'s locks after a key is lost','Ask: it is often not included'],
+    ['Cyber','Hacked email, stolen customer addresses and door notes','Worth asking']]};
+  const AWAY_INS = {
+    now:'You work inside other people\'s homes. One broken heirloom, flooded floor or hurt helper can cost more than a year of jobs.',
+    tip:'Have liability insurance before the first job, and keep the certificate on your phone. Customers ask.',
+    short:['Insurance moves a big, rare loss off your shoulders for a small, steady price. Working at people\'s homes, you start with four: general liability (you damage something or someone gets hurt), a bond (a helper steals), workers\' compensation (a helper gets hurt) and cover for the car used for work.',
+      'Two words decide what you get back: the limit (the most they pay) and the deductible (what you pay first). Ask what is left out, too: damage to the very thing you are working on often is.'],
+    steps:['Find your policy and save a copy in Business records. No policy? Call a local independent agent before the next job: they quote several companies at once.',
+      'Tell the agent what you really do: homes or offices, ladders, strong chemicals, how many helpers, and who drives.',
+      'Ask these five questions: Is damage to the thing I\'m working on covered? Are lost keys covered? Is theft by a helper covered (a bond)? Do our own cars count when we drive to a job? Do my helpers count, or only me?',
+      'Ask for a "certificate of insurance" and keep it on your phone. It is the page customers ask to see.',
+      {t:'Put the renewal date in the calendar, and log the premium as an Insurance expense.', href:'#/expenses'}],
+    proof:['The full policy and the certificate','Photos before and after each job','A list of your gear with receipts','Every claim, letter and phone call, with dates'],
+    roles:{staff:'If someone gets hurt or something breaks, help first. Take a photo, write down what happened and when, and tell the owner before you leave. Don\'t hide it and don\'t say whose fault it was.', lead:'Same, plus keep any broken piece.'},
+    links:[['Your first hire','#/lesson/hiring'],['Business records','#/records']],
+    unsure:['Every company words its policy differently. Only your own policy and your agent can say what is covered.']};
+  const AWAY_DROP = ['Owning the building: what changes', 'Coinsurance: the trap in the fine print'];
+  const KINDS = [
+    {id:'insurance', fits:{only:['cleaning']}, drop:AWAY_DROP, deep:{'What each kind covers':AWAY_TABLE}, set:Object.assign({}, AWAY_INS, {
+      numbers:[['General liability','About $48 a month (middle of what Insureon\'s cleaning customers pay)'],['Janitorial bond','About $11 a month (same source)'],['Workers\' compensation','About $136 a month (same source); it grows with your payroll'],['Wisconsin insurance help line','OCI complaints: 1-800-236-8517']],
+      sources:[INSUREON, 'https://oci.wi.gov/Pages/Consumers/PI-085.aspx']})},
+    {id:'insurance', fits:{only:['nocounter']}, drop:AWAY_DROP, deep:{'What each kind covers':Object.assign({}, AWAY_TABLE, {table:AWAY_TABLE.table.map(r => /^Bond/.test(r[0]) ? ['Bond', r[1], 'Ask: some trades, towns and customers need one'] : r)})}, set:Object.assign({}, AWAY_INS, {
+      numbers:[['Premiums','Count in full as a write-off (Schedule C line 15)'],['Typical deductibles','Often $250, $500 or more per loss; a higher one lowers the premium'],['Wisconsin insurance help line','OCI complaints: 1-800-236-8517']]})},
+    // k11: a game shop's events are game nights, not signings. A rough guide, like the book one; the money part is arithmetic.
+    {id:'events', fits:{only:['games']}, drop:['Running a book club or a signing (rough guide, not a study)'], set:{
+      t:'Game nights: why a small store hosts the town',
+      now:'An online store can\'t give people a table to play at. Game nights are the one thing a big seller can\'t copy, and players buy while they are there.',
+      tip:'Put every game night on the calendar with a date, a host and what it costs to play, then log who came.',
+      short:['Game nights bring people through the door every week, on a day you pick. Plan the packs, snacks and prizes for each one, so the visit turns into sales.',
+        'Each event you log also counts toward your community impact report, which helps with grants, local press and partners.'],
+      steps:['Add the event: date, time, host, and how many seats.','Decide the entry fee and what the prizes are, and write both down before you post it.','Tell players (social post, sign, group chat).','On the night: take names, count who came, and post the rounds where everyone can see.','Log it so it counts in the impact report.']},
+      add:[{t:'Running a game night (rough guide, not a study)', p:['These are common game shop habits, not tested rules. Use what fits your store.',
+        '1. Same day and time every week. People come back to a habit, not to a surprise.',
+        '2. Do the money first. Example: 12 players at $10 is $120. Packs used that cost you $60, and $30 of prizes at your cost, leaves $30 before pay. Write your own numbers in.',
+        '3. Give prizes as packs or store credit, and say before the start how they are shared. Prizes that are only for the winner send new players home.',
+        '4. Snacks and drinks often earn more than the entry fee. Sealed ones are simplest; anything you make may need a food licence.',
+        '5. Keep one table for people who are new, with someone to teach.',
+        '6. Official events (Magic, Pokemon and others) have the maker\'s own rules for stores. Sign up with the maker and read them first. Ask your state before running anything where people pay to win cash.',
+        '7. After: log how many came, what sold, and what ran out.']}]},
+    {id:'events', fits:{not:['bookstore']}, drop:['Running a book club or a signing (rough guide, not a study)'], set:{
+      now:'An online store can\'t host the town. Events are the one thing a big seller can\'t copy, and they bring in people who then buy.',
+      short:['Events (a music night, a class, an open house) bring people through the door who wouldn\'t come otherwise. Plan what to have ready for each one, so the visit turns into sales.',
+        'Each event you log also counts toward your community impact report, which helps with grants, local press and partners.'],
+      steps:['Add the event: date, time, host.','Pick what to have ready to sell.','Tell customers (social post, sign, rewards message).','On the day: count who came.','Log it so it counts in the impact report.']}}];
+  window.SSBasicsData = {KINDS, lessons:L, chapters:CHAPTERS, tipAt:TIP_AT, art, mentors:MENTORS, checked:CHECKED};
 })();

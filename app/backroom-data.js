@@ -655,7 +655,7 @@
     receipts:'Open a receipt to return items or void a sale rung up by mistake.',
     needowner:'Write the question, tick Needed today if a customer is waiting. It lands under Asked of you on the owner\'s and managers\' Today, and the answer comes back under My questions on this page.',
     restock:'Read the ticked list, untick what you don\'t want, tap OK. It goes on the order list; nothing is bought until you send each vendor\'s order.',
-    neworder:'One line per book, with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
+    neworder:(window.SSApp && SSApp.words && !SSApp.words().isBook ? 'One line per item' : 'One line per book')+', with a name, a way to reach them and the day they need it. Ring up the price before tax; the register adds the tax.',
     trace:'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Add the receipt photo as proof, type the amount and category, then Add expense.',

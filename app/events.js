@@ -2272,7 +2272,15 @@
           'label',
           { class: 'f' },
           'Which event? (optional)',
-          h('input', { type: 'text', name: 'what', maxlength: '80', placeholder: 'Author night in March' }),
+          h('input', {
+            type: 'text',
+            name: 'what',
+            maxlength: '80',
+            placeholder: A.forKind(
+              { bookstore: 'Author night in March', games: 'Draft night in March' },
+              'Open house in March',
+            ),
+          }),
         ),
         keep
           ? h(
