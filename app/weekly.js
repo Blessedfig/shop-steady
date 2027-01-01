@@ -184,15 +184,16 @@
     a.same = b.same = true;
   }
   async function week(wk){
-    const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), old = A.books && A.books.oldPay && !pe.amt ? await A.books.oldPay(wk, addDays(wk, 6), S().site).catch(() => null) : null, rent = rentShare(wk), dr = S().tier === 'owner' ? draws(wk) : 0, o = other(wk) - draws(wk) + rent.amt;
+    const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), dr = S().tier === 'owner' ? draws(wk) : 0, o = other(wk) - draws(wk) + rent.amt;
     if (pe.amt){ l.exp = pe; l.cost += pe.amt; }
-    // hours brought in from an old system and not paid here yet: an estimate, the same one Money takes off its month
-    if (old){ l.old = old; l.cost += old.cost; l.hours += old.hours; const no = n => !old.who.some(w => A.samePerson ? A.samePerson(w, n) : w === n);
-      l.noPay = l.noPay.filter(no); l.noPayHot = l.noPayHot.filter(no); l.noPayP = l.noPayP.filter(p => no(p.n)); }
     // Only typed sales (no Shopify lines): there are no item costs, so stock bought that week (Expenses) stands in for them.
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
       s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && COGS_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
       s.cogsFrom = 'exp'; }
+    // hours brought in from an old system and not paid here yet: an estimate, the same one Money takes off its month
+    const old = A.books && A.books.oldPay && !pe.amt ? await A.books.oldPay(wk, addDays(wk, 6), S().site).catch(() => null) : null;
+    if (old){ l.old = old; l.cost += old.cost; l.hours += old.hours; const no = n => !old.who.some(w => A.samePerson ? A.samePerson(w, n) : w === n);
+      l.noPay = l.noPay.filter(no); l.noPayHot = l.noPayHot.filter(no); l.noPayP = l.noPayP.filter(p => no(p.n)); }
     // Dec 27 (a05, a06): no item costs at all (no stock bought, none in Shopify): estimated from the usual margin
     // w18 (a03): the part not taxed (services, classes) has no item cost, so the estimate is on the products part only
     if (s && s.net > 0 && !s.covered && !(s.cogs > 0)){ const g = A.cogsGuess(prodOf(s)); if (g){ s.cogs = g.amt; s.cogsEst = g; } }
