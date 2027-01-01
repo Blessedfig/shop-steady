@@ -7,6 +7,8 @@
 //       op: 'insert' (default) | 'upsert' | 'update' | 'delete'. Gives back {id, waits}; throws only when the server says no.
 //       same: for a table whose ids the database makes up: the columns that tell this row from any other, so a send whose
 //       answer got lost is never entered twice.
+//       base + match: for a whole record kept in one 'data' column (a tax year): the copy this change was made on. Sent
+//       late, it is merged with what another device saved meanwhile instead of writing over it.
 //   A.outbox.over(table, rows)   the rows as they will be, with what still waits here on top (x._waits is true on those)
 //   A.outbox.seen(key, read)     runs read() and keeps the answer; with no connection gives back the last one kept here.
 //                                {data, at, old}: old is true when it is the kept one. Never for passwords or tax numbers.
@@ -28,7 +30,7 @@
   const netFail = e =>
     isOff() ||
     (!!e && /failed to fetch|networkerror|load failed|network request failed|failed to send a request|functionsfetcherror|timed? ?out|aborterror|no-answer/i.test((e.name || '') + ' ' + (e.message || e)));
-  const inTime = p => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(new Error('no-answer')), WAIT_MS))]);
+  const inTime = (p, ms) => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(new Error('no-answer')), ms || WAIT_MS))]);
 
   // ---------- what waits ----------
   const readAll = () => {
@@ -57,6 +59,11 @@
 
   async function send(x) {
     const t = A.sb.from(x.table);
+    if (x.base !== undefined && x.late) {
+      const now = await inTime(t.select('data').match(x.match).maybeSingle());
+      if (now.error) throw now.error;
+      if (now.data) x = Object.assign({}, x, { row: Object.assign({}, x.row, { data: A.sync.merge(x.base, x.row.data, now.data.data) }) });
+    }
     if (x.op === 'insert' && x.same && x.tried) {
       // the last try may have gone in without its answer reaching this device
       const there = await inTime(t.select('*').match(x.same).limit(1));
@@ -80,7 +87,9 @@
   const later = e => netFail(e) || /jwt|not authenticated|PGRST30/i.test((e.code || '') + ' ' + (e.message || ''));
 
   async function write(o) {
-    const x = { q: A.uid(), table: o.table, op: o.op || 'insert', row: o.row, id: o.id || (o.row && o.row.id), label: o.label || 'A change', same: o.same, on: o.on, at: Date.now() };
+    // marks over() put on a row shown from here never go to the database
+    const row = o.row && Object.fromEntries(Object.entries(o.row).filter(([k]) => !/^_(waits|no)$/.test(k)));
+    const x = { q: A.uid(), table: o.table, op: o.op || 'insert', row, id: o.id || (o.row && o.row.id), label: o.label || 'A change', same: o.same, on: o.on, base: o.base, match: o.match, at: Date.now() };
     if (x.op === 'insert' && !x.same && !x.id) {
       x.id = crypto.randomUUID ? crypto.randomUUID() : A.uid();
       x.row = Object.assign({ id: x.id }, x.row);
@@ -94,6 +103,7 @@
         x.tried = 1;
       }
     }
+    x.late = 1;
     if (!keep(mine().concat([x]))) throw new Error('This device is full and there is no connection, so this was not saved. Keep this screen open until the signal is back, then save again.');
     if (A.offline) A.offline.label(x.label);
     if (A.onSaved) A.onSaved();
@@ -157,18 +167,22 @@
       t.onerror = t.onabort = () => no(t.error);
     });
   };
+  // A screen can ask for ten things: after one got no answer the rest use the kept copy for a while, not 12 seconds each.
+  // With a kept copy to show, a read gets 6 seconds; with none, the full 12.
+  let downAt = 0;
   async function seen(key, read) {
-    const k = who() + '|' + key;
-    if (!isOff() || !live()) {
+    const k = who() + '|' + key,
+      had = live() ? await store('readonly', s => s.get(k)).catch(() => null) : null;
+    if (!live() || (!isOff() && Date.now() - downAt > 8000)) {
       try {
-        const data = await (live() ? inTime(read()) : read());
+        const data = await (live() ? inTime(read(), had ? 6000 : 0) : read());
         if (live()) store('readwrite', s => s.put({ at: Date.now(), data }, k)).catch(() => {});
         return { data, at: Date.now(), old: false };
       } catch (e) {
         if (!netFail(e)) throw e;
+        downAt = Date.now();
       }
     }
-    const had = await store('readonly', s => s.get(k)).catch(() => null);
     if (had) return { data: had.data, at: had.at, old: true };
     const e = new Error('offline-nothing-kept');
     e.offline = true;
@@ -193,12 +207,13 @@
       { class: 'card warn offcard', role: 'status' },
       h('p', null, h('b', null, o.what + ' ' + (o.many ? 'need' : 'needs') + ' the internet. '), isOff() ? "You're offline right now." : "The app can't reach it right now."),
       o.by ? h('p', null, 'By hand: ' + o.by) : null,
-      h('div', { class: 'row' }, acts, h('button', { class: 'btn sm', type: 'button', onclick: () => (o.retry ? o.retry() : A.route()) }, 'Try again')),
+      h('div', { class: 'row' }, acts, h('button', { class: 'btn sm', type: 'button', onclick: () => { downAt = 0; if (o.retry) o.retry(); else A.route(); } }, 'Try again')),
     );
   }
   // back online: a screen that shows this card draws itself again, unless someone is typing on it
   window.addEventListener('online', () =>
     setTimeout(() => {
+      downAt = 0;
       const a = document.activeElement;
       if (!document.querySelector('main .offcard, main .offasof') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
       A.keepTyped = true;
