@@ -58,8 +58,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await visitBox().getByRole('button', { name: 'Save the visit' }).click(); await page.waitForTimeout(400);
     let s = await state();
     ok(!s.visits.length && !s.held.length, 'A. nothing saved (' + s.visits.length + ' visits)');
-    const r = visitBox().locator('.ub-refuse');
-    ok(await r.count() === 1 && /Cash from the drawer needs the cash training first: pay from the safe \/ the owner, or take the training ›/.test(await r.innerText()) && await r.locator('a[href="#/cashtrain"]').count() === 1, 'A. refused out loud, with the way to the training');
+    // fixp10 (p23): said once, by the line already there (no second line, no toast)
+    const r = visitBox().locator('.ub-train[role=alert]');
+    ok(await r.count() === 1 && /Cash from the drawer needs the cash training first\. Pay in store credit, or the owner pays\./.test(await r.innerText()) && await r.locator('a[href="#/cashtrain"]').count() === 1 && await visitBox().locator('.ub-refuse').count() === 0, 'A. refused out loud, once, with the way to the training');
     await shot('buy-p7-1-refused');
     await sel.selectOption('other'); await visitBox().getByRole('button', { name: 'Save the visit' }).click(); await page.waitForTimeout(400);
     s = await state();
@@ -122,13 +123,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   await step('F', async () => {
     await fresh([], true); await go('#/usedin', 'staff');
-    ok(/^2\. Buying these from someone\?/.test(await visitBox().locator('summary').first().innerText()), 'F. empty pile: step 6 is numbered 2 (after 1. Scan the book)');
+    ok(/^Buying these from someone\?/.test(await visitBox().locator('summary').first().innerText()), 'F. the step is named, not numbered (fixp10: the number moved as the page grew)');
     await fresh(L1, true); await go('#/home', 'staff');
     await page.locator('main a.tile[href="#/usedin/buy"]').click(); await page.waitForTimeout(800);
     ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label')) === 'How many books they brought', 'F. the first box in step 6 has the focus');
     const top = await visitBox().evaluate(d => d.getBoundingClientRect().top);
     ok(top >= -2 && top < 120, 'F. step 6 is at the top of the screen (' + Math.round(top) + ')');
-    ok(/^6\. Buying these/.test(await visitBox().locator('summary').first().innerText()), 'F. with a pile it is step 6');
+    ok(/^Buying these/.test(await visitBox().locator('summary').first().innerText()), 'F. with a pile it is still named the same');
     await visitBox().locator('summary').first().click(); await page.waitForTimeout(200);
     ok(await visitBox().evaluate(d => d.open), 'F. tapping the heading keeps it open');
     await shot('buy-p7-2-tile');

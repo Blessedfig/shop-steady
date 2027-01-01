@@ -305,10 +305,19 @@
   function planForm(x) {
     // fixp4 (p11): a store not open yet starts on its opening. fixp6 (p15): else no kind until one is picked (a signing
     // saved as a book club by mistake)
-    const v = x || { kind: A.openShop && A.openShop.notSelling() ? 'opening' : '', price: 0 };
+    // fixp10 (p22): "Plan it as an event" from the buying rules (usedin.js) fills in the name, kind, days and note
+    const pre = !x && A.evPre && Date.now() - A.evPre.at < 30 * 6e4 ? A.evPre : null;
+    const v = x || pre || { kind: A.openShop && A.openShop.notSelling() ? 'opening' : '', price: 0 };
     const f = h(
       'form',
       { class: 'grid g2 evplan' },
+      pre
+        ? h(
+            'p',
+            { class: 'small msg evpre' },
+            'Filled in from the buying rules. Check it, tap Save the plan, then Tell the team.',
+          )
+        : null,
       h(
         'label',
         { class: 'f' },
@@ -360,7 +369,7 @@
       ),
       h(
         'label',
-        { class: 'f' },
+        { class: 'f evnosale' },
         'Places (optional, empty = no limit)',
         h('input', { type: 'number', name: 'cap', min: '0', step: '1', value: v.cap || '' }),
       ),
@@ -378,7 +387,7 @@
       ),
       h(
         'label',
-        { class: 'f' },
+        { class: 'f evnosale' },
         'Ticket price ($, 0 = free)',
         h('input', { type: 'text', name: 'price', inputmode: 'decimal', value: String(v.price || 0) }),
       ),
@@ -424,6 +433,13 @@
           : '';
       return L;
     };
+    // fixp10 (p22): a sale has no sign-ups, tickets or places
+    const saleSay = () =>
+      f.querySelectorAll('.evnosale').forEach(l => {
+        l.hidden = f.elements.kind.value === 'sale';
+      });
+    saleSay();
+    f.addEventListener('change', saleSay);
     f.addEventListener('input', repSay);
     f.addEventListener('change', repSay);
     f.addEventListener('toggle', repSay, true);
@@ -432,7 +448,8 @@
       const again = !!(e.submitter && e.submitter.name === 'again');
       const d = new FormData(f),
         get = k => String(d.get(k) || '').trim();
-      const price = A.amt ? A.amt(get('price')) : +get('price') || 0;
+      const sale = get('kind') === 'sale',
+        price = sale ? 0 : A.amt ? A.amt(get('price')) : +get('price') || 0;
       if (!get('title') || !get('date')) return toast('Type a name and pick a date first.');
       if (!get('kind')) return toast('Pick a kind first.');
       if (price == null || isNaN(price) || price < 0)
@@ -467,7 +484,7 @@
         start: get('start'),
         end: get('end'),
         where: get('where'),
-        cap: Math.max(0, parseInt(get('cap'), 10) || 0),
+        cap: sale ? 0 : Math.max(0, parseInt(get('cap'), 10) || 0),
         book: get('book'),
         isbn: get('isbn').replace(/[^\dXx]/g, ''),
         price: Math.round((price || 0) * 100) / 100,
@@ -501,6 +518,7 @@
           }
         });
       if (isNew) E().push(y);
+      if (isNew && pre) A.evPre = null;
       // fixp7 (p17): a repeating event is one planned event per day, each with its own sign-ups, all on the Schedule
       const days = isNew ? repSay() : [];
       if (days.length > 1) {
@@ -1441,7 +1459,8 @@
         ),
       );
     if (first) v.append(after);
-    if (x.plan || night || (x.signups || []).length || (x.walk || []).length) v.append(signupCard(x));
+    if ((x.plan || night) && x.kind !== 'sale') v.append(signupCard(x));
+    else if ((x.signups || []).length || (x.walk || []).length) v.append(signupCard(x)); // fixp10 (p22): a sale has none
     if (after && !first) v.append(after);
     const cp = copiesCard(x);
     if (cp) v.append(cp);
@@ -1449,6 +1468,24 @@
     if (rm) v.append(rm);
     const tell = tellRow(x);
     if (tell) v.append(tell);
+    // fixp10 (p22): a trade-in week planned here: its days go to the buying rules without typing them again
+    if (x.kind === 'sale' && x.plan && lastDay(x) >= today() && can(MGR) && A.viewOn('usedin'))
+      v.append(
+        h(
+          'p',
+          { class: 'small evrules' },
+          h(
+            'a',
+            {
+              href: '#/usedin/rules',
+              onclick: () => {
+                A.ubTmpPre = { name: x.title, from: x.date, to: lastDay(x), at: Date.now() };
+              },
+            },
+            'Change buying rules for these days ›',
+          ),
+        ),
+      );
     const shut = shutEdit === x.id;
     if (can(LEAD))
       v.append(
@@ -1468,12 +1505,22 @@
 
   // fixp9 (p22): "Tell the team ›" on a planned event: a Note for next shift that stacks at the top of everyone's Today
   // until Got it (kept 14 days), like a new store rule (handoff.js). Undo takes it back.
+  // fixp10 (p22): a long note is cut at a word, with "…", and its own brackets closed ("Expect bags of books S)" was cut mid-word)
+  const cutAt = (t, n) => {
+    t = String(t).replace(/\s+/g, ' ').trim();
+    if (t.length <= n) return t;
+    const c = t.slice(0, n + 1),
+      i = c.lastIndexOf(' ');
+    let out = (i > n / 2 ? c.slice(0, i) : t.slice(0, n)).replace(/[\s,.;:(-]+$/, '') + '…';
+    for (let k = (out.match(/\(/g) || []).length - (out.match(/\)/g) || []).length; k > 0; k--) out += ')';
+    return out;
+  };
   const tellText = x =>
     x.title +
     ' ' +
     spanSay(x) +
     (x.start ? ' ' + tShort(x.start) : '') +
-    (x.note ? ' (' + String(x.note).slice(0, 80) + ')' : '');
+    (x.note ? ' (' + cutAt(x.note, 80) + ')' : '');
   function tellRow(x) {
     if (!x.plan || !A.handoffAdd || !can(LEAD) || lastDay(x) < today()) return null;
     const t = tellText(x),
@@ -1572,10 +1619,7 @@
         { class: 'small muted' },
         (x.endDate ? spanSay(x) : dayName(x.date)) +
           (x.start ? ' ' + tShort(x.start) : '') +
-          ' · ' +
-          n +
-          (x.cap ? ' of ' + x.cap : '') +
-          ' signed up' +
+          (x.kind === 'sale' && !n ? '' : ' · ' + n + (x.cap ? ' of ' + x.cap : '') + ' signed up') + // fixp10 (p22)
           (done || (lastDay(x) < today() ? ' · How did it go? Log it ›' : ' ›')),
       ),
     );
@@ -1608,6 +1652,13 @@
           ),
         ),
       );
+    const wc = can(LEAD) ? waitCard() : null; // fixp10 (p23)
+    if (id === 'plan' && A.evPre)
+      setTimeout(() => {
+        const el = document.querySelector('main .evnew');
+        if (el) el.scrollIntoView({ block: 'start' });
+      }, 60);
+    if (wc) v.append(wc);
     if (can(LEAD)) {
       v.append(
         h(
@@ -2023,6 +2074,177 @@
     },
   });
 
+  // ---------- names for an event nobody has planned yet (fixp10, p23) ----------
+  // A customer at the counter wants a place at an event that isn't on the list. Their name (and how many, and which event)
+  // goes to the owner as an ask (Asked of you, Need a decision?) and waits on Events. A phone or email only from a login
+  // that may keep one, into the private customer area, like a sign-up's.
+  const waits = () => (A.knowAsksAbout ? A.knowAsksAbout(a => !!a.evw && !a.done) : []);
+  function waitBox(open) {
+    const keep = canKeep(),
+      f = h(
+        'form',
+        { class: 'grid g2 evwait' },
+        h(
+          'label',
+          { class: 'f' },
+          'Their name',
+          h('input', { type: 'text', name: 'n', required: true, maxlength: '80' }),
+        ),
+        h(
+          'label',
+          { class: 'f' },
+          'How many',
+          h('input', { type: 'number', name: 'qty', min: '1', step: '1', value: '1' }),
+        ),
+        h(
+          'label',
+          { class: 'f' },
+          'Which event? (optional)',
+          h('input', { type: 'text', name: 'what', maxlength: '80', placeholder: 'Author night in March' }),
+        ),
+        keep
+          ? h(
+              'label',
+              { class: 'f' },
+              'Phone or email (optional)',
+              h('input', { type: 'text', name: 'c', maxlength: '80', autocomplete: 'off' }),
+            )
+          : null,
+        h('button', { class: 'btn', type: 'submit' }, 'Save for the owner'),
+        h(
+          'p',
+          { class: 'small muted' },
+          keep
+            ? 'Phone numbers stay private: only managers and the owner see them.'
+            : 'Want a call when it is planned? A manager adds their phone later, so it stays private.',
+        ),
+      );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const d = new FormData(f),
+        nm = String(d.get('n') || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        qty = Math.max(1, parseInt(d.get('qty'), 10) || 1),
+        what = String(d.get('what') || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        c = String(d.get('c') || '').trim();
+      if (!nm) return toast('Type their name first.');
+      if (c && !/@/.test(c) && c.replace(/\D/g, '').length < 7)
+        return toast('That phone number looks short. Check it.');
+      if (!A.ownerAsk) return toast('Write it on I need the owner instead.');
+      const id = uid();
+      A.ownerAsk(
+        'Event sign-up, no event planned yet: ' +
+          nm +
+          (qty > 1 ? ' ×' + qty : '') +
+          ' wants a place' +
+          (what ? ' at "' + what + '"' : '') +
+          '. Plan it on Events, then add them to its sign-ups. (Event sign-ups)',
+        false,
+        false,
+        { quiet: true, evw: { id, n: nm, qty, what } },
+      );
+      if (c && keep) evc()[id] = /@/.test(c) ? { em: c } : { ph: c };
+      tally('waiting-list name');
+      A.save();
+      toast(
+        'Saved for the owner: ' +
+          nm +
+          (qty > 1 ? ' ×' + qty : '') +
+          '. It waits on Events and under Asked of you until an event is planned.',
+      );
+      A.route();
+    });
+    return open
+      ? h('div', { class: 'card evwaitcard' }, h('h2', null, 'Take their name for the owner'), f)
+      : h(
+          'details',
+          { class: 'card evwaitcard' },
+          h('summary', null, 'Event not on this list? Take their name for the owner'),
+          f,
+        );
+  }
+  // On Events (leads and up): the names waiting, each added to a planned event's sign-ups in one tap
+  function waitCard() {
+    const W = waits();
+    if (!W.length) return null;
+    const see = isMgr() && canKeep(),
+      up = upcoming().filter(x => x.kind !== 'sale');
+    return h(
+      'div',
+      { class: 'card evwaits' },
+      h('h2', null, 'Waiting for an event (' + W.length + ')'),
+      h('p', { class: 'small muted' }, 'Taken at the counter when no event was planned for them.'),
+      W.map(a => {
+        const w = a.evw,
+          ct = see ? contactOf(w.id) || {} : {},
+          pick = up.length
+            ? h(
+                'select',
+                { 'aria-label': 'Add ' + w.n + ' to' },
+                up.map(x => h('option', { value: x.id }, x.title + ', ' + shortDay(x.date))),
+              )
+            : null;
+        return h(
+          'div',
+          { class: 'item' },
+          h('b', null, w.n + (+w.qty > 1 ? ' ×' + w.qty : '')),
+          h(
+            'span',
+            { class: 'small' },
+            [w.what ? 'for "' + w.what + '"' : '', ct.ph || ct.em || '', 'taken by ' + a.by, A.fmtTime(a.at)]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+          pick
+            ? h(
+                'div',
+                { class: 'row' },
+                pick,
+                h(
+                  'button',
+                  {
+                    class: 'btn sm',
+                    type: 'button',
+                    onclick: () => {
+                      const x = here().find(y => y.id === pick.value);
+                      if (!x) return;
+                      const s = {
+                        id: uid(),
+                        n: w.n,
+                        qty: Math.max(1, +w.qty || 1),
+                        paid: +x.price > 0 ? 'no' : '',
+                        got: false,
+                        by: A.me(),
+                        at: new Date().toISOString(),
+                      };
+                      (x.signups = x.signups || []).push(s);
+                      if (contactOf(w.id) && canKeep()) {
+                        evc()[s.id] = contactOf(w.id);
+                        delete evc()[w.id];
+                      }
+                      Object.assign(a, {
+                        done: 'reply',
+                        reply: 'Added to ' + x.title + ', ' + dayName(x.date) + '.',
+                        repliedBy: A.me(),
+                        repliedAt: new Date().toISOString(),
+                      });
+                      A.save();
+                      toast('Added ' + w.n + ' to ' + x.title + '. ' + headcount(x) + ' signed up.');
+                      A.route();
+                    },
+                  },
+                  'Add to its sign-ups',
+                ),
+              )
+            : h('p', { class: 'small muted' }, 'Plan the event below, then add them here.'),
+        );
+      }),
+    );
+  }
+
   // ---------- the counter: sign-ups for anyone (#/signups, #/signups/<id>) ----------
   function signupsView(v) {
     const id = A.param && A.param(),
@@ -2045,7 +2267,7 @@
     );
     const up = plans()
       .filter(x => x.date < today() && !can(LEAD) && logOk(x))
-      .concat(door());
+      .concat(door().filter(x => x.kind !== 'sale'));
     v.append(
       h(
         'div',
@@ -2056,8 +2278,9 @@
               { class: 'list' },
               up.map(x => planRow(x, '#/signups/')),
             )
-          : h('p', { class: 'muted' }, 'No events planned yet. A manager plans them under Events.'),
+          : h('p', { class: 'muted' }, 'No event planned yet. Take their name for the owner below.'),
       ),
+      waitBox(!up.length),
     );
   }
   A.register({
@@ -2070,7 +2293,8 @@
   // Front desk: a tile only while an event is coming up, with the next one on it.
   // fixp3 (p08): the next 60 days (a book club a month away couldn't be signed up for at the counter). The front desk
   // Menu has it whenever any event is planned (shell.js menuGate).
-  const soon = () => (A.modOn('events') ? door().filter(x => x.date <= A.addDays(today(), 60)) : []);
+  const soon = () =>
+    A.modOn('events') ? door().filter(x => x.date <= A.addDays(today(), 60) && x.kind !== 'sale') : []; // fixp10 (p22)
   A.tileGate.signups = () => soon().length > 0;
   // fixp7 (p15): tomorrow's events for the Today line next to today's note (shifts.js workingLine): "Story time 10:30 AM"
   A.evTomorrow = () =>
