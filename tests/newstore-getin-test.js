@@ -49,10 +49,16 @@ const docs = { setup: { version: 1, data: { main: { name: 'Maple Books', quick: 
   await clear();
   await p.goto(x.APP);
   await x.wait('gate');
-  ok(/Were you given a store code\?/.test(await gate()) && (await p.getAttribute('.storeway a', 'href')) === 'store.html', 'A. a new device says where a store code goes');
-  ok(/open your store with it first/.test(await tryPw()), 'A. a wrong email or password points to the store code too');
+  ok(/Were you given a store code\?/.test(await gate()) && (await p.isVisible('#gateCode')), 'A. a new device says where a store code goes');
+  ok(/type it in the box below first/.test(await tryPw()), 'A. a wrong email or password points to the store code too');
   await p.click('#sendBtn');
-  ok(/open your store with it first/.test(await said('not set up yet')), 'A. so does an email this store does not know');
+  ok(/type it in the box below first/.test(await said('not set up yet')), 'A. so does an email this store does not know');
+
+  await p.fill('#gateCode', 'Maple-42 ');
+  await p.click('.storeway button');
+  await p.waitForURL(/store=maple-42/);
+  await p.waitForSelector('#now:not([hidden]), #gate:not([hidden])', { timeout: 5000 }).catch(() => {});
+  ok(/index\.html\?store=maple-42/.test(p.url()), 'A. the code typed there opens that store');
 
   await clear();
   await p.goto(x.APP + '?store=maple-42');

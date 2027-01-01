@@ -88,7 +88,10 @@ async function server() {
   const ts = fs
     .readFileSync(path.join(ROOT, 'supabase/functions/pos-api/index.ts'), 'utf8')
     .replace('npm:@supabase/supabase-js@2', './sb.mjs')
-    .replace('../_shared/orderrules.js', './rules.mjs');
+    .replace('../_shared/orderrules.js', './rules.mjs')
+    .replace('../_shared/shopify-token.ts', './token.mjs');
+  const tok = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/shopify-token.ts'), 'utf8');
+  fs.writeFileSync(path.join(TMP, 'token.mjs'), esbuild.transformSync(tok, { loader: 'ts' }).code);
   fs.writeFileSync(path.join(TMP, 'fn.mjs'), esbuild.transformSync(ts, { loader: 'ts' }).code);
   await import(pathToFileURL(path.join(TMP, 'fn.mjs')).href);
 }

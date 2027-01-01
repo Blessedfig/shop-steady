@@ -1410,9 +1410,11 @@
   // The plain address (the website's Sign in) opens the first store: on a device that never picked one, staff of another
   // store typed the right email and password and were only told it was wrong. Say where theirs opens, first and on a miss.
   const unsure = () => !!T && !T.other && !known();
-  const codeWay = () => h('p',{class:'msg storeway'}, h('b',null,'Were you given a store code? '), 'Use it first, once on each device. ', h('a',{href:'store.html'},'Open your store with its code ›'));
+  const codeWay = () => { const i = h('input',{type:'text',id:'gateCode',maxlength:'24',autocapitalize:'none',autocomplete:'off',spellcheck:'false','aria-label':'Store code'});
+    return h('form',{class:'msg storeway',onsubmit:e => { e.preventDefault(); const c = i.value.trim().toLowerCase(); if (c) location.assign('store.html?store='+encodeURIComponent(c)); else i.focus(); }},
+      h('label',{class:'f'}, h('b',null,'Were you given a store code?'), h('span',{class:'small'},'Type it first, once on each device. It is in your invitation.'), i), h('button',{class:'btn ghost sm',type:'submit'},'Open my store')); };
   if (gs && unsure()) gs.before(codeWay());
-  const notHere = () => T && T.other ? ' This page signs you in to the store with code '+T.code+'.' : unsure() ? ' If your store gave you a store code, open your store with it first (the link is below).' : '';
+  const notHere = () => T && T.other ? ' This page signs you in to the store with code '+T.code+'.' : unsure() ? ' If your store gave you a store code, type it in the box below first.' : '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
     e.preventDefault(); gate(''); how = 'password';
