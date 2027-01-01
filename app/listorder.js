@@ -2148,7 +2148,14 @@
       };
       list.push(c);
     }
-    if (c) c.orders = c.orders || [];
+    if (c) {
+      c.orders = c.orders || [];
+      // the phone and "call only" taken at the counter (Order a book) reach the card, so "Tell the customer" can use them
+      const ph = String(x.contact || '').trim();
+      if (!c.phone && /\d{3}.*\d{4}/.test(ph) && !/@/.test(ph)) c.phone = ph;
+      if (!c.email && /@/.test(ph)) c.email = ph;
+      if (x.reach) c.reach = x.reach;
+    }
     return c;
   }
   const itemText = l => (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (l.forWho ? ' for ' + l.forWho : '');

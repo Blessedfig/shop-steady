@@ -413,7 +413,11 @@
     const first = String(sp.c.n||'').split(' ')[0] || 'them', t = specialText(sp),
       phone = sp.c.phone && sp.c.updates !== false ? String(sp.c.phone).replace(/[^\d+]/g,'') : '';
     const arrived = told => { const w = sp.o.when = sp.o.when || {}; w['Arrived'] = w['Arrived'] || today(); sp.o.status = told ? 'Customer told' : 'Arrived'; if (told){ w['Customer told'] = today();
-      (sp.o.contacts = sp.o.contacts || []).push({id:'c'+Date.now().toString(36), at:new Date().toISOString(), k:'sent', by:A.me()}); } A.timing && A.timing.unit(1); A.save(); toast(told ? first+' texted' : sp.c.n+'\'s order marked arrived'); };
+      (sp.o.contacts = sp.o.contacts || []).push({id:'c'+Date.now().toString(36), at:new Date().toISOString(), k:'sent', by:A.me()}); } A.timing && A.timing.unit(1); A.save(); toast(told ? first+(sp.c.reach === 'call' ? ' called' : ' texted') : sp.c.n+'\'s order marked arrived'); };
+    // Dec 31 2026: a customer who asked for a call only gets a Call button, never a text
+    if (phone && sp.c.reach === 'call') return h('span',{class:'row'},
+      h('a',{class:'btn sm',href:'tel:'+phone,onclick:()=>{ arrived(true); setTimeout(() => A.route(), 400); }},'Call '+first+' (call only)'),
+      h('span',{class:'small muted'},' Say: '+t));
     if (phone) return h('span',{class:'row'},
       h('a',{class:'btn sm',href:'sms:'+phone+'?&body='+encodeURIComponent(t),onclick:()=>{ arrived(true); setTimeout(() => A.route(), 400); }},'Text '+first),
       h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy message'));
@@ -583,5 +587,5 @@
     if (!(r.tocheck.length + r.cancelled.length + r.payments.length)) return;
     v.append(h('div',{class:'card'}, h('h2',null,'Are my orders all in?'), h('p',null, answer(r)), h('a',{href:'#/allin'},'Open'))); });
 
-  window.SSAllIn = {countedLines, readNotices, faireMail, faireOrderPage, expected, linesFor, startCheckIn, bestLines, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, orderRisks, check, claimDays, trackUrl, addNotices};
+  window.SSAllIn = {countedLines, readNotices, faireMail, faireOrderPage, expected, linesFor, startCheckIn, bestLines, prhAsn, prhConfirm, prhCancel, prhPayment, amazonMail, ebayMail, abeMail, matchSpecial, openSpecials, orderRisks, check, claimDays, trackUrl, addNotices, tellSpecial};
 })();

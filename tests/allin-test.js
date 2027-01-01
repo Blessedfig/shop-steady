@@ -37,7 +37,7 @@ const A = {
   go: () => {},
   param: () => '',
   site: () => ({ name: 'Test' }),
-  h: () => ({}),
+  h: (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids }),
   head: () => ({}),
   toast: () => {},
   fmtDate: d => d,
@@ -345,6 +345,21 @@ ok(
   X.linesFor(ex.find(e => e.ven === 'Faire').sh.id).length === 3,
   'a check-in started from the partial email can pick up the full list later',
 );
+
+// Dec 31 2026 counter lesson: "call only" customers get a Call button, never a text
+{
+  const mk = reach => ({
+    c: { n: 'Pat Sample', phone: '715-555-0100', reach },
+    o: { price: 20, paid: 20 },
+    line: { t: 'A Book' },
+  });
+  const call = X.tellSpecial(mk('call')),
+    text = X.tellSpecial(mk(undefined));
+  ok(
+    /^tel:/.test(call.kids[0].attrs.href) && /^sms:/.test(text.kids[0].attrs.href),
+    'came in: a call-only customer gets Call (tel:), everyone else gets Text (sms:)',
+  );
+}
 
 // D
 ok(X.claimDays('Penguin Random House').days === 10, 'PRH reminds at 10 days');
