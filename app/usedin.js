@@ -342,7 +342,7 @@
     unNovelAt(d); // fixp6: typed a title and the price on the back: a normal book
     const look = d.look.length || (!isMgr() && +d.price > set.staffMax);
     const l = {id:d.id, kind:'used', code:usedCode(d.isbn, d.cond), isbn:d.isbn, title:d.title.trim(), author:d.author.trim(), list:d.list, cond:d.cond, price:+(+d.price).toFixed(2),
-      qty:d.qty || 1, cost:d.cost === '' ? null : +d.cost, look:d.look.slice(), lookWhy:(d.lookWhy || '').trim().slice(0, 500), novel:!!d.novel, overCap:!isMgr() && +d.price > set.staffMax, status:look ? 'look' : 'pile', by:A.me(), at:new Date().toISOString(), printed:0};
+      qty:d.qty || 1, cost:d.cost === '' ? null : +d.cost, look:d.look.slice(), lookWhy:(d.lookWhy || '').trim().slice(0, 500), novel:!!d.novel, cut:!!d.cut, overCap:!isMgr() && +d.price > set.staffMax, status:look ? 'look' : 'pile', by:A.me(), at:new Date().toISOString(), printed:0};
     const same = U().lines.find(x => x.status === 'pile' && x.code === l.code && !x.visit && ownLine(x)); // fixp11: never into a bought or earlier seller's book
     if (same && !look){ same.qty += l.qty; if (same.price !== l.price) toast('Same book, same condition: it keeps one price ($' + same.price.toFixed(2) + ') so the sticker code matches. Change it in the pile if needed.'); }
     else U().lines.unshift(l);
