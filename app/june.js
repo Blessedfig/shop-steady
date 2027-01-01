@@ -142,6 +142,7 @@
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    if (S().tier === 'owner' && A.viewOn('yearpack') && /\b(accountant|cpa|bookkeeper|year[- ]?end (package|packet|pack|papers))\b/.test(s) && /\b(send|give|package|packet|pack|everything|files?|ready|needs?|wants?|year[- ]?end|papers)\b/.test(s)) return {t:'Year-end for your accountant: one list of what is done and what is missing for the year, and one download (zip) to send yourself.', acts:[['📦 Year-end for your accountant', '#/yearpack']]}; // fixp12 (p28)
     // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
     if (A.askCharged && A.askCharged(q) && A.askLocal){ const l = A.askLocal(q); if (l) return {t:l.say(), acts:[['Open Stuck? on Ring up a sale', l.href]].concat(toOwner)}; }
     // fixp11 (p24): "How did event nights do in December?" got the next planned one. A month named (not a how-to): that

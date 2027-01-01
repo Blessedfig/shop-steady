@@ -1714,7 +1714,8 @@
                 : 'Cost of goods sold',
             low ? 'warnc' : '',
           ),
-          stat(money(c.deductions), 'Other write-offs'),
+          // fixp12 (p28 #4): Tax records splits wages out of its "Other write-offs"; this one has them in, and says so
+          stat(money(c.deductions), 'Other write-offs (with wages)'),
           stat(
             money(c.profit),
             low
@@ -1730,7 +1731,7 @@
             money(c.profit < 0 ? 0 : c.deductions * c.rate),
             'Tax the write-offs save (about ' +
               Math.round(c.rate * 1000) / 10 +
-              '% of Other write-offs; stock bought is not in it)',
+              '% of Other write-offs (with wages); stock bought is not in it)',
           ),
           // fixw38 (a02): a year the owner said is filed and settled shows as settled here too, as on Money
           filedYes(c.y) && c.y < new Date().getFullYear()
@@ -3133,9 +3134,9 @@
       ),
     );
   }
-  function limits(box, c) {
-    const y = c.y,
-      L = yr(y),
+  // fixp12 (p28 #2): who needs a 1099-NEC for year y ([payee, amount] lists), for Tax year and Year-end for your accountant
+  function nec1099(y) {
+    const L = yr(y),
       ys = String(y);
     const payees = {};
     (S().exp || [])
@@ -3157,8 +3158,15 @@
         const p = (x.payee || x.note || '').trim();
         if (p) payees[p] = (payees[p] || 0) + +x.amt;
       });
-    const fed = Object.entries(payees).filter(([, v]) => v >= L.nec),
-      wi = Object.entries(payees).filter(([, v]) => v >= WI_NEC && v < L.nec);
+    return {
+      fed: Object.entries(payees).filter(([, v]) => v >= L.nec),
+      wi: Object.entries(payees).filter(([, v]) => v >= WI_NEC && v < L.nec),
+    };
+  }
+  function limits(box, c) {
+    const y = c.y,
+      L = yr(y),
+      { fed, wi } = nec1099(y);
     const big = c.rows.filter(r => r.note && /add it to the Equipment list/.test(r.note)).length;
     const row = (what, lim, you) =>
       h('tr', null, h('td', null, what), h('td', null, lim), h('td', { class: 'small' }, you || ''));
@@ -3336,7 +3344,8 @@
     );
     return true;
   }
-  function exportsCard(box, c) {
+  // fixp12 (p28 #2): the four year files as functions, so Year-end for your accountant can put them in one zip
+  function yearFiles(c) {
     const y = c.y,
       name = siteSel() === 'all' ? 'all' : siteSel();
     const summary = async () =>
@@ -3511,6 +3520,10 @@
         ]),
       );
     };
+    return { summary, detail, assets, je };
+  }
+  function exportsCard(box, c) {
+    const { summary, detail, assets, je } = yearFiles(c);
     box.append(
       card(
         'For your accountant and QuickBooks',
@@ -3528,6 +3541,10 @@
           h('button', { class: 'btn ghost', type: 'button', onclick: je }, 'QuickBooks depreciation entry (.csv)'),
         ),
         A.guide ? A.guide('quickbooks', 'How to bring this into QuickBooks') : null,
+        // fixp12 (p28 #2): the checklist of what is done and missing, and all of these in one zip
+        A.viewOn && A.viewOn('yearpack')
+          ? h('p', null, h('a', { href: '#/yearpack' }, 'Year-end for your accountant: what is missing, and one zip ›'))
+          : null,
       ),
     );
   }
@@ -5571,6 +5588,12 @@
         ? h(
             'span',
             { class: 'small safeharbor', style: 'display:block' },
+            // fixp12 (p28 #5): "short" after paying: say what the quarter's share is measured against
+            sh.length
+              ? 'Short means less than a quarter of ' +
+                  sh[0].y +
+                  "'s estimate as it stands today, so it can grow as the year's profit grows. "
+              : '',
             'Paid at least your whole ' +
               ((list[0] || sh[0]).y - 1) +
               ' tax this year, in 4 parts on time (110% if your income was over $150,000)? Then there is usually no federal penalty. ',
@@ -6286,6 +6309,8 @@
     loanMath,
     payCsv,
     monthCsv,
+    yearFiles,
+    nec1099,
     depFor,
     regular,
     treat,

@@ -301,6 +301,7 @@
     taxlog:['Logged as it happens is proof; remembered in March is a guess.', 'records'],
     mileage:['The IRS wants a log for car write-offs. One line per trip is enough.', 'records'],
     taxsum:['Everything you logged, totaled, so taxes aren\'t a scramble.', 'records'],
+    yearpack:['Your accountant asks for the same things every January. One list and one download mean nothing is missed.', 'records'],
     books:['The tax year in one place, so April has no surprises.', 'records'],
     records:['Leases, loans, insurance and tax papers, findable in seconds when someone asks.', 'records'],
     importrec:['Drop the shoebox in and it gets sorted, so your history isn\'t lost.', 'records'],

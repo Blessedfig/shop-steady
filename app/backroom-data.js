@@ -675,6 +675,7 @@
     buyhistory:'Everything bought, from whom and at what cost. Search it before you reorder.',
     mileage:'One line per business trip: date, where, why, miles.',
     taxsum:'Everything logged for the books, totaled for tax time.',
+    yearpack:'Fix each ○ line on the screen it links to, then tap Download everything and send the zip yourself.',
     safe:'Log each safe drop with the amount and your name.',
     changes:'Pick how many days and whose changes. Each line opens the screen where it was changed.',
     drawerlog:'Pick a person or Everyone. Each shift shows count-in, count-out, over or short and notes. Correct a count adds a line; the first number stays.',

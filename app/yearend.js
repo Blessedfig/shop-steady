@@ -816,9 +816,26 @@
         pastC,
       );
 
-      out.append(bigQuestion(profit, ext, now, marg));
-      out.append(moves(profit, ext, now, marg));
-      out.append(ranking(profit, ext, now));
+      // fixp12 (p28 #7): a year that is over gets no "spend before Dec 31" push: what can still change, and the package
+      if (y < new Date().getFullYear())
+        out.append(
+          card(
+            y + ' is over',
+            h(
+              'p',
+              { class: 'yrover' },
+              'Moves "before Dec 31" can no longer change ' +
+                y +
+                "'s tax. One still can: a SEP-IRA can be opened and paid into up to your filing date. Ask your accountant.",
+            ),
+            h('a', { class: 'btn sm', href: '#/yearpack' }, 'Year-end for your accountant ›'),
+          ),
+        );
+      else {
+        out.append(bigQuestion(profit, ext, now, marg));
+        out.append(moves(profit, ext, now, marg));
+        out.append(ranking(profit, ext, now));
+      }
       out.append(expenses());
       out.append(structure(profit, now));
       out.append(insurance());

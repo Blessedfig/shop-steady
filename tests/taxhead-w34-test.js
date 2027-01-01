@@ -168,8 +168,9 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   ok((await yy.count()) === 1, '9. the year button is on the sales tax list');
   await yy.click();
   await page.waitForTimeout(7000);
-  const n9 = await page.evaluate(() => (SSApp.state().duties.main.stPaid || []).filter(x => x.from >= '2026-01-01' && x.amt == null).length);
-  ok(n9 === 10 && (await page.locator('main .styryes').count()) === 0, '9. marks 2026\'s 10 months paid, no amounts (' + n9 + ')');
+  // fixp12 (p28 #3): the quick path keeps each month's collected amount, said as such (col), with no day
+  const n9 = await page.evaluate(() => (SSApp.state().duties.main.stPaid || []).filter(x => x.from >= '2026-01-01' && !x.d && (x.amt == null || x.col)).length);
+  ok(n9 === 10 && (await page.locator('main .styryes').count()) === 0, '9. marks 2026\'s 10 months paid, no days made up (' + n9 + ')');
 
   // ---------- 8. room kept; Yes saves at the tap ----------
   await store({ freq: null });
