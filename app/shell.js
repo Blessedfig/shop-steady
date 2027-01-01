@@ -221,7 +221,11 @@
         h('button',{class:'btn',type:'button',onclick:() => d.close()},'Done'));
       t.value = text; d.addEventListener('close', () => d.remove()); document.body.append(d);
       if (d.showModal) d.showModal(); else d.setAttribute('open', ''); t.focus(); t.select(); };
-    try { navigator.clipboard.writeText(text).then(done, show); } catch(e){ show(); }
+    // the older way still works in many browsers that refuse the new one
+    const older = () => { const at = document.activeElement, t = h('textarea',{readonly:true,'aria-hidden':'true',style:'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px'}); let ok = false;
+      t.value = text; (document.querySelector('dialog[open]') || document.body).append(t); t.focus({preventScroll:true}); t.select(); try { ok = document.execCommand('copy'); } catch(e){} t.remove();
+      if (at && at.focus) at.focus({preventScroll:true}); ok ? done() : show(); };
+    try { navigator.clipboard.writeText(text).then(done, older); } catch(e){ older(); }
   }
   function head(eyebrow, title, lede){ return h('div',{class:'head'}, h('span',{class:'eyebrow'},eyebrow), h('h1',null,title), lede ? h('p',{class:'muted'},lede) : null); }
 

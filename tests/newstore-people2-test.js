@@ -121,6 +121,47 @@ async function idle(b) {
   ok(r.out, 'a shared device that is not in Store mode: 12 hours', r);
   r = await run({ kiosk: 1, level: 'staff', then: 'manager', hours: 13 });
   ok(r.out, 'the login was raised to manager since: 12 hours', r);
+  // the idle timer keeps its time while offline: no session can be read, taps do not start it again, and it signs out
+  // once back online
+  for (const [hours, lock] of [[13, false], [8 * 24, true]]) {
+    const q = await ctx.newPage();
+    await q.goto('http://stay.test/');
+    await q.evaluate(l => {
+      localStorage.clear();
+      localStorage.setItem('shop-steady-kiosk', 'main');
+      localStorage.setItem('sb-zed-auth-token', '{"refresh_token":"x"}');
+      window.__off = false;
+      window.__out = false;
+      window.__sb = {
+        auth: {
+          getSession: async () => ({ data: { session: window.__off || window.__out ? null : { user: { id: 'u-desk' } } } }),
+          signOut: async () => void (window.__out = true),
+        },
+        rpc: async () => (window.__off ? { error: { message: 'offline' } } : { data: { listed_role: 'staff' } }),
+      };
+      window.__lock = l;
+    }, lock);
+    await q.addScriptTag({ path: SRC });
+    const was = await q.evaluate(async ms => {
+      if (window.__lock) await SSIdle.storeLocked(window.__sb, true);
+      window.__off = true;
+      const t = String(Date.now() - ms);
+      localStorage.setItem('ss-last-active', t);
+      await SSIdle.guard(window.__sb);
+      dispatchEvent(new Event('pointerdown'));
+      return { same: localStorage.getItem('ss-last-active') === t, out: window.__out };
+    }, hours * H);
+    ok(was.same && !was.out, hours + ' hours unused, offline: still open, and the timer kept its time through a tap', was);
+    await q.evaluate(() => {
+      window.__off = false;
+      dispatchEvent(new Event('online'));
+    });
+    await q.waitForLoadState().catch(() => {});
+    await q.waitForTimeout(300);
+    const left = await q.evaluate(() => localStorage.getItem('ss-last-active')).catch(e => String(e));
+    ok(left === null, hours + ' hours unused, back online: signed out', left);
+    await q.close();
+  }
   // the pop-up that came up at 2 PM, with someone working
   r = await run({ kiosk: 1, level: 'manager', hours: 13 });
   ok(r.kept === null, 'the signed-out line is said at once, and never waits for a later visit', r);

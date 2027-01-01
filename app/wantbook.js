@@ -3547,7 +3547,7 @@
       // what was agreed at the counter stands: this vendor, this price, this many days
       okCh: LO.CHANNELS[ch] ? ch : '',
       okLead: p.at ? daysFrom(A.isoDay(new Date(x.at)), p.at) : null,
-      underOk: p.cost != null && !!x.price,
+      underOk: p.cost != null && !!x.price && (!self || isMgr()), // a lead buying within their own limit has not OK'd a thin margin
       note:
         (p.t ? 'Picked at the counter: ' + p.t : '') +
         (x.paidAt ? (p.t ? '. ' : '') + 'Paid by pay link' + (x.payOrder ? ' (Shopify ' + x.payOrder + ')' : '') : ''),

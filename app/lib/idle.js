@@ -57,10 +57,22 @@
       return 0;
     }
   };
+  // Is a sign-in kept on this device, readable right now or not (offline, an old one can't be renewed)?
+  const kept = () => {
+    try {
+      for (let i = 0; i < localStorage.length; i++)
+        if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '') && localStorage.getItem(localStorage.key(i))) return true;
+      return false;
+    } catch (e) {
+      return true;
+    }
+  };
   let wrote = 0;
+  // The idle timer keeps its time while offline: past the limit, a tap does not start it again.
   const touch = () => {
     const t = now();
     if (t - wrote < 60000) return;
+    if (stale() && kept()) return;
     wrote = t;
     try {
       localStorage.setItem(KEY, String(t));
@@ -139,6 +151,7 @@
   }
   async function signOutIdle(sb) {
     if (!(await hasSession(sb))) {
+      if (kept()) return false; // can't be read now: the time stands, and the next check signs out
       try {
         localStorage.setItem(KEY, String(now()));
       } catch (e) {}
@@ -167,12 +180,11 @@
         if (await signOutIdle(sb)) location.reload();
       } else touch();
     });
-    setInterval(
-      async () => {
-        if ((await lapsed(sb)) && (await signOutIdle(sb))) location.reload();
-      },
-      5 * 60 * 1000,
-    );
+    const check = async () => {
+      if ((await lapsed(sb)) && (await signOutIdle(sb))) location.reload();
+    };
+    setInterval(check, 5 * 60 * 1000);
+    addEventListener('online', check);
     // A fresh sign-in link in the address counts as activity, so it is never undone.
     if (/access_token=/.test(location.hash)) {
       try {

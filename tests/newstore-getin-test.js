@@ -78,6 +78,7 @@ const docs = { setup: { version: 1, data: { main: { name: 'Maple Books', quick: 
   await x.start('olive@t.local');
   await p.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('no')) } });
+    document.execCommand = () => false;
     SSApp.copy('Hi Pat, here is the link');
   });
   await p.waitForSelector('.copybox textarea');
