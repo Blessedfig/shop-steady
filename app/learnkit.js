@@ -134,8 +134,19 @@
         try {
           const list = local()
             ? S().ownrec || []
-            : (await A.sb.from('owner_records').select('title,party,amount,renews_on').eq('kind', 'insurance')).data ||
-              [];
+            : A.outbox.over(
+                'owner_records',
+                (
+                  await A.outbox.seen('insurance', async () => {
+                    const r = await A.sb
+                      .from('owner_records')
+                      .select('title,party,amount,renews_on,kind')
+                      .eq('kind', 'insurance');
+                    if (r.error) throw r.error;
+                    return r.data || [];
+                  })
+                ).data,
+              );
           const ins = list.filter(x => x.kind === undefined || x.kind === 'insurance');
           have.replaceChildren(
             ...(ins.length
@@ -232,13 +243,15 @@
           S().ownrec = S().ownrec || [];
           S().ownrec.push(Object.assign({ id: A.uid(), created_at: new Date().toISOString() }, row));
         } else {
-          const r = await A.sb.from('owner_records').insert(row);
-          if (r.error)
+          try {
+            await A.outbox.write({ table: 'owner_records', row, label: 'Insurance policy' });
+          } catch (err) {
             return toast(
-              /owner_records|schema cache|relation/.test(r.error.message)
+              /owner_records|schema cache|relation/.test(err.message)
                 ? "Business records aren't set up yet: run supabase/records.sql once."
-                : r.error.message,
+                : err.message,
             );
+          }
         }
         if (d.get('exp') && row.amount)
           (S().exp = S().exp || []).push({
@@ -392,13 +405,15 @@
       if (!isOwner()) return ownerOnly('business details');
       const inp = h('input', { name: 'seller_permit', maxlength: '40', autocomplete: 'off' }),
         st = h('input', { name: 'resale_state', maxlength: '40', value: 'WI' });
-      let prof = {};
-      if (!local())
+      let prof = null; // null: not read yet. Saving over details nobody could read would blank the rest of them.
+      const get = () =>
         A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' }).then(r => {
+          if (r.error) return;
           prof = r.data || {};
-          if (prof.seller_permit) inp.value = prof.seller_permit;
+          if (prof.seller_permit && !inp.value) inp.value = prof.seller_permit;
           if (prof.resale_state) st.value = prof.resale_state;
         });
+      if (!local()) get();
       const f = h(
         'form',
         { class: 'grid g2' },
@@ -418,6 +433,13 @@
           toast('Demo: saved');
           return done();
         }
+        const typed = [inp.value, st.value];
+        if (!prof) await get();
+        [inp.value, st.value] = typed;
+        if (!prof)
+          return toast(
+            "Not saved: no connection right now. The number is still typed here: save again once you're back online.",
+          );
         const out = Object.assign({}, prof, { seller_permit: v, resale_state: st.value.trim() });
         ['id', 'updated_at', 'site'].forEach(k => delete out[k]);
         const r = await A.sb.rpc('business_profile_save', { p: out });
