@@ -343,8 +343,17 @@
   const PAYW = {cash:'cash ', card:'card ', gift:'gift card '};
   const sentWhat = (x, st) => x.sit === 'refund' && +x.amt > 0 ? money(+x.amt)+' '+(x.how === 'credit' ? 'store credit' : (PAYW[x.paid] || '')+'refund') : (st[2] || x.sit)+(x.amt ? ': '+fmtLim(st[4], x.amt) : '');
   // Anchor 4 (a11): the owner's answer to a decision sent as needed today (I need the owner's reply), if any
-  const ownerSaid = x => { const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null;
-    return !a || a.back ? '' : a.done === 'reply' ? a.reply : a.done ? 'the owner marked it done' : ''; };
+  // Security read (Jan 1 2027): only the owner's or a manager's answer counts, and it says whose it is. The database marks who
+  // answered (ansRank: 4 owner, 3 manager, 1 closed by the person who asked); an older answer goes by the name on it. The ask
+  // has to name this amount, so the answer to another ask never shows here.
+  const askOf = x => { const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null, k = (R.SITUATIONS.find(s => s[0] === x.sit) || [])[4];
+    return !a || a.back || !a.done || a.done === 'back' || (+x.amt > 0 && !String(a.q).includes(fmtLim(k, x.amt))) ? null : a; };
+  const ansRank = a => a.ansRank || (a.repliedBy && A.samePerson(a.repliedBy, a.by) ? 1 : a.repliedBy && team3(a.repliedBy) ? 3 : 4);
+  const team3 = n => (((S().shifts || {}).team || {})[S().site] || []).some(p => p.tier !== 'owner' && A.samePerson(p.n, n));
+  const bareBy = a => String(a.repliedBy || 'Someone').replace(' (sample)', '');
+  const ownerSaid = x => { const a = askOf(x), k = a && ansRank(a); return !a || k < 3 ? '' : a.done === 'reply' ? a.reply : (k > 3 ? 'the owner' : bareBy(a))+' marked it done'; };
+  const whoSaid = x => { const a = askOf(x); return a && ansRank(a) === 3 ? bareBy(a) : 'The owner'; };
+  const closedSay = x => { const a = askOf(x); return a && ansRank(a) < 3 ? 'Closed by '+bareBy(a)+(a.reply ? ': '+a.reply : '') : ''; }; // not an answer
   // fixw35 (anchor 23, a11): Undo on a sent ask takes it back on the owner's list too (struck through, "Taken back", no
   // Reply), and the customer's phone waits in this person's drafts for the next send (a5: it came back empty).
   const takeBack = x => { x.undone = new Date().toISOString(); if (A.giftUndoFor) A.giftUndoFor(x); /* fixp3 (p06): the store credit it made goes too */ const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null;
@@ -405,7 +414,7 @@
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         // Anchor 4 (a11): after the send, say when it went and where the owner's answer will show (right here)
         // fixp2 (p06): not read out again: the pop-up after Send says it once
-        const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'msg sentowner'}, h('b',null,'✓ Sent to the owner at '+hm(entry.sent)+(awayNow() ? '.' : ' (needed today).')), entry.phone ? ' Customer: '+entry.phone+'.' : '', ' ', ownerSaid(entry) ? h('b',{class:'owneranswer'}, 'Their answer: '+ownerSaid(entry)) : 'Their answer shows here.')
+        const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'msg sentowner'}, h('b',null,'✓ Sent to the owner at '+hm(entry.sent)+(awayNow() ? '.' : ' (needed today).')), entry.phone ? ' Customer: '+entry.phone+'.' : '', ' ', ownerSaid(entry) ? h('b',{class:'owneranswer'}, (whoSaid(entry) === 'The owner' ? 'Their' : whoSaid(entry)+'\'s')+' answer: '+ownerSaid(entry)) : closedSay(entry) || 'Their answer shows here.')
           : (() => { const ph = h('input',{type:'tel',autocomplete:'off',placeholder:'If they\'ll leave it',value:(entry.id in phoneDrafts ? phoneDrafts[entry.id] : phoneDrafts['sit:'+id]) || '',oninput:() => { phoneDrafts[entry.id] = ph.value; }});
             return h('div',{class:'row'}, h('label',{class:'f'},'Customer\'s phone', ph), h('button',{class:'btn sendown',type:'button',onclick:() => {
               // the saved entry, read fresh (a sync may have swapped the list since this was drawn), so the send is kept
@@ -711,7 +720,7 @@
     // until someone answers: "Asked: full refund to their card $42.50 (over the $25.00 limit), not given yet".
     const askedLine = x => { const key = (R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], said = ownerSaid(x);
       const what = x.res ? x.res.charAt(0).toLowerCase()+x.res.slice(1)+' '+money(+x.amt) : fmtLim(key, x.amt);
-      return '⚠ Asked: '+what+(+x.lim > 0 ? ' (over the '+fmtLim(key, x.lim)+' limit)' : '')+(said ? '. Answer: '+said : x.undone ? '' : ', not given yet'); };
+      return '⚠ Asked: '+what+(+x.lim > 0 ? ' (over the '+fmtLim(key, x.lim)+' limit)' : '')+(said ? '. '+(whoSaid(x) === 'The owner' ? '' : whoSaid(x)+'\'s ')+(whoSaid(x) === 'The owner' ? 'Answer: ' : 'answer: ')+said : x.undone ? '' : ', not given yet'); };
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
       h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok === false && x.how !== 'ask' ? askedLine(x) : (x.ok ? '✓ ' : x.how === 'ask' ? '⚠ not given, ask the owner · ' : '⚠ over limit · ')+(x.res ? A.retLine(x) : fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)))+' · ' : '')+(x.note || '')),
       x.ans ? h('p',{class:'small muted retans'}, 'Their answers: '+x.ans) : null,
@@ -764,7 +773,7 @@
     // Dec 27 anchor 14 (a11): a refund sent to the owner vanished from Return or refund. Today's sends wait on top, with the answer.
     if (s && s[0] === 'refund') HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && A.samePerson(x.by, A.me()) && new Date(x.sent).toDateString() === new Date().toDateString()).slice(0, 3).forEach(x => {
       const said = ownerSaid(x), tm = A.clockAt(x.sent);
-      v.append(h('p',{class:'msg '+(said ? 'ok' : 'warn')+' refundwait'}, h('b',null, (x.gc ? 'Given as store credit '+x.gc : said ? 'The owner answered' : 'Waiting on the owner')+': '+fmtLim('refund', x.amt)+' refund, sent '+tm+'.'), x.phone ? ' Customer: '+x.phone+'.' : '', said ? ' Their answer: '+said : '')); });
+      v.append(h('p',{class:'msg '+(said ? 'ok' : 'warn')+' refundwait'}, h('b',null, (x.gc ? 'Given as store credit '+x.gc : said ? whoSaid(x)+' answered' : closedSay(x) ? 'Not answered by the owner' : 'Waiting on the owner')+': '+fmtLim('refund', x.amt)+' refund, sent '+tm+'.'), x.phone ? ' Customer: '+x.phone+'.' : '', said ? ' Their answer: '+said : closedSay(x) ? ' '+closedSay(x) : '')); });
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
       if (direct) v.append(h('details',{class:'card othertopics'}, h('summary',null,'Other topics ›'), ...rest));
@@ -775,9 +784,9 @@
     if (mine.length) v.append(h('section',{class:'card','aria-label':'What you asked or decided today'}, h('h2',null,'What you asked or decided today'),
       h('ul',{class:'list'}, mine.map(x => { const st = R.SITUATIONS.find(y => y[0] === x.sit) || [];
         const said = x.sent ? ownerSaid(x) : '', lead = x.sent && x.ok === false && !x.undone; // anchor 19 (a11): sent: the status leads
-        return h('li',null, lead ? h('span',{class:'sentlead'}, h('b',null, said ? 'The owner answered: ' : 'Waiting for the owner: '), sentWhat(x, st)+(x.how === 'ask' ? '' : ' (over your limit)')+(x.note ? ' · '+x.note : '')+(x.phone ? ' · customer '+x.phone : '')+' · sent '+A.clockAt(x.sent))
+        return h('li',null, lead ? h('span',{class:'sentlead'}, h('b',null, said ? whoSaid(x)+' answered: ' : closedSay(x) ? closedSay(x)+' · ' : 'Waiting for the owner: '), sentWhat(x, st)+(x.how === 'ask' ? '' : ' (over your limit)')+(x.note ? ' · '+x.note : '')+(x.phone ? ' · customer '+x.phone : '')+' · sent '+A.clockAt(x.sent))
           : h('span',null, (st[2] || x.sit)+(x.res ? ' · '+A.retLine(x) : x.amt ? ': '+fmtLim(st[4], x.amt) : '')+(x.note ? ' · '+x.note : '')+(x.phone ? ' · customer '+x.phone : '')), ' ',
-          lead ? null : h('span',{class:'chip'+(x.undone ? ' grey' : said ? ' calm' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? (said ? 'The owner answered' : x.sent ? 'Sent to the owner '+A.clockAt(x.sent)+' · needed today' : x.how === 'ask' ? 'Not given · ask the owner' : 'Not given · over the limit') : x.wait && x.gave ? 'Cash given '+A.clockAt(x.gave) : x.seen ? 'Owner saw it' : x.asked ? 'Asked the owner' : 'Written down'), // fixp8 (p18)
+          lead ? null : h('span',{class:'chip'+(x.undone ? ' grey' : said ? ' calm' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? (said ? whoSaid(x)+' answered' : x.sent ? 'Sent to the owner '+A.clockAt(x.sent)+' · needed today' : x.how === 'ask' ? 'Not given · ask the owner' : 'Not given · over the limit') : x.wait && x.gave ? 'Cash given '+A.clockAt(x.gave) : x.seen ? 'Owner saw it' : x.asked ? 'Asked the owner' : 'Written down'), // fixp8 (p18)
           said ? h('span',{class:'small owneranswer'}, ' Their answer: '+said) : null,
           !x.undone && pick === x.sit && lastRes[x.sit] === x.id ? h('span',{class:'small muted'},' · shown above') : null,
           !x.undone && x.ok === false && !x.sent && !(pick === x.sit && lastRes[x.sit] === x.id) ? h('button',{class:'linkbtn small',type:'button',onclick:() => { lastRes[x.sit] = x.id; pick = x.sit; jump = true; A.route(); }},' Send to the owner') : null,

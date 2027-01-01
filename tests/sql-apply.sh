@@ -43,6 +43,7 @@ done
 "${PSQL[@]}" < "$HERE/sql/keeps-test.sql"
 "${PSQL[@]}" < "$HERE/sql/gift-test.sql"
 "${PSQL[@]}" < "$HERE/sql/sec-s4-test.sql"
+"${PSQL[@]}" < "$HERE/sql/know-test.sql"
 "${PSQL[@]}" < "$HERE/sql/ai-budget-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 # The one-paste file: it must match its parts, then apply cleanly (twice) on a fresh database that has only the base files.
 cp "$SB/go-live-everything.sql" "$DIR/one-paste.sql"; bash "$REPO/tools/build-one-paste.sh" >/dev/null
@@ -68,4 +69,5 @@ done
 "${P2[@]}" < "$HERE/sql/keeps-test.sql"
 "${P2[@]}" < "$HERE/sql/gift-test.sql"
 "${P2[@]}" < "$HERE/sql/sec-s4-test.sql"
+"${P2[@]}" < "$HERE/sql/know-test.sql"
 echo "All database files apply cleanly, twice."

@@ -5442,12 +5442,88 @@ begin
   return n || jsonb_build_object('posts', out);
 end $$;
 
+-- Teach your store (area 'knowhow': items, places, skip, asks, learn) after a save below owner (Jan 1 2027).
+-- An ask ("I need the owner", an over-limit refund) stays as it was written: who asked, what, when. Only a time fix its own person
+-- adds to may change while it waits. What counts as an answer is marked by the database (ansRank: 4 the owner's login, 3 a store
+-- manager's, 1 closed by the person who asked or by Front desk), and repliedBy is someone that login may write as.
+--   below store manager : how-tos, places and answers stay as they are. They may ask, take their own ask back, close one
+--                         ("Solved it myself", "I gave the cash"; not a time fix or a day off) and undo that.
+--   store manager       : answers asks, but not their own time fix or day off, and never changes an answer of the owner's.
+--   lessons (learn)     : a level only goes up; the sign-off (4) is a store manager's.
+-- An answered ask left out of a save (the app keeps about 50) goes away once it is 30 days old.
+-- mine: this login's own names; others: names on Team that are surely someone else's; floor: names below store manager.
+create or replace function public.ask_open(x jsonb) returns boolean language sql immutable as $$ select coalesce(x ->> 'done', '') = '' $$;
+create or replace function public.ask_time(x jsonb) returns boolean language sql immutable as $$
+  select coalesce(x ->> 'q', '') ~ '^(TODAY: )?TIME FIX:' or coalesce(x ->> 'off', '') <> '' $$;
+create or replace function public.know_keep(ol jsonb, nl jsonb, r int, who text, mine text[], others text[], floor text[]) returns jsonb language plpgsql stable as $$
+declare out jsonb[] := '{}'; e record; p jsonb; q jsonb; c jsonb; own boolean; notme boolean; tm boolean; nm text; t timestamptz; pr int;
+        ans constant text[] := array['done','reply','repliedBy','repliedAt','offOk','offNo','ansRank']; fixed constant text[] := ans || array['id','site','by','back','off','offTo','pid','test','auto'];
+begin
+  for e in
+    with a as (select distinct on (k) * from (select value v, i, coalesce('i:' || (value ->> 'id'), 'j:' || value::text) k from jsonb_array_elements(public.list_of(ol)) with ordinality x(value, i) where jsonb_typeof(value) = 'object') z order by k, i),
+         b as (select distinct on (k) * from (select value v, i, coalesce('i:' || (value ->> 'id'), 'j:' || value::text) k from jsonb_array_elements(public.list_of(nl)) with ordinality x(value, i) where jsonb_typeof(value) = 'object') z order by k, i)
+    select a.v p, b.v q from a full join b using (k) order by coalesce(b.i::numeric, a.i - 0.5)
+  loop
+    p := e.p; q := e.q;
+    if p = q then out := out || p; continue; end if;
+    pr := case when jsonb_typeof(p -> 'ansRank') = 'number' then (p ->> 'ansRank')::numeric::int end;
+    if q is null then
+      t := coalesce(public.clock_ts(p ->> 'repliedAt'), public.clock_ts(p ->> 'at'));
+      if public.ask_open(p) or coalesce(t, now()) > now() - interval '30 days' then if r < 3 or pr = 4 then out := out || p; end if; end if;
+      continue;
+    end if;
+    c := coalesce(p, q - ans - 'back'); nm := lower(trim(coalesce(c ->> 'by', '')));
+    own := nm = any(mine) or nm = lower(who); notme := nm = any(others); tm := public.ask_time(c);
+    if p is not null and public.ask_open(p) and tm and public.ask_time(q) and not notme then c := p || (q - fixed); end if;
+    -- the answer
+    if coalesce(q ->> 'done', '') not in ('', 'back') then
+      if (select coalesce(jsonb_object_agg(f, q -> f), '{}'::jsonb) from unnest(array_remove(ans, 'ansRank')) f where q ? f) is distinct from
+         (select coalesce(jsonb_object_agg(f, p -> f), '{}'::jsonb) from unnest(array_remove(ans, 'ansRank')) f where p ? f)
+         and (p is null or public.ask_open(p) or (coalesce(pr, 0) <> 4 and (r = 3 or pr = 1)))
+         and ((r < 3 and not tm and q ->> 'done' = 'reply') or (r = 3 and not (own and tm))) then
+        t := public.clock_ts(q ->> 'repliedAt'); nm := trim(coalesce(q ->> 'repliedBy', ''));
+        c := (c - ans) || jsonb_build_object('done', left(q ->> 'done', 60), 'ansRank', case when r = 3 and not own then 3 else 1 end,
+            'repliedBy', case when nm <> '' and (lower(nm) = any(mine) or lower(nm) = lower(who) or (r < 3 and lower(nm) = any(floor))) then nm else who end,
+            'repliedAt', case when t is null or t > now() + interval '5 minutes' then public.clock_text(now()) else q ->> 'repliedAt' end)
+          || case when q ? 'reply' then jsonb_build_object('reply', left(q ->> 'reply', 1200)) else '{}'::jsonb end
+          || case when r = 3 then (select coalesce(jsonb_object_agg(f, true), '{}'::jsonb) from unnest(array['offOk','offNo']) f where q ->> f = 'true') else '{}'::jsonb end;
+      end if;
+    elsif p is not null and not public.ask_open(p) and coalesce(q ->> 'done', '') = '' and coalesce(p ->> 'back', '') = '' and (pr = 1 or (r = 3 and coalesce(pr, 0) <> 4)) then c := c - ans; -- Undo
+    end if;
+    -- taken back by the person who asked
+    if coalesce(q ->> 'back', '') <> '' and coalesce(c ->> 'back', '') = '' and not notme then
+      c := c || jsonb_build_object('back', left(q ->> 'back', 40)) || case when public.ask_open(c) then '{"done":"back"}'::jsonb else '{}'::jsonb end; end if;
+    out := out || c;
+  end loop;
+  return to_jsonb(out);
+end $$;
+create or replace function public.learn_keep(o jsonb, n jsonb, r int, others text[]) returns jsonb language sql immutable as $$
+  with a as (select p.key nm, l.key id, l.value v from jsonb_each(case when jsonb_typeof(o) = 'object' then o else '{}'::jsonb end) p, jsonb_each(case when jsonb_typeof(p.value) = 'object' then p.value else '{}'::jsonb end) l),
+       b as (select p.key nm, l.key id, l.value v, case when jsonb_typeof(l.value -> 'lvl') = 'number' then (l.value ->> 'lvl')::numeric else 0 end lv
+              from jsonb_each(case when jsonb_typeof(n) = 'object' then n else '{}'::jsonb end) p, jsonb_each(case when jsonb_typeof(p.value) = 'object' then p.value else '{}'::jsonb end) l),
+       c as (select nm, id, case when b.v is null or b.lv not in (1, 2, 3, 4) or (r < 3 and (b.lv = 4 or lower(trim(nm)) = any(others)))
+                or (a.v is not null and b.lv <= case when jsonb_typeof(a.v -> 'lvl') = 'number' then (a.v ->> 'lvl')::numeric else 0 end) then a.v else b.v end v from a full join b using (nm, id)),
+       d as (select nm, jsonb_object_agg(id, v) v from c where v is not null group by nm)
+  select coalesce(jsonb_object_agg(nm, v), '{}'::jsonb) from d $$;
+-- the owner's own save: an answer given or changed here is the owner's
+create or replace function public.know_owner(ol jsonb, nl jsonb) returns jsonb language sql immutable as $$
+  select coalesce(jsonb_agg(case when jsonb_typeof(x.value) is distinct from 'object' then x.value
+      when public.ask_open(x.value) or x.value ->> 'done' = 'back' then x.value - 'ansRank'
+      when p.v is not null and (p.v ->> 'done', p.v ->> 'reply', p.v ->> 'repliedBy', p.v ->> 'repliedAt') is not distinct from (x.value ->> 'done', x.value ->> 'reply', x.value ->> 'repliedBy', x.value ->> 'repliedAt')
+        then (x.value - 'ansRank') || case when p.v ? 'ansRank' then jsonb_build_object('ansRank', p.v -> 'ansRank') else '{}'::jsonb end
+      else x.value || '{"ansRank":4}'::jsonb end order by x.i), '[]'::jsonb)
+    from jsonb_array_elements(public.list_of(nl)) with ordinality x(value, i)
+      left join (select distinct on (value ->> 'id') value ->> 'id' id, value v from jsonb_array_elements(public.list_of(ol)) where jsonb_typeof(value) = 'object') p on p.id = x.value ->> 'id' $$;
+revoke all on function public.know_keep(jsonb, jsonb, int, text, text[], text[], text[]), public.learn_keep(jsonb, jsonb, int, text[]), public.know_owner(jsonb, jsonb) from public, anon, authenticated;
+
 create or replace function public.app_docs_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare r int := public.role_rank(public.my_role()); was jsonb := '{}'::jsonb; o int; n int; s text; ot jsonb; nt jsonb; mine text[]; names text[]; own jsonb; pun jsonb; ask jsonb := '{}'::jsonb; me text; em text;
 begin
   -- signed-in staff, shift leads and (for their own pay, time and levels) store managers; the owner, the add-only note link
   -- and timers are not limited here
+  if r = 4 and new.key = 'knowhow' and jsonb_typeof(new.data -> 'asks') = 'array' and coalesce(current_setting('stube.restoring', true), '') <> 'on' then
+    new.data := new.data || jsonb_build_object('asks', public.know_owner(case when tg_op = 'UPDATE' then old.data -> 'asks' end, new.data -> 'asks')); end if;
   if r not in (1, 2, 3) then return new; end if;
   -- the very first save of an area is checked against an empty one, so later saves don't protect something made up
   if tg_op = 'UPDATE' then
@@ -5571,6 +5647,19 @@ begin
   end if;
   -- events and their sign-ups: nothing comes off without a trace (events_keep, Jan 1 2027)
   if new.key = 'events' and tg_op = 'UPDATE' then new.data := public.events_keep(old.data, new.data, r, coalesce(nullif(public.my_name(), ''), lower(auth.jwt() ->> 'email')), public.my_names(false)); end if;
+  -- how-tos, the asks with their answers, and who learned what (know_keep, Jan 1 2027)
+  if new.key = 'knowhow' then
+    if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
+    me := coalesce(nullif(public.my_name(), ''), lower(auth.jwt() ->> 'email')); mine := public.my_people(); names := public.my_names(false);
+    em := lower(trim(me));
+    new.data := (case when r < 3 then was else new.data end) || jsonb_build_object(
+      'asks', public.know_keep(was -> 'asks', new.data -> 'asks', r, me, names,
+        array(select t.n from public.team_rows() t where mine <> '{}' and t.n <> em and not t.n in (select y.n from public.team_rows() y where y.id = any(mine))),
+        array(select t.n from public.team_rows() t where coalesce(t.p ->> 'tier', 'staff') not in ('manager','owner')
+          and not t.n in (select y.n from public.team_rows() y where y.p ->> 'tier' in ('manager','owner')))),
+      'learn', public.learn_keep(was -> 'learn', new.data -> 'learn', r,
+        array(select t.n from public.team_rows() t where mine <> '{}' and t.n <> em and not t.n in (select y.n from public.team_rows() y where y.id = any(mine)))));
+  end if;
   if new.key = 'social' and r < 3 then
     if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
     new.data := public.social_keep(was, new.data, array[lower(coalesce(auth.jwt() ->> 'email', ''))] || public.my_names(false));

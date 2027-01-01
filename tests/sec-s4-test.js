@@ -8,6 +8,7 @@
 //      payout matches no visit ("not from a visit")
 //   D. events: below manager there is no Remove for sign-ups; a manager's removal of a sign-up or an event leaves a mark
 //      (who, when, what it was) and the lists no longer show it
+//   E. an over-limit refund says who answered: the owner, a manager by name, or nobody yet
 const fs = require('fs'),
   path = require('path');
 const ROOT = path.join(__dirname, '..'),
@@ -137,7 +138,9 @@ const ok = (c, m) => {
     const n = await boxes.count();
     for (let i = 1; i < n; i++) await boxes.nth(i).uncheck();
     // pass 7/8: the visit draft is kept per person (B left a store credit draft), so the deal is picked every time
-    await visitBox().getByRole('radio', { name: deal === 'credit' ? 'Store credit' : 'Cash' }).click();
+    await visitBox()
+      .getByRole('radio', { name: deal === 'credit' ? 'Store credit' : 'Cash' })
+      .click();
     await visitBox().getByLabel("Seller's name").fill('Pat Example');
     await visitBox().getByLabel('Amount').fill(String(amt));
     await page.waitForTimeout(100);
@@ -327,6 +330,60 @@ const ok = (c, m) => {
     ok(!/Story time s4/.test(await txt()), 'D. the list no longer shows it');
     await go('#/signups', 'staff');
     ok(!/Story time s4/.test(await txt()), 'D. nor does the counter');
+  });
+
+  await step('E', async () => {
+    const show = async o => {
+      await page.evaluate(o => {
+        const S = SSApp.state(),
+          at = new Date().toISOString();
+        S.tier = 'staff';
+        S.handbook[S.site].awayLog = [
+          {
+            id: 'rs4',
+            sit: 'refund',
+            amt: 64,
+            ok: false,
+            lim: 25,
+            how: 'full',
+            paid: 'card',
+            at,
+            sent: at,
+            by: SSApp.me(),
+            askId: 'qs4',
+          },
+        ];
+        const k = (S.knowhow = S.knowhow || {});
+        k.asks = [
+          Object.assign({ id: 'qs4', site: S.site, q: 'TODAY: Refund: $64.00 asked', by: SSApp.me(), at }, o),
+        ].concat((k.asks || []).filter(x => x.id !== 'qs4'));
+        SSApp.save(true);
+      }, o);
+      await go('#/ringup', 'staff');
+      await go('#/away/refund', 'staff');
+      return (await page.locator('main .refundwait').innerText()).replace(/\s+/g, ' ');
+    };
+    const re = { done: 'reply', reply: 'Yes please', repliedAt: '2026-12-31T17:00:00Z' };
+    ok(
+      /^The owner answered: .*Their answer: Yes please/.test(await show({ ...re, repliedBy: 'Pat', ansRank: 4 })),
+      "E. the owner's answer shows as theirs",
+    );
+    ok(
+      /^Max answered: /.test(await show({ ...re, repliedBy: 'Max', ansRank: 3 })),
+      "E. a manager's answer has their name",
+    );
+    ok(
+      /^Not answered by the owner: .*Closed by Kim: Yes please/.test(
+        await show({ ...re, repliedBy: 'Kim', ansRank: 1 }),
+      ),
+      'E. an ask its own person closed is not an answer',
+    );
+    ok(
+      /^Waiting on the owner/.test(
+        await show({ ...re, repliedBy: 'Pat', ansRank: 4, q: 'TODAY: Refund: $9.00 asked' }),
+      ),
+      'E. the answer to another ask does not show here',
+    );
   });
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
