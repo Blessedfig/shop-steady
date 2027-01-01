@@ -585,6 +585,28 @@ create function public.t_clock(who text, id text, n text) returns void language 
   perform public.t_is(clock_timestamp() - t0 < interval '5 seconds', true, 'a clock in on a long record was slow for ' || who); end $$;
 select public.t_clock('kay', 'p1', 'Kay'); select public.t_clock('mgr', 'm1', 'Max');
 do $$ begin perform public.t_is(jsonb_array_length(public.t_doc('shifts') #> '{punches,main}'), 12002, 'punches kept'); end $$;
+-- times written down on the tablet with no internet: a save below owner can't change one, and one that goes missing leaves a trace
+reset role; select set_config('request.jwt.claims', '', true);
+update public.app_docs set data = (data - 'offGone') || jsonb_build_object('punches', '{"main":[]}'::jsonb, 'offClock', jsonb_build_object('main', jsonb_build_array(
+  jsonb_build_object('id','o1','pid','p1','n','Kay','kind','in','at',public.t_ago(3)), jsonb_build_object('id','o2','pid','p2','n','Lee','kind','in','at',public.t_ago(3)), jsonb_build_object('id','o3','pid','p2','n','Lee','kind','out','at',public.t_ago(1))))) where key = 'shifts';
+do $$ declare d jsonb; begin
+  perform public.t_be('desk'); d := public.t_read('shifts');
+  -- Kay's goes in her hours, Lee's stop is dropped, Lee's start is moved an hour earlier, a new one is added
+  d := jsonb_set(d, '{punches,main}', jsonb_build_array(jsonb_build_object('id','w-o1','pid','p1','who','Kay','in',d #>> '{offClock,main,0,at}','out',null,'wrote',1)));
+  d := jsonb_set(d, '{offClock,main}', jsonb_build_array((d #> '{offClock,main,1}') || jsonb_build_object('at', public.t_ago(4)), jsonb_build_object('id','o4','pid','p2','n','Lee','kind','out','at',public.t_ago(0))));
+  perform public.t_is(public.t_save('shifts', d), 'ok', 'the tablet saves'); d := public.t_doc('shifts');
+  perform public.t_is(jsonb_array_length(d #> '{punches,main}'), 1, 'the PIN put it in the hours');
+  perform public.t_is(jsonb_array_length(d #> '{offClock,main}'), 2, 'what still waits');
+  perform public.t_is(d #>> '{offClock,main,0,at}' = public.t_ago(4), false, 'a written-down time was changed');
+  perform public.t_is(jsonb_array_length(d #> '{offGone,main}'), 1, 'only the dropped one leaves a trace');
+  perform public.t_is((d #>> '{offGone,main,0,id}') || ' ' || (d #>> '{offGone,main,0,no,by}'), 'o3 Front desk', 'with who');
+  perform public.t_is(public.t_read('shifts') ? 'offGone', false, 'staff saw what was turned down');
+  -- a staff save can't take the trace off; a manager's Undo puts it back on the list
+  perform public.t_save('shifts', public.t_read('shifts') || '{"offGone":{"main":[]},"openNote":"x"}'); perform public.t_is(jsonb_array_length(public.t_doc('shifts') #> '{offGone,main}'), 1, 'the trace was taken off');
+  perform public.t_be('mgr'); d := public.t_read('shifts');
+  perform public.t_save('shifts', jsonb_set(d, '{offClock,main}', (d #> '{offClock,main}') || jsonb_build_array((d #> '{offGone,main,0}') - 'no'))); d := public.t_doc('shifts');
+  perform public.t_is(jsonb_array_length(d #> '{offClock,main}') || ' ' || coalesce(jsonb_array_length(d #> '{offGone,main}'), 0), '3 0', 'a manager''s Undo');
+end $$;
 -- my_pay(): a raise that starts later is left out until its day (Dec 28 security read)
 reset role; update public.app_docs set data = jsonb_set(data, '{people,p1}', '{"rate":19,"email":"kay@test.local","hist":[{"rate":15,"from":""},{"rate":19,"from":"2999-01-01"}]}') where key = 'pay';
 select public.t_be('kay');

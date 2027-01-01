@@ -532,7 +532,7 @@
         A.save(true);
         return;
       }
-      return A.outbox.write({
+      const r = await A.outbox.write({
         table: 'books_years',
         op: 'upsert',
         id: y,
@@ -542,6 +542,8 @@
         row: { year: y, data, updated_at: new Date().toISOString() },
         label: 'Tax year ' + y,
       });
+      yearWas[y] = JSON.parse(JSON.stringify(data)); // the next save on this screen starts from this one
+      return r;
     },
     async assets() {
       if (local()) return L().assets.slice();

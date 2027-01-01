@@ -96,6 +96,28 @@ const db = {
   ok(await until(() => !!server().punches.main[0].out && server().offClock.main.length === 1), 'OK it: the stop time closes that clock-in');
   await p.evaluate(() => [...document.querySelectorAll('.offclockrow button')].find(b => b.textContent === 'Turn down').click());
   ok(await until(() => !server().offClock.main.length) && server().punches.main.length === 1, 'Turn down: nothing is added');
+  ok(await until(() => ((server().offGone || {}).main || []).some(w => w.pid === 'max1' && w.no && w.no.by)), 'and it is kept, with who turned it down');
+
+  // what an OK may not do. Each: what is in their hours, what was written down, the button or words, the hours after
+  const at = h => new Date(Date.now() - h * 36e5).toISOString();
+  const trial = async (punches, off) => {
+    await p.evaluate(([punches, off]) => { const x = SSApp.state().shifts; x.punches.main = punches; x.offClock = { main: off }; SSApp.save(); }, [punches, off]);
+    await go('#/timesheets');
+    return p.evaluate(() => { const r = document.querySelector('.offclockrow'); const t = r.innerText, b = [...r.querySelectorAll('button')].find(b => b.textContent === 'OK it'); if (b) b.click(); return { t, ok: !!b, n: SSApp.state().shifts.punches.main, left: SSApp.state().shifts.offClock.main.length }; });
+  };
+  const sam = (id, kind, h, more) => Object.assign({ id, pid: 'sam1', n: 'Sam Reed', kind, at: at(h) }, more);
+  let c = await trial([{ id: 'a', pid: 'sam1', who: 'Sam Reed', in: at(7), out: at(3) }], [sam('w1', 'in', 8), sam('w2', 'out', 2)]);
+  ok(c.ok && c.n.length === 1 && c.left === 2, 'hours around a clock-in they have: not added on top');
+  c = await trial([{ id: 'a', pid: 'sam1', who: 'Sam Reed', in: at(5), out: null }], [sam('w3', 'in', 5.1)]);
+  ok(c.n.length === 1 && c.left === 1, 'a start just before an open clock-in: no second open one');
+  c = await trial([{ id: 'a', pid: 'sam1', who: 'Sam Reed', in: at(8), out: at(5) }], [sam('w4', 'in', 4), sam('w5', 'out', 2)]);
+  ok(c.n.length === 2 && !c.left && c.n.find(x => x.id === 'w-w4').out, 'hours of their own go in');
+  ok(/Written down with no internet/.test(await p.evaluate(() => (document.querySelector('[data-pu="w-w4"]') || {}).innerText || '')), 'and say how they were recorded');
+  c = await trial([], [sam('w6', 'in', 4, { n: 'Max Hill' })]);
+  ok(!c.ok && /filed under Sam Reed/.test(c.t) && c.left === 1, 'a name that is not the person it is filed under: no OK, and it says so');
+  c = await trial([], [sam('w7', 'in', 4, { pid: 'zz', n: 'Kay Poe' })]);
+  ok(!c.ok && /not on the Team list/.test(c.t), 'someone not on the team: no OK');
+  await p.evaluate(() => { SSApp.state().shifts.offClock = { main: [] }; SSApp.save(); });
 
   // the screens that can't work offline say so; online first, so there is something seen last
   await go('#/logins');
@@ -154,7 +176,7 @@ const db = {
   await p.waitForTimeout(600);
   ok((await notes()) === 0, 'bad wifi: Accept puts nothing in');
   await off(false);
-  await tap('Accept');
+  await until(() => tap('Accept')); // the list may be drawing itself again just then
   ok(await until(async () => (await notes()) === 1) && answered === 1, 'Accept again: it goes in once');
 
   // Talk: a browser that never answers lets go by itself

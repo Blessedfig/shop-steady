@@ -140,8 +140,8 @@
   // Which login the store tablet uses: the one that recorded the newest clock-in made with a PIN.
   // w22 (a06): the same punches Timesheets reads ("🔢 tablet PIN"); n counts them even when they carry no login.
   function tabletLogin(){ const all = []; let n = 0; Object.values(((A.state().shifts || {}).punches) || {}).forEach(L => (L || []).forEach(p => {
-      if (p.via === 'tablet' || p.outVia === 'tablet') n++;
-      if (p.via === 'tablet' && p.by) all.push([p.in, p.by]); if (p.outVia === 'tablet' && p.outBy) all.push([p.out, p.outBy]); }));
+      if (p.via === 'tablet' || /^(tablet|wrote)$/.test(p.outVia)) n++;
+      if (p.via === 'tablet' && p.by) all.push([p.in, p.by]); if (/^(tablet|wrote)$/.test(p.outVia) && p.outBy) all.push([p.out, p.outBy]); }));
     all.sort((a, b) => String(b[0]).localeCompare(String(a[0]))); return all[0] ? {email:all[0][1], at:all[0][0]} : n ? {n} : null; }
   function tabletCard(){
     const t = tabletLogin(), own = !!t && !!t.email && t.email.toLowerCase() === String(A.myEmail || '').toLowerCase();

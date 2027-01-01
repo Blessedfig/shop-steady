@@ -331,9 +331,14 @@
   // roles
   function applyRole(){
     const S = A.state(), mine = RANK[A.myRole] || 1, own = A.loginRole || A.myRole;
-    // On a slow device the menus can be drawn before the database has said which level this login is. That wrote "no level"
-    // over the owner's own, and the app opened as Front desk with most screens hidden (found Jan 1, robot pass).
+    // On a slow device the menus can be drawn before the database has said which level this login is. Until then shell.js
+    // (clampTier) shows this person's last level here, or Front desk marked as a guess; the answer then sets it right.
     if (!own) return;
+    if (S.tierGuess && sure){
+      delete S.tierGuess; S.tier = S.tapId ? A.myRole : own; if (S.tapId) S.ownTier = own;
+      A.save(true); A.fillSwitchers(); const app = document.getElementById('app'); if (app && !app.hidden) setTimeout(() => { A.keepTyped = true; A.route(); }, 0);
+      return;
+    }
     if (!RANK[S.tier] || (RANK[S.tier] || 1) > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
     const ts = document.getElementById('tierSel'); if (!ts) return;
     [...ts.options].forEach(o => { if ((RANK[o.value] || 1) > mine) o.remove(); }); // anchor 10: not offered at all
@@ -413,19 +418,23 @@
   // offline (a reload with no wifi), it asks again before the first save goes out, so nothing waits for a reload.
   let ready = false;
   const ROLEKEY = 'shop-steady-role'; // last level the database gave this device's person, for opening offline
+  let sure = false; // the level came from the database, now or last time for this same person
+  const lastKept = () => { try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); return x && A.myEmail && x.who === tag(A.myEmail) ? x : null; } catch(e){ return null; } };
+  const lastLevel = () => { const x = lastKept(); return x && RANK[x.role] ? x.role : null; };
   async function init(){
     let r; try { r = await sb.rpc('my_role'); } catch(e){ r = {error:e}; }
     if (r.error){
       // offline: keep the level the database gave this person last time on this device, else staff screens
       let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)){ last = x.role; if (x.id && !A.myPay) A.myPay = {id:x.id}; if (x.name && !A.myName) A.myName = x.name; } } catch(e){} // pass 2 (p05): who this login is (id and name only, never the pay), so Home keeps their clock card
-      A.myRole = last || 'staff';
+      sure = !!last; A.myRole = last || 'staff';
       if (!last) toast('Could not check your access level yet. Showing staff screens until it connects.');
       applyRole(); throw r.error;
     }
     if (r.data == null && await removedNow()) throw new Error('not-member');
-    A.myRole = r.data || 'staff';
+    A.myRole = r.data || 'staff'; sure = true;
     const role = A.loginRole || A.myRole;
     let before = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)) before = x.role; } catch(e){}
+    if (!before) A.state().tierGuess = 1; // new on this device: what the person before them was looking at doesn't count
     try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role})); } catch(e){}
     // nothing private stays on a staff phone (only when the database really says staff, not on a network error)
     const S = A.state(), off = role === 'owner' ? [] : role === 'manager' ? OWNER_ONLY.slice() : PRIVATE.concat(OWNER_ONLY);
@@ -552,7 +561,7 @@
     return seenCache[k].s.includes('"id":"'+id+'"'); }
   window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
   // fixp9 (p20): areas: the parts with unsent changes (offline.js "Changes from earlier")
-  A.sync = {waiting, changes, areas:() => sb ? SHARED.filter(k => !SYSTEM.includes(k) && mine(k)) : [], failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
+  A.sync = {waiting, changes, lastLevel, areas:() => sb ? SHARED.filter(k => !SYSTEM.includes(k) && mine(k)) : [], failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
     // send what is waiting now (used before signing out); waits for a save already on its way
     flush: async () => { if (!sb) return 0; clearTimeout(timer); for (let i = 0; i < 3 && (busy || waiting()); i++){ try { await busyDone; if (waiting()) await push(); } catch(e){} if (!busy && waiting() && lastErr) break; } return waiting(); },
     clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }, tag};

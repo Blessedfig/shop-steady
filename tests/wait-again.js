@@ -3,6 +3,7 @@
 // security rule (no eval) refuses that, so a wait that isn't true on the first look fails at once. This asks from here
 // instead, again and again, with the same time limit and the same answer.
 const Module = require('module');
+const { launchWith } = require('./nowhere.js');
 const load = Module._load;
 const done = new WeakSet();
 
@@ -43,10 +44,11 @@ Module._load = function (request, ...rest) {
   const m = load.call(this, request, ...rest);
   if (request === 'playwright' && m.chromium && !done.has(m)) {
     done.add(m);
-    // A dead proxy: nothing a test browser asks for leaves this machine, not even while it closes (see helpers-signedin.js).
-    const launch = m.chromium.launch;
-    Object.getPrototypeOf(m.chromium).launch = function (o) {
-      return launch.call(this, Object.assign({ proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' } }, o));
+    // no test browser reaches a real store's database, not even while it closes (nowhere.js)
+    const P = Object.getPrototypeOf(m.chromium),
+      launch = P.launch;
+    P.launch = function (o) {
+      return launch.call(this, this.name() === 'chromium' ? launchWith(o) : o);
     };
     wrap(m.chromium, 'launch', patchBrowser);
     wrap(m.chromium, 'launchPersistentContext', patchContext);

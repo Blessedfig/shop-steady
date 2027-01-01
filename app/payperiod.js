@@ -1027,6 +1027,7 @@
               'Gross pay',
               'Out sick or off',
               'Time fixes',
+              'Times written down with no internet',
             ],
             ...f.rows.map(r => [
               per.start,
@@ -1040,6 +1041,12 @@
               r.pay.toFixed(2),
               r.out.map(outText).join('; '),
               [].concat(...r.fixed.map(fixLines)).join('; '),
+              T.wroteList(
+                ((X().punches || {})[site()] || []).filter(
+                  pu =>
+                    T.dayOf(pu.in) >= per.start && T.dayOf(pu.in) <= per.end && T.whoKey(site(), pu) === T.keyOf(r.p),
+                ),
+              ),
             ]),
           ]),
         );

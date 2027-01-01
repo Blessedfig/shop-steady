@@ -460,8 +460,10 @@
   const AWAY = 'shop-steady-facts-wait';
   const aside = () => { try { return JSON.parse(localStorage.getItem(AWAY) || '{}') || {}; } catch(e){ return {}; } };
   function park(drop){
-    const all = aside(), me = (cache.pending.find(op => op.who) || {}).who || meTag();
-    if (drop) delete all[me]; else if (cache.pending.length) all[me] = (all[me] || []).concat(cache.pending);
+    const all = aside(), me = meTag() || (cache.pending.find(op => op.who) || {}).who || '';
+    // each change goes under the person who made it; drop: only the removed person's own go
+    cache.pending.forEach(op => { const w = op.who || me; if (w && !(drop && w === me)) all[w] = (all[w] || []).concat([op]); });
+    if (drop) delete all[me];
     try { if (Object.keys(all).length) localStorage.setItem(AWAY, JSON.stringify(all)); else localStorage.removeItem(AWAY); } catch(e){}
     cache = blank(); live = false;
   }

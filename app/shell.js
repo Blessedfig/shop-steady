@@ -437,7 +437,10 @@
     return rankTier(Math.min(RANK[t], RANK[kw.lvl] || RANK.lead)); };
   let loginRole; // the login's level from the database (sync.js); SSApp.myRole reads lower while someone lower is tapped in
   const roleNow = () => { const t = tapTier(); return t && loginRole && (RANK[t] || 1) < (RANK[loginRole] || 1) ? t : loginRole; };
-  const myRank = () => { const t = tapTier(), r = window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4; return t ? Math.min(r, RANK[t] || 1) : r; };
+  // Signed in, but the database has not said the level yet: what it said last time for this same person, else Front desk.
+  const unsure = () => { const A = window.SSApp; return !!(A && !demo && A.myEmail && !A.myRole); };
+  const lastLevel = () => { const A = window.SSApp; return (A.sync && A.sync.lastLevel && A.sync.lastLevel()) || null; };
+  const myRank = () => { const t = tapTier(), r = window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : unsure() ? RANK[lastLevel()] || 1 : 4; return t ? Math.min(r, RANK[t] || 1) : r; };
   const rankTier = n => Object.keys(RANK).find(k => RANK[k] === n) || 'staff';
   // Tapped in: the screens use that person's level; after Switch or the auto-lock they read as Front desk ('-'). The
   // login's own level comes back when the device is no longer the store tablet.
@@ -446,7 +449,8 @@
     if (id){ if (!S.tapId) S.ownTier = S.tier; S.tapId = id; S.tier = rankTier(myRank()); }
     else { if (S.ownTier) S.tier = S.ownTier; delete S.tapId; delete S.ownTier; }
     save(true); try { if (rendered) window.SSApp.fillSwitchers(); } catch(e){ /* not drawn yet */ } }
-  const clampTier = () => { tapSync(); if ((RANK[S.tier] || 1) > myRank()){ S.tier = rankTier(myRank()); save(true); } };
+  // tierGuess: Front desk only until the level is known; sync.js applyRole then opens the person's own screens
+  const clampTier = () => { if (!S.tierGuess && unsure() && !lastLevel()){ S.tierGuess = 1; S.tier = 'staff'; save(true); } tapSync(); if ((RANK[S.tier] || 1) > myRank()){ S.tier = rankTier(myRank()); save(true); } };
   // Counting a cash drawer is the store's choice: some stores don't count every shift. Off hides the count screens, steps
   // and reminders; nothing counted before is erased, and sales, refunds, the Safe log and the money pages never read it.
   const DRAWER_VIEWS = ['till', 'drawerlog', 'cashtrain'];

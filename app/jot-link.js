@@ -147,10 +147,35 @@
     line(
       'p',
       list.some(x => x.no)
-        ? 'This link was stopped, so these can’t go. Show or read them to someone at the store.'
+        ? 'This link was stopped, so these can’t go. Show or read them to someone at the store, then remove them.'
         : 'Not at the store yet. They go by themselves when this page is open and there is internet.',
     );
-    list.forEach(x => line('p', '“' + x.text + '”' + [x.name, x.contact].filter(Boolean).map(t => ' · ' + t)));
+    list.forEach(x => {
+      line(
+        'p',
+        '“' +
+          x.text +
+          '”' +
+          [x.name, x.contact]
+            .filter(Boolean)
+            .map(t => ' · ' + t)
+            .join(''),
+      );
+      if (!x.no) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ghost sm';
+      b.textContent = 'Remove';
+      b.setAttribute('aria-label', 'Remove “' + x.text + '” from this phone');
+      b.addEventListener('click', () => {
+        keep(
+          WAIT,
+          read(WAIT, []).filter(y => y.id !== x.id),
+        );
+        paint();
+      });
+      box.append(b);
+    });
   }
   // Sends what waits, oldest first, one at a time, also when the page is open twice. A note comes off only after the store
   // said it has it.

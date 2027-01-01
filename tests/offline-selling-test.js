@@ -196,6 +196,16 @@ async function pages() {
   ok(await until(async () => /link has been stopped/.test(await text())), 'a stopped link says so');
   ok((await p.inputValue('#what')) === 'Kept words' && !/waiting on/.test(await text()), 'and the words stay in the box, once');
 
+  // a note still waiting when the link is stopped can be taken off this phone
+  await off(true);
+  await p.fill('#what', 'Private name');
+  await p.click('[type=submit]');
+  await until(async () => /1 note waiting/.test(await text()));
+  await off(false);
+  ok(await until(async () => /This link was stopped/.test(await text()), 35000), 'a waiting note whose link was stopped says so');
+  await p.getByRole('button', { name: /^Remove/ }).click();
+  ok(await p.evaluate(() => !JSON.stringify(Object.values(localStorage)).includes('Private name')), 'Remove takes it off this phone');
+
   // rewards
   const ref = fs.readFileSync(path.join(ROOT, 'app/config.js'), 'utf8').match(/https:\/\/([a-z0-9]{20})/)[1];
   ok(!!ref, 'config has a store');

@@ -14,12 +14,9 @@ const session = (email, secs) => { const exp = nowS() + (secs == null ? 3600 : s
   return {access_token:b64({alg:'HS256', typ:'JWT'}) + '.' + b64({sub, email, role:'authenticated', aal:'aal1', exp, aud:'authenticated'}) + '.sig', token_type:'bearer', expires_in:3600, expires_at:exp, refresh_token:'r-' + email,
     user:{id:sub, email, aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:{}, factors:[]}}; };
 
-// Nothing these browsers ask for leaves this machine. Routes alone are not enough: while a browser closes, Playwright has
-// already let go of them, and a last save went to the real project (Jan 1 2027). A dead proxy stops that too.
-const NOWHERE = {proxy:{server:'http://127.0.0.1:9', bypass:'localhost,127.0.0.1'}};
 // db: {roles:{email:level}, docs:{key:{data, version}}, pins:{pin:personId}, who:[ids], old:[missing functions], mode:'ok'|'net'|'500'|'revoked', saves:[], calls:[], rpc:{name:fn}, fn:{edgeFunction:fn}}
 async function open(db, o){
-  o = o || {}; const b = await chromium.launch(NOWHERE), errs = [];
+  o = o || {}; const b = await chromium.launch(require('./nowhere.js').launchWith()), errs = [];
   Object.assign(db, {mode:db.mode || 'ok', saves:[], calls:[], deletes:[], rpc:db.rpc || {}, old:db.old || []});
   const ctx = await b.newContext({viewport:{width:900, height:1000}, serviceWorkers:'block'});
   await ctx.route('https://shop.test/**', r => { let u = new URL(r.request().url()).pathname.replace(/^\/shop-steady/, ''); if (u.endsWith('/')) u += 'index.html';
