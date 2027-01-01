@@ -68,7 +68,26 @@
       return nm && words.every(q1 => w.some(x => x.startsWith(q1)));
     });
   };
-  const api = { bal, norm, useSay, idle, lastDay, owed, makeNo, find, addDaysIso };
+  // fixp3 (p08): one day on the list, for Today's sales. sold: new gift cards sold at the counter that day (not paper
+  // cards typed in, not free ones, not undone); used: what cards and store credit paid that day (uses less their Undo).
+  const dayAct = (cards, day) => {
+    let sold = 0,
+      used = 0;
+    (cards || []).forEach(c => {
+      const hs = c.hist || [];
+      if (c.kind !== 'credit' && c.from === 'sold' && c.day === day && !hs.some(x => x.void)) sold += +c.amt || 0;
+      hs.forEach(x => {
+        if (x.day === day && ((+x.amt < 0 && !x.void && !x.fix) || x.undo)) used -= +x.amt || 0;
+      });
+    });
+    return { sold: r2(sold), used: r2(Math.max(0, used)) };
+  };
+  // fixp3 (p08): owed split by kind, for "Gift cards $X · Store credit $Y"
+  const owedBy = cards => ({
+    gift: owed(cards.filter(c => c.kind !== 'credit')),
+    credit: owed(cards.filter(c => c.kind === 'credit')),
+  });
+  const api = { bal, norm, useSay, idle, lastDay, owed, owedBy, makeNo, find, addDaysIso, dayAct };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     return;
@@ -90,6 +109,8 @@
     return: 'Return',
     paper: 'Paper card typed in',
     free: 'Given free (prize or donation)',
+    lot: 'Books bought as a lot', // fixp3 (p08): Give store credit
+    other: 'Given by a manager',
   };
   const hm = at => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const kindWord = c => (c.kind === 'credit' ? 'Store credit' : 'Gift card');
@@ -145,6 +166,18 @@
   document.addEventListener('ss-lock', () => {
     dr = null;
   });
+  // fixp3 (p06, p08): the card page's back link goes where you came from; "Add their name" opens the name box
+  // The hash before this screen: the shell draws on hashchange before this listener runs, so `seen` is still the old one.
+  let came = '',
+    openMgr = '',
+    seen = location.hash;
+  window.addEventListener('hashchange', () => (seen = location.hash));
+  const cameFrom = () => {
+    if (seen === location.hash || /^#\/gift\/./.test(seen)) return came;
+    const k = seen.replace(/^#\/?/, '').split('/')[0];
+    return (came = k && k !== 'gift' && A.VIEWS && A.VIEWS[k] ? seen : '');
+  };
+  const BACK = { giftlist: 'Every card and store credit', usedin: 'Used-book buys', away: 'Back to the return' };
   const D = () => {
     if (!dr || dr.who !== whoKey()) dr = { who: whoKey(), q: '', total: '', note: '', sell: false, done: null };
     return dr;
@@ -281,16 +314,39 @@
     );
   };
   // Return or refund (away.js): after "Yes, as store credit", one tap makes the entry.
+  // fixp3 (p06): once made, the register steps and Check my limit go (away.js asks A.giftMadeFor), the block says
+  // "Done. Give the customer the number", and the one Undo is the return's own (it takes the credit back too:
+  // A.giftUndoFor). "Add their name" only where a name can be typed (managers and the owner).
+  const madeFor = entry => cards().find(c => c.link === entry.id && !(c.hist || []).some(x => x.void)) || null;
+  A.giftMadeFor = entry => (entry && entry.id && A.viewOn('gift') ? madeFor(entry) : null);
+  A.giftUndoFor = entry => {
+    const c = entry && madeFor(entry);
+    if (!c) return;
+    voidCard(c);
+    A.save();
+    document
+      .querySelectorAll('.gcmade[data-card="' + c.id + '"]')
+      .forEach(p =>
+        p.replaceChildren(
+          h('b', null, 'Store credit ' + c.no + ' taken back: $0 on it now. '),
+          "Don't give the number.",
+        ),
+      );
+  };
   A.giftRefundBtn = entry => {
     if (!(+entry.amt > 0) || !A.viewOn('gift')) return null;
     const made = cards().find(c => c.link === entry.id);
     const say = c =>
       h(
         'p',
-        { class: 'small gcmade' },
-        h('b', null, 'Store credit ' + c.no + ': ' + money(bal(c)) + '. '),
-        'Write the number on their receipt. ',
-        h('a', { href: '#/gift/' + c.id }, 'Add their name ›'),
+        { class: 'msg gcmade', 'data-card': c.id },
+        (c.hist || []).some(x => x.void)
+          ? h('b', null, 'Store credit ' + c.no + ' was taken back: $0 on it now.')
+          : [
+              h('b', null, 'Done. Store credit ' + c.no + ': ' + money(bal(c)) + '. '),
+              'Give the customer the number ' + c.no + ' (write it on the receipt). ',
+              isMgr() ? h('a', { href: '#/gift/' + c.id, onclick: () => (openMgr = c.id) }, 'Add their name ›') : null,
+            ],
       );
     if (made) return say(made);
     const box = h('div', { class: 'gcret' });
@@ -310,19 +366,12 @@
               note: entry.note,
             });
             A.save();
+            const res = box.closest('.awayres'),
+              chk = box.closest('.away') && box.closest('.away').querySelector('.chkbtn');
+            if (res) res.querySelectorAll('.retnow').forEach(x => x.remove());
+            if (chk) chk.style.display = 'none';
             box.replaceChildren(say(c));
-            A.undoToast(
-              'Made store credit ' + c.no + ' for ' + money(c.amt) + '.',
-              () => {
-                voidCard(c);
-                A.save();
-                A.route();
-                toast('Undone. The card stays in the history at $0.');
-              },
-              15000,
-              null,
-              { item: 'gc' + c.id },
-            );
+            toast('Made store credit ' + c.no + ' for ' + money(c.amt) + '.');
           },
         },
         'Make the store credit (' + money(+entry.amt) + ')',
@@ -424,7 +473,7 @@
     );
     if (d.q) show();
     v.append(sellBox(sellOpen || d.sell));
-    if (isMgr()) v.append(paperBox());
+    if (isMgr()) v.append(creditBox(), paperBox());
     if (isMgr())
       v.append(
         h('p', { class: 'small' }, h('a', { href: '#/giftlist' }, 'Every card and what the store owes on them ›')),
@@ -506,6 +555,76 @@
       out,
     );
   }
+  // fixp3 (p08): managers and the owner give store credit right here: a box of books bought as a lot (price them
+  // later), a return, or something else (say why). The name and phone go in the private area, like the rest.
+  function creditBox() {
+    const amt = h('input', { inputmode: 'decimal', autocomplete: 'off', placeholder: '30.00' }),
+      why = h(
+        'select',
+        null,
+        h('option', { value: 'lot' }, 'Bought books as a lot'),
+        h('option', { value: 'return' }, 'Return'),
+        h('option', { value: 'other' }, 'Other (say why)'),
+      ),
+      note = h('input', { autocomplete: 'off', maxlength: '200', placeholder: 'Like: box of paperbacks' }),
+      who = h('input', { autocomplete: 'off', placeholder: 'Optional' }),
+      ph = h('input', { type: 'tel', autocomplete: 'off', placeholder: 'Optional' }),
+      out = h('div', { 'aria-live': 'polite' });
+    const btn = h(
+      'button',
+      {
+        class: 'btn',
+        type: 'button',
+        onclick: () => {
+          const a = A.amt(amt.value);
+          if (!(a > 0)) return toast('Type the amount of store credit, like 30', { mood: 'thinking' });
+          if (why.value === 'other' && !note.value.trim())
+            return toast('Say why in the note, so the history makes sense later.', { mood: 'thinking' });
+          const c = make({ kind: 'credit', amt: a, who: who.value, from: why.value, note: note.value.trim() });
+          if (ph.value.trim()) keepPriv(c.id, { ph: ph.value });
+          A.save();
+          amt.value = note.value = who.value = ph.value = '';
+          out.replaceChildren(
+            h(
+              'div',
+              { class: 'msg', role: 'status' },
+              h('b', null, 'Saved: store credit ' + c.no + ', ' + money(c.amt) + '. '),
+              'Give the customer the number ' + c.no + ' (write it on a slip or their receipt). ',
+              c.from === 'lot' ? h('a', { href: '#/usedin' }, 'Price the books later ›') : null,
+              c.from === 'lot' ? ' ' : null,
+              h('a', { href: '#/gift/' + c.id }, 'Open it ›'),
+            ),
+          );
+          A.undoToast(
+            'Gave store credit ' + c.no + ' for ' + money(c.amt) + '.',
+            () => {
+              voidCard(c);
+              A.save();
+              out.replaceChildren();
+              toast('Undone. It stays in the history at $0.');
+            },
+            15000,
+            null,
+            { item: 'gc' + c.id },
+          );
+        },
+      },
+      'Give store credit',
+    );
+    return h(
+      'details',
+      { class: 'card gccredit' },
+      h('summary', null, h('b', null, '+ Give store credit')),
+      h('label', { class: 'f' }, 'Amount ($)', amt),
+      h('label', { class: 'f' }, 'Why', why),
+      h('label', { class: 'f' }, 'Note', note),
+      h('label', { class: 'f' }, 'Name (optional)', who),
+      canKeep() ? h('label', { class: 'f' }, 'Phone (managers and the owner only)', ph) : '',
+      h('div', { class: 'row' }, btn),
+      hint('No money changes hands now. They spend it at the counter later, a bit at a time.'),
+      out,
+    );
+  }
   function paperBox() {
     const no = h('input', { autocomplete: 'off', placeholder: 'If the paper has one' }),
       who = h('input', { autocomplete: 'off' }),
@@ -576,8 +695,16 @@
         c.no + ' · ' + money(b),
         (nameOf(c) ? nameOf(c) + ' · ' : '') + 'started ' + money(c.amt) + ' on ' + A.fmtDate(c.day),
       ),
-      h('p', { class: 'small' }, h('a', { href: '#/gift' }, '← Look up another card')),
+      h(
+        'p',
+        { class: 'small' },
+        cameFrom()
+          ? h('a', { href: came }, '← ' + (BACK[came.slice(2).split('/')[0]] || 'Back'))
+          : h('a', { href: '#/gift' }, '← Look up another card'),
+      ),
     );
+    if (isMgr() && c.from === 'lot')
+      v.append(h('p', { class: 'small' }, h('a', { href: '#/usedin' }, 'Price the books later (Used books) ›')));
     if (d.done && d.done.id === c.id)
       v.append(
         h(
@@ -587,7 +714,7 @@
           h('b', null, 'On the register: '),
           'ring up the sale as usual, take ' +
             money(d.done.use) +
-            ' as the gift card payment' +
+            (c.kind === 'credit' ? ' as store credit' : ' as the gift card payment') +
             (d.done.more > 0 ? ' and ' + money(d.done.more) + ' in cash or card.' : '.'),
         ),
       );
@@ -682,12 +809,13 @@
         'div',
         { class: 'card gchist' },
         h('h2', null, 'History'),
+        // fixp3 (p08): every line on its own row, with its time and id (a use, its Undo and the same use again read as one)
         h(
-          'ul',
-          { class: 'small' },
+          'ol',
+          { class: 'small gchistlist' },
           h(
             'li',
-            null,
+            { 'data-id': c.id },
             A.fmtDate(c.day) +
               ' · +' +
               money(c.amt) +
@@ -701,8 +829,9 @@
           (c.hist || []).map(x =>
             h(
               'li',
-              null,
+              { 'data-id': x.id },
               A.fmtDate(x.day) +
+                (x.at ? ' ' + hm(x.at) : '') +
                 ' · ' +
                 (+x.amt < 0 ? '−' + money(-x.amt) : x.amt > 0 ? '+' + money(x.amt) : '') +
                 ' · ' +
@@ -726,9 +855,11 @@
     });
     const fixTo = h('input', { inputmode: 'decimal', autocomplete: 'off', 'aria-label': 'Correct balance ($)' });
     const why = h('input', { autocomplete: 'off', maxlength: '200', 'aria-label': 'Why' });
+    const op = openMgr === c.id;
+    openMgr = '';
     return h(
       'details',
-      { class: 'card gcmgr' },
+      { class: 'card gcmgr', open: op ? '' : null },
       h('summary', null, 'Name, phone or a balance fix (managers)'),
       h('label', { class: 'f' }, 'Name', who),
       canKeep() ? h('label', { class: 'f' }, 'Phone (managers and the owner only)', ph) : '',
@@ -818,6 +949,16 @@
           null,
           'Owed on gift cards and store credit: ' + money(o.sum) + ' (' + o.n + (o.n === 1 ? ' card)' : ' cards)'),
         ),
+        (() => {
+          const ob = owedBy(all);
+          return ob.gift.n && ob.credit.n
+            ? h(
+                'p',
+                { class: 'gcsplit' },
+                'Gift cards ' + money(ob.gift.sum) + ' · Store credit ' + money(ob.credit.sum),
+              )
+            : null;
+        })(),
         h('p', { class: 'small' }, 'It is money you owe customers, not income, until they use it.'),
         h(
           'p',

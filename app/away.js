@@ -316,7 +316,7 @@
     return !a || a.back ? '' : a.done === 'reply' ? a.reply : a.done ? 'the owner marked it done' : ''; };
   // fixw35 (anchor 23, a11): Undo on a sent ask takes it back on the owner's list too (struck through, "Taken back", no
   // Reply), and the customer's phone waits in this person's drafts for the next send (a5: it came back empty).
-  const takeBack = x => { x.undone = new Date().toISOString(); const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null;
+  const takeBack = x => { x.undone = new Date().toISOString(); if (A.giftUndoFor) A.giftUndoFor(x); /* fixp3 (p06): the store credit it made goes too */ const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null;
     if (a){ a.back = x.undone; if (!a.done) a.done = 'back'; }
     if (x.phone) phoneDrafts['sit:'+x.sit] = x.phone; A.save(); };
   // Dec 27 (a11): a refund this person sent as needed today, still without the owner's answer (shifts.js says so at clock-out)
@@ -351,7 +351,7 @@
           const reg = key === 'discount' && A.discountSteps ? h('div',{class:'discsteps'}, h('b',null,'On the register:'), h('ol',{class:'gsteps'}, A.discountSteps().map(t => h('li',null, t.replace('the number (for 10% off, type 10)', v)))), h('p',{class:'small muted'}, 'Checked against Shopify Help on '+A.fmtDate(A.discountChecked())+'.')) : '';
           // fixw34 (anchor 22, a11): this is the one box after a yes. It says where to do the return ("Orders" read as
           // part of this app), and a cash refund that waits for a manager while nobody is here gets a way to reach the owner.
-          const rs = key === 'refund' && entry.how !== 'ask' ? retNow(entry) : null, alone = key === 'refund' ? cashAlone(entry) : null;
+          const rs = key === 'refund' && entry.how !== 'ask' && !(A.giftMadeFor && A.giftMadeFor(entry)) ? retNow(entry) : null /* fixp3 (p06): store credit made: no register steps */, alone = key === 'refund' ? cashAlone(entry) : null;
           return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, rs, alone, key === 'refund' && entry.how === 'credit' && A.giftRefundBtn ? A.giftRefundBtn(entry) : null, undo)); } // feature 3: Make the store credit (gift.js)
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         // Anchor 4 (a11): after the send, say when it went and where the owner's answer will show (right here)
@@ -398,6 +398,7 @@
       const need = h('p',{class:'small chkneed',id:'chkneed-'+id,hidden:true});
       function chkSet(){ if (!chk) return; const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]), left = key === 'refund' && rh.left ? rh.left() : [];
         chk.disabled = left.length > 0 || (!touched && !!(e && e.sent && !e.undone && cr(amt.value) === e.amt && note.value.trim() === (e.note || '')));
+        chk.style.display = !touched && e && !e.undone && cr(amt.value) === e.amt && A.giftMadeFor && A.giftMadeFor(e) ? 'none' : ''; // fixp3 (p06): done once the store credit is made (a new amount brings it back)
         need.textContent = left.length ? 'Answer: '+left.join(' · ') : ''; need.hidden = !left.length; }
       // Wave 10 (zv332 #3): a manager is told what they may approve, for themselves or for a clerk who asks
       // w27 (a08): it didn't say what the clerk's own limit is. The owner sets one limit for both.
