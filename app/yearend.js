@@ -463,7 +463,14 @@
       'An estimate of what you will owe, a savings goal for it, and which moves before Dec 31 really pay off. Built from your Tax year numbers.',
       // zv287: one tax figure. Tax is the owner's, not one store's, so the plan always adds up all stores (the payment
       // line at the top did, the rest used the picked store: $13,594 against $13,648).
-      async (box, c) => draw(box, c.site === 'all' ? c : await B.compute(c.y, 'all'), c.site !== 'all'),
+      async (box, c) => {
+        // fixp13 (p28): a year that is over: no "moves before Dec 31" in the subtitle
+        const le = v.querySelector('.head p.muted');
+        if (le && c.y < new Date().getFullYear())
+          le.textContent =
+            'What ' + c.y + "'s income tax comes to, and what is still owed. Built from your Tax year numbers.";
+        return draw(box, c.site === 'all' ? c : await B.compute(c.y, 'all'), c.site !== 'all');
+      },
     );
   }
 
@@ -673,6 +680,25 @@
       const weeksTo = d => Math.max(1, Math.ceil((d - today) / (7 * 864e5))),
         monthsTo = d => Math.max(1, Math.ceil((d - today) / (30.4 * 864e5))),
         soon = goalBy - today < 62 * 864e5;
+      // fixp13 (p28): what is left after the goal and was due on earlier payments is past due, not "later": 2026 on
+      // Jan 1 2027 said "The rest, about $4,586, is due in the later payments" (Q1 short $862, Q2, Q3, all gone by)
+      const restSay = rest => {
+        if (!(rest >= 1)) return '';
+        const qs = ((due && due.quarters) || []).filter(
+            x => x.past && !x.before && !x.noAmt && x.suggest - x.paid >= 1,
+          ),
+          inGoal = due && due.qAmt != null ? Math.max(0, goal - due.qAmt) : 0,
+          past = Math.min(rest, Math.max(0, qs.reduce((a, x) => a + x.suggest - x.paid, 0) - inGoal)),
+          shortQ = qs.filter(x => x.paid > 0).map(x => 'Q' + x.q + ' short ' + usd(x.suggest - x.paid)),
+          noneQ = qs.filter(x => !(x.paid > 0)).map(x => 'Q' + x.q),
+          what = shortQ.concat(noneQ.length ? [noneQ.join(' and ') + ' not recorded as paid'] : []).join(', ');
+        return (
+          (past >= 1 ? 'Already past due: about ' + usd(past) + (what ? ' (' + what + ').' : '.') : '') +
+          (rest - past >= 1
+            ? (past >= 1 ? ' ' : '') + 'About ' + usd(rest - past) + ' is due in the later payments.'
+            : '')
+        );
+      };
       const safe =
         P.lastTax !== '' && P.lastTax != null ? +P.lastTax * (profit + (+P.other || 0) > 150000 ? 1.1 : 1) : null;
       const pastC = h('div', { class: 'card taxpastyr', hidden: '' }); // Dec 27 (a05): last year's line under its own year
@@ -712,7 +738,15 @@
               'Still to pay for the year, about',
               owe > 0 ? 'warnc' : 'good',
             ),
-            stat(cents(marg), 'Tax saved per $1 written off'),
+            // fixp13 (p28): "25¢" here read against Tax year's 28%: said which rate each is
+            stat(
+              cents(marg),
+              Math.abs(marg - c.rate) >= 0.005
+                ? 'Tax saved per $1 written off, by the brackets (Tax year and the set-aside use ' +
+                    Math.round(c.rate * 1000) / 10 +
+                    '%, with a cushion)'
+                : 'Tax saved per $1 written off',
+            ),
           ),
           tbl(
             ['Part', 'About'],
@@ -763,7 +797,7 @@
                   ' by ' +
                   A.fmtDate(A.isoDay(goalBy)) +
                   (due ? ', when the payment is due. ' : ', when the return is due. ') +
-                  (owe - goal >= 1 ? 'The rest, about ' + usd(owe - goal) + ', is due in the later payments.' : ''),
+                  restSay(owe - goal),
               )
             : owe > 0
               ? h('p', null, 'What is paid covers the next payment. About ' + usd(owe) + ' is due in later payments.')
@@ -923,7 +957,11 @@
         names = {
           8: 'Advertising',
           9: 'Car and truck (mileage)',
-          10: 'Card and Shopify fees',
+          // fixp13 (p28): a store with no Shopify (Quick start said no register, or another register)
+          10:
+            ((A.state().setup || {})[A.state().site] || {}).pos !== 'none' && (!A.usesShopify || A.usesShopify())
+              ? 'Card and Shopify fees'
+              : 'Card fees',
           11: 'Contract labor',
           13: 'Equipment and depreciation',
           15: 'Insurance',
@@ -945,7 +983,20 @@
         'All your ' + y + ' expenses so far',
         tbl(
           ['What', 'Amount'],
-          [h('tr', null, h('td', null, 'Cost of goods sold (stock that sold)'), h('td', null, usd(c.cogs)))]
+          [
+            h(
+              'tr',
+              null,
+              h(
+                'td',
+                null,
+                c.cogsSrc === 'purchases' && c.purchases > 0
+                  ? 'Stock bought (no shelf count yet)'
+                  : 'Cost of goods sold (stock that sold)',
+              ),
+              h('td', null, usd(c.cogs)),
+            ),
+          ]
             .concat(LINES.map(k => h('tr', null, h('td', null, names[k] || 'Line ' + k), h('td', null, usd(L[k])))))
             .concat([
               h(

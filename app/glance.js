@@ -259,9 +259,13 @@
   // One line on Today for managers and the owner, with what's waiting (empty days show nothing extra)
   function todayLine(v){
     if (!isMgr() || !A.viewOn('glance')) return;
-    const all = gather(), now = all.filter(x => bucket(x) === 'now').length, td = all.filter(x => bucket(x) === 'today').length;
-    v.append(h('a',{class:'card gltoday',href:'#/glance'}, h('b',null,'Everything at a glance'),
-      h('span',{class:'small muted'}, now || td ? [now ? now+' need'+(now === 1 ? 's' : '')+' you now' : '', td ? td+' for today' : ''].filter(Boolean).join(' · ') : 'All clear. See the week ahead'), h('span',{'aria-hidden':'true'},' →')));
+    // fixp13 (p28): tax lines join once their sums are added up (after Today draws): "14 for today" here stayed while the
+    // page said 16. The count is taken again a moment later, so both say the same.
+    const say = () => { const all = gather(), now = all.filter(x => bucket(x) === 'now').length, td = all.filter(x => bucket(x) === 'today').length;
+      return now || td ? [now ? now+' need'+(now === 1 ? 's' : '')+' you now' : '', td ? td+' for today' : ''].filter(Boolean).join(' · ') : 'All clear. See the week ahead'; };
+    const sp = h('span',{class:'small muted'}, say());
+    v.append(h('a',{class:'card gltoday',href:'#/glance'}, h('b',null,'Everything at a glance'), sp, h('span',{'aria-hidden':'true'},' →')));
+    [1500, 5000].forEach(ms => setTimeout(() => { if (!sp.isConnected) return; const t = say(); if (t !== sp.textContent) sp.textContent = t; }, ms));
   }
   // fixp8 (p19): the owner's three inboxes and the money review were in three places. Their counts in one line on Today.
   // fixp9 (p19): "From your team" (private notes, Inbox) joined it: one "Waiting on you" line, counts of 0 left out, and

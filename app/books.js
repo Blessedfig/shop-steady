@@ -1452,7 +1452,10 @@
           live().map(s => h('option', { value: s.id, selected: siteSel() === s.id }, A.setupOf(s.id).name)),
         ),
       ),
-      A.strayLine ? A.strayLine(siteSel() === 'all' ? '' : "(not in this store's totals until moved)") : null,
+      // fixp13 (p28): only the year shown (2026 warned of 3 expenses dated 2027)
+      A.strayLine
+        ? A.strayLine(siteSel() === 'all' ? '' : "(not in this store's totals until moved)", String(curYear()))
+        : null,
       h(
         'nav',
         { class: 'row small' },
@@ -3075,12 +3078,23 @@
       debt = avg(m => m.loanPaid);
     const margin = c.shopCovered ? (c.shopCovered - c.shopCogs) / c.shopCovered : null,
       fixed = other;
-    const left = sales - stock - other - draws - debt;
+    // fixp13 (p28): owner draws are left out of the burn: one $24,000 December draw read as losing $3,801 a month
+    const left = sales - stock - other - debt,
+      drawSum = done.reduce((a, m) => a + (m.draws || 0), 0);
     const cashIn = c.Y.cash != null ? +c.Y.cash : null;
     box.append(
       card(
         'Monthly burn rate',
-        h('p', { class: 'small muted' }, 'Average of ' + done.map(m => m.n).join(', ') + '.'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Average of ' +
+            done.map(m => m.n).join(', ') +
+            '.' +
+            (drawSum >= 0.01
+              ? ' Owner draws in those months: ' + money(drawSum) + ' (left out: you pick when to take them).'
+              : ''),
+        ),
         h(
           'div',
           { class: 'grid g3' },
@@ -3090,7 +3104,7 @@
           stat(money(sales), 'Sales per month'),
           stat(
             money(left),
-            'Cash left per month' + (draws ? ' after ' + money(draws) + ' owner draws' : ''),
+            'Cash left per month' + (draws ? ', before owner draws' : ''),
             left >= 0 ? 'good' : 'warnc',
           ),
           margin != null
@@ -3604,7 +3618,9 @@
         building(box, c);
         burn(box, c);
         limits(box, c);
-        rippleCard(box, 'Spending before December 31 to save tax?', 'purchase', { price: 2000, saves: 0 });
+        // fixp13 (p28): not for a year that is over (2026 on Jan 1 2027 said "Write it all off this year")
+        if (c.y >= new Date().getFullYear())
+          rippleCard(box, 'Spending before December 31 to save tax?', 'purchase', { price: 2000, saves: 0 });
         exportsCard(box, c);
       },
     );
@@ -5751,9 +5767,15 @@
     if (d.unsure || d.pastYear || !(d.amount > 0) || ts.noIncome || !window.Ripple) return null;
     // fixp1 (p03): a payment gone by and part paid keeps its own split (an IRS payment leaves the state part short), as
     // its row says; only the rest goes by the rate's shares. It said IRS $304 · Wisconsin $65 over rows of $22 · $347.
-    const part = (d.quarters || []).filter(
-        x => x.past && !x.before && x.paid > 0 && !x.split && !x.noAmt && x.paid < x.suggest - 5 && incSplit(x.suggest),
-      ),
+    // fixp13 (p28): an earlier short payment counts only when the figure holds it (d.amount less this payment's own
+    // part). Jan 15 alone (Q1 not in it) read IRS $1,358 · Wisconsin $504 against quarters of IRS $1,534 · $328.
+    const partOf = x =>
+        !x.before && x.paid > 0 && !x.split && !x.noAmt && x.paid < x.suggest - 5 && incSplit(x.suggest),
+      left = x => x.suggest - x.paid,
+      early = (d.quarters || []).filter(x => x.past && partOf(x)),
+      thisQ = (d.quarters || []).find(x => x.q === d.q && !x.past && partOf(x)),
+      roomEarly = d.amount - (d.qAmt != null ? d.qAmt : d.amount),
+      part = (early.reduce((a, x) => a + left(x), 0) <= roomEarly + 1 ? early : []).concat(thisQ ? [thisQ] : []),
       own = part.reduce(
         (a, x) => {
           const q = incSplit(x.suggest);

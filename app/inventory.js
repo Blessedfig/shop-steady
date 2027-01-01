@@ -423,14 +423,17 @@
       mo = new Date(ym+'-15T12:00:00').toLocaleString('en-US', {month:'long'});
     // Dec 27 (a05): "All stores together" only with two named stores; expenses with no store say so, with Move
     const all = S().exp.filter(x => String(x.date).startsWith(ym) && A.siteLive(x.site) && !x.notStore), ex = all.filter(x => x.site === S().site);
-    const byCat = {}; ex.forEach(x => byCat[x.cat] = (byCat[x.cat]||0) + (+x.amt || 0));
-    const tot = ex.reduce((t, x) => t + (+x.amt || 0), 0), totAll = all.reduce((t, x) => t + (+x.amt || 0), 0);
+    // fixp13 (p28): owner draws are cash taken out, not spending: below the Total, as Money's Spent leaves them out
+    const DRAW = 'Owner draw or personal', isDraw = x => x.cat === DRAW, draws = ex.filter(isDraw).reduce((t, x) => t + (+x.amt || 0), 0);
+    const byCat = {}; ex.filter(x => !isDraw(x)).forEach(x => byCat[x.cat] = (byCat[x.cat]||0) + (+x.amt || 0));
+    const tot = ex.filter(x => !isDraw(x)).reduce((t, x) => t + (+x.amt || 0), 0), totAll = all.filter(x => !isDraw(x)).reduce((t, x) => t + (+x.amt || 0), 0);
     // fixw38 (a06): Money's Spent has staff pay from the time clock in it too; said here at once, so the totals meet
     let pay = 0; try { pay = A.daySales && A.daySales.monthPay ? Math.round(A.daySales.monthPay(ym+'-01', back ? A.addDays(first, -1) : t).cost * 100) / 100 : 0; } catch(e){}
     const has = Object.keys(byCat).length;
     c.replaceChildren(h('h2',null,(back ? mo+' spending, ' : 'This month’s spending, ')+A.site().name),
       has ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([k,a]) => h('li',null,k+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged for this store '+(back ? 'in '+mo : 'this month')+' yet.'),
       has ? h('p',null, h('b',null,'Total: '+money(tot))) : '',
+      draws >= 0.01 ? h('p',{class:'small spenddraw'}, 'Owner draws: '+money(draws)+' (not spending, not in the Total).') : '',
       pay >= 0.01 ? h('p',{class:'small spendpay'}, 'Plus staff pay from the time clock (not in Expenses): '+money(pay)+'. With it: '+money(Math.round((tot + pay) * 100) / 100)+', as Money\'s Spent counts it.') : '',
       A.liveSites().length > 1 && Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : '', A.strayLine(undefined, ym) || '');
   }

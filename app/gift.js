@@ -2138,14 +2138,19 @@
         // fixp4 (p09): the last month-end's figure, for the books
         (() => {
           const me = addDaysIso(today().slice(0, 8) + '01', -1),
-            oe = A.giftOwedOn(me) || owedOn(all, me);
+            oe = A.giftOwedOn(me) || owedOn(all, me),
+            // fixp13 (p28): the register's own Dec 31 balance typed on the year-end page (owner only), so this line
+            // and that page agree: "$0.00" here read against "$1,240.00" there
+            yp = me.slice(5) === '12-31' ? (((S().duties || {})[S().site] || {}).yrpack || {})[me.slice(0, 4)] : null,
+            rb = yp && yp.reg != null && +yp.reg > 0 ? +yp.reg : 0;
           return h(
             'div',
             { class: 'small gcmonthend' },
             'Owed on ' +
               A.fmtDate(me).replace(/, \d{4}$/, '') +
               ': ' +
-              money(oe.sum) +
+              money(r2(oe.sum + rb)) +
+              (rb ? ' (with ' + money(rb) + " on your register's own cards, typed on the year-end page)" : '') +
               ' (for your books at month end).',
             A.giftLateAsk(me),
           );

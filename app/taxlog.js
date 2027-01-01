@@ -1458,7 +1458,7 @@
         h(
           'p',
           { class: 'small muted' },
-          "The QuickBooks file lists each expense with its account, ready to map in QuickBooks' import. The full records file has everything above in one sheet. Receipt photos stay on the device that took them for now.",
+          "The QuickBooks file lists each expense with its account, ready to map in QuickBooks' import. The full records file has everything above in one sheet. Receipt photos stay in the app (Expenses, each line), not in the download.",
         ),
         h(
           'div',
@@ -1530,14 +1530,27 @@
     }
     // estimated income tax payments
     if (c && B.taxDueFor && B.nextTaxDate) {
-      const d = B.taxDueFor(c, B.nextTaxDate(end)),
+      // fixp13: income tax is the owner's, all stores together, as on Owner pay and the Year-end plan
+      const cE = A.liveSites().length > 1 && B.compute ? await B.compute(+y, 'all').catch(() => c) : c,
+        d = B.taxDueFor(cE, B.nextTaxDate(end)),
         qs = (d.quarters || []).filter(q => !q.before),
         rec = qs.filter(q => q.paid > 0 || q.noAmt),
-        not = qs.filter(q => !(q.paid > 0 || q.noAmt));
+        not = qs.filter(q => !(q.paid > 0 || q.noAmt)),
+        // fixp13 (p28): a recorded payment that is short says so, as Owner pay does ("1 of 4 recorded (Q1 short $862)")
+        short = (d.short || [])
+          .filter(q => !q.before)
+          .map(q => 'Q' + q.q + ' short $' + Math.round(q.suggest - q.paid).toLocaleString('en-US')),
+        settled = B.filedYes && B.filedYes(y);
       rows.push({
         k: 'est',
-        ok: B.filedYes && B.filedYes(y) ? true : qs.length ? !not.length : null,
-        t: 'Estimated income tax: ' + rec.length + ' of ' + qs.length + ' payments recorded',
+        ok: settled ? true : qs.length ? !not.length && !short.length : null,
+        t:
+          'Estimated income tax: ' +
+          rec.length +
+          ' of ' +
+          qs.length +
+          ' payments recorded' +
+          (short.length && !settled ? ' (' + short.join(', ') + ')' : ''),
         more: not.length ? 'Not recorded: ' + orList(not.map(q => 'Q' + q.q + ' (' + mdy(q.date) + ')')) + '.' : '',
         href: '#/ownerpay',
         go: 'Owner pay ›',
@@ -1638,7 +1651,9 @@
       t: noRc
         ? noRc + (noRc === 1 ? ' expense' : ' expenses') + ' of $75 or more with no receipt photo'
         : 'Receipts: every expense of $75 or more has its photo',
-      more: noRc ? 'A bank or card statement line is proof too. Photos stay in the app, not in the zip.' : '',
+      more: noRc
+        ? 'A bank or card statement line is proof too. Receipt photos stay in the app (Expenses, each line), not in the zip.'
+        : '',
       href: '#/expenses',
       go: 'Expenses ›',
     });
