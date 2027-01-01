@@ -269,7 +269,8 @@
     return h(
       'details',
       { class: 'evrep' },
-      h('summary', null, 'Repeats? (every week, every month)'),
+      // fixp12 (p21): inside the closed "+ Plan an event ahead" fold its words weren't read ("summary"): named here too
+      h('summary', { title: 'Repeats? (every week, every month)' }, 'Repeats? (every week, every month)'),
       h(
         'div',
         { class: 'row' },
@@ -589,6 +590,21 @@
   // ---------- sign-ups ----------
   // fixp10 (p21): hidden words inside a control, so its text names the person too (not only aria-label)
   const sr = t => h('span', { class: 'sr' }, t);
+  // fixp12 (p21): a tick redraws the list: the page stays where it was and the focus goes back to the same box
+  const stay = (el, fn) => {
+    const y = window.scrollY,
+      lab = el.getAttribute('aria-label');
+    fn();
+    const back = () => {
+      window.scrollTo(0, y);
+      const b = [...document.querySelectorAll('main input[aria-label]')].find(
+        x => x.getAttribute('aria-label') === lab,
+      );
+      if (b && document.activeElement !== b) b.focus({ preventScroll: true });
+    };
+    back();
+    setTimeout(back, 80);
+  };
   const PAID = { yes: 'Paid', no: 'Not paid yet', door: 'Pays at the door' };
   // A manager (or whoever runs it) adds a phone or email to someone the front desk signed up.
   function addContact(s) {
@@ -675,7 +691,7 @@
                           s.here = e.target.checked;
                           tally('Here tick');
                           A.save();
-                          A.route();
+                          stay(e.target, () => A.route());
                         },
                       }),
                       'Here',
@@ -710,7 +726,7 @@
                         onchange: e => {
                           s.got = e.target.checked;
                           A.save();
-                          A.route();
+                          stay(e.target, () => A.route()); // fixp12 (p21): the page jumped to the top
                           if (A.srSay) A.srSay(s.n + (s.got ? ' has the book.' : ': book not picked up yet.')); // fixp10 (p21)
                         },
                       }),
@@ -723,7 +739,9 @@
                   ? h(
                       'label',
                       { class: 'checkrow small evqty' },
-                      'How many ',
+                      'How many',
+                      sr(' for ' + s.n), // fixp12 (p21): the label names the person too
+                      ' ',
                       h('input', {
                         type: 'number',
                         min: '1',
@@ -2366,6 +2384,26 @@
               (x.start ? ' ' + tShort(x.start) : '') +
               (x.by && !A.samePerson(x.by, A.me()) ? ' (' + String(x.by).split(/[ @]/)[0] + ')' : ''),
           )
+      : [];
+  // fixp12 (p21): and the sign-ups taken since that day, a count per event (names for managers and the owner only)
+  A.evSignupsSince = d =>
+    A.modOn('events')
+      ? here()
+          .map(x => ({ x, L: (x.signups || []).filter(s => s.at && isoDay(new Date(s.at)) >= d) }))
+          .filter(o => o.L.length)
+          .map(({ x, L }) => {
+            const n = L.reduce((a, s) => a + qtyOf(s), 0);
+            return (
+              'Sign-ups for ' +
+              x.title +
+              ' (' +
+              dayName(x.date) +
+              '): ' +
+              n +
+              (n === 1 ? ' person' : ' people') +
+              (isMgr() ? ' (' + L.map(s => s.n + (qtyOf(s) > 1 ? ' ×' + qtyOf(s) : '')).join(', ') + ')' : '')
+            );
+          })
       : [];
   // fixp9 (p20): on event day, today's events for the Today header link and the front desk's counter row (frontdesk.js)
   A.evToday = () =>

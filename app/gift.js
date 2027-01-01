@@ -287,8 +287,16 @@
   const privOf = id => (((S().custmem || {})[S().site] || {}).gcc || {})[id] || {};
   const phoneOf = id => privOf(id).ph || '';
   // a store credit ask's customer name (gift.js keeps it under the ask's log id), managers and the owner only
-  const custOf = id => (isMgr() ? privOf(id).n || '' : '');
+  // fixp12 (p21): a store credit given (lot, other) keeps its name under the card's id: found through the card's link
+  const custOf = id => {
+    if (!isMgr() || !id) return '';
+    const c = privOf(id).n ? null : (((S().gift || {})[S().site] || {}).cards || []).find(x => x.link === id);
+    return privOf(id).n || (c && privOf(c.id).n) || '';
+  };
   A.creditCust = custOf;
+  // fixp12 (p21): the customer's phone on an ask (Need a decision?, Give store credit) lives here too, under the ask's
+  // log id, never in awayLog or the ask's words (staff phones receive both). Managers and the owner read it.
+  A.creditPhone = id => (isMgr() && id ? privOf(id).ph || '' : '');
   // The name to show, managers and the owner only: a gift card's from the list, store credit's from the private area.
   const nameOf = c => (c.kind === 'credit' ? (isMgr() ? privOf(c.id).n || '' : '') : isMgr() ? c.who || '' : '');
   // Keeps a store credit holder's name (and phone) in the private area. A login that can't keep it drops it: a used-book
@@ -306,6 +314,41 @@
     });
     if (Object.keys(m).length) gcc()[id] = m;
     else delete gcc()[id];
+  };
+  // fixp12 (p21): keeps an ask's customer phone. A login that may keep it writes it here; a Front desk or shift lead login
+  // can't read this area, so the database adds it for them (cust_phone_add: only to an ask's entry, only when empty, and
+  // nothing comes back). Resolves true when it is kept.
+  A.creditKeepPh = (id, ph) => {
+    ph = String(ph || '')
+      .trim()
+      .slice(0, 30);
+    if (!id || !ph) return Promise.resolve(false);
+    if (canKeep()) {
+      keepPriv(id, { ph });
+      A.save();
+      return Promise.resolve(true);
+    }
+    if (!A.sb || A.demo) return Promise.resolve(false);
+    const go = () =>
+      A.sb.rpc('cust_phone_add', { p_site: S().site, p_id: id, p_ph: ph }).then(
+        r => !r.error && r.data === true,
+        () => false,
+      );
+    return go().then(ok => ok || new Promise(res => setTimeout(() => go().then(res), 5000)));
+  };
+  // fixp12 (p21): an older ask carries the phone on its log line (awayLog, which staff phones receive). A manager's or
+  // the owner's device moves it here and leaves "phone on file" (hasPh) on the line.
+  A.creditMovePh = L => {
+    if (!canKeep() || !isMgr()) return;
+    let n = 0;
+    (L || []).forEach(x => {
+      if (!x || !x.id || !x.phone) return;
+      if (!privOf(x.id).ph) keepPriv(x.id, { ph: x.phone });
+      x.hasPh = true;
+      delete x.phone;
+      n++;
+    });
+    if (n) A.save();
   };
   // Drafts (what is typed) belong to the person tapped in and go on a lock, like other drafts on staff screens.
   const whoKey = () => {
@@ -1193,7 +1236,9 @@
               // fixp10 (p21) + security read v459: the typed name goes to the owner through the private customer area
               // (custmem gcc, keyed by the ask's log id), never into awayLog or the ask's words, which staff receive.
               cust = who.value.trim().slice(0, 80),
-              e = A.creditLog({ amt: a, ok: false, lim: L, note: nt, phone, sent: at }),
+              e = A.creditLog(
+                Object.assign({ amt: a, ok: false, lim: L, note: nt, sent: at }, phone ? { hasPh: true } : {}),
+              ),
               q =
                 'A customer wants a refund or return: ' +
                 money(a) +
@@ -1201,9 +1246,9 @@
                 money(L) +
                 ' limit. Not given yet.' +
                 (nt ? ' Note: ' + nt : '') +
-                (phone ? ' Customer: ' + phone : '') +
+                (phone ? ' Customer phone on file.' : '') + // fixp12 (p21): the number goes to the private area below
                 (w ? ' (Instead of the ' + money(+w.amt) + ' refund sent at ' + hm(w.sent) + '.)' : '');
-            if (cust && canKeep()) gcc()[e.id] = { n: cust };
+            if ((cust || phone) && canKeep()) keepPriv(e.id, { n: cust, ph: phone });
             if (A.ownerAsk) {
               A.ownerAsk(q, true, false, { quiet: true });
               const k = A.knowMine && A.knowMine().find(x => x.q === ('TODAY: ' + q).slice(0, 1200));
@@ -1264,7 +1309,9 @@
         ? h(
             'p',
             { class: 'small gclim' },
-            'A return over ' + money(A.refundLim()) + ' (your refund limit) goes to the owner first, like a refund.',
+            'A return over ' +
+              money(A.refundLim()) +
+              ' (your refund limit) goes to the owner first, like a refund. Books bought as a lot: the used-book buying rules, not the refund limit.', // fixp12 (p21)
           )
         : '',
       waitBox,

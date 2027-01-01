@@ -8,7 +8,7 @@
 //   6. Store tablet: a first-week clerk sees the first-week card after the PIN
 //   7. Refund: no day-off lesson; "Send to the owner (needed today)" says "Sent to the owner at …", and Saved by you
 //      today marks it "Sent to the owner ✓"
-//   8. Refund: only the verdict line is a live region
+//   8. Refund: no box on the card is a live region (fixp12)
 //  10. Store tablet: after the auto-lock, the same person's PIN goes back to their screen; someone else's doesn't
 //  11. Count-out: no live over/short before Finish (security read)
 //  12. Store tablet at closing: Sam's clock-in left open since yesterday shows, with "Tell the owner"
@@ -136,13 +136,14 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   // ---------- 7 + 8. refund: no day-off lesson, a sign it was sent, one live line ----------
   await go('staff', '#/away/refund', 1000);
   ok(!/Your day off/.test(await main()), 'refund screen: no "Your day off" lesson');
-  ok(await page.locator('main .card.away[role]').count() === 0 && await page.locator('main .retout[role]').count() === 0 && await page.locator('main .retpin[role=status]').count() === 1, 'only the verdict line is a live region');
+  ok(await page.locator('main .card.away[role]').count() === 0 && await page.locator('main .retout[role]').count() === 0 && await page.locator('main .retpin[role]').count() === 0, 'no box on the card is a live region (fixp12: the rule line is read through SSApp.srSay)');
   await page.locator('main .away input[type=number]').first().fill('48');
   await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
   await page.locator('main .away button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
   await page.locator('main .away input[type=tel]').fill('608-555-0101');
   await clearToasts(); await page.locator('main .away button', { hasText: 'Send to the owner (needed today)' }).click(); await page.waitForTimeout(500);
-  ok(/Sent to the owner at 4:3\d PM, customer phone 608-555-0101\./.test(await toasts()), '"Sent to the owner at 4:3x PM, customer phone 608-555-0101." (' + await toasts() + ')');
+  // fixp12 (p21): the number isn't repeated on screen (it is kept privately for the owner)
+  ok(/Sent to the owner at 4:3\d PM, with the customer's phone\./.test(await toasts()), '"Sent to the owner at 4:3x PM, with the customer\'s phone." (' + await toasts() + ')');
   await go('staff', '#/jot/mine', 900);
   ok(await page.locator('main .decsent', { hasText: 'Sent to the owner ✓' }).count() === 1, 'Saved by you today: the decision says "Sent to the owner ✓"');
   await shot('w21-saved');

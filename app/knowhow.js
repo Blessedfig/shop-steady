@@ -540,6 +540,7 @@
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
       h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
+      A.askCust && A.askCust(a.id) ? h('p',{class:'small askcust'}, A.askCust(a.id)) : null, // fixp12 (p21): who it is for (custmem)
       // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
       a.noPin || /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
       pinOutLine(a), // Dec 27 (a10)

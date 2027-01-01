@@ -1127,9 +1127,10 @@
     // fixp5 (p13): money goes in too (decisions, store credit, expenses someone other than the owner logged); since: a day
     const chg = since => { const d = since || isoDay(new Date()), sf = S().site, mny = A.money || (n => '$'+(+n || 0).toFixed(2)), nm = b => A.samePerson(b, A.me()) ? '' : ' ('+String(b).replace(' (sample)', '').split(/[ @]/)[0]+')';
       return [...(A.todayChanges ? A.todayChanges(since) : []), ...(A.awayDecided ? A.awayDecided(d) : []),
-        ...(A.giftCreditSince ? A.giftCreditSince(d) : []).filter(c => !/^rt-/.test(c.id || '')).map(c => 'Store credit given: '+mny(+c.amt)+(c.no ? ' ('+c.no+')' : '')+(c.from ? ', '+String(c.from).toLowerCase() : '')),
+        // fixp12 (p21): a credit with a line on the decisions list (c.link: a lot, a return) is said there once, not twice
+        ...(A.giftCreditSince ? A.giftCreditSince(d) : []).filter(c => !/^rt-/.test(c.id || '') && !(c.link && A.awayDecided)).map(c => 'Store credit given: '+mny(+c.amt)+(c.no ? ' ('+c.no+')' : '')+(c.from ? ', '+String(c.from).toLowerCase() : '')),
         ...(S().exp || []).filter(x => x.by && x.site === sf && String(x.at || x.date) && isoDay(new Date(x.at || x.date+'T12:00:00')) >= d).map(x => 'Expense: '+mny(+x.amt)+' '+(x.payee || x.cat)+nm(x.by)),
-        ...(A.evPlannedSince ? A.evPlannedSince(d) : [])]; }; // fixp10 (p21): events planned today too
+        ...(A.evPlannedSince ? A.evPlannedSince(d) : []), ...(A.evSignupsSince ? A.evSignupsSince(d) : [])]; }; // fixp10 (p21): events planned today too; fixp12: sign-ups
     // w24 (a08, a09): the first tap looked like nothing. The button says "Adding…" at once (and waits for the schedule
     // to finish loading), then the grouped lines go in the box.
     const addBtn = (since, label) => h('button',{class:'btn ghost sm addchg'+(since ? ' addsince' : ''),type:'button',onclick:e => { const b = e.currentTarget, t0 = Date.now(); b.disabled = true; b.textContent = 'Adding…';
@@ -1198,7 +1199,7 @@
       const myT = myTitle(); // anchor 11 (a08): an FYI is a note, not a question
       v.append(h('section',{class:'card','aria-label':myT}, h('h2',null,myT+' ('+mine.length+')'),
       // fixw35 (anchor 23, a11): an ask taken back with Undo is struck through and says so
-      h('ul',{class:'list'}, mine.map(a => h('li',{class:a.back ? 'askback' : null}, a.back ? h('s',null,a.q) : h('span',null,a.q), ' ', h('span',{class:'chip'+(a.back ? ' grey' : a.done || a.fyi ? '' : ' amber')}, a.back ? 'Taken back' : a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by '+(a.ansRank === 3 && a.repliedBy ? String(a.repliedBy).replace(' (sample)', '') : 'the owner') : a.done === 'closed' ? 'Done' : 'Answered'),
+      h('ul',{class:'list'}, mine.map(a => h('li',{class:a.back ? 'askback' : null}, a.back ? h('s',null,a.q) : h('span',null,a.q), A.askCust && A.askCust(a.id) ? h('span',{class:'small askcust'},' · '+A.askCust(a.id)) : null, ' ', h('span',{class:'chip'+(a.back ? ' grey' : a.done || a.fyi ? '' : ' amber')}, a.back ? 'Taken back' : a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by '+(a.ansRank === 3 && a.repliedBy ? String(a.repliedBy).replace(' (sample)', '') : 'the owner') : a.done === 'closed' ? 'Done' : 'Answered'),
         a.back ? null : a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply, a.reply === SOLVED && a.repliedAt && Date.now() - Date.parse(a.repliedAt) < 10 * 6e4 ? [' ', h('button',{class:'linkbtn solvedundo',type:'button',onclick:() => { delete a.done; delete a.reply; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }},'Undo')] : null) // wave 1: a reply from Asked of you
           : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : solvedBtn(a),
         ...oldOf(a).map(b => h('details',{class:'askold'}, h('summary',{class:'small muted'},'Earlier ask: replaced by the store credit ask'), h('p',{class:'small muted'}, h('s',null,b.q))))))))); }

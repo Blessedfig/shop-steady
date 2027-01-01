@@ -512,8 +512,12 @@
   A.emoHide = emoHide;
   // fixp9 (p21): one quiet status line for screen readers, for a result that shows without a page change ("Found 1 card").
   // Short words only; the screen keeps the full answer.
+  // fixp12 (p21): one message at a time: a newer one replaces one still waiting, and the line empties after a few seconds,
+  // so an old one ("Sent to the owner.") isn't there to be read again on the next action. srSay('') only clears it.
+  let srT = 0, srOff = 0;
   A.srSay = t => { let el = document.getElementById('srsay'); if (!el){ el = h('div',{id:'srsay',class:'sr',role:'status','aria-live':'polite'}); document.body.append(el); }
-    el.textContent = ''; setTimeout(() => { el.textContent = String(t || '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim(); }, 60); };
+    clearTimeout(srT); clearTimeout(srOff); el.textContent = ''; const say = String(t || '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim(); if (!say) return;
+    srT = setTimeout(() => { el.textContent = say; srOff = setTimeout(() => { el.textContent = ''; }, 7000); }, 60); };
   // fixp10 (p21): an old line ("Sent to the owner.") is not read again on the next screen
   if (typeof window !== 'undefined') window.addEventListener('hashchange', () => { const el = document.getElementById('srsay'); if (el) el.textContent = ''; });
   if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body){ let todo = new Set();
