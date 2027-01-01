@@ -280,12 +280,24 @@
   // Throw out after 4 hours above 40°F: fda.gov, Food and Water Safety During Power Outages and Floods. Home 48 hours
   // after symptoms stop: CDC, Norovirus Facts for Food Workers. The nine big allergens: FDA, Food Allergies (FASTER Act).
   const FOOD = {only:['cafe']}, OUT = {only:['nocounter']}, GAMES = {only:['games']};
+  // One rule for a cooler that is too warm: Need a decision? and the fridge step on the checklist (shifts.js) say the same.
+  const WARM = ['Shut the door. Check the cooler is on, and check again with a second thermometer.', 'Write down the time and the temperature.',
+    'Don\'t serve what is inside. Move it to a cooler that works, or onto ice.', 'Warm for 4 hours or more, or nobody knows how long? Throw it out. Never taste it to check.',
+    'Tell the manager or the owner now. Take a new reading once it is fixed.'];
+  const numbered = L => L.map((t, i) => (i + 1)+'. '+t).join(' ');
+  const SHOPS = {not:['bookstore']};
   const KIND_RULES = [
+    ['latestaff', 'Hours', 'Someone on the team is late or didn\'t show: 1. Call them, then text. Are they OK? 2. Coming late? Get the time they will be here, and tell who is waiting to go home. 3. Not coming, or no answer after 15 minutes? See who could cover, and ask them. 4. Nobody can? Ask the manager or the owner about opening late or doing less.',
+      'You have one thing to do at a time, and it isn\'t yours to fix alone.', 'A call first finds the real problem. Most late people are on their way.', 'Late once with a call: nothing. Again and again: a coaching talk.', null, SHOPS],
+    ['tabletrouble', 'Safety', 'Trouble between players at a table: 1. Someone is scared, grabbed or threatened? Call 911. 2. Go over and say: "Hey, we keep it friendly here. Please stop." 3. Ask the other player, away from the table: "Are you OK?" Offer another seat. 4. It keeps going? Say: "You need to leave for today." 5. They won\'t go, or you don\'t feel safe? Get the manager or the owner. 6. Write down what was said and who saw it.',
+      'You don\'t have to decide who is right. You only have to stop it.', 'One player who makes others uneasy empties a table. People come back where it feels safe.', 'Not a discipline rule.', null, GAMES],
+    ['openplay', 'Customers', 'Can they play here, and is there a table fee? 1. The owner sets this. Don\'t guess a price. 2. Ask who is in charge today, or tap I need the owner. 3. Say: "Let me check for you. We\'d love to have you play here." 4. Is an event on tonight? Its tables are for the people signed up.',
+      'You never have to make up a fee or a rule at the counter.', 'One clear answer keeps the tables fair for everyone.', 'Not a discipline rule.', null, GAMES],
     ['allergy', 'Safety', 'An allergy question, never guess: 1. Say: "Let me check that for you." 2. Read the label or the recipe, every ingredient. The big nine: milk, eggs, fish, shellfish, tree nuts, peanuts, wheat, soy and sesame. 3. Tell them our tools and counters are shared, so a trace can get in. 4. Can\'t find it in writing? Say: "I can\'t be sure, so I wouldn\'t risk it." 5. Someone is reacting (swelling, hives, trouble breathing)? Call 911 now.',
       'You never have to remember what is in everything. "I can\'t be sure" is a good answer.', 'A wrong guess can put someone in the hospital.', 'Guessing about an allergy: a talk the same day.', null, FOOD],
     ['foodsick', 'Safety', 'Someone says our food or drink made them sick: 1. Very sick right now? Call 911. 2. Say: "I\'m so sorry. Thank you for telling me." Don\'t argue, and don\'t say what caused it. 3. On paper, write what they had, the day and time, and their name and number. 4. Stop selling that item. Keep what is left, covered and marked "do not use". 5. Tell the manager or the owner right away. They decide about calling the health department.',
       'You have kind words ready and don\'t have to decide who is right.', 'Acting fast can stop the next person getting sick.', 'Not a discipline rule.', null, FOOD],
-    ['coolwarm', 'Safety', 'The cooler is above 41°F: 1. Shut the door. Check again with a second thermometer. 2. Write down the time and the temperature. 3. Stop using what is inside. Move it to a cooler that works. 4. Warm for 4 hours or more, or nobody knows how long? Throw it out. Never taste it to check. 5. Tell the manager or the owner now.',
+    ['coolwarm', 'Safety', 'The cooler is above 41°F: '+numbered(WARM),
       'You don\'t have to judge food by its look or smell.', 'Food that got too warm can make people sick and still look fine.', 'Hiding a warm cooler: a written warning. Reporting one: thank you.', null, FOOD],
     ['wrongorder', 'Customers', 'A cold or wrong drink or plate: 1. Say: "I\'m sorry. I\'ll make you a new one right now." 2. Make it again, free, the way they asked. 3. They want their money back instead? Refund it the way they paid (A customer wants a refund shows your limit). 4. Throw the old one away. Never serve it again or put it back in stock.',
       'You can fix it on the spot without asking.', 'A new drink costs little. A customer who doesn\'t come back costs a lot.', 'Not a discipline rule.', null, FOOD],
@@ -309,6 +321,8 @@
       'The paper answers "what did I pay?", not your memory.', 'A deposit is the customer\'s money until they have the item.', 'A deposit not written down: a coaching talk.', null, GAMES]];
   // The same rule in other words where the starter would be wrong for that kind.
   const KIND_TEXT = [['callin', FOOD, 'If you\'re sick, call or text the person in charge as early as you can, 2 hours before your shift if possible. Tell the manager, in private, if you have any of these: throwing up, diarrhea, yellow skin or eyes, a sore throat with a fever, or an open infected cut. You can\'t work around food with those. After throwing up or diarrhea, stay home until it has been gone for 48 hours. Anything else: no need to give a medical reason.']];
+  // In a stranger's house "the back" is the wrong way to go (k08).
+  { const r = RULES.find(x => x[0] === 'rudeme'); KIND_TEXT.push(['rudeme', OUT, r[2].replace('Walk away to the back if you need to, and call', 'Go outside or to your car if you need to, then call')]); }
   const fits = x => !x || !window.SSApp || !window.SSApp.suits || window.SSApp.suits(x);
   // The rules that suit this kind of business. A bookstore gets exactly RULES.
   const rulesNow = () => RULES.map(r => { const o = KIND_TEXT.find(x => x[0] === r[0] && window.SSApp && fits(x[1])); return o ? r.slice(0, 2).concat(o[2], r.slice(3)) : r; })
@@ -380,7 +394,14 @@
     ['openedpacks', '📦', 'Opened packs coming back', 'rule', 'openedpacks', '', GAMES],
     ['buycards', '🃏', 'Someone wants to sell or trade cards', 'rule', 'buycards', '', GAMES],
     ['deposit', '💵', 'A deposit or a preorder', 'rule', 'deposit', '', GAMES],
+    ['latestaff', '⏰', 'Someone is late or didn\'t show', 'rule', 'latestaff', '', SHOPS],
+    ['tabletrouble', '🎲', 'Trouble between players at a table', 'rule', 'tabletrouble', '', GAMES],
+    ['openplay', '🪑', 'Can they play here? Is there a table fee?', 'rule', 'openplay', '', GAMES],
     ['other', '❓', 'Something else', 'other', '', '']];
+  // The same topic with this kind's own things in the title, and no stack of books on a muffin order.
+  const SIT_TEXT = [['supplies', FOOD, '🛒', 'We ran out of supplies (cups, lids, milk, sanitizer)'], ['supplies', OUT, '🛒', 'We ran out of supplies (cloths, bags, cleaner)'],
+    ['supplies', GAMES, '🛒', 'We ran out of supplies (bags, sleeves, receipt paper)'], ['special', SHOPS, '📦', null]];
+  const sitsNow = () => window.SSApp && window.SSApp.suits ? SITUATIONS.map(s => { const o = SIT_TEXT.find(x => x[0] === s[0] && fits(x[1])); return o ? [s[0], o[2], o[3] || s[2]].concat(s.slice(3)) : s; }) : SITUATIONS;
   // Topics that don't fit a kind (the owner's own rule for one brings it back). Nothing here hides one from a bookstore.
   const SIT_NOT = {not:['bookstore']}, SIT_HIDE = [
     [SIT_NOT, ['buyused', 'paidorder', 'orderin', 'group', 'agecontent']],
@@ -403,5 +424,5 @@
   const LIMIT_DEFAULTS = {refund:25, discount:10, comp:15, special:40, supplies:40, early:'ask'};
 
   // RULES is read fresh each time: it follows the kind of business (rulesNow).
-  window.SSReferee = {get RULES(){ return rulesNow(); }, CALLS, FAIR, HR_GUIDE, SITUATIONS, SIT_HIDE, SIT_TOP, LIMIT_DEFAULTS, PAY_STEPS};
+  window.SSReferee = {get RULES(){ return rulesNow(); }, get SITUATIONS(){ return sitsNow(); }, WARM, CALLS, FAIR, HR_GUIDE, SIT_HIDE, SIT_TOP, LIMIT_DEFAULTS, PAY_STEPS};
 })();

@@ -57,7 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const ins = p.locator('.cl-tempbox').first().locator('input'); await ins.nth(0).fill('38'); await ins.nth(1).fill('47');
   await p.locator('.cl-tempbox button', { hasText: 'Save reading' }).first().click(); await p.waitForTimeout(300);
   ok(await box.isChecked() && /38°F, 47°F/.test(await row.innerText()), 'cafe: (b) ticked, with both readings on the row');
-  ok(/Too warm: 47°F/.test(await text()) && await p.locator('.cl-warm a[href="#/away/cooler"]').count() === 1 && await p.locator('.cl-warm li').count() === 4, 'cafe: (b) over 41: red, four steps and the answer');
+  ok(/Too warm: 47°F/.test(await text()) && await p.locator('.cl-warm a[href="#/away/coolwarm"]').count() === 1 && await p.locator('.cl-warm li').count() === 5, 'cafe: (b) over 41: red, the five shared steps and the answer');
   await shot('temps-warm');
   await p.locator('.cl-tempmore button').first().click(); await p.locator('.cl-tempbox').first().locator('input').nth(0).fill('37'); await p.locator('.cl-tempbox').first().locator('input').nth(1).fill('39');
   await p.locator('.cl-tempbox button', { hasText: 'Save reading' }).first().click(); await p.waitForTimeout(300);
