@@ -2195,6 +2195,25 @@
   let addPin = '', addFor = null;
   const addDrop = () => { Object.keys(addDraft).forEach(k => delete addDraft[k]); addPin = ''; };
   document.addEventListener('ss-lock', addDrop);
+  // fixp15 (p33 #1): "Hired" on a candidate fills in Add someone (name, pay, first day, email), in memory only like a
+  // typed draft; the PIN is always typed here. addJump: scroll to the form once.
+  let addJump = false;
+  A.teamPrefill = o => { addDrop(); addFor = (A.me && A.me()) || S().tier; addJump = true;
+    ['n','rate','start','em'].forEach(k => { if (o && o[k] != null && o[k] !== '') addDraft[k] = String(o[k]); }); };
+  // fixp15 (p33 #8): owner only: a month of this person's scheduled hours with employer taxes and workers' comp, from
+  // the same true-cost math as the hiring sliders (Ripple). Weekly hours: the average of the weeks with their shifts,
+  // last week to three weeks ahead.
+  function monthCost(p){ const R = window.Ripple, rate = A.rateOn ? A.rateOn(p) : 0; if (!R || !R.employerCost || !(rate > 0)) return null;
+    const w0 = weekStart(today()), wk = {};
+    sched().filter(x => x.who && A.samePerson(x.who, p.n) && x.start && x.end && x.date >= addDays(w0, -7) && x.date < addDays(w0, 28)).forEach(x => {
+      const mm = t => { const [a, b] = String(t).split(':'); return +a * 60 + (+b || 0); }, m = mm(x.end) - mm(x.start), k = weekStart(x.date); wk[k] = (wk[k] || 0) + (m > 0 ? m : m + 1440) / 60; });
+    const ws = Object.values(wk); if (!ws.length) return null;
+    const hrs = ws.reduce((a, b) => a + b, 0) / ws.length, s = R.forState(Object.assign({}, R.DEFAULTS, S().ripple || {}));
+    if (s.suta == null) s.suta = R.RATES.suta * 100; // a state we have no rate for: the usual new-employer rate
+    const y = R.payYear(rate, hrs, 52), c = R.employerCost(0, y.year, s);
+    return {hrs, month:c.total / 12}; }
+  const costLine = p => { if (S().tier !== 'owner' || sharedDevice() || p.tier === 'owner') return null; let c = null; try { c = monthCost(p); } catch(e){}
+    return c ? h('p',{class:'small muted teamcost'}, 'About '+money(Math.round(c.month)).replace(/\.00$/, '')+' a month with employer taxes ('+A.fmtHrs(c.hrs*60)+' a week scheduled)') : null; };
   window.addEventListener('hashchange', () => { if (!/^#\/team\b/.test(location.hash)) addPin = ''; }); // the PIN: only while on Team
   // w33 (a04): food kinds had only Barista / Shift lead. Cook and Cashier are more names for the first level (words
   // only: the same tier and the same rules). A person's own name for their role is p.role; the tier is p.tier.
@@ -2233,6 +2252,7 @@
         // Wave 8 (zv322 #6): on the shared tablet each rate waits for a tap, like "Show my pay".
         rateOf(p) && sharedDevice() ? h('details',{class:'teampay small'}, h('summary',null,'Show pay'), money(rateOf(p))+'/h'+(payNext(p) ? ' · '+payNext(p) : '')) : null,
         payNext(p) && !sharedDevice() ? h('span',{class:'small muted paynext'}, ' · then '+payNext(p)) : null,
+        costLine(p),
         p.leaving ? h('p',{class:'small'}, 'Works through '+fmtDay(p.leaving)+'. Their login, phone clock-in and PIN end after that day. ', h('button',{class:'linkbtn',type:'button',onclick:() => undoLeft(p)},'Not leaving after all'),
           ' · ', h('a',{href:'#/access/leave-'+leaveSlug(p.n)},'Keys and access')) : null,
         p.leaving ? goneShifts(p) : null,
@@ -2339,6 +2359,7 @@
         done(); A.route(); toast('Added '+nm+(rateOf(np) ? ', '+money(rateOf(np))+'/h' : '')+'.'+L.msg);
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
+      if (addJump){ addJump = false; f.querySelector('h2').after(h('p',{class:'msg small fromhire'}, 'From hiring: check the boxes, give them a PIN, then tap Add to team.')); setTimeout(() => { f.scrollIntoView({block:'start'}); f.elements.pin.focus({preventScroll:true}); }, 60); }
       v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
         h('p',{class:'small muted'},'After 5 wrong PINs for one name, that name waits 15 minutes, longer each time after. Everyone else can still tap in. After 5 typed with no name picked, PINs with no name wait a few minutes; names still work. After 15 in all, the whole tablet waits. '+(onServer() ? 'PINs are checked by the server and nobody can read them, not even you.' : 'In this test version, the count is kept in this browser.')),
         h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (!onServer()){ delete X().pinMiss; A.save(); return toast('Unlocked'); }

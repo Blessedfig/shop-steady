@@ -62,8 +62,10 @@
     h('ol',{class:'small step-key'}, p.key.map(k => h('li',null, k)))));
   function stepList(l){
     const done = doneOf(l.id);
+    // fixp15 (p33 #2): a step added later carries its own key (k), so ticks saved as s0, s1... stay on their steps
+    let n = 0;
     return h('ol',{class:'gsteps'}, l.steps.map((st, i) => {
-      const o = typeof st === 'string' ? {t:st} : st, k = 's'+i;
+      const o = typeof st === 'string' ? {t:st} : st, k = o.k || 's'+(n++);
       const li = h('li',{class:done[k] ? 'done' : ''});
       const cb = h('input',{type:'checkbox', class:'gtick', checked:!!done[k], 'aria-label':'Done: '+o.t});
       cb.addEventListener('change', () => { done[k] = cb.checked; li.classList.toggle('done', cb.checked); A.save(true);

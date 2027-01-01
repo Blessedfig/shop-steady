@@ -202,8 +202,13 @@
   // A guide this build doesn't have yet (or a vendor-basics page) stays on the plan as a plain tick, without the Go button.
   const live = t => { if (!t.lesson || !A.basicsLesson) return t; try { const l = A.basicsLesson(t.lesson); return l ? Object.assign({}, t, {why:l.now || t.why, min:l.min || t.min}) : t; } catch(e){ return t; } };
   // fixp13: the owner's own steps (p.extra [{id, day, t}]) and skipped ones (p.skip {task id: true}) on a plan
-  const ownSteps = (p, i) => (Array.isArray(p.extra) ? p.extra : []).filter(x => x.day === i).map(x => T(x.id, x.t, 'Added by the owner.', '', 0, {own:true}));
-  const tasksOf = (p, day, i) => day.tasks.concat(i == null ? [] : ownSteps(p, i)).filter(t => !(p.skip || {})[t.id]).map(live).map(t => /^#\/(guide|vendorbasics)\b/.test(t.href) && !canOpen(t.href) ? Object.assign({}, t, {href:'', auto:t.visit ? null : t.auto, visit:false}) : t).filter(t => canOpen(t.href) && !(t.basic && p.mode === 'expert'));
+  const ownSteps = (p, i) => (Array.isArray(p.extra) ? p.extra : []).filter(x => x.day === i).map(x => T(x.id, x.t, p.track === 'handoff' ? 'Added by the owner.' : 'Added for this store.', '', 0, {own:true}));
+  // fixp15 (p33 #4): a new hire whose shifts all start in the afternoon learns the closing list first, not "Open the store"
+  const lateOnly = p => { const sc = ((((S().shifts || {}).sched) || {})[S().site] || []).filter(s => s.who && s.start && A.samePerson(s.who, p.who) && s.date >= (p.start || ''));
+    return sc.length > 0 && sc.every(s => String(s.start) >= '12:00'); };
+  const CLOSE_WITH = T('close0','Close the store with someone','Your shifts start in the afternoon, so you learn the closing list first. Tap each step as you go.','#/checklists',15,{auto:checklist('close')});
+  const shiftFit = (p, t) => t.id === 'open1' && p.track === 'staff' && lateOnly(p) ? CLOSE_WITH : t;
+  const tasksOf = (p, day, i) => day.tasks.map(t => shiftFit(p, t)).concat(i == null ? [] : ownSteps(p, i)).filter(t => !(p.skip || {})[t.id]).map(live).map(t => /^#\/(guide|vendorbasics)\b/.test(t.href) && !canOpen(t.href) ? Object.assign({}, t, {href:'', auto:t.visit ? null : t.auto, visit:false}) : t).filter(t => canOpen(t.href) && !(t.basic && p.mode === 'expert'));
   function ctx(p){ return {who:p.who, plan:p}; }
   const isDone = (p, t) => { if (p.done[t.id]) return true; try { return !!(t.auto && t.auto(ctx(p))); } catch(e){ return false; } };
   function status(p){
@@ -212,6 +217,9 @@
     const cal = Math.max(1, Math.floor((new Date(isoDay(new Date())+'T12:00:00') - new Date(p.start+'T12:00:00')) / 864e5) + 1);
     return {tr, days, cur, finished:cur < 0, all, done, cal};
   }
+  // fixp15 (p33 #1): "Hired" on a candidate makes the plan with the name and first day already filled in
+  A.rampAdd = add;
+  A.rampPlanOf = who => plans().find(p => !p.closed && A.samePerson(p.who, who)) || null;
   function tick(p, id, on){ if (on) p.done[id] = new Date().toISOString(); else delete p.done[id]; A.save(); }
   // Opened a screen that a "visit" task points to: that task is done.
   function visit(){
@@ -360,7 +368,8 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Make the plan'))));
   }
   function planView(v, p){
-    const st = status(p), mine = p === myPlan(), edits = p.track === 'handoff' && S().tier === 'owner';
+    // fixp15 (p33 #4): managers and the owner add store steps to anyone else's plan (the hand-over stays the owner's)
+    const st = status(p), mine = p === myPlan(), edits = p.track === 'handoff' ? S().tier === 'owner' : isMgr() && !mine;
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, 'Start here · '+st.tr.t),
       h('h1',null, p.track === 'handoff' ? (mine ? 'Your hand-over' : p.who+'\'s hand-over') : mine ? 'Your first '+(st.tr.unit === 'Day' ? 'days' : 'steps') : p.who+'\'s first '+(st.tr.unit === 'Day' ? 'days' : 'steps')),
       h('div',{class:'ramphead'}, ring(st.done, st.all),
@@ -394,7 +403,7 @@
             edits ? h('button',{class:'linkbtn small rampskip',type:'button','aria-label':'Take off the plan: '+t.t,onclick:() => { if (t.own) p.extra = p.extra.filter(y => y.id !== t.id); else (p.skip = p.skip || {})[t.id] = true; A.save(); A.route(); }}, 'Take off') : null),
           t.href && t.href !== '#/home' && !d ? h('a',{class:'btn ghost sm',href:t.href}, 'Go') : null); })));
       // fixp13 (p30): the owner makes the hand-over their own: a step of their own on any day
-      if (edits){ const box = h('input',{type:'text',maxlength:'120',placeholder:'e.g. Call the landlord together','aria-label':'Add your own step to '+st.tr.unit+' '+(i+1)});
+      if (edits){ const box = h('input',{type:'text',maxlength:'120',placeholder:p.track === 'handoff' ? 'e.g. Call the landlord together' : 'e.g. Where the returns shelf is','aria-label':'Add your own step to '+st.tr.unit+' '+(i+1)});
         det.append(h('div',{class:'row rampown'}, box, h('button',{class:'btn quiet sm',type:'button',onclick:() => { const t = box.value.trim(); if (!t) return toast('Type the step first.');
           p.extra = (Array.isArray(p.extra) ? p.extra : []).concat({id:'x'+uid(), day:i, t}); A.save(); toast('Added to '+st.tr.unit+' '+(i+1)+'.'); A.route(); }}, 'Add step'))); }
       v.append(det);
