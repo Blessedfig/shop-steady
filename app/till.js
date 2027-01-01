@@ -4108,7 +4108,7 @@
     v.append(
       h(
         'p',
-        { class: 'small muted' },
+        { class: 'small muted teach' },
         'Corrections never erase: the first number, who changed it and why stay on every shift.',
       ),
     );
@@ -4359,7 +4359,9 @@
                   dayName(d) +
                   ', with your name and the time. ' +
                   (off != null && Math.abs(off) > T().allow + 0.004
-                    ? 'It is past the limit, so it waits in Drawer counts until a manager or the owner marks it reviewed.'
+                    ? 'It is past the limit, so it waits in Drawer counts until ' +
+                      (S().tier === 'manager' ? 'the owner' : 'a manager or the owner') +
+                      ' marks it reviewed.'
                     : 'It is off the Today list now.'),
               );
               A.route();
@@ -4551,7 +4553,11 @@
       { class: 'card missedcounts' },
       h('h2', null, list.length ? 'Days with no drawer count' : 'Reasons for days with no count'),
       list.length
-        ? h('p', { class: 'small' }, 'Someone worked, but nobody counted the drawer. Fix each day one of two ways:')
+        ? h(
+            'p',
+            { class: 'small teach' },
+            'Someone worked, but nobody counted the drawer. Fix each day one of two ways:',
+          )
         : null,
       // Dec 27 (a06): each day is one row; its two forms open from it
       // w28 (a06, a08): folded, the row showed two small buttons with no words. Now the two are in view, by name.

@@ -228,7 +228,7 @@
     if (A.viewOn('checklists') && window.SSShifts && SSShifts.checkCount && !(A.storeShut && A.storeShut(A.isoDay(now)))){ const part = hrs ? (m < hrs.open + 90 ? 'open' : m > hrs.close - 60 ? 'close' : null) : (now.getHours() < 12 ? 'open' : now.getHours() >= 16 ? 'close' : null);
       // Wave 3 (zv275): a new clerk with no shift at 4 PM was told to close the store. Below manager, the closing card is
       // for whoever closes today (shifts.js); the list stays one tap away on Checklists.
-      if (part && !(part === 'close' && !isMgr() && A.closingToday && !A.closingToday())){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:part === 'open' ? 'Opening time' : 'Closing time', t:(part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', href:'#/checklists/'+part}; } }
+      if (part && !(part === 'close' && !isMgr() && A.closingToday && !A.closingToday())){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:part === 'open' ? 'Opening time' : 'Closing time', t:(part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', teach:true, href:'#/checklists/'+part}; } }
     // 3. What needs you (managers and up).
     if (!A.simple() && window.SSAreas){ const n = SSAreas.needsList(); if (n.length) return {kind:'need', kicker:'Needs you', t:n[0].t, href:n[0].href, more:n.length - 1}; }
     // 3b. The most urgent gap from the "What am I missing?" checkup (basics.js), managers and up.
@@ -277,7 +277,7 @@
     if (!x) return null;
     const go = x.href && x.href !== '#/home' ? h('a',{class:'btn nextgo',href:x.href}, x.kind === 'clear' ? 'How this store runs' : ['Go', h('span',{class:'sr'}, ': '+x.t)]) : null;
     const el = h('section',{class:'card nextup'+(x.kind === 'clear' ? ' calm' : ''),'aria-label':'Do this next'},
-      h('span',{class:'nextkick'}, x.kicker), h('h2',{class:'nexttitle'}, x.t), x.why ? h('p',{class:'nextwhy'}, x.why) : null,
+      h('span',{class:'nextkick'}, x.kicker), h('h2',{class:'nexttitle'}, x.t), x.why ? h('p',{class:'nextwhy'+(x.teach ? ' teach' : '')}, x.why) : null,
       h('div',{class:'row'}, go,
         x.kind === 'plan' && !(x.task.auto && !x.task.visit) ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this') : null,
         x.kind === 'rhythm' ? h('button',{class:'btn quiet sm nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = isoDay(new Date()); A.save(); A.route(); }}, 'Done') : null,
@@ -328,7 +328,7 @@
           : 'Stage '+(st.cur+1)+' of '+st.days.length+'. Every step says why it matters. Take them in order, or jump around.'))));
     // Comic still: the plan's own kind before the first tick, then "one at a time" while it is under way.
     const still = A.sitcomAt && !st.finished && A.sitcomAt(st.done ? 'ramp:next' : 'ramp:'+(p.track === 'founder' ? 'new' : p.track),'now'); if (still) v.append(still);
-    v.append(h('div',{class:'seg modeseg',role:'group','aria-label':'How much help'}, [['new','🌱 Show me around'],['expert','🧭 I know my way']].map(([k, t]) =>
+    v.append(h('div',{class:'seg modeseg',role:'group','aria-label':'How much help'}, [['new','🌱 Show me around'],['expert','🧭 I know my way (Expert: less help)']].map(([k, t]) =>
       h('button',{type:'button','aria-pressed':String((p.mode || 'new') === k),onclick:() => { p.mode = k; A.save(); if (mine) setMode(k); else A.route(); }}, t))),
       ...(p.mode === 'expert' ? [h('p',{class:'small muted'},'Expert: the basics are skipped and tips stay hidden. The "?" by any title still explains that screen.')] : []));
     if (p.track === 'week' && A.VIEWS.runweek) v.append(h('div',{class:'card'}, h('b',null,'🏁 Daily checks, practice rooms and the scorecard are on '), h('a',{href:'#/runweek/'+p.id},'the challenge page'), '.'));
@@ -491,8 +491,8 @@
   function fadeOffer(){
     if (mode() !== 'new') return null; try { if (localStorage.getItem(FADEOFFER)) return null; } catch(e){}
     const me = who()+'|', n = Object.entries(ld(USEKEY)).filter(([k, x]) => k.indexOf(me) === 0 && x.n >= FADE_AT).length; if (n < 6) return null;
-    const el = h('aside',{class:'card fadeoffer',role:'note'}, h('p',null, h('b',null,'You know your way around now. '), n+' screens have their long help tucked away already. Switch to "I know my way" to hide the rest of the tips?'),
-      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { try { localStorage.setItem(FADEOFFER, '1'); } catch(e){} setMode('expert'); }},'Switch to I know my way'),
+    const el = h('aside',{class:'card fadeoffer',role:'note'}, h('p',null, h('b',null,'You know your way around now. '), n+' screens have their long help tucked away already. Switch to "I know my way (Expert: less help)" to hide the rest of the tips?'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { try { localStorage.setItem(FADEOFFER, '1'); } catch(e){} setMode('expert'); }},'Switch to Expert (less help)'),
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { try { localStorage.setItem(FADEOFFER, '1'); } catch(e){} el.remove(); }},'Keep the tips')));
     return el;
   }
@@ -513,8 +513,9 @@
     const h1 = view.querySelector('.head h1, .simplehead h1, h1');
     if (h1 && id !== 'home'){ let open = null;
       const q = h('button',{class:'helpq',type:'button','aria-expanded':'false','aria-label':'Explain this screen',title:'Explain this screen',onclick:() => {
-        if (open){ open.remove(); open = null; q.setAttribute('aria-expanded','false'); return; }
-        open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true');
+        const tops = () => view.querySelectorAll('.teachdone[data-teach="title"]'); // p2 (p07): Expert's tucked intro lines open with it
+        if (open){ open.remove(); open = null; q.setAttribute('aria-expanded','false'); tops().forEach(x => { x.hidden = true; }); return; }
+        open = explain(id); (h1.closest('.head') || h1).after(open); q.setAttribute('aria-expanded','true'); tops().forEach(x => { x.hidden = false; });
         const hd = open.querySelector('.helphead'); if (hd) hd.focus({preventScroll:true}); }}, '?'); // fixp2 (p06): a screen reader goes to it
       h1.append(' ', q); }
     const hs = document.getElementById('helpSel'); if (hs){
@@ -554,7 +555,7 @@
       h('p',{class:'small muted'},'You can change this any time in the menu at the top.'),
       h('div',{class:'grid g2'},
         h('button',{class:'hocard',type:'button',onclick:pick('new', 'Show me around')}, h('span',{class:'ic','aria-hidden':'true'},'🌱'), h('b',null,'Show me around'), h('span',{class:'small'},'A tip the first time each screen opens, and one clear next step.')),
-        h('button',{class:'hocard',type:'button',onclick:pick('expert', 'I know my way')}, h('span',{class:'ic','aria-hidden':'true'},'🧭'), h('b',null,'I know my way'), h('span',{class:'small'},'No tips. The "?" next to any title explains that screen when you want it.'))));
+        h('button',{class:'hocard',type:'button',onclick:pick('expert', 'I know my way (Expert: less help)')}, h('span',{class:'ic','aria-hidden':'true'},'🧭'), h('b',null,'I know my way (Expert: less help)'), h('span',{class:'small'},'No tips, shorter screens, Pin to Today. The "?" next to any title explains that screen when you want it.'))));
   }
   // The starting area: while someone is on their plan, Today shows only the tools their plan has reached so far
   // (a game's first island before the world opens). Everything is one tap away under "Show the whole app".
@@ -596,6 +597,11 @@
   // Front desk tile badge: how far along their plan is.
   A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
 
+  // p2 (p07): Expert's own changes (tucked help, Pin to Today, keys) only once the person picked it, never for "not chosen yet"
+  A.expertOn = () => chosen() && mode() === 'expert';
+  // Pinned tiles ("Your shortcuts" on Today), kept with the help choice: ramp.pins[<the same person keys>] = [screen ids]
+  A.myPins = () => { const all = (S().ramp || {}).pins || {}, k = whoKeys().find(x => x && Array.isArray(all[x])); return k ? all[k].slice() : []; };
+  A.setPins = list => { const s = S(); s.ramp = s.ramp || {}; const all = (s.ramp.pins = s.ramp.pins || {}); whoKeys().forEach(k => { if (k) all[k] = list.slice(0, 12); }); A.save(); };
   A.helpLevel = mode; A.setHelpLevel = setMode; // guides.js reads this: full steps (new) or a short checklist (expert)
   window.SSRamp = {firstWeek, fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => Object.fromEntries(Object.entries(HELP).map(([k, x]) => [k, typeof x === 'function' ? x() : x]))};
   A.register({id:'handover', views:{ramp:{t:'First days', ic:'🧭', render:rampView, area:'home', group:'Start here'}}});

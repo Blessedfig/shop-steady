@@ -123,6 +123,11 @@
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
     if (A.askCharged && A.askCharged(q) && A.askLocal){ const l = A.askLocal(q); if (l) return {t:l.say(), acts:[['Open Stuck? on Ring up a sale', l.href]].concat(toOwner)}; }
+    // p2 (p07): "expert mode" found Store mode. Expert, less help, beginner, more help: the help level, with one tap to switch.
+    if (A.setHelpLevel && /\bexpert( mode)?\b|\b(less|fewer|more) (help|tips|hand-?holding)\b|\bbeginner( mode)?\b|\bi know my way\b|\bshow me around\b|\bhelp level\b/.test(s) && !/\b(tax|taxes|account\w*|lawyer|hire|hiring|pricing|appraisal)\b/.test(s)){
+      const ex = A.expertOn ? A.expertOn() : A.helpLevel() === 'expert', to = ex ? ['new', 'Show me around'] : ['expert', 'Expert (less help)'];
+      return {t:'Help level now: '+(ex ? 'I know my way (Expert: less help)' : 'Show me around')+'.\nExpert tucks tips and how-to lines behind a small "?", lets you pin tiles to Today, and adds keys on a computer (press ? to see them).\nShow me around gives a tip the first time each screen opens.\nChange it any time: Help, in the menu at the top.',
+        acts:[['Switch to '+to[1], () => { A.setHelpLevel(to[0]); toast('Help: '+to[1]+'.'); }]]}; }
     // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
     const words = s.split(/\s+/).filter(Boolean).length;
     // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.
@@ -431,7 +436,7 @@
       wrap.append(h('section',{class:'card nextup'+(clear ? ' calm' : ''),'aria-label':'Next up'},
         h('span',{class:'nextkick'}, clear ? 'All caught up' : (x.kicker || 'Next up')),
         h('h2',{class:'nexttitle'}, clear ? 'Nothing waiting right now' : x.t),
-        why ? h('p',{class:'nextwhy'}, why) : '',
+        why ? h('p',{class:'nextwhy'+(x.teach ? ' teach' : '')}, why) : '',
         pr ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*pr.done/pr.all)+'%'})), h('a',{href:'#/ramp',class:'small'}, pr.done+' of '+pr.all+' done')) : '',
         acts.length ? h('div',{class:'row'}, acts, x.alt ? h('a',{class:x.altBtn ? 'btn ghost nextalt' : 'nextalt small',href:x.alt[1]}, x.alt[0]) : '') : ''));
     }

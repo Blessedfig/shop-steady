@@ -192,6 +192,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 8. timing line once per person ----------
   await step('8', async () => {
+    await page.evaluate(() => SSApp.setHelpLevel('new')); // p2: Expert gets the small ⏱ link from the start (expert-p2-test)
     const r = await page.evaluate(() => { const was = SSApp.demo; SSApp.demo = false; Object.keys(localStorage).filter(k => k.startsWith('ss-timingseen')).forEach(k => localStorage.removeItem(k));
       const one = v => { const d = document.createElement('div'); SSApp.timing.decorate(d, v); const p = d.querySelector('.timingnote'); return p ? [p.textContent, p.classList.contains('timingmini'), (p.querySelector('a') || {}).getAttribute ? p.querySelector('a').getAttribute('href') : ''] : null; };
       const a = one('checkin'), a2 = one('checkin'), b2 = one('pickup'); SSApp.demo = was; return [a, a2, b2]; });

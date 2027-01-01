@@ -568,7 +568,7 @@
       h('h2',null, '✋ Asked of you ('+(l.length + oks.length)+')'),
       // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
       oks.length ? [h('p',{class:'small'}, h('b',null,'A clock time, a drawer or a team change, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
-      l.length ? h('p',{class:'small muted'}, 'Staff questions, time fixes and time-off asks. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions and time-off asks show here and at the top of Today.'),
+      l.length ? h('p',{class:'small muted teach'}, 'Staff questions, time fixes and time-off asks. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions and time-off asks show here and at the top of Today.'),
       h('ul',{class:'asklist'}, shown.map(askRow)), backRows(), ownFixLine(),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
@@ -576,7 +576,7 @@
   // Wave 6 (zv302 #2, council r124 B12): the empty line was folded under More on Today, so "nothing waiting" looked the
   // same as "looking in the wrong place". It now always sits near the top of Today, with 0 too.
   const emptyCard = () => h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: 0 waiting'), ownFixLine(),
-    h('p',{class:'small muted'},'Staff questions, time fixes and time-off asks show here, for the owner and managers. ', h('a',{href:'#/asked'},'Open Asked of you ›')));
+    h('p',{class:'small muted'}, h('span',{class:'teach'},'Staff questions, time fixes and time-off asks show here, for the owner and managers. '), h('a',{href:'#/asked'},'Open Asked of you ›')));
   const setupFirst = () => S().tier === 'owner' && A.quickStartLeft && A.quickStartLeft(); // a brand-new store: setup leads
   const okWaiting = () => [A.okRows, A.drawerOKRows, A.teamOKRows].some(f => f && f().length); // wave 6 roles: owner OKs
   A.askedCard = () => (!isMgr() ? null : openAsks().length || okWaiting() ? askedCard(false) : setupFirst() ? null : emptyCard());
