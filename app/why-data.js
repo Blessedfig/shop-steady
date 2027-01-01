@@ -228,6 +228,8 @@
     phone:['Orders by phone get taken even when everyone is busy, and the deposit comes first.', 'regulars'],
     events:['Events are why people come in person. Planning ahead fills the seats; logging them builds your impact report.', 'community'],
     signups:['A name on the list is a person who comes back for the event, and a book club copy sold ahead.', 'community'],
+    gift:['A gift card or store credit is money the customer already has with you. Keeping each balance here means the right amount every time, used a bit at a time, with no guessing from paper.', 'cash'],
+    giftlist:['Unused cards are money the store owes, not income. One list says how much, how old, and who can still spend it.', 'cash'],
     impact:['Proof that the store matters to the town, for grants, the city and the paper.', 'community'],
     social:['Posts keep the store in people\'s week between visits.', 'community'],
     socialhub:['Posting, answering and checking what worked usually means five apps and five logins, so it slips. One screen shows what went out this week, who is waiting for an answer and what to post next, and only the person the owner picked has to look.', 'community'],

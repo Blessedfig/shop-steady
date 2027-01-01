@@ -10,7 +10,7 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen','gift']; // 'catalog' is shared separately by count.js
   // Wave 11 (zv344 #5, #7): the app's own bookkeeping (screen counts, timings, guide ticks). They still sync, but are not
   // offered in Undo a wipe and don't count as changes waiting to send.
   const SYSTEM = ['trial','timing','guideDone'];

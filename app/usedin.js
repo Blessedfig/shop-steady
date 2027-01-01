@@ -563,6 +563,7 @@
         bits.push(v.drawer === 'logged' ? 'On the drawer\'s Paid out list.' : v.drawer === 'later' ? 'The closing count lists it as paid out.' : v.drawer === 'none' ? 'Nobody has the drawer counted in, so tell whoever counts it next.' : ''); }
       if (bookExp(v)) bits.push('In Expenses.');
     }
+    if (+c.credit > 0 && A.giftFromVisit) bits.push(A.giftFromVisit(v)); // feature 3: an entry on the store credit list
     return bits.filter(Boolean).join(' ');
   }
   // Cash paid goes in Expenses once (its id comes from the visit). Expenses are managers' and the owner's only, so a
@@ -582,7 +583,7 @@
       h('p',{class:'small'}, h('a',{href:'#/usedin'}, '← Price used books')));
     if (mgr){ const n = m.visits.filter(bookExp).length; if (n){ A.save(); booked = {n, at:Date.now(), who:whoKey()}; }
       if (Date.now() - booked.at < 6e4 && booked.who === whoKey()) v.append(h('p',{class:'msg', role:'status'}, 'Added ' + booked.n + ' cash buy' + (booked.n === 1 ? '' : 's') + ' by the team to Expenses (Inventory purchases).')); }
-    v.append(hint(mgr ? 'One row per seller. The seller\'s name, phone and what was paid are for managers and the owner only. Cash buys go in Expenses as Inventory purchases; store credit stays on the owed list until they use it.'
+    v.append(hint(mgr ? 'One row per seller. The seller\'s name, phone and what was paid are for managers and the owner only. Cash buys go in Expenses as Inventory purchases; store credit goes on the Gift cards and store credit list, and they spend it a bit at a time.'
       : 'Only your own visits show here. What was paid is on the drawer\'s Paid out list; the owner and managers keep the rest.'));
     const V = mgr ? m.visits : m.visits.filter(mine);
     // waiting for the owner's OK
@@ -598,11 +599,7 @@
         t.n ? h('p',null, t.n + ' visit' + (t.n === 1 ? '' : 's') + ' · ' + bookWord(t.books) + ' taken · ' + money(t.cash) + ' cash · ' + money(t.credit) + ' store credit' + (t.donated ? ' · ' + bookWord(t.donated) + ' donated' : ''))
           : h('p',{class:'muted small'}, 'No buying visits yet this month.'),
         t.pct != null ? h('p',{class:'small'}, 'On average we paid ' + t.pct + '% of our sticker price.') : null));
-      const owed = m.visits.filter(x => x.status === 'done' && x.cost && +x.cost.credit > 0 && !x.cost.creditUsed);
-      if (owed.length) v.append(h('div',{class:'card ub-owed'}, h('h2',null,'Store credit owed: ' + money(owed.reduce((a, x) => a + (+x.cost.credit || 0), 0))),
-        owed.map(x => h('div',{class:'item'}, h('b',null, (x.cost.seller || 'Seller') + ': ' + money(x.cost.credit)), h('span',{class:'small'}, 'given ' + A.fmtDate(x.day) + ' by ' + x.by),
-          h('button',{class:'linkbtn small', type:'button', onclick:() => { x.cost.creditUsed = today(); x.cost.usedBy = A.me(); A.save(); toast('Marked used: ' + money(x.cost.credit) + ' for ' + (x.cost.seller || 'the seller')); A.route(); }}, 'They used it'))),
-        h('p',{class:'small muted'}, 'Note: this is a simple owed list. A full store credit list (balances used a bit at a time at the register) waits on the owner\'s pick.')));
+      if (A.giftOwedCard) v.append(A.giftOwedCard()); // feature 3: the real store credit list (gift.js), balances used a bit at a time
     }
     const rows = V.filter(x => x.status !== 'ask').slice(0, 80);
     v.append(h('div',{class:'card ub-visits'}, h('h2',null, mgr ? 'Every visit' : 'Your visits'),
