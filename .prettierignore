@@ -45,6 +45,8 @@ mobile/ios/
 !app/decide.js
 !app/events.js
 !app/gift.js
+!app/openshop.js
+!tests/openshop-f5-test.js
 !app/fix.js
 !app/handoff.js
 !app/hiretrust.js

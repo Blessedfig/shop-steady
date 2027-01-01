@@ -190,6 +190,7 @@
     'independence.js',
     'firststock-data.js',
     'firststock.js',
+    'openshop.js',
     'changeline-data.js',
     'changeline.js',
     'trial.js',

@@ -229,6 +229,7 @@
     events:['Events are why people come in person. Planning ahead fills the seats; logging them builds your impact report.', 'community'],
     signups:['A name on the list is a person who comes back for the event, and a book club copy sold ahead.', 'community'],
     gift:['A gift card or store credit is money the customer already has with you. Keeping each balance here means the right amount every time, used a bit at a time, with no guessing from paper.', 'cash'],
+    openshop:['Most trouble in a new store comes from doing a step too early: a lease before the numbers, stock bought on terms before it sells. One path in order, with a "when not to" for each stage, keeps the big money for last.', 'decisions'],
     giftlist:['Unused cards are money the store owes, not income. One list says how much, how old, and who can still spend it.', 'cash'],
     impact:['Proof that the store matters to the town, for grants, the city and the paper.', 'community'],
     social:['Posts keep the store in people\'s week between visits.', 'community'],
