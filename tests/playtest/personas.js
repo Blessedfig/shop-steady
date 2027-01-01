@@ -3754,6 +3754,19 @@ Object.assign(module.exports, {
   p42: {port:48278, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p42', clock:'10:20', group:'book',
     who:'Ruth, 44, store manager; a publisher box arrived crushed, 4 books damaged and 3 missing, with two of them for customer orders.',
     week:['Check in the box and record what came, damaged and missing.','File the damage and shortage claim with the vendor.','Tell the customers whose books are affected.','Make sure the store is not billed for what never came.','Close it out when the credit arrives.']},
+  // Jan 2 pass 19 angles: p43 owner taking local-author books on consignment, p44 manager running a big manga release with pre-orders, p45 nervous clerk on phone calls and holds, p46 owner starting a weekly storytime and a teacher discount.
+  p43: {port:48279, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p43', clock:'19:10', group:'book',
+    who:'Carl, 61, owner; three local authors want to leave their self-published books on consignment, paid monthly on what sells.',
+    week:['Decide the consignment terms and write them down.','Take the books in and know whose they are.','Sell them and keep them apart from store stock.','Pay each author monthly with a clear statement.','Handle a book that sits for 90 days.']},
+  p44: {port:48280, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p44', clock:'09:00', group:'book',
+    who:'Jess, 29, manager; a hugely popular manga volume comes out next Tuesday, 40 people want pre-orders and the publisher may short the store.',
+    week:['Take and track pre-orders with deposits.','Order enough and know what is coming.','Decide who gets copies if the box is short.','Run release day at the counter.','Tell everyone when their copy is ready and close it out.']},
+  p45: {port:48281, email:'staff@test.local', device:tablet, seed:'lived', db:'pt_p45', clock:'13:30', group:'book',
+    who:'Theo, 22, clerk in his third week, nervous on the phone; today callers ask if a book is in stock, want one held, and one wants it shipped.',
+    week:['Answer "do you have this book?" on the phone quickly.','Put a book on hold for a caller and set it aside.','Take a phone order to ship.','Know what to say when he does not know.','Leave a clear note for the next shift.']},
+  p46: {port:48282, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p46', clock:'20:40', group:'book',
+    who:'Ana, 39, owner starting a Saturday kids storytime every week and a teacher discount, and wants to know if either brings in money.',
+    week:['Plan the weekly storytime and who runs it.','Set up the teacher discount the right way at the register.','Tell customers about both.','Track whether storytime Saturdays sell more.','Decide after 8 weeks whether to keep them.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
