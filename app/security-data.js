@@ -134,6 +134,7 @@
 
   // Other kinds of business: what changes. Matched by the store's business type (security.js fitFor).
   const FIT = {
+    games:{t:'Game and card shops', p:['Singles are small, worth a lot and easy to palm. Keep the good ones in a locked case, and hand over one binder or a few cards at a time.', 'Booster packs and sealed boxes belong behind the counter or in plain sight of it. Empty wrappers on a shelf? Move that shelf first.', 'Buying used cards? Write down who sold them and what you paid, every time. Stolen collections do get offered to shops.', 'A full game night is when nobody watches the shelves. Close the case, and give one person the floor.']},
     retail:{t:'Shops (books, gifts, clothes, games, hardware)', p:['The door and the register cameras come first; then the shelf your counts say loses the most.', 'Clothing adds fitting rooms: count items in and out, and never a camera inside them.']},
     grocery:{t:'Grocery, convenience and liquor stores', p:['Late hours and cash raise robbery risk: low cash in the drawer, a drop safe, a visible counter, and the Safety course\'s hand-it-over rule.', 'Age-restricted goods behind the counter. A camera over the register settles "I gave you a twenty" in seconds.'], ids:['faulkner2001']},
     cafe:{t:'Cafés and food counters', p:['Theft here is mostly at the register and the back door: voids, comps, cash, and deliveries. Point the cameras there more than at the seating.', 'Shoplifting matters little; staff theft and errors matter more. Split the cash jobs.']},
@@ -141,7 +142,7 @@
     rentals:{t:'Short-term rentals', p:['No indoor cameras (Airbnb bans them). Outdoor cameras at the entrance only, disclosed in the listing with their location, never looking inside.', 'A noise monitor (decibels only, no recording) in common space is allowed if disclosed.'], ids:['airbnb2024']},
     lot:{t:'Car lots and outdoor yards', p:['This is where cameras have their best record: parking areas. Lighting plus cameras on the lot, and a locked key box with a sign-out log.'], ids:['piza2019']}
   };
-  const FIT_MATCH = [[/book|retail|gift|cloth|apparel|boutique|game|toy|hardware|thrift|antique|record|music|craft|florist|pet|bike|outdoor|pharm|beauty/i, 'retail'],
+  const FIT_MATCH = [[/^games?$|\bgame (and|shop|store)/i, 'games'], [/book|retail|gift|cloth|apparel|boutique|game|toy|hardware|thrift|antique|record|music|craft|florist|pet|bike|outdoor|pharm|beauty/i, 'retail'],
     [/grocer|convenien|liquor|market|gas|deli/i, 'grocery'], [/cafe|café|coffee|food|restaurant|bakery|bar|brew|diner|kitchen/i, 'cafe'],
     [/clean|service|repair|salon|barber|spa|lawn|plumb|electric|handy|care/i, 'services'], [/rental|stay|airbnb|lodg|bnb|apartment|unit/i, 'rentals'], [/car|auto|lot|vehicle|dealer|storage|yard/i, 'lot']];
 

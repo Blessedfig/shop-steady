@@ -2744,8 +2744,8 @@
     if (d >= from && d <= to) ((X().checks[k] || {})._temps || []).forEach(r => out.push(Object.assign({d}, r))); }); return out.sort((a, b) => String(b.at).localeCompare(String(a.at))); };
   const tempText = f => f.map(n => n+'°F').join(', '), tooWarm = f => (f || []).some(n => n > COLD);
   const warmBox = f => h('div',{class:'msg err cl-warm',role:'alert'}, h('b',{style:'color:var(--red)'}, 'Too warm: '+tempText(f.filter(n => n > COLD))+'. Cold food stays at 41°F or colder. This step stays open until a good reading.'),
-    h('ol',{class:'small'}, ['Move the food to a fridge that reads 41°F or colder, or onto ice.', 'Don\'t serve or throw out anything yet. Tell the owner or manager now; they decide.', 'Check the door is shut and the fridge is on.', 'Take a new reading after it is fixed.'].map(t => h('li',null,t))),
-    h('a',{class:'small',href:'#/away/cooler'},'What to do when a cooler is warm ›'));
+    h('ol',{class:'small'}, (A.warmSteps ? A.warmSteps() : []).map(t => h('li',null,t))),
+    h('a',{class:'small',href:'#/away/coolwarm'},'What to do when a cooler is warm ›'));
   const tempBox = go => { const last = tempsOf(addDays(today(), -14), today())[0], rows = h('div'), min = () => rows.children.length;
     const add = () => { const t = h('input',{type:'number',step:'0.1',inputmode:'decimal',style:'max-width:7rem'}); const l = h('label',{class:'f small'}, h('span',null,''), t); rows.append(l); name(); return t; };
     const name = () => { [...rows.children].forEach((l, i) => { l.firstChild.textContent = min() > 1 ? 'Fridge '+(i + 1)+', in °F' : 'What does it read, in °F?'; }); less.hidden = min() < 2; };

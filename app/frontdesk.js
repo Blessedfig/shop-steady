@@ -1147,7 +1147,7 @@
     if (on.text){ const fn = String(A.me() || '').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''), parts = on.text.split(/\s*(?:[;,·\n]|\bor\b)\s*/i).filter(Boolean);
       const keep = fn.length > 1 ? parts.filter(x => !new RegExp('\\b'+fn+'\\b', 'i').test(x)) : parts;
       on.text = keep.length === parts.length ? on.text : keep.join(' · '); }
-    const textCard = on.text ? h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.')) // round 6: locked out at 6:45 with no number
+    const textCard = on.text ? h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'), A.callBoss && A.callBoss().length ? h('span',{class:'row callboss'}, A.callBoss().map(([t, href]) => h('a',{class:'btn ghost sm',href}, t))) : null) // round 6: locked out at 6:45 with no number
       : on.pinHid && A.pinHideNote ? h('div',{class:'card soft'}, A.pinHideNote()) : null; // wave 10 (zv336 #4)
     if (textCard && !mgr) v.append(textCard); // a manager's note box leads; the number goes under it
     // w23 (a08, a09): the app fills the note from what it knows changed today (shifts, time fixes, time off); they edit it

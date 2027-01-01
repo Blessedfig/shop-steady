@@ -177,7 +177,6 @@
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     { const u = A.firstAnswer && A.firstAnswer(q); if (u) return u; } // k1 (away.js): unsafe at a job, the kind's own topics, the owner's rules, profit, cover
-    if (/\bhelp\b[^?.!]{0,20}\b(pick|choose|find)\b[^?.!]{0,10}\bgame\b/.test(s) && A.suits && A.suits({only:['games']})) return {t:'🎲 Ask four things:\n1. How many will play?\n2. How old are they?\n3. How long do they want to play?\n4. What game did they like before?\nThen show two games, not ten, and say which one you would pick.', acts:[]};
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
     // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
@@ -222,7 +221,8 @@
       if (A.changeFor && am.length === 2 && /\b(change|cash|paid|pays|paying|gave|gives|hand(s|ed)?|bill|owe)\b/.test(s) && !/\b(refund\w*|discount|deposit|return\w*|off|percent|limit|split|half|each|invoic\w*)\b|\bnet[- ]?\d+\b|%/.test(s)){
         const g = Math.max(...am), t = Math.min(...am), r = A.changeFor(t, g); A.changePre = {t, g};
         const acts = A.viewOn('ringup') ? [['🧮 Open the change helper','#/ringup/change'], ['Other way round? (total '+A.money(g)+')', () => { A.changePre = {t:g, g:t}; location.hash = '#/ringup/change'; A.route(); }]] : [];
-        if (r && r.change != null) return {t:'Change: '+A.money(r.change)+'\n(Total '+A.money(t)+', they handed you '+A.money(g)+'.)'+(r.change ? '\nGive: '+r.parts.join(', ')+'.' : '\nIt\'s exact: no change.')
+        const big = !(A.words && A.words().isBook) && [50, 100].includes(g) ? 'Check the $'+g+' first: feel it, tilt it, and hold it to the light for the strip. Keep it on top of the drawer until the change is counted.\n' : ''; // k12
+        if (r && r.change != null) return {t:big+'Change: '+A.money(r.change)+'\n(Total '+A.money(t)+', they handed you '+A.money(g)+'.)'+(r.change ? '\nGive: '+r.parts.join(', ')+'.'+(big && /\$20/.test(r.parts.join()) ? ' Short on twenties? Use tens.' : '') : '\nIt\'s exact: no change.')
           +(r.steps.length ? '\nCount it back (say it, or show each piece): "'+A.money(t)+'... '+r.steps.join('... ')+'."' : ''), acts}; }
       if (A.changeFor && am.length === 1 && /\b(work out|give|make|count|what) (the )?change\b|\bchange (for|from)\b/.test(s))
         return {t:'I need two amounts: the total, and what they handed you. For example: "$18.25, they gave $50".', acts:A.viewOn('ringup') ? [['🧮 Open the change helper','#/ringup/change']] : []}; }
