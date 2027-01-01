@@ -6206,7 +6206,8 @@ begin
   if jsonb_typeof(d) is distinct from 'object' then d := '{}'::jsonb; end if;
   loc := case when jsonb_typeof(d -> p_site) = 'object' then d -> p_site else '{}'::jsonb end;
   g := case when jsonb_typeof(loc -> 'gcc') = 'object' then loc -> 'gcc' else '{}'::jsonb end;
-  if coalesce(g #>> array[p_id, 'ph'], '') <> '' then return false; end if;
+  -- the same phone sent again (the first answer got lost on the way) is kept already; another one never replaces it
+  if coalesce(g #>> array[p_id, 'ph'], '') <> '' then return g #>> array[p_id, 'ph'] = ph; end if;
   if (select count(*) from jsonb_object_keys(g)) >= 5000 then return false; end if;
   g := g || jsonb_build_object(p_id, case when jsonb_typeof(g -> p_id) = 'object' then g -> p_id else '{}'::jsonb end || jsonb_build_object('ph', ph));
   d := d || jsonb_build_object(p_site, loc || jsonb_build_object('gcc', g));

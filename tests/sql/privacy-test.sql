@@ -121,6 +121,7 @@ do $$
 declare n int;
 begin
   if not public.cust_phone_add('main', 'wab12cd', '(608) 555-0142') then raise exception 'front desk could not add an ask''s phone'; end if;
+  if not public.cust_phone_add('main', 'wab12cd', '(608) 555-0142') then raise exception 'a phone sent twice was called lost'; end if;
   if public.cust_phone_add('main', 'wab12cd', '608-555-0199') then raise exception 'front desk changed a phone already kept'; end if;
   if public.cust_phone_add('main', 'wold1', '608-555-0199') then raise exception 'front desk replaced an older phone'; end if;
   if public.cust_phone_add('main', 'gc1', '608-555-0199') then raise exception 'front desk wrote under a gift card'; end if;
