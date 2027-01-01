@@ -331,16 +331,24 @@
   async function shareCat() {
     if (!shared() || !CAT) return;
     const items = Object.entries(CAT.items).map(([k, it]) => [k, it.t, it.vendor || '']);
-    const { data: row } = await A.sb.from('app_docs').select('version').eq('key', 'catalog').maybeSingle();
-    const { error } = await A.sb.rpc('save_doc', {
-      p_key: 'catalog',
-      p_data: { items, codes: CAT.codes, at: new Date().toISOString() },
-      p_base: row ? row.version : 0,
-    });
-    if (error) toast('The product list could not be shared with the other phones: ' + error.message);
+    const s = S().count || {};
+    const v = await A.sb.from('app_docs').select('version').eq('key', 'catalog').maybeSingle(),
+      row = v.data;
+    const { error } = v.error
+      ? v
+      : await A.sb.rpc('save_doc', {
+          p_key: 'catalog',
+          p_data: { items, codes: CAT.codes, at: new Date().toISOString() },
+          p_base: row ? row.version : 0,
+        });
+    // Loaded with no connection: it works on this device now, and goes to the other phones once the signal is back
+    s.shareLater = !!(error && A.netFail(error));
+    A.save(true);
+    if (s.shareLater) toast('The product list is on this device. The other phones get it once there is a connection.');
+    else if (error) toast('The product list could not be shared with the other phones: ' + A.plain(error.message));
   }
   async function fetchCat() {
-    if (!shared() || Object.keys(CAT.items).length) return false;
+    if (!shared() || navigator.onLine === false || Object.keys(CAT.items).length) return false;
     const { data: row } = await A.sb.from('app_docs').select('data').eq('key', 'catalog').maybeSingle();
     if (!row || !row.data || !row.data.items) return false;
     row.data.items.forEach(([k, t, vendor]) => {
@@ -459,14 +467,34 @@
     );
     const wait = h('p', { class: 'muted' }, 'Loading…');
     v.append(wait);
-    loadCat()
-      .then(() => fetchCat().catch(() => false))
-      .then(() => {
-        wait.remove();
-        syncRound();
-        render(v);
-      });
+    loadCat().then(() => {
+      // Scanning works with no list and no connection, so the screen never waits for the download
+      fetchCat()
+        .then(got => {
+          const a = document.activeElement;
+          if (
+            got &&
+            v.isConnected &&
+            /^#\/count/.test(location.hash) &&
+            !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value)
+          )
+            A.route();
+        })
+        .catch(() => {});
+      if (S().count && S().count.shareLater && navigator.onLine !== false) shareCat().catch(() => {});
+      wait.remove();
+      syncRound();
+      render(v);
+    });
   }
+  window.addEventListener('online', () =>
+    setTimeout(() => {
+      if (S().count && S().count.shareLater)
+        loadCat()
+          .then(shareCat)
+          .catch(() => {});
+    }, 4000),
+  );
   function render(v) {
     const c = C(),
       isMgr = MGR.includes(S().tier),
