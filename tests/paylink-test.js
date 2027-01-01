@@ -70,7 +70,7 @@ const types = {
   const HOME = 'http://127.0.0.1:' + server.address().port,
     b = await pw.chromium.launch(),
     LINK = 'https://good-books.myshopify.com/61234567890/invoices/0123456789abcdef0123456789abcdef';
-  const open = async (text, reply) => {
+  const open = async (text, reply, shelf = 1) => {
     const ctx = await b.newContext({
       viewport: { width: 390, height: 844 },
       deviceScaleFactor: 2,
@@ -82,12 +82,12 @@ const types = {
     await page.goto(HOME + '/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && window.SSPayLink && document.querySelector('main .view'));
     await page.evaluate(
-      ({ reply, LINK }) => {
+      ({ reply, LINK, shelf }) => {
         const s = SSApp.state();
         s.tier = 'owner';
         s.inv[s.site] = [
           { t: 'After God, Vol. 1', isbn: '9781974700004', have: 0, price: 14.99, cost: 7, vendor: 'VIZ' },
-          { t: 'Ready Player One', isbn: '9780307887443', have: 1, price: 18, cost: 9, vendor: 'Crown' },
+          { t: 'Ready Player One', isbn: '9780307887443', have: shelf, price: 18, cost: 9, vendor: 'Crown' },
         ];
         SSApp.save(true);
         window.__calls = [];
@@ -109,7 +109,7 @@ const types = {
         SSApp.sb = { from: () => none, rpc: () => none, functions: { invoke } };
         location.hash = '#/fast';
       },
-      { reply, LINK },
+      { reply, LINK, shelf },
     );
     await page.getByLabel('What do they want').fill(text);
     await page.waitForSelector('.fastsay');
@@ -171,6 +171,89 @@ const types = {
   ok(/Order from/.test(await page.locator('main').innerText()), 'screen: now the seller’s order is ready');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'pay-3-paid.png'), fullPage: true });
   ok(!page.errs.length, 'screen: no errors ' + page.errs.join(' | '));
+  await page.context().close();
+
+  // the same book again for the same person: asked before a link is made
+  const calls = pg => pg.evaluate(() => window.__calls.filter(c => c.action === 'paylink').length);
+  const had = pg =>
+    pg.evaluate(() => {
+      SSApp.peopleData().customers[SSApp.state().site].push({
+        id: 'had',
+        n: 'Pat',
+        phone: '715-555-0100',
+        orders: [
+          {
+            id: 'h1',
+            item: 'After God, Vol. 1 (9781974700004)',
+            status: 'Ordered',
+            ven: 'Big House',
+            orderRef: '700300',
+            at: '2026-12-28',
+            when: { Ordered: '2026-12-29' },
+            price: 14.99,
+          },
+        ],
+      });
+      SSApp.save(true);
+    });
+  const ask = pg => pg.locator('.card.warn', { hasText: 'already has' });
+  page = await open(talk);
+  await had(page);
+  await pay(page).click();
+  await ask(page).waitFor();
+  await pay(page).click();
+  if (OUT) await page.screenshot({ path: path.join(OUT, 'pay-4-twice.png'), fullPage: true });
+  ok(
+    /ordered from Big House on Dec 29, order 700300/.test(await ask(page).innerText()) &&
+      (await ask(page).count()) === 1 &&
+      (await calls(page)) === 0,
+    'repeat: the first order shows, and no link is made yet, even on a second tap',
+  );
+  await ask(page).getByRole('button', { name: 'Yes, add another copy' }).click();
+  await page.locator('.paycode').waitFor();
+  ok((await calls(page)) === 1 && (await orders(page)).length === 1, 'repeat: a second copy on purpose gets its link');
+  ok(!page.errs.length, 'repeat: no errors ' + page.errs.join(' | '));
+  await page.context().close();
+
+  page = await open(talk);
+  await had(page);
+  await pay(page).click();
+  await ask(page).getByRole('button', { name: 'No, don’t save it' }).click();
+  await page.waitForFunction(() => location.hash === '#/trace');
+  ok((await calls(page)) === 0 && !(await orders(page)).length, 'repeat: not wanted, so no link and nothing saved');
+  await page.context().close();
+
+  page = await open(talk);
+  await had(page);
+  const till = pg => pg.evaluate(() => ((SSApp.state().wants || {}).till || []).length);
+  await page.getByRole('button', { name: 'Send to the register' }).click();
+  await ask(page).waitFor();
+  const before = await till(page);
+  await ask(page).getByRole('button', { name: 'Yes, add another copy' }).click();
+  await page.getByText('Waiting at the register').waitFor();
+  ok(before === 0 && (await till(page)) === 1, 'repeat: the register gets it only after the same question');
+  await page.context().close();
+
+  page = await open(
+    talk.replace('volume one for me', 'volume one and Ready Player One for me'),
+    '',
+    0, // none on the shelf, so both are ordered
+  );
+  await had(page);
+  await pay(page).click();
+  await page.evaluate(() => (SSApp.demo = true)); // the prices are looked up again from the sample stock
+  await ask(page).getByRole('button', { name: 'No, take that one off' }).click();
+  await ask(page).waitFor({ state: 'detached' });
+  await page.waitForSelector('.fastsay');
+  await page.evaluate(() => (SSApp.demo = false));
+  await pay(page).click();
+  await page.locator('.paycode').waitFor();
+  mine = await orders(page);
+  ok(
+    mine.length > 0 && mine.every(x => /Ready Player One/.test(x.item)),
+    'repeat: only that book comes off: ' + mine.map(x => x.item).join(', '),
+  );
+  ok(!page.errs.length, 'repeat: no errors ' + page.errs.join(' | '));
   await page.context().close();
 
   page = await open(talk);
