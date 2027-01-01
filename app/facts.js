@@ -291,7 +291,7 @@
   // fixw40 (r01): state minimum wage per hour, only where read on the state's own labor site (Dec 31, 2026; sources
   // in docs/improve/labor-sources.md). [from, rate] oldest first. Others: the federal $7.25 and "check yours".
   const MINW = {WI:[['2009-07-24', 7.25]], TX:[['2009-07-24', 7.25]], IL:[['2025-01-01', 15]],
-    MN:[['2026-01-01', 11.41], ['2027-01-01', 11.87]], OH:[['2027-01-01', 11.40]]};
+    MN:[['2026-01-01', 11.41], ['2027-01-01', 11.87]], OH:[['2027-01-01', 11.40]], MI:[['2027-01-01', 15]]};
   // {r, from, next: {r, from} | null, label} for the store's state on day d (today), or null when not known
   A.stateMinWage = (code, d) => { const ts = taxState(), c = String(code || ts.code || '').toUpperCase(), l = MINW[c];
     if (!l) return null; d = d || A.isoDay(new Date());

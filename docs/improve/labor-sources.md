@@ -17,6 +17,7 @@ Dec 31, 2026 (fixw40, r01): five states' minimums are in `app/facts.js` (MINW, `
 | Illinois | $15.00 | https://labor.illinois.gov/mwl ("$15.00 per hour for workers 18 years of age and older") | no 2027 change on the page |
 | Minnesota | $11.41 (2026), $11.87 from Jan 1, 2027 | https://www.dli.mn.gov/campus-connect/minimum-wage-2026 and https://dli.mn.gov/news/minimum-wage-rate-adjusted-inflation-jan-1-2027 ("$11.87 an hour for all employers in the state") | one rate for all employers |
 | Ohio | $11.40 from Jan 1, 2027 | https://dam.assets.ohio.gov/image/upload/com.ohio.gov/DICO/WageAndHour/2027_Minumum_Wage_Poster.pdf ("A Minimum Wage of $11.40 per hour"; employers grossing under $419,000 pay the federal rate) | the 2026 rate was not read on an official page, so before Jan 1, 2027 the app names only the 2027 rate |
+| Michigan | $15.00 from Jan 1, 2027 | https://www.michigan.gov/leo/news/2026/12/03/michigan-minimum-wage-set-to-increase-on-jan-2027 and https://www.michigan.gov/leo/bureaus-agencies/ber/wage-and-hour/min-wage ("Effective January 1, 2027, the minimum wage rate is $15.00 per hour") | read Jan 1, 2027. Lower: ages 16 and 17 $12.75, tipped $6.30, training wage $4.25 under 20 for the first 90 days, so the pay check asks and never blocks |
 Add a state only after reading it on that state's own labor site, and list it here.
 
 # Payroll tax due dates: sources

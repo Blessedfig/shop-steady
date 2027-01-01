@@ -322,16 +322,35 @@
   }
   const newOnes = list => list.filter(p => !A.bringStaff.find(p.n));
   const lowPay = list => list.filter(p => p.rate && p.rate < 7.25);
-  const lowLine = list =>
-    lowPay(list).length
-      ? line(
-          'Pay below $7.25 an hour is left empty for you to check: ' +
-            lowPay(list)
-              .map(p => p.n)
-              .join(', ') +
-            '.',
+  const lowLine = list => {
+    const low = lowPay(list),
+      under = underState(list.filter(p => !low.includes(p)));
+    return low.length || under
+      ? h(
+          'div',
+          null,
+          low.length
+            ? line('Pay below $7.25 an hour is left empty for you to check: ' + low.map(p => p.n).join(', ') + '.')
+            : null,
+          under,
         )
       : null;
+  };
+  // kept as the file has it (some people may be paid less), but said: below the store's own state minimum wage
+  function underState(list) {
+    const m = A.stateMinWage ? A.stateMinWage() : null,
+      low = m && m.r ? list.filter(p => p.rate && p.rate < m.r) : [];
+    return low.length
+      ? line(
+          m.label +
+            "'s minimum wage is " +
+            A.money(m.r) +
+            ' an hour. Below it in this file: ' +
+            low.map(p => p.n).join(', ') +
+            ". Check their pay on Team. Some teens, new hires, people who get tips or small stores have a lower one: your state's labor office says.",
+        )
+      : null;
+  }
   const pinLine = () =>
     line('They come in without a PIN or a login. Give each person a PIN on Team so they can clock in.');
 

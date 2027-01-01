@@ -252,7 +252,11 @@
   // fixw32 (a04): someone who gets tips ("Gets tips" on Change pay) may be paid a tipped wage: federal $2.13, Wisconsin
   // $2.33 (DWD), if wage + tips reach $7.25 an hour. Other states: we don't have their figure, so "check".
   function payOk(rate, nm, start, tipped){
-    if (!(rate > 0) || rate >= MINW) return {};
+    if (!(rate > 0)) return {};
+    if (rate >= MINW){ // at or over the federal minimum: under the store's own state's, where we have read it (facts.js)
+      const m = A.stateMinWage ? A.stateMinWage('', start > today() ? start : today()) : null;
+      if (tipped || !m || !(m.r > rate)) return {};
+      return confirm(money(rate)+'/h is below '+m.label+'\'s minimum wage of '+money(m.r)+'. '+(m.label === 'Ohio' ? 'A store grossing under $419,000 a year may pay less. ' : 'Some teens, new hires or people who get tips may be paid less: check your state\'s labor office. ')+'Save it anyway?') ? {} : null; }
     const wi = A.taxState && A.taxState().wi, until = addDays(start || today(), 90);
     // Wisconsin: $2.13 only as the tipped opportunity wage (under 20, first 90 days), else $2.33
     if (tipped && rate >= 2.13) return confirm('Tipped wage: '+money(rate)+'/h is allowed '+(!wi ? 'federally (at least $2.13/h)' : rate >= 2.33 ? 'in Wisconsin (at least $2.33/h)'
@@ -2197,6 +2201,7 @@
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16',onchange:e => { if (e.target.checked && f.elements.a1617.checked){ f.elements.a1617.checked = false; f.elements.a1617.dispatchEvent(new Event('change')); } }})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check '+(A.teenRule ? A.teenRule().nm : 'your state')+'\'s rules for that age)', A.teenLink ? h('span',{class:'small',style:'display:block'}, A.teenLink()) : null),
         h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'text',name:'rate',inputmode:'decimal'}))),
+        S().tier === 'owner' && A.taxState && !A.taxState().picked ? h('p',{class:'small muted askstate'}, 'The minimum wage depends on your state. ', h('a',{href:'#/bizinfo'}, 'Tell us your state ›')) : null,
         h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
         h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
