@@ -278,7 +278,7 @@
     // find
     const res = h('div',{class:'grid'}), q = h('input',{type:'search', placeholder:'Scan, or type a title or barcode', autocomplete:'off', 'aria-label':'Find an item', style:'min-height:44px'});
     const show = list => { res.textContent = ''; list.forEach(it => res.append(h('button',{class:'btn quiet', type:'button', style:'justify-content:space-between;min-height:44px', onclick:() => { addItem(it); A.route(); }},
-      h('span',null, it.t + (it.a ? ' · ' + it.a : '')), h('b',null, money(Number(it.price) || 0) + (it.have != null ? '  (' + it.have + ' here)' : ''))))); };
+      h('span',null, it.t + (it.a ? ' · ' + it.a : '')), h('b',null, money(Number(it.price) || 0) + (it.have != null && !(A.notCounted && A.notCounted(it)) ? '  (' + it.have + ' here)' : ''))))); };
     q.addEventListener('input', () => show(find(inv(), q.value)));
     q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const hit = find(inv(), q.value); if (hit.length === 1){ addItem(hit[0]); A.route(); } else if (!hit.length) toast('Not in Inventory. Add it as a one-off line below.'); } });
     if (A.scanner) A.scanner.listen(q, code => { const hit = find(inv(), code); if (hit.length){ addItem(hit[0]); A.route(); } else { toast('Not in Inventory: ' + code + '. Add it as a one-off line.'); if (A.scanner.beep) A.scanner.beep(false); } });

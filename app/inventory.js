@@ -18,12 +18,18 @@
   }
   // Reorder suggestion for one item. daysCover = how many days of sales the order should cover after it arrives.
   function reorder(it, daysCover){
-    if (it.src === 'used' || it.src === 'consign') return 0;
+    if (it.src === 'used' || it.src === 'consign' || A.notCounted(it)) return 0;
     const perDay = (it.sold30 || 0) / 30;
     const need = perDay * ((it.lead || 0) + daysCover) + (it.min || 0) - (it.have || 0);
     const pack = it.pack || 1;
     return need > 0 ? Math.ceil(need / pack) * pack : 0;
   }
+  // An item brought in with no count (bringin.js): blank is not 0, so it is never low. A count or a delivery ends it.
+  A.notCounted = it => !!it.uncounted && !(+it.have > 0);
+  // Stock with no cost counts as $0 in what the stock is worth. Said beside that number. (Consigned stock isn't yours.)
+  A.noCostSay = list => { const n = list.filter(it => +it.have > 0 && (it.cost == null || it.cost === '') && it.src !== 'consign').length;
+    return !n ? '' : n === 1 ? '1 item has no cost, so it counts as $0.' : n+' items have no cost, so they count as $0.'; };
+  let look = ''; // what is typed in the stock search: a redraw (a sync landing) keeps it
   // Consignment: what the store owes the consignor for a sale (split = consignor share).
   const owed = (it, salePrice) => +(salePrice * (it.split || 0)).toFixed(2);
 
@@ -59,21 +65,27 @@
         h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : A.VIEWS.bringin && S().tier === 'owner' ? h('a',{class:'btn',href:'#/bringin'},'Bring in a list from another system') : null, cnt ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
       return;
     }
-    const low = list.filter(it => it.have <= it.min && it.src !== 'used');
+    const isLow = it => it.have <= it.min && it.src !== 'used' && !A.notCounted(it), low = list.filter(isLow), noCost = A.noCostSay(list);
     const value = list.reduce((t,it) => t + it.have * (it.cost || 0), 0);
     v.append(h('div',{class:'grid g3'},
       h('div',{class:'card stat'}, h('b',null,String(list.length)), h('span',null,'titles and items')),
       h('div',{class:'card stat warnc'}, h('b',null,String(low.length)), h('span',null,'at or below minimum')),
-      h('div',{class:'card stat good'}, h('b',null,money(value)), h('span',null,'stock at cost'))));
+      h('div',{class:'card stat good'}, h('b',null,money(value)), h('span',null,'stock at cost'), noCost ? h('span',{class:'small nocost'}, noCost) : null)));
 
     const tb = h('tbody');
     list.forEach(it => tb.append(h('tr',null,
       h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, it.a || '', it.isbn ? ' · ISBN '+it.isbn : (it.sku ? ' · '+it.sku : ''), it.tax === false ? ' · no sales tax' : '', it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
       h('td',null, h('span',{class:'chip '+(it.src==='consign'?'amber':it.src==='used'?'grey':'')}, {stock:'New',used:'Used',consign:'Consignment',supply:'Supply'}[it.src]||it.src)),
-      h('td',null, String(it.have), it.have <= it.min && it.src !== 'used' ? h('span',{class:'chip amber'},'low') : null),
+      h('td',null, A.notCounted(it) ? h('span',{class:'muted'},'not counted') : String(it.have), isLow(it) ? h('span',{class:'chip amber'},'low') : null),
       h('td',null, String(reorder(it, days))),
       h('td',null, it.price ? money(it.price) : '—'))));
-    v.append(h('div',{class:'card'}, h('h2',null,'Stock'),
+    // A long list gets a search box. It only hides rows, so what is typed stays put.
+    const find = list.length > 20 ? h('input',{type:'search',maxlength:'80',value:look,placeholder:'Title, ISBN or SKU','aria-label':'Find an item'}) : null, found = h('p',{class:'small muted',role:'status'});
+    const sift = () => { const ws = look.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
+      [...tb.children].forEach((tr, i) => { const it = list[i], t = [it.t, it.a, it.isbn, it.sku, it.barcode, it.cat, it.vendor].join(' ').toLowerCase(); tr.hidden = !ws.every(w => t.includes(w)); if (!tr.hidden) n++; });
+      found.textContent = !ws.length ? '' : n ? n+' of '+list.length+' shown' : 'Nothing here matches that.'; };
+    if (find){ find.addEventListener('input', () => { look = find.value; sift(); }); if (look) sift(); }
+    v.append(h('div',{class:'card'}, h('h2',null,'Stock'), find ? h('label',{class:'f'}, 'Find an item', find) : null, find ? found : null,
       h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Stock table'},
         h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Item'),h('th',null,'Type'),h('th',null,'On hand'),h('th',null,'Suggested order'),h('th',null,'Price'))), tb))));
 
@@ -83,11 +95,12 @@
     const card = h('div',{class:'card'}, h('h2',null,'Suggested orders'),
       h('label',{class:'f'},'Cover this many days of sales after the order arrives',
         h('input',{type:'number',min:'1',max:'90',value:String(days),onchange:e=>{ S().cover = Math.max(1, +e.target.value || 14); A.save(); A.route(); }})));
-    if (!Object.keys(byVendor).length) card.append(h('p',{class:'muted'},'Nothing to order right now.'));
+    if (!Object.keys(byVendor).length) { const out = list.filter(it => isLow(it) && !(it.have > 0) && it.src !== 'consign').length;
+      card.append(h('p',{class:'muted'}, !out ? 'Nothing to order right now.' : 'Nothing to suggest right now. '+(out === 1 ? '1 item is at 0: order it if you still sell it.' : out+' items are at 0: order the ones you still sell.'))); }
     for (const ven in byVendor){
       const rows = byVendor[ven], est = rows.reduce((t,r) => t + r[2]*r[3], 0);
-      card.append(h('div',{class:'item'}, h('b',null,ven), h('div',{class:'small muted'}, rows.length+' lines · about '+money(est)+' at cost'),
-        h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('order-'+ven.replace(/\W+/g,'-').toLowerCase()+'-'+isoDay(new Date())+'.csv','text/csv',toCsv([['ISBN or SKU','Title','Quantity','Unit cost'], ...rows]))},'Download order (.csv)'))));
+      card.append(h('div',{class:'item'}, h('b',null,ven || 'No vendor yet'), h('div',{class:'small muted'}, rows.length+' lines · about '+money(est)+' at cost'),
+        h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('order-'+(ven || 'no-vendor').replace(/\W+/g,'-').toLowerCase()+'-'+isoDay(new Date())+'.csv','text/csv',toCsv([['ISBN or SKU','Title','Quantity','Unit cost'], ...rows]))},'Download order (.csv)'))));
     }
     v.append(card);
     if (!A.demo && A.usesShopify && !A.usesShopify()) v.append(h('details',{class:'card'}, h('summary',null,'Add a product'), addForm()));

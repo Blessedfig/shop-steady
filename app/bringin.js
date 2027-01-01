@@ -209,7 +209,39 @@
         out,
       ),
     );
-    if (src.kind) out.append(...PREVIEW[src.kind](src, spot).filter(Boolean));
+    if (!src.kind) return;
+    const left = leftSay(src);
+    out.append(
+      ...PREVIEW[src.kind](src, spot).filter(Boolean),
+      left
+        ? h(
+            'p',
+            { class: 'small bringleft' },
+            left + ' ',
+            h(
+              'button',
+              {
+                class: 'linkbtn small',
+                type: 'button',
+                onclick: () => {
+                  src.open = true;
+                  draw(spot);
+                  spot.querySelector('.bringcols').scrollIntoView({ block: 'start' });
+                },
+              },
+              'Need it? Say what it is',
+            ),
+          )
+        : '',
+    );
+  }
+  const headOf = (s, i) => s.heads[i].slice(0, 40) || 'column ' + (i + 1) + ' (no heading)';
+  // "Left out: what they like." for the columns that hold something and don't come in
+  function leftSay(s) {
+    const l = R.leftOut(s).map(i => headOf(s, i));
+    return l.length
+      ? 'Left out: ' + l.slice(0, 6).join(', ') + (l.length > 6 ? ' and ' + (l.length - 6) + ' more' : '') + '.'
+      : '';
   }
 
   function columnPicker(spot) {
@@ -227,10 +259,12 @@
         Object.entries(R.PLAIN).map(([k, t]) => h('option', { value: k, selected: k === src.cols[i] ? '' : null }, t)),
       );
     // A meaning with no plain name (an item's code, an order's number) is used by the reader and not up for changing.
-    const rows = src.heads.map((x, i) => ({ x, i })).filter(({ x, i }) => x && R.PLAIN[src.cols[i]]);
+    const rows = src.heads
+      .map((x, i) => ({ x, i }))
+      .filter(({ x, i }) => (x || src.body.some(r => r[i])) && R.PLAIN[src.cols[i]]);
     return h(
       'details',
-      { open: src.open ? '' : null },
+      { class: 'bringcols', open: src.open ? '' : null },
       h('summary', { class: 'small' }, 'Something in the wrong place? Check the columns'),
       h(
         'div',
@@ -238,7 +272,7 @@
         rows.map(({ x, i }) => {
           // Dec 27 (security, v396): a column left out shows no sample value (it may be private).
           const eg = ['skip', 'never'].includes(src.cols[i]) ? '' : (src.body.find(r => r[i]) || [])[i];
-          return h('label', { class: 'f' }, x + (eg ? ' (like "' + eg.slice(0, 30) + '")' : ''), pick(i));
+          return h('label', { class: 'f' }, headOf(src, i) + (eg ? ' (like "' + eg.slice(0, 30) + '")' : ''), pick(i));
         }),
       ),
     );
@@ -273,7 +307,7 @@
           e.currentTarget.disabled = true;
           const r = await save();
           if (!r) return;
-          done = r;
+          done = Object.assign(r, { left: leftSay(src), src });
           src = null;
           A.save();
           A.route();
@@ -386,7 +420,8 @@
       const days = worked.map(c => c.date).sort(),
         total = worked.reduce((a, c) => a + c.h, 0),
         fresh = newOnes(peopleIn(worked)),
-        cutoff = addDays(days[days.length - 1], -45);
+        cutoff = addDays(days[days.length - 1], -45),
+        seen = hereAlready(worked);
       // Someone last seen months ago has probably left: listed, but not ticked.
       fresh.forEach(p => 'on' in p || (p.on = p.last >= cutoff));
       const week = addDays(today(), -new Date(today() + 'T12:00:00').getDay()),
@@ -401,6 +436,7 @@
         line(
           'Kept as a record of old hours. They don’t go into Timesheets or a pay run here, so nobody is paid twice.',
         ),
+        seen ? line(seen) : null,
         thisWeek
           ? h(
               'p',
@@ -423,18 +459,23 @@
           // Two shifts in one day add up. A day brought in before is replaced, so the same file twice changes nothing.
           worked.forEach(c => {
             const k = R.keyOf(c.n);
-            add[k] = add[k] || { n: c.n, d: {} };
+            add[k] = add[k] || { n: c.n, d: {}, p: {} };
             add[k].d[c.date] = Math.round(((add[k].d[c.date] || 0) + c.h) * 100) / 100;
+            // p: what that day's hours paid, kept with pay, so Money can say it isn't in the month (A.bringPay)
+            const pay = c.pay || (c.rate ? c.h * c.rate : 0);
+            if (pay) add[k].p[c.date] = Math.round(((add[k].p[c.date] || 0) + pay) * 100) / 100;
           });
           Object.keys(add).forEach(k => {
             box[k] = box[k] || { n: add[k].n, d: {} };
             Object.assign(box[k].d, add[k].d);
+            box[k].p = Object.assign(box[k].p || {}, add[k].p);
           });
           const r = A.bringStaff.people(fresh.filter(p => p.on));
           return result(
             'hours',
             A.fmtHrs(total * 60) +
               ' of old hours saved.' +
+              (seen ? ' ' + seen : '') +
               (r.ids.length ? ' ' + plural(r.ids.length, 'person', 'people') + ' added to your team.' : ''),
             r.ids.length ? ['#/team', 'Open Team'] : null,
             () => {
@@ -523,7 +564,10 @@
         ),
         fresh = items.filter(x => ![x.code, x.sku, x.t].filter(Boolean).some(k => keys.has(R.keyOf(k)))),
         here = items.length - fresh.length,
-        below = fresh.filter(x => x.below).length;
+        below = fresh.filter(x => x.below).length,
+        blank = fresh.filter(x => x.blank).length,
+        used = fresh.filter(x => x.used).length,
+        noCost = A.noCostSay ? A.noCostSay(fresh) : '';
       if (!fresh.length) return none('Every item in this file is already in Inventory.');
       if (inv().length + fresh.length > MAX_ITEMS)
         return none(
@@ -540,7 +584,12 @@
           h('b', null, plural(fresh.length, 'item') + ' to add.'),
           here ? ' ' + here + ' already here, left as they are.' : '',
         ),
-        ...sampleOf(fresh, x => x.t + ' · ' + A.money(x.price) + ' · ' + x.have + ' on hand'),
+        ...sampleOf(fresh, x => x.t + ' · ' + A.money(x.price) + ' · ' + (x.blank ? 'no count' : x.have + ' on hand')),
+        used ? line(plural(used, 'item') + ' marked used.') : null,
+        noCost ? line(noCost) : null,
+        blank
+          ? line(plural(blank, 'item') + ' with no count in the file. Inventory says "not counted" until you count.')
+          : null,
         noPrice
           ? line(
               plural(noPrice, 'item') +
@@ -562,14 +611,15 @@
                 t: x.t,
                 cat: x.cat,
                 have: x.have,
-                min: 0,
+                min: x.min,
                 sold30: 0,
                 cost: x.cost == null ? null : Math.max(0, x.cost),
                 price: x.price,
                 vendor: x.vendor,
                 lead: 0,
-                src: 'stock',
+                src: x.used ? 'used' : 'stock',
               };
+            if (x.blank) it.uncounted = true;
             if (book) it.isbn = x.code;
             else if (x.code) it.barcode = x.code;
             if (x.tax === false) it.tax = false;
@@ -579,7 +629,7 @@
           const mark = new Set(ids.map(x => x.sku + '|' + x.t));
           return result(
             'items',
-            plural(ids.length, 'item') + ' added to Inventory.',
+            plural(ids.length, 'item') + ' added to Inventory.' + (noCost ? ' ' + noCost : ''),
             ['#/inventory', 'Open Inventory'],
             () => {
               const s2 = S();
@@ -611,7 +661,7 @@
               ' already here.',
           ),
         ),
-        ...sampleOf(p.people, x => [x.n, x.add.phone, x.add.email].filter(Boolean).join(' · ')),
+        ...sampleOf(p.people, x => [x.n, x.add.phone, x.add.email, ...x.add.notes].filter(Boolean).join(' · ')),
         c.nameless ? line(plural(c.nameless, 'row') + ' with no name, left out.') : null,
         p.dropped
           ? line(plural(p.dropped, 'note') + ' left out for looking like health or other private details.')
@@ -713,16 +763,8 @@
             class: 'btn ghost sm',
             type: 'button',
             onclick: () => {
-              const s = S(),
-                here = s.site;
-              s.site = d.site;
-              try {
-                d.undo();
-              } finally {
-                s.site = here;
-              }
-              done = null;
-              A.save();
+              const here = S().site;
+              takeBack(d);
               toast(d.site === here ? 'Taken back.' : 'Taken back at ' + A.setupOf(d.site).name + '.');
               A.route();
             },
@@ -732,15 +774,89 @@
       ),
       h(
         'p',
-        { class: 'small muted' },
-        (d.undoNote ? d.undoNote + ' ' : '') + 'Undo works until you close the app or bring in another file.',
+        { class: 'small bringundo' },
+        (d.undoNote ? d.undoNote + ' ' : '') +
+          'Undo works only until you close the app or pick another file. After that, what you brought in stays.',
       ),
+      d.left && d.site === S().site
+        ? h(
+            'p',
+            { class: 'small bringleft' },
+            d.left + ' ',
+            h(
+              'button',
+              {
+                class: 'linkbtn small',
+                type: 'button',
+                onclick: () => {
+                  takeBack(d);
+                  src = Object.assign(d.src, { open: true });
+                  A.route();
+                },
+              },
+              'Bring it in',
+            ),
+            ' takes this back and opens the file again, so you can say what it is.',
+          )
+        : null,
     );
   }
+  function takeBack(d) {
+    const s = S(),
+      here = s.site;
+    s.site = d.site;
+    try {
+      d.undo();
+    } finally {
+      s.site = here;
+    }
+    done = null;
+    A.save();
+  }
+
+  const oldHours = () => ((S().pay || {}).oldHours || {})[S().site] || {};
+  // The same days brought in before: said, like items and customers already here. They are replaced, never doubled.
+  function hereAlready(cards) {
+    const box = oldHours(),
+      days = new Set(cards.map(c => R.keyOf(c.n) + '|' + c.date)),
+      n = [...days].filter(x => {
+        const [k, d] = x.split('|');
+        return box[k] && d in box[k].d;
+      }).length;
+    if (!n) return '';
+    return n === days.size
+      ? 'All of these hours were already here. Nothing is doubled.'
+      : plural(n, 'day') + ' of these hours ' + (n === 1 ? 'was' : 'were') + ' already here. Nothing is doubled.';
+  }
+  // Old hours between two days and about what they paid, for the line beside a month's profit (daysales.js). Null for
+  // anyone who may not see pay. Hours brought in before pay was kept use that person's pay on Team.
+  A.bringPay = (from, end) => {
+    if (A.demo || A.RANK[S().tier] < A.RANK.manager) return null;
+    const people = (S().pay || {}).people || {};
+    let hours = 0,
+      pay = 0;
+    Object.values(oldHours()).forEach(x => {
+      const per = A.bringStaff && A.bringStaff.find(x.n),
+        rate = per ? +(people[per.id] || {}).rate || 0 : 0;
+      Object.keys(x.d)
+        .filter(d => d >= from && d <= end)
+        .forEach(d => {
+          hours += x.d[d];
+          pay += (x.p || {})[d] || x.d[d] * rate;
+        });
+    });
+    return hours ? { hours, pay } : null;
+  };
+  // One quiet way here from a screen that is still empty. Customers and stock come in from Shopify by themselves, so a
+  // Shopify store isn't offered a file for those (notShopify).
+  A.bringLink = (ask, act, notShopify) =>
+    A.demo || !isOwner() || (notShopify && onShopify())
+      ? null
+      : h('p', { class: 'small bringlink' }, ask + ' ', h('a', { href: '#/bringin' }, act + ' ›'));
 
   // The hours kept from the old system, by person, with the days as a download.
   function oldHoursCard() {
-    const box = ((S().pay || {}).oldHours || {})[S().site] || {},
+    const box = oldHours(),
       list = Object.values(box).sort((a, b) => a.n.localeCompare(b.n));
     if (!list.length) return null;
     const row = p => {
