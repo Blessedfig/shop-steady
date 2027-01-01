@@ -138,7 +138,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await step('G', async () => {
     await fresh(L1, true); await go('#/usedin', 'staff');
     await visitBox().getByLabel('Seller\'s name').fill('Pat Example'); await visitBox().getByLabel('Amount').fill('25');
-    await visitBox().getByRole('button', { name: 'Send to the owner for an OK' }).click(); await page.waitForTimeout(400);
+    await visitBox().getByRole('button', { name: /Save the visit: it goes to the owner for an OK/ }).click(); await page.waitForTimeout(400);
     await visitBox().getByRole('button', { name: 'Take this back' }).click(); await page.waitForTimeout(200);
     ok(/The 1 book is back in the pile/.test(await page.locator('#toasttray').innerText()), 'G. "The 1 book is back"');
   });

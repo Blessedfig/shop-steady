@@ -3,7 +3,7 @@
 //   A. rules: what was paid is split over the books by sticker price (or a typed cost), to the cent; month totals
 //   B. Front desk records a visit: ticks today's books, seller, cash inside the starter limit. Each book gets its share
 //      as cost, the cash goes on the counted-in drawer's Paid out list, and Expenses wait for a manager
-//   C. over the limit: "Send to the owner for an OK", nothing paid; the owner sees it waiting and OKs it
+//   C. over the limit: "Save the visit" (it goes to the owner for an OK), nothing paid; the owner sees it waiting and OKs it
 //   D. store credit (an entry on the gift card and store credit list, feature 3) and a donation ($0 cost, donated)
 //   E. the history: the owner sees sellers, money, month totals, average % of sticker and the buy-record line; the
 //      manager opening it adds the Front desk cash buy to Expenses once; Front desk sees only their own visits, no money
@@ -87,17 +87,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(st.events.length === 1 && st.events[0].k === 'payout' && st.events[0].amt === 4 && /Used books bought \(3 books\)/.test(st.events[0].note) && !/Pat/.test(st.events[0].note), 'B. $4 is on the drawer\'s Paid out list, without the seller\'s name');
     ok(v.drawer === 'logged' && !v.exp && !st.exp.length, 'B. Front desk can\'t write Expenses: it waits for a manager');
     const vb = await visitBox().innerText();
-    ok(!/The Odyssey|Small Gods/.test(vb) && /Used book \$2/.test(vb) && /0 books ticked|Tick the books/.test(vb), 'B. the bought books left the visit list; the older line stays, unticked');
+    ok(!/The Odyssey|Small Gods/.test(vb) && /Already in the pile before this seller \(1\)/.test(vb) && /0 books ticked|Tick the books/.test(vb), 'B. the bought books left the visit list; the older line stays, unticked (folded: fixp11)');
   });
 
   await step('C', async () => {
-    await page.evaluate(() => { const S = SSApp.state(); S.usedin[S.site].lines.push({ id: 'l4', kind: 'used', code: 'U9780000000026L', title: 'Big Box Set', cond: 'L', price: 90, qty: 1, status: 'pile', at: new Date().toISOString(), by: 'x' }); SSApp.save(true); });
+    await page.evaluate(() => { const S = SSApp.state(); S.usedin[S.site].lines.push({ id: 'l4', kind: 'used', code: 'U9780000000026L', title: 'Big Box Set', cond: 'L', price: 90, qty: 1, status: 'pile', at: new Date().toISOString(), by: SSApp.me() }); SSApp.save(true); });
     await go('#/usedin', 'staff');
     await visitBox().getByLabel('Seller\'s name').fill('Lee Sample'); await visitBox().getByLabel('Amount').fill('30');
     await page.waitForTimeout(100);
     ok(/Over your limit: \$30\.00 is more than \$20\.00/.test(await visitBox().innerText()), 'C. over the limit says so before saving');
     const asks0 = await page.evaluate(() => (SSApp.knowMine ? SSApp.knowMine().length : -1));
-    await visitBox().getByRole('button', { name: 'Send to the owner for an OK' }).click(); await page.waitForTimeout(400);
+    await visitBox().getByRole('button', { name: /Save the visit: it goes to the owner for an OK/ }).click(); await page.waitForTimeout(400);
     const st = await usedState(), v = st.visits[0];
     ok(v.status === 'ask' && st.events.length === 1 && !st.lines.find(l => l.id === 'l4').cost, 'C. sent for an OK: nothing paid out, no cost on the book yet');
     const asks1 = await page.evaluate(() => (SSApp.knowMine ? SSApp.knowMine().length : -1));
@@ -117,14 +117,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   });
 
   await step('D', async () => {
-    await page.evaluate(() => { const S = SSApp.state(), now = new Date().toISOString(); S.usedin[S.site].lines.push({ id: 'l5', kind: 'used', code: 'U9780000000033G', title: 'Credit Book', cond: 'G', price: 8, qty: 1, status: 'pile', at: now, by: 'x' },
-      { id: 'l6', kind: 'used', code: 'U9780000000040F', title: 'Gift Book', cond: 'F', price: 3, qty: 1, status: 'pile', at: now, by: 'x' }); SSApp.save(true); });
+    await page.evaluate(() => { const S = SSApp.state(), now = new Date().toISOString(); S.usedin[S.site].lines.push({ id: 'l5', kind: 'used', code: 'U9780000000033G', title: 'Credit Book', cond: 'G', price: 8, qty: 1, status: 'pile', at: now, by: SSApp.me() },
+      { id: 'l6', kind: 'used', code: 'U9780000000040F', title: 'Gift Book', cond: 'F', price: 3, qty: 1, status: 'pile', at: now, by: SSApp.me() }); SSApp.save(true); });
     await go('#/usedin', 'staff');
     const box = (await visitBox().locator('label', { hasText: 'Gift Book' }).locator('input')); await box.uncheck();
+    // fixp11: an unticked book of this visit goes back to the seller on save, unless kept in the pile
+    await visitBox().locator('.ub-vrow', { hasText: 'Gift Book' }).getByRole('button', { name: 'Keep in the pile' }).click();
     await visitBox().getByRole('radio', { name: 'Store credit' }).click();
     await visitBox().getByLabel('Seller\'s name').fill('Kim Test'); await visitBox().getByLabel('Amount').fill('50');
     ok(!/Over your limit/.test(await visitBox().innerText()), 'D. the cash limit is not about store credit');
     await visitBox().getByRole('button', { name: 'Save the visit' }).click(); await page.waitForTimeout(400);
+    await visitBox().locator('.ub-earlier summary').click(); await visitBox().locator('label', { hasText: 'Gift Book' }).locator('input').check();
     await visitBox().getByRole('radio', { name: 'Donation ($0)' }).click();
     await visitBox().getByRole('button', { name: 'Save the visit' }).click(); await page.waitForTimeout(400);
     const st = await usedState(), cr = st.visits.find(x => x.deal === 'credit'), dn = st.visits.find(x => x.deal === 'donation');
@@ -160,7 +163,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   await step('F', async () => {
     await fresh([{ id: 'q1', code: 'U9780140449136G', title: 'The Odyssey', cond: 'G', price: 6, qty: 1 }]);
-    await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.mode = 'quick'; st.sessions = []; S.tier = 'owner'; SSApp.save(true); });
+    await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.mode = 'quick'; st.sessions = []; S.tier = 'owner'; S.usedin[S.site].lines.forEach(l => { l.by = SSApp.me(); }); SSApp.save(true); });
     await go('#/usedin', 'owner');
     await visitBox().getByLabel('Seller\'s name').fill('Ray Sample'); await visitBox().getByLabel('Amount').fill('2');
     await visitBox().getByRole('button', { name: 'Save the visit' }).click(); await page.waitForTimeout(400);

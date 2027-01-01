@@ -70,7 +70,15 @@ const ok = (c, m) => {
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && window.SSShifts && document.querySelector('main .view'), null, { timeout: 60000 });
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded(), null, { timeout: 20000 });
-  const me = await page.evaluate(() => SSApp.me());
+  // fixp11: the books are the clerk's own (a visit's books are the ones that person priced)
+  const me = await page.evaluate(() => {
+    const S = SSApp.state(),
+      t = S.tier;
+    S.tier = 'staff';
+    const n = SSApp.me();
+    S.tier = t;
+    return n;
+  });
   // a pile of today's books ($9 and $6 stickers), the drawer off, and the rules given
   const fresh = set =>
     page.evaluate(
@@ -98,27 +106,25 @@ const ok = (c, m) => {
     await go('#/usedin', 'staff');
     const pile = await page.locator('.ub-pileoffer').innerText();
     ok(/Offer \$5\.25 in store credit/.test(pile) && !/cash/i.test(pile), 'A. the pile offer is store credit only: ' + pile.split('\n')[0]);
-    ok(await radio('Cash').isDisabled(), 'A. Cash is greyed');
+    ok((await radio('Cash').getAttribute('data-off')) === '1', 'A. Cash is greyed');
     ok((await radio('Store credit').getAttribute('aria-checked')) === 'true', 'A. Store credit is picked');
     ok(/The owner set buying to store credit only\./.test(await visitBox().innerText()), 'A. says why');
     ok(/Use the offer: \$5\.25/.test(await visitBox().innerText()), 'A. the one-tap offer is the credit one');
     await shot('trade-p9-1-creditonly');
-    // a driver that forces Cash anyway: refused, nothing saved
-    await page.evaluate(() => {
-      const b = [...document.querySelectorAll('#ub-visit [role=radio]')].find(x => x.textContent === 'Cash');
-      b.disabled = false;
-      b.click();
-    });
+    // a tap on the greyed Cash says why and keeps Store credit (fixp11: it said nothing before)
+    await radio('Cash').click();
+    ok(/Cash is off: the owner set store credit only\./.test(await page.locator('#toasttray').innerText()), 'A. a tap on Cash says why');
+    ok((await radio('Store credit').getAttribute('aria-checked')) === 'true', 'A. Store credit stays picked');
     await visitBox().getByLabel("Seller's name").fill('Dana Sample');
     await visitBox().getByLabel('Amount').fill('3');
     await visitBox().getByRole('button', { name: /Save the visit|Send to the owner/ }).click();
     await page.waitForTimeout(400);
-    const n = await page.evaluate(() => SSApp.state().usedin[SSApp.state().site].visits.length);
-    ok(n === 0, 'A. a forced cash save is refused (' + n + ' visits)');
+    const vs = await page.evaluate(() => SSApp.state().usedin[SSApp.state().site].visits);
+    ok(vs.length === 1 && vs[0].deal === 'credit' && !vs[0].cost.cash, 'A. no cash buy is saved (' + JSON.stringify(vs.map(x => x.deal)) + ')');
     // the usual $20 limit: cash is back, offered first
     await fresh({ buyMax: 20, buyAt: '2027-01-01T10:00:00Z' });
     await go('#/usedin', 'staff');
-    ok(!(await radio('Cash').isDisabled()) && (await radio('Cash').getAttribute('aria-checked')) === 'true', 'A. with a cash limit, Cash is there as before');
+    ok(!((await radio('Cash').getAttribute('data-off')) === '1') && (await radio('Cash').getAttribute('aria-checked')) === 'true', 'A. with a cash limit, Cash is there as before');
   });
 
   await step('B', async () => {
@@ -127,13 +133,13 @@ const ok = (c, m) => {
     await go('#/usedin/buy', 'staff');
     const t = await visitBox().innerText();
     ok(/Trade-in week until Jan 17: store credit only, 50% of sticker\./.test(t), 'B. the rule in force shows to staff');
-    ok(await radio('Cash').isDisabled(), 'B. Cash greyed during the week');
+    ok((await radio('Cash').getAttribute('data-off')) === '1', 'B. Cash greyed during the week');
     ok(/Offer \$7\.50 in store credit/.test(await page.locator('.ub-pileoffer').innerText()), 'B. the credit offer is 50% of the stickers');
     await shot('trade-p9-2-week');
     // after the last day: the usual rules, by themselves
     await fresh({ buyMax: 20, buyAt: '2027-01-01T10:00:00Z', offerAt: '2027-01-01T10:00:00Z', tmp: Object.assign({}, tmp, { from: '2026-12-20', to: '2027-01-01' }) });
     await go('#/usedin', 'staff');
-    ok(!/Trade-in week/.test(await visitBox().innerText()) && !(await radio('Cash').isDisabled()), 'B. the day after the last day, the usual rules are back');
+    ok(!/Trade-in week/.test(await visitBox().innerText()) && !((await radio('Cash').getAttribute('data-off')) === '1'), 'B. the day after the last day, the usual rules are back');
     ok(/cash or/.test(await page.locator('.ub-pileoffer').innerText()), 'B. the cash offer is back');
   });
 

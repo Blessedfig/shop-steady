@@ -89,7 +89,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await step('C', async () => {
     await fresh(L1.concat([{ id: 'l2', code: 'U9780000000019V', title: 'Small Gods', cond: 'V', price: 4, qty: 1 }]), true); await go('#/usedin', 'staff');
     await visitBox().getByLabel('Seller\'s name').fill('Pat Example'); await visitBox().getByLabel('Amount').fill('25');
-    await visitBox().getByRole('button', { name: 'Send to the owner for an OK' }).click(); await page.waitForTimeout(500);
+    await visitBox().getByRole('button', { name: /Save the visit: it goes to the owner for an OK/ }).click(); await page.waitForTimeout(500);
     let s = await state();
     ok(s.visits[0].status === 'ask' && s.lines.every(l => l.visit === s.visits[0].id), 'C. sent for an OK; the books belong to it');
     const ask = await page.evaluate(id => (SSApp.knowAsksAbout(y => y.ubv === id)[0] || null), s.visits[0].id);
@@ -100,7 +100,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!!s.back[s.visits[0].id] && s.lines.every(l => !l.visit) && s.visits[0].status === 'ask', 'C. taken back: books in the pile again, the visit record stays as written');
     const ask2 = await page.evaluate(id => (SSApp.knowAsksAbout(y => y.ubv === id)[0] || null), s.visits[0].id);
     ok(ask2 && ask2.back && ask2.done === 'back', 'C. the owner\'s ask is withdrawn');
-    ok(await visitBox().getByRole('button', { name: /^(Save the visit|Send to the owner for an OK)$/ }).count() === 1 && !/waiting for the owner's OK/.test(await visitBox().innerText()), 'C. the clerk can redo the visit at the right amount');
+    ok(await visitBox().getByRole('button', { name: /^Save the visit/ }).count() === 1 && !/waiting for the owner's OK/.test(await visitBox().innerText()), 'C. the clerk can redo the visit at the right amount');
     await go('#/usedin/visits', 'owner');
     const t = await txt();
     ok(!/Waiting for your OK/.test(t) && /taken back before the owner answered/.test(t), 'C. the owner sees it taken back, with nothing to OK');

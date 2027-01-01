@@ -323,9 +323,11 @@
     (st.sessions || []).forEach(z => (z.events || []).forEach(e => po(e, z.who)));
     (st.held || []).concat(st.outLater || []).forEach(e => po(e, ''));
     // used-book buys (Buying from the public)
+    const ubBack = (((s.usedin || {})[site] || {}).back) || {};
     (((s.usedin || {})[site] || {}).visits || []).forEach(x => {
       const c = x.cost || {}, paid = (+c.cash || 0) + (+c.credit || 0), n = +x.taken || 0;
-      if (x.back || !['done', 'ask', 'no'].includes(x.status)) return;
+      // fixp11 (p23): nothing bought (all handed back) is no money; a visit taken back (usedin.js) isn't a buy
+      if (x.back || x.deal === 'none' || ubBack[x.id] && (x.status === 'ask' || x.deal === 'donation') || !['done', 'ask', 'no'].includes(x.status)) return;
       const deal = x.deal === 'donation' ? 'donated' : x.deal === 'credit' ? 'store credit' : 'cash'+(c.from === 'drawer' ? ' from the drawer' : '');
       add('uv:'+x.id, x.at, x.day, (x.status === 'ask' ? 'Used-book buy waiting for your OK: ' : x.status === 'no' ? 'Used-book buy you said no to: ' : 'Bought used books: ')+n+' book'+(n === 1 ? '' : 's')+', '+deal, paid, x.by, '#/usedin/visits',
         [c.seller ? 'from '+c.seller : '', x.okPin ? 'PIN OK: '+bare(x.okPin) : ''].filter(Boolean).join(' · '));

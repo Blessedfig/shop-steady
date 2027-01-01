@@ -131,12 +131,20 @@ const ok = (c, m) => {
     );
   const visitBox = () => page.locator('#ub-visit');
   const visits = () => page.evaluate(() => SSApp.state().usedin[SSApp.state().site].visits);
-  // one visit: tick the first waiting book, a seller, a deal and an amount, then the save button
-  const buy = async (deal, amt) => {
-    await go('#/usedin', 'staff');
+  // fixp11: one book ticked; the others are kept in the pile (unticked books of a visit go back to the seller on save)
+  const tickFirst = async () => {
+    const det = visitBox().locator('.ub-earlier');
+    if ((await det.count()) && !(await det.evaluate(d => d.open))) await det.locator('summary').click();
     const boxes = visitBox().locator('.ub-vbooks input[type=checkbox]');
     const n = await boxes.count();
-    for (let i = 1; i < n; i++) await boxes.nth(i).uncheck();
+    for (let i = 0; i < n; i++) await boxes.nth(i).setChecked(i === 0);
+    const keeps = visitBox().getByRole('button', { name: 'Keep in the pile' });
+    while (await keeps.count()) await keeps.first().click();
+  };
+  // one visit: tick the first waiting book, a seller, a deal and an amount, then the save button
+  const buy = async (deal, amt) => {
+    await go('#/usedin/buy', 'staff');
+    await tickFirst();
     // pass 7/8: the visit draft is kept per person (B left a store credit draft), so the deal is picked every time
     await visitBox()
       .getByRole('radio', { name: deal === 'credit' ? 'Store credit' : 'Cash' })
@@ -176,7 +184,9 @@ const ok = (c, m) => {
       'A. a third $20 buy is over the day limit (' + (t.match(/Over your[^\n]*/) || [''])[0] + ')',
     );
     await shot('sec-s4-1-day-limit');
-    await visitBox().getByRole('button', { name: 'Send to the owner for an OK' }).click();
+    await visitBox()
+      .getByRole('button', { name: /Save the visit: it goes to the owner for an OK/ })
+      .click();
     await page.waitForTimeout(400);
     v = await visits();
     ok(
@@ -208,7 +218,8 @@ const ok = (c, m) => {
     ok(await page.locator('main .cl-offask').isVisible(), "B. saving asks for a manager's PIN");
     ok((await visits()).length === 0, 'B. nothing saved before the PIN');
     await shot('sec-s4-2-credit-pin');
-    await go('#/usedin', 'manager');
+    await go('#/usedin/buy', 'manager');
+    await tickFirst();
     await visitBox().getByRole('radio', { name: 'Store credit' }).click();
     await visitBox().getByLabel("Seller's name").fill('Pat Example');
     await visitBox().getByLabel('Amount').fill('250');

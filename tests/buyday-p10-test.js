@@ -76,7 +76,15 @@ const ok = (c, m) => {
   };
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await boot();
-  const me = await page.evaluate(() => SSApp.me());
+  // fixp11: the books are the clerk's own (a visit's books are the ones that person priced)
+  const me = await page.evaluate(() => {
+    const S = SSApp.state(),
+      t = S.tier;
+    S.tier = 'staff';
+    const n = SSApp.me();
+    S.tier = t;
+    return n;
+  });
   const fresh = (set, noLines) =>
     page.evaluate(
       ([who, st, none]) => {
@@ -135,7 +143,7 @@ const ok = (c, m) => {
     // over the limit, sent to the owner, then taken back: the form is filled in again
     await radio('Cash').click();
     await visitBox().getByLabel('Amount').fill('25');
-    await visitBox().getByRole('button', { name: 'Send to the owner for an OK' }).click();
+    await visitBox().getByRole('button', { name: /Save the visit: it goes to the owner for an OK/ }).click();
     await page.waitForTimeout(500);
     ok((await visitBox().getByLabel("Seller's name").count()) === 0 || (await visitBox().getByLabel("Seller's name").inputValue()) === '', 'A. after sending, the form is empty');
     await visitBox().getByRole('button', { name: 'Take this back' }).first().click();
@@ -176,7 +184,7 @@ const ok = (c, m) => {
     await visitBox().locator('.ub-hbchips').getByRole('button', { name: /^Old textbooks/ }).click();
     await visitBox().getByLabel('Other reason').fill('Smells of smoke');
     await visitBox().locator('.ub-hb').getByRole('button', { name: 'Add' }).click();
-    await visitBox().getByRole('button', { name: 'Save: handed back, nothing bought' }).click();
+    await visitBox().getByRole('button', { name: 'Save the visit: handed back, nothing bought' }).click();
     await page.waitForTimeout(500);
     u = await U();
     const w = u.visits[0];
@@ -193,7 +201,7 @@ const ok = (c, m) => {
     ok((await visitBox().locator('summary').first().innerText()).trim() === 'Buying these from someone? Record the visit', 'C. the step is named, not numbered');
     await fresh(Object.assign({}, USUAL, { tmp: { name: 'Trade-in week', from: '2027-01-01', to: '2027-01-08', credit: 0.45, buyMax: 0, dayMax: 0 } }));
     await go('#/usedin/buy', 'staff');
-    ok(/Say: "This week we're paying store credit only: 45% of our price\."/.test(await visitBox().locator('.ub-say').innerText()), 'C. store credit only week in words');
+    ok(/Say: "This week we're paying store credit only: 45% of our price\. Cash buying is back Jan 9\. You're welcome to take them home\."/.test(await visitBox().locator('.ub-say').innerText()), 'C. store credit only week in words');
     // the cash-training refusal: once, and gone after picking the safe
     await fresh(USUAL);
     await page.evaluate(() => {
