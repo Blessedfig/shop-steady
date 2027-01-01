@@ -105,7 +105,12 @@
   const AW = () => HB().away;
   const today = () => isoDay(new Date());
   // fixw40 (r06): "Away from" starts it by itself on that day (saving ahead said "Welcome back.")
-  const awayNow = () => { const a = AW(); return !!(a.on && (!a.from || a.from <= today()) && (!a.until || a.until >= today())); };
+  const tripNow = () => { const a = AW(); return !!(a.on && (!a.from || a.from <= today()) && (!a.until || a.until >= today())); };
+  // fixp13 (p30): regular days off ("I'm in Fri-Sun only"): away.offDays [0-6, Sunday = 0], every week, next to the trip dates
+  const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const weekOff = () => (Array.isArray(AW().offDays) ? AW().offDays : []).includes(new Date().getDay());
+  const awayNow = () => tripNow() || weekOff();
+  const backOn = () => tripNow() ? AW().until || '' : ''; // a regular day off has no "until"
   const awaySoon = () => { const a = AW(); return !!(a.on && a.from && a.from > today() && (!a.until || a.until >= a.from)); };
   const owner = () => AW().who || 'The owner';
   // fixp6 (p13): expenses someone else logged from the day the owner left (to the day back), not looked over yet
@@ -114,7 +119,7 @@
   const inCharge = () => AW().charge || 'the person in charge';
   // fixp5 (p13): over a limit while the owner is away, one plain line with their note (no new approver: policy stays theirs)
   const awaySay = () => { if (!awayNow()) return null; const a = AW();
-    return h('p',{class:'msg warn awaysay'}, h('b',null, owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until)+': tell the customer when they can expect an answer.' : ': tell the customer you will call when they are back.')), ' Take their name and number below.', a.note ? ' Their note: '+a.note : ''); };
+    return h('p',{class:'msg warn awaysay'}, h('b',null, owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn())+': tell the customer when they can expect an answer.' : ': tell the customer you will call when they are back.')), ' Take their name and number below.', a.note ? ' Their note: '+a.note : ''); };
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
   // Anchor 3 (a11): $25.32 went over a $25 limit only because of the tax. Same rule, said plainly.
   const taxOver = (v, L) => { const r = A.salesTax ? A.salesTax() : null; return r > 0 && L > 0 && v > L && v / (1 + r / 100) <= L + 0.005; };
@@ -416,7 +421,7 @@
     log.topic = t; // wave 5 (zv289): "Ask the owner" under a note carries the topic over
     const ownerLc = () => owner() === 'The owner' ? 'the owner' : owner();
     const mgrAsks = isMgr() && !isOwner(), boss = () => mgrAsks && (!a.charge || (A.samePerson && A.samePerson(a.charge, A.me()))) ? ownerLc() : inCharge();
-    const escal = awayNow() ? 'Ask '+boss()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
+    const escal = awayNow() ? 'Ask '+boss()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(backOn() ? A.fmtDate(backOn()) : 'the next business day')+'." Take their name and number below.'
       : 'Ask '+ownerLc()+(mgrAsks ? '' : ' or '+inCharge())+' before you say yes.'; // w30 (a08): a manager is the person in charge
     if (kind === 'limit'){
       const L = +lim[key] || 0, amt = h('input',{type:'number',min:'0',step:key === 'discount' ? '1' : '0.01',inputmode:'decimal','aria-label':key === 'discount' ? 'Discount in percent' : 'Amount in dollars','aria-describedby':key === 'refund' ? 'taxin' : null,placeholder:key === 'discount' ? '%' : '$'});
@@ -688,7 +693,7 @@
     v.append(ready(), f, goingLine(), review());
   }
   function goingLine(){ const a = AW();
-    const t = awayNow() ? '🌙 You\'re away'+(a.until ? ' until '+A.fmtDate(a.until) : '') : awaySoon() ? 'Going away '+A.fmtDate(a.from)+(a.until ? ' to '+A.fmtDate(a.until) : '') : 'Going away?';
+    const t = awayNow() ? '🌙 You\'re away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '') : awaySoon() ? 'Going away '+A.fmtDate(a.from)+(a.until ? ' to '+A.fmtDate(a.until) : '') : 'Going away?';
     return h('div',{class:'card goingline'}, h('h2',null, t), h('p',{class:'small muted'}, (a.charge ? a.charge : 'The most senior person working')+' is in charge while you\'re away.'),
       h('a',{class:'btn sm',href:'#/away/going'}, awayNow() || awaySoon() ? 'Change or end it' : 'Set it up')); }
   function goingForm(){
@@ -698,6 +703,8 @@
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'on',checked:!!a.on}), 'I\'m away'),
       h('label',{class:'f'},'Away from (empty: from now)', h('input',{type:'date',name:'from',value:a.from || '',onchange:e => { if (e.target.value) e.target.form.elements.on.checked = true; }})),
       h('label',{class:'f'},'Back on', h('input',{type:'date',name:'until',value:a.until || ''})),
+      h('fieldset',{class:'f awaydays'}, h('legend',null,'Days you\'re not in, every week (optional)'),
+        h('div',{class:'row'}, DOW.map((d, i) => h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'off',value:String(i),checked:(a.offDays || []).includes(i)}), d)))),
       h('label',{class:'f'},'Your name as staff know it', h('input',{name:'who',maxlength:'40',value:a.who || String(A.me()).split(/[ @]/)[0]})),
       h('label',{class:'f'},'Who\'s in charge', h('select',{name:'charge'}, h('option',{value:''},'(the most senior person working)'), ppl.filter(p => p.tier !== 'owner').map(p => h('option',{value:p.n,selected:a.charge === p.n}, p.n)))),
       h('label',{class:'f'},'Reach you for', h('select',{name:'reach'}, [['emergency','Emergencies only'],['over','Emergencies, and anything over the limits'],['none','Nothing: the person in charge decides']].map(([k, t]) => h('option',{value:k,selected:(a.reach || 'emergency') === k}, t)))),
@@ -708,16 +715,20 @@
     w.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(w), was = awayNow();
       const from = String(d.get('from') || ''), until = String(d.get('until') || '');
       if (from && until && until < from) return toast('Back on is before Away from. Check the dates.');
+      const offDays = d.getAll('off').map(Number).filter(n => n >= 0 && n < 7).sort();
+      if (offDays.length) a.offDays = offDays; else delete a.offDays;
       Object.assign(a, {on:!!d.get('on'), from, until, who:String(d.get('who') || '').trim(), charge:String(d.get('charge') || ''), reach:String(d.get('reach')), phone:String(d.get('phone') || '').trim(), note:String(d.get('note') || '').trim().slice(0, 300), at:new Date().toISOString(), by:A.me()});
       A.save(); toast(awaySoon() ? 'Saved. '+(a.charge || 'The most senior person working')+' will be in charge from '+A.fmtDate(a.from).replace(/, \d{4}$/, '')+'.'
-        : awayNow() ? 'Everyone sees it on Today. Go rest.' : was ? 'Welcome back.' : 'Saved.'); A.route(); });
+        : tripNow() ? 'Everyone sees it on Today. Go rest.' : offDays.length ? 'Saved. Every '+offDays.map(n => DOW[n]).join(', ')+': '+(a.charge || 'the most senior person working')+' is in charge.'
+        : was ? 'Welcome back.' : 'Saved.'); A.route(); });
     return w;
   }
   // fixw40 (r06): #/away/going, the owner's own page for going away: the form, Before you go, While you were away
   function goingPage(v){
     v.append(head('People', 'Going away', 'Pick who\'s in charge and the dates. The app answers staff the way you set it up, and logs every decision for you.'));
     if (!isOwner()){ v.append(h('p',null, awayNow() ? owner()+' is away. '+(AW().charge ? AW().charge+' is in charge.' : '') : 'The owner sets this.'), h('a',{class:'btn sm',href:'#/away'},'Need a decision? ›')); return; }
-    v.append(goingForm(), ready(), review(), h('p',{class:'small'}, h('a',{href:'#/away'},'Your limits and the staff answers: Need a decision? ›')));
+    v.append(goingForm(), ready(), review(), h('p',{class:'small'}, h('a',{href:'#/away'},'Your limits and the staff answers: Need a decision? ›')),
+      A.VIEWS.ramp ? h('p',{class:'small'}, 'Handing the store to a manager? ', h('a',{href:'#/ramp'},'Make a two-week hand-over plan ›')) : null); // fixp13 (p30)
   }
 
   // Wave 10 (zv332 #3, #7): a manager sees what they may approve, not the owner's settings form
@@ -739,11 +750,14 @@
   function ready(){
     const rules = A.storeRules ? A.storeRules().length : 0, know = A.knowCorpus ? A.knowCorpus().length : 0, calls = HB().contacts.filter(c => c.name).length;
     const ch = AW().charge, lv = t => ch && A.skills ? A.skills.levelOf(ch, t) : 0, need = A.drawerOn() ? ['opening','closing','drawer'] : ['opening','closing'], core = need.filter(t => lv(t) >= 3).length;
-    const items = [[rules >= 5, rules+' store rules written', '#/rules', 'Write rules'], [know >= 5, know+' how-tos in How we do it here', '#/teach', 'Teach your store'],
-      [calls >= 2, calls+' people on the who-to-call list', '#/handover', 'Add who to call'], [!!ch && core === need.length, ch ? ch+(A.drawerOn() ? ' can open, close and count the drawer alone (' : ' can open and close alone (')+core+' of '+need.length+')' : 'Nobody picked to be in charge', '#/skills', 'Skill levels']];
+    // fixp13 (p30): each line says what is there and what is missing ("1 of 5 store rules written: 4 more")
+    const more = (n, goal, t) => n >= goal ? n+' '+t : n+' of '+goal+' '+t+': '+(goal - n)+' more';
+    const items = [[rules >= 5, more(rules, 5, 'store rules written'), '#/rules', 'Write rules'], [know >= 5, more(know, 5, 'how-tos in How we do it here'), '#/teach', 'Teach your store'],
+      [calls >= 2, more(calls, 2, 'people on the who-to-call list'), '#/handover', 'Add who to call'],
+      [!!ch && core === need.length, ch ? ch+' is in charge. '+(A.drawerOn() ? 'Can open, close and count the drawer alone: ' : 'Can open and close alone: ')+core+' of '+need.length : 'Nobody picked to be in charge', ch ? '#/skills' : '#/away/going', ch ? 'Skill levels' : 'Pick who']];
     const done = items.filter(x => x[0]).length;
     return h('div',{class:'card'}, h('h2',null,'Before you go · '+done+' of '+items.length), h('p',{class:'small muted'},'The app can only stand in for what it knows. Each of these makes it answer more, and call you less.'),
-      h('div',{class:'list'}, items.map(([ok, t, href, label]) => h('div',{class:'item row'}, h('span',null,(ok ? '✓ ' : '○ ')+t), ok ? null : A.VIEWS[href.slice(2)] ? h('a',{class:'btn ghost sm',href}, label) : null))),
+      h('div',{class:'list'}, items.map(([ok, t, href, label]) => h('div',{class:'item row'}, h('span',null,(ok ? '✓ ' : '○ ')+t), ok ? null : A.VIEWS[href.slice(2).split('/')[0]] ? h('a',{class:'btn ghost sm',href}, label) : null))),
       A.VIEWS.independence ? h('p',{class:'small'}, h('a',{href:'#/independence'},'Could the store run without you? The full check')) : null);
   }
   function review(){
@@ -778,7 +792,7 @@
     const bk = /^refund\.(\w+)$/.exec(A.param() || ''), be = bk && HB().awayLog.find(x => x.id === bk[1] && !x.undone && A.samePerson(x.by, A.me()));
     if (bk && bk[0] !== lastParam){ lastParam = bk[0]; if (be){ pick = 'refund'; jump = true; lastRes.refund = be.id; } }
     const prm = A.param(); if (!bk && prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; retKeep = prm === 'refund' && retPre ? retPre : null; retPre = null; } if (!bk) lastParam = prm;
-    v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
+    v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
       : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
     // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
     const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; retKeep = null; retDrop(); A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
@@ -841,9 +855,9 @@
       return h('div',{class:'card away'}, h('h2',null,'While you were away'), h('p',null, say+' from the team, ready to look over.'), h('a',{class:'btn sm',href:'#/away'},'Look over')); }
     if (!awayNow()) return null; const a = AW();
     // fixw40 (r06): the owner sees it too (it was the manager's ~115th line): who's in charge, and one tap to change it
-    if (isOwner()) return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 You\'re away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
+    if (isOwner()) return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 You\'re away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')),
       h('p',null, (a.charge ? a.charge : 'The most senior person working')+' is in charge. Staff see this at the top of Today.'), a.note ? h('p',{class:'small awaynote'}, 'Your note: '+a.note) : null, h('a',{class:'btn sm',href:'#/away/going'},'Change or end it'));
-    return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 '+owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
+    return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 '+owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')),
       a.note ? h('p',{class:'awaynote'}, h('b',null,'Their note: '), a.note) : null, // fixp5 (p13)
       h('p',null, (a.charge ? a.charge+' is in charge. ' : '')+'Before you call anyone, ask the app: refunds, discounts, call-ins, closing early and more are already decided.'),
       h('a',{class:'btn sm',href:'#/away'},'Need a decision?'));
@@ -851,9 +865,9 @@
   A.awayCard = card; A.awayNow = awayNow;
   // fixp6 (p13): Ask the app (june.js, ask.js) says what the owner set: "Pat is away until Jan 8. Dana is in charge. Their note: …"
   A.awayLine = () => { if (!awayNow()) return ''; const a = AW();
-    return owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+(a.note ? 'Their note: "'+a.note+'" ' : ''); };
+    return owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : weekOff() ? ' today' : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+(a.note ? 'Their note: "'+a.note+'" ' : ''); };
   // fixp5 (p13): the day the owner left (for "Add everything since …"), and the money decisions from a day on, in words
-  A.ownerAwayFrom = () => awayNow() ? AW().from || (AW().at ? isoDay(new Date(AW().at)) : '') : '';
+  A.ownerAwayFrom = () => tripNow() ? AW().from || (AW().at ? isoDay(new Date(AW().at)) : '') : weekOff() ? today() : '';
   // fixp6 (p13): a refund sent to the owner, then asked again as store credit on Gift cards ("Instead of the $64.00 refund
   // sent at …" in that ask): the store credit ask replaces it. Summaries say it once; My questions folds the old one.
   const insteadOf = y => { if (y.how !== 'credit' || !y.sent || y.undone || !y.askId || !A.knowAsksAbout) return null;

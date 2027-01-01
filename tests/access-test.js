@@ -207,13 +207,13 @@ const types = {
       await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
       await p.screenshot({ path: OUT + '/access-3-plan-desktop.png' });
     }
-    // manager reads the plan but can't edit it
+    // fixp13 (p30): the plan is the owner's alone: a manager neither reads nor edits it
     await setTier('manager');
     await go('#/home');
     await go('#/access');
-    if (!(await p.locator('input[aria-label="Who takes over the store"]').isDisabled()))
-      bad(label + ' manager can edit the owner plan');
-    else ok(label + ': manager reads the plan, owner edits it');
+    if (await p.locator('input[aria-label="Who takes over the store"]').count())
+      bad(label + ' manager sees the owner plan');
+    else ok(label + ': the owner plan is the owner\'s alone');
     // Learn this lesson shows
     t = await main();
     if (!/Learn this|Keys and access: who can get in/.test(t)) bad(label + ' no Learn this lesson on the screen');

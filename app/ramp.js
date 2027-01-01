@@ -86,6 +86,40 @@
         T('week','Read the weekly money summary','Sales, costs and labor at a glance, every Monday.','#/week',5,{visit:true}),
         T('runday','Run a whole day from the Today screen','Do what "Do this next" says, all day. That is the job.','#/home',0)]}
     ]},
+    // fixp13 (p30): an owner stepping back hands the running of the store to a manager over two weeks (ten work days).
+    // The owner picks the person from Team, can add their own step to any day, or skip one (p.extra, p.skip).
+    handoff: {t:'Hand over to a manager', unit:'Day', days:[
+      {t:'Who decides what', tasks:[
+        T('rules','Read the store rules together','The rules are the answers you won\'t have to give. Say which ones the manager now decides.','#/rules',15,{visit:true}),
+        T('limits','Go over the limits and what comes to the owner','Need a decision? shows what anyone may decide alone, and what still goes to the owner.','#/away',10,{visit:true}),
+        T('handbook','Read "How this store runs"','Hours, the weekly rhythm, vendors, regulars and who to call.','#/handbook',10,{auto:c => !!c.plan.done.handbook})]},
+      {t:'Scheduling', tasks:[
+        T('sched','Make next week\'s schedule','Who works when, posted early, is most of a manager\'s week.','#/schedule',20,{visit:true}),
+        T('tell','Tell everyone their shifts','People plan their week around it.','#/schedule',5)]},
+      {t:'Timesheets', tasks:[
+        T('times','Look over this week\'s timesheets','Missed punches are easier to fix the same week.','#/timesheets',10,{visit:true}),
+        T('fix','Fix one missed clock-out with the owner','Pay comes from these hours, so a fix is done carefully.','#/timesheets',10)]},
+      {t:'Vendors', tasks:[
+        T('vendors','Go through each vendor','How each one takes orders, minimums and lead times. Fill in what is missing.','#/vendors',20,{visit:true}),
+        T('reps','Meet or call the main reps','Tell them who orders now.','',15)]},
+      {t:'Ordering', tasks:[
+        T('budget','See the stock money for this month','What the manager may order without asking, and what is left.','#/moneymap',5,{visit:true}),
+        T('buy','Plan one order with the buying budget','What sold comes back first, then new stock.','#/buybudget',15,{visit:true}),
+        T('order1','Place one order, owner watching','The first one together; after that, alone.','',20)]},
+      {t:'Deliveries', tasks:[
+        T('receive1','Check in a delivery','Catch short or damaged boxes while you can still claim them.','#/receiving',15,{visit:true})]},
+      {t:'Cash and deposits', tasks:[
+        T('cash','Pass the cash training','The manager checks everyone\'s drawer counts.','#/cashtrain',5,{auto:cashOk}),
+        T('deposit','Check the envelopes and log a deposit','Cash waiting for the bank is the easiest money to lose.','#/safe',15,{visit:true})]},
+      {t:'The week in numbers', tasks:[
+        T('week','Read the weekly money summary','Sales, costs and labor at a glance, every Monday.','#/week',10,{visit:true}),
+        T('exp','Log one receipt','Every receipt logged the day it happens is a write-off you won\'t lose in April.','#/expenses',3,{visit:true})]},
+      {t:'Month-end close', tasks:[
+        T('close','Close the month on Money, together','Sales typed, drawer counts and bills checked: the month is ready for taxes.','#/money',20,{visit:true})]},
+      {t:'Run it alone', tasks:[
+        T('runday','Run a whole day with the owner only on call','Do what "Do this next" says, all day. Write down each time you had to call.','#/home',0),
+        T('talk','Talk over the two weeks','What went well, what still goes to the owner, and when you check in.','',20)]}
+    ]},
     staff: {t:'First days at the counter', unit:'Day', days:[
       {t:'Welcome', tasks:[
         T('handbook','Read "How this store runs"','Hours, how we open and close, and the regulars to greet by name.','#/handbook',10,{auto:c => !!c.plan.done.handbook}),
@@ -167,11 +201,13 @@
   // Tasks shown for a plan: drop the ones this store can't do (a module switched off, a guide not installed).
   // A guide this build doesn't have yet (or a vendor-basics page) stays on the plan as a plain tick, without the Go button.
   const live = t => { if (!t.lesson || !A.basicsLesson) return t; try { const l = A.basicsLesson(t.lesson); return l ? Object.assign({}, t, {why:l.now || t.why, min:l.min || t.min}) : t; } catch(e){ return t; } };
-  const tasksOf = (p, day) => day.tasks.map(live).map(t => /^#\/(guide|vendorbasics)\b/.test(t.href) && !canOpen(t.href) ? Object.assign({}, t, {href:'', auto:t.visit ? null : t.auto, visit:false}) : t).filter(t => canOpen(t.href) && !(t.basic && p.mode === 'expert'));
+  // fixp13: the owner's own steps (p.extra [{id, day, t}]) and skipped ones (p.skip {task id: true}) on a plan
+  const ownSteps = (p, i) => (Array.isArray(p.extra) ? p.extra : []).filter(x => x.day === i).map(x => T(x.id, x.t, 'Added by the owner.', '', 0, {own:true}));
+  const tasksOf = (p, day, i) => day.tasks.concat(i == null ? [] : ownSteps(p, i)).filter(t => !(p.skip || {})[t.id]).map(live).map(t => /^#\/(guide|vendorbasics)\b/.test(t.href) && !canOpen(t.href) ? Object.assign({}, t, {href:'', auto:t.visit ? null : t.auto, visit:false}) : t).filter(t => canOpen(t.href) && !(t.basic && p.mode === 'expert'));
   function ctx(p){ return {who:p.who, plan:p}; }
   const isDone = (p, t) => { if (p.done[t.id]) return true; try { return !!(t.auto && t.auto(ctx(p))); } catch(e){ return false; } };
   function status(p){
-    const tr = TRACKS[p.track] || TRACKS.staff, days = tr.days.map(d => { const ts = tasksOf(p, d); return {d, ts, left:ts.filter(t => !isDone(p, t))}; });
+    const tr = TRACKS[p.track] || TRACKS.staff, days = tr.days.map((d, i) => { const ts = tasksOf(p, d, i); return {d, ts, left:ts.filter(t => !isDone(p, t))}; });
     const cur = days.findIndex(x => x.left.length), all = days.reduce((n, x) => n + x.ts.length, 0), done = all - days.reduce((n, x) => n + x.left.length, 0);
     const cal = Math.max(1, Math.floor((new Date(isoDay(new Date())+'T12:00:00') - new Date(p.start+'T12:00:00')) / 864e5) + 1);
     return {tr, days, cur, finished:cur < 0, all, done, cal};
@@ -307,21 +343,24 @@
   function addForm(v, fold){
     const team = ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).map(p => p.n.replace(' (sample)',''));
     const n = h('input',{type:'text',maxlength:'60',placeholder:'Their first name',list:'rampteam',required:true});
-    const tr = h('select',null, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].concat(TRACKS.week ? [['week','Run the store in a week (7 days, ends with a solo day)']] : []).map(([k, t]) => h('option',{value:k}, t)));
+    // fixp13 (p30): a hand-over is for someone already on Team: picked from the list, not typed
+    const ppl = ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).filter(p => p.tier !== 'owner' && !p.left).map(p => p.n.replace(' (sample)',''));
+    const np = h('select',{'aria-label':'Who takes over'}, ppl.map(x => h('option',{value:x}, x))), npL = h('label',{class:'f',style:'display:none'},'Who takes over', np), nL = h('label',{class:'f'},'Name', n);
+    const tr = h('select',{onchange:() => { const ho = tr.value === 'handoff' && ppl.length; nL.style.display = ho ? 'none' : ''; n.required = !ho; npL.style.display = ho ? '' : 'none'; }}, [['staff','New hire (3 days)'],['manager','New manager (4 days)'],['handoff','Hand over to a manager (2 weeks)'],['owner','Taking over as owner (5 days)'],['founder','Opening a new store (6 stages)']].concat(TRACKS.week ? [['week','Run the store in a week (7 days, ends with a solo day)']] : []).map(([k, t]) => h('option',{value:k}, t)));
     const d = h('input',{type:'date',value:isoDay(new Date())});
     const md = h('select',null, h('option',{value:'new'},'New to this: show them around'), h('option',{value:'expert'},'Has done this job before: skip the basics'));
     const out = fold ? h('details',{class:'card'}, h('summary',{class:'rampadd'},'Someone new starting? Make them a plan')) : null;
-    (out ? (v.append(out), out) : v).append(h('form',{class:fold ? 'grid' : 'card grid',onsubmit:e => { e.preventDefault(); const who = n.value.trim(); if (!who) return;
-      const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value === 'week' ? 'staff' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
+    (out ? (v.append(out), out) : v).append(h('form',{class:fold ? 'grid' : 'card grid',onsubmit:e => { e.preventDefault(); const who = (npL.style.display === 'none' ? n.value : np.value).trim(); if (!who) return;
+      const tier = tr.value === 'founder' || tr.value === 'owner' ? 'owner' : tr.value === 'week' ? 'staff' : tr.value === 'handoff' ? 'manager' : tr.value; const p = add({who, tier, track:tr.value, start:d.value, mode:md.value});
       toast(who+'\'s plan is ready'); A.go('ramp/'+p.id); }},
       h('h2',null,'Someone new starting?'), h('p',{class:'small muted'},'Taking over a whole store? Use the ', h('a',{href:'#/handover'},'hand-over'), ' first: it writes down how the store runs, then makes the plan.'),
-      h('div',{class:'grid g3'}, h('label',{class:'f'},'Name', n, h('datalist',{id:'rampteam'}, team.map(x => h('option',{value:x})))), h('label',{class:'f'},'Plan', tr), h('label',{class:'f'},'First day', d)), h('label',{class:'f'},'Experience', md),
+      h('div',{class:'grid g3'}, nL, h('datalist',{id:'rampteam'}, team.map(x => h('option',{value:x}))), h('label',{class:'f'},'Plan', tr), npL, h('label',{class:'f'},'First day', d)), h('label',{class:'f'},'Experience', md),
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Make the plan'))));
   }
   function planView(v, p){
-    const st = status(p), mine = p === myPlan();
+    const st = status(p), mine = p === myPlan(), edits = p.track === 'handoff' && S().tier === 'owner';
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, 'Start here · '+st.tr.t),
-      h('h1',null, mine ? 'Your first '+(st.tr.unit === 'Day' ? 'days' : 'steps') : p.who+'\'s first '+(st.tr.unit === 'Day' ? 'days' : 'steps')),
+      h('h1',null, p.track === 'handoff' ? (mine ? 'Your hand-over' : p.who+'\'s hand-over') : mine ? 'Your first '+(st.tr.unit === 'Day' ? 'days' : 'steps') : p.who+'\'s first '+(st.tr.unit === 'Day' ? 'days' : 'steps')),
       h('div',{class:'ramphead'}, ring(st.done, st.all),
         h('p',{class:'muted'}, st.finished ? 'All done.' : st.tr.unit === 'Day'
           ? (st.cur + 1 < st.cal ? 'You\'re on day '+(st.cur+1)+'\'s list. No rush: go at the pace the store allows.' : st.cur + 1 > st.cal ? 'You\'re ahead of plan. Nice.' : 'Day '+(st.cur+1)+' of '+st.days.length+'. A few short jobs, each one ticks itself off.')
@@ -349,10 +388,17 @@
           h('input',{type:'checkbox',checked:d,disabled:auto || self,'aria-label':(d ? 'Done: ' : self ? 'Ticks itself when done: ' : 'Mark done: ')+t.t,onchange:e => { tick(p, t.id, e.target.checked); A.route(); }}),
           h('div',null, h('b',null, t.t), h('p',{class:'small muted'}, t.why, t.min ? ' About '+t.min+' min.' : '', auto ? ' Done in the app.' : self ? ' Ticks itself when you finish it.' : ''),
             // council r99: what ticked it (or why not yet), said on the job itself
-            (() => { let w = ''; try { w = t.autoSay ? t.autoSay(ctx(p)) : ''; } catch(e){} return w ? h('p',{class:'small autosay'}, w) : ''; })()),
+            (() => { let w = ''; try { w = t.autoSay ? t.autoSay(ctx(p)) : ''; } catch(e){} return w ? h('p',{class:'small autosay'}, w) : ''; })(),
+            edits ? h('button',{class:'linkbtn small rampskip',type:'button','aria-label':'Take off the plan: '+t.t,onclick:() => { if (t.own) p.extra = p.extra.filter(y => y.id !== t.id); else (p.skip = p.skip || {})[t.id] = true; A.save(); A.route(); }}, 'Take off') : null),
           t.href && t.href !== '#/home' && !d ? h('a',{class:'btn ghost sm',href:t.href}, 'Go') : null); })));
+      // fixp13 (p30): the owner makes the hand-over their own: a step of their own on any day
+      if (edits){ const box = h('input',{type:'text',maxlength:'120',placeholder:'e.g. Call the landlord together','aria-label':'Add your own step to '+st.tr.unit+' '+(i+1)});
+        det.append(h('div',{class:'row rampown'}, box, h('button',{class:'btn quiet sm',type:'button',onclick:() => { const t = box.value.trim(); if (!t) return toast('Type the step first.');
+          p.extra = (Array.isArray(p.extra) ? p.extra : []).concat({id:'x'+uid(), day:i, t}); A.save(); toast('Added to '+st.tr.unit+' '+(i+1)+'.'); A.route(); }}, 'Add step'))); }
       v.append(det);
     });
+    const off = Object.keys(p.skip || {}).length;
+    if (edits && off) v.append(h('p',{class:'small'}, h('button',{class:'linkbtn',type:'button',onclick:() => { delete p.skip; A.save(); A.route(); }}, 'Put back the '+off+' step'+(off > 1 ? 's' : '')+' you took off')));
   }
   // Progress ring: done of all, drawn with plain SVG (no library).
   function ring(done, all){

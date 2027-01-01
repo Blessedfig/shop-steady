@@ -8,6 +8,10 @@
 //   - Medical papers are kept out of the app on purpose: the file says where they belong instead.
 //   - Time records are never trimmed: Wisconsin and federal rules ask for 3 years (they live in Shifts).
 // The file lives in the private shared area 'hr' (supabase/hr.sql); until that has run it stays on this device.
+// fixp13 (p30, owner stepping back): the owner's own file is the owner's alone; "Owner only" notes (onotes) on any file;
+// a person never sees reviews or coaching about themselves until the owner ticks "Share with them" (shared), nor notes
+// or "performance or personal?" checks about themselves. The server does the same for a manager's login (secure.sql
+// hr_mask/hr_keep), so this screen only mirrors it (and shows the owner what a manager sees under View as).
 (function () {
   const A = window.SSApp;
   if (!A) return;
@@ -28,8 +32,18 @@
     f.actions = f.actions || [];
     return f;
   };
+  const ownerView = () => S().tier === 'owner';
+  const bossFile = p => p.tier === 'owner';
+  // what the person themselves may see of their file: on their own login, or the owner viewing as a store manager
+  const asThem = p =>
+    !ownerView() &&
+    (((A.myPay && A.myPay.id) || '') === p.id ||
+      (A.samePerson && A.samePerson(p.n, A.me())) ||
+      (A.myRole === 'owner' && p.tier === 'manager'));
   const team = () =>
-    ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).filter(p => !/\(sample\)/.test(p.n));
+    ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).filter(
+      p => !/\(sample\)/.test(p.n) && (ownerView() || !bossFile(p)),
+    );
   const PAPER = [
     ['w4', 'Federal W-4 (tax withholding)'],
     ['wt4', 'State withholding form (Wisconsin WT-4)'],
@@ -121,7 +135,9 @@
           ppl.map(p => {
             const f = file(p.id),
               done = paperDone(p),
-              last = f.reviews.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+              last = f.reviews
+                .filter(r => !asThem(p) || r.shared)
+                .sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
             const reviewDue = !last ? ago(f.start) > 90 : ago(last.at) > 365;
             const follow = f.actions.filter(a => a.follow && a.follow <= today() && !a.closed);
             if (reviewDue) due.push(p.n + ': review due');
@@ -183,8 +199,22 @@
       v.append(h('div', { class: 'card' }, "That person is not on this location's team."));
       return;
     }
-    const f = file(p.id);
+    if (bossFile(p) && !ownerView()) {
+      v.append(h('div', { class: 'card' }, "The owner's own file is for the owner only."));
+      return;
+    }
+    const f = file(p.id),
+      them = asThem(p),
+      seen = r => !them || r.shared; // reviews and coaching: the person sees them only once shared
     v.append(head('HR file', p.n, A.tierName(p.tier)));
+    if (them && A.myRole === 'owner')
+      v.append(
+        h(
+          'p',
+          { class: 'msg small' },
+          'Viewing as store manager: this is what ' + p.n + ' sees of their own file. Other managers see all of it.',
+        ),
+      );
     const n = shareNote();
     if (n) v.append(n);
 
@@ -324,7 +354,16 @@
 
     // reviews
     const rv = h('div', { class: 'card' }, h('h2', null, 'Reviews'));
+    if (ownerView() && p.tier === 'manager')
+      rv.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          p.n + ' can open HR files, but sees reviews and coaching about them only after you tick Share with them.',
+        ),
+      );
     f.reviews
+      .filter(seen)
       .slice()
       .sort((a, b) => String(b.at).localeCompare(String(a.at)))
       .forEach(r =>
@@ -354,6 +393,7 @@
             r.grow ? h('p', null, h('b', null, 'To work on: '), r.grow) : null,
             r.goals ? h('p', null, h('b', null, 'Goals: '), r.goals) : null,
             r.next ? h('p', { class: 'small muted' }, 'Next check-in ' + A.fmtDate(r.next)) : null,
+            shareTick(r, p),
           ),
         ),
       );
@@ -427,7 +467,7 @@
       ),
     );
     // Before a warning: performance or personal? (referee.js). The last check's answer shows here too.
-    if (A.fairLink) {
+    if (A.fairLink && !them) {
       const last = A.fairLast(p.id),
         V = {
           go: 'about the work',
@@ -455,6 +495,7 @@
       );
     }
     f.actions
+      .filter(seen)
       .slice()
       .sort((a, b) => String(b.at).localeCompare(String(a.at)))
       .forEach(a =>
@@ -532,6 +573,7 @@
                 'Print to sign',
               ),
             ),
+            shareTick(a, p),
           ),
         ),
       );
@@ -612,7 +654,7 @@
           .trim()
           .toLowerCase() === p.n.toLowerCase(),
     );
-    if (sn.length)
+    if (sn.length && !them)
       v.append(
         h(
           'div',
@@ -633,6 +675,8 @@
         ),
       );
 
+    if (ownerView()) v.append(ownerNotes(p, f));
+
     // medical: kept out of the app on purpose
     v.append(
       h(
@@ -644,6 +688,82 @@
           { class: 'small muted' },
           'Doctor\'s notes, medical forms and anything about health go in a separate locked folder, not in this app and not in the regular HR file. If someone needs a schedule change (for example "no lifting over 20 lb until 1/15"), write just that as a note on the schedule, without the reason.',
         ),
+      ),
+    );
+  }
+
+  // fixp13: the owner marks a review or coaching entry as shared with the person (a store manager sees their own only then)
+  function shareTick(r, p) {
+    if (!ownerView()) return r.shared ? h('p', { class: 'small muted' }, '✓ Shared with them') : null;
+    return h(
+      'label',
+      { class: 'checkrow small' },
+      h('input', {
+        type: 'checkbox',
+        checked: !!r.shared,
+        onchange: e => {
+          if (e.target.checked) r.shared = true;
+          else delete r.shared;
+          A.save();
+          toast(e.target.checked ? p.n + ' can read this one now.' : 'Only managers and you see this one now.');
+        },
+      }),
+      'Share with ' + p.n,
+    );
+  }
+  // fixp13: notes only the owner sees, on anyone's file (f.onotes)
+  function ownerNotes(p, f) {
+    const list = Array.isArray(f.onotes) ? f.onotes : [];
+    const t = h('textarea', { rows: '2', maxlength: '2000', 'aria-label': 'Owner only note about ' + p.n });
+    return h(
+      'div',
+      { class: 'card hronotes' },
+      h('h2', null, '🔒 Owner only notes'),
+      h('p', { class: 'small muted' }, 'Only you see these. Managers, and ' + p.n + ', never do.'),
+      list.length
+        ? h(
+            'div',
+            { class: 'list' },
+            list.map(x =>
+              h(
+                'div',
+                { class: 'item' },
+                h('span', { class: 'small muted' }, A.fmtDate(String(x.at).slice(0, 10))),
+                h('p', null, x.text),
+                h(
+                  'button',
+                  {
+                    class: 'linkbtn small',
+                    type: 'button',
+                    onclick: () => {
+                      if (!confirm('Remove this note?')) return;
+                      f.onotes = list.filter(y => y !== x);
+                      A.save();
+                      A.route();
+                    },
+                  },
+                  'Remove',
+                ),
+              ),
+            ),
+          )
+        : null,
+      h('label', { class: 'f' }, 'Add a note', t),
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const x = t.value.trim();
+            if (!x) return toast('Type the note first.');
+            f.onotes = list.concat({ id: uid(), at: today(), by: A.me(), text: x });
+            A.save();
+            toast('Saved. Only you see it.');
+            A.route();
+          },
+        },
+        'Save note',
       ),
     );
   }

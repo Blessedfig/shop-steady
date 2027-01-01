@@ -1486,7 +1486,7 @@
             null,
             isOwner()
               ? 'Give the person who orders a set amount each month. They see what is left, not the rest of this page.'
-              : 'The owner hasn’t set an amount for ordering stock yet. Ask before placing an order.',
+              : 'The owner hasn’t set how much you may order each month without asking. Ask before placing an order.',
           ),
     );
     if (isOwner() && !example) {
@@ -1500,8 +1500,19 @@
           value: String(k.given || 0),
           'aria-label': 'Stock money each month, dollars',
         }),
+        // fixp13 (p30): the same amount as a box, in plain words: "<manager> may order up to $X a month without asking"
+        box = h('input', {
+          type: 'number',
+          min: '0',
+          step: '10',
+          inputmode: 'numeric',
+          class: 'mmstockbox',
+          value: k.given ? String(k.given) : '',
+          'aria-label': 'May order up to, dollars a month',
+        }),
         out = h('b', null),
         say = h('p', { class: 'small' });
+      const mgrs = (A.teamNow ? A.teamNow() : []).filter(p => p.tier === 'manager').map(p => p.n);
       const draw = () => {
         out.textContent = usd(r.value) + ' a month';
         const extra = Math.max(0, +r.value - k.used),
@@ -1514,14 +1525,34 @@
             '.'
           : 'Add your accounts first to see what this does to your cash.';
       };
-      r.addEventListener('input', draw);
+      r.addEventListener('input', () => {
+        box.value = r.value;
+        draw();
+      });
+      box.addEventListener('change', () => {
+        const n = Math.max(0, Math.round(A.amt ? A.amt(box.value) || 0 : +box.value || 0));
+        cashDoc().stockMoney = { amt: n, by: A.me(), at: today() };
+        A.save();
+        toast('Saved: ' + usd(n) + ' a month without asking.');
+        A.route();
+      });
       r.addEventListener('change', () => {
         cashDoc().stockMoney = { amt: +r.value, by: A.me(), at: today() };
         A.save();
         A.route();
       });
       draw();
-      card.append(h('label', { class: 'f' }, h('span', null, 'Set it: ', out), r), say);
+      card.append(
+        h(
+          'label',
+          { class: 'f mmstockline' },
+          (mgrs.length === 1 ? mgrs[0] : 'Your manager') + ' may order up to $',
+          box,
+          ' a month without asking.',
+        ),
+        h('label', { class: 'f' }, h('span', null, 'Or slide: ', out), r),
+        say,
+      );
     }
     card.append(
       h(

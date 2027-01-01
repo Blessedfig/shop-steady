@@ -15,8 +15,9 @@
 // RULE: never a password, PIN, door code or safe combination on this screen. Fields that look like one are refused.
 // Dec 26 2026: Christian changed that for building codes only. Door, alarm and safe codes have their own locked screen,
 // Door codes (doors.js); each door added there gets a line here (item.door), so the leaving checklist knows about it.
-// Data: handmoney[site].access (private: store manager and owner only, supabase/handover.sql). Owner edits the
-// "If I can't" plan; managers read it.
+// Data: handmoney[site].access (private: store manager and owner only, supabase/handover.sql). The "If I can't" plan
+// (access.plan) is the owner's alone (fixp13, p30): only the owner sees and edits it; a manager's login never gets it
+// (secure.sql plan_mask) and a manager's save keeps it as it was (plan_keep).
 (function () {
   const A = window.SSApp;
   if (!A) return;
@@ -33,7 +34,7 @@
     const x = (m.access = m.access || {});
     x.items = x.items || [];
     x.leaving = x.leaving || [];
-    x.plan = x.plan || {};
+    if (isOwner()) x.plan = x.plan || {}; // a manager's copy has no plan: the server keeps it out
     return x;
   };
   const team = () =>
@@ -836,7 +837,7 @@
     ['told', 'The person who takes over knows this screen and the plan exist', ''],
   ];
   function planCard() {
-    const P = X().plan,
+    const P = X().plan || {},
       own = isOwner();
     const f = (label, key, ph) => {
       const inp = h('input', {
@@ -862,9 +863,6 @@
     const d = h(
       'div',
       { class: 'card grid' },
-      own
-        ? null
-        : h('p', { class: 'small muted' }, 'The owner fills this in. You can read it, so you know what to do.'),
       f('Who takes over the store', 'successor', 'Name and phone'),
       f("If they can't, who next", 'backup', 'Name and phone'),
       f('Where the will is kept', 'willAt', 'e.g. with our lawyer, home safe'),
@@ -1089,17 +1087,17 @@
             '.',
           ),
         );
-      // 3. plan
-      out.push(h('h2', null, "If I can't run the store"));
-      if (!expert)
+      // 3. plan: the owner's alone (fixp13: will, who takes over, lawyer)
+      if (isOwner()) out.push(h('h2', null, "If I can't run the store"));
+      if (isOwner() && !expert)
         out.push(
           h(
             'p',
             { class: 'small' },
-            "If something happens to the owner, the store's money, bills and customers still need someone with the right to act. This is who, and where everything is.",
+            "If something happens to you, the store's money, bills and customers still need someone with the right to act. This is who, and where everything is. Only you see this part.",
           ),
         );
-      out.push(planCard());
+      if (isOwner()) out.push(planCard());
       // 4. password manager
       out.push(managerCard());
       return out;
