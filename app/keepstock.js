@@ -416,6 +416,15 @@
       v.append(h('div', { class: 'card' }, 'A shift lead, manager or owner sets the keep-in-stock numbers.'));
       return;
     }
+    // p5 (p12): Series on the shelf sits far down the Stock tiles; one link from the screen that holds the series
+    if (A.listed && A.listed('series'))
+      v.append(
+        h(
+          'p',
+          { class: 'small' },
+          h('a', { href: '#/series' }, '📚 Series on the shelf: gaps and what to order, volume by volume ›'),
+        ),
+      );
     const list = mine()
       .slice()
       .sort((a, b) => (a.tier === b.tier ? 0 : a.tier === 'Core' ? -1 : 1) || a.series.localeCompare(b.series));

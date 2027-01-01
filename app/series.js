@@ -28,6 +28,7 @@
   const TR = () => W.SSTrends;
   const K = () => W.SSKeep;
   const svc = () => !!(A.words && A.words().kind === 'services');
+  const noShop = () => !!(A.usesShopify && !A.usesShopify());
   const norm = t =>
     String(t || '')
       .normalize('NFD')
@@ -138,6 +139,12 @@
         x.typed = true;
         x.have = Math.max(0, +sh[k] || 0);
         if (!x.title) x.title = g.series + ', Vol. ' + v;
+        // p5: no sales source here: the rough sold counts typed with the shelf stand in
+        const sold = g.keep.sold90 && g.keep.sold90[k];
+        if (!inp.sales && sold != null) {
+          x.s90 = Math.max(0, +sold || 0);
+          x.soldTyped = true;
+        }
       });
     });
     // who asked: customer wants and special orders that name the series
@@ -202,20 +209,6 @@
       missing = [];
     if (nums.length > 1 && nums[nums.length - 1] - nums[0] <= 120)
       for (let v = nums[0] + 1; v < nums[nums.length - 1]; v++) if (!nums.includes(v)) missing.push(v);
-    // sold out: listed with none on the shelf (Shopify), or typed as 0
-    const out = vs.filter(x => (x.listed || inp.live) && x.have <= 0);
-    const outSold = out.filter(x => x.s90 > 0);
-    const gaps = [];
-    outSold.forEach(x =>
-      gaps.push({ k: 'sold', v: x.v, t: 'Vol ' + x.v + ' sold out, sold ' + x.s90 + ' in 90 days' }),
-    );
-    if (missing.length) {
-      const has = nums.filter(n => n < missing[0]).pop();
-      const next = nums.find(n => n > missing[missing.length - 1]);
-      gaps.push({ k: 'missing', t: 'No ' + volsSay(missing) + ' (you carry ' + has + ' and ' + next + ')' });
-    }
-    const outQuiet = out.filter(x => !x.s90).map(x => x.v);
-    if (outQuiet.length) gaps.push({ k: 'out', t: 'None on the shelf: ' + volsSay(outQuiet) });
     // the people who asked, each once (same full name and phone = one person; never first names alone)
     const who = f => (f.n ? norm(f.n) + '|' + phone(f.c) : 'x|' + f.id),
       by = new Map(),
@@ -239,7 +232,9 @@
     // p12: "Nothing to order" only with real counts (Shopify listings or a typed shelf), never from no data
     const counted = vs.some(x => x.listed);
     // reorder: the Keep in stock numbers plus open asks, minus the shelf, what is already ordered, and the order list
+    // p5: cover[v] = copies already on order or on the list for a volume that needs nothing more
     let order = null;
+    const cover = {};
     if (g.keep && !counted) order = { unknown: true, lines: [], already: [], qty: 0 };
     else if (g.keep) {
       const lines = [],
@@ -260,9 +255,33 @@
           on.forEach(y => already.push(y));
           const want = Math.max(0, keep + asks(x.v) - Math.max(0, x.have) - onQty - q);
           if (want > 0) lines.push(Object.assign(l, { v: x.v, qty: want, keep, asks: asks(x.v) }));
+          else if (onQty + q > 0) cover[x.v] = onQty + q;
         });
       order = { lines, already, qty: lines.reduce((a, l) => a + l.qty, 0) };
     }
+    const covered = v => cover[v] > 0;
+    // sold out: listed with none on the shelf (Shopify), or typed as 0; a volume already on order is not a gap (p5)
+    const out = vs.filter(x => (x.listed || inp.live) && x.have <= 0);
+    const outSold = out.filter(x => x.s90 > 0 && !covered(x.v));
+    const gaps = [];
+    outSold.forEach(x =>
+      gaps.push({ k: 'sold', v: x.v, t: 'Vol ' + x.v + ' sold out, sold ' + x.s90 + ' in 90 days' }),
+    );
+    const gone = missing.filter(v => !covered(v));
+    if (gone.length) {
+      const has = nums.filter(n => n < gone[0]).pop();
+      const next = nums.find(n => n > gone[gone.length - 1]);
+      gaps.push({ k: 'missing', t: 'No ' + volsSay(gone) + ' (you carry ' + has + ' and ' + next + ')' });
+    }
+    const outQuiet = out.filter(x => !x.s90 && !covered(x.v)).map(x => x.v);
+    if (outQuiet.length) gaps.push({ k: 'out', t: 'None on the shelf: ' + volsSay(outQuiet) });
+    // "vols 2, 5: 3 on order": empty or missing volumes that are already coming
+    const coming = out
+      .map(x => x.v)
+      .concat(missing)
+      .filter(covered)
+      .sort((a, b) => a - b);
+    const onWay = coming.length ? volsSay(coming) + ': ' + coming.reduce((a, v) => a + cover[v], 0) + ' on order' : '';
     const asked = Object.keys(askV)
       .map(Number)
       .sort((a, b) => a - b)
@@ -270,7 +289,7 @@
     const s90 = vs.reduce((a, x) => a + x.s90, 0);
     const score =
       outSold.length * 100 +
-      (missing.length ? 30 : 0) +
+      (gone.length ? 30 : 0) +
       (order && order.qty ? 10 : 0) +
       (order && order.unknown ? 5 : 0) +
       outQuiet.length * 2;
@@ -280,6 +299,7 @@
       vols: vs,
       missing,
       gaps,
+      onWay,
       health: health(g.vols, inp),
       order,
       fans,
@@ -289,8 +309,15 @@
     };
   }
   // Rough guide (our rule of thumb, not research): vol 2 selling at least half of what vol 1 sells means readers go on.
+  // p5: no sales source, but a manager typed rough 90-day sold counts: the same line, marked as typed
   function health(vols, inp) {
-    if (!inp.sales) return null;
+    const typed = !inp.sales && Object.values(vols).some(x => x.soldTyped);
+    if (!inp.sales && !typed) return null;
+    const r = rawHealth(vols);
+    if (r && typed) r.t += ' (from the sold counts you typed)';
+    return r;
+  }
+  function rawHealth(vols) {
     const s = n => (vols[n] ? vols[n].s90 : 0);
     const v1 = s(1);
     if (v1 < 3) return null;
@@ -385,7 +412,8 @@
       sales = false;
     if (isMgr() && B) {
       const b = await B.soldRows(90);
-      if (b.src === 'shopify') {
+      // p5: Shopify with no sales at all in 90 days is no sales source (its zeros read as "nobody buys this")
+      if (b.src === 'shopify' && b.rows.length) {
         sold90 = b.rows;
         sold30 = (await B.soldRows(30)).rows;
         sales = true;
@@ -443,36 +471,69 @@
   const queued = l => (W.SSBuyBudget && W.SSBuyBudget.queuedFor ? W.SSBuyBudget.queuedFor(l) : 0);
 
   // ---------- the screen ----------
+  // p5: the message names the vendor, and says so when that vendor's account isn't open (the books wait there)
   function addToOrder(r, btn) {
     const LO = W.SSListOrder;
     if (!LO || !LO.ui) return toast("The order list isn't ready yet. Try again in a moment.");
     const st = LO.ui.set(),
-      ids = [];
+      ids = [],
+      to = {};
     r.order.lines.forEach(l => {
-      const id = uid();
+      const id = uid(),
+        ch = LO.preferred(l.isbn, '', st);
       ids.push(id);
+      to[ch] = (to[ch] || 0) + l.qty;
       LO.ui.Q().push({
         id,
         at: today(),
         isbn: l.isbn,
         title: l.title,
         qty: l.qty,
-        ch: LO.preferred(l.isbn, '', st),
+        ch,
         src: 'Series',
         status: 'Order',
         note: r.series + ': keep ' + l.keep,
       });
     });
     A.save();
+    const vend = Object.keys(to).map(k => {
+        const c = (LO.ui.chan && LO.ui.chan(k)) || { t: k, open: true };
+        return { t: String(c.t || k).replace(/ \(.*\)$/, ''), open: c.open !== false, why: c.why || '' };
+      }),
+      wait = vend.filter(c => !c.open);
     btn.disabled = true;
     btn.textContent = 'On the order list ✓';
-    A.undoToast(r.order.qty + ' of ' + r.series + ' on the order list. Nothing is bought yet.', () => {
-      LO.ui.Q().forEach(x => {
-        if (ids.includes(x.id) && !x.placed) x.gone = true;
-      });
-      A.save();
-      A.route();
-    });
+    if (wait.length)
+      btn.after(
+        h(
+          'p',
+          { class: 'small msg', role: 'status' },
+          'Waiting: ' +
+            wait
+              .map(
+                c => c.t + "'s account isn't open" + (c.why && c.why !== 'account not open' ? ' (' + c.why + ')' : ''),
+              )
+              .join(', ') +
+            '. ',
+          h('a', { href: '#/tobuy' }, 'Move them on the running order list ›'),
+        ),
+      );
+    const t = A.undoToast(
+      r.order.qty +
+        ' of ' +
+        r.series +
+        ' on the order list for ' +
+        vend.map(c => c.t + (c.open ? '' : ' (waiting: account not open)')).join(' and ') +
+        '. Nothing is bought yet.',
+      () => {
+        LO.ui.Q().forEach(x => {
+          if (ids.includes(x.id) && !x.placed) x.gone = true;
+        });
+        A.save();
+        A.route();
+      },
+    );
+    if (wait.length && t) t.append(' ', h('a', { href: '#/tobuy' }, 'Move them ›'));
   }
   function nextForm(r) {
     const k = r.keep,
@@ -585,28 +646,35 @@
       h(
         'ul',
         null,
-        r.fans
-          .slice(0, 12)
-          .map(f =>
+        r.fans.slice(0, 12).map(f =>
+          h(
+            'li',
+            null,
             h(
-              'li',
-              null,
-              h(
-                'a',
-                { href: f.href },
-                (f.n || 'No name') +
-                  ' (' +
-                  (f.vs.length ? volsSay(f.vs.slice().sort((a, b) => a - b)) + ', ' : '') +
-                  (f.k === 'ordered' ? 'special order' : 'asked') +
-                  ')',
-              ),
+              'a',
+              { href: f.href },
+              (f.n || 'No name') +
+                ' (' +
+                (f.vs.length ? volsSay(f.vs.slice().sort((a, b) => a - b)) + ', ' : '') +
+                (f.k === 'ordered' ? 'special order' : 'asked') +
+                ')',
             ),
+            // p5: managers and the owner call from here (this list is never drawn for lower levels)
+            !/@/.test(f.c) && phone(f.c).length === 10
+              ? [
+                  ' · ',
+                  h('a', { href: 'tel:+1' + phone(f.c), 'aria-label': 'Call ' + (f.n || 'this customer') }, '📞 Call'),
+                ]
+              : null,
           ),
+        ),
       ),
     );
   }
+  // p5: without a sales source the sold column shows "—" (no sales data) or the rough counts a manager typed
   function volTable(r, sales) {
     if (!r.vols.length) return null;
+    const typed = !sales && r.vols.some(x => x.soldTyped);
     return h(
       'div',
       { class: 'tablewrap' },
@@ -621,7 +689,9 @@
             null,
             h('th', null, 'Vol'),
             h('th', null, 'On hand'),
-            sales ? [h('th', null, 'Sold 30 d'), h('th', null, 'Sold 90 d')] : null,
+            sales
+              ? [h('th', null, 'Sold 30 d'), h('th', null, 'Sold 90 d')]
+              : h('th', null, typed ? 'Sold 90 d (typed)' : 'Sold'),
           ),
         ),
         h(
@@ -633,7 +703,9 @@
               { class: x.have <= 0 ? 'sr-out' : '' },
               h('td', null, String(x.v)),
               h('td', null, x.have <= 0 ? h('b', null, '0') : String(x.have)),
-              sales ? [h('td', null, String(x.s30)), h('td', null, String(x.s90))] : null,
+              sales
+                ? [h('td', null, String(x.s30)), h('td', null, String(x.s90))]
+                : h('td', { title: x.soldTyped ? '' : 'No sales data' }, x.soldTyped ? String(x.s90) : '—'),
             ),
           ),
         ),
@@ -699,9 +771,10 @@
             { class: 'sr-gaps' },
             r.gaps.map(g => h('li', null, h('b', null, '⚠ '), g.t)),
           )
-        : r.vols.length
+        : r.vols.length && !r.onWay
           ? h('p', { class: 'small muted' }, 'No gaps.')
           : null,
+      r.onWay ? h('p', { class: 'small sr-onway' }, r.onWay + '.') : null,
       r.health ? h('p', { class: 'small sr-health' }, r.health.t) : null,
       volTable(r, d.sales),
       o && o.unknown
@@ -712,7 +785,7 @@
               'p',
               { class: 'small' },
               h('b', null, "Can't tell yet: no shelf counts"),
-              d.live ? ' (Shopify lists no volumes of this series). ' : " (Shopify isn't connected). ",
+              d.live ? ' (Shopify lists no volumes of this series). ' : ' (no Shopify listings here). ',
               isMgr()
                 ? h('a', { href: '#/series', onclick: e => typeFor(e, r) }, "Type what's on the shelf ›")
                 : 'A manager or the owner can type what is on the shelf.',
@@ -794,14 +867,17 @@
     );
   }
   // no Shopify: type what's on the shelf for one series
-  function typeCard(rows) {
+  // p5 (p12): the sold boxes show when there is no sales source; a redraw keeps the name box while "Another series…" is
+  // picked (a select is put back without a change event), and counts typed before a pick stay in their boxes
+  function typeCard(rows, d) {
     if (!isMgr())
       return h(
         'p',
         { class: 'card small muted' },
         'A manager or the owner can type what is on the shelf for a series here.',
       );
-    const list = keepRows();
+    const list = keepRows(),
+      askSold = !(d && d.sales);
     const pick = h(
       'select',
       { 'aria-label': 'Series' },
@@ -815,6 +891,9 @@
       'aria-label': 'New series name',
       hidden: true,
     });
+    const showName = () => {
+      name.hidden = pick.value !== 'new';
+    };
     const upto = h('input', {
       type: 'number',
       min: '1',
@@ -824,36 +903,60 @@
     });
     const zero = h('input', { type: 'checkbox' });
     const boxes = h('div', { class: 'row sr-boxes' });
+    const soldBoxes = h('div', { class: 'row sr-boxes' });
+    const sold = h(
+      'details',
+      { class: 'small sr-sold', hidden: true },
+      h('summary', null, 'Sold in the last 90 days? (rough is fine)'),
+      h('p', { class: 'muted' }, 'No sales data here. A rough count per volume shows whether readers keep going.'),
+      soldBoxes,
+    );
+    // what someone typed (not what was filled in from a saved shelf) stays when the boxes are drawn again
+    const typedIn = host => {
+      const m = {};
+      host.querySelectorAll('input[data-vol]').forEach(i => {
+        if (i.value !== '' && i.value !== i.defaultValue) m[i.dataset.vol] = i.value;
+      });
+      return m;
+    };
+    const volBoxes = (n, from, had, kept, label) =>
+      Array.from({ length: n >= from ? n - from + 1 : 0 }, (_, i) => {
+        const v = i + from,
+          box = h('input', {
+            type: 'number',
+            min: '0',
+            max: '999',
+            style: 'width:4em',
+            value: had[v] != null ? had[v] : '',
+            'data-vol': String(v),
+            'aria-label': 'Vol ' + v + ' ' + label,
+          });
+        if (kept[v] != null) box.value = kept[v];
+        return h('label', { class: 'small' }, 'Vol ' + v + ' ', box);
+      });
     const draw = () => {
+      showName();
       const x = list.find(y => y.id === pick.value),
         n = Math.min(80, parseInt(upto.value, 10) || 0),
-        had = (x && x.shelf) || {},
         from = zero.checked ? 0 : 1;
-      boxes.replaceChildren(
-        ...Array.from({ length: n >= from ? n - from + 1 : 0 }, (_, i) =>
-          h(
-            'label',
-            { class: 'small' },
-            'Vol ' + (i + from) + ' ',
-            h('input', {
-              type: 'number',
-              min: '0',
-              max: '999',
-              style: 'width:4em',
-              value: had[i + from] != null ? had[i + from] : '',
-              'data-vol': String(i + from),
-              'aria-label': 'Vol ' + (i + from) + ' on the shelf',
-            }),
-          ),
-        ),
-      );
+      const k1 = typedIn(boxes),
+        k2 = typedIn(soldBoxes);
+      boxes.replaceChildren(...volBoxes(n, from, (x && x.shelf) || {}, k1, 'on the shelf'));
+      soldBoxes.replaceChildren(...volBoxes(n, from, (x && x.sold90) || {}, k2, 'sold in 90 days'));
+      sold.hidden = !askSold || !n;
+      if (x && x.sold90 && Object.keys(x.sold90).length) sold.open = true;
     };
     pick.addEventListener('change', () => {
-      name.hidden = pick.value !== 'new';
       const x = list.find(y => y.id === pick.value);
       zero.checked = !!(x && (x.zero || (x.shelf && x.shelf[0] != null)));
       if (x && x.shelf) upto.value = Math.max(...Object.keys(x.shelf).map(Number));
       draw();
+      if (pick.value === 'new') name.focus();
+    });
+    // a redraw puts the name back (with an input event) but not the pick's change: show the box again
+    name.addEventListener('input', () => {
+      if (name.value && pick.value !== 'new') pick.value = 'new';
+      showName();
     });
     upto.addEventListener('input', draw);
     zero.addEventListener('change', draw);
@@ -875,6 +978,7 @@
         h('label', { class: 'small' }, zero, ' Has a vol 0'),
       ),
       boxes,
+      sold,
       h(
         'button',
         {
@@ -884,7 +988,11 @@
             let x = list.find(y => y.id === pick.value);
             if (pick.value === 'new') {
               const s = name.value.trim().slice(0, 120);
-              if (!s) return toast('Type the series name');
+              if (!s) {
+                showName();
+                name.focus();
+                return toast('Type the series name');
+              }
               x = keepRows().find(y => norm(y.series) === norm(s));
               if (!x) {
                 x = {
@@ -903,15 +1011,28 @@
               }
             }
             if (!x) return toast('Pick a series first');
-            const sh = {};
-            boxes.querySelectorAll('input[data-vol]').forEach(i => {
-              if (i.value !== '') sh[i.dataset.vol] = Math.max(0, Math.min(999, parseInt(i.value, 10) || 0));
-            });
+            const read = host => {
+              const m = {};
+              host.querySelectorAll('input[data-vol]').forEach(i => {
+                if (i.value !== '') m[i.dataset.vol] = Math.max(0, Math.min(999, parseInt(i.value, 10) || 0));
+              });
+              return m;
+            };
+            const sh = read(boxes),
+              sd = askSold ? read(soldBoxes) : null;
             if (!Object.keys(sh).length) return toast('Type at least one volume');
             Object.assign(x, { shelf: sh, shelfAt: today(), shelfBy: A.me() });
             if (sh[0] != null) x.zero = true;
+            if (sd && Object.keys(sd).length) x.sold90 = sd;
+            else if (sd) delete x.sold90;
             A.save();
-            toast(x.series + ': ' + Object.keys(sh).length + ' volumes saved');
+            toast(
+              x.series +
+                ': ' +
+                Object.keys(sh).length +
+                ' volumes saved' +
+                (sd && Object.keys(sd).length ? ', with rough sold counts' : ''),
+            );
             A.route();
           },
         },
@@ -920,7 +1041,7 @@
     );
   }
   const SAYS = {
-    none: "This screen reads your Shopify listings and sales to find gaps in a series. Shopify isn't connected here (Stock > Shopify), so it can't see the shelf.",
+    none: "No Shopify listings or sales here, so the app can't see the shelf. It works from what you type below, one series at a time.",
     read: "Shopify's listings couldn't be read just now. Check the connection (Stock > Shopify) and open this again.",
     lead: 'Shopify sales and counts show here for a manager or the owner.',
   };
@@ -932,7 +1053,7 @@
         ? "Shopify's listings couldn't be read just now"
         : d.live
           ? 'Shopify shows no titles with a volume number yet'
-          : "Shopify isn't connected, so the app can't see your shelf",
+          : "there are no Shopify listings or sales here, so the app can't see your shelf",
       keep ? '' : 'Keep in stock has no series yet',
     ].filter(Boolean);
     const shop =
@@ -949,7 +1070,7 @@
             null,
             h('li', null, "Type what's on the shelf for one series (below)."),
             h('li', null, 'Or add the series you carry in ', h('a', { href: '#/keepstock' }, 'Keep in stock'), '.'),
-            d.live && d.why !== 'read' ? null : h('li', null, shop),
+            (d.live && d.why !== 'read') || noShop() ? null : h('li', null, shop),
           )
         : h(
             'p',
@@ -985,15 +1106,19 @@
             ? 'Sample store: made-up shelf and sales. '
             : noShelf
               ? 'Sales: Shopify, last 30 and 90 days. Shopify has no shelf counts for these series. '
-              : 'Shelf and sales: Shopify' + (d.sales ? ', last 30 and 90 days. ' : ' (shelf only). ')
-          : 'No Shopify: only the volumes typed below. ',
+              : d.sales
+                ? 'Shelf and sales: Shopify, last 30 and 90 days. '
+                : isMgr()
+                  ? 'Shelf: Shopify. No sales data, so Sold shows —. '
+                  : 'Shelf: Shopify. Sales show for a manager or the owner. '
+          : 'Sold shows — (no sales data) unless a rough count was typed below. ',
         'A series is any title with a volume number, grouped like ',
         h('a', { href: '#/trends' }, 'What will sell'),
         '; keep numbers come from ',
         h('a', { href: '#/keepstock' }, 'Keep in stock'),
         '.',
       ),
-      d.sales
+      d.sales || rows.some(r => r.health)
         ? h(
             'p',
             { class: 'small muted' },
@@ -1004,9 +1129,9 @@
     out.replaceChildren(
       top,
       ...(d.live || !rows.length ? [] : [h('div', { class: 'card warn' }, h('p', null, SAYS[d.why] || SAYS.none))]),
-      ...(!d.live && (rows.length || isMgr()) ? [typeCard(rows)] : []),
+      ...(!d.live && (rows.length || isMgr()) ? [typeCard(rows, d)] : []),
       ...rows.map(r => rowCard(r, d)),
-      ...(d.live && typing && (rows.length || isMgr()) ? [typeCard(rows)] : []),
+      ...(d.live && typing && (rows.length || isMgr()) ? [typeCard(rows, d)] : []),
     );
   }
   function view(v) {

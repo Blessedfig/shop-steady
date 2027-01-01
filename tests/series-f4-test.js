@@ -179,7 +179,7 @@ const ok = (c, m) => {
       SSSeries.paint(document.querySelector('main .grid'), { now: SSApp.isoDay(new Date()), keep: S.keep.filter(x => x.site === S.site), wants: [], lists: [], live: false, why: 'none' });
     });
     const t = await txt();
-    ok(/Shopify isn't connected here/.test(t) && /Type what's on the shelf for one series/.test(t), 'G. no Shopify: says what it needs, offers typing one series');
+    ok(/No Shopify listings or sales here/.test(t) && /Type what's on the shelf for one series/.test(t), 'G. no Shopify: says what it needs, offers typing one series');
     const f = page.locator('main .sr-type');
     await f.getByLabel('Series', { exact: true }).selectOption({ label: 'Moon Cat Diaries' });
     await f.getByLabel('Highest volume out').fill('3');
