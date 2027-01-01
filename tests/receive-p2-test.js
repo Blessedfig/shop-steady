@@ -155,7 +155,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const sw = await page.evaluate(() => document.scrollingElement.scrollWidth);
     ok(sw <= 390, '9. still fits after sending (' + sw + ')');
     await shot('receive-p2-8-claim');
-    await cards.first().locator('select').first().selectOption('credited'); await page.waitForTimeout(500);
+    await cards.first().locator('select').first().selectOption('credited'); await page.waitForTimeout(300);
+    await page.locator('main form.crask button', { hasText: 'Save the credit' }).click(); await page.waitForTimeout(500); // fixp18: the amount is asked first
     const x = await ship('p2e'), owl = x.claims.find(c => c.line === 'e1');
     ok(owl && owl.outcome && owl.outcome.k === 'credited' && x.claims.filter(c => c.outcome).length === 1, '8. one line\'s answer can differ from the rest');
     await page.locator('main .sentclaim button', { hasText: 'Vendor said no' }).click(); await page.waitForTimeout(500);
