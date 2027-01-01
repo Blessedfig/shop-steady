@@ -189,12 +189,33 @@
   const ownerNow = () => S().tier === 'owner';
   const devFold = (kids, what) => h('details',{class:'card devfold'}, h('summary',null, h('b',null,'For whoever set up the app'), h('span',{class:'small muted'},' · '+(what || 'technical steps, owner only'))), kids);
   A.devFold = devFold; A.isDevGuide = id => isDev(G[id]);
-  A.guide = (id, label) => { const g = G[id]; if (!g) return null; viewRole = null;
-    const box = h('details',{class:'card gbox'}, h('summary',null, h('b',null, label || 'Where to find this info'), h('span',{class:'small muted'}, ' · '+g.name)), body(g));
+  // Jan 1 2027 (k04, k08, k09, k12): which guides suit this kind of business (types), and the Wisconsin permit papers by state.
+  // types: the kinds it's for; a game shop gets the game vendors too. A Wisconsin-only paper shows in Wisconsin.
+  const inWI = () => !(A.taxState && !A.taxState().wi);
+  const fits = g => { const t = A.site ? A.site().type : 'bookstore';
+    return t === 'bookstore' || ((!g.types || g.types.includes(t) || (t === 'games' && g.group === 'games')) && A.suits(g)); };
+  const PERMIT = () => { const ts = A.taxState ? A.taxState() : {}, x = A.stateTaxHelp && ts.code ? A.stateTaxHelp(ts.code) : {}, url = x.site ? (/^https?:/.test(x.site) ? x.site : 'https://'+x.site) : '';
+    return {name:'Seller\'s permit (your state'+(ts.picked && x.label ? ': '+x.label : '')+')', apply:url ? {url, t:'Your state\'s tax site'} : null,
+      fields:[['Seller\'s permit number / sales tax number / state tax ID','The permit your state sent you, or your account on your state\'s tax site.'], ['State of issue','Your state']],
+      steps:[url ? {t:'Open your state\'s tax site and look for "register a business" or "sales tax permit":', url} : 'Pick your state in Settings > Business details, then open its tax site and look for "register a business" or "sales tax permit".',
+        'Have your EIN ready. Your state says what it costs and how long it takes.', 'Keep the permit number. Ask if your state wants the permit posted where customers can see it.', 'Type its number into Settings > Business details.'],
+      more:null, sources:url ? [url] : [], tags:'sales tax license permit'}; };
+  const say = t => A.plainLine && typeof t === 'string' && !A.words().isBook ? A.plainLine(t.replace('(comics distributors, Faire, some publishers)', '(Faire, some distributors)').replace('Comics distributors and some vendors', 'Some vendors')) : t;
+  // a whole guide in this kind's words; addresses, matching words and keys stay as they are
+  const KEEP = ['id','group','match','url','to','tags','checked','sources','art','ic','svg','types','href','form'];
+  const sayAll = x => typeof x === 'string' ? (/^(https?:|#|mailto:)/.test(x) ? x : say(x)) : Array.isArray(x) ? x.map(sayAll)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, KEEP.includes(k) ? y : sayAll(y)])) : x;
+  const local = g => { if (!g) return g; const x = g.id === 'permit' && !inWI() ? Object.assign({}, g, PERMIT()) : g; return A.words().isBook ? x : sayAll(x); };
+  // the S-211 page itself already tells another state's store it is Wisconsin's (A.resaleFix); the list leaves it out
+  A.guideFits = g => fits(g) && !(g.id === 's211' && !inWI());
+  A.guideName = g => say(local(g).name);
+  // (a guide another screen asks for that isn't this kind's comes back empty, so nothing is shown there)
+  A.guide = (id, label) => { const g = local(G[id]); if (!g) return null; if (!fits(g)) return document.createDocumentFragment(); viewRole = null;
+    const box = h('details',{class:'card gbox'}, h('summary',null, h('b',null, label || 'Where to find this info'), h('span',{class:'small muted'}, ' · '+say(g.name))), body(g));
     if (!isDev(g)) return box;
     return ownerNow() ? devFold(box, (label || 'Where to find this info')+' (technical steps, owner only)') : null; };
   A.guideFor = name => { const n = String(name || '').toLowerCase(); if (!n) return null;
-    const g = Object.values(G).find(x => x.match && new RegExp(x.match, 'i').test(n)); return g ? A.guide(g.id, 'How to open this account') : null; };
+    const g = Object.values(G).find(x => x.match && new RegExp(x.match, 'i').test(n)); return g && A.guideFits(g) ? A.guide(g.id, 'How to open this account') : null; };
   A.guideData = D;
   A.guideProgress = id => G[id] ? {done:Math.min(doneCount(G[id]), stepCount(G[id])), total:stepCount(G[id])} : null; // for ramp plans and checklists
 
@@ -214,22 +235,21 @@
       h('h2',null,'🤝 How vendor accounts work'), h('p',{class:'small'}, 'The basics in plain words: applications, prepay or terms, references, resale certificates, who sells what, discounts, returns and co-op. Read this first.')));
     const q = h('input',{type:'search', placeholder:'Search guides (Faire, resale, Twilio…)', 'aria-label':'Search guides'});
     const box = h('div',{class:'grid'});
-    const isBook = A.site && A.site().type === 'bookstore';
     const draw = () => { const t = q.value.trim().toLowerCase(); box.replaceChildren();
       GROUPS.forEach(([k, title]) => {
-        const list = Object.values(G).filter(g => g.group === k && (ownerNow() || !isDev(g)) && (!g.types || !A.site || g.types.includes(A.site().type) || isBook)
-          && (!t || (g.name+' '+(g.what||'')+' '+(g.tags||'')).toLowerCase().includes(t)));
+        const list = Object.values(G).filter(g => g.group === k && (ownerNow() || !isDev(g)) && A.guideFits(g)).map(local).filter(g =>
+          (!t || (g.name+' '+(g.what||'')+' '+(g.tags||'')).toLowerCase().includes(t)));
         if (!list.length) return;
         box.append(h('div',{class:'card'}, artImg('group-'+k), h('h2',null, title), h('div',{class:'list'}, list.map(g => h('a',{class:'item', href:'#/guide/'+g.id, style:'display:block;text-decoration:none;color:inherit'},
-          h('b',null, (g.ic || '📄')+' '+g.name), chipFor(g), g.what ? h('div',{class:'small muted'}, g.what) : null)))));
+          h('b',null, (g.ic || '📄')+' '+say(g.name)), chipFor(g), g.what ? h('div',{class:'small muted'}, say(g.what)) : null)))));
       });
       if (!box.childNodes.length) box.append(h('p',{class:'muted'},'No guide matches. Try another word.')); };
-    const started = Object.values(G).filter(g => { const d = doneCount(g); return d && d < stepCount(g); });
+    const started = Object.values(G).filter(A.guideFits).filter(g => { const d = doneCount(g); return d && d < stepCount(g); });
     if (started.length) v.append(h('div',{class:'card'}, h('h2',null,'Pick up where you left off'), h('div',{class:'list'}, started.map(g => h('a',{class:'item', href:'#/guide/'+g.id, style:'display:block;text-decoration:none;color:inherit'}, h('b',null,(g.ic || '📄')+' '+g.name), chipFor(g))))));
     q.addEventListener('input', draw); v.append(q, box); draw();
   }
   function pageView(v){
-    const g = G[A.param()];
+    const g = local(G[A.param()]);
     v.append(h('a',{class:'small', href:'#/guides'},'← All how-to guides'));
     if (!g){ v.append(h('div',{class:'card'},'That guide was not found.')); return; }
     v.append(head('How-to', (g.ic || '📄')+' '+g.name, ''));
@@ -247,14 +267,18 @@
 
   // ---------- how vendor accounts work ----------
   function basicsView(v){
-    v.append(head('How-to', 'How vendor accounts work', 'Buying wholesale in plain words, for new owners and new staff. General to any shop, with bookstore notes where books work differently. New on the counter? Read the "At the counter" line in each part.'));
+    // k04, k08, k12: other kinds read each part's plain version (other:{...} in guides-data.js) without the publisher parts
+    const isBook = A.words().isBook, parts = D.basics.filter(s => A.suits(s)).map(s => isBook ? s : Object.assign({}, s, {books:null}, s.other || {})).map(s => isBook || !s.table ? s
+      : Object.assign({}, s, {table:s.table.filter((r, i) => i === 0 || /Faire/.test(r[0]) || (A.suits({only:['games']}) && /Games|games/.test(r[0])))}));
+    v.append(head('How-to', 'How vendor accounts work', isBook ? 'Buying wholesale in plain words, for new owners and new staff. General to any shop, with bookstore notes where books work differently. New on the counter? Read the "At the counter" line in each part.'
+      : 'Buying wholesale in plain words, for owners and managers.'));
     const top = artImg('basics', 'June explains how vendors work to Walt'); if (top) v.append(top);
-    const toc = h('ol',{class:'small'}, D.basics.map((s, i) => h('li',null, h('a',{href:'#/vendorbasics', onclick:e => { e.preventDefault(); const el = document.getElementById('vb'+i); if (el){ el.open = true; el.scrollIntoView({behavior:'smooth'}); } }}, s.t))));
+    const toc = h('ol',{class:'small'}, parts.map((s, i) => h('li',null, h('a',{href:'#/vendorbasics', onclick:e => { e.preventDefault(); const el = document.getElementById('vb'+i); if (el){ el.open = true; el.scrollIntoView({behavior:'smooth'}); } }}, s.t))));
     v.append(h('div',{class:'card'}, h('h2',null,'In this guide'), toc));
-    D.basics.forEach((s, i) => {
+    parts.forEach((s, i) => {
       const d = h('details',{class:'card gbox', id:'vb'+i, open:i === 0},
         h('summary',null, h('b',null, (s.ic || '•')+' '+s.t)),
-        artImg(s.art), ...(s.p || []).map(x => h('p',{class:'small'}, x)), pic(s),
+        artImg(s.art), ...(s.p || []).map(x => h('p',{class:'small'}, inWI() ? x : x.replace(' (Wisconsin: S-211)', ''))), pic(s),
         s.counter ? h('p',{class:'small gpart-line'}, h('b',null,'🛎️ At the counter: '), s.counter) : null,
         s.list ? h('ul',{class:'small'}, s.list.map(x => h('li',null, x))) : null,
         s.table ? h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl small'}, h('thead',null, h('tr',null, s.table[0].map(c => h('th',null,c)))), h('tbody',null, s.table.slice(1).map(r => h('tr',null, r.map(c => h('td',null,c))))))) : null,

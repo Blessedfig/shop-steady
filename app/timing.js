@@ -28,6 +28,10 @@
     {id:'sched',   t:'Schedules and checklists',    unit:'item',      units:'shifts or lists', start:'Start the schedule or list', stop:'Posted'},
     {id:'social',  t:'Social posts',                unit:'post',      units:'posts',     start:'Start the post',                 stop:'Posted'}];
   const TASK = Object.fromEntries(TASKS.map(x => [x.id, x]));
+  // The tasks this kind of business has, in its words (k08: a cleaner was asked to time pricing books)
+  const SHELF = ['price', 'stock', 'reorder', 'arrive'];
+  const mine = () => TASKS.filter(t => !(A.noCounter && A.noCounter() && SHELF.includes(t.id)))
+    .map(t => !A.ownWords || A.words().isBook ? t : Object.assign({}, t, {unit:A.ownWords(t.unit), units:A.ownWords(t.units), start:A.ownWords(t.start)}));
   // screen -> task. 'overhead' = time spent setting up or fixing the app: it counts against the time back.
   const SCREENS = {usedin:'price', stack:'price', count:'stock', receiving:'stock', shipment:'stock', checkin:'stock', shelf:'stock',
     tobuy:'reorder', keepstock:'reorder', testbuys:'reorder',
@@ -171,11 +175,11 @@
       v.append(f); setTimeout(() => n.focus(), 0); return;
     }
     card.append(h('h2',null,'Pick the task you\'re about to do'), h('p',{class:'small muted'},'Times belong to the store, not the person. Aim for ' + MIN_N + ' timings of each task. The first day is treated as practice.'));
-    card.append(h('div',{class:'list'}, TASKS.map(t => h('div',{class:'item'},
+    card.append(h('div',{class:'list'}, mine().map(t => h('div',{class:'item'},
       h('b',null, t.t), h('span',{class:'small muted'}, 'Start: ' + t.start + ' · Stop: ' + t.stop + ' · ' + (counts[t.id] || 0) + ' of ' + MIN_N + ' timed'),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { setRun({task:t.id, t0:now()}); A.route(); }},'▶ Start'))))));
     // timed on paper
-    const ps = h('select',{'aria-label':'Task'}, TASKS.map(t => h('option',{value:t.id}, t.t)));
+    const ps = h('select',{'aria-label':'Task'}, mine().map(t => h('option',{value:t.id}, t.t)));
     const pm = h('input',{type:'number',min:'0.1',step:'0.1',style:'max-width:6rem','aria-label':'Minutes'}), pn = h('input',{type:'number',min:'1',step:'1',style:'max-width:6rem','aria-label':'How many'});
     const pf = h('form',{class:'grid'}, h('label',{class:'f'},'Task', ps), h('div',{class:'row'}, h('label',{class:'f'},'Minutes', pm), h('label',{class:'f'},'How many', pn)), h('button',{class:'btn sm',type:'submit'},'Add'));
     pf.addEventListener('submit', e => { e.preventDefault(); if (!(+pm.value > 0) || !(+pn.value > 0)) return toast('Type the minutes and how many');

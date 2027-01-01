@@ -37,7 +37,30 @@
   const NOTE = 'General education, not legal, tax or insurance advice. Your own policy, lease, lender and accountant have the last word.';
 
   // ---------- who sees what ----------
-  const forMe = l => myRank() >= (RANK[l.who] || 3) || !!(l.roles && l.roles[S().tier]);
+  // Jan 1 2027 (k04, k08, k12: a coffee shop, a cleaning company and a game shop got "Is this book rare?" and the basement):
+  // which lessons are for which kind of business (A.suits, shell.js). Not listed = every kind. A lesson that doesn't fit is
+  // left out of the list, the counts, tips and "Learn this"; its ticks stay saved, and a link to it still opens it.
+  const BOOK = {only:['bookstore']}, SHOPS = {only:['bookstore','retail']}, COUNTER = {not:['nocounter']};
+  const FIT = {};
+  ['listorder','wantbook','orderonce','bookmix','trends','shelfphoto','buyused','rarebooks','books','adult18','downstairs'].forEach(k => { FIT[k] = BOOK; });
+  ['keepmin','space','damage','kidsback','caught','aftertheft','kidswipe','watch'].forEach(k => { FIT[k] = SHOPS; });
+  ['takeorder','findout','pickup','drawer','greet','approach','talkers','checkin','outlist','allin','scanner','shopifyconnect','shopcapital','rewards','events','shrink','shrinkcost','theft','cameras',
+    'footage','alone','shooter','emergplan','mats','winter','sickclean','restroom','vacuum','regulars','buybudget','vendormeet','sellsocial'].forEach(k => { FIT[k] = COUNTER; });
+  ['restroom','vacuum'].forEach(k => { delete FIT[k]; }); // how to clean suits a cleaning company too
+  A.lessonFits = id => A.suits(FIT[id]);
+  // A lesson in this kind's words: "a book" -> "a game". Sources, numbers from studies and links stay as written.
+  const SMALL = s => s.replace(/\b(a|an|small|independent) bookstore\b/gi, 'a small store').replace(/\b(independent |small )?bookstores\b/gi, 'small stores').replace(/\bbookstore\b/gi, 'store');
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  A.plainLine = s => { if (typeof s !== 'string') return s; const w = A.words(); if (w.isBook) return s;
+    return A.ownWords(SMALL(s.replace(/Customer wants a book/g, (A.VIEWS.jot || {}).t || 'Customer wants…'))).replace(/\bBooks\b/g, cap(w.things)).replace(/\bBook\b/g, cap(w.thing)); };
+  const inWords = l => { if (!l || A.words().isBook) return l;
+    const P1 = A.plainLine, list = x => Array.isArray(x) ? x.map(y => typeof y === 'string' ? P1(y) : y && typeof y === 'object' && !Array.isArray(y) && typeof y.t === 'string' ? Object.assign({}, y, {t:P1(y.t)}) : y) : x;
+    const pairs = x => Array.isArray(x) ? x.map(y => Array.isArray(y) ? y.map(P1) : y) : x;
+    return Object.assign({}, l, {t:P1(l.t), now:P1(l.now), tip:P1(l.tip), gem:P1(l.gem), short:list(l.short), steps:list(l.steps), proof:list(l.proof), unsure:list(l.unsure), body:list(l.body), get:pairs(l.get), numbers:pairs(l.numbers),
+      deep:Array.isArray(l.deep) ? l.deep.map(d => Object.assign({}, d, {t:P1(d.t), p:list(d.p), list:list(d.list)})) : l.deep,
+      roles:l.roles ? Object.fromEntries(Object.entries(l.roles).map(([k, x]) => [k, P1(x)])) : l.roles}); };
+  const forMe = l => A.lessonFits(l.id) && (myRank() >= (RANK[l.who] || 3) || !!(l.roles && l.roles[S().tier]));
+  A.lessonForMe = id => !!L[id] && forMe(L[id]);
   // fixp15 (p32 #2): the theft note lives on Need a decision? (hint + gentle check); Incidents if that screen is off
   const goTo = href => /^#\/away\//.test(href) && !(A.VIEWS.away && A.viewOn && A.viewOn('away')) ? '#/incidents' : href;
   const artImg = (id, alt) => { const src = id && D.art(id); return src ? h('img',{class:'gart', src, alt:alt || '', loading:'lazy', onerror:e => e.target.remove()}) : null; };
@@ -239,14 +262,14 @@
     const fix = x => typeof x === 'string' ? SHOPW.reduce((t, [re, w]) => t.replace(re, w), x) : Array.isArray(x) ? x.map(fix) : x && typeof x === 'object' && typeof x.t === 'string' ? Object.assign({}, x, {t:fix(x.t)}) : x;
     return Object.assign({}, l, {short:fix(l.short), steps:fix(l.steps), proof:fix(l.proof)}); };
   function lessonView(v){
-    const l = noShop(A.resaleLesson ? A.resaleLesson(L[A.param()]) : L[A.param()]); // fixp5 (p11): not Wisconsin: own state's forms
+    const l = inWords(noShop(A.resaleLesson ? A.resaleLesson(L[A.param()]) : L[A.param()])); // fixp5 (p11): not Wisconsin: own state's forms
     v.append(h('a',{class:'small', href:'#/basics'},'← How business works'));
     if (!l){ v.append(h('div',{class:'card'},'That lesson was not found.')); return; }
     seen(l.id);
     v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const mn = A.storeWay && A.storeWay.moneyNote(l.id); if (mn) v.append(mn); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
     const ids = Object.keys(L).filter(k => forMe(L[k])), i = ids.indexOf(l.id), next = L[ids[i+1]];
     // fixp15 (p32 #4): not "If someone starts shooting" right after a theft: the lesson's own next step
-    const nl = l.next && L[l.next] && forMe(L[l.next]) ? L[l.next] : null, nx = nl ? ['#/lesson/'+nl.id, nl.ic+' '+nl.t] : l.nextDo ? [goTo(l.nextDo[1]), l.nextDo[0]] : next ? ['#/lesson/'+next.id, next.ic+' '+next.t] : null;
+    const nl = l.next && L[l.next] && forMe(L[l.next]) ? L[l.next] : null, nx = nl ? ['#/lesson/'+nl.id, nl.ic+' '+A.plainLine(nl.t)] : l.nextDo ? [goTo(l.nextDo[1]), l.nextDo[0]] : next ? ['#/lesson/'+next.id, next.ic+' '+A.plainLine(next.t)] : null;
     if (nx) v.append(h('a',{class:'card bas-next', href:nx[0]}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, nx[1])));
   }
 
@@ -355,12 +378,14 @@
         h('div',null, h('b',null,'What am I missing?'), h('div',{class:'small'}, !asked ? 'A 2-minute checkup: one tap per question. We\'ll show what to look at first.' : gaps.length ? gaps.length+' thing'+(gaps.length === 1 ? '' : 's')+' to look at'+(gaps[0].level === 'urgent' ? ', starting with '+gaps[0].t.toLowerCase() : '')+'. '+(list.length - asked ? (list.length - asked)+' questions left.' : '') : asked < list.length ? (list.length - asked)+' questions left.' : 'Nothing missing right now. 🎉'))));
     }
     // One clear next step (like a game's next objective), then the chapters folded up until you want them.
-    const mine = Object.values(L).filter(forMe), gapL = myRank() >= RANK.manager ? A.checkupGaps().map(g => CHECKS.find(c => c.id === g.id).lesson) : [];
+    const mine = Object.values(L).filter(forMe).map(l => Object.assign({}, l, {t:A.plainLine(l.t), now:A.plainLine(l.now)})), gapL = myRank() >= RANK.manager ? A.checkupGaps().map(g => CHECKS.find(c => c.id === g.id).lesson) : [];
     const next = mine.find(l => gapL.includes(l.id) && !finished(l)) || mine.find(l => doneN(l) && !finished(l)) || mine.find(l => !finished(l));
     if (next) v.append(h('a',{class:'card bas-nextup', href:'#/lesson/'+next.id}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, next.ic),
       h('div',null, h('span',{class:'eyebrow'}, gapL.includes(next.id) ? 'Next for you (from your checkup)' : doneN(next) ? 'Pick up where you left off' : 'A good one to start with'),
         h('b',{class:'bas-nextup-t'}, next.t), h('div',{class:'small'}, next.now), h('span',{class:'small muted'}, next.min+' minutes'))));
-    D.chapters.forEach(([k, t, what], i) => {
+    // a chapter's own line, where its first version is a bookstore's
+    const CHW = A.words().isBook ? {} : {stock:'Used stock, buy offers, and what to turn down.'};
+    D.chapters.forEach(([k, t, what0], i) => { const what = A.plainLine(CHW[k] || what0);
       const ls = mine.filter(l => l.ch === k); if (!ls.length) return;
       const d = ls.filter(finished).length;
       v.append(h('details',{class:'card gbox bas-ch'}, h('summary',null, h('b',null, t), h('span',{class:'small muted'}, ' · '+(d ? d+' of '+ls.length+' done' : ls.length+' lesson'+(ls.length === 1 ? '' : 's')))),
@@ -384,7 +409,7 @@
     return card; };
   function maybeTip(){
     const m = (location.hash || '').match(/^#\/([a-z]+)/), view = m && m[1], id = view && D.tipAt[view];
-    const T = tips(); if (!id || T.off || T.seen[id] || A.simple && A.simple() && !(L[id].roles && L[id].roles.staff)) return;
+    const T = tips(); if (!id || !A.lessonFits(id) || T.off || T.seen[id] || A.simple && A.simple() && !(L[id].roles && L[id].roles.staff)) return;
     const main = document.getElementById('main'), at = main && main.querySelector('.view'); if (!at || at.querySelector('.bas-tip')) return;
     const card = A.basicsTip(id); if (!card) return;
     const hd = at.querySelector('.head'); if (hd) hd.after(card); else at.prepend(card);

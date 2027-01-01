@@ -62,7 +62,7 @@
     // fixw32 (a03): a guide made for some kinds (PRH, publishers: bookstores) shows only for those; a bookstore sees all (as on Guides)
     const G = window.SSGuideData && SSGuideData.guides; if (G && VI.guide) for (const id in G) if (kindOk(G[id])) add(G[id].name, G[id].what, '#/guide/'+id, 'Open the guide');
     // fixw32 (a03): a lesson that is also a tool (listorder) shows only while that tool is on for this kind of store
-    const lessonOk = id => !(A.D && A.D.MODULES && A.D.MODULES[id] && A.modOn) || A.modOn(id);
+    const lessonOk = id => !(A.lessonFits && !A.lessonFits(id)) && (!(A.D && A.D.MODULES && A.D.MODULES[id] && A.modOn) || A.modOn(id));
     const L = window.SSBasicsData && SSBasicsData.lessons; if (L && VI.lesson) for (const id in L) if (lessonOk(id)) add(L[id].t, L[id].now, '#/lesson/'+id, 'The '+(L[id].min || 5)+'-minute lesson', id);
     // training steps, with why they help the person doing it and the owner's own reason
     const TC = A.trainingCourse, TRN = S().training || {};

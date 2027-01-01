@@ -145,7 +145,7 @@
         keys.filter(k => P[k]).map(k => h('p',{class:'pp-here'}, h('b',null, lbl[k] + ': '), P[k]))))),
       h('div',{class:'pp-where'}, h('h2',null,'Where things are'), h('dl',null,
         ['exits','hide','basementHide','meet','firstAid','extinguisher','panic','upstairs','checkin'].flatMap(k => [h('dt',null,lbl[k]), h('dd',null, P[k] || blank)]))),
-      h('p',{class:'pp-rules'}, h('b',null,'Always: '), 'Never alone with a child out of sight. ', BASEMENT[P.basement] || 'Use the Going downstairs timer.', ' Exits are never locked or blocked while people are inside.'),
+      h('p',{class:'pp-rules'}, h('b',null,'Always: '), 'Never alone with a child out of sight. ', A.words().isBook || P.basement ? A.ownWords(BASEMENT[P.basement] || 'Use the Going downstairs timer.') : '', ' Exits are never locked or blocked while people are inside.'),
       h('p',{class:'pp-foot'}, (P.reviewed ? 'Plan last looked over ' + P.reviewed + '. ' : '') + 'Walk it through with every new person, and once a year.'));
     v.append(sheet);
   }
@@ -160,14 +160,20 @@
       v.append(card);
       const W = WEAPONS[P.weapons || 'unset'];
       v.append(h('div',{class:'card'}, h('h2',null,'Store rules'),
-        h('p',null, h('b',null,'Basement and back rooms: '), BASEMENT[P.basement] || 'Use the Going downstairs timer; bring the book up when in doubt.'),
-        h('p',null, h('b',null,'Kids: '), 'Never alone with a child in the basement or a closed room. Bring the parent, or bring the book up.'),
+        ...(A.noCounter() ? [ // k08: there is no store to keep safe, so the plan says what to do at someone's home
+          h('p',null, h('b',null,'Unsafe home: '), 'Leave. You don\'t need a reason. Get to your car, call your boss. In danger: 911.'),
+          h('p',null, h('b',null,'Check in and out: '), 'Text your check-in person at each address, when you get there and when you leave.')]
+        : A.words().isBook ? [
+          h('p',null, h('b',null,'Basement and back rooms: '), BASEMENT[P.basement] || 'Use the Going downstairs timer; bring the book up when in doubt.'),
+          h('p',null, h('b',null,'Kids: '), 'Never alone with a child in the basement or a closed room. Bring the parent, or bring the book up.')]
+        : [P.basement ? h('p',null, h('b',null,'Basement and back rooms: '), A.ownWords(BASEMENT[P.basement] || '')) : null,
+          h('p',null, h('b',null,'Kids: '), 'Never alone with a child in a back room or a closed room. Bring the parent.')]),
         h('p',null, h('b',null,'Robbery: '), 'Hand it over. Stay safe. Call 911 when it\'s safe, then the manager.'),
         h('p',null, h('b',null,'Weapons: '), W[0] + (W[1] ? '. ' + W[1] : '')),
         P.adult ? h('p',null, h('b',null,'18+ section: '), 'Nobody under 18 in it; ID anyone who looks under 25 buying from it.') : null,
         h('p',{class:'small muted'}, [P.reviewed ? 'Last looked over ' + P.reviewed + '.' : null, P.police ? 'Police security walk-through: ' + P.police + '.' : null].filter(Boolean).join(' ') || null),
         h('div',{class:'row'},
-          h('a',{class:'btn ghost sm', href:'#/downstairs'}, '🔦 Going downstairs'),
+          A.viewOn('downstairs') ? h('a',{class:'btn ghost sm', href:'#/downstairs'}, '🔦 Going downstairs') : null,
           h('a',{class:'btn ghost sm', href:'#/safetyprint'}, '🗺️ One-page emergency plan'),
           isMgr() ? h('a',{class:'btn ghost sm', href:'#/incidents'}, 'Incident log') : null,
           P.weapons === 'none' && isMgr() ? h('a',{class:'btn ghost sm', href:'#/safetysign'}, '🖨️ Print the no-weapons sign') : null,
@@ -289,6 +295,8 @@
       safetyprint:{t:'One-page emergency plan', ic:'🗺️', render:printView, area:'settings', group:'This store'},
       incidents:{t:'Incidents and trespass', ic:'📋', render:incView, area:'home', group:'Write it down'}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (Array.isArray(t.modules) && !t.modules.includes('staysafe')) t.modules.push('staysafe'); });
+  // Going downstairs is for a shop with a basement: other kinds (food, services, crews) start without it, and can turn it on
+  Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.fam !== 'shop') t.hideViews = (t.hideViews || []).concat('downstairs'); });
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return [];
     const x = X(), out = [];
     if (x.reports.length) out.push({t:x.reports.length + ' incident report' + (x.reports.length > 1 ? 's' : '') + ' from the team', href:'#/incidents', area:'home'});
