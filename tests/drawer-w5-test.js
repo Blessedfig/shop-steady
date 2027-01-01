@@ -117,7 +117,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/till');
   const rf = await page.locator('main input[name="refunds"]').inputValue();
   ok(rf === '25.49', 'Cash refunds given is filled with the cash refunds logged this shift: ' + rf);
-  ok(/Filled from 2 cash refunds logged/.test(await page.locator('main .crfill').innerText()), 'and says where it came from');
+  ok(/Filled from the returns saved today: 2 cash refunds/.test(await page.locator('main .crfill').innerText()), 'and says where it came from');
   await page.locator('main input[name="refunds"]').fill('18.99');
   ok(await page.locator('main input[name="refunds"]').inputValue() === '18.99', 'still editable');
   await clearToasts(); await shot('drawer-w5-refunds');

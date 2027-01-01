@@ -975,7 +975,12 @@
     return L.length ? h('nav',{class:'row rushrow','aria-label':'Quick at the counter'}, L.map(([, href, t]) => h('a',{class:'btn ghost sm',href}, t))) : null; };
   // fixp4 (p10): Pass on today's numbers (till.js) also says what the next shift has to follow up
   A.rushNums = () => { const g = A.giftCreditToday ? A.giftCreditToday() : {n:0}, w = A.refundsWaitingToday ? A.refundsWaitingToday() : 0, c = A.jotCallsToday ? A.jotCallsToday() : 0, pl = (n, t) => n+' '+t+(n === 1 ? '' : 's');
-    return (g.n ? ' Store credit given: '+A.money(g.sum)+' ('+g.n+').' : '')+(w ? ' '+pl(w, 'refund')+' waiting on the owner.' : '')+(c ? ' '+pl(c, 'request')+' saved today '+(c === 1 ? 'needs' : 'need')+' a call.' : ''); };
+    // fixp7 (p18): gift cards sold today (not undone, not given free), and the cash taken for them. The register sells them
+    // as a custom item, so that cash is already in the register's cash sales: it is named here, never added to the drawer.
+    const gs = ((((S().gift || {})[S().site] || {}).cards) || []).filter(c => c.kind !== 'credit' && c.from === 'sold' && c.day === A.isoDay(new Date()) && !(c.hist || []).some(x => x.void)),
+      gSum = L => A.money(L.reduce((a, c) => a + (+c.amt || 0), 0)), gCash = gs.filter(c => c.paid === 'cash');
+    return (gs.length ? ' Gift cards sold: '+gs.length+', '+gSum(gs)+' ('+gs.map(c => c.no).join(', ')+').'+(gCash.length ? ' Gift card cash: '+gSum(gCash)+' (already in the register\'s cash total if you rang it there).' : '') : '')
+      + (g.n ? ' Store credit given: '+A.money(g.sum)+' ('+g.n+').' : '')+(w ? ' '+pl(w, 'refund')+' waiting on the owner.' : '')+(c ? ' '+pl(c, 'request')+' saved today '+(c === 1 ? 'needs' : 'need')+' a call.' : ''); };
   Object.defineProperty(A, 'ringSteps', {get:ring, configurable:true}); // Ask and the tests read the same steps (this store's register)
 
 
@@ -1159,6 +1164,10 @@
       ready)); // wave 5 (zv289 #4): suggestions go last, so nothing you tap moves while you type
     if (textCard && mgr) v.append(textCard);
     if (A.brokeCard) v.append(A.brokeCard(A.param() === 'broke')); // wave 3 (zv274): a repair is not a question
+    // fixp7 (p18): your own waiting question, sorted out without the owner: one tap closes it (Undo for 10 minutes).
+    // Not a time fix, stop time or day off: those wait for the owner's OK.
+    const solvedBtn = a => a.done || a.fyi || a.off || /^(?:TODAY: )?TIME FIX:|I stopped at \d/.test(a.q || '') ? null
+      : h('button',{class:'btn quiet sm solvedme',type:'button',onclick:() => { Object.assign(a, {done:'reply', reply:SOLVED, repliedBy:String(A.me() || '').replace(' (sample)', ''), repliedAt:new Date().toISOString()}); A.save(); toast('Closed: the owner sees you solved it. Undo is next to it.'); A.route(); }},'Solved it myself');
     // fixp6 (p13): a refund ask replaced by a store credit ask folds under the new one
     const mine0 = A.knowMine ? A.knowMine().slice(0, 10) : [], rpBy = new Map();
     if (A.awayAskReplaced) mine0.forEach(a => { const n = A.awayAskReplaced(a.id); if (n && mine0.some(b => b.id === n)) rpBy.set(a.id, n); });
@@ -1172,8 +1181,8 @@
       v.append(h('section',{class:'card','aria-label':myT}, h('h2',null,myT+' ('+mine.length+')'),
       // fixw35 (anchor 23, a11): an ask taken back with Undo is struck through and says so
       h('ul',{class:'list'}, mine.map(a => h('li',{class:a.back ? 'askback' : null}, a.back ? h('s',null,a.q) : h('span',null,a.q), ' ', h('span',{class:'chip'+(a.back ? ' grey' : a.done || a.fyi ? '' : ' amber')}, a.back ? 'Taken back' : a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
-        a.back ? null : a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
-          : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null,
+        a.back ? null : a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply, a.reply === SOLVED && a.repliedAt && Date.now() - Date.parse(a.repliedAt) < 10 * 6e4 ? [' ', h('button',{class:'linkbtn solvedundo',type:'button',onclick:() => { delete a.done; delete a.reply; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }},'Undo')] : null) // wave 1: a reply from Asked of you
+          : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : solvedBtn(a),
         ...oldOf(a).map(b => h('details',{class:'askold'}, h('summary',{class:'small muted'},'Earlier ask: replaced by the store credit ask'), h('p',{class:'small muted'}, h('s',null,b.q))))))))); }
     // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
     const reps = A.myReports ? A.myReports().slice(0, 10) : [];
@@ -1185,6 +1194,7 @@
   A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
     views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}, needowner:{t:'I need the owner', ic:'✋', render:needowner}}});
 
+  const SOLVED = 'Solved it myself. Nothing to do.';
   // Answers already looked at (per person, on this device), so a new answer stands out on Home.
   const seenKey = () => 'ss-asks-seen:'+A.me();
   const seenIds = () => { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch(e){ return []; } };

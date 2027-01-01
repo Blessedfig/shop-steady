@@ -650,6 +650,14 @@
       h('option', { value: 'sold' }, 'Sold at the counter'),
       h('option', { value: 'free' }, 'Given free (prize or donation)'),
     );
+    // fixp7 (p18): how the buyer paid, kept on the card, so Pass on today's numbers can name the gift card cash
+    const paid = h(
+      'select',
+      null,
+      h('option', { value: 'cash' }, 'Cash'),
+      h('option', { value: 'card' }, 'Card'),
+      h('option', { value: 'other' }, 'Other'),
+    );
     const out = h('div', { 'aria-live': 'polite' });
     // fixp5 (p14): the register steps were only read out (the box closed on the redraw after the save). Now they stay
     // on the page in the green box, open, until Done.
@@ -694,10 +702,17 @@
       const a = A.amt(amt.value);
       if (!(a > 0)) return toast('Type the amount on the card, like 25', { mood: 'thinking' });
       const typed = no.value.trim();
-      if (typed && cards().some(c => norm(c.no) === norm(typed)))
+      // fixp7 (p18): the last card's green "Saved" box goes first, so it never sits under "Not saved"
+      if (typed && cards().some(c => norm(c.no) === norm(typed))) {
+        D().sold = null;
+        out.replaceChildren(
+          h('p', { class: 'msg warn gcdup' }, 'Not saved: ' + typed + ' is already on the list. Look it up above.'),
+        );
         return toast('That number is already on the list. Look it up above.', { mood: 'thinking' });
+      }
       okFirst(btn.parentNode, a > L.add, 'Over ' + money(L.add) + ': a manager OKs a new card this big.', ok => {
         const c = make({ kind: 'gift', amt: a, no: typed, who: who.value, from: canBoss() ? from.value : 'sold', ok });
+        if (c.from === 'sold') c.paid = paid.value;
         D().sold = { id: c.id, at: c.at };
         D().sell = true;
         A.save();
@@ -717,6 +732,7 @@
         ? ''
         : h('p', { class: 'small muted' }, 'Managers and the owner see the name. Write the number on the card.'),
       canBoss() ? h('label', { class: 'f' }, 'How did they get it?', from) : '',
+      h('label', { class: 'f gcpaid' }, 'Paid with', paid),
       h('div', { class: 'row' }, btn),
       hint(
         'Over ' +

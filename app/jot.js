@@ -724,7 +724,7 @@
         h(
           'button',
           {
-            class: 'btn sm',
+            class: 'btn sm holdsave',
             type: 'button',
             onclick: function saveHold(again) {
               const [t, n, c] = vals(),
@@ -1711,7 +1711,8 @@
       };
       guess();
       what.addEventListener('input', guess);
-      until0.addEventListener('change', () => (until0.dataset.set = '1'));
+      // fixp7 (p18): a date typed in (input) counts as set by hand too, not only a picked one (change)
+      ['input', 'change'].forEach(ev => until0.addEventListener(ev, () => (until0.dataset.set = '1')));
     }
     let holdNo = false;
     const askHold = holdAsk(
@@ -1732,7 +1733,20 @@
       if ((holdMode || HOLD.test(what.value)) && !holdNo && !plainOk && what.value.trim()) {
         ask.hidden = true;
         if (until0) until0Box.hidden = true; // the hold form below has the same date
-        return askHold.show();
+        askHold.show();
+        // fixp7 (p18): Hold was already picked and the name and phone are typed: save it now, no second "Save as a hold".
+        // The form still stays when there is something to check: a date past the store's limit, a deposit, or two asks.
+        const q = x => askHold.querySelector(x),
+          sv =
+            holdMode &&
+            name.value.trim() &&
+            contact.value.trim() &&
+            !q('.holdmax:not([disabled])') &&
+            !(+(q('input[aria-label^="Deposit"]') || {}).value > 0) &&
+            q('.twoask').hidden &&
+            q('.holdsave');
+        if (sv) sv.click();
+        return;
       }
       holdNo = false;
       askHold.hidden = true;
