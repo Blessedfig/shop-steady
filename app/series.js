@@ -52,6 +52,20 @@
   };
   const volsSay = ns =>
     (ns.length === 1 && range(ns).length === 1 && !/-/.test(range(ns)[0]) ? 'vol ' : 'vols ') + range(ns).join(', ');
+  // an ask on Customer wants that is still open (not turned down, cancelled, here or picked up)
+  const wantGone = w =>
+    /^(declined|skip)$/.test(w.status || '') || !!(w.cancelledAt || w.arrivedAt || w.pickedAt || w.doneAt);
+  // vol 0 (a prequel like "Jujutsu Kaisen 0") keeps the vol 1 number when the keep row says it starts there (k.zero)
+  const startVol = (k, v) => v === 1 || (v === 0 && !!(k && k.zero));
+  const keepOf = (k, v) => (startVol(k, v) ? +k.v1 || 0 : +k.other || 0);
+  const keepSay = k =>
+    'keep ' +
+    (+k.v1 || 0) +
+    ' of ' +
+    (k.zero ? 'vol 0 and vol 1' : 'vol 1') +
+    ', ' +
+    (+k.other || 0) +
+    ' of the others';
   const dayName = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' });
 
   // ---------- the rows: pure apart from the helpers above, so the test can run it on made-up data ----------
@@ -83,7 +97,7 @@
     };
     const place = (t, make) => {
       const v = KS.volOf(t);
-      if (v == null || v < 1 || v > 300) return null;
+      if (v == null || v < 0 || v > 300) return null; // vol 0 is a real volume (p12)
       let g = find(t);
       if (!g && make && volMarked(t)) {
         const name = T.seriesOf(t).replace(/[\s,:;-]+$/, '');
@@ -112,33 +126,69 @@
       const x = place(s.title, false);
       if (x) x.s30 += +s.qty || 0;
     });
-    // no Shopify: what a manager typed for this series stands in for the listings
-    if (!inp.live)
-      groups.forEach(g => {
-        const sh = g.keep && g.keep.shelf;
-        if (!sh) return;
-        Object.keys(sh).forEach(k => {
-          const v = +k;
-          if (!(v >= 1)) return;
-          const x = (g.vols[v] = g.vols[v] || { v, have: 0, listed: false, s30: 0, s90: 0, title: '', isbn: '' });
-          x.listed = true;
-          x.typed = true;
-          x.have = Math.max(0, +sh[k] || 0);
-          if (!x.title) x.title = g.series + ', Vol. ' + v;
-        });
+    // no Shopify (or Shopify lists none of this series): what a manager typed stands in for the listings
+    groups.forEach(g => {
+      const sh = g.keep && g.keep.shelf;
+      if (!sh || (inp.live && Object.values(g.vols).some(x => x.listed))) return;
+      Object.keys(sh).forEach(k => {
+        const v = +k;
+        if (!(v >= 0) || k === '') return;
+        const x = (g.vols[v] = g.vols[v] || { v, have: 0, listed: false, s30: 0, s90: 0, title: '', isbn: '' });
+        x.listed = true;
+        x.typed = true;
+        x.have = Math.max(0, +sh[k] || 0);
+        if (!x.title) x.title = g.series + ', Vol. ' + v;
       });
+    });
     // who asked: customer wants and special orders that name the series
     const since = A.addDays(inp.now, -365);
+    // p12: "Chainsaw Man Vol. 2" names the series AND the volume; an open ask nobody ordered yet counts toward the order
+    // free text too: "saw hound 2 for my kid" is vol 2 (the number right after the series name)
+    const volIn = (t, g) => {
+      let v = KS.volOf(t);
+      if (v == null && g) {
+        const m = new RegExp('\\b' + norm(g.series) + ' (?:vol(?:ume)? )?(\\d{1,3})\\b').exec(norm(t));
+        v = m ? +m[1] : null;
+      }
+      return v != null && v >= 0 && v <= 300 ? v : null;
+    };
     (inp.wants || []).forEach(w => {
-      if (String(w.at || '').slice(0, 10) < since) return;
-      const g = find(w.title || '') || find(w.text || '');
-      if (g) g.fans.push({ n: w.name || '', c: w.contact || '', href: '#/wants', k: 'asked', id: w.id });
+      if (String(w.at || '').slice(0, 10) < since || wantGone(w)) return;
+      const t = find(w.title || '') ? w.title : w.text || '';
+      const g = find(t);
+      if (!g) return;
+      const ord = w.status === 'special' || !!w.orderedAt;
+      g.fans.push({
+        n: w.name || '',
+        c: w.contact || '',
+        href: '#/wants',
+        k: ord ? 'ordered' : 'asked',
+        id: w.id,
+        v: volIn(t, g),
+      });
     });
+    // special orders taken on "Take a customer order" (one record per book); they are ordered on their own
+    (inp.cust || []).forEach(c =>
+      (c.orders || []).forEach(o => {
+        if (String(o.at || '').slice(0, 10) < since || /^(Picked up|Back to stock|Not coming)$/.test(o.status || ''))
+          return;
+        const g = find(o.item || '');
+        if (g)
+          g.fans.push({ n: c.n || '', c: c.c || '', href: '#/trace', k: 'ordered', id: o.id, v: volIn(o.item, g) });
+      }),
+    );
     (inp.lists || []).forEach(l => {
       if (String(l.at || '').slice(0, 10) < since) return;
       const g = [...new Set((l.lines || []).map(x => find(x.title || x.t || '')).filter(Boolean))];
       g.forEach(x =>
-        x.fans.push({ n: l.cust || '', c: l.contact || '', href: '#/listorder/' + l.id, k: 'ordered', id: l.id }),
+        x.fans.push({
+          n: l.cust || '',
+          c: l.contact || '',
+          href: '#/listorder/' + l.id,
+          k: 'ordered',
+          id: l.id,
+          v: volIn(((l.lines || []).find(y => find(y.title || '') === x) || {}).title || '', x),
+        }),
       );
     });
     return groups.map(g => finish(g, inp)).filter(Boolean);
@@ -166,37 +216,64 @@
     }
     const outQuiet = out.filter(x => !x.s90).map(x => x.v);
     if (outQuiet.length) gaps.push({ k: 'out', t: 'None on the shelf: ' + volsSay(outQuiet) });
-    // reorder: the Keep in stock numbers, minus the shelf, what is already ordered, and what is on the order list
+    // the people who asked, each once (same full name and phone = one person; never first names alone)
+    const who = f => (f.n ? norm(f.n) + '|' + phone(f.c) : 'x|' + f.id),
+      by = new Map(),
+      askV = {};
+    g.fans.forEach(f => {
+      const k = who(f),
+        had = by.get(k);
+      if (!had || (f.k === 'ordered' && had.k !== 'ordered'))
+        by.set(k, Object.assign({}, f, { vs: (had && had.vs) || [] }));
+      if (f.v != null && !by.get(k).vs.includes(f.v)) by.get(k).vs.push(f.v);
+    });
+    // open asks per volume, each person once; a person whose book is already on a special order doesn't count twice
+    g.fans.forEach(f => {
+      const k = who(f);
+      if (f.k !== 'asked' || f.v == null) return;
+      if (g.fans.some(y => y.k === 'ordered' && who(y) === k && (y.v === f.v || y.v == null))) return;
+      (askV[f.v] = askV[f.v] || new Set()).add(k);
+    });
+    const fans = [...by.values()];
+    const asks = v => (askV[v] ? askV[v].size : 0);
+    // p12: "Nothing to order" only with real counts (Shopify listings or a typed shelf), never from no data
+    const counted = vs.some(x => x.listed);
+    // reorder: the Keep in stock numbers plus open asks, minus the shelf, what is already ordered, and the order list
     let order = null;
-    if (g.keep) {
+    if (g.keep && !counted) order = { unknown: true, lines: [], already: [], qty: 0 };
+    else if (g.keep) {
       const lines = [],
-        already = [];
-      vs.concat(missing.map(v => ({ v, have: 0, title: g.series + ', Vol. ' + v, isbn: '', s90: 0 })))
+        already = [],
+        rows = vs.concat(missing.map(v => ({ v, have: 0, title: g.series + ', Vol. ' + v, isbn: '', s90: 0 })));
+      Object.keys(askV)
+        .map(Number)
+        .filter(v => !rows.some(x => x.v === v))
+        .forEach(v => rows.push({ v, have: 0, title: g.series + ', Vol. ' + v, isbn: '', s90: 0 }));
+      rows
         .sort((a, b) => a.v - b.v)
         .forEach(x => {
-          const keep = x.v === 1 ? +g.keep.v1 || 0 : +g.keep.other || 0;
+          const keep = keepOf(g.keep, x.v);
           const l = { isbn: x.isbn || '', title: x.title || g.series + ', Vol. ' + x.v };
           const on = inp.onOrder ? inp.onOrder(l) : [];
           const onQty = on.reduce((a, y) => a + (+y.qty || 0), 0),
             q = inp.queued ? inp.queued(l) : 0;
           on.forEach(y => already.push(y));
-          const want = Math.max(0, keep - Math.max(0, x.have) - onQty - q);
-          if (want > 0) lines.push(Object.assign(l, { v: x.v, qty: want, keep }));
+          const want = Math.max(0, keep + asks(x.v) - Math.max(0, x.have) - onQty - q);
+          if (want > 0) lines.push(Object.assign(l, { v: x.v, qty: want, keep, asks: asks(x.v) }));
         });
       order = { lines, already, qty: lines.reduce((a, l) => a + l.qty, 0) };
     }
-    // the people who asked, each once (same full name and phone = one person; never first names alone)
-    const seen = new Set(),
-      fans = [];
-    g.fans.forEach(f => {
-      const k = f.n ? norm(f.n) + '|' + phone(f.c) : 'x' + fans.length;
-      if (seen.has(k)) return;
-      seen.add(k);
-      fans.push(f);
-    });
+    const asked = Object.keys(askV)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map(v => ({ v, n: asks(v) }));
     const s90 = vs.reduce((a, x) => a + x.s90, 0);
     const score =
-      outSold.length * 100 + (missing.length ? 30 : 0) + (order && order.qty ? 10 : 0) + outQuiet.length * 2;
+      outSold.length * 100 +
+      (missing.length ? 30 : 0) +
+      (order && order.qty ? 10 : 0) +
+      (order && order.unknown ? 5 : 0) +
+      outQuiet.length * 2;
     return {
       series: g.series,
       keep: g.keep,
@@ -206,6 +283,7 @@
       health: health(g.vols, inp),
       order,
       fans,
+      asked,
       s90,
       score,
     };
@@ -276,7 +354,15 @@
   // -> {live, sales, why} plus the lists. live: listings are real (Shopify, or the sample store); sales: sales are real.
   async function load() {
     const B = W.SSBuyBudget;
-    const base = { now: today(), keep: keepRows(), wants: wantsHere(), lists: listsHere(), onOrder, queued };
+    const base = {
+      now: today(),
+      keep: keepRows(),
+      wants: wantsHere(),
+      lists: listsHere(),
+      cust: custHere(),
+      onOrder,
+      queued,
+    };
     if (A.demo) {
       const [a, b] = B
         ? await (async () => {
@@ -327,7 +413,21 @@
         name: w.name || '',
         contact: w.contact || '',
         at: w.at || '',
+        status: w.status || '',
+        orderedAt: w.orderedAt || '',
+        cancelledAt: w.cancelledAt || '',
+        arrivedAt: w.arrivedAt || '',
+        pickedAt: w.pickedAt || '',
       }));
+  }
+  // special orders from "Take a customer order" (people.js customers[site][].orders, one record per book)
+  function custHere() {
+    const P = A.peopleData && A.peopleData();
+    return (((P && P.customers) || {})[site()] || []).filter(Boolean).map(c => ({
+      n: c.n || '',
+      c: c.phone || c.email || '',
+      orders: (c.orders || []).map(o => ({ id: o.id, item: o.item || '', status: o.status || '', at: o.at || '' })),
+    }));
   }
   function listsHere() {
     const m = (S().listorders || {})[site()];
@@ -379,23 +479,37 @@
       n = k.next || {};
     const vol = h('input', {
       type: 'number',
-      min: '1',
+      min: '0',
       max: '300',
       value: n.vol || '',
       style: 'width:5em',
       'aria-label': 'Next volume for ' + r.series,
     });
     const on = h('input', { type: 'date', value: n.on || '', 'aria-label': 'Out on (' + r.series + ')' });
+    // p12: warn (never block) on a day already past or a volume the store already carries past
+    const warn = h('p', { class: 'msg small', role: 'status', hidden: true });
+    let asked = '';
+    const reset = () => {
+      warn.hidden = true;
+      asked = '';
+    };
+    vol.addEventListener('input', reset);
+    on.addEventListener('input', reset);
     return h(
       'details',
       { class: 'sr-next' },
-      h('summary', { class: 'small' }, n.vol ? 'Change the next volume' : 'Next volume coming?'),
+      h(
+        'summary',
+        { class: 'small' },
+        n.vol != null && n.vol !== '' ? 'Change the next volume' : 'Next volume coming?',
+      ),
       h(
         'div',
         { class: 'row' },
         h('label', { class: 'small' }, 'Next volume ', vol),
         h('label', { class: 'small' }, 'Out on ', on),
       ),
+      warn,
       h(
         'div',
         { class: 'row' },
@@ -406,7 +520,19 @@
             type: 'button',
             onclick: () => {
               const v = parseInt(vol.value, 10);
-              if (!(v >= 1) || !on.value) return toast('Type the volume number and the day it comes out');
+              if (!(v >= 0) || !on.value) return toast('Type the volume number and the day it comes out');
+              const top = r.vols.length ? r.vols[r.vols.length - 1].v : null,
+                odd = [
+                  on.value < today() ? A.fmtDate(on.value) + ' is already past' : '',
+                  top != null && v <= top ? 'you already carry up to vol ' + top : '',
+                ].filter(Boolean);
+              const key = v + '|' + on.value;
+              if (odd.length && asked !== key) {
+                asked = key;
+                warn.textContent = 'Check this: ' + odd.join(', and ') + '. Tap Save again to keep it.';
+                warn.hidden = false;
+                return;
+              }
               k.next = { vol: v, on: on.value, by: A.me(), at: today() };
               A.save();
               toast(r.series + ' ' + v + ': out ' + A.fmtDate(on.value));
@@ -415,7 +541,7 @@
           },
           'Save',
         ),
-        n.vol
+        n.vol != null && n.vol !== ''
           ? h(
               'button',
               {
@@ -435,13 +561,22 @@
   }
   const nextSay = (k, t) => {
     const n = k && k.next;
-    if (!n || !n.vol || !n.on) return '';
+    if (!n || n.vol == null || n.vol === '' || !n.on) return '';
     return 'Vol ' + n.vol + (n.on < t ? ' came out ' : ' out ') + A.fmtDate(n.on);
+  };
+  // "3 people asked about X (2 not ordered yet, vol 2 · 1 ordered)"
+  const fanSay = r => {
+    const n = r.fans.length,
+      a = r.fans.filter(f => f.k === 'asked').length,
+      vs = r.asked.length
+        ? ', ' + r.asked.map(x => 'vol ' + x.v + (r.asked.length > 1 ? ': ' + x.n : '')).join(', ')
+        : '',
+      parts = [a ? a + ' not ordered yet' + vs : '', n - a ? n - a + ' ordered' : ''].filter(Boolean);
+    return n + (n === 1 ? ' person' : ' people') + ' asked about ' + r.series + ' (' + parts.join(' · ') + ')';
   };
   function fanLine(r) {
     if (!r.fans.length) return null;
-    const n = r.fans.length,
-      say = n + (n === 1 ? ' person' : ' people') + ' asked about ' + r.series;
+    const say = fanSay(r);
     if (!isMgr()) return h('p', { class: 'small' }, '🙋 ' + say + '. ', h('a', { href: '#/wants' }, 'See the asks'));
     return h(
       'details',
@@ -456,7 +591,15 @@
             h(
               'li',
               null,
-              h('a', { href: f.href }, (f.n || 'No name') + (f.k === 'ordered' ? ' (special order)' : ' (asked)')),
+              h(
+                'a',
+                { href: f.href },
+                (f.n || 'No name') +
+                  ' (' +
+                  (f.vs.length ? volsSay(f.vs.slice().sort((a, b) => a - b)) + ', ' : '') +
+                  (f.k === 'ordered' ? 'special order' : 'asked') +
+                  ')',
+              ),
             ),
           ),
       ),
@@ -497,6 +640,34 @@
       ),
     );
   }
+  // what the keep numbers ask for when nothing is counted: "2 of vol 1, 1 of each other volume, plus 1 of vol 2 for asks"
+  const needSay = r => {
+    const k = r.keep,
+      a = r.asked.filter(x => x.n);
+    return (
+      (+k.v1 || 0) +
+      ' of ' +
+      (k.zero ? 'each of vol 0 and vol 1' : 'vol 1') +
+      ', ' +
+      (+k.other || 0) +
+      ' of each other volume' +
+      (a.length ? ', plus ' + a.map(x => x.n + ' of vol ' + x.v).join(', ') + ' for the people who asked' : '')
+    );
+  };
+  // "Type what's on the shelf ›": the typing card, with this series picked
+  function typeFor(e, r) {
+    e.preventDefault();
+    const card = document.querySelector('.sr-type');
+    if (!card) return;
+    const pick = card.querySelector('select');
+    if (pick && r.keep && [...pick.options].some(x => x.value === r.keep.id)) {
+      pick.value = r.keep.id;
+      pick.dispatchEvent(new Event('change'));
+    }
+    card.scrollIntoView({ block: 'start' });
+    const box = card.querySelector('input[type=number]');
+    if (box) box.focus({ preventScroll: true });
+  }
   function rowCard(r, d) {
     const t = today(),
       nx = nextSay(r.keep, t);
@@ -504,7 +675,20 @@
       addBtn =
         o && o.qty && isMgr()
           ? h('button', { class: 'btn sm', type: 'button', onclick: e => addToOrder(r, e.target) }, 'Add to order ›')
-          : null;
+          : o && (o.qty || o.unknown)
+            ? // p12: the help names this button, so it shows, greyed, with the reason
+              h(
+                'p',
+                { class: 'small' },
+                h('button', { class: 'btn sm', type: 'button', disabled: true }, 'Add to order ›'),
+                ' ',
+                h(
+                  'span',
+                  { class: 'muted' },
+                  o.unknown ? 'Count the shelf first.' : 'A manager or the owner adds this to the order.',
+                ),
+              )
+            : null;
     return h(
       'div',
       { class: 'card sr-row' + (r.gaps.some(g => g.k === 'sold') ? ' warn' : '') },
@@ -520,64 +704,91 @@
           : null,
       r.health ? h('p', { class: 'small sr-health' }, r.health.t) : null,
       volTable(r, d.sales),
-      o
+      o && o.unknown
         ? h(
             'div',
             { class: 'sr-order' },
             h(
               'p',
               { class: 'small' },
-              o.qty
-                ? h(
-                    'b',
-                    null,
-                    'To order: ' + o.lines.map(l => (l.qty > 1 ? l.qty + ' × ' : '') + 'vol ' + l.v).join(', '),
-                  )
-                : 'Nothing to order: the shelf and open orders meet your keep numbers',
-              ' (keep ' + (+r.keep.v1 || 0) + ' of vol 1, ' + (+r.keep.other || 0) + ' of the others).',
+              h('b', null, "Can't tell yet: no shelf counts"),
+              d.live ? ' (Shopify lists no volumes of this series). ' : " (Shopify isn't connected). ",
+              isMgr()
+                ? h('a', { href: '#/series', onclick: e => typeFor(e, r) }, "Type what's on the shelf ›")
+                : 'A manager or the owner can type what is on the shelf.',
             ),
-            o.already.length
-              ? h(
-                  'div',
-                  { class: 'guard', role: 'status' },
-                  o.already.slice(0, 3).map(l => h('p', { class: 'guard-line' }, h('b', null, '⚠ '), K().lineText(l))),
-                )
-              : null,
+            h('p', { class: 'small muted' }, 'Your keep numbers would need ' + needSay(r) + '.'),
             addBtn,
           )
-        : isMgr()
+        : o
           ? h(
-              'p',
-              { class: 'small' },
-              'No keep numbers for this series yet. ',
+              'div',
+              { class: 'sr-order' },
               h(
-                'button',
-                {
-                  class: 'linkbtn small',
-                  type: 'button',
-                  onclick: () => {
-                    const list = (S().keep = S().keep || []);
-                    list.push({
-                      id: uid(),
-                      site: site(),
-                      series: r.series.slice(0, 120),
-                      v1: 2,
-                      other: 1,
-                      tier: 'Carry',
-                      why: 'from Series on the shelf',
-                      through: '',
-                      reviewed: t,
-                      by: A.me(),
-                    });
-                    A.save();
-                    toast(r.series + ': keep 2 of vol 1, 1 of the others. Change it in Keep in stock.');
-                    A.route();
-                  },
-                },
-                'Keep it in stock (2 of vol 1, 1 of the others)',
+                'p',
+                { class: 'small' },
+                o.qty
+                  ? h(
+                      'b',
+                      null,
+                      'To order: ' +
+                        o.lines
+                          .map(
+                            l =>
+                              (l.qty > 1 ? l.qty + ' × ' : '') +
+                              'vol ' +
+                              l.v +
+                              (l.asks ? ' (' + l.asks + ' asked)' : ''),
+                          )
+                          .join(', '),
+                    )
+                  : 'Nothing to order: the shelf and open orders meet your keep numbers',
+                ' (' + keepSay(r.keep) + ').',
               ),
+              o.already.length
+                ? h(
+                    'div',
+                    { class: 'guard', role: 'status' },
+                    o.already
+                      .slice(0, 3)
+                      .map(l => h('p', { class: 'guard-line' }, h('b', null, '⚠ '), K().lineText(l))),
+                  )
+                : null,
+              addBtn,
             )
-          : null,
+          : isMgr()
+            ? h(
+                'p',
+                { class: 'small' },
+                'No keep numbers for this series yet. ',
+                h(
+                  'button',
+                  {
+                    class: 'linkbtn small',
+                    type: 'button',
+                    onclick: () => {
+                      const list = (S().keep = S().keep || []);
+                      list.push({
+                        id: uid(),
+                        site: site(),
+                        series: r.series.slice(0, 120),
+                        v1: 2,
+                        other: 1,
+                        tier: 'Carry',
+                        why: 'from Series on the shelf',
+                        through: '',
+                        reviewed: t,
+                        by: A.me(),
+                      });
+                      A.save();
+                      toast(r.series + ': keep 2 of vol 1, 1 of the others. Change it in Keep in stock.');
+                      A.route();
+                    },
+                  },
+                  'Keep it in stock (2 of vol 1, 1 of the others)',
+                ),
+              )
+            : null,
       fanLine(r),
       r.keep && isMgr() ? nextForm(r) : null,
     );
@@ -611,25 +822,27 @@
       style: 'width:5em',
       'aria-label': 'Highest volume out',
     });
+    const zero = h('input', { type: 'checkbox' });
     const boxes = h('div', { class: 'row sr-boxes' });
     const draw = () => {
       const x = list.find(y => y.id === pick.value),
         n = Math.min(80, parseInt(upto.value, 10) || 0),
-        had = (x && x.shelf) || {};
+        had = (x && x.shelf) || {},
+        from = zero.checked ? 0 : 1;
       boxes.replaceChildren(
-        ...Array.from({ length: n }, (_, i) =>
+        ...Array.from({ length: n >= from ? n - from + 1 : 0 }, (_, i) =>
           h(
             'label',
             { class: 'small' },
-            'Vol ' + (i + 1) + ' ',
+            'Vol ' + (i + from) + ' ',
             h('input', {
               type: 'number',
               min: '0',
               max: '999',
               style: 'width:4em',
-              value: had[i + 1] != null ? had[i + 1] : '',
-              'data-vol': String(i + 1),
-              'aria-label': 'Vol ' + (i + 1) + ' on the shelf',
+              value: had[i + from] != null ? had[i + from] : '',
+              'data-vol': String(i + from),
+              'aria-label': 'Vol ' + (i + from) + ' on the shelf',
             }),
           ),
         ),
@@ -638,10 +851,12 @@
     pick.addEventListener('change', () => {
       name.hidden = pick.value !== 'new';
       const x = list.find(y => y.id === pick.value);
+      zero.checked = !!(x && (x.zero || (x.shelf && x.shelf[0] != null)));
       if (x && x.shelf) upto.value = Math.max(...Object.keys(x.shelf).map(Number));
       draw();
     });
     upto.addEventListener('input', draw);
+    zero.addEventListener('change', draw);
     return h(
       'div',
       { class: 'card sr-type' },
@@ -651,7 +866,14 @@
         { class: 'small' },
         'Count one series, type the copies of each volume (0 if none). Gaps and what to order work from that.',
       ),
-      h('div', { class: 'row' }, pick, name, h('label', { class: 'small' }, 'Highest volume out ', upto)),
+      h(
+        'div',
+        { class: 'row' },
+        pick,
+        name,
+        h('label', { class: 'small' }, 'Highest volume out ', upto),
+        h('label', { class: 'small' }, zero, ' Has a vol 0'),
+      ),
       boxes,
       h(
         'button',
@@ -687,6 +909,7 @@
             });
             if (!Object.keys(sh).length) return toast('Type at least one volume');
             Object.assign(x, { shelf: sh, shelfAt: today(), shelfBy: A.me() });
+            if (sh[0] != null) x.zero = true;
             A.save();
             toast(x.series + ': ' + Object.keys(sh).length + ' volumes saved');
             A.route();
@@ -701,9 +924,48 @@
     read: "Shopify's listings couldn't be read just now. Check the connection (Stock > Shopify) and open this again.",
     lead: 'Shopify sales and counts show here for a manager or the owner.',
   };
+  // p12: an empty screen says why and what to do
+  function emptyWhy(d) {
+    const keep = keepRows().length;
+    const why = [
+      d.why === 'read'
+        ? "Shopify's listings couldn't be read just now"
+        : d.live
+          ? 'Shopify shows no titles with a volume number yet'
+          : "Shopify isn't connected, so the app can't see your shelf",
+      keep ? '' : 'Keep in stock has no series yet',
+    ].filter(Boolean);
+    const shop =
+      lvl() >= 4
+        ? h('a', { href: '#/shopify' }, 'Connect Shopify ›')
+        : 'Ask the owner to connect Shopify (Stock > Shopify).';
+    return h(
+      'div',
+      { class: 'small' },
+      h('p', null, 'Why: ' + why.join(', and ') + '.'),
+      isMgr()
+        ? h(
+            'ol',
+            null,
+            h('li', null, "Type what's on the shelf for one series (below)."),
+            h('li', null, 'Or add the series you carry in ', h('a', { href: '#/keepstock' }, 'Keep in stock'), '.'),
+            d.live && d.why !== 'read' ? null : h('li', null, shop),
+          )
+        : h(
+            'p',
+            null,
+            'Ask a manager to type what is on the shelf, or the owner to connect Shopify. You can add series in ',
+            h('a', { href: '#/keepstock' }, 'Keep in stock'),
+            '.',
+          ),
+    );
+  }
   function paint(out, d) {
     const rows = sortRows(build(d));
-    const need = rows.filter(r => r.gaps.length || (r.order && r.order.qty)).length;
+    const need = rows.filter(r => r.gaps.length || (r.order && (r.order.qty || r.order.unknown))).length;
+    // p12: the typing card shows whenever something has no shelf counts, not only without Shopify
+    const noShelf = !d.live || (!d.sample && !(d.shelf || []).length),
+      typing = noShelf || rows.some(r => r.order && r.order.unknown);
     const top = h(
       'div',
       { class: 'card' },
@@ -714,13 +976,16 @@
           ? rows.length + (rows.length === 1 ? ' series' : ' series') + ', ' + need + ' need you.'
           : 'No series found yet.',
       ),
+      rows.length ? null : emptyWhy(d),
       h(
         'p',
         { class: 'small muted' },
         d.live
           ? d.sample
             ? 'Sample store: made-up shelf and sales. '
-            : 'Shelf and sales: Shopify' + (d.sales ? ', last 30 and 90 days. ' : ' (shelf only). ')
+            : noShelf
+              ? 'Sales: Shopify, last 30 and 90 days. Shopify has no shelf counts for these series. '
+              : 'Shelf and sales: Shopify' + (d.sales ? ', last 30 and 90 days. ' : ' (shelf only). ')
           : 'No Shopify: only the volumes typed below. ',
         'A series is any title with a volume number, grouped like ',
         h('a', { href: '#/trends' }, 'What will sell'),
@@ -738,8 +1003,10 @@
     );
     out.replaceChildren(
       top,
-      ...(d.live ? [] : [h('div', { class: 'card warn' }, h('p', null, SAYS[d.why] || SAYS.none)), typeCard(rows)]),
+      ...(d.live || !rows.length ? [] : [h('div', { class: 'card warn' }, h('p', null, SAYS[d.why] || SAYS.none))]),
+      ...(!d.live && (rows.length || isMgr()) ? [typeCard(rows)] : []),
       ...rows.map(r => rowCard(r, d)),
+      ...(d.live && typing && (rows.length || isMgr()) ? [typeCard(rows)] : []),
     );
   }
   function view(v) {
@@ -783,7 +1050,7 @@
   if (A.addScreenTips)
     A.addScreenTips({
       series:
-        'Series with a gap come first. Tap "Add to order" to put what the keep numbers need on the order list. Nothing is bought here.',
+        'Series with a gap come first. When the counts show a shortfall, a manager or the owner can tap "Add to order" to put it on the order list. Nothing is bought here.',
     });
   // Today: a new volume in the next 7 days
   if (W.SSAreas && W.SSAreas.needs)
@@ -792,13 +1059,14 @@
       const t = today(),
         end = A.addDays(t, 7),
         wants = wantsHere(),
-        lists = listsHere();
+        lists = listsHere(),
+        cust = custHere();
       return keepRows()
-        .filter(k => k.next && k.next.on >= t && k.next.on <= end && k.next.vol)
+        .filter(k => k.next && k.next.on >= t && k.next.on <= end && k.next.vol != null && k.next.vol !== '')
         .map(k => {
-          const asked = build({ now: t, keep: [k], wants, lists, live: false })[0],
+          const asked = build({ now: t, keep: [k], wants, lists, cust, live: false })[0],
             n = asked ? asked.fans.length : 0,
-            keep = +k.next.vol === 1 ? +k.v1 || 0 : +k.other || 0;
+            keep = keepOf(k, +k.next.vol);
           return {
             t:
               k.series +

@@ -118,13 +118,13 @@ const ok = (c, m) => {
     const iron = await card('Iron Garden');
     ok(/Stuck at vol 1: 9 sold, later vols barely move/.test(iron), 'B. "Stuck at vol 1: 9 sold, later vols barely move"');
     ok(/Rough guide for the reader line \(our rule of thumb, not research\)/.test(t), 'B. the rule is labelled a rough guide');
-    ok(/To order: vol 2, vol 4 \(keep 2 of vol 1, 1 of the others\)/.test(moon), 'C. to order from the keep numbers: vol 2, vol 4');
+    ok(/To order: 2 × vol 2 \(1 asked\), vol 4 \(keep 2 of vol 1, 1 of the others\)/.test(moon), 'C. to order from the keep numbers + the open ask: 2 × vol 2, vol 4');
     ok(/No keep numbers for this series yet/.test(iron), 'C. a series with no keep numbers offers to add them');
     await shot('series-1-owner');
     await page.locator('main .sr-row').first().getByRole('button', { name: 'Add to order ›' }).click();
     await page.waitForTimeout(300);
     const q = await page.evaluate(() => SSListOrder.ui.Q().filter(x => x.src === 'Series' && !x.gone).map(x => x.title + ' x' + x.qty));
-    ok(q.length === 2 && q.includes('Moon Cat Diaries, Vol. 2 x1') && q.includes('Moon Cat Diaries, Vol. 4 x1'), 'C. Add to order puts both on the running order list (' + q.join(', ') + ')');
+    ok(q.length === 2 && q.includes('Moon Cat Diaries, Vol. 2 x2') && q.includes('Moon Cat Diaries, Vol. 4 x1'), 'C. Add to order puts both on the running order list (' + q.join(', ') + ')');
     await go('#/series', 'owner');
     await page.waitForSelector('main .sr-row');
     ok(/Nothing to order: the shelf and open orders meet your keep numbers/.test(await card('Moon Cat Diaries')), 'C. after that nothing is left to order (the order list counts)');
@@ -162,8 +162,8 @@ const ok = (c, m) => {
     await page.waitForSelector('main .sr-row');
     const t = await txt();
     ok(/Vol 2 sold out|Nothing to order/.test(t), 'F. a shift lead sees the series');
-    ok(!(await page.locator('main button', { hasText: 'Add to order' }).count()) && !(await page.locator('main summary', { hasText: /Next volume|Change the next/ }).count()), 'F. lead: no Add to order, no next-volume form');
-    ok(/2 people asked about Moon Cat Diaries\. See the asks/.test(t) && !/Pat Example|Robin Sample/.test(t), 'F. lead: a count and a link, no names');
+    ok(!(await page.locator('main button:not([disabled])', { hasText: 'Add to order' }).count()) && !(await page.locator('main summary', { hasText: /Next volume|Change the next/ }).count()), 'F. lead: no working Add to order, no next-volume form');
+    ok(/2 people asked about Moon Cat Diaries \(1 not ordered yet, vol 2 · 1 ordered\)\. See the asks/.test(t) && !/Pat Example|Robin Sample/.test(t), 'F. lead: a count and a link, no names');
     await shot('series-3-lead');
     await go('#/series', 'staff');
     ok(!/Vol 2 sold out/.test(await txt()), 'F. staff can not open it');
