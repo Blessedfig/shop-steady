@@ -123,7 +123,7 @@ const ok = (c, m) => {
     await paint({});
     const saw = await card('Saw Hound');
     ok(!/Nothing to order/.test(await txt()), '1. no "Nothing to order" without any shelf counts');
-    ok(/Can't tell yet: no shelf counts \(Shopify isn't connected\)\. Type what's on the shelf ›/.test(saw), '1. "Can\'t tell yet … Type what\'s on the shelf ›" (' + saw.slice(0, 160) + ')');
+    ok(/Can't tell yet: no shelf counts \(no Shopify listings here\)\. Type what's on the shelf ›/.test(saw), '1. "Can\'t tell yet … Type what\'s on the shelf ›" (' + saw.slice(0, 160) + ')');
     ok(/would need 3 of vol 1, 1 of each other volume, plus 2 of vol 2 for the people who asked/.test(saw), '1. still says what the keep numbers would need');
     const dis = await page.locator('main .sr-row', { has: page.locator('h3', { hasText: 'Saw Hound' }) }).getByRole('button', { name: 'Add to order ›' });
     ok((await dis.count()) === 1 && (await dis.isDisabled()) && /Count the shelf first/.test(saw), '5. Add to order shows, greyed, with why');
@@ -147,7 +147,7 @@ const ok = (c, m) => {
     });
     await paint({}, 'manager');
     let t = await txt();
-    ok(/No series found yet\. Why: Shopify isn't connected, so the app can't see your shelf, and Keep in stock has no series yet\./.test(t), '2. empty state says why (' + t.slice(0, 400) + ')');
+    ok(/No series found yet\. Why: there are no Shopify listings or sales here, so the app can't see your shelf, and Keep in stock has no series yet\./.test(t), '2. empty state says why (' + t.slice(0, 400) + ')');
     ok(/Type what's on the shelf for one series \(below\)/.test(t) && /Ask the owner to connect Shopify/.test(t) && (await page.locator('main .sr-type').count()) === 1, '2. manager: type the shelf (card right there) or ask the owner to connect Shopify');
     await paint({}, 'owner');
     ok((await page.locator('main a[href="#/shopify"]', { hasText: 'Connect Shopify' }).count()) === 1, '2. owner: Connect Shopify link');
