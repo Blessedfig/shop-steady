@@ -696,7 +696,7 @@
         isOwner() ? h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:() => { x.okBy = A.me(); x.okAt = new Date().toISOString(); const say = finish(x); A.save(); toast('OK given. ' + x.by + ' can pay the seller. ' + say); A.route(); }}, 'OK, pay it'),
           h('button',{class:'btn ghost sm', type:'button', onclick:() => { x.status = 'no'; x.noAt = new Date().toISOString(); m.lines.forEach(l => { if (l.visit === x.id) delete l.visit; }); A.save(); toast('Told ' + x.by + ': not this time.'); A.route(); }}, 'No')) : null))));
     if (mgr){
-      const t = visitSums(m.visits, mk);
+      const t = monthBuy(mk);
       v.append(h('div',{class:'card ub-month'}, h('h2',null,'This month'),
         t.n ? h('p',null, t.n + ' visit' + (t.n === 1 ? '' : 's') + ' · ' + bookWord(t.books) + ' taken · ' + money(t.cash) + ' cash · ' + money(t.credit) + ' store credit' + (t.donated ? ' · ' + bookWord(t.donated) + ' donated' : ''))
           : h('p',{class:'muted small'}, 'No buying visits yet this month.'),
@@ -728,6 +728,13 @@
     return L.filter(c => c.from === 'lot' && c.kind === 'credit' && !(c.hist || []).some(x => x.void || x.mistake))
       .map(c => ({lot:true, id:c.id, day:c.day || '', at:c.at || '', no:c.no, amt:+c.amt || 0, by:c.by || '', note:c.note || '', seller:(nm[c.id] || {}).n || ''}));
   }
+  // fixp9 (p19): the month's buying: visits plus store credit for lots (Give store credit), so the summary matches the list
+  function monthBuy(mk){
+    const t = visitSums(U().visits, mk), L = lotRows().filter(x => String(x.day).startsWith(mk));
+    t.n += L.length; t.credit = Math.round((t.credit + L.reduce((a, x) => a + x.amt, 0)) * 100) / 100; t.lots = L.length;
+    return t;
+  }
+  A.usedMonth = mk => isMgr() ? monthBuy(mk || today().slice(0, 7)) : null; // daysales.js Money line, june.js Ask the app
   const lotItem = x => h('div',{class:'item ub-lot'}, h('b',null, A.fmtDate(x.day) + (x.seller ? ' · ' + x.seller : '')),
     h('span',{class:'small'}, ['books bought as a lot', 'store credit ' + (x.no ? x.no + ' ' : '') + money(x.amt), 'by ' + x.by, 'from Give store credit'].join(' · ')),
     x.note ? h('span',{class:'small muted', style:'display:block'}, x.note) : null,

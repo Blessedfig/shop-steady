@@ -831,10 +831,14 @@
             d.sold = null;
             out.replaceChildren(undoneLine('Undone: ' + c.no + ' not given. It stays in the history at $0.'));
           },
-          () => {
+          e => {
             d.sold = null;
             d.sell = false;
-            A.route();
+            // fixp9 (p19): the form stayed open after Done (a redraw reopens what was open; #/gift/new opens it too)
+            const det = e && e.currentTarget && e.currentTarget.closest('details');
+            if (det) det.open = false;
+            if (A.param && A.param() === 'new') location.hash = '#/gift';
+            else A.route();
           },
           h('a', { href: '#/gift/' + c.id }, 'Open the card ›'),
           'Take back ' + c.no + '? It stays in the history at $0.',
@@ -1836,11 +1840,21 @@
           'div',
           { class: 'card gcold' },
           h('h2', null, 'Not used in 12 months or more (' + old.length + ')'),
+          // fixp9 (p19): how much sits unused, from each card's last use (or the day it started)
+          (() => {
+            const sum = L => money(L.reduce((a, c) => a + bal(c), 0)) + ' (' + L.length + ')',
+              old3 = old.filter(c => lastDay(c) <= addDaysIso(today(), -365 * 3));
+            return h(
+              'p',
+              { class: 'gcage' },
+              'Unused 1 year or more: ' + sum(old) + (old3.length ? ' · 3 years or more: ' + sum(old3) : ''),
+            );
+          })(),
           h('div', { class: 'list' }, old.map(row)),
           h(
             'p',
             { class: 'small muted' },
-            "What to do with old unused balances depends on your state's rules. Check with your accountant before you clear any.",
+            "What to do with old unused balances depends on your state's rules. Ask your accountant about unclaimed property before you clear any.",
           ),
         ),
       );

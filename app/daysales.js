@@ -487,6 +487,31 @@
       : '') +
     // Dec 27 (a05, a06): an open clock-in from an earlier day counts 0 h until it is fixed
     (m.missed ? ' ' + m.missed + ' Fix it on Timesheets.' : '');
+  // fixp9 (p22): used books bought from the public this month (usedin.js visits and lot credits), one line to the list.
+  // Cash buys are already in Spent (Expenses); store credit is owed, not spent, so it is said here only.
+  const usedLine = back => {
+    const t =
+      A.usedMonth && A.viewOn('usedin')
+        ? A.usedMonth((back ? addDays(today().slice(0, 8) + '01', -1) : today()).slice(0, 7))
+        : null;
+    if (!t || !t.n) return '';
+    return h(
+      'p',
+      { class: 'small usedbuyline' },
+      h(
+        'a',
+        { href: '#/usedin/visits' },
+        'Used books bought: ' +
+          money(t.cash) +
+          ' cash · ' +
+          money(t.credit) +
+          ' store credit (' +
+          t.n +
+          (t.n === 1 ? ' visit' : ' visits') +
+          ') ›',
+      ),
+    );
+  };
   // One "spent" figure everywhere: expenses plus pay from the time clock, with the split said in words.
   const spentSplit = m =>
     money(r2(m.spent - (m.grid || 0) - (m.costs || 0))) +
@@ -969,6 +994,7 @@
                   (m.tips ? 'Tips passed to staff: ' + money(m.tips) + ', not in Sales in, no sales tax on them.' : ''),
               )
             : '',
+          usedLine(back),
           h(
             'p',
             { class: 'small' },
@@ -2002,7 +2028,7 @@
     if (!m.src)
       return m.spent || m.pay
         ? {
-            n: whole(m.spent + m.pay),
+            n: Math.abs(m.spent + m.pay) < 10 ? money(m.spent + m.pay) : whole(m.spent + m.pay), // fixp9 (p19): $1.50, not "$2"
             label: 'spent ' + (back ? 'in ' + name : 'this month'),
             sub: (m.pay ? spentSplit(m) + '. ' : '') + noSalesTxt(back, name),
           }

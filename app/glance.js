@@ -264,17 +264,19 @@
       h('span',{class:'small muted'}, now || td ? [now ? now+' need'+(now === 1 ? 's' : '')+' you now' : '', td ? td+' for today' : ''].filter(Boolean).join(' · ') : 'All clear. See the week ahead'), h('span',{'aria-hidden':'true'},' →')));
   }
   // fixp8 (p19): the owner's three inboxes and the money review were in three places. Their counts in one line on Today.
+  // fixp9 (p19): "From your team" (private notes, Inbox) joined it: one "Waiting on you" line, counts of 0 left out, and
+  // with nothing at all one quiet line.
   function inboxLine(){
     if (S().tier !== 'owner') return null;
     const hb = (S().handbook || {})[S().site] || {}, parts = [
       ['Asked of you', A.askedOpen ? A.askedOpen().length : 0, '#/asked'],
       ['Waiting for your OK', A.viewOn('okay') && A.okayWaiting ? A.okayWaiting() : 0, '#/okay'],
       ['Need a decision?', A.viewOn('away') ? (hb.awayLog || []).filter(x => !x.seen).length : 0, '#/away'],
-      ['Money this week', A.viewOn('moneyweek') ? mwNew() : 0, '#/moneyweek', ' new']].filter(p => p[1] > 0);
-    if (!parts.length) return null;
-    const out = [];
-    parts.forEach((p, i) => { if (i) out.push(' · '); out.push(h('a',{href:p[2]}, p[0]+' '+p[1]+(p[3] || ''))); });
-    return h('p',{class:'small glinbox'}, h('b',null,'Waiting on you: '), ...out);
+      ['Money this week', A.viewOn('moneyweek') ? mwNew() : 0, '#/moneyweek', ' new']].filter(p => p[1] > 0)
+      .map(p => h('a',{href:p[2]}, p[0]+' '+p[1]+(p[3] || '')));
+    const all = (A.teamParts ? A.teamParts() : []).concat(parts);
+    if (!all.length) return h('p',{class:'small muted glinbox glnone'}, 'Nothing waiting on you.');
+    return h('p',{class:'small glinbox'}, h('b',null,'Waiting on you: '), ...all.flatMap((a, i) => i ? [' · ', a] : [a]));
   }
 
   // ---------- Money this week (#/moneyweek, owner only) ----------
@@ -283,7 +285,7 @@
   // drawer's paid-outs (with held ones), used-book buys, and expenses someone else typed. PIN OKs are named on their row.
   // It builds nothing new to watch: each row opens its own record. "Reviewed" ticks live in duties[site].reviewed (owner
   // only on the server), never in a shared area.
-  const mwSt = {wk:'', who:''};
+  const mwSt = {wk:'', who:'', hide:false};
   const wkStart = d => A.weekOf ? A.weekOf(d) : addDays(d, -new Date(d+'T12:00:00').getDay());
   const bare = n => String(n || '').replace(/ \(sample\)$/, '');
   const same = (a, b) => a === b || (A.samePerson ? A.samePerson(a, b) : false);
@@ -292,14 +294,17 @@
   const revd = () => (((S().duties || {})[S().site] || {}).reviewed) || {};
   function moves(from){
     const s = S(), site = s.site, out = [], dayOf = at => at ? isoDay(new Date(at)) : '';
-    const add = (id, at, day, what, amt, who, href, sub) => { day = day || dayOf(at); if (day && day >= from && day <= today()) out.push({id, at:at || '', day, what, amt:+amt || 0, who:bare(who) || 'Someone', href, sub:sub || ''}); };
+    const add = (id, at, day, what, amt, who, href, sub) => { day = day || dayOf(at); if (!(day && day >= from && day <= today())) return null;
+      const r = {id, at:at || '', day, what, amt:+amt || 0, who:bare(who) || 'Someone', href, sub:sub || ''}; out.push(r); return r; };
     // refunds and make-it-rights (Need a decision?)
     const hb = (s.handbook || {})[site] || {}, R = window.SSReferee;
+    // fixp9 (p22): every refund decision, "not given" ones too (the store's rule, not bought here, no amount typed)
     (hb.awayLog || []).forEach(x => {
-      if (x.undone || !(+x.amt > 0) || !['refund', 'comp'].includes(x.sit) || x.how === 'elsewhere' || x.how === 'rule') return;
+      if (x.undone || !['refund', 'comp'].includes(x.sit) || (x.sit === 'comp' && !(+x.amt > 0))) return;
       if (x.sit === 'refund' && (x.gc || (x.how === 'credit' && x.ok))) return; // the store credit's own row says it
       const over = !x.ok ? (x.sent ? ' sent to you' : x.how === 'ask' ? ', not given (ask the owner)' : ' over the limit, not given') : '';
-      const what = x.sit === 'comp' ? 'Made it right'+over : x.ok ? 'Refund given'+(x.res ? ': '+String(x.res).toLowerCase() : '') : (x.how === 'credit' ? 'Store credit' : 'Refund')+over;
+      const what = x.how === 'rule' ? 'Refund not given: the store\'s rule says no' : x.how === 'elsewhere' ? 'Refund not given: not bought here'
+        : x.sit === 'comp' ? 'Made it right'+over : x.ok ? 'Refund given'+(x.res ? ': '+String(x.res).toLowerCase() : '') : (x.how === 'credit' ? 'Store credit' : 'Refund')+over;
       add('aw:'+x.id, x.at, '', what, x.amt, x.by, '#/away', [+x.lim > 0 && +x.amt > +x.lim ? 'limit '+A.money(+x.lim) : '', x.note ? String(x.note).slice(0, 80) : ''].filter(Boolean).join(' · '));
     });
     // gift cards and store credit (gift.js list); a used-book buy's credit is on its visit's row
@@ -325,16 +330,20 @@
       add('uv:'+x.id, x.at, x.day, (x.status === 'ask' ? 'Used-book buy waiting for your OK: ' : x.status === 'no' ? 'Used-book buy you said no to: ' : 'Bought used books: ')+n+' book'+(n === 1 ? '' : 's')+', '+deal, paid, x.by, '#/usedin/visits',
         [c.seller ? 'from '+c.seller : '', x.okPin ? 'PIN OK: '+bare(x.okPin) : ''].filter(Boolean).join(' · '));
     });
-    // expenses typed by someone else (this store, or no store yet)
-    (s.exp || []).forEach(x => { if (!x.by || x.usedVisit || x.notStore || (x.site && x.site !== site) || mine(x.by)) return;
-      add('ex:'+x.id, x.at, x.date, 'Expense: '+(x.payee || x.cat || 'no payee')+(x.cat && x.payee ? ' ('+x.cat+')' : '')+(x.site ? '' : ' · no store yet'), x.amt, x.by, '#/expenses', x.note ? String(x.note).slice(0, 80) : ''); });
+    // fixp9 (p19 PAYING-BLOCKER): every expense dated or typed in the week, the owner's own too ("You": the owner's keep
+    // the time typed, no name; older ones with neither say "No name kept"). This store's, or no store yet. A used-book buy's expense stays on its visit's row (never twice).
+    (s.exp || []).forEach(x => { if (x.usedVisit || x.notStore || (x.site && x.site !== site && A.siteLive(x.site))) return;
+      const typed = dayOf(x.at), day = x.date > today() || typed > x.date ? typed || x.date : x.date, sam = /\(sample\)/.test(x.by || x.note || '');
+      const r = add('ex:'+x.id, x.at, day, 'Expense: '+(x.payee || x.cat || 'no payee')+(x.cat && x.payee ? ' ('+x.cat+')' : '')+(A.siteLive(x.site) ? '' : ' · no store yet'), x.amt,
+        x.by || (sam ? 'Sample' : x.at ? 'You' : 'No name kept'), '#/expenses', [day !== x.date ? 'dated '+A.fmtDate(x.date).replace(/, \d{4}$/, '') : '', x.note ? String(x.note).slice(0, 80) : ''].filter(Boolean).join(' · '));
+      if (r && !x.by && x.at && !sam) r.me = true; }); // only the owner's expenses have a time and no name
     return out.sort((a, b) => (b.at || b.day+'T12').localeCompare(a.at || a.day+'T12'));
   }
   // not reviewed yet, this week and last week (what the screen offers)
-  const mwNew = () => { if (S().tier !== 'owner') return 0; const r = revd(); return moves(addDays(wkStart(today()), -7)).filter(x => !r[x.id]).length; };
+  const mwNew = () => { if (S().tier !== 'owner') return 0; const r = revd(); return moves(addDays(wkStart(today()), -7)).filter(x => !r[x.id] && !x.me).length; }; // your own expenses aren't "new" to you
   A.moneyWeekNew = mwNew;
   function mwView(v){
-    v.append(head('Money · '+A.site().name, 'Money this week', 'Every refund, store credit, gift card, paid-out, used-book buy and expense someone else typed. Look them over, tick Reviewed.'));
+    v.append(head('Money · '+A.site().name, 'Money this week', 'Every refund decision, store credit, gift card, paid-out, used-book buy and expense (yours too). Look them over, tick Reviewed.'));
     if (S().tier !== 'owner'){ v.append(A.needLevel('owner', 'Money this week')); return; }
     const t0 = today(), w0 = wkStart(t0), lw = addDays(w0, -7), all = moves(lw), r = revd();
     // opens on last week while it still has rows to look over and this week has none (the Monday review)
@@ -342,7 +351,9 @@
     const inWk = x => mwSt.wk === 'last' ? x.day >= lw && x.day < w0 : x.day >= w0;
     const people = all.reduce((L, x) => L.some(p => same(p, x.who)) ? L : L.concat(x.who), []).sort();
     if (mwSt.who && !people.some(p => same(p, mwSt.who))) mwSt.who = '';
-    const rows = all.filter(x => inWk(x) && (!mwSt.who || same(x.who, mwSt.who)));
+    // fixp9 (p19): the owner's own rows (expenses, cards) can be hidden with one tick
+    const isMine = x => !!x.me || mine(x.who), rows = all.filter(x => inWk(x) && (!mwSt.who || same(x.who, mwSt.who)) && !(mwSt.hide && isMine(x)));
+    const hideTick = all.some(x => inWk(x) && isMine(x)) || mwSt.hide ? h('label',{class:'small mwhide'}, h('input',{type:'checkbox', checked:mwSt.hide || null, onchange:e => { mwSt.hide = e.target.checked; A.route(); }}), ' Hide mine') : null;
     const wkSel = h('select',{'aria-label':'Which week', onchange:e => { mwSt.wk = e.target.value; A.route(); }},
       h('option',{value:'this', selected:mwSt.wk === 'this' || null}, 'This week (from '+A.fmtDate(w0).replace(/, \d{4}$/, '')+')'),
       h('option',{value:'last', selected:mwSt.wk === 'last' || null}, 'Last week ('+A.fmtDate(lw).replace(/, \d{4}$/, '')+' to '+A.fmtDate(addDays(w0, -1)).replace(/, \d{4}$/, '')+')'));
@@ -359,7 +370,7 @@
       tick.addEventListener('change', () => { const R2 = REV(); if (tick.checked) R2[x.id] = t0; else delete R2[x.id]; prune(R2); A.save(); li.classList.toggle('muted', tick.checked); say(); });
       return li; }));
     say();
-    v.append(h('div',{class:'card'}, h('div',{class:'row'}, h('label',{class:'f'}, 'Week', wkSel), h('label',{class:'f'}, 'Who', whoSel)), sum,
+    v.append(h('div',{class:'card'}, h('div',{class:'row'}, h('label',{class:'f'}, 'Week', wkSel), h('label',{class:'f'}, 'Who', whoSel), hideTick), sum,
       rows.length ? list : h('p',{class:'muted'}, (mwSt.who ? mwSt.who+': no' : 'No')+' money moves '+(mwSt.wk === 'last' ? 'last week.' : 'this week yet.')),
       rows.length > 1 ? h('button',{class:'btn ghost sm', type:'button', onclick:() => { const R2 = REV(); rows.forEach(x => { R2[x.id] = R2[x.id] || t0; }); prune(R2); A.save(); A.route(); toast('All '+rows.length+' marked reviewed.'); }}, 'Mark all '+rows.length+' reviewed') : null,
       h('p',{class:'small muted'}, 'Reviewed ticks are yours only. Each row opens its own record, where a mistake is fixed.')));
@@ -370,7 +381,7 @@
   A.register({id:'glance', name:'Everything at a glance', what:'One screen for everything the app watches by itself: vendor replies, declined cards and cancel dates, which box is whose, bills coming due, room bookings, and "did we order it?".', tiers:['manager','owner'],
     views:{glance:{t:'Everything at a glance', ic:'🔭', render:view, area:'home', group:'Start here', min:'manager'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('glance')) t.modules.push('glance'); });
-  A.register({id:'moneyweek', name:'Money this week', what:'Owner only. Every refund, store credit, gift card, drawer paid-out, used-book buy and expense someone else typed, newest first, with a Reviewed tick.', tiers:['owner'],
+  A.register({id:'moneyweek', name:'Money this week', what:'Owner only. Every refund decision, store credit, gift card, drawer paid-out, used-book buy and expense (the owner\'s too), newest first, with a Reviewed tick.', tiers:['owner'],
     views:{moneyweek:{t:'Money this week', ic:'🧐', render:mwView, area:'money', group:'Cash', min:'owner'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('moneyweek')) t.modules.push('moneyweek'); });
   // Needs you (owner): expenses with no store (outside every total), and money moves not looked over

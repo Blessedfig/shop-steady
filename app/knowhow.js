@@ -579,7 +579,8 @@
     h('p',{class:'small muted'}, h('span',{class:'teach'},'Staff questions, time fixes and time-off asks show here, for the owner and managers. '), h('a',{href:'#/asked'},'Open Asked of you ›')));
   const setupFirst = () => S().tier === 'owner' && A.quickStartLeft && A.quickStartLeft(); // a brand-new store: setup leads
   const okWaiting = () => [A.okRows, A.drawerOKRows, A.teamOKRows].some(f => f && f().length); // wave 6 roles: owner OKs
-  A.askedCard = () => (!isMgr() ? null : openAsks().length || okWaiting() ? askedCard(false) : setupFirst() ? null : emptyCard());
+  // fixp9 (p19): the owner's "Waiting on you" line (glance.js) already says nothing is waiting; no second empty card
+  A.askedCard = () => (!isMgr() ? null : openAsks().length || okWaiting() ? askedCard(false) : setupFirst() || (S().tier === 'owner' && A.inboxLine) ? null : emptyCard());
   function askedView(v){
     v.append(head('Today', 'Asked of you', 'Questions and time-off asks from the team. Reply, Approve, or mark them done.'));
     if (!isMgr()){ v.append(A.needLevel('manager', 'Asked of you')); return; }

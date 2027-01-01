@@ -214,6 +214,13 @@
     if (A.RANK[S().tier] >= A.RANK.manager && A.VIEWS.kiosk && (/\b(lock|set up|turn)\b[^?.!]{0,30}\b(tablet|ipad|counter|device|screen)\b|\bstore mode\b|\bkiosk\b/.test(s) ||
       /\b(hide|hidden|private|keep (it |them )?(away|out of sight))\b[^?.!]{0,40}\b(money|numbers|sales|profit|pay|books|stuff|screens?)\b|\b(leav\w*|put|set|give|hand)\b[^?.!]{0,20}\b(tablet|ipad|device)\b[^?.!]{0,30}\b(counter|staff|employees?|clerks?)\b/.test(s) || /\b(staff|employees?|clerks?|team|workers?|kids?)\b[^?.!]{0,25}\b(can'?t|cannot|not|don'?t|won'?t)\b[^?.!]{0,15}\bsee\b[^?.!]{0,25}\b(money|numbers|sales|profit|pay|books)\b/.test(s)))
       return {t:'🔢 Store mode locks this device for the counter.\n1. On the counter tablet, open Store mode and tap Make this the store tablet.\n2. Staff tap their PIN: they see only their own work, never Money, pay or profit.\n3. To leave it, an owner or manager types their PIN.', acts:[['🔢 Store mode','#/kiosk']]};
+    // fixp9 (p22): "how much did I spend buying used books this month" got the staff how-to on sellers. An owner or
+    // manager gets the month's number from Buying from the public (visits and lot credits); staff go on to the how-to.
+    if (A.usedMonth && A.RANK[S().tier] >= A.RANK.manager && /\bused[- ]?books?\b/.test(s) && /\b(spen[dt]|spending|bought|paid|cost|total|how much did)\b/.test(s) && !/\bhow much (will|do|should) (you|we|i) pay\b/.test(s)){
+      const last = /\blast month\b/.test(s), mk = (last ? A.addDays(A.isoDay(new Date()).slice(0, 8) + '01', -1) : A.isoDay(new Date())).slice(0, 7), t = A.usedMonth(mk) || {n:0};
+      const nm = new Date(mk + '-15T12:00:00').toLocaleString('en-US', {month:'long'});
+      return {t:t.n ? '📚 Used books bought in '+nm+': '+A.money(t.cash)+' cash · '+A.money(t.credit)+' store credit ('+t.n+(t.n === 1 ? ' visit' : ' visits')+').\nCash buys are in Expenses; store credit is owed until it is spent.'
+        : '📚 No used-book buys recorded in '+nm+' yet. Each one is recorded on Price used books ("Record the visit").', acts:[['📚 Buying from the public','#/usedin/visits']]}; }
     // w23 (a03): "how much should I set aside for taxes" gets the set-aside number from Money, with the link to it (owner)
     if (/\b(set|put|keep|save)( it)? (aside|away)\b[^?.!]{0,30}\btax(es)?\b|\btax(es)?\b[^?.!]{0,30}\b(set|put|keep|save) (aside|away)\b|\bhow much\b[^?.!]{0,20}\b(save|keep)\b[^?.!]{0,20}\btax(es)?\b/.test(s)){
       if (S().tier !== 'owner' || !A.daySales || !A.daySales.taxOwed || !A.books) return {t:'Tax money is the owner\'s job. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};

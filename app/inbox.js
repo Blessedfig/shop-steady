@@ -478,13 +478,13 @@
       n ? null : h('span', { class: 'small muted' }, ' Nothing was changed.'),
     );
   };
-  // "From your team": private notes and questions, one line on the owner's Today.
-  A.teamLine = () => {
-    if (S().tier !== 'owner') return null;
+  // "From your team": private notes and the Inbox, as links for the owner's one "Waiting on you" line on Today
+  // (glance.js A.inboxLine). fixp9 (p19): counts of 0 are left out there; Asked of you is counted by that line.
+  A.teamParts = () => {
+    if (S().tier !== 'owner') return [];
     const notes = (Array.isArray(S().staffnotes) ? S().staffnotes : []).filter(
         n => n.kind === 'owner' && n.site === S().site && !n.seen,
       ),
-      qs = A.askedOpen ? A.askedOpen().length : 0,
       from = [...new Set(notes.map(n => bare(n.by)))],
       bits = [];
     if (notes.length)
@@ -495,12 +495,10 @@
           notes.length + ' private note' + (notes.length > 1 ? 's' : '') + ' from ' + from.join(' and '),
         ),
       );
-    if (qs) bits.push(h('a', { href: '#/asked' }, qs + ' question' + (qs > 1 ? 's' : '')));
     // w28 (a06): the Inbox sat at the bottom of a long Today, under a closed "More on Today". One line here opens it.
     // (Not while Quick start or a first-days plan holds Today: More on Today, with the Inbox, isn't drawn then.)
     const inOn = !(A.quickStartLeft && A.quickStartLeft()) && !(window.SSRamp && SSRamp.focusing && SSRamp.focusing()),
-      inAll = items(),
-      nIn = inAll.filter(i => !i.x.seen).length,
+      nIn = items().filter(i => !i.x.seen).length,
       toInbox = e => {
         const c = document.getElementById('inboxcard'),
           d = c && c.closest('details');
@@ -509,20 +507,9 @@
         if (d) d.open = true;
         c.scrollIntoView({ block: 'start' });
       };
-    return h(
-      'p',
-      { class: 'small teamline' },
-      h('b', null, 'From your team: '),
-      bits.length ? bits.flatMap((b, i) => (i ? [', ', b] : [b])) : 'nothing new',
-      inOn ? ' · ' : null,
-      inOn
-        ? h(
-            'a',
-            { href: '#/home', class: 'inboxline', onclick: toInbox },
-            nIn ? 'Inbox: ' + nIn + ' new' : inAll.length ? 'Inbox: nothing new' : 'Inbox: no messages',
-          )
-        : null,
-    );
+    if (inOn && nIn)
+      bits.push(h('a', { href: '#/home', class: 'inboxline', onclick: toInbox }, 'Inbox: ' + nIn + ' new'));
+    return bits;
   };
   let days = 7;
   function view(v) {
