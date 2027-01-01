@@ -653,7 +653,7 @@
         hint(f ? 'Tap the reason.' : 'Tap a reason for each book you don\'t take. No titles needed: the owner sees how many and why.'),
         h('div',{class:'row ub-hbchips', role:'group', 'aria-label':'Why we handed it back'}, hbWhys().map(r => h('button',{type:'button', class:'btn sm ghost', onclick:() => tap(r)}, r + (hb.why[r] ? ' (' + hb.why[r] + ')' : '')))),
         h('div',{class:'row small'}, h('label',null,'Other: ', other), h('button',{type:'button', class:'btn sm ghost', onclick:() => { tap(other.value); other.value = ''; }}, 'Add')),
-        hb.n ? h('p',{class:'small ub-hbsay', role:'status'}, hbSay(hb) + '. ', h('button',{type:'button', class:'linkbtn small', onclick:() => { const x = d.hb.pop(); if (x && x.l) delete d.pick[x.l]; changed(); box.draw(); }}, 'Undo the last one')) : null);
+        hb.n ? h('p',{class:'small ub-hbsay', role:'status'}, hbSay(hb) + '. ', h('button',{type:'button', class:'linkbtn small', onclick:() => { const x = d.hb.pop(); if (x && x.l) delete d.pick[x.l]; changed(); box.draw(); }}, 'Undo the last one')) : '');
     };
     box.draw(); return box;
   }
