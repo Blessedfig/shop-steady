@@ -634,6 +634,7 @@
     const onTeam = Object.values((S.pay && S.pay.people) || {}).some(e => [e.email, e.wasEmail].some(x => String(x || '').toLowerCase() === em));
     const me = em === String(A.myEmail || '').toLowerCase();
     return h('div',{class:'small loginfacts'},
+      m.role === 'staff' && !onTeam && /tablet|front ?desk|counter|kiosk/i.test(m.name || '') ? h('p',{class:'muted tabletown'},'The store tablet\'s own login. Keep it while the tablet is in use.') :
       m.role !== 'owner' && !onTeam ? h('p',null, h('span',{class:'chip amber nomatch'},'Not on Team'), ' This login matches nobody on Team. If nobody uses it, remove it. If someone does, link it to them on Team.') : null,
       h('p',{class:'muted'}, (a ? 'Added by '+String(a.by).replace(' (sample)','')+' on '+day(a.at) : 'Added before the app kept track')+' · '+
         (me ? 'That is you, signed in now' : last ? 'Last clock-in from their phone: '+day(last) : 'No clock-in from their phone yet')));
@@ -647,7 +648,7 @@
     const dr = A.loginDraft || {};
     if (dr.name) window.addEventListener('hashchange', function away(){ if (!/^#\/logins/.test(location.hash)){ A.loginDraft = null; window.removeEventListener('hashchange', away); } });
     const f = h('form',{class:'card grid'}, h('h2',null, dr.name ? 'A login for the store tablet' : 'Add someone'),
-      dr.name ? h('p',{class:'small tabletloginhelp'},'Use an email you can open that nobody else signs in with. After you tap Add: sign out on the tablet, sign in there with this email and the code it gets, then open Store mode.') : null,
+      dr.name ? h('p',{class:'small tabletloginhelp'},'Use an email you can open that nobody else signs in with. After you tap Add: sign out on the tablet, sign in there with this email and the code it gets. Store mode opens there: tap "Make this the store tablet". Keep the word "tablet" in the name.') : null,
       h('label',{class:'f'},'Name', h('input',{type:'text',name:'name',maxlength:'60',value:dr.name || null})),
       h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',required:true,maxlength:'120',autocomplete:'off'})),
       h('label',{class:'f'},'Level', h('select',{name:'role'}, Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k==='staff'},t)))),

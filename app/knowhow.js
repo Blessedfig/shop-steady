@@ -565,6 +565,7 @@
       // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
       a.noPin || /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
       pinOutLine(a), // Dec 27 (a10)
+      A.startOK ? A.startOK(a) : null,
       /^(?:TODAY: )?TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
       // Dec 27 (a09): a day off asked in the app: Approve keeps it as a day off on Schedule (shifts.js), Decline says so
       // Anchor 11 (a09): Approve and Decline show the message first, with an optional line (shifts.js offPanel)
