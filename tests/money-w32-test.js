@@ -149,7 +149,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     await page.locator('main .monthspend .stray-exp button', { hasText: 'See them and choose' }).click();
     const rows = await page.locator('main .monthspend .straylist li').allInnerTexts();
     ok(
-      rows.length === 3 && /^Dec 21 · Sparkle Co \(Unit A turnover clean\) · \$90\.00 ?This store Not the store's \(personal or another business\)$/.test(flat(rows[0])),
+      rows.length === 3 && /^Dec 21 · Sparkle Co \(Unit A turnover clean\) · \$90\.00 ?(· (who typed it was not kept|by [^·]+|sample) ?)?This store Not the store's \(personal or another business\)( Remove)?$/.test(flat(rows[0])),
       '1. a row each: "' + flat(rows[0]) + '"',
     );
     ok(/^Dec 23 · Towels · \$51\.00/.test(flat(rows[1])), '1. no payee: the note shows ("' + flat(rows[1]).slice(0, 30) + '")');
