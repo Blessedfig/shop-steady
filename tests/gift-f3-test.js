@@ -35,7 +35,9 @@ const ok = (c, m) => {
     { no: 'SC-1002', who: 'Pat Sample' },
     { no: '000123456', who: '' },
   ];
-  ok(G.find(L, 'gc 4821').length === 1 && G.find(L, '123456').length === 0 && G.find(L, '000123456').length === 1, 'A. number lookup ignores dashes and spaces');
+  ok(G.find(L, 'gc 4821').length === 1 && G.find(L, '12345').length === 0 && G.find(L, '000123456').length === 1, 'A. number lookup ignores dashes and spaces');
+  // fixp8 (p17): leading zeros don't count, like the type-in box (SSGift.noKey): "088" is card 88
+  ok(G.find(L, '123456').length === 1 && G.find([{ no: '88' }], '088').length === 1, 'A. leading zeros are the same number');
   ok(G.find(L, 'pat').length === 2 && G.find(L, 'pat ex').length === 1 && G.find(L, 'pa').length === 0, 'A. name lookup: 3 letters or more, every word');
   const no = G.makeNo('credit', L, () => 0.5);
   ok(/^SC-\d{4}-\d{4}$/.test(no), 'A. app-made number ' + no);

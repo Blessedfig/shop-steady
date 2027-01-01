@@ -1471,8 +1471,9 @@
     '.';
   // fixp4 (p09): gift cards and store credit owed at the month's end, from the card history (gift.js)
   function giftEnd(end) {
-    const g = A.giftOwedOn && A.viewOn('giftlist') ? A.giftOwedOn(end) : null;
-    return g
+    const g = A.giftOwedOn && A.viewOn('giftlist') ? A.giftOwedOn(end) : null,
+      late = g && A.giftLateAsk ? A.giftLateAsk(end) : null; // fixp8 (p17): undated paper cards typed in after it
+    const p = g
       ? h(
           'p',
           { class: 'small giftend' },
@@ -1484,6 +1485,7 @@
           h('a', { href: '#/giftlist' }, 'See them'),
         )
       : '';
+    return late ? h('div', null, p, late) : p;
   }
   // the line with its fold and "Record this draw" (Owner pay, the month close); fills in when added up. The sum is
   // folded under "How we got this ›" (roadmap: one line in sight)

@@ -166,7 +166,7 @@ const ok = (c, m) => {
     await page.waitForTimeout(500);
     const t = await txt();
     ok(/started \$100\.00, \$50\.00 left when typed in · dated May 10, 2024/.test(t), 'D. header: started $100, $50 left when typed in');
-    ok(/Paper card typed in · [^·]+ · started \$100\.00, \$50\.00 left when typed in · expires \(as written\): Dec 2027/.test(t), 'D. history says the same, with the expiry');
+    ok(/Paper card typed in · [^·]+ · started \$100\.00, \$50\.00 left when typed in · dated May 10, 2024 · expires \(as written\): Dec 2027/.test(t), 'D. history says the same, with the card date (fixp8) and the expiry');
   });
 
   await step('F', async () => {
@@ -239,14 +239,16 @@ const ok = (c, m) => {
     ok((await page.locator('main details.ownrule textarea[name="rule"]').inputValue()) === words, 'H. the typed rule is still there after leaving the page');
     await page.locator('main details.ownrule button[type="submit"]').first().click();
     await page.waitForTimeout(600);
-    const tell = page.locator('main .ruletellbtn');
-    ok((await tell.count()) === 1, 'H. "Tell the team ›" after the save');
+    const card = page.locator('main .rulecard', { hasText: words }),
+      tell = card.locator('.ruletellbtn');
+    ok((await tell.count()) === 1 && /Tell the team/.test(await tell.innerText()), 'H. "Tell the team ›" after the save');
     ok((await page.locator('main details.ownrule textarea[name="rule"]').inputValue()) === '', 'H. the draft is gone once saved');
     await tell.click();
     await page.waitForTimeout(400);
     const n = await page.evaluate(() => (SSApp.state().handoff || [])[0]);
     ok(n && n.rule === words, 'H. posted as a Note for next shift ("New store rule: …")');
-    ok(!(await page.locator('main .ruletellbtn').count()), 'H. the button goes after the tap');
+    // fixp8 (p17): the card then says it was told (the button stays, to tell them again after a change)
+    ok(/✓ Told the team/.test(await card.locator('.ruletell').innerText()), 'H. "✓ Told the team" after the tap');
     await shot('paper-3-rule');
   });
 

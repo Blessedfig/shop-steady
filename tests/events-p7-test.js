@@ -28,7 +28,8 @@ const ok = (c, m) => {
   ok(j(EV.repDates('2027-01-19', 'month', 3)) === '2027-01-19 2027-02-16 2027-03-16', 'A. every month on the 3rd Tuesday');
   ok(j(EV.repDates('2027-01-29', 'month', 2)) === '2027-01-29 2027-02-26', 'A. a 5th Friday becomes the last Friday');
   ok(j(EV.repDates('2027-01-02', 'week', '', '2027-01-20')) === '2027-01-02 2027-01-09 2027-01-16', 'A. until a day');
-  ok(EV.repDates('2027-01-02', 'week', 40).length === 12 && EV.repDates('2027-01-02', 'no', 4).length === 1, 'A. at most 12; "No" is one day');
+  // fixp8 (p17): at most 52 weekly (a year of story times), 12 monthly
+  ok(EV.repDates('2027-01-02', 'week', 60).length === 52 && EV.repDates('2027-01-19', 'month', 20).length === 12 && EV.repDates('2027-01-02', 'no', 4).length === 1, 'A. at most 52 weekly, 12 monthly; "No" is one day');
   ok(EV.whenKey({ date: '2027-01-02', start: '18:30' }) === '2027-01-02 18:30', 'A. reminded-for key');
 }
 
@@ -117,7 +118,7 @@ const ok = (c, m) => {
     await f.getByLabel('Starts').fill('10:30');
     await f.locator('details.evrep summary').click();
     await f.getByLabel('Repeats').selectOption('week');
-    await f.getByLabel('How many times (up to 12)').fill('4');
+    await f.getByLabel(/How many times/).fill('4');
     ok(/4 events: Jan 2, Jan 9, Jan 16, Jan 23/.test(await f.locator('.evrepdays').innerText()), 'B. the days show before saving');
     await shot('events-p7-1-repeats');
     await f.getByRole('button', { name: 'Save and plan another' }).click();

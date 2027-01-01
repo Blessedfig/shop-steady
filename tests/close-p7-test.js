@@ -116,7 +116,7 @@ const done = () => {
     ok(/Written down, not given yet: the cash waits for a manager or the owner/.test(res), 'A. "Written down, not given yet: the cash waits for a manager or the owner" (' + res.slice(0, 200) + ')');
     ok(!/Saved: Full refund in cash/.test(res), 'A. no "Saved: Full refund in cash" while the cash waits');
     const tr = page.locator('main .awayres a.trainnow');
-    ok((await tr.count()) === 1 && (await tr.getAttribute('href')) === '#/cashtrain' && /Take the 5-minute cash training now/.test(await tr.innerText()), 'A. "Take the 5-minute cash training now" right there');
+    ok((await tr.count()) === 1 && /^#\/cashtrain\/refund\./.test(await tr.getAttribute('href')) && /Take the 5-minute cash training now/.test(await tr.innerText()), 'A. "Take the 5-minute cash training now" right there');
     const e = await entry();
     ok(e && e.wait === 'train' && !e.gave, 'A. the refund remembers the cash had to wait (wait: ' + (e && e.wait) + ')');
     await shot('close-p7-held');

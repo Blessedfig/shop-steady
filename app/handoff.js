@@ -54,12 +54,47 @@
       FIELDS.filter(([k]) => n[k]).map(([k, t]) => h('p', null, h('b', null, t + ': '), n[k])),
     );
   }
+  // fixp8 (p17): a note that is only a new store rule (Tell the team) stacks on its own on Today until Got it, so a
+  // later shift note doesn't push it out. Shift notes work as before.
+  const ruleOnly = n => !!n.rule && FIELDS.every(([k]) => k === 'rule' || !n[k]);
   // the newest note from someone else that this person hasn't marked as seen (within 3 days)
   function unseen() {
     const me = who(),
       cut = Date.now() - 3 * 864e5;
-    return here().find(n => n.by !== me && new Date(n.at) > cut && !(n.seen || {})[me]) || null;
+    return here().find(n => !ruleOnly(n) && n.by !== me && new Date(n.at) > cut && !(n.seen || {})[me]) || null;
   }
+  // new store rules from someone else not marked seen (within 14 days), oldest first
+  const rulesUnseen = () => {
+    const me = who(),
+      cut = Date.now() - 14 * 864e5;
+    return here()
+      .filter(n => ruleOnly(n) && n.by !== me && new Date(n.at) > cut && !(n.seen || {})[me])
+      .reverse();
+  };
+  const gotIt = n =>
+    h(
+      'button',
+      {
+        class: 'btn sm',
+        type: 'button',
+        onclick: () => {
+          n.seen = n.seen || {};
+          n.seen[who()] = new Date().toISOString();
+          A.save();
+          A.route();
+        },
+      },
+      'Got it',
+    );
+  const ruleCard = n =>
+    h(
+      'div',
+      { class: 'card handoff handrule', role: 'note' },
+      h('h2', null, '📌 New store rule'),
+      h('p', { class: 'small muted' }, n.by + ' · ' + A.fmtTime(n.at)),
+      h('p', null, n.rule),
+      h('div', { class: 'row' }, gotIt(n), h('a', { class: 'btn ghost sm', href: '#/rules' }, 'All store rules')),
+    );
   // Wave 1 (zv260, council r119 item 1): the writer never saw it on Today (it's for the next person), so it looked lost.
   // The writer now sees their own newest note's state on Today: waiting, or who saw it and when, until they tap OK.
   const seenBy = n => Object.keys(n.seen || {}).filter(x => x !== n.by);
@@ -106,6 +141,15 @@
     );
   }
   function card() {
+    const rs = rulesUnseen().map(ruleCard),
+      one = card1();
+    if (!rs.length) return one;
+    const fr = document.createDocumentFragment();
+    fr.append(...rs);
+    if (one) fr.append(one);
+    return fr;
+  }
+  function card1() {
     const o = ownerUnseen();
     if (o) return ownerCard(o);
     const n = unseen();
@@ -408,6 +452,6 @@
   });
   A.badges.handoff = () => {
     const n = ownerUnseen() || unseen();
-    return n ? { t: 'New note', hot: true } : null;
+    return n ? { t: 'New note', hot: true } : rulesUnseen().length ? { t: 'New store rule', hot: true } : null;
   };
 })();

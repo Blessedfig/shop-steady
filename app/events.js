@@ -59,8 +59,10 @@
       .trim();
     return (name.length > room ? name.slice(0, room - 1).trim() + '…' : name) + (t ? ' ' + t : '');
   };
-  // fixp7 (p17): the days of a repeating event, the first day included, at most 12.
+  // fixp7 (p17): the days of a repeating event, the first day included. fixp8 (p17): at most 52 weekly or every 2
+  // weeks (a year of story times), 12 monthly.
   // rep: 'week' | '2week' | 'month' (the same weekday: the 3rd Tuesday; a 5th one becomes the last one that month)
+  const repCap = rep => (rep === 'month' ? 12 : 52);
   const repDates = (start, rep, count, until) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(start || '');
     if (!m) return [];
@@ -70,9 +72,10 @@
       iso = t => t.toISOString().slice(0, 10),
       first = new Date(Date.UTC(y, mo, d)),
       nth = Math.ceil(d / 7),
-      max = Math.min(12, Math.max(1, parseInt(count, 10) || (until ? 12 : 1))),
+      cap = repCap(rep),
+      max = Math.min(cap, Math.max(1, parseInt(count, 10) || (until ? cap : 1))),
       out = [];
-    for (let i = 0; out.length < max && i < 12; i++) {
+    for (let i = 0; out.length < max && i < cap; i++) {
       let t;
       if (rep === 'month') {
         const one = new Date(Date.UTC(y, mo + i, 1)),
@@ -122,6 +125,7 @@
     dropBit,
     whenKey,
     repDates,
+    repCap,
     remindText,
     pad,
   };
@@ -217,9 +221,11 @@
   }
 
   // ---------- plan an event ----------
-  let shutEdit = '';
+  let shutEdit = '',
+    justPlanned = null;
   const shortDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  // fixp7 (p17): "Repeats" on a new plan: weekly, every 2 weeks or monthly (the same weekday), up to 12 times
+  // fixp7 (p17): "Repeats" on a new plan: weekly, every 2 weeks or monthly (the same weekday). fixp8 (p17): up to 52
+  // weekly, 12 monthly; the book goes on the first date only unless "Same book every time?" is ticked
   function repBox() {
     return h(
       'details',
@@ -244,10 +250,16 @@
         h(
           'label',
           { class: 'f' },
-          'How many times (up to 12)',
-          h('input', { type: 'number', name: 'reps', min: '1', max: '12', step: '1', value: '4' }),
+          h('span', { class: 'evrepmax' }, 'How many times (up to 52)'),
+          h('input', { type: 'number', name: 'reps', min: '1', max: '52', step: '1', value: '4' }),
         ),
         h('label', { class: 'f' }, 'Or until (optional)', h('input', { type: 'date', name: 'until' })),
+      ),
+      h(
+        'label',
+        { class: 'checkrow' },
+        h('input', { type: 'checkbox', name: 'samebook' }),
+        h('span', null, 'Same book every time? (If not, the later ones start with no book.)'),
       ),
       h('p', { class: 'small muted evrepdays', role: 'status' }),
     );
@@ -353,9 +365,16 @@
       if (!box) return [];
       const rep = f.elements.rep.value,
         u = f.elements.until.value,
-        L = rep !== 'no' ? repDates(f.elements.date.value, rep, u ? '' : f.elements.reps.value, u) : [];
+        cap = repCap(rep);
+      f.elements.reps.max = String(cap);
+      box.querySelector('.evrepmax').textContent = 'How many times (up to ' + cap + ')';
+      const L = rep !== 'no' ? repDates(f.elements.date.value, rep, u ? '' : f.elements.reps.value, u) : [];
       box.querySelector('.evrepdays').textContent = L.length
-        ? L.length + (L.length === 1 ? ' event: ' : ' events: ') + L.map(shortDate).join(', ')
+        ? L.length +
+          (L.length === 1 ? ' event: ' : ' events: ') +
+          (L.length > 8
+            ? L.slice(0, 4).map(shortDate).join(', ') + ' … ' + L.slice(-2).map(shortDate).join(', ')
+            : L.map(shortDate).join(', '))
         : rep !== 'no'
           ? 'Pick the first date.'
           : '';
@@ -444,6 +463,7 @@
             signups: [],
             at: new Date().toISOString(),
           });
+          if (!d.get('samebook')) z.book = z.isbn = ''; // fixp8 (p17): a new book each time is typed on its own date
           z.noteBit = noteBit(z);
           noteSet(dd, t => addBit(t, z.noteBit));
           E().push(z);
@@ -464,8 +484,17 @@
           (back.length ? ' Back to the time ' + back.length + ' were reminded for: marked Reminded again.' : ''),
       );
       if (isNew && again) {
+        // fixp8 (p17): the empty form comes into view, under a line for what was just saved
+        justPlanned = { id: y.id, n: days.length || 1, at: Date.now() };
         if (!/^#\/events(\/plan)?$/.test(location.hash)) location.hash = '#/events/plan';
         else A.route();
+        setTimeout(() => {
+          const el = document.querySelector('main .evnew');
+          if (!el) return;
+          el.scrollIntoView({ block: 'start' });
+          const t = el.querySelector('input[name="title"]');
+          if (t) t.focus({ preventScroll: true });
+        }, 60);
       } else if (isNew) location.hash = '#/events/' + y.id;
       else {
         shutEdit = y.id; // fixp7 (p15): "Change the plan" closes after Save changes
@@ -1060,7 +1089,10 @@
       const w = A.whoNow && A.whoNow();
       return (w ? 'id:' + w.id : A.me()) + ':' + x.id;
     };
-  document.addEventListener('ss-lock', () => Object.keys(logMem).forEach(k => delete logMem[k]));
+  document.addEventListener('ss-lock', () => {
+    Object.keys(logMem).forEach(k => delete logMem[k]);
+    justPlanned = null;
+  });
   // fixp6 (p15): a logged event opens again here, with its numbers to change (it used to vanish with its sign-ups)
   function afterCard(x) {
     if (!can(LEAD) || x.date > today()) return null;
@@ -1277,6 +1309,55 @@
     if (shut) shutEdit = '';
   }
 
+  // fixp8 (p17): a repeating event is one row with its count ("Story time · 12 dates"), the dates folded under it
+  function planRows(L, base) {
+    const out = [],
+      seen = {};
+    L.forEach(x => {
+      if (!x.rep) return out.push(planRow(x, base));
+      if (seen[x.rep]) return;
+      const g = L.filter(y => y.rep === x.rep);
+      seen[x.rep] = 1;
+      if (g.length < 2) return out.push(planRow(x, base));
+      out.push(
+        h(
+          'details',
+          { class: 'item evgrp' },
+          h(
+            'summary',
+            null,
+            h('b', null, x.title),
+            h(
+              'span',
+              { class: 'small muted' },
+              ' · ' + g.length + ' dates · next ' + dayName(x.date) + (x.start ? ' ' + tShort(x.start) : ''),
+            ),
+          ),
+          h(
+            'div',
+            { class: 'list' },
+            g.map(y => planRow(y, base)),
+          ),
+        ),
+      );
+    });
+    return out;
+  }
+  // fixp8 (p17): after "Save and plan another", what was saved and, when the person running it isn't on the Schedule
+  // for the first date, that warning (it showed only on the event's own page)
+  function plannedLine() {
+    const j = justPlanned,
+      x = j && Date.now() - j.at < 30 * 6e4 ? here().find(y => y.id === j.id) : null;
+    if (!x) return null;
+    const rl = runLine(x);
+    return h(
+      'div',
+      { class: 'msg evplanned', role: 'status' },
+      h('b', null, 'Planned: ' + x.title + (j.n > 1 ? ', ' + j.n + ' dates from ' : ', ') + dayName(x.date) + '. '),
+      h('a', { href: '#/events/' + x.id }, 'Open it ›'),
+      rl ? h('div', { class: 'evplannedrun' }, ...rl.childNodes) : null,
+    );
+  }
   function planRow(x, base) {
     const n = headcount(x);
     return h(
@@ -1320,7 +1401,7 @@
             'div',
             { class: 'list' },
             due.map(x => planRow(x, '#/events/')),
-            up.map(x => planRow(x, '#/events/')),
+            planRows(up, '#/events/'),
           ),
         ),
       );
@@ -1330,6 +1411,7 @@
           'details',
           { class: 'card evnew', open: id === 'plan' },
           h('summary', null, h('b', null, '+ Plan an event ahead'), ' (sign-ups, reminders, copies to order)'),
+          plannedLine(),
           planForm(null),
         ),
       );
