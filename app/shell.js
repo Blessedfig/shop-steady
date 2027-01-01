@@ -218,7 +218,7 @@
     const show = () => { document.querySelectorAll('.copybox').forEach(x => x.remove());
       const t = h('textarea',{readonly:true,rows:'6','aria-label':'Words to copy'}), d = h('dialog',{class:'copybox card grid','aria-label':'Copy these words'}, h('h2',null,'Copy these words'),
         h('p',{class:'small muted'},'This browser would not copy by itself. Press and hold the words (or Ctrl+C, Cmd+C), then paste them where you need them.'), t,
-        h('button',{class:'btn',type:'button',onclick:() => d.close()},'Done'));
+        h('button',{class:'btn',type:'button',onclick:() => { d.close(); d.remove(); }},'Done'));
       t.value = text; d.addEventListener('close', () => d.remove()); document.body.append(d);
       if (d.showModal) d.showModal(); else d.setAttribute('open', ''); t.focus(); t.select(); };
     // the older way still works in many browsers that refuse the new one

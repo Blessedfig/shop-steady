@@ -333,6 +333,38 @@ const ok = (c, m) => {
   );
   ok(read.b === '' && read.leftB.includes('Description'), 'G. a description that is no name is left out, and said');
   ok(read.rate === 5.5 && read.sales === 5.5, 'G. the rate a file works on: ' + read.rate + ', ' + read.sales);
+
+  // ---------- H. a thin margin is only OK'd by a manager or the owner ----------
+  const thin = await p.evaluate(() => {
+    const S = SSApp.state(),
+      was = S.tier,
+      out = {};
+    for (const [tier, self] of [['lead', true], ['manager', true], ['owner', false]]) {
+      S.tier = tier;
+      const x = {
+        id: 'h-' + tier,
+        site: S.site,
+        at: new Date().toISOString(),
+        title: 'Thin ' + tier,
+        text: 'Thin ' + tier,
+        qty: 1,
+        price: 20,
+        status: 'request',
+        pick: { id: 'amazon', t: 'Amazon', cost: 18 },
+      };
+      ((S.wants = S.wants || {}).list = S.wants.list || []).unshift(x);
+      SSWantBook.approve(x, self, true);
+      const l = S.listorders[S.site].lists.flatMap(y => y.lines || y.items || []).find(y => y.title === x.title);
+      out[tier] = l ? l.underOk : 'not found';
+    }
+    S.tier = was;
+    return out;
+  });
+  ok(
+    thin.lead === false && thin.manager === true && thin.owner === true,
+    "H. a lead buying within their own limit has not OK'd a thin margin; a manager or the owner has " +
+      JSON.stringify(thin),
+  );
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'All passed');
