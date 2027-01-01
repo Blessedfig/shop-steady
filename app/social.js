@@ -167,11 +167,15 @@
   function markPosted(p, net, url){ p.posted = p.posted || {}; p.posted[net || 'other'] = {url:url || '', at:new Date().toISOString()};
     if (p.nets.every(n => p.posted[n]) || !net){ p.status = 'posted'; p.postedAt = new Date().toISOString(); } }
   let accounts = null; // [{network, account_name, connected_at}] from the database (owner and managers)
-  async function loadAccounts(){ if (!live()) return accounts = []; const r = await A.sb.rpc('social_accounts_list', {p_site:site()}); accounts = r.error ? [] : (r.data || []); return accounts; }
+  let noLook = false; // no connection: "couldn't look" is not "nothing connected"
+  async function loadAccounts(){ if (!live()) return accounts = []; const r = await A.sb.rpc('social_accounts_list', {p_site:site()}); noLook = !!r.error && A.netFail(r.error);
+    accounts = noLook ? null : r.error ? [] : (r.data || []); return accounts; }
   async function postNow(p, nets, btn){
     btn.disabled = true; btn.textContent = 'Posting…';
     const r = await A.sb.functions.invoke('social-post', {body:{site:site(), post_id:p.id, nets, caption:full(p), title:(p.item || KINDS[p.kind] || '').slice(0, 100), link:st().link || '', image:p.photo}});
     btn.disabled = false; btn.textContent = 'Post now';
+    // the answer got lost on the way back: the post may be up already, so never just "try again"
+    if (r.error && A.netFail(r.error) && navigator.onLine !== false) return toast('No answer came back. Look at '+nets.map(n => NETS[n][0]).join(' and ')+' before you tap Post now again: it may be up already.');
     if (r.error) return A.fnToast('social-post', r.error);
     const res = (r.data && r.data.results) || {}, bad = [];
     Object.entries(res).forEach(([n, x]) => { if (x.ok) markPosted(p, n, x.url); else bad.push((NETS[n] ? NETS[n][0] : n)+': '+(x.error || 'failed')); });
@@ -191,7 +195,7 @@
       h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/post/edit='+p.id},'Edit'),
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ if (!confirm('Delete this post? It has not gone out yet.')) return;
           X().posts = X().posts.filter(y => y.id !== p.id); A.save(); toast('Post deleted'); A.route(); }},'Delete')),
-      isOwner() && live() && !can.length && p.nets.length ? h('p',{class:'small muted'},'Connect your accounts under Accounts to post with one tap.') : null,
+      isOwner() && live() && !can.length && p.nets.length ? h('p',{class:'small muted'}, noLook ? 'Can\'t reach your connected accounts right now. Save the photo and copy the caption now, and post when you\'re back online.' : 'Connect your accounts under Accounts to post with one tap.') : null,
       h('div',{class:'row'}, link, h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ markPosted(p, null, link.value.trim()); A.save(); toast('Marked as posted'); A.route(); }},'Mark as posted')));
   }
 
@@ -214,6 +218,7 @@
     if (!live()){ body.append(h('div',{class:'card'}, h('p',null,'Connecting accounts works in the live app. In the meantime, "Share to an app" posts from a phone in two taps.'))); return; }
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); body.append(box);
     loadAccounts().then(list => {
+      if (!list) return box.replaceChildren(A.offCard({what:'Connecting accounts', by:'use "Share to an app" or "Copy the caption" on the Ready list.'}));
       box.replaceChildren(h('p',{class:'small muted'},'Each network\'s own official API, set up once. The token is kept in your database and only the posting service can read it; no phone ever gets it. You can take it out any time.'));
       onNets().concat(Object.keys(NETS).filter(n => !st().nets[n])).forEach(n => {
         const a = list.find(x => x.network === n), H = HOW[n];
