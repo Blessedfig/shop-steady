@@ -109,6 +109,9 @@
   const awaySoon = () => { const a = AW(); return !!(a.on && a.from && a.from > today() && (!a.until || a.until >= a.from)); };
   const owner = () => AW().who || 'The owner';
   const inCharge = () => AW().charge || 'the person in charge';
+  // fixp5 (p13): over a limit while the owner is away, one plain line with their note (no new approver: policy stays theirs)
+  const awaySay = () => { if (!awayNow()) return null; const a = AW();
+    return h('p',{class:'msg warn awaysay'}, h('b',null, owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until)+': tell the customer when they can expect an answer.' : ': tell the customer you will call when they are back.')), ' Take their name and number below.', a.note ? ' Their note: '+a.note : ''); };
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
   // Anchor 3 (a11): $25.32 went over a $25 limit only because of the tax. Same rule, said plainly.
   const taxOver = (v, L) => { const r = A.salesTax ? A.salesTax() : null; return r > 0 && L > 0 && v > L && v / (1 + r / 100) <= L + 0.005; };
@@ -369,7 +372,7 @@
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         // Anchor 4 (a11): after the send, say when it went and where the owner's answer will show (right here)
         // fixp2 (p06): not read out again: the pop-up after Send says it once
-        const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'msg sentowner'}, h('b',null,'✓ Sent to the owner at '+hm(entry.sent)+' (needed today).'), entry.phone ? ' Customer: '+entry.phone+'.' : '', ' ', ownerSaid(entry) ? h('b',{class:'owneranswer'}, 'Their answer: '+ownerSaid(entry)) : 'Their answer shows here.')
+        const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'msg sentowner'}, h('b',null,'✓ Sent to the owner at '+hm(entry.sent)+(awayNow() ? '.' : ' (needed today).')), entry.phone ? ' Customer: '+entry.phone+'.' : '', ' ', ownerSaid(entry) ? h('b',{class:'owneranswer'}, 'Their answer: '+ownerSaid(entry)) : 'Their answer shows here.')
           : (() => { const ph = h('input',{type:'tel',autocomplete:'off',placeholder:'If they\'ll leave it',value:(entry.id in phoneDrafts ? phoneDrafts[entry.id] : phoneDrafts['sit:'+id]) || '',oninput:() => { phoneDrafts[entry.id] = ph.value; }});
             return h('div',{class:'row'}, h('label',{class:'f'},'Customer\'s phone', ph), h('button',{class:'btn sendown',type:'button',onclick:() => {
               // the saved entry, read fresh (a sync may have swapped the list since this was drawn), so the send is kept
@@ -383,11 +386,12 @@
               const q = t+': '+fmtLim(key, v)+askd+' Not given yet.'+(e2.ans ? ' ('+e2.ans+')' : '')+(n2 ? ' Note: '+n2 : '')+(e2.phone ? ' Customer: '+e2.phone : '');
               A.ownerAsk(q, true); const k = A.knowMine && A.knowMine().find(a => a.q === ('TODAY: '+q).slice(0, 1200)); if (k) e2.askId = k.id;
               A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(); touched = false; chkSet();
-              toast('Sent to the owner at '+hm(e2.sent)+(e2.phone ? ', customer phone '+e2.phone : '')+'.'); }}, 'Send to the owner (needed today)')); })(); // anchor 10 (a08): a sign it went
+              toast('Sent to the owner at '+hm(e2.sent)+(e2.phone ? ', customer phone '+e2.phone : '')+'.'); }}, awayNow() ? 'Send to the owner' : 'Send to the owner (needed today)')); })(); // anchor 10 (a08): a sign it went
         // Dec 27 anchor 12 (a11): replaceChildren writes a null as the word "null", so empty parts are left out
         // fixw38 (anchor 26, a08): a refund over the limit opens with what to do, not "not given"
-        out.replaceChildren(...[h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? (entry.stop ? 'Ask the owner: your store\'s rule says '+entry.stop+'. Not given yet. ' : 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ') : key === 'refund' ? 'Over your '+fmtLim(key, L)+' limit: send it to the owner. '+(taxOver(v, L) || v - L < 1 ? overSay(v, L)+'. ' : '') : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
+        out.replaceChildren(...[h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? (entry.stop ? 'Ask the owner: your store\'s rule says '+entry.stop+'. Not given yet. ' : 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ') : key === 'refund' ? 'Over your '+fmtLim(key, L)+' limit: send it to the owner. '+(taxOver(v, L) || v - L < 1 ? overSay(v, L)+'. ' : '') : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, awayNow() && boss() === ownerLc() ? '' : escal)), // fixp5: asking the away owner: the line below says it
           // Anchor 11 (a08): "On the owner's list" and "Next: send it" read as sent and not sent. One status line.
+          awaySay(), // fixp5 (p13): the owner is away: when to expect an answer, not "needed today"
           entry.sent ? null : h('p',{class:'small sentok'}, 'Not sent to the owner yet (written down at '+hm(entry.at)+'). Add the customer\'s phone if they\'ll leave it, then tap Send:'), sendBox, entry.sent ? nextRet() : null, h('p',null, undo)].filter(Boolean)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
         if (e.amt && !noRef(e.how)){ amt.value = String(e.sticker || e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
@@ -619,12 +623,13 @@
       h('label',{class:'f'},'Who\'s in charge', h('select',{name:'charge'}, h('option',{value:''},'(the most senior person working)'), ppl.filter(p => p.tier !== 'owner').map(p => h('option',{value:p.n,selected:a.charge === p.n}, p.n)))),
       h('label',{class:'f'},'Reach you for', h('select',{name:'reach'}, [['emergency','Emergencies only'],['over','Emergencies, and anything over the limits'],['none','Nothing: the person in charge decides']].map(([k, t]) => h('option',{value:k,selected:(a.reach || 'emergency') === k}, t)))),
       h('label',{class:'f'},'Number for emergencies (optional)', h('input',{type:'tel',name:'phone',maxlength:'30',value:a.phone || '',autocomplete:'off'})),
-      h('p',{class:'small muted awayphone-note'},'Staff can see this number.'),
+      h('label',{class:'f'},'A short note for the team (optional)', h('textarea',{name:'note',maxlength:'300',rows:'2',placeholder:'Example: Rent is paid. Call me only if the store can\'t open.'}, a.note || '')), // fixp5 (p13)
+      h('p',{class:'small muted awayphone-note'},'Staff can see this number and the note.'),
       h('button',{class:'btn sm',type:'submit'},'Save'));
     w.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(w), was = awayNow();
       const from = String(d.get('from') || ''), until = String(d.get('until') || '');
       if (from && until && until < from) return toast('Back on is before Away from. Check the dates.');
-      Object.assign(a, {on:!!d.get('on'), from, until, who:String(d.get('who') || '').trim(), charge:String(d.get('charge') || ''), reach:String(d.get('reach')), phone:String(d.get('phone') || '').trim(), at:new Date().toISOString(), by:A.me()});
+      Object.assign(a, {on:!!d.get('on'), from, until, who:String(d.get('who') || '').trim(), charge:String(d.get('charge') || ''), reach:String(d.get('reach')), phone:String(d.get('phone') || '').trim(), note:String(d.get('note') || '').trim().slice(0, 300), at:new Date().toISOString(), by:A.me()});
       A.save(); toast(awaySoon() ? 'Saved. '+(a.charge || 'The most senior person working')+' will be in charge from '+A.fmtDate(a.from).replace(/, \d{4}$/, '')+'.'
         : awayNow() ? 'Everyone sees it on Today. Go rest.' : was ? 'Welcome back.' : 'Saved.'); A.route(); });
     return w;
@@ -748,12 +753,20 @@
     if (!awayNow()) return null; const a = AW();
     // fixw40 (r06): the owner sees it too (it was the manager's ~115th line): who's in charge, and one tap to change it
     if (isOwner()) return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 You\'re away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
-      h('p',null, (a.charge ? a.charge : 'The most senior person working')+' is in charge. Staff see this at the top of Today.'), h('a',{class:'btn sm',href:'#/away/going'},'Change or end it'));
+      h('p',null, (a.charge ? a.charge : 'The most senior person working')+' is in charge. Staff see this at the top of Today.'), a.note ? h('p',{class:'small awaynote'}, 'Your note: '+a.note) : null, h('a',{class:'btn sm',href:'#/away/going'},'Change or end it'));
     return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 '+owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
+      a.note ? h('p',{class:'awaynote'}, h('b',null,'Their note: '), a.note) : null, // fixp5 (p13)
       h('p',null, (a.charge ? a.charge+' is in charge. ' : '')+'Before you call anyone, ask the app: refunds, discounts, call-ins, closing early and more are already decided.'),
       h('a',{class:'btn sm',href:'#/away'},'Need a decision?'));
   }
   A.awayCard = card; A.awayNow = awayNow;
+  // fixp5 (p13): the day the owner left (for "Add everything since …"), and the money decisions from a day on, in words
+  A.awayFrom = () => awayNow() ? AW().from || (AW().at ? isoDay(new Date(AW().at)) : '') : '';
+  A.awayDecided = d => HB().awayLog.filter(x => !x.undone && +x.amt > 0 && x.at && isoDay(new Date(x.at)) >= d && !(x.sit === 'refund' && noRef(x.how))).reverse().map(x => {
+    const st = R.SITUATIONS.find(s => s[0] === x.sit) || [], who = A.samePerson(x.by, A.me()) ? '' : ' ('+String(x.by).replace(' (sample)', '').split(/[ @]/)[0]+')', n = x.note ? ' · '+String(x.note).slice(0, 80) : '';
+    const what = x.sit === 'refund' ? (x.ok ? 'Refund given: '+A.retLine(x) : 'Refund '+money(+x.amt)+(x.sent ? ' sent to you'+(ownerSaid(x) ? ' (answered)' : ' (waiting)') : ' over the limit, not sent'))
+      : (x.sit === 'comp' ? 'Made it right' : st[2] || x.sit)+': '+fmtLim(st[4], x.amt)+(x.ok ? '' : x.sent ? ' (over the limit, sent to you)' : ' (over the limit, not given)');
+    return what+who+n; });
   // fixw40 (r06): while the owner is away, the card leads Today for everyone (areas.js), not folded under More
   A.awayPin = () => awayNow() ? card() : null;
   // Anchor 10 (a08): Store rules named no dollar limit. The money limits in one line at its top.

@@ -152,8 +152,22 @@
     return food ? [FOOD].concat(L.filter(c => c !== FOOD)) : L; };
   const COVER = ['Rent or mortgage', 'Utilities'];
   const coverSay = x => x.covers ? ' · covers '+new Date(x.covers+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}) : '';
+  // fixp5 (p13): expenses someone else logged over the owner's "Buy supplies up to" limit wait for the owner to look over
+  // (Needs you and the top of Expenses). Information only: nothing is blocked, and the limit stays the owner's.
+  const ownerNow = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
+  const byOthers = () => { const s = S(), hb = ((s.handbook || {})[s.site] || {}).away || {}, R = window.SSReferee, lim = +((hb.lim || {}).supplies != null ? hb.lim.supplies : R && R.LIMIT_DEFAULTS ? R.LIMIT_DEFAULTS.supplies : 40) || 0;
+    return {lim, L:ownerNow() ? (s.exp || []).filter(x => x.by && !x.seen && x.site === s.site && (+x.amt || 0) > lim) : []}; };
+  const expWho = x => String(x.by).replace(' (sample)', '').split(/[ @]/)[0];
+  function lookOver(r){ const seen = L => { const at = new Date().toISOString(); L.forEach(x => { x.seen = at; }); A.save(); A.route(); };
+    return h('div',{class:'card soft explook'}, h('h2',null,'Logged by others: look over ('+r.L.length+')'), h('p',{class:'small muted'},'Over your '+money(r.lim)+' supplies limit. Nothing is blocked; this is so you know.'),
+      h('ul',{class:'list'}, r.L.map(x => h('li',null, money(+x.amt)+' · '+(x.payee || x.cat)+' · '+A.fmtDate(x.date)+' · '+expWho(x)+(x.note ? ' · '+x.note : '')+' ',
+        h('button',{class:'linkbtn small',type:'button',onclick:() => seen([x])},'Looked over')))),
+      r.L.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => seen(r.L)},'Mark all looked over') : null); }
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { const r = byOthers(), n = r.L.length; if (!n) return [];
+    const x = r.L[0]; return [{t:(n > 1 ? n+' expenses' : 'An expense')+' over '+money(r.lim)+' logged by others: '+expWho(x)+' '+money(+x.amt)+' '+(x.payee || x.cat)+(n > 1 ? ' and more' : '')+'. Look over ›', href:'#/expenses', area:'money'}]; });
   function expenses(v){
     v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Today.'));
+    { const r = byOthers(); if (r.L.length) v.append(lookOver(r)); } // fixp5 (p13)
     const D = A.D, ex = S().exp;
     const lk = A.personKey ? A.personKey(S().site) : S().site;
     const cat = h('select',{name:'cat',required:true}, h('option',{value:''},'Pick one'), A.expCats().map(c => h('option',null,c)));
@@ -254,6 +268,7 @@
     let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense
     form.addEventListener('submit', async e => { e.preventDefault(); if (saving) return; const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
+      if (!ownerNow()){ x.by = (A.me && A.me()) || S().tier; x.at = new Date().toISOString(); } // fixp5 (p13): who logged it, for the owner
       if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
       if (COVER.includes(x.cat) && f.get('covers') && f.get('covers') !== String(x.date).slice(0, 7)) x.covers = String(f.get('covers'));
       // Slips during a rush (playtest Dec 9: $0 and $99,999,999 saved silently; a 2019 date vanished from the list).
