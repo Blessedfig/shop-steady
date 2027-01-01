@@ -197,7 +197,7 @@ const done = () => {
     await tap(page.locator('main button.chkbtn'));
     await page.waitForTimeout(1700);
     const r = await res(), e = (await awayLog())[0];
-    ok(/Then ring up the new one/.test(r) && e.swap === true && e.how === 'full', 'C. after Check: "Then ring up the new one", saved as a swap');
+    ok(/add the new one to the same exchange/.test(r) && e.swap === true && e.how === 'full', 'C. after Check: the return and the new one rung together, saved as a swap'); // fixp18 (p39)
     ok(await page.locator('main button.chkbtn').isDisabled(), 'C. Check stays off after "Saved" (a lit Check read as still to do)');
     await shot('returns-p17-4-swap');
   });
@@ -206,7 +206,7 @@ const done = () => {
   await step('D', async () => {
     await tap(page.locator('main .awayres .retundo button'));
     const c1 = await card();
-    ok(/Undone: Full refund to their card: \$18\.99 taken back/.test(c1), 'D. one "Undone" line');
+    ok(/Undone: Swap \(even exchange\) \(returned one \$18\.99\) taken back/.test(c1), 'D. one "Undone" line'); // fixp18 (p39): a swap says swap
     ok(!/Saved:|Sent to the owner|Next: tap Check/.test(c1), 'D. no "Saved", "Sent" or "Next: tap Check" left (' + c1.slice(0, 160) + ')');
     ok((await amt.inputValue()) === '18.99' && (await page.locator('main .retundone .retnext').count()) === 1, 'D. the amount stays for a second try, with Next return for a new customer');
     await tap(page.locator('main .retundone .retnext'));
@@ -225,7 +225,7 @@ const done = () => {
     const c1 = await card();
     ok(/The rule says: Full refund to their card/.test(c1), 'E. damaged when bought + receipt: full refund, not store credit');
     const d = flat(await page.locator('main .retdmg').innerText().catch(() => ''));
-    ok(/fresh copy/.test(d) && /aside/.test(d) && /Don't shelve it/.test(d), 'E. "offer a fresh copy; put the damaged copy aside" (' + d + ')');
+    ok(/Offer a new copy first/.test(d) && /damaged box/.test(d) && /not back on the shelf/.test(d), 'E. "offer a new copy; the damaged box, not the shelf" (' + d + ')'); // fixp18 (p39)
     await pick('How is it?', 'Looks read');
     ok(/The rule says: Store credit/.test(await card()), 'E. looks read stays store credit');
   });

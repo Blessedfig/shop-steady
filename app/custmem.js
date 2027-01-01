@@ -534,6 +534,10 @@
           x.status === 'check' ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.status = 'open'; x.checked = today(); A.save(); toast('Kept: still owed'); A.route(); }},'Still owed') : null,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ x.status = 'off'; x.offAt = today(); x.offBy = A.me(); A.save(); toast('Let go'); A.route(); }},'Let it go'))))) : invs.length ? null : h('p',{class:'muted'},'They don\'t owe anything.'),
       h('div',{class:'quickjot'}, oIn, h('button',{class:'btn sm',type:'button',onclick:addO},'Add'))));
+    // fixp18 (p37 #2): store credit they still have (Gift cards), managers and the owner only
+    const crs = isMgr() && A.giftFor ? A.giftFor(c, custs()) : [];
+    if (crs.length) v.append(h('div',{class:'card custcredit'}, h('h2',null,'Store credit'), h('div',{class:'list'}, crs.map(g => h('a',{class:'item',href:'#/gift/'+g.id},
+      h('b',null, g.no+': '+A.money(g.left)+' left'), h('span',{class:'small muted'}, 'Given '+A.fmtDate(g.day)+(g.from ? ' · '+g.from : '')))))));
     }
     // notify me
     const wIn = h('input',{type:'text',maxlength:'120','aria-label':'Tell them when this comes in',placeholder:'e.g. Black Butler 4, or anything new by Junji Ito'});

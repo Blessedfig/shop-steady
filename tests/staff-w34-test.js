@@ -66,8 +66,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const order = await page.evaluate(() => { const m = document.querySelector('main .awayres .msg'), k = [...m.querySelectorAll('.retnow, .cashalone, button')]; return k.map(x => x.className || x.textContent); });
     ok(/retnow/.test(order[0]) && /Undo/.test(await page.locator('main .awayres .msg button', { hasText: 'Undo' }).last().innerText()), '1. register line first, Undo last (' + order.join(', ') + ')');
     // 2. not cash-trained, nobody above on the clock, no number saved
-    ok(await page.locator('main .cashalone button.cashsend', { hasText: 'Send to the owner (needed today)' }).count() === 1 && /Nobody here\? Say: "Sorry for the wait\. A manager has to hand over cash refunds\./.test(res),
-      '2. nobody here: "Send to the owner (needed today)" and "Nobody here? Say: …"');
+    ok(await page.locator('main .cashalone button.cashsend', { hasText: 'Ask the owner or a manager to hand over the cash' }).count() === 1 && /Nobody here\? Say: "Sorry for the wait\. A manager has to hand over cash refunds\./.test(res),
+      '2. nobody here: "Ask the owner or a manager to hand over the cash" (fixp18) and "Nobody here? Say: …"');
     await shot('staff-w34-refund');
     await page.locator('main .cashalone button.cashsend').click(); await page.waitForTimeout(300);
     ok(/✓ Sent to the owner at .*needed today/.test(await page.locator('main .cashalone').innerText()), '2. after Send: "✓ Sent to the owner at …"');

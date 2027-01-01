@@ -174,8 +174,11 @@
     );
     setup().then(({ sh, tp }) => {
       box.textContent = '';
+      // fixp18 (p40 #3): "#/ripple/hire.seasonal" and "#/ripple/hours.season" open with the holiday weeks set
+      const [k0, pre] = String(A.param() || 'raise').split('.');
       Ripple.mount(box, {
-        start: A.param() || 'raise',
+        start: k0,
+        values: pre === 'seasonal' ? { weeks: 7 } : pre === 'season' ? { weeks: 6 } : null,
         fromNote: tp.rate
           ? 'Starting from your average pay, ' +
             A.money(tp.rate) +

@@ -237,7 +237,7 @@ const ok = (c, m) => {
       return { wk, pre, hrs };
     });
     const w = flat(out.wk);
-    ok(/a working week for 7 weeks/.test(w) && /for the season/.test(w) && /costs about \$[\d,.]+ a working week \(7 weeks\)/.test(w), 'F. seasonal hire per working week and for the season');
+    ok(/a working week for 7 weeks/.test(w) && /for the season/.test(w) && /costs about \$[\d,.]+ a working week for 7 weeks/.test(w), 'F. seasonal hire per working week and for the season');
     const m = w.match(/costs about \$([\d,.]+) a working week/);
     ok(m && +m[1].replace(/,/g, '') > 380, 'F. a working week is the real holiday cost, not the year spread (' + (m && m[1]) + ')');
     ok(out.pre.some(x => /Seasonal \/ temporary/.test(x)), 'F. a Seasonal / temporary choice');

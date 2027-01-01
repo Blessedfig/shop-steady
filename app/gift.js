@@ -255,6 +255,7 @@
     paper: 'Paper card typed in',
     free: 'Given free (prize or donation)',
     lot: 'Books bought as a lot', // fixp3 (p08): Give store credit
+    right: 'Making it right', // fixp18 (p37 #2): from Make something right
     other: 'Given by a manager',
   };
   // fixp4 (p10): the one device-time helper (shell.js A.clockAt), like every other time on screen
@@ -294,6 +295,19 @@
     return privOf(id).n || (c && privOf(c.id).n) || '';
   };
   A.creditCust = custOf;
+  // fixp18 (p37 #2): a customer's store credit still to spend, for their card (managers and the owner). By the name kept
+  // with the credit, only when it points to this one customer on the list (A.custMatch, with the credit's phone if any).
+  A.giftFor = (cust, list) => {
+    if (!isMgr() || !cust || !A.viewOn('gift')) return [];
+    return stillOn()
+      .filter(c => c.kind === 'credit' && bal(c) > 0)
+      .filter(g => {
+        const n = nameOf(g),
+          m = n && A.custMatch ? A.custMatch(list || [cust], n, privOf(g.id).ph || '') : null;
+        return !!m && m.id === cust.id;
+      })
+      .map(g => ({ id: g.id, no: g.no, left: bal(g), day: g.day, from: FROM[g.from] || '' }));
+  };
   // fixp12 (p21): the customer's phone on an ask (Need a decision?, Give store credit) lives here too, under the ask's
   // log id, never in awayLog or the ask's words (staff phones receive both). Managers and the owner read it.
   A.creditPhone = id => (isMgr() && id ? privOf(id).ph || '' : '');
@@ -358,6 +372,7 @@
   let dr = null;
   document.addEventListener('ss-lock', () => {
     dr = null;
+    A.giftCreditPre = null; // fixp18: a make-it-right draft never carries over to the next person
   });
   // fixp3 (p06, p08): the card page's back link goes where you came from; "Add their name" opens the name box
   // The hash before this screen: the shell draws on hashchange before this listener runs, so `seen` is still the old one.
@@ -1053,6 +1068,7 @@
         null,
         h('option', { value: 'lot' }, 'Bought books as a lot'),
         h('option', { value: 'return' }, 'Return'),
+        h('option', { value: 'right' }, 'Make it right'),
         h('option', { value: 'other' }, 'Other (say why)'),
       ),
       note = h('input', {
@@ -1298,9 +1314,22 @@
       'Give store credit',
     );
     if (d.gave) out.append(gaveBox() || '');
+    // fixp18 (p37 #2): "give store credit in the app" from Make something right brings its amount, note and customer
+    const pre = A.giftCreditPre && Date.now() - A.giftCreditPre.at < 10 * 6e4 ? A.giftCreditPre : null;
+    A.giftCreditPre = null;
+    if (pre && !d.gave) {
+      if (pre.amt > 0) amt.value = String(pre.amt);
+      note.value = pre.note || '';
+      who.value = pre.who || '';
+      why.value = pre.why || 'right';
+      setTimeout(() => {
+        const el = document.querySelector('main details.gccredit');
+        if (el) el.scrollIntoView({ block: 'start' });
+      }, 60);
+    }
     return h(
       'details',
-      { class: 'card gccredit', open: d.gave ? '' : null },
+      { class: 'card gccredit', open: d.gave || pre ? '' : null },
       h('summary', null, h('b', null, '+ Give store credit')),
       h('label', { class: 'f' }, 'Amount ($)', amt),
       h('label', { class: 'f' }, 'Why', why),

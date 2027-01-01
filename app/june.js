@@ -198,9 +198,10 @@
       +(g.raised > 0 ? ' Raised for a cause: '+A.money(g.raised)+'.' : '')+(g.plans ? '\n'+g.plans+' more planned, not logged yet.' : ''); }
   const DAYN = d => (A.handbook ? A.handbook.DAYS : []).find(x => x[0] === d);
   function hoursReply(){
-    const hrs = A.handbook && A.handbook.hoursOf(); if (!hrs) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
-    const today = A.handbook.DAYKEY[new Date().getDay()], x = hrs[today], t12 = s => { const [hh, mm] = s.split(':').map(Number); return ((hh % 12) || 12)+(mm ? ':'+String(mm).padStart(2,'0') : '')+(hh < 12 ? ' AM' : ' PM'); };
-    return {t: x ? 'Today we\'re open '+t12(x[0])+' to '+t12(x[1])+'.' : 'We\'re closed today.', acts:[['All the hours','#/handbook']]};
+    const hrs = A.handbook && A.handbook.hoursOf(); if (!hrs && !(A.handbook && A.handbook.hoursAltOn && A.handbook.hoursAltOn(A.isoDay(new Date())))) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
+    const today = A.handbook.DAYKEY[new Date().getDay()], t12 = s => { const [hh, mm] = s.split(':').map(Number); return ((hh % 12) || 12)+(mm ? ':'+String(mm).padStart(2,'0') : '')+(hh < 12 ? ' AM' : ' PM'); };
+    const alt = A.handbook.hoursAltOn ? A.handbook.hoursAltOn(A.isoDay(new Date())) : null, x = alt ? [alt.open, alt.close] : (hrs || {})[today]; // fixp18 (p40 #4): holiday hours
+    return {t: x ? 'Today we\'re open '+t12(x[0])+' to '+t12(x[1])+'.'+(alt ? ' (Holiday hours, '+A.fmtDate(alt.from).replace(/, \d{4}$/, '')+' to '+A.fmtDate(alt.to).replace(/, \d{4}$/, '')+'.)' : '') : 'We\'re closed today.', acts:[['All the hours','#/handbook']]};
   }
   // w24 (a06, a08): a day the store was closed is marked on Today's sales (the same "Closed that day" as Weekly)
   function closedReply(s){
@@ -248,17 +249,49 @@
     if (A.RANK[S().tier] < A.RANK.manager) return {t:'🔁 For the next person on shift, leave a Note for next shift. For everyone, ask the owner or a manager.', acts:[['Note for next shift', '#/handoff']]};
     return {t:'📣 Tell the whole team: write it once. It shows on everyone\'s Today until each person taps Got it, and you see who has seen it.', acts:[['Tell the whole team', '#/handoff/team']]};
   }
+  // fixp18 (p37 #1): "make it right with an upset customer", "apologize", "give store credit" found the yelling-customer
+  // card (staff words, "text the owner", shown to the owner). They mean Make something right; the owner decides any amount.
+  const RIGHT = /\bmake (it|things|this|that) right\b|\b(upset|unhappy|disappointed) customer\b|\bcustomer (is |was |got )?(upset|unhappy|disappointed)\b|\bapologi[sz]\w*\b|\bsay sorry\b/;
+  const CREDIT = /\b(give|giving|offer|offering)\b[^?.!]{0,20}\bstore credit\b|^\s*store credit\s*[?.!]*\s*$/;
+  function rightReply(s){
+    const mgr = A.RANK[S().tier] >= A.RANK.manager, sit = A.situationInfo && A.situationInfo('comp');
+    if (!sit || !A.viewOn('away') || /\b(yell\w*|scream\w*|swear\w*|shout\w*|abusive|threat\w*|steal\w*|hit me)\b/.test(s)) return null;
+    if (!RIGHT.test(s) && !(mgr && CREDIT.test(s) && !/\b(return\w*|refund\w*|receipts?|exchange\w*|swap\w*|balance|slip)\b/.test(s))) return null;
+    const own = S().tier === 'owner', L = A.awayLim ? A.awayLim('comp') : 0, gift = A.VIEWS.gift && A.viewOn('gift') && mgr;
+    const lead = own ? 'You\'re the owner: you decide any amount.' : L ? 'You may give up to '+A.money(L)+' on your own.' : 'The owner hasn\'t set a limit for this, so ask first.';
+    return {t:'🎁 Make something right\n'+lead+'\n1. Say sorry and listen. Don\'t argue.\n2. Offer the fix: store credit, a free item, or a fee waived.\n3. Write it down on Make something right'+(own ? ', so it is on record.' : '. Over your limit, it goes to the owner from there.')+(gift ? '\n4. Store credit: give it in the app from there, with the amount already filled in.' : ''),
+      acts:[['🎁 Make something right','#/away/comp']].concat(gift ? [['🎁 Give store credit','#/gift']] : [], !own && A.viewOn('needowner') ? [['I need the owner','#/needowner']] : [])};
+  }
+  // fixp18 (p39 #4): a swap question says which answer to tap, and opens the card with it picked
+  const SWAPQ = /\b(exchange|swap)\w*\b|\b(different|other|wrong) (edition|copy|book|size|color|colour)\b/;
+  function swapReply(s){
+    if (!SWAPQ.test(s) || !A.retSwapGo || !A.viewOn('away') || /\b(gift ?cards?|books? (we|you) (buy|trade)|trade[- ]?in)\b/.test(s)) return null;
+    const one = A.words && A.words().isBook ? 'book' : 'item';
+    return {t:'🧾 A swap (exchange)\n1. Open the return card below: "Swapping for another '+one+'" is already picked.\n2. Answer the questions, and type the price of the one coming back.\n3. New one costs a different price? Type it in the swap box.\n4. Tap '+(S().tier === 'owner' ? 'Write it down' : 'Check my limit')+', then ring the return and the new '+one+' together on the register.',
+      acts:[['Open it with Swap picked', A.retSwapGo]]};
+  }
+  // fixp18 (p40 #3): "should I stay open later in December", "change store hours for the holidays"
+  const HOLIHRS = /\b(stay|be|keep|open)\b[^?.!]{0,20}\b(open )?(later|longer|late|earlier|extra hours)\b|\b(change|extend|longer|extra|special|holiday|seasonal|december|november)\b[^?.!]{0,25}\b(store |shop |open )?hours\b|\bhours\b[^?.!]{0,25}\b(holidays?|christmas|december|november|season)\b/;
+  function holiHoursReply(s){
+    if (!HOLIHRS.test(s) || A.RANK[S().tier] < A.RANK.manager || /\b(my|staff'?s?|team'?s?|worked|timesheets?|pay)\s+(work |shift )?hours\b/.test(s)) return null;
+    const rp = A.VIEWS.ripple && A.viewOn('ripple');
+    return {t:'🕰️ Longer hours for the holidays:\n1. Check Last holiday season: which weeks, days and hours were busy.\n2. See what the extra hours cost and must sell (Change store hours).\n3. Set the holiday hours for those dates only. Your usual week stays as it is.',
+      acts:[].concat(rp ? [['🕰️ Change store hours (cost)','#/ripple/hours.season']] : [['Decision planner','#/decide']], [['Holiday hours (dates only)','#/handover/hours']], A.VIEWS.season && A.viewOn('season') ? [['🎄 Last holiday season','#/season']] : [])};
+  }
   function safeReply(q){
     const k = A.safeTopic && A.safeTopic(q); if (!k) return null;
     const owner = A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [], away = A.VIEWS.away && A.viewOn('away'), txt = A.textOwnerSay ? A.textOwnerSay() : '';
     if (k === 'shaken') return {t:'Sorry. That sounds hard. You did nothing wrong.\n1. Take a minute in the back if you can. Breathe slowly.\n2. Tell the owner what happened. You don\'t have to handle it alone.'+(txt ? '\n'+txt : '')
       +'\n3. Write down what happened while you remember it.\nIf you feel unsafe, call 911.', acts:(away ? [['😣 Rough moment with a customer','#/away/rudeme']] : []).concat(owner)};
     const sid = k === 'creep' ? 'uncomfortable' : k, sit = A.situationInfo && A.situationInfo(sid), r = sit && A.situationRule(sid); if (!r) return null; // fixp15 (p32 #3)
-    const st = A.splitSteps(r.t), body = st.steps.length ? (st.intro ? st.intro.replace(/[:.]\s*$/, '')+':\n' : '')+st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t;
+    const st = A.splitSteps(r.t), own = S().tier === 'owner';
+    // fixp18 (p37 #1): the owner is never told to text or tell the owner
+    if (own) st.steps = st.steps.map(x => x.replace(/,? and (call|text|call or text) the owner( \(or tap I need the owner\))?/i, '').replace(/ ?\(or tap I need the owner\)/i, '').replace(/I'll have the owner call you\./, 'I\'ll call you back.')).filter(x => !/^Tell the owner\b/i.test(x));
+    const body = st.steps.length ? (st.intro ? st.intro.replace(/[:.]\s*$/, '')+':\n' : '')+st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t;
     const L = window.SSBasicsData && SSBasicsData.lessons, les = k === 'theft' && A.VIEWS.lesson && L && L.caught ? [[lessonName(L.caught),'#/lesson/caught']] : [];
     // the rest of the question ("…and wants a refund") keeps its own answer, one tap away
     const also = away && /\b(refund|return|exchange|money back)/i.test(q) ? A.situationInfo('refund') : null;
-    return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt ? '\n'+txt : ''),
+    return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt && !own ? '\n'+txt : ''),
       acts:(away ? [['Open the full answer','#/away/'+sid]] : []).concat(les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
   }
   // fixp16 (p34 #4): "make an invoice for the school, 647.40 net 30" opened a blank form. The amount, the terms and a
@@ -307,7 +340,9 @@
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     { const u = reviewReply(s) || teamReply(s); if (u) return u; } // fixp17 (p37): a bad review, or a note to the whole team
+    { const u = rightReply(s) || (!(A.safeTopic && A.safeTopic(q)) && swapReply(s)); if (u) return u; } // fixp18 (p37, p39): make something right; a swap
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
+    { const u = holiHoursReply(s); if (u) return u; } // fixp18 (p40 #3)
     { const u = A.fairAsk && A.fairAsk(q); if (u) return u; } // fixp16 (p35): a book fair or other off-site sale, before buying books
     if (/^\s*(please |can you |could you )?(remind me|set (a |me a )?reminder)\b/.test(s)) return remindReply(q, s); // fixp16 (p36 #6)
     if (SHRINK.test(s)) return shrinkReply(); // fixp17 (p38 #3)
@@ -580,6 +615,10 @@
     // The store's own know-how (Teach your store) answers first when it matches: "where are the cleaning supplies"
     // is the owner's written answer, not the "ran out of supplies" limit.
     { const own = search(q).filter(x => x.own); if (own.length && /\b(where|how do (i|we)|how to)\b/.test(s)) return {t:own.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:own.slice(0, 3)}; }
+    // fixp18 (p37 #4): the store's own published lesson answers when its title matches the question ("a special order is late")
+    const ownHits = search(q).filter(x => x.own), qw2 = wordsOf(q).filter(w => w.length > 3);
+    const ownTop = ownHits.find(x => [...x.tw].filter(w => w.length > 3 && qw2.includes(w)).length >= 2);
+    if (ownTop) return {t:'Your store\'s own way: '+ownTop.t, list:[ownTop]};
     if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){
       const all = A.findSituations(q, 2).sort((a, b) => b.strong - a.strong || b.sc - a.sc), top = all[0], next = all[1];
       // Wave 5 (council r123 B12): one specific word in a long question ("keep" in "keep track of what I owe my
@@ -627,7 +666,8 @@
         const close = screenHits(q).concat(all.filter(fits).map(x => [x.ic+' '+x.t, '#/away/'+x.id])).slice(0, 3);
         const need = toOwner.length ? toOwner : A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [];
         const COMMON = new Set('keep track find make take give need want know tell show help work much many like time today thing'.split(' ')), qw = wordsOf(q).filter(w => w.length > 3 && !COMMON.has(w)), rel = hits.filter(x => wordsOf(x.t).some(w => qw.includes(w)));
-        return {t:'Not sure. I don\'t want to guess.'+(need.length ? ' The owner can answer it.' : '')+(close.length ? ' Closest screens:' : ''), acts:need.concat(close).slice(0, 4), list:rel, actsFirst:true}; } // anchor 17 (a06): the screens right under "Closest screens:"
+        const ownL = ownHits.slice(0, 1).map(x => ['How we do it here: '+x.t, x.href]); // fixp18 (p37 #4): the store's own lesson, linked first
+        return {t:'Not sure. I don\'t want to guess.'+(need.length ? ' The owner can answer it.' : '')+(close.length || ownL.length ? ' Closest screens:' : ''), acts:ownL.concat(need, close).slice(0, 4), list:rel.filter(x => !ownHits.includes(x) || !ownL.length), actsFirst:true}; } // anchor 17 (a06): the screens right under "Closest screens:"
     }
     if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();
@@ -710,8 +750,9 @@
   const mgrNote = () => S().tier === 'manager';
   const mgrLab = l => (mgrNote() && l === 'I need the owner' ? 'Note to the owner' : l);
   const mgrText = t => (mgrNote() && typeof t === 'string' ? t.replace(/\b(Tap|tap|Open|open|Use|use) I need the owner\b/g, '$1 Note to the owner') : t);
-  function bubble(m){
+  function bubble(m, old){
     if (m.who === 'me') return h('div',{class:'bub me'}, m.t);
+    if (old && (m.acts || m.list)) m = Object.assign({}, m, {acts:null, list:(m.list || []).map(x => Object.assign({}, x, {href:null}))}); // fixp18 (p37 #5): only the newest answer keeps its links
     const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, stepText(mgrText(m.t)));
     const row = h('div',{class:'junerow'}, m.as ? faceOf(m.as) : null, h('div',{class:'junebody'}, m.as ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
     const body = row.lastChild;
@@ -737,7 +778,8 @@
     const reveal = () => { chips.hidden = false; };
     const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask a question…','aria-label':'Ask a question',enterkeyhint:'send',autocomplete:'off'});
     const send = h('button',{class:'btn sm',type:'submit'},'Send');
-    const draw = () => { box.replaceChildren(...opener().map(bubble), ...log.map(m => bubble(Object.assign(m, {say})))); chips.replaceChildren(...prompts(where).filter(t => !(o.noNext && t === 'What\'s next?')).map(t => h('button',{type:'button',onclick:() => say(t)}, t))); };
+    const draw = () => { const lastBot = log.map(m => m.who).lastIndexOf('june');
+      box.replaceChildren(...opener().map(m => bubble(m)), ...log.map((m, i) => bubble(Object.assign(m, {say}), i < lastBot && log.length > 1))); chips.replaceChildren(...prompts(where).filter(t => !(o.noNext && t === 'What\'s next?')).map(t => h('button',{type:'button',onclick:() => say(t)}, t))); };
     async function say(t){
       t = String(t || '').trim(); freshFor(); if (!t || busy) return; busy = true; input.value = '';
       const mine = log; // an answer that comes in after someone else tapped in stays with the person who asked
@@ -745,7 +787,9 @@
       try { const r = await answer(t); Object.assign(think, {t:r.t, acts:r.acts, list:r.list, ai:r.ai, as:r.as, actsFirst:r.actsFirst}); (r.more || []).forEach(x => mine.push(x)); }
       catch(e){ console.error(e); think.t = 'Something went wrong on my side. Try again?'; }
       if (mine !== log) return;
-      busy = false; draw(); const last = box.lastChild; if (last) last.scrollIntoView({block:'nearest'});
+      // fixp18 (p39 #4): the question stays in view above its answer (the answer alone was shown, cut off)
+      busy = false; draw(); const qs = box.querySelectorAll('.bub.me'), qEl = qs[qs.length - 1], last = box.lastChild;
+      if (qEl && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, qEl.offsetTop - box.offsetTop - 8); else if (last) last.scrollIntoView({block:'nearest'});
       said.textContent = ''; setTimeout(() => { said.textContent = [think.t].concat((think.list || []).map(x => x.t || x), (think.acts || []).length ? ['Links: '+think.acts.map(a => a[0]).join(', ')] : []).filter(x => typeof x === 'string').map(x => x.trim()).reduce((t, x) => !t ? x : t+(/[.!?:]$/.test(t) ? ' ' : '. ')+x, '') /* w33 (a08): no ".." */.replace(/:\. /g, ': ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim(); }, 60);
     }
     draw();
@@ -797,6 +841,8 @@
     const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What do you need?'}]);
     sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle',role:'heading','aria-level':'2'},'Ask the app'), h('span',{class:'small muted'}, S().tier === 'owner' ? 'The app answers from your store\'s own screens.' : 'The app answers. To reach the owner, use I need the owner.')),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
+    // fixp18 (p39 #4): with big text on a tablet the 400px sheet squeezed the answer: it opens full width
+    sheet.classList.toggle('bigsheet', parseFloat(getComputedStyle(document.documentElement).fontSize) >= 20 && innerWidth > 560);
     sheet.hidden = false; if (fab) fab.hidden = true;
     const inp = sheet.querySelector('input');
     // fixp2 (p06): the focus lands on the sheet's heading ("Ask the app"), read as a heading

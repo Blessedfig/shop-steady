@@ -83,10 +83,15 @@
     const x = (hoursOf() || {})[d];
     return x ? t12(x[0]) + ' to ' + t12(x[1]) : 'Closed';
   };
+  // fixp18 (p40 #4): holiday hours for some dates only ("Nov 20 to Dec 23, open until 8"), kept beside the usual week:
+  // handbook[site].hoursAlt = [{id, from, to, open, close}]. The usual week never changes.
+  const hoursAlt = () => (Array.isArray(HB().hoursAlt) ? HB().hoursAlt : []);
+  const hoursAltOn = day => hoursAlt().find(x => x.from <= day && day <= x.to && x.open && x.close) || null;
   // Today's open and close times in minutes, or null when closed (ramp.js uses this for "what next").
   function todayHours(date) {
     const d = date || new Date(),
-      x = (hoursOf() || {})[DAYKEY[d.getDay()]];
+      alt = hoursAltOn(isoDay(d)),
+      x = alt ? [alt.open, alt.close] : (hoursOf() || {})[DAYKEY[d.getDay()]];
     if (!x) return null;
     const m = t => {
       const [hh, mm] = t.split(':').map(Number);
@@ -832,6 +837,83 @@
     );
   };
 
+  function holidayHours() {
+    const hb = HB(),
+      y = isoDay(new Date()).slice(0, 4),
+      from = h('input', { type: 'date', 'aria-label': 'Holiday hours from', value: y + '-11-20' }),
+      to = h('input', { type: 'date', 'aria-label': 'Holiday hours to', value: y + '-12-23' }),
+      o = h('input', { type: 'time', 'aria-label': 'Opens on those days', value: '10:00' }),
+      c = h('input', { type: 'time', 'aria-label': 'Closes on those days', value: '20:00' }),
+      list = h('div', { class: 'list hoaltlist' });
+    const draw = () =>
+      list.replaceChildren(
+        ...hoursAlt().map(x =>
+          h(
+            'div',
+            { class: 'item' },
+            h('b', null, A.fmtDate(x.from) + ' to ' + A.fmtDate(x.to) + ': ' + t12(x.open) + ' to ' + t12(x.close)),
+            h(
+              'button',
+              {
+                class: 'linkbtn small',
+                type: 'button',
+                onclick: () => {
+                  hb.hoursAlt = hoursAlt().filter(z => z.id !== x.id);
+                  A.save();
+                  toast('Holiday hours removed. The usual week is back on those days.');
+                  draw();
+                },
+              },
+              'Remove',
+            ),
+          ),
+        ),
+      );
+    draw();
+    return h(
+      'div',
+      { class: 'card grid hoalt' },
+      h('h2', null, 'Holiday hours (some dates only)'),
+      h('p', { class: 'small muted' }, 'Open longer for a few weeks? Set it here. Your usual week stays as it is.'),
+      h('div', { class: 'grid g2' }, h('label', { class: 'f' }, 'From', from), h('label', { class: 'f' }, 'To', to)),
+      h('div', { class: 'grid g2' }, h('label', { class: 'f' }, 'Opens', o), h('label', { class: 'f' }, 'Closes', c)),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              if (!from.value || !to.value || to.value < from.value)
+                return toast('Pick the first and last day (the last on or after the first).');
+              if (!o.value || !c.value) return toast('Type when you open and close on those days.');
+              hb.hoursAlt = hoursAlt()
+                .filter(z => z.to < from.value || z.from > to.value)
+                .concat({ id: uid(), from: from.value, to: to.value, open: o.value, close: c.value })
+                .sort((a, b) => a.from.localeCompare(b.from));
+              A.save();
+              toast(
+                'Saved: ' +
+                  A.fmtDate(from.value) +
+                  ' to ' +
+                  A.fmtDate(to.value) +
+                  ', ' +
+                  t12(o.value) +
+                  ' to ' +
+                  t12(c.value) +
+                  '.',
+              );
+              draw();
+            },
+          },
+          'Save holiday hours',
+        ),
+      ),
+      list,
+    );
+  }
   PAINT.hours = (v, foot) => {
     // fixp1 (p04): with no hours saved, the schedule and clock-ins say when the store is really open (not 10 to 6)
     const seen = hoursOf() ? null : hoursFromShifts();
@@ -876,6 +958,7 @@
         grid,
       ),
     );
+    v.append(holidayHours());
     // The weekly rhythm
     const list = h('div', { class: 'list' }),
       ideas = h('div', { class: 'chips' });
@@ -2007,7 +2090,7 @@
     );
   }
 
-  A.handbook = { HB, HM, todayHours, hoursOf, DAYKEY, DAYS, moneySummary, filled, STEPS, modeOf };
+  A.handbook = { HB, HM, todayHours, hoursOf, hoursAltOn, DAYKEY, DAYS, moneySummary, filled, STEPS, modeOf };
   A.register({
     id: 'handover',
     name: 'Hand-over and first days',

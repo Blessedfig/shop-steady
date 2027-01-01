@@ -193,7 +193,11 @@
                 class: 'btn quiet sm',
                 type: 'button',
                 onclick: () => {
-                  tm.wok = new Date().toISOString();
+                  // fixp18 (p37 #5): one OK closes every note of mine to the team (a second one popped up next)
+                  const at = new Date().toISOString();
+                  here()
+                    .filter(x => x.team && x.by === who() && !x.wok)
+                    .forEach(x => (x.wok = at));
                   A.save();
                   A.route();
                 },
