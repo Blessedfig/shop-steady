@@ -4,7 +4,7 @@
 //   A. rules: 6:30 PM, head count, copies needed, the day-note line added to / taken off a note already there, reminder text
 //   B. a manager plans a book club: the Schedule's day note keeps "Truck at 10" and adds "Book club night 6:30 PM"
 //   C. sign-ups: the phone goes in the private customer area, never in 'events'; the front desk gets a tile, adds a
-//      name, and sees names and counts but no phones, unless they run the event
+//      name, and sees names and counts but no phones (pass 10: not even when they run the event)
 //   D. copies needed = signed up - have the book - on the shelf, with "Add N to the order list ›" (pass 7)
 //   E. reminders: sms: links with date, time and book; "Remind me" on the manager's Today 2 days before
 //   F. a time change swaps the day note line and keeps the other note
@@ -122,7 +122,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.evaluate(([i, m]) => { const S = SSApp.state(), x = S.events.find(y => y.id === i); x.run = m; SSApp.save(true); }, [id, me]);
     await go('#/signups/' + id, 'staff');
     t = await txt();
-    ok(/555-0142/.test(t) && /Text or email them/.test(t), 'C. the person running it sees the phones and the reminder');
+    ok(!/555-0142/.test(t) && /phone on file/.test(t) && !/Text or email them/.test(t), 'C. the person running it, below manager, sees "phone on file", not the number (pass 10)');
     // a manager adds an email to the front desk's sign-up, later
     await go('#/events/' + id, 'manager');
     const row = page.locator('main .evsignups li', { hasText: 'Kim Test' });

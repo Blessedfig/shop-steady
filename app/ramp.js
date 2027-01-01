@@ -514,6 +514,8 @@
   // Short words only; the screen keeps the full answer.
   A.srSay = t => { let el = document.getElementById('srsay'); if (!el){ el = h('div',{id:'srsay',class:'sr',role:'status','aria-live':'polite'}); document.body.append(el); }
     el.textContent = ''; setTimeout(() => { el.textContent = String(t || '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim(); }, 60); };
+  // fixp10 (p21): an old line ("Sent to the owner.") is not read again on the next screen
+  if (typeof window !== 'undefined') window.addEventListener('hashchange', () => { const el = document.getElementById('srsay'); if (el) el.textContent = ''; });
   if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body){ let todo = new Set();
     new MutationObserver(ms => { const was = todo.size; ms.forEach(m => m.addedNodes.forEach(n => { const el = n.nodeType === 1 ? n : n.parentElement; if (el) todo.add(el); }));
       if (!was && todo.size) queueMicrotask(() => { const all = todo; todo = new Set(); all.forEach(el => { if (el.isConnected) emoHide(el.nodeType === 1 && !el.matches(EMO_SEL) && el.closest(EMO_SEL) || el); }); });

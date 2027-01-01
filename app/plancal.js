@@ -1009,7 +1009,9 @@
             'aria-label': 'Add a shift ' + shortDay(d) + label,
             onclick: () => addShift(d, row, by),
           },
-          '+',
+          // fixp10 (p21): the text names it too ("+" alone read as "+" x 50)
+          h('span', { 'aria-hidden': 'true' }, '+'),
+          h('span', { class: 'sr' }, 'Add a shift ' + shortDay(d) + label),
         )
       : null;
   const cellClass = d =>
@@ -1638,7 +1640,7 @@
         A.site().name,
         isMgr() ? 'Master calendar' : 'What’s coming up',
         isMgr()
-          ? 'Drag a shift to another day or person and watch the full cost change. Nothing is real until you press Save.'
+          ? 'Drag a shift to another day or person (or tap it to change its day and person) and watch the full cost change. Nothing is real until you press Save.'
           : 'Who’s working, what’s arriving and what’s on.' + (isLead() ? ' Hold an event to move it.' : ''),
       ),
     );
