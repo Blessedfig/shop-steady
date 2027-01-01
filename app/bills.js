@@ -94,18 +94,17 @@
       ],
       note: 'Faire charges the payment method on file on each due date. If a charge fails, Faire pauses ordering until the overdue invoice is paid.',
     },
-    covantage: {
-      name: 'CoVantage Credit Union',
-      who: 'CoVantage Credit Union',
+    creditunion: {
+      name: 'Credit union',
+      who: 'Credit union',
       kind: 'bank',
       every: '',
-      match: /covantage/i,
-      login: 'https://www.covantagecu.org/',
-      phone: '800-398-2667',
-      phoneNote: 'Contact Center: Mon to Fri 7 a.m. to 7 p.m., Sat 8:30 to noon',
+      match: /credit union/i,
+      login: '',
+      phone: '',
       how: [
-        'Business accounts use MyCoVantage Business, a separate sign-in from personal MyCoVantage.',
-        'Locked out, or need a reset? Call the Contact Center, or visit a branch with your ID.',
+        'Business accounts often have their own sign-in, separate from a personal one.',
+        'Locked out, or need a reset? Call the number on your statement, or visit a branch with your ID.',
       ],
       note: '',
     },
@@ -138,7 +137,10 @@
     other: { name: '', who: '', kind: 'other', every: 'month', match: null, login: '', phone: '', how: [], note: '' },
   };
   const preset = id => PRESETS[id] || PRESETS.other;
-  // Wave 9 (zv330 #7): the named presets are the home store's own banks and city utility. Any other store (another
+  // which starter an account belongs to; a credit union saved under its own name counts as the credit union
+  const presetOf = a =>
+    PRESETS[a.preset] ? a.preset : /credit union/i.test((a.name || '') + ' ' + (a.who || '')) ? 'creditunion' : 'other';
+  // Wave 9 (zv330 #7): the named presets are starters for a Wisconsin bookstore. Any other store (another
   // kind, another state, or a store we set up) gets plain choices instead: a card, a loan, a supplier, a utility.
   const homeStore = () =>
     !(window.STUBE && window.STUBE.other) &&
@@ -280,12 +282,12 @@
       });
       return out;
     }
-    // CoVantage: "Your statement is now available"
-    if (/covantage/i.test(t) && /statement is now available/i.test(t)) {
+    // A credit union: "Your statement is now available"
+    if (/credit union/i.test(t) && /statement is now available/i.test(t)) {
       out.push({
-        acct: 'covantage',
+        acct: 'creditunion',
         set: { statement: ref || today() },
-        note: 'New statement ready' + (/Business/i.test(t) ? ' in MyCoVantage Business' : ' in MyCoVantage') + '.',
+        note: 'New statement ready' + (/Business/i.test(t) ? ' for the business account' : '') + '.',
       });
       return out;
     }
@@ -326,7 +328,7 @@
   // ---------- accounts ----------
   const accounts = () => C().accounts;
   function findOrMake(pid) {
-    let a = accounts().find(x => x.preset === pid);
+    let a = accounts().find(x => presetOf(x) === pid);
     if (!a) {
       const p = preset(pid);
       a = {
@@ -347,15 +349,58 @@
     }
     return a;
   }
-  function apply(r) {
+  // What a person last saw and settled on this account: the numbers they typed, said "Use this" to, or had left after "I
+  // paid this". An email that goes in by itself does not move it, so many small steps still add up to one question.
+  const nums = a => ({ min: +a.min || 0, balance: +a.balance || 0, due: a.due || '' });
+  const sureOf = a => (a.from === 'email' && a.sure) || nums(a);
+  // yes: a person pressed "Use this"
+  function apply(r, yes) {
     if (r.problem) {
       const c = C();
       if (!c.billNotes.some(n => n.key === r.problem.key))
         c.billNotes.push(Object.assign({ id: uid(), on: today() }, r.problem));
       return;
     }
-    const a = findOrMake(r.acct);
+    const a = findOrMake(r.acct),
+      was = sureOf(a);
     Object.assign(a, r.set, { updated: today(), from: 'email' }); // a past-due flag stays until "I paid" clears it
+    a.sure = yes ? nums(a) : { ...was, due: was.due >= today() ? was.due : a.due || '' }; // a new bill once that one is over
+  }
+  // Who may send what an email reader found: a U.S. Bank bill comes from U.S. Bank, not from anyone who writes its name.
+  const SENDS = {
+    'usbank-amazon': ['usbank.com'],
+    'amazon-credit': ['amazon.com'],
+    faire: ['faire.com'],
+    creditunion: ['covantagecu.org', 'summitcreditunion.com', 'uwcu.org'], // the ones the mailbox function looks for
+    'shopify-capital': ['shopify.com'],
+    utility: ['paymentservicenetwork.com'],
+  };
+  const senders = r => (r.problem ? ['amazon.com'] : SENDS[r.acct] || Object.values(SENDS).flat());
+  // What to ask about before an email's news goes in by itself: past due, an amount far above what a person last settled, a
+  // bill that drops to nothing, or a due date moved later than a new month would. '' when it can just go in; otherwise what
+  // is on file now, in words. A new statement after the last due date has passed is an everyday one.
+  function askFirst(r) {
+    if (r.problem) return '';
+    const a = accounts().find(x => presetOf(x) === r.acct),
+      s = r.set,
+      last = a && (a.history || [])[0],
+      sure = a ? sureOf(a) : nums({});
+    const known = Math.max(sure.min, sure.balance, last ? +last.amt || 0 : 0);
+    const big = [s.min, s.balance].some(v => +v >= (known ? known + Math.max(500, known) : 1000));
+    const gone = !!a && ['min', 'balance'].some(k => s[k] != null && +s[k] < 1 && +a[k] >= 1);
+    // an invoice is its own bill with its own date (the email has no amount), so only the far-off check fits it
+    const late =
+      !!s.due &&
+      (s.due > addDays(today(), a && a.every === 'month' ? 50 : 75) ||
+        (!s.invoice && sure.due >= today() && s.due > addDays(sure.due, 10)));
+    if (!big && !gone && !late && !s.pastDue && s.status !== 'past-due' && s.status !== 'paused') return '';
+    if (!a) return 'Not on your Bills list yet.';
+    const bits = [
+      a.min != null ? 'minimum ' + whole(+a.min) : '',
+      a.balance != null ? 'balance ' + whole(+a.balance) : '',
+      a.due ? 'due ' + A.fmtDate(a.due) : '',
+    ].filter(Boolean);
+    return a.name + ' on file now: ' + (bits.join(', ') || 'nothing due') + '.';
   }
   // the bill's own day of the month: a.dueDay (31) while a short month pinned a.due to its last day, else a.due's day
   const dueDayOf = a =>
@@ -545,7 +590,7 @@
 
   // ---------- one account ----------
   function card(a) {
-    const p = preset(a.preset),
+    const p = preset(presetOf(a)),
       s = state(a),
       login = safeUrl(a.login),
       open = acctOpen.has(a.id);
@@ -647,6 +692,7 @@
           a.due = A.addMonths(a.due, 1, a.dueDay);
         } else if (a.every !== 'month') a.due = a.min ? a.due : '';
       }
+      a.sure = nums(a);
       syncForecast();
       acctOpen.add(a.id);
       A.save();
@@ -1263,7 +1309,7 @@
           'p',
           { class: 'small muted' },
           (homeStore()
-            ? 'Reads U.S. Bank, Amazon, Faire, CoVantage and utility emails, and most card statements'
+            ? 'Reads U.S. Bank, Amazon, Faire, credit union and utility emails, and most card statements'
             : 'Reads most card, loan, supplier and utility emails') +
             ': balance, minimum, due date, past due, declined orders. Nothing leaves this device to read it.',
         ),
@@ -1275,7 +1321,7 @@
 
     // add an account
     const otherForm = anyOther(c);
-    const have = new Set(c.accounts.map(a => a.preset));
+    const have = new Set(c.accounts.map(presetOf));
     v.append(
       h(
         'div',
@@ -1497,7 +1543,7 @@
       .filter(x => x.due && x.amt > 0 && x.due <= lim)
       .sort((x, y) => x.due.localeCompare(y.due));
   };
-  window.SSBills = { readBill, payoff, PRESETS, safeUrl, syncForecast, apply, state };
+  window.SSBills = { readBill, payoff, PRESETS, safeUrl, syncForecast, apply, state, senders, askFirst };
   A.register({
     id: 'bills',
     name: 'Bills and accounts',

@@ -194,7 +194,8 @@
   }
   const settings = () => {
     const c = C(),
-      typedWk = !shopSales && A.daySales ? A.daySales.weekly() : 0, // a usual week from the days typed on Today's sales
+      shopWk = A.shopHere(S().site) ? shopSales : 0, // two places: Shopify's sales count at the first
+      typedWk = !shopWk && A.daySales ? A.daySales.weekly() : 0, // a usual week from the days typed on Today's sales
       typedPay = c.payroll != null && c.payroll !== '',
       sched = typedPay ? 0 : scheduledPayroll(),
       clock = typedPay || sched ? null : clockPayroll();
@@ -203,17 +204,9 @@
       clock,
       tax: taxNext && taxNext.d && taxNext.d.date ? taxNext.d : null,
       bank: +c.bank || 0,
-      sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || typedWk || (A.demo ? 3200 : 0),
+      sales: c.sales != null && c.sales !== '' ? +c.sales : shopWk || typedWk || (A.demo ? 3200 : 0),
       salesFrom:
-        c.sales != null && c.sales !== ''
-          ? 'you'
-          : shopSales
-            ? 'shopify'
-            : typedWk
-              ? 'typed'
-              : A.demo
-                ? 'sample'
-                : 'none',
+        c.sales != null && c.sales !== '' ? 'you' : shopWk ? 'shopify' : typedWk ? 'typed' : A.demo ? 'sample' : 'none',
       // w18 (a01): 55% is a bookstore's figure; any other kind starts at 0 (not typed) and the hint asks for its own
       // fixw34 (a04): food kinds start near 30%, other shops from the kind's usual margin (A.cogsGuess); a guess until typed
       restockPct: c.restockPct != null && c.restockPct !== '' ? +c.restockPct : restockGuess(),

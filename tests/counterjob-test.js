@@ -94,7 +94,7 @@ ok(!L.missing(r).length, 'and nothing already on that order is asked again');
   ok(n >= 70, 'details caught in eighteen more talks: ' + n + ' of ' + all);
 }
 
-// A wrong book on an order costs more than a question (Christian's store, Dec 26). Forty-eight invented talks full of books
+// A wrong book on an order costs more than a question. Forty-eight invented talks full of books
 // that were only talked about: what nobody asked for should wait under "Also heard". 18 wrong lines before the rule. A
 // phrase list only goes so far: on the last fifteen, scored before tuning, it caught none of the 6 wrong lines. Two are
 // still wrong ("Deep Fog", "Safe Kitchens"), so the count may not go above that.

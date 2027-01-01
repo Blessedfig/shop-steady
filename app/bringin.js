@@ -693,7 +693,8 @@
 
   // ---------- after saving ----------
   function result(kind, say, open, undo, undoNote) {
-    return { kind, say, open, undo, undoNote };
+    // site: where it was saved. Undo takes it back from there, whichever store is picked by then.
+    return { kind, say, open, undo, undoNote, site: S().site };
   }
   function doneCard() {
     if (!done) return null;
@@ -701,7 +702,7 @@
     return h(
       'div',
       { class: 'card good bringdone', role: 'status' },
-      h('p', null, h('b', null, 'Done. '), d.say),
+      h('p', null, h('b', null, 'Done. '), d.say, d.site === S().site ? '' : ' At ' + A.setupOf(d.site).name + '.'),
       h(
         'div',
         { class: 'row' },
@@ -712,10 +713,17 @@
             class: 'btn ghost sm',
             type: 'button',
             onclick: () => {
-              d.undo();
+              const s = S(),
+                here = s.site;
+              s.site = d.site;
+              try {
+                d.undo();
+              } finally {
+                s.site = here;
+              }
               done = null;
               A.save();
-              toast('Taken back.');
+              toast(d.site === here ? 'Taken back.' : 'Taken back at ' + A.setupOf(d.site).name + '.');
               A.route();
             },
           },

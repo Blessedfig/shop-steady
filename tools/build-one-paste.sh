@@ -46,6 +46,25 @@ cat <<'HEAD'
 --   pins.sql      tablet PINs and logins, tightened: who sets the owner's PIN, unlocking, the level the server gives (Dec 24)
 --   doors.sql     door, alarm and safe codes: one at a time, only to people allowed that door, every look written down (Dec 26)
 begin;
+-- Wait for a quiet moment first (Dec 31): all the store's tables at once, so this update and people saving never wait on each
+-- other. Each try gives up within half a second and lets go of everything; saves made meanwhile go in right after. Most calls
+-- read the access list first and then their table, some the other way around, so the tries take turns; every third doesn't wait.
+do $wait$
+declare every text[]; usual text := current_setting('lock_timeout');
+begin
+  for i in 0..79 loop
+    begin
+      select array_agg(format('public.%I', c.relname) order by case c.relname when 'desk_members' then 1 when 'app_docs' then 2 else case when i % 3 = 1 then 0 else 3 end end, c.relname) into every
+        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p') and pg_has_role(c.relowner, 'USAGE');
+      if every is null then return; end if;
+      perform set_config('lock_timeout', '400ms', true);
+      execute 'lock table ' || array_to_string(every, ', ') || ' in access exclusive mode' || case when i % 3 = 2 then ' nowait' else '' end;
+      perform set_config('lock_timeout', usual, true);
+      return;
+    exception when lock_not_available or deadlock_detected then perform pg_sleep(0.05 + random() * 0.2); end;
+  end loop;
+  raise exception 'The store is busy saving right now. Nothing was changed. Run this again in a minute.';
+end $wait$;
 HEAD
 for p in "${PARTS[@]}"; do
   printf '\n-- ######################################################################\n-- %s.sql\n-- ######################################################################\n' "$p"

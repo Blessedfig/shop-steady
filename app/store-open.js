@@ -6,7 +6,8 @@
   const asked = (q.get('store') || '').trim().toLowerCase();
   const say = t => { $('msg').textContent = t; $('msg').className = 'msg err'; $('msg').hidden = false; };
   // Has the store this device opens now ever been used here? (localStorage is already that store's own; see stores.js)
-  const used = () => { try { return !!localStorage.getItem('shop-steady-v1'); } catch(e){ return false; } };
+  // The app, a Quick notes link, or a saved sign-in (the app's or Rewards') all count.
+  const used = () => { try { for (let i = 0; i < localStorage.length; i++) if (/^(shop-steady-v1|shop-steady-jot-link|fig-rewards-auth|sb-.+-auth-token)$/.test(localStorage.key(i))) return true; } catch(e){} return false; };
 
   // Phone alerts belong to the store being left: this device's row there is deleted (with the sign-in still kept here)
   // and the browser drops the address, so the old store's alerts stop coming. Never holds up opening the new store long.
@@ -38,6 +39,7 @@
     if (code !== T.code) await alertsOff();
     try { s ? T.raw.setItem(T.KEY, JSON.stringify({code, url:s.url, key:s.key})) : T.raw.removeItem(T.KEY); }
     catch(e){ return say('This browser won\'t save the store. Turn off private browsing and try again.'); }
+    T.stay(s); // this tab too
     location.replace(to + (s ? '?store=' + code : '') + location.hash); // the # part can hold a sign-in link: pass it on
   }
 
@@ -45,7 +47,7 @@
   if (asked) $('code').value = asked;
   // A device already in use never changes store without a tap; a new one goes straight in.
   if (asked && asked !== T.code && used()){
-    $('now').textContent = 'This device is set up for another store. Opening "' + asked + '" switches it. Nothing already saved here is deleted, and you can switch back.';
+    $('now').textContent = 'This device is set up for another store. Opening ' + (asked === 'home' ? 'the one this link is for' : '"' + asked + '"') + ' switches it. Nothing already saved here is deleted, and you can switch back.';
     $('now').hidden = false;
   } else if (asked) open(asked);
 })();

@@ -76,7 +76,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     await p.click('.gp-types button:has-text("Short-term rentals")'); await p.waitForTimeout(250);
     l = await ids(); e = has(l, ['trh','clerkstr','roomtax'], ['permit','s211','foodlic']); if (e) bad(label + ' rentals: ' + e); else ok(label + ': rentals get the rooming-house license, clerk notice and room tax');
     await ans({direct:'yes'}); l = await ids(); if (!l.includes('permit')) bad(label + ' direct bookings should add the seller\'s permit'); else ok(label + ': direct bookings add the seller\'s permit');
-    t = await p.evaluate(() => document.querySelector('#gp-trh').textContent); if (!/real Antigo store/.test(t)) bad(label + ' rooming house example missing');
+    t = await p.evaluate(() => document.querySelector('#gp-trh').textContent); if (!/For example: Three apartments/.test(t)) bad(label + ' rooming house example missing');
     // cleaning
     await p.click('.gp-types button:has-text("Home or office cleaning")'); await p.waitForTimeout(250);
     l = await ids(); e = has(l, ['cleantax'], ['permit','s211','signpermit']); if (e) bad(label + ' cleaning: ' + e); else ok(label + ': house cleaning needs no seller\'s permit');

@@ -7,6 +7,8 @@
 // two screens don't each keep their own copy of an email.
 // The only manual step left is the physical one: counting the box when it comes in. Shopify's counts change only when
 // someone presses "Add to Shopify now" on a box they checked in (allin.js), never by themselves.
+// Each reader only takes emails from its own sender (Dec 31 2026), and a cancellation, a past-due notice or a bill far
+// above what is on file waits for someone to press "Use this". Until then the email stays unread, so nothing changes.
 // Christian, Dec 4 2026: "make the cross monitoring system lock into multiple email places if need be for correct
 // inventory automation except for the physical scanning".
 (function () {
@@ -27,30 +29,70 @@
       .replace(/&amp;/g, '&')
       .replace(/\s+/g, ' ');
 
+  // ---------- who sent it ----------
+  // The address in the last < >; the name in front of it is whatever the sender typed. A line that lists a second sender
+  // counts as nobody. The mailbox function checks the same way before it keeps an email (tests/mailbox-fn-test.mjs runs both
+  // on the same list).
+  function addressOf(from) {
+    const s = String(from == null ? '' : from)
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .trim();
+    const m = /<([^<>]*)>$/.exec(s),
+      a = (m ? m[1] : s).trim().toLowerCase(),
+      name = m ? s.slice(0, m.index).replace(/"(?:[^"\\]|\\.)*"/g, ' ') : '';
+    if (
+      /[<>]/.test(name) ||
+      (name.match(/[^\s@,;:"()]+@[^\s@,;:"()]+/g) || []).some(x => x.split('@')[1].toLowerCase() !== a.split('@')[1])
+    )
+      return '';
+    return /^[^\s@<>,;:"()]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(a) ? a : '';
+  }
+  // Addresses these shops lend to their sellers and buyers: the words in that mail are a stranger's, not the shop's.
+  const LENT = ['marketplace.amazon.com', 'members.ebay.com'];
+  // who: a domain ("faire.com", also mail.faire.com)
+  function isFrom(from, who) {
+    const d = addressOf(from).split('@')[1] || '',
+      at = x => d === x || d.endsWith('.' + x);
+    return at(who) && !LENT.some(at);
+  }
+  const VENDOR = [
+    [/penguin|random house|\bprh\b/i, ['prh.com', 'penguinrandomhouse.com']],
+    [/amazon/i, ['amazon.com']],
+    [/ebay/i, ['ebay.com']],
+    [/abebooks/i, ['abebooks.com']],
+    [/faire/i, ['faire.com']],
+  ];
+  const CODES = ['google.com', 'zoho.com'];
+
   // ---------- one reader for every email ----------
   // meta.at: when the email came. The readers stamp "today" on what they find; an email read later keeps its own date.
+  // meta.from: who sent it, as the mailbox says. Left out for a pasted email: the person pasting it has seen it.
   function readEmail(body, meta) {
     meta = meta || {};
     const text = String(body || ''),
       day = meta.at ? String(meta.at).slice(0, 10) : today(),
       now = today();
+    const by = list => meta.from == null || list.some(d => isFrom(meta.from, d));
     const out = { notices: [], bills: [], code: '' };
     if (window.SSAllIn)
-      out.notices = window.SSAllIn.readNotices(text).map(n => {
-        if (!n.date || n.date === now) n.date = day;
-        if (n.deliveredOn === now) n.deliveredOn = day;
-        return n;
-      });
+      out.notices = window.SSAllIn.readNotices(text)
+        .filter(n => by((VENDOR.find(([re]) => re.test(n.ven)) || [0, []])[1]))
+        .map(n => {
+          if (!n.date || n.date === now) n.date = day;
+          if (n.deliveredOn === now) n.deliveredOn = day;
+          return n;
+        });
     if (window.SSBills) {
       try {
-        out.bills = window.SSBills.readBill(text, day) || [];
+        out.bills = (window.SSBills.readBill(text, day) || []).filter(b => by(window.SSBills.senders(b)));
       } catch (e) {
         out.bills = [];
       }
     }
     // Airbnb booking confirmations and cancellations -> the stay list and Everything at a glance (glance.js)
     out.stays = [];
-    if (window.SSGlance) {
+    if (window.SSGlance && by(['airbnb.com'])) {
       try {
         out.stays =
           window.SSGlance.readBooking(text, { at: meta.at || day, from: meta.from, subject: meta.subject }) || [];
@@ -60,7 +102,7 @@
     }
     // a forwarding or sign-in check from Zoho or Google: show the code so it can be typed in
     const c = /(?:verification|confirmation) code[^0-9]{0,60}?(\d{4,9})\b/i.exec(plain(text));
-    if (c && /zoho|google|gmail/i.test((meta.from || '') + ' ' + text.slice(0, 4000))) out.code = c[1];
+    if (c && by(CODES) && /zoho|google|gmail/i.test((meta.from || '') + ' ' + text.slice(0, 4000))) out.code = c[1];
     return out;
   }
   const KIND = { order: 'order', ship: 'shipment', cancel: 'cancellation', payment: 'payment notice' };
@@ -84,13 +126,13 @@
     if (r.code) parts.push('Code ' + r.code);
     return parts.join(' · ') || 'Nothing to do in this one';
   }
-  // add what an email said to the two screens; returns how many things changed
-  function useEmail(r, how) {
+  // add what an email said to the two screens; returns how many things changed. yes: a person pressed "Use this".
+  function useEmail(r, how, yes) {
     let n = 0;
     if (r.notices.length && window.SSAllIn) n += window.SSAllIn.addNotices(r.notices, how);
     if ((r.stays || []).length && window.SSGlance) n += window.SSGlance.addBookings(r.stays);
     if (r.bills.length && window.SSBills) {
-      r.bills.forEach(window.SSBills.apply);
+      r.bills.forEach(b => window.SSBills.apply(b, yes));
       window.SSBills.syncForecast();
       A.save();
       n += r.bills.length;
@@ -98,7 +140,62 @@
     return n;
   }
 
+  // What to ask about before this email changes anything by itself: { now } says what is on file. null: just use it.
+  function askFirst(r) {
+    const bill = window.SSBills ? r.bills.map(window.SSBills.askFirst).find(Boolean) : '';
+    if (bill) return { now: bill };
+    if (r.notices.some(n => n.kind === 'cancel') || (r.stays || []).some(b => b.cancelled)) return { now: '' };
+    return null;
+  }
+
   // ---------- automatic: new emails from the server ----------
+  const asks = []; // emails waiting for "Use this" or "Not this": {m, r, now}. They stay unread on the server.
+  const howOf = m => (m.mailbox === 'gmail' ? 'Gmail' : 'Zoho Mail');
+  async function answer(x, use) {
+    // Mark it first: when someone answered on another device, nothing is marked and nothing is used twice.
+    const r = await A.sb.rpc('order_mail_read', {
+      p: [{ id: x.m.id, result: (use ? '' : 'Not used: ') + summary(x.r) }],
+    });
+    if (r.error) return toast('Could not save that: ' + r.error.message);
+    const i = asks.findIndex(y => y.m.id === x.m.id);
+    if (i >= 0) asks.splice(i, 1);
+    if (r.data === 0) toast('Someone already answered this one');
+    else if (use) toast(useEmail(x.r, howOf(x.m), true) ? 'Added' : 'Already had that one');
+    else toast('Left out');
+    A.route();
+  }
+  function askCard() {
+    if (!asks.length) return null;
+    return h(
+      'div',
+      { class: 'card amber mailasks' },
+      h('h2', null, 'Use this?'),
+      h('p', { class: 'small' }, 'These emails would change something important, so nothing changes until you say so.'),
+      asks.map(x => {
+        const b = (cls, t, use) =>
+          h(
+            'button',
+            {
+              class: cls,
+              type: 'button',
+              onclick: async e => {
+                e.currentTarget.disabled = true;
+                await answer(x, use);
+              },
+            },
+            t,
+          );
+        return h(
+          'div',
+          { class: 'item' },
+          h('b', null, summary(x.r)),
+          h('span', { class: 'small muted' }, 'From ' + addressOf(x.m.sender) + ' · ' + when(x.m.received_at)),
+          x.now ? h('span', { class: 'small' }, x.now) : null,
+          h('div', { class: 'row' }, b('btn sm', 'Use this', true), b('btn ghost sm', 'Not this', false)),
+        );
+      }),
+    );
+  }
   let running = false,
     lastRun = 0;
   const status = {};
@@ -106,6 +203,8 @@
     if (!live() || !isMgr() || running) return status;
     running = true;
     lastRun = Date.now();
+    const had = asks.map(x => x.m.id).join(),
+      held = [];
     try {
       for (let round = 0; round < 5; round++) {
         // up to 500 at a time, oldest first so the newest bill wins
@@ -114,7 +213,7 @@
           .select('id,mailbox,sender,subject,received_at,body')
           .is('read_at', null)
           .order('received_at')
-          .limit(100);
+          .range(held.length, held.length + 99); // the ones waiting for an answer stay unread, so step past them
         if (error) {
           status.error = /order_mail|schema cache|does not exist/.test(error.message) ? 'setup' : error.message;
           break;
@@ -123,11 +222,13 @@
         const done = [];
         let added = 0;
         data.forEach(m => {
-          const r = readEmail(m.body || '', { at: m.received_at, from: m.sender, subject: m.subject });
-          added += useEmail(r, m.mailbox === 'gmail' ? 'Gmail' : 'Zoho Mail');
-          done.push({ id: m.id, result: summary(r) });
+          const r = readEmail(m.body || '', { at: m.received_at, from: m.sender || '', subject: m.subject }),
+            ask = askFirst(r);
+          if (ask && Date.now() - new Date(m.received_at) < 45 * 864e5) return held.push({ m, r, now: ask.now });
+          if (!ask) added += useEmail(r, howOf(m));
+          done.push({ id: m.id, result: (ask ? 'Not used: ' : '') + summary(r) });
         });
-        const rr = await A.sb.rpc('order_mail_read', { p: done });
+        const rr = done.length ? await A.sb.rpc('order_mail_read', { p: done }) : {};
         if (rr.error) {
           status.error = rr.error.message;
           break;
@@ -138,16 +239,20 @@
         if (data.length < 100) break;
       }
       status.at = new Date().toISOString();
+      if (!status.error) asks.splice(0, asks.length, ...held);
       if (manual)
         toast(
           status.error
             ? 'Could not read: ' + status.error
             : status.read
               ? status.read + ' email' + (status.read > 1 ? 's' : '') + ' read, ' + (status.added || 0) + ' updates'
-              : 'No new vendor email',
+              : asks.length
+                ? asks.length + ' email' + (asks.length > 1 ? 's' : '') + ' waiting for your answer'
+                : 'No new vendor email',
         );
     } finally {
       running = false;
+      status.asked = asks.map(x => x.m.id).join() !== had;
     }
     return status;
   }
@@ -155,7 +260,7 @@
   A.homeHooks.push(() => {
     if (Date.now() - lastRun > 10 * 60 * 1000)
       pull().then(() => {
-        if (status.added && /^#\/(home)?$/.test(location.hash || '#/')) A.route();
+        if ((status.added || status.asked) && /^#\/(home)?$/.test(location.hash || '#/')) A.route();
       });
   });
 
@@ -173,6 +278,9 @@
       v.append(A.needLevel('manager', 'Email watch'));
       return;
     }
+
+    const waiting = askCard();
+    if (waiting) v.append(waiting);
 
     // how it is doing
     const st = h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Checking…'));
@@ -206,7 +314,7 @@
     if (live()) {
       const { data: rows, error } = await A.sb
         .from('order_mail')
-        .select('mailbox,sender,subject,received_at,read_at,result')
+        .select('id,mailbox,sender,subject,received_at,read_at,result')
         .order('received_at', { ascending: false })
         .limit(60);
       if (error) {
@@ -246,7 +354,10 @@
           ),
         );
         const codes = (rows || []).filter(
-          r => /Code \d/.test(r.result || '') && Date.now() - new Date(r.received_at) < 3 * 864e5,
+          r =>
+            /Code \d/.test(r.result || '') &&
+            CODES.some(d => isFrom(r.sender, d)) &&
+            Date.now() - new Date(r.received_at) < 3 * 864e5,
         );
         if (codes.length)
           v.append(
@@ -288,7 +399,11 @@
                     h(
                       'span',
                       { class: 'small' },
-                      r.read_at ? r.result || '' : 'Waiting to be read (opens with the app)',
+                      r.read_at
+                        ? r.result || ''
+                        : asks.some(x => x.m.id === r.id)
+                          ? 'Waiting for your answer, at the top'
+                          : 'Waiting to be read (opens with the app)',
                     ),
                   ),
                 ),
@@ -342,7 +457,7 @@
                         class: 'btn sm',
                         type: 'button',
                         onclick: () => {
-                          const n = useEmail(r, 'pasted');
+                          const n = useEmail(r, 'pasted', true);
                           toast(n ? 'Added' : 'Already had that one');
                           ta.value = '';
                           A.route();
@@ -374,7 +489,7 @@
           h(
             'p',
             { class: 'small' },
-            "The app reads with a read-only key from Zoho or Google. It never sees your password, and it can't send, move or delete mail. It only keeps emails from these senders: Faire, Penguin Random House, Amazon, eBay, AbeBooks, U.S. Bank, CoVantage, Shopify and the city utility.",
+            "The app reads with a read-only key from Zoho or Google. It never sees your password, and it can't send, move or delete mail. It only keeps emails from these senders: Faire, Penguin Random House, Amazon, eBay, AbeBooks, U.S. Bank, some credit unions, Shopify and the city utility.",
           ),
           h('h3', null, 'Zoho Mail (the store inbox)'),
           h(
@@ -412,5 +527,21 @@
       mailwatch:
         "Vendor and bank emails are read by themselves every 30 minutes. Paste one here only if it went to a mailbox the app doesn't watch.",
     });
-  window.SSMailWatch = { readEmail, summary, useEmail, pull, status };
+  if (window.SSAreas && window.SSAreas.needs)
+    window.SSAreas.needs.push(() =>
+      !isMgr() || !asks.length
+        ? []
+        : [
+            {
+              t:
+                asks.length > 1
+                  ? asks.length + ' emails to check: a cancellation or a changed bill'
+                  : 'Email to check: ' + summary(asks[0].r).slice(0, 120),
+              href: '#/mailwatch',
+              area: 'money',
+              first: true,
+            },
+          ],
+    );
+  window.SSMailWatch = { readEmail, summary, useEmail, askFirst, addressOf, isFrom, asks, pull, status };
 })();

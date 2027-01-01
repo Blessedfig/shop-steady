@@ -47,7 +47,12 @@
     async put(k, v){ const db = await this.open(); return new Promise(ok => { const t = db.transaction('b','readwrite'); t.objectStore('b').put(v, k); t.oncomplete = ok; t.onerror = ok; }); },
     async del(ks){ try { const db = await this.open(); await new Promise(ok => { const t = db.transaction('b','readwrite'); ks.forEach(k => t.objectStore('b').delete(k)); t.oncomplete = t.onerror = t.onabort = ok; }); } catch(e){} } };
   const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // The database hands a record's fields back in its own order, so the order never counts as a change: a record added here and
+  // then removed here looked changed by someone else, and came back.
+  const same = (a, b) => { if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
+    if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => same(x, b[i]));
+    return Object.keys(a).every(k => same(a[k], b[k])) && Object.keys(b).every(k => k in a || b[k] === undefined); };
+  const plain = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(f => [f, v[f]])) : v);
   // The versions say "this device's copy matches the server's version N". If the copy itself could not be written
   // (storage full, see shell.js), don't record the newer versions: an old copy plus a new version number would
   // later be sent as if it were current and undo newer work.
@@ -61,10 +66,12 @@
   // keep their entries. (Before Dec 8 one record without an id made the whole list "this device wins", and the
   // other device's new entries were dropped.)
   const recList = a => Array.isArray(a) && a.length > 0 && a.every(isObj);
-  const keysOf = a => { const n = {}; return (Array.isArray(a) ? a : []).map(x => { if (x.id != null) return 'i:' + x.id; const s = 'j:' + JSON.stringify(x); n[s] = (n[s] || 0) + 1; return s + '#' + n[s]; }); };
+  const keysOf = a => { const n = {}; return (Array.isArray(a) ? a : []).map(x => { if (x.id != null) return 'i:' + x.id; const s = 'j:' + plain(x); n[s] = (n[s] || 0) + 1; return s + '#' + n[s]; }); };
   function merge(b, l, r){
     if (same(l, b)) return clone(r);
     if (same(r, b) || same(l, r)) return clone(l);
+    // Two devices took in the same waiting record (a receipt a Lead handed in) and one of them answered it: the answer stays.
+    if (b === undefined && isObj(l) && isObj(r) && l.status === 'pending' && ['ok', 'no'].includes(r.status)) return clone(r);
     if (isObj(l) && isObj(r)){ const out = {}, bb = isObj(b) ? b : {};
       new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => { const v = merge(bb[k], l[k], r[k]); if (v !== undefined) out[k] = v; }); return out; }
     if ((recList(l) || Array.isArray(l) && !l.length) && (recList(r) || Array.isArray(r) && !r.length) && (l.length || r.length)){
@@ -111,8 +118,12 @@
   function status(t, err){ lastErr = err ? t : ''; if (statusEl){ statusEl.textContent = t; statusEl.className = 'syncst'+(err ? ' err' : ''); }
     try { document.dispatchEvent(new Event('ss-sync')); } catch(e){} } // the offline banner in shell.js listens
   // Parts of the app with changes this device has not sent yet (for the offline banner).
+  // The database already had exactly this and kept part of it as it was (keptAs, below). Often a screen's own starting values,
+  // put in again each time it is drawn: sending them again would only get the same answer.
+  const keptAs = {};
+  const answered = k => !!keptAs[k] && keptAs[k].ver === ver[k] && same(A.state()[k], keptAs[k].sent);
   function mine(k){ const S = A.state();
-    if (S[k] === undefined || same(S[k], base[k])) return false;
+    if (S[k] === undefined || same(S[k], base[k]) || answered(k)) return false;
     const role = A.loginRole || A.myRole; // the login's own level (a clerk tapped in on the owner's tablet still sends)
     if ((k === 'setup' || k === 'mods') && role !== 'owner') return false;
     if (PRIVATE.includes(k) && !(role === 'owner' || role === 'manager')) return false;
@@ -176,7 +187,7 @@
     (data || []).forEach(row => remote[row.key] = row);
     for (const k of SHARED){
       const row = remote[k]; if (!row) continue;
-      if (have[k] === row.version) continue; // the same (its contents were left out)
+      if (String(have[k]) === String(row.version)) continue; // the same (its contents were left out; 5 and "5" are the same version)
       if ((ver[k] == null ? null : ver[k]) !== have[k]) continue; // saved from here while this was on its way: this answer is older
       const merged = ver[k] == null ? mergeFirst(S[k], row.data) : merge(base[k], S[k], row.data);
       if (!same(merged, S[k])){ S[k] = adopt(S[k], merged); changed = true; }
@@ -193,14 +204,45 @@
   // the same thing, and say so.
   async function clockHeld(was, snap, mark){
     const S = A.state(), {data:row, error} = await readOne('shifts'); if (error || mark !== epoch || !row.data) return;
+    if (!clockSay(was, snap, row.data)) return; // everything went straight in
+    S.shifts = adopt(S.shifts, merge(snap, S.shifts, row.data)); base.shifts = clone(row.data); ver.shifts = row.version; IDB.put('shifts', base.shifts);
+  }
+  function clockSay(was, snap, there){
     const rows = (x, f) => Object.values((x && x[f]) || {}).flatMap(l => Array.isArray(l) ? l.filter(isObj) : []);
     const old = new Set(rows(was, 'punches').map(p => JSON.stringify(p))), sent = rows(snap, 'punches').filter(p => p.id != null && !old.has(JSON.stringify(p)));
-    const known = new Set([...rows(was, 'pendOK'), ...rows(snap, 'pendOK')].map(o => o.id + '|' + o.in + '|' + o.out)), there = new Set(rows(row.data, 'punches').map(p => p.id));
-    const waits = rows(row.data, 'pendOK').some(o => !o.done && !known.has(o.id + '|' + o.in + '|' + o.out) && sent.some(p => p.id === o.pu));
-    if (!waits && !sent.some(p => !p.out && !there.has(p.id))) return; // everything went straight in
-    S.shifts = adopt(S.shifts, merge(snap, S.shifts, row.data)); base.shifts = clone(row.data); ver.shifts = row.version; IDB.put('shifts', base.shifts);
+    const known = new Set([...rows(was, 'pendOK'), ...rows(snap, 'pendOK')].map(o => o.id + '|' + o.in + '|' + o.out)), got = new Set(rows(there, 'punches').map(p => p.id));
+    const waits = rows(there, 'pendOK').some(o => !o.done && !known.has(o.id + '|' + o.in + '|' + o.out) && sent.some(p => p.id === o.pu));
+    if (!waits && !sent.some(p => !p.out && !got.has(p.id))) return false;
     // Dec 27: a clock-in the card is waiting on says it there (shifts.js confirmIn), once
     if (!(A.clockQuiet && sent.some(p => A.clockQuiet(p.id)))) toast(waits ? 'punch-wait' : 'punch-time-device'); // not there and not waiting: a start time still to come
+    return true;
+  }
+  // Saves one area. save_doc_kept (supabase/secure.sql) also says when the shared copy is not what was sent, because the
+  // database kept part of it as it was, and gives that copy back. Until the store's database has it, save_doc is used.
+  let keptSave = null;
+  async function saveArea(k, data, at){
+    const args = {p_key:k, p_data:data, p_base:at};
+    if (keptSave !== false){
+      const r = await sb.rpc('save_doc_kept', args), v = !r.error && r.data && r.data.v;
+      if (v){ keptSave = true; return {data:v, exact:true, there:r.data.kept && r.data.data ? {data:r.data.data, version:v} : null}; }
+      if (r.error && !/could not find the function|schema cache|does not exist/i.test(r.error.message || '')) return r;
+      keptSave = false;
+    }
+    return sb.rpc('save_doc', args);
+  }
+  // What only a manager's (3) or the owner's (4) sign-in can change. Put back by the database: say so, never leave "Removed"
+  // or "Saved" standing. Everything else it changes (a stamp, a clock time waiting for an OK) is said where it is shown.
+  const bySite = (d, keys) => Object.fromEntries(Object.entries(isObj(d) ? d : {}).filter(([, v]) => isObj(v)).map(([s, v]) => [s, keys.map(f => v[f])]));
+  const LOCKED = {shifts:[['the schedule', 3, d => d.sched], ['the closed days', 3, d => d.closed], ['Opening alone', 3, d => d.openNote], ['who was out sick or off', 3, d => d.away]],
+    handbook:[['who to call when stuck', 3, d => bySite(d, ['stuck'])], ['the owner\'s limits', 4, d => bySite(d, ['away'])]],
+    till:[['the drawer settings', 3, d => bySite(d.sites, ['float', 'cap', 'allow', 'mode'])], ['who was already trained', 4, d => d.vouched]],
+    pay:[['the pay schedule', 4, d => d.period]]};
+  function sayKept(k, was, sent, there){
+    const role = RANK[A.loginRole || A.myRole] || 1, get = (f, d) => f(isObj(d) ? d : {});
+    const L = (LOCKED[k] || []).filter(([, min, f]) => { if (role >= min) return false; const [b, l] = trim(get(f, was), get(f, sent)); if (empty(b) && (k !== 'shifts' || empty(l))) return false; // only added: a screen's starting values
+      const [x, y] = trim(get(f, was), get(f, there)); return empty(x) && empty(y); });
+    if (L.length) toast('Not changed: '+L.map(x => x[0]).join(' and ')+'. It takes '+(L.some(x => x[1] > 3) ? 'the owner' : 'a manager')+', signed in on their own phone.');
+    return L.length > 0;
   }
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
@@ -211,11 +253,13 @@
       const S = A.state(), punchFixed = {}, mark = epoch;
       for (const k of SHARED){
         if (mark !== epoch) return;
+        // the same change made again after it was put back: put it back again, and say so again
+        if (answered(k) && sayKept(k, base[k], S[k], base[k])){ S[k] = adopt(S[k], clone(base[k])); sentAny = true; }
         if (!mine(k)) continue;
         for (let tries = 0; tries < 4; tries++){
           status('Saving…');
           const snap = clone(S[k]);
-          const {data:nv, error} = await sb.rpc('save_doc', {p_key:k, p_data:snap, p_base:ver[k] || 0});
+          const {data:nv, error, exact, there} = await saveArea(k, snap, ver[k] || 0);
           if (mark !== epoch) return;
           if (error && REFUSED.test(error.message || '')){
             // the database said no to this change (supabase/secure.sql): put the shared copy back on this device so it
@@ -242,8 +286,12 @@
             bad = bad || (k + ': ' + error.message); break;
           }
           if (error) throw error;
-          if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true;
-            if (k === 'shifts' && !same((was || {}).punches, snap.punches)) await clockHeld(was || {}, snap, mark);
+          if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; sentAny = true;
+            const punched = k === 'shifts' && !same((was || {}).punches, snap.punches);
+            if (there){ // what this device shows is what is there (anything typed since stays)
+              S[k] = adopt(S[k], merge(snap, S[k], there.data)); base[k] = clone(there.data); keptAs[k] = {ver:nv, sent:snap}; sayKept(k, was, snap, there.data); if (punched) clockSay(was || {}, snap, there.data); }
+            IDB.put(k, base[k]);
+            if (punched && !exact) await clockHeld(was || {}, snap, mark);
             break; }
           // someone else saved first: get theirs, merge, try again
           const {data:row, error:e2} = await readOne(k);
@@ -295,7 +343,7 @@
   const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
     'shop-steady-dev','shop-steady-scan','shop-steady-mode','shop-steady-helpwho','shop-steady-tips','shop-steady-fullapp','shop-steady-uses','shop-steady-keephelp','shop-steady-fadeoffer','shop-steady-alerts',
     'shop-steady-jot-first','shop-steady-learnthis-hide','shop-steady-setup-hidden','stube-store','stube-device','stube-quickstart-hidden','ss-stay-signed-in','ss-last-active',
-    'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login']);
+    'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login','ss-demo-left']);
   // Read from Shopify or a receipt and never shared as an area, but still the store's numbers.
   const LOCAL = ['sales','receiptReads','receiptsLocal','ownrec','booksLocal','aiDemo','okDemo','bizDemo','papersDemo','shopify'];
   const pending = () => { try { return JSON.parse(localStorage.getItem('shop-steady-photoq') || '[]') || []; } catch(e){ return []; } };
@@ -315,7 +363,7 @@
     ver = {}; base = {}; saveVer();
     if (o && o.drop) try { localStorage.removeItem('shop-steady-photoq'); } catch(e){}
     // Store facts, a talk not saved yet, half-typed requests with a customer's name and phone, notes to the owner...
-    const off = st => { for (const k of A.storeKeys(st)) if (/^(ss[-_M]|shop-steady-|stube-)/.test(k) && !STAYS.has(k) && k !== 'shop-steady-demo' && k !== 'ss-idle-signed-out') try { st.removeItem(k); } catch(e){} };
+    const off = st => { for (const k of A.storeKeys(st)) if (/^(ss[-_M]|shop-steady-|stube-)/.test(k) && !STAYS.has(k) && !(o && o.spare && /^(shop-steady-jot-link$|ss-needowner-draft)/.test(k)) && k !== 'shop-steady-demo' && k !== 'ss-idle-signed-out') try { st.removeItem(k); } catch(e){} };
     off(localStorage); try { off(sessionStorage); } catch(e){}
     A.save(true);
     try { if (IDB.db) (await IDB.db).close(); } catch(e){}
@@ -323,6 +371,7 @@
     await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });
     await dropPhotos(o && o.drop ? [] : pending());
     if (o && o.drop) await clearStore('shop-steady-count', 'kv', []); // the product list a removed person loaded
+    A.demoLeft = false; try { localStorage.removeItem('ss-demo-left'); } catch(e){} // last: until here, closing the app halfway means start over
   }
   // Take this device's copy off. drop: this person was removed from the store, so their unsent changes go too; otherwise
   // only what they changed and had not sent is kept aside until the same person signs in here again.
@@ -331,7 +380,7 @@
   const wipe = o => wiping || (wiping = (async () => { try {
     let was = null; try { was = localStorage.getItem(WHO); } catch(e){}
     if (!sb) try { base = await IDB.all(); } catch(e){ base = {}; }
-    const keep = !was || (o && o.drop) ? {} : unsent();
+    const keep = !was || A.demoLeft || (o && o.drop) ? {} : unsent(); // what the old demo left (shell.js) is nobody's change
     await forget(o);
     if (was) setAside(was, keep, !!(o && o.drop));
     try { localStorage.removeItem(WHO); } catch(e){}
@@ -375,6 +424,9 @@
       if (role === 'staff') ['shifts','inv','receiving','usedin','oneoff','intake'].forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
       if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); }
     }
+    // Receipts someone below manager logged before they had a way out (taxlog.js handIn): in the shared tax area a manager checks them
+    if (off.includes('exp')){ const had = new Set((base.exp || []).map(x => x.id)), L = (S.exp || []).filter(x => x && x.status === 'pending' && !had.has(x.id));
+      if (L.length){ const t = S.tax = S.tax || {}, ids = new Set((t.exp || []).map(x => x.id)); t.exp = (t.exp || []).concat(L.filter(x => !ids.has(x.id))); } }
     if (off.length){ off.forEach(k => { delete S[k]; delete ver[k]; delete base[k]; }); if (!S.inv) S.inv = {}; if (!S.exp) S.exp = []; saveVer(); A.save(true); await IDB.del(off); }
     // Asked side by side: one at a time these were some 16 waits on the server before the first screen could show.
     // Nothing is read or sent until every answer is in (pull and push wait for `ready`).
@@ -446,6 +498,7 @@
     try { base = await IDB.all(); } catch(e){ base = {}; }
     try {
       const was = localStorage.getItem(WHO);
+      if (A.demoLeft) await forget({spare:!was}); // (nobody signed in here before: the Quick notes link and a note to the owner are this person's own) what the demo once left on this device (shell.js)
       if (was && was !== me){
         const keep = unsent(), n = Object.keys(keep).length;
         await forget();
@@ -515,7 +568,7 @@
   }
   // Round 56 (zv255, council r119 item 8): "send it from Supabase" meant nothing to an owner, and nobody could get in.
   // Plain words, Try again, and a message the owner can text them. The Supabase pointer sits behind a small line.
-  const appUrl = () => location.origin + location.pathname;
+  const appUrl = () => A.storeLink(); // with the store code, so a new phone opens this store
   const inviteText = (email, name) => 'Hi'+(name ? ' '+String(name).split(' ')[0] : '')+', I added you to our store app.\n'
     +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
   function inviteTrouble(email, name, retry, onDone){
@@ -613,13 +666,13 @@
         h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
-            if (!confirm('Remove '+m.email+'? They will not be able to sign in.')) return;
+            if (!confirm('Remove '+m.email+'? They will not be able to sign in, and the tablet PIN on their Team card ends too, if the card has this email.\n\nDoor and alarm codes don\'t change by themselves. If this person may know any, change those too, on Door codes.')) return;
             // Wave 3 (zv272): the removal is saved on the server before "Removed" shows; until then the button says so.
             const b = e.currentTarget; b.disabled = true; b.textContent = 'Removing…';
             let error; try { ({error} = await sb.rpc('remove_member', {p_email:m.email})); } catch(x){ error = {message:'Could not reach the server. Check the internet and try again.'}; }
             if (error){ b.disabled = false; b.textContent = 'Remove'; return toast('Not removed: '+error.message); }
             loginOff(m.email); A.route();
-            A.undoToast('Removed: '+m.email+' can no longer sign in. Did they leave the store? Mark it on Team (This person left) to end their PIN too.', () => { location.hash = '#/team'; }, 12000, 'Open Team'); }},'Remove')))));
+            A.undoToast('Removed: '+m.email+' can no longer sign in. Their tablet PIN ends too, if their Team card has this email. Did they leave the store? Mark it on Team (This person left), and change any door or alarm code they may know (Door codes).', () => { location.hash = '#/team'; }, 15000, 'Open Team'); }},'Remove')))));
     });
   }
   A.register({id:'logins', name:'Team logins', what:'Who can sign in and at what level; invite people by email.', tiers:['owner'], views:{logins:{t:'Team logins', ic:'🔑', render:logins}}});

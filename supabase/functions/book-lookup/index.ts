@@ -1,11 +1,10 @@
 // Supabase Edge Function "book-lookup": the fast, specialized book search behind "Order a book for a customer".
-// Christian, Dec 11 2026: "can the app do it faster and specialized?" and "This needs to be something we can offer easy
-// and cheap". No chat AI here: three book lists at once, merged by ISBN, cached.
-//   body: { q: "Richard Kadrey Sandman slim", qn: "Richard Kadrey Sandman slim 18", isbn: "", newest: true }
+// No chat AI here: three book lists at once, merged by ISBN, cached.
+//   body: { q: "Nora Vale Lantern road", qn: "Nora Vale Lantern road 18", isbn: "", newest: true }
 //   back: { found: [{isbn, title, sub, author, pub, date, fmt, list, cover, src}], cached: bool, ms }
 // Sources, all at the same time, 3.5 seconds at most each:
 //   Google Books   free; GOOGLE_BOOKS_KEY (a free Google Cloud key, 1,000 searches a day) keeps it from being refused.
-//                  Knows new releases (Open Library didn't know a Nov 2026 book on Dec 11).
+//                  Knows new releases (Open Library can miss them).
 //   Open Library   free, no key; older and out-of-print books.
 //   ISBNdb         optional, paid (ISBNDB_KEY): the publisher's list price for nearly every book, so the 50% price is
 //                  ready without anyone typing it.

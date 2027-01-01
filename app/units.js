@@ -59,7 +59,7 @@
     return card;
   }
   function addCard(redraw){
-    const nm = h('input', {type:'text', maxlength:'60', placeholder:'Name, e.g. A · The Aurora', 'aria-label':'New unit name'});
+    const nm = h('input', {type:'text', maxlength:'60', placeholder:'Name, e.g. Unit A', 'aria-label':'New unit name'});
     const file = h('input', {type:'file', accept:'.json,application/json', 'aria-label':'Unit sheets file'});
     file.addEventListener('change', async () => { const f = file.files[0]; if (!f) return;
       try { const n = bring(JSON.parse(await f.text())); toast(n ? n + ' unit sheet' + (n > 1 ? 's' : '') + ' brought in' : 'No units found in that file.'); redraw(); }

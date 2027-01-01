@@ -21,7 +21,8 @@
   const HB = () => { const s = S(); s.handbook = s.handbook || {}; const x = s.handbook[s.site] = s.handbook[s.site] || {}; x.rules = Array.isArray(x.rules) ? x.rules : []; x.rulesSkip = x.rulesSkip || {}; return x; };
   const rules = () => HB().rules;
   const HR = () => { const s = S(); s.hr = s.hr && typeof s.hr === 'object' ? s.hr : {}; s.hr.people = s.hr.people || {}; s.hr.calls = Array.isArray(s.hr.calls) ? s.hr.calls : []; return s.hr; };
-  const file = id => { const f = HR().people[id] = HR().people[id] || {}; f.fair = f.fair || []; f.reviews = f.reviews || []; f.actions = f.actions || []; return f; };
+  // reading a file doesn't make one (a manager's copy has no owner's file and no checks about themselves); only saving a check writes
+  const file = id => { const f = HR().people[id] || {}; return {fair:f.fair || [], reviews:f.reviews || [], actions:f.actions || []}; };
   const team = () => (A.teamNow ? A.teamNow() : []).filter(p => !/\(sample\)/.test(p.n) || A.demo);
   const findP = id => team().find(p => p.id === id);
   const STARTER = Object.fromEntries(R.RULES.map(r => [r[0], r]));
@@ -80,7 +81,7 @@
   }
 
   // ---------- pay steps: raises follow the work ----------
-  // Christian, Dec 7: raises given before the work felt random and blurred boss and friend. Each step says what earns
+  // Raises given before the work can feel random. Each step says what earns
   // it, read from the app's own numbers; the owner keeps the dollar amounts on the Team pay screen.
   const steps = () => { const x = HB(); if (!Array.isArray(x.paySteps) || !x.paySteps.length) x.paySteps = R.PAY_STEPS.map(s => Object.assign({}, s)); return x.paySteps; };
   function stepCheck(n, s){ // [{t, ok}] for one step's needs, from numbers()
@@ -340,7 +341,7 @@
     f.append(h('button',{class:'btn',type:'submit'},'See what the answers say'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), a = {}; R.FAIR.forEach(([k]) => a[k] = String(d.get(k) || '').trim());
       const res = judge(a, n), rec = {id:'f'+uid(), at:new Date().toISOString(), by:A.me(), a, verdict:res.k, nums:{goods:n.goods, flags:n.flags}};
-      file(p.id).fair.push(rec); A.save(); out.replaceChildren(result(p, res, a, n)); out.scrollIntoView({behavior:'smooth', block:'start'}); });
+      const fw = HR().people[p.id] = HR().people[p.id] || {}; (fw.fair = Array.isArray(fw.fair) ? fw.fair : []).push(rec); A.save(); out.replaceChildren(result(p, res, a, n)); out.scrollIntoView({behavior:'smooth', block:'start'}); });
     v.append(f, out, guideCard());
   }
   // The answer: wait (timing), facts first, rule first, personal, not sure, or performance.

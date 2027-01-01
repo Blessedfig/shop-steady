@@ -1,6 +1,6 @@
 // Door codes (#/doors): look up a door, alarm or safe code you are allowed to have, and what to do when you're stuck.
-// Christian, Dec 26 2026: staff kept forgetting the codes. He asked for every building code in the app, who can see
-// which, and a plan for when one is forgotten, so nobody is stuck outside.
+// Codes are easy to forget: this keeps who can see which, and a plan for when one is forgotten, so nobody is stuck
+// outside.
 //   1. Codes: tap Show code. On your own phone that is enough; on the store tablet it asks for your PIN. It shows for 30
 //      seconds, and managers can see who looked.
 //   2. If you're stuck: forgot it, it doesn't work, nobody answers, the alarm, a lost key, a code that got out, a PIN.

@@ -23,5 +23,4 @@ practice rooms, and on day 7 runs the day alone with the owner on call. A scorec
 - Guest challengers: a checkbox when the week starts, plus notes on the page: practice first in the demo store,
   a guest who does real work is likely an employee owed wages (ask a lawyer), what guests never touch, consent and
   recording rules, tell the insurer.
-- Plan and council verdict: https://claude.ai/artifact/Ha1ykrNEjSeWvXx1qqRps9
 - Test: `tests/runweek-test.js`.

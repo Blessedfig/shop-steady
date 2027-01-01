@@ -13,7 +13,9 @@ The raw folder is an export of the project's message log, made by a Claude sessi
   project-chat-decisions.jsonl     {"id","date"}  decision cards he answered in the project chat
   threads-*.jsonl                  {"thread_id","christian_messages":[{"id","date"}],"decisions":[{"id","date"}]}
 
-Areas come from tools/credits/thread-areas.json (thread id -> area id). Guidance moments come from
+  thread-areas.json                {thread id: area id}
+
+Areas come from that thread-areas.json, which stays with the private export. Guidance moments come from
 tools/credits/guidance.json. Output is deterministic for the same inputs.
 """
 import json, os, sys, glob, datetime
@@ -47,7 +49,7 @@ def ts(s):
 
 
 def main(raw):
-    areas = json.load(open(os.path.join(HERE, 'thread-areas.json')))
+    areas = json.load(open(os.path.join(raw, 'thread-areas.json')))
     guidance = json.load(open(os.path.join(HERE, 'guidance.json')))
     area_of = lambda tid: areas.get(tid, 'chat')
 
