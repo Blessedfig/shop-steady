@@ -61,6 +61,23 @@ const MADE = /Sample|\(sample\)|Faire \(net 60/;
   await x.blank(); await p.evaluate(s => localStorage.setItem('shop-steady-v1', s), seed); await p.goto(x.APP); await x.wait('in'); await x.wait('saved'); await p.waitForTimeout(1800);
   ok(/REAL-CUST/.test(server()) && /REAL-BILL/.test(server()) && /REAL-ITEM/.test(server()) && !MADE.test(server()) && await p.evaluate(() => /REAL-CUST/.test(JSON.stringify(SSApp.state()))), 'D. a real copy the older demo wrote over is loaded again, never sent as removals');
 
+  // the same, when the first open after the update doesn't get as far as clearing it
+  for (const how of ['signed out by then', 'closed halfway', 'offline with a sign-in to renew']){
+    await fresh(); db.docs = docs(); await x.start('olive@t.local'); await x.wait('saved');
+    await x.blank(); await p.evaluate(s => localStorage.setItem('shop-steady-v1', s), seed);
+    if (how === 'signed out by then'){ await p.evaluate(k => localStorage.removeItem(k), x.key()); await p.goto(x.APP); await x.wait('gate'); await p.waitForTimeout(1500);
+      ok(!/seed|Sample|sample/.test(await p.evaluate(() => localStorage.getItem('shop-steady-parked') || '')), 'D. ' + how + ': nothing made up is kept aside as someone\'s work'); }
+    if (how === 'closed halfway'){ await p.route('**/app/sync.js', r => r.abort()); await p.goto(x.APP); await p.waitForTimeout(1500); await p.unroute('**/app/sync.js'); }
+    if (how === 'offline with a sign-in to renew'){ db.mode = 'net'; await x.setLogin('olive@t.local', -50); await p.goto(x.APP); await p.waitForTimeout(2500); db.mode = 'ok'; }
+    await x.start('olive@t.local'); await x.wait('saved'); await p.waitForTimeout(1800);
+    ok(/REAL-CUST/.test(server()) && /REAL-BILL/.test(server()) && /REAL-ITEM/.test(server()) && !MADE.test(server()) && await p.evaluate(() => /REAL-CUST/.test(JSON.stringify(SSApp.state())) && !localStorage.getItem('ss-demo-left')), 'D. ' + how + ': the store\'s records are all still there after');
+  }
+  // typed into the older demo by someone who never signed in: it moves to the demo's own names, and never into the store
+  await fresh(); await demo(); await p.evaluate(() => { SSApp.state().exp.push({id:'t1', site:'main', date:'2026-12-02', cat:'Supplies', amt:9, note:'TYPED-IN-DEMO'}); SSApp.save(true);
+    const L = STUBE.raw; L.setItem('shop-steady-v1', localStorage.getItem('shop-steady-v1')); localStorage.clear(); });
+  await p.goto(x.APP); await x.wait('gate'); await demo(); ok(/TYPED-IN-DEMO/.test(await p.evaluate(() => JSON.stringify(SSApp.state()))), 'D. what was typed in the older demo is still in the demo');
+  await x.start('olive@t.local'); await x.wait('saved'); await p.waitForTimeout(1500); ok(!/TYPED-IN-DEMO/.test(server()) && !/TYPED-IN-DEMO/.test(await real()), 'D. and never in the store');
+
   // a device someone uses with work not sent yet is never taken for that
   await fresh(); await x.start('olive@t.local'); await x.wait('saved'); db.mode = 'net';
   await p.evaluate(() => { SSApp.state().exp.push({id:'e9', site:'main', date:'2026-12-02', cat:'Supplies', amt:9, note:'NOT-SENT-YET'}, {id:'e10', site:'main', date:'2026-12-02', cat:'Supplies', amt:9, note:'(sample) label'}); SSApp.save(true); });

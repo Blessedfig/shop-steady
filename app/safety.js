@@ -271,6 +271,13 @@
   // (safekeep.sql vendor_changes); the owner puts one back here. The card stays away when there is nothing to put back.
   function vendorCard(sb){
     const card = h('div',{class:'card vendorback'}), WHAT = {vendors:'Vendor', vendor_discounts:'Discount', vendor_aliases:'Vendor name match', vendor_docs:'Vendor paper'};
+    // What was different before, in plain words: 'Terms: was "Net 30", then "Net 60"'
+    const FIELD = {name:'Name', product_class:'Kind of stock', default_discount:'Discount', free_freight_over:'Free shipping over', how_to_order:'How to order', stock_check_url:'Stock check link', order_url:'Order link', order_method:'How orders go out',
+      order_email:'Email for orders', apply_url:'Application link', apply_email:'Application email', lead_days:'Days to arrive', claim_days:'Days to report damage', claim_from:'Damage days count from', claim_how:'How to report damage', setup_steps:'Setup steps', sites:'Places that use it',
+      vendor_id:'Which vendor it belongs to', vendor_ids:'Which vendors it belongs to', min_qty:'Smallest quantity', min_order:'Smallest order', san:'SAN', body:'What the paper says'};
+    const val = (f, v) => v == null || v === '' ? 'empty' : v === 'true' ? 'yes' : v === 'false' ? 'no' : /discount$/.test(f) && !isNaN(v) ? Math.round(v * 1000) / 10 + '%' : f === 'free_freight_over' ? A.money(+v) : '"' + v + '"';
+    const diff = r => { const L = Array.isArray(r.changed) ? r.changed.filter(c => c && c.f) : []; return !L.length ? null : h('ul',{class:'small vendorwas'}, L.map(c => h('li',null,
+      h('b',null, FIELD[c.f] || c.f.replace(/_/g, ' ').replace(/^./, x => x.toUpperCase())), 'was' in c && !/_id$/.test(c.f) ? ': was '+val(c.f, c.was)+', then '+val(c.f, c.now) : ' changed'))); };
     card.hidden = true;
     const draw = () => sb.rpc('vendor_changes', {p_limit:40}).then(({data, error}) => {
       const rows = error ? [] : data || []; card.hidden = !rows.length; if (!rows.length) return;
@@ -278,7 +285,7 @@
         h('p',null,'What each vendor change replaced, kept 90 days. Putting one back can be undone here too.'),
         h('div',{class:'list'}, rows.map(r => h('div',{class:'item'},
           h('b',null, (WHAT[r.tbl] || 'Vendor')+(r.name ? ': '+r.name : '')),
-          h('span',{class:'small muted'}, ' '+(r.op === 'delete' ? 'deleted' : r.op === 'put back' ? 'put back' : 'changed')+' '+stamp(r.at)+' by '+plainWho(r.who || '?')),
+          h('span',{class:'small muted'}, ' '+(r.op === 'delete' ? 'deleted' : r.op === 'put back' ? 'put back' : 'changed')+' '+stamp(r.at)+' by '+plainWho(r.who || '?')), diff(r),
           h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => {
             if (!confirm('Put '+(r.name || 'this')+' back to how it was before '+stamp(r.at)+'?')) return toast('Nothing was put back.');
             e.target.disabled = true; let x; try { x = await sb.rpc('vendor_put_back', {p_since:r.at, p_ref:r.ref}); } catch(er){ x = {error:er}; }

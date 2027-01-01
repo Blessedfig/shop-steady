@@ -237,6 +237,7 @@
     }
   }; // counting takes a while: keep them tapped in
   const isMgr = () => MGR.includes(actor().tier);
+  const canSet = () => isMgr() && !A.lowLogin(); // reviews and drawer settings: the tablet's own login can't save them
   // Anchor 11 (a08): a manager's drawer note goes to the owner, not "the manager" (themselves)
   const noteFor = () =>
     actor().tier === 'owner'
@@ -2269,9 +2270,9 @@
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
                   // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
-                  isMgr() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
+                  canSet() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
                   // fixw40 (r02): one review action. It saves the typed words (if any), marks it reviewed and says so.
-                  isMgr() && toReview(x, st.allow) && !ownCount(countNames(x))
+                  canSet() && toReview(x, st.allow) && !ownCount(countNames(x))
                     ? reviewForm(
                         t => {
                           const at = new Date().toISOString();
@@ -2291,7 +2292,8 @@
           : null,
       ),
     );
-    if (isMgr()) {
+    if (isMgr() && !canSet()) v.append(A.ownPhone('Review counts and change the drawer settings'));
+    if (canSet()) {
       v.append(
         quickOffer(st),
         h(

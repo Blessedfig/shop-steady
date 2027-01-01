@@ -6963,9 +6963,20 @@ grant execute on function public.restore_rows(text, jsonb) to service_role;
 
 -- The owner's list of vendor changes, and putting them back as they were at a time (all, or one vendor, discount or paper).
 -- A vendor that was removed comes back with its discounts, price list and supplier emails. What was added since stays. Putting back can itself be put back.
-create or replace function public.vendor_changes(p_limit int default 200)
-returns table (at timestamptz, who text, tbl text, op text, ref text, name text) language sql stable security definer set search_path = public as $$
-  select b.at, b.who, b.tbl, b.op, b.ref, coalesce(b.was ->> 'name', b.was ->> 'shopify_vendor', b.was ->> 'product_class') from public.vendor_before b
+-- changed: each field that differs from what came next (the next change, else what is there now), as {f, was, now}. A long
+-- paper, a list and the like are named without their values. A delete has none.
+drop function if exists public.vendor_changes(int);
+create function public.vendor_changes(p_limit int default 200)
+returns table (at timestamptz, who text, tbl text, op text, ref text, name text, changed jsonb) language sql stable security definer set search_path = public as $$
+  select b.at, b.who, b.tbl, b.op, b.ref, coalesce(b.was ->> 'name', b.was ->> 'shopify_vendor', b.was ->> 'product_class'),
+         case when b.op <> 'delete' and n.v is not null then (
+           select jsonb_agg(jsonb_build_object('f', k) || case when k = 'body' or jsonb_typeof(b.was -> k) in ('array', 'object') or jsonb_typeof(n.v -> k) in ('array', 'object') then '{}'::jsonb
+                                                              else jsonb_build_object('was', left(b.was ->> k, 200), 'now', left(n.v ->> k, 200)) end order by k)
+             from jsonb_object_keys(b.was || n.v) k where b.was -> k is distinct from n.v -> k and k not in ('updated_at', 'updated_by')) end
+    from public.vendor_before b
+    cross join lateral (select coalesce((select x.was from public.vendor_before x where x.tbl = b.tbl and x.ref = b.ref and x.id > b.id order by x.id limit 1),
+      case b.tbl when 'vendors' then (select to_jsonb(r) from public.vendors r where r.id::text = b.ref) when 'vendor_discounts' then (select to_jsonb(r) from public.vendor_discounts r where r.id::text = b.ref)
+                 when 'vendor_aliases' then (select to_jsonb(r) from public.vendor_aliases r where r.shopify_vendor = b.ref) when 'vendor_docs' then (select to_jsonb(r) from public.vendor_docs r where r.id::text = b.ref) end) v) n
    where public.my_role() = 'owner' and b.tbl not in ('vendor_offers','vendor_mail') order by b.id desc limit least(greatest(coalesce(p_limit, 200), 1), 1000) $$;
 create or replace function public.vendor_put_back(p_since timestamptz, p_ref text default null) returns integer
 language plpgsql security definer set search_path = public as $$

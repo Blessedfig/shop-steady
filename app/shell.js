@@ -252,8 +252,20 @@
   // sync.js start() clears the rest of it.
   const oldDemo = () => { try { return !localStorage.getItem('shop-steady-who') && !Object.keys(JSON.parse(localStorage.getItem('shop-steady-sync') || '{}') || {}).length; } catch(e){ return false; } };
   const startedOver = () => Object.values(S.inv || {}).some(l => Array.isArray(l) && l.filter(x => x && (SAMPLE_CODES.has(String(x.isbn || '')) || SAMPLE_CODES.has(String(x.sku || '')))).length > 2);
-  let demoLeft = !demo && startedOver();
-  if (!demo && scrubSamples(S)){ demoLeft = demoLeft || oldDemo(); if (demoLeft) S = fresh(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+  // The mark stays on the device until sync.js forget() has taken the leftovers off: closed halfway, opened offline or
+  // signed out in between, the app must not take what is left for changes someone made. Without room for the mark,
+  // nothing is written, so the next start finds the same leftovers.
+  const DEMOLEFT = 'ss-demo-left';
+  let demoLeft = false; try { demoLeft = !demo && !!localStorage.getItem(DEMOLEFT); } catch(e){}
+  if (demoLeft) S = fresh();
+  else if (!demo){
+    const over = startedOver(), n = scrubSamples(S), only = (over || n) && oldDemo();
+    demoLeft = over || !!only;
+    // Nobody ever signed in to it: what was typed there is still in the demo. (Over a real copy it can't be told apart: it goes.)
+    if (only) try { const L = window.STUBE && window.STUBE.raw, k = 'demo:' + KEY; if (L && !window.STUBE.other && !L.getItem(k)) L.setItem(k, L.getItem(KEY)); } catch(e){}
+    if (demoLeft) S = fresh();
+    if (demoLeft || n) try { if (demoLeft) localStorage.setItem(DEMOLEFT, '1'); localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  }
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
   // If this device's storage is full the write fails: say so plainly (once a minute at most) instead of silently
   // losing it; the change still goes to the server when signed in, and sync.js stops trusting this device's copy.
@@ -281,7 +293,8 @@
   // first. shopHere(place): do they count there ('all' too)? The demo has its own made-up sales for each place.
   const shopSite = () => (liveSites()[0] || D.SITES[0]).id;
   const shopHere = id => demo || !id || id === 'all' || liveSites().length < 2 || id === shopSite();
-  const shopElse = () => 'Shopify\'s sales all count at '+setupOf(shopSite()).name+', so no sale counts twice. If some of them were made here, they are in the numbers there. Sales Shopify doesn\'t have can be typed on Today\'s sales here.';
+  const shopName = () => setupOf(shopSite()).name;
+  const shopElse = () => 'Shopify\'s sales all count at '+shopName()+', so no sale counts twice. If some of them were made here, they are in the numbers there. Sales Shopify doesn\'t have can be typed on Today\'s sales here.';
   const siteLive = id => liveSites().some(s => s.id === id);
   // a place the app knows that nobody made (all-store sums leave its records out; records with no store still count)
   const siteGone = id => D.SITES.some(s => s.id === id) && !siteLive(id);
@@ -670,6 +683,10 @@
   function tierHere(){ if (!sharedTablet()) return S.tier;
     const kw = whoNow(), t = kw ? levelOf(kw) : 'staff';
     return (RANK[t] || 1) < (RANK[S.tier] || 1) ? t : S.tier; }
+  // The device's own login is below manager: the server keeps the schedule, the clock settings, the drawer settings and the
+  // like as they were (supabase/secure.sql), whoever typed a PIN here. Those controls are not shown then, only ownPhone().
+  const lowLogin = () => !demo && !!loginRole && (RANK[loginRole] || 1) < RANK.manager;
+  const ownPhone = what => h('p',{class:'small muted ownphone'}, what + ' on your own phone, signed in as you.');
   const highLogin = () => (RANK[S.ownTier] || 1) > 1; // the tablet is signed in above Front desk
   // Wave 7 (zv305 #4): screens a manager's PIN never opens (Settings, Team logins) say "Only the owner".
   function ownerOnly(v){ const a = window.SSAreas && SSAreas.AREAS.find(x => x.id === v); if (a) return !!a.owner;
@@ -1264,9 +1281,9 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, shopHere, shopElse, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
   // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.

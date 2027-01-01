@@ -209,7 +209,9 @@ do $$ declare t0 timestamptz := now(); begin
   delete from public.vendor_discounts where product_class = 'manga'; update public.vendors set notes = null, status = 'Not using'; delete from public.vendor_discounts;
   perform public.t_is((select count(*)::int from public.vendor_discounts where vendor_id = '00000000-0000-0000-0000-0000000000b1'), 0, 'a manager removes a discount');
   perform public.t_is(public.t_try('select public.vendor_put_back(now())'), 'owner-only', 'a manager put vendors back'); perform public.t_is((select count(*)::int from public.vendor_changes()), 0, 'a manager read the list'); perform public.t_is(public.t_try('select 1 from public.vendor_before') like '%permission denied%', true, 'a manager read the table');
-  perform public.t_be('owner'); perform public.t_is((select count(*)::int from public.vendor_changes()) >= 4, true, 'the owner sees what changed'); delete from public.vendors where name = 'Test Books';
+  perform public.t_be('owner'); perform public.t_is((select count(*)::int from public.vendor_changes()) >= 4, true, 'the owner sees what changed');
+  perform public.t_is((select changed::text from public.vendor_changes() where tbl = 'vendors' and name = 'Test Books'), '[{"f": "notes", "now": null, "was": "Call on Mondays"}, {"f": "status", "now": "Not using", "was": "Applying"}]', 'and which fields, before and after');
+  delete from public.vendors where name = 'Test Books';
   perform public.t_is(public.vendor_put_back(t0) >= 4, true, 'the owner puts them back');
   perform public.t_is((select v.notes || v.status || (select string_agg(d.product_class || d.discount, ' ' order by d.product_class) from public.vendor_discounts d where d.vendor_id = v.id) from public.vendors v where v.name = 'Test Books'), 'Call on MondaysApplyingmanga0.4500 trade0.4000', 'as they were');
   perform public.t_be(''); perform public.t_is((select count(*) || ' ' || sum(unit_cost) from public.vendor_offers where vendor_id = '00000000-0000-0000-0000-0000000000b1') || ' ' || (select count(*) from public.vendor_mail where source_id = 't-mail'), '3 13.50 1', 'its price list and emails too');

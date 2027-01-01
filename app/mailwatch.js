@@ -535,11 +535,11 @@
             {
               t:
                 asks.length > 1
-                  ? asks.length + ' emails to check: a cancellation, or money past due'
+                  ? asks.length + ' emails to check: a cancellation or a changed bill'
                   : 'Email to check: ' + summary(asks[0].r).slice(0, 120),
               href: '#/mailwatch',
               area: 'money',
-              urgent: true,
+              first: true,
             },
           ],
     );

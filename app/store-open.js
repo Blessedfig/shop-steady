@@ -47,7 +47,7 @@
   if (asked) $('code').value = asked;
   // A device already in use never changes store without a tap; a new one goes straight in.
   if (asked && asked !== T.code && used()){
-    $('now').textContent = 'This device is set up for another store. Opening "' + asked + '" switches it. Nothing already saved here is deleted, and you can switch back.';
+    $('now').textContent = 'This device is set up for another store. Opening ' + (asked === 'home' ? 'the one this link is for' : '"' + asked + '"') + ' switches it. Nothing already saved here is deleted, and you can switch back.';
     $('now').hidden = false;
   } else if (asked) open(asked);
 })();

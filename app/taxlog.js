@@ -67,26 +67,26 @@
     const t = s.tax;
     ['trips', 'writeoffs', 'notes', 'places'].forEach(k => (t[k] = t[k] || []));
     t.office = t.office || { sqft: 0, method: 'simplified' }; // wave 9: a saved opening day alone made tax {opened}
-    s.writeoffs = s.writeoffs || [];
-    if (t.writeoffs.length) {
-      s.writeoffs.push(...t.writeoffs);
-      t.writeoffs = [];
-    }
     // Trips have their own shared area ('trips') that only a store manager or the owner can read (supabase/private-areas.sql).
     // Older copies kept them in tax.trips; a manager's or owner's device moves them over. Staff devices leave them alone.
-    s.trips = s.trips || [];
-    if (t.trips.length && (!A.myRole || MGR.includes(A.myRole))) {
-      const ids = new Set(s.trips.map(x => x.id));
-      t.trips.forEach(x => ids.has(x.id) || s.trips.push(x));
-      t.trips = [];
-    }
+    // Receipts and write-offs logged on a login below manager wait here the same way (handIn).
+    if (!A.myRole || MGR.includes(A.myRole))
+      ['trips', 'writeoffs', 'exp'].forEach(k => {
+        const to = (s[k] = s[k] || []);
+        if (!Array.isArray(t[k]) || !t[k].length) return;
+        const ids = new Set(to.map(x => x.id));
+        t[k].forEach(
+          x => ids.has(x.id) || to.push(x.status === 'ok' && A.sb ? Object.assign({}, x, { status: 'pending' }) : x),
+        );
+        t[k] = [];
+      });
+    ['trips', 'writeoffs', 'exp'].forEach(k => (s[k] = s[k] || []));
     if (!t.places.length)
       t.places = [
         { n: 'Post office', mi: 2 },
         { n: 'Bank', mi: 2 },
         { n: 'Office supply store', mi: 6 },
       ];
-    s.exp = s.exp || [];
     return t;
   }
   const here = list => list.filter(x => x.site === S().site);
@@ -97,7 +97,15 @@
     if (!k) return S().tier;
     return A.levelOf(k);
   };
-  const status = () => (MGR.includes(actorTier()) ? 'ok' : 'pending');
+  // A login below manager can't save to the store's expenses, trips and write-offs (supabase/private-areas.sql), whoever
+  // tapped in. What it logs goes to the shared "tax" area, and a manager's device brings it in (T above) to be checked.
+  const low = () => A.lowLogin();
+  const status = () => (!low() && MGR.includes(actorTier()) ? 'ok' : 'pending');
+  const handIn = (k, x) => {
+    if (!low()) return S()[k].push(x);
+    const t = T();
+    (t[k] = t[k] || []).push(x);
+  };
 
   // ---------- receipt photos live in IndexedDB (too big for the main saved state) ----------
   const PH = {
@@ -350,7 +358,7 @@
         const d = new FormData(f),
           mi = +d.get('mi') * (d.get('rt') ? 2 : 1),
           to = String(d.get('to')).trim();
-        S().trips.push({
+        handIn('trips', {
           id: uid(),
           site: S().site,
           date: String(d.get('date')),
@@ -488,9 +496,9 @@
           rr.extras(x);
           rr.record(x);
         }
-        S().exp.push(x);
+        handIn('exp', x);
         // signed in as a manager or owner: also keep the photo in the store's receipts (so it isn't only on this phone)
-        if (photo && A.receiptStore && !A.demo && A.sb && MGR.includes(actorTier())) {
+        if (photo && A.receiptStore && !A.demo && A.sb && !low() && MGR.includes(actorTier())) {
           try {
             await A.receiptStore.save(x, photo);
             x.cloud = true;
@@ -644,7 +652,7 @@
             pid = id;
           } catch (err) {}
         }
-        S().writeoffs.push({
+        handIn('writeoffs', {
           id,
           site: S().site,
           date: String(d.get('date')),
@@ -660,7 +668,7 @@
           photo: pid,
           redeemed: 0,
           by: who(),
-          status: 'ok',
+          status: status(),
         });
         done(d.get('stock') ? 'Saved. Remember to lower the count in Shopify.' : 'Saved.');
       });
@@ -1331,6 +1339,23 @@
       taxsum: { t: 'Tax summary', ic: '📒', render: summary, min: 'owner' },
     },
   });
+  // Nobody was told: what the team logged waited on Tax records until someone happened to open it.
+  if (window.SSAreas)
+    SSAreas.needs.push(() => {
+      if (!isMgr()) return [];
+      const t = T(),
+        n = here([...S().trips, ...S().writeoffs, ...t.notes, ...S().exp]).filter(x => x.status === 'pending').length;
+      return n
+        ? [
+            {
+              t: n + (n > 1 ? ' receipts or notes' : ' receipt or note') + ' for the books from the team to check',
+              href: '#/taxlog',
+              area: 'money',
+              hiddenOk: true,
+            },
+          ]
+        : [];
+    });
   A.ownerHooks.push(v => {
     const t = T(),
       y = String(new Date().getFullYear()),
