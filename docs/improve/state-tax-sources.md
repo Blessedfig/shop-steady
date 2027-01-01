@@ -112,3 +112,10 @@ Until the owner picks how often they file, the app guesses. It guesses **monthly
 Not added: Tennessee (https://revenue.support.tn.gov/hc/en-us/articles/360058589911 lists monthly, quarterly and annual due dates but no dollar lines) and Maine (www.maine.gov could not be reached from here). Checked 2026-12-28. Pages were read with an automated fetcher; some show a stored copy from earlier in December 2026.
 
 Dec 31 (fixw40, r01): a state with no day here now says "see your permit letter" on Weekly and on Money's table, never an end-of-month guess (Weekly said "due Feb 1" for a Minnesota store while Money said nothing).
+
+## Are services taxed? (Quick start, Jan 1 2027, `svcSay` in `app/start.js`)
+
+Quick start used to say "Usually no" and "Not sure? Pick No". It is each state's own rule, so now it says so and links the state's tax department. Only Texas was read:
+
+- Cleaning: https://comptroller.texas.gov/taxes/publications/94-111.php : "Tax is due on the charge to clean a home, office, warehouse, garage, restaurant, or any other building, or a swimming pool." A self-employed person doing traditional household services such as housekeeping is not taxed, if hired by the household and not through a third party such as a maid service.
+- The list of taxable services: https://comptroller.texas.gov/taxes/publications/96-259.php

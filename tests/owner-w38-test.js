@@ -7,7 +7,7 @@
 //   4. (a01) Store rules: "Write a rule" open on top; suggestions fold into one "Ideas (N)" row under it.
 //   5. (a01) Store mode: an existing tablet login is named (source check: the demo has no server logins).
 //   6. (a01) 16-or-17 box names the state (Ohio) with a rules link.
-//   7. (a03) Salon: "Are your services taxed in Ohio? (Usually no)"; No: Services (not taxed) + Products (taxed) boxes.
+//   7. (a03) Salon: "Are your services taxed in Ohio?"; No: Services (not taxed) + Products (taxed) boxes.
 //   8. (a01, a03) Today: a salon or "another kind of shop" with no register picked leads with Quick start, no Shopify link.
 //   9. (a05) Tax year's why words for a store that types its sales: no "Sales come in from Shopify".
 //  10. (a04) Expenses: "Inventory purchases (last used) · change"; Rent is not remembered.
@@ -298,7 +298,7 @@ const src = f => fs.readFileSync(path.join(ROOT, 'app', f), 'utf8');
       const f = document.querySelector('main fieldset.svctax');
       return f ? { hid: f.hidden, leg: f.querySelector('legend').textContent } : null;
     });
-    ok(q && !q.hid && q.leg === 'Are your services taxed in Ohio? (Usually no)', '7. ' + JSON.stringify(q));
+    ok(q && !q.hid && q.leg === 'Are your services taxed in Ohio?', '7. ' + JSON.stringify(q));
     await shot('7-start');
     await page.check('main fieldset.svctax input[value=no]');
     await page.locator('main .card.qs .row button.btn', { hasText: 'Next' }).first().click();

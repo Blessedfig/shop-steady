@@ -19,6 +19,9 @@
   // w29 (a02): step 2 the same way. A redraw emptied the owner's PIN with no word (password boxes are not kept on a
   // redraw), and a refused PIN said nothing in place. Name and PIN wait here (memory only) until saved or the step changes.
   let ownPin = '', ownName = null, ownBad = '';
+  // An invite that did not go out: its card (Copy, Try again, Go on) is kept here and drawn again on every redraw, until
+  // one of them is used or the step changes. A sync used to wipe it within seconds.
+  let trouble = null;
   document.addEventListener('ss-lock', () => { helperPin = ''; ownPin = ''; justAdded = ''; });
   const one = {}; // step 1, typed and picked, not yet saved (w15)
   const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
@@ -35,7 +38,7 @@
   const ownerPinSet = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner' && (p.pinSet || p.pinHash));
   // anchor 19 (a01): after Add the page stayed scrolled to the bottom (only the nav bar): show the step's top
   const toTop = () => { const c = document.querySelector('main .card.qs'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({block:'start'}); };
-  function go(i){ helperPin = ''; helperBad = null; justAdded = ''; ownPin = ''; ownName = null; ownBad = ''; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
+  function go(i){ helperPin = ''; helperBad = null; justAdded = ''; trouble = null; ownPin = ''; ownName = null; ownBad = ''; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
   const reopen = () => h('p',{class:'small qsreopen'}, 'Change a step: ', STEPS.slice(0, -1).map((t, k) => [k ? ' · ' : '', h('button',{class:'linkbtn',type:'button',onclick:() => go(k)}, t)]));
   const skip = (i, label) => h('button',{class:'linkbtn',type:'button',onclick:() => go(i + 1)}, label || 'Skip for now');
 
@@ -71,7 +74,7 @@
       name.addEventListener('input', () => { one.name = name.value; });
       // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
       // Wave 10 (zv337, zv333): the tiles are shared with Today's setup card (setup.js); the pick is checked and said
-      const pick = A.kindPicker(type, id => { type = one.type = id; name.placeholder = phFor(id); svcQ.hidden = !SVC().includes(id); },
+      const pick = A.kindPicker(type, id => { type = one.type = id; name.placeholder = phFor(id); svcQ.hidden = !SVC().includes(id); svcSay(); },
         {t:'On to your state ›', fn:() => { stPick.scrollIntoView({block:'center'}); stPick.focus({preventScroll:true}); }}); // w29 (a02)
       // w15 (a03, a04): a kind already picked on Today's card shows folded here, with Change (not asked twice)
       const kindName = (D.BUSINESS_TYPES[type] || {}).name;
@@ -112,38 +115,54 @@
       const svc0 = one.svcTax != null ? one.svcTax : st0.svcTax || '';
       const svcR = v => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'svctax',value:v,checked:svc0 === v ? '' : null,onchange:() => { one.svcTax = v; }}), v === 'no' ? 'No' : 'Yes');
       const svcLeg = h('legend',null,'');
-      const svcSay = () => { svcLeg.textContent = 'Are your services taxed in '+(US[stPick.value] || 'your state')+'? (Usually no)'; };
+      // Whether a service is taxed is each state's own rule, so there is no "usually". Texas is the one read on its own
+      // site (docs/improve/state-tax-sources.md); any other state gets its tax department's link. No answer is fine.
+      const svcHint = h('p',{class:'small muted'}), ext = (href, t) => h('a',{href,target:'_blank',rel:'noopener'}, t+' ↗');
+      const svcSay = () => { const code = stPick.value, nm = US[code], dor = code && A.stateTaxHelp ? A.stateTaxHelp(code).site : null, TX = 'https://comptroller.texas.gov/taxes/publications/';
+        svcLeg.textContent = 'Are your services taxed in '+(nm || 'your state')+'?';
+        svcHint.replaceChildren(...(code === 'TX' && type === 'cleaning'
+          ? ['Texas taxes cleaning a home, office or other building. The exception: one self-employed person a household hires directly. ', ext(TX+'94-111.php', 'Read the Texas rule')]
+          : code === 'TX' ? ['Texas taxes some services and not others. ', ext(TX+'96-259.php', 'See the Texas list')]
+          : ['It depends on the state and the service. ', dor ? ext(dor, nm+'\'s tax department') : (nm || 'Your state')+'\'s tax department', ' can tell you.']), ' Not sure? Leave this blank until you have checked.'); };
       svcSay(); stPick.addEventListener('change', svcSay);
-      const svcQ = h('fieldset',{class:'svctax',hidden:!SVC().includes(type)}, svcLeg, h('div',{class:'row'}, svcR('no'), svcR('yes')),
-        h('p',{class:'small muted'},'Products you sell are taxed. Not sure? Pick No and check with your state.'));
+      const svcQ = h('fieldset',{class:'svctax',hidden:!SVC().includes(type)}, svcLeg, h('div',{class:'row'}, svcR('no'), svcR('yes')), svcHint);
       // w15 (a02, a03, a04): the opening day, the same one Settings › Business details keeps (S().tax.opened).
       // "Not open yet" keeps today (S().tax.notOpen) so no tax period or payment before it is counted.
       const today = A.isoDay(new Date());
-      const opened = h('input',{type:'date',max:today,'aria-label':'Day the store opened',value:one.opened != null ? one.opened : tx.opened || ''});
-      const notYet = h('input',{type:'checkbox',checked:one.notYet != null ? one.notYet : !tx.opened && !!tx.notOpen});
-      opened.disabled = notYet.checked;
+      // Two plain answers. A store marked not open that has since had a first sale reads as open, from that day.
+      const B = A.books || {}, waiting = B.notOpenYet ? B.notOpenYet() : !tx.opened && !!tx.notOpen;
+      const began = tx.opened || (tx.notOpen && !waiting && B.openedFor ? B.openedFor(0) : '') || '';
+      const isOpen = one.isOpen != null ? one.isOpen : waiting ? 'no' : began || st0.openNow ? 'yes' : '';
+      const opened = h('input',{type:'date',max:today,'aria-label':'Day the store opened',value:one.opened != null ? one.opened : began});
+      const plan = h('input',{type:'date',min:today,'aria-label':'Day you plan to open',value:one.plan != null ? one.plan : tx.planOpen || ''});
+      const radio = v => h('input',{type:'radio',name:'isopen',value:v,checked:isOpen === v ? '' : null});
+      const openYes = radio('yes'), notYet = radio('no');
+      const openedL = h('label',{class:'f'},'What day did it open? (optional)', opened, h('span',{class:'small muted'},'Tax dates count from this day.'));
+      const planL = h('label',{class:'f'},'What day do you plan to open? (optional)', plan, h('span',{class:'small muted'},'A guess is fine. You can change it.'));
       // fixw39 (anchor 27, a02): open before this year: last year's month totals have a place (Tax year's month boxes)
       const yr = today.slice(0, 4), paper = h('p',{class:'small qspaper'}, 'Have last year on paper by month? ',
-        h('a',{href:'#/books/months',onclick:() => { const s = S(); s.tax = s.tax || {}; if (opened.value && opened.value < yr && !notYet.checked){ s.tax.opened = opened.value; delete s.tax.notOpen; A.save(); } }},'Type month totals ›'));
-      const paperSay = () => { paper.hidden = notYet.checked || !opened.value || opened.value.slice(0, 4) >= yr; };
+        h('a',{href:'#/books/months',onclick:() => { const s = S(); s.tax = s.tax || {}; if (opened.value && opened.value < yr && openYes.checked){ s.tax.opened = opened.value; delete s.tax.notOpen; A.save(); } }},'Type month totals ›'));
+      const paperSay = () => { openedL.hidden = !openYes.checked; planL.hidden = !notYet.checked; paper.hidden = !openYes.checked || !opened.value || opened.value.slice(0, 4) >= yr; };
       paperSay();
       opened.addEventListener('change', () => { one.opened = opened.value; paperSay(); });
-      notYet.addEventListener('change', () => { one.notYet = notYet.checked; opened.disabled = notYet.checked; paperSay(); });
+      plan.addEventListener('change', () => { one.plan = plan.value; });
+      [openYes, notYet].forEach(r => r.addEventListener('change', () => { one.isOpen = r.value; paperSay(); }));
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'), ...kindPart,
         h('h2',null,'Which state is it in?'), stPick, h('label',{class:'f'},'Town or city', town),
         h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint), look, svcQ,
-        h('h2',null,'When did the store open?'), opened,
-        h('label',{class:'checkrow'}, notYet, 'Not open yet'),
-        h('p',{class:'small muted'},'Optional. Tax dates count from this day.'), paper,
+        h('fieldset',{class:'svctax qsopen'}, h('legend',null, h('h2',null,'Are you open yet?')),
+          h('div',{class:'row'}, h('label',{class:'checkrow'}, openYes, 'Open now'), h('label',{class:'checkrow'}, notYet, 'Not open yet'))), openedL, planL, paper,
         // Wave 8 (zv317, zv318): say what "Starter version" means (w36: the open picker says it above its tiles)
         !folded || (D.BUSINESS_TYPES[type] || {}).depth !== 'starter' ? '' : h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'checklists and guides made for this kind of business are coming. Money and tax numbers work the same for every store.'), // w30 (a01-a03)
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
           const st = S().setup[here.id] = S().setup[here.id] || {};
-          const code = stPick.value, r = rate.value.trim(), day = notYet.checked ? '' : opened.value;
+          const code = stPick.value, r = rate.value.trim(), day = openYes.checked ? opened.value : '', soon = notYet.checked ? plan.value : '';
           if (!D.BUSINESS_TYPES[type]){ pick.scrollIntoView({block:'center'}); return toast('Pick what you run first. Not on the list? Pick "Another kind of shop".'); }
           if (!code){ stPick.focus(); return toast('Pick your state first. It sets your sales tax and tax dates.'); }
           if (r !== '' && !(+r >= 0 && +r <= 20)){ rate.focus(); return toast('Type the rate as a percent, like 7.25, or leave it empty.'); }
-          if (day && day > today){ opened.focus(); return toast('That day has not happened yet. Tick "Not open yet" instead.'); }
+          if (day && day > today){ opened.focus(); return toast('That day has not happened yet. Pick "Not open yet" instead.'); }
+          if (!A.demo && !openYes.checked && !notYet.checked){ openYes.scrollIntoView({block:'center'}); openYes.focus({preventScroll:true}); return toast('Are you open yet? Pick Open now or Not open yet.'); }
+          if (soon && soon < today && soon !== tx.planOpen){ plan.focus(); return toast('That opening day has passed. Pick a later day, or leave it empty.'); }
           // Wave 11 (zv340): a saved kind changes only when the owner says so
           const was = st.type && D.BUSINESS_TYPES[st.type];
           if (was && type !== st.type && !confirm('Change your kind of store from "'+was.name+'" to "'+((D.BUSINESS_TYPES[type] || {}).name || type)+'"? It changes the words, checklists and tools.')){ type = one.type = st.type; return A.route(); }
@@ -154,8 +173,10 @@
           if (A.facts && code !== mine) A.facts.set('business.state', code, {site:here.id}).then(keepRate, e => toast(e.message || String(e)));
           keepRate();
           if (A.facts && town.value.trim() !== town0) A.facts.set('business.city', town.value.trim() || null, {site:here.id}).catch(e => toast(e.message || String(e)));
-          if (day || notYet.checked){ const s = S(); s.tax = s.tax || {};
-            if (day){ s.tax.opened = day; delete s.tax.notOpen; } else { delete s.tax.opened; s.tax.notOpen = today; } }
+          // "Open now" with no day is kept as its own answer (setup[site].openNow), so the opening steps stay off Today
+          if (openYes.checked || notYet.checked){ const s = S(), x = s.tax = s.tax || {};
+            if (openYes.checked){ st.openNow = true; delete x.notOpen; delete x.planOpen; if (day) x.opened = day; }
+            else { delete st.openNow; delete x.opened; if (!waiting) x.notOpen = today; if (soon) x.planOpen = soon; else delete x.planOpen; } }
           if (name.value.trim()) st.name = name.value.trim();
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
           if (one.svcTax && SVC().includes(type)) st.svcTax = one.svcTax;
@@ -188,6 +209,9 @@
           if (A.sb && !A.demo && A.myEmail && A.myRole === 'owner'){ A.myName = n.value.trim(); A.sb.rpc('set_member', {p_email:A.myEmail, p_role:'owner', p_name:n.value.trim()}).then(() => {}, () => {}); }
           toast('You\'re on the team. PIN saved.'); go(2); }},'Next'), skip(1)));
       [n, pin].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); nextBtn.click(); } }));
+    }
+    else if (i === 2 && trouble){
+      card.append(h('h2',null,'Added '+trouble.name+' ✓'), trouble.el);
     }
     else if (i === 2 && justAdded){
       // w30 (a03): one helper added: offer another in the same step, or go on
@@ -237,7 +261,10 @@
           Object.keys(helper).forEach(k => delete helper[k]); helperPin = ''; helperBad = null;
           toast('Added '+got.n+(got.rate ? ', '+A.money(got.rate)+'/h' : ', no pay yet')+'.'+noPay+(L ? L.msg : ''));
           const more = () => { justAdded = got.n; A.route(); toTop(); }; // w30 (a03): stay here and offer "Add another"
-          if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, more)); more(); }},'Add'), skip(2, others.length ? 'Next' : 'Just me for now')));
+          if (L && L.trouble && A.inviteTrouble){ const t = L.trouble, role = lvl.value, done = () => { trouble = null; more(); };
+            const again = async () => { const x = await A.makeLogin({email:t.email, role, name:t.name}); if (x.ok) setTimeout(done, 0); return x; };
+            trouble = {name:got.n, el:A.inviteTrouble(t.email, t.name, again, done)}; A.route(); return toTop(); }
+          more(); }},'Add'), skip(2, others.length ? 'Next' : 'Just me for now')));
       mark(); // a redraw keeps the mark on the box to fix
     }
     else if (i === 3){

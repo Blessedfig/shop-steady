@@ -521,6 +521,7 @@
     if (A.demo) return true; // the demo is a running store
     const t = S().tax || {};
     if (t.opened && t.opened <= today()) return true; // an opening day the owner typed
+    if (((S().setup || {})[site()] || {}).openNow) return true; // "Open now" in Quick start, with no day
     try {
       if (localStorage.getItem('stube-shopify-connected') === site()) return true; // Shopify sends sales (start.js)
     } catch (e) {}
@@ -530,7 +531,35 @@
   const notOpen = () => !!(A.books && A.books.notOpenYet && A.books.notOpenYet());
   const notSelling = () => notOpen() || !anySales();
   const opening = () => isOwner() && A.viewOn('openshop') && !peek().hide && notSelling();
-  const title = () => (W().isBook ? 'Opening a bookstore' : 'Opening your store');
+  // "a bookstore" only once the kind is picked: a new store with no kind yet counts as one in the words
+  const kindSet = () => A.demo || !!(A.D.BUSINESS_TYPES || {})[((S().setup || {})[site()] || {}).type];
+  const title = () => (W().isBook && kindSet() ? 'Opening a bookstore' : 'Opening your store');
+  // The day they plan to open (Quick start, or here): S().tax.planOpen, only while not open. Taxes never read it.
+  const planLine = () => {
+    const d = (S().tax || {}).planOpen;
+    if (!d || !notOpen()) return null;
+    const n = Math.round((new Date(d + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
+    if (n > 1)
+      return h('p', { class: 'os-plan' }, h('b', null, 'Opening in ' + n + ' days'), ' (' + A.fmtDate(d) + ')');
+    if (n === 1) return h('p', { class: 'os-plan' }, h('b', null, 'Opening tomorrow'));
+    return h(
+      'p',
+      { class: 'os-plan' },
+      n ? 'You planned to open on ' + A.fmtDate(d) + '. ' : h('b', null, 'Opening day is today. '),
+      h(
+        'a',
+        {
+          href: '#/start',
+          onclick: () => {
+            const st = (S().setup[site()] = S().setup[site()] || {});
+            st.quick = Object.assign(st.quick || {}, { step: 0 });
+            A.save();
+          },
+        },
+        'Open now, or a new day? ›',
+      ),
+    );
+  };
   A.openShopCard = first => {
     if (!opening()) return null;
     const p = where();
@@ -540,6 +569,7 @@
       { class: 'card openshop-today' },
       first ? h('span', { class: 'eyebrow' }, 'Start here') : null, // fixp5 (p11): the one Start here while not open
       h('h2', null, title()),
+      planLine(),
       h('p', null, h('b', null, 'Stage ' + p.stage + ' of ' + p.of + ' · ' + p.done + ' of ' + p.all + ' steps')),
       h('p', null, 'Next: ' + p.next.t),
       h(
@@ -840,6 +870,7 @@
               : 'All ' + p.all + ' steps done',
           ),
         ),
+        planLine(),
         p.next ? h('p', null, 'Next: ', p.next.href ? h('a', { href: p.next.href }, p.next.t + ' ›') : p.next.t) : null,
         h(
           'div',
@@ -923,7 +954,7 @@
           : h(
               'span',
               { class: 'muted' },
-              ' The steps are written for bookstores first; your kind of store has its own page under What it takes.',
+              ' These steps are general. What your kind of store needs is under What it takes.',
             ),
       ),
     );
@@ -958,7 +989,7 @@
 
   A.register({
     id: 'openshop',
-    name: 'Opening a bookstore',
+    name: 'Opening your store',
     what: 'Owner only. Every step from the idea to the first 90 days, in order, with a startup budget.',
     tiers: ['owner'],
     views: {

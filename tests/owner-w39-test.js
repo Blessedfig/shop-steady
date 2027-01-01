@@ -142,6 +142,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     await go('#/start', 'owner', 1500);
     const od = page.locator('main input[aria-label="Day the store opened"]');
     if (await od.count()) {
+      await page.locator('main .qs label.checkrow:has-text("Open now") input').check();
       await od.fill('2025-04-01');
       await od.dispatchEvent('change');
       await page.waitForTimeout(200);
