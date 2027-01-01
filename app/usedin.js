@@ -521,7 +521,7 @@
   const cashOk = () => !A.tillCashOk || A.tillCashOk();
   // fixp6 (p16): a buy waiting for the owner can be taken back until answered. The visit itself stays as written (the
   // database keeps every visit); m.back marks it, its books go back in the pile and the owner's ask is withdrawn.
-  const backOf = x => !!x && !!(U().back || {})[x.id];
+  const backOf = x => !!x && x.status === 'ask' && !!(U().back || {})[x.id]; // only a buy still waiting: one that was paid always shows as paid
   const waiting = x => x.status === 'ask' && !backOf(x);
   function takeBack(x){
     const m = U(), at = new Date().toISOString(); if (!waiting(x)) return;

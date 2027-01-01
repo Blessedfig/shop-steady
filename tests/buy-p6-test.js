@@ -104,6 +104,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/usedin/visits', 'owner');
     const t = await txt();
     ok(!/Waiting for your OK/.test(t) && /taken back before the owner answered/.test(t), 'C. the owner sees it taken back, with nothing to OK');
+    await page.evaluate(() => { const u = SSApp.state().usedin[SSApp.state().site]; u.visits[0].status = 'done'; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(300);
+    ok(!/taken back before/.test(await txt()) && /cash \$25/.test(await txt()), 'C. a visit that was paid shows as paid, mark or not');
   });
 
   await step('D', async () => {
