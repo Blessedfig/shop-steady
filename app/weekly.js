@@ -184,8 +184,11 @@
     a.same = b.same = true;
   }
   async function week(wk){
-    const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), dr = S().tier === 'owner' ? draws(wk) : 0, o = other(wk) - draws(wk) + rent.amt;
+    const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), old = A.books && A.books.oldPay && !pe.amt ? await A.books.oldPay(wk, addDays(wk, 6), S().site).catch(() => null) : null, rent = rentShare(wk), dr = S().tier === 'owner' ? draws(wk) : 0, o = other(wk) - draws(wk) + rent.amt;
     if (pe.amt){ l.exp = pe; l.cost += pe.amt; }
+    // hours brought in from an old system and not paid here yet: an estimate, the same one Money takes off its month
+    if (old){ l.old = old; l.cost += old.cost; l.hours += old.hours; const no = n => !old.who.some(w => A.samePerson ? A.samePerson(w, n) : w === n);
+      l.noPay = l.noPay.filter(no); l.noPayHot = l.noPayHot.filter(no); l.noPayP = l.noPayP.filter(p => no(p.n)); }
     // Only typed sales (no Shopify lines): there are no item costs, so stock bought that week (Expenses) stands in for them.
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
       s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && COGS_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
@@ -227,6 +230,7 @@
     const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0);
       return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null]; };
     const lab = x => x.l.est ? [m(x.l.cost), ...split(x), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : [m(x.l.cost), ...split(x)];
+    const labOld = x => x.l.old ? [lab(x), h('br'), h('span',{class:'small muted payold'}, 'estimate: '+A.oldPaySay(x.l.old))] : lab(x);
     const warn = x => (x.l.noPayHot || []).length ? '⚠ pay missing for '+x.l.noPayHot.length+(x.l.noPayHot.length > 1 ? ' people' : ' person') : (x.l.unknown || []).length ? '⚠ no pay rate for '+x.l.unknown.length+(x.l.unknown.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
     // w23 (a03): hourly people with no hours or shifts that week (a store with no time clock): said on Left over itself,
     // with Type their hours. ⚠ in bold once they have worked here or pay is due (w22); before that a calm line.
@@ -265,7 +269,7 @@
         r(a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst && !a.same ? 'Sales minus stock bought this week' : 'Gross profit', sh(est(gp(a), a), est(gp(b), b))),
         r(split2 ? 'Gross margin on products' : 'Gross margin', sh(gm(a), gm(b))),
         // fixw36 (a05): the Labor row opens Timesheets on that week
-        row(h('a',{class:'weeklabor',href:'#/timesheets/wk.'+a.wk},'Labor ('+A.fmtHrs(a.l.hours*60)+')'), lab(a), lab(b)),
+        row(h('a',{class:'weeklabor',href:'#/timesheets/wk.'+a.wk},'Labor ('+A.fmtHrs(a.l.hours*60)+')'), labOld(a), labOld(b)),
         // Dec 27 (a04): the employer taxes are inside it, so say them apart as Labor and Timesheets do
         a.l.plan > 0 ? row('Planned pay (not yet worked)', [m(a.l.plan), h('br'), h('span',{class:'small muted plansplit'}, A.payTax(a.l.plan)+' (estimate)'), h('br'), h('span',{class:'small muted planpay'},'shifts still to come; not in Labor or Left over')], '—') : null,
         r('Labor as % of sales', sh(lp(a), lp(b)), true),
@@ -447,7 +451,7 @@
     if (!t || !(t.st + t.inc > 0)) return '';
     // fixw39 (a03): one set-aside, the way Money's "Move $X to taxes" adds it: the payroll tax (tips that count as wages
     // too) is in the figure, not a line "already taken off" beside it ($12.04 here, $56 on Money)
-    const {st, inc, r} = t, et = empTax(a) + tipTax(a), plus = et >= 1 ? ' Plus payroll taxes: about '+money(et)+' on this week\'s pay'+(tipTax(a) >= 0.005 ? ' and tips' : '')+' (in the figure; Left over already counts it with labor; keep it until payday).' : '',
+    const {st, inc, r} = t, et = empTax(a.l.old ? {l:Object.assign({}, a.l, {cost:a.l.cost - a.l.old.cost})} : a) + tipTax(a), plus = et >= 1 ? ' Plus payroll taxes: about '+money(et)+' on this week\'s pay'+(tipTax(a) >= 0.005 ? ' and tips' : '')+' (in the figure; Left over already counts it with labor; keep it until payday).' : '',
       all = Math.round((st + inc + (et >= 1 ? et : 0)) * 100) / 100;
     // Anchor 12 (a06, a07): "this week's share", and the link goes to the one set-aside sum on Money, not Owner pay
     // anchor 17 (a04): capped at what the year still needs, "23% of this week's left over" did not match the figure

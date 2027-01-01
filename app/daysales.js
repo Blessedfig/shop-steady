@@ -322,10 +322,7 @@
       gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
     // Dec 27 (a05, a06): no stock bought this month: item costs are an estimate, the Weekly summary's rule (weekly.js)
     // fixp12 (p27): days split by department use the departments' own margins, not the usual bookstore one
-    const cogsEst =
-      sales > 0 && !(stockExp + grid > 0)
-        ? deptGuess(from, to, site, sales) || (A.cogsGuess ? A.cogsGuess(sales) : null)
-        : null;
+    const cogsEst = sales > 0 && !(stockExp + grid > 0) ? itemGuess(from, to, site, sales) : null;
     // fixw35 (a05): how Tax year counts stock this year (owner: Tax year is theirs), for the words under Spent
     const stockSrc =
       stockExp > 0 && A.books && A.books.compute && A.books.isOwner && A.books.isOwner()
@@ -334,7 +331,10 @@
             .then(c => c.cogsSrc || '')
             .catch(() => null)
         : null;
-    const left = r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0)),
+    // Hours brought in from an old system: about what they paid comes off as an estimate, until Payroll is logged
+    const old = A.books && A.books.oldPay && !payExp ? await A.books.oldPay(from, end, site).catch(() => null) : null;
+    if (old) ld.noPay = (ld.noPay || []).filter(n => !old.who.some(w => (A.samePerson ? A.samePerson(w, n) : w === n)));
+    const left = r2(sales - spent - pay - (old ? old.cost : 0) - (cogsEst ? cogsEst.amt : 0)),
       // owner draws this month: said under cash only (drawLine), not in Spent or Left
       draws = r2(ex.filter(x => x.cat === DRAW).reduce((a, x) => a + (+x.amt || 0), 0));
     // fixw36 (a02 PAYING-BLOCKER): "$20,290 left" was sales less $0 spending. Rent, payroll or stock not logged yet this
@@ -342,7 +342,7 @@
     const rentHere = ex.some(x => x.cat === 'Rent or mortgage');
     const miss = [
       !back && !rentHere && !(costs > 0) && ['rent', 'rent'],
-      !back && !(pay > 0) && !payExp && !(costs > 0) && !(ld.noPay || []).length && ['pay', 'payroll'],
+      !back && !(pay > 0) && !old && !payExp && !(costs > 0) && !(ld.noPay || []).length && ['pay', 'payroll'],
       !back && !(stockExp + grid > 0) && !cogsEst && ['stock', 'stock'],
     ].filter(Boolean);
     let usual = null;
@@ -404,6 +404,7 @@
       // roadmap step 2 (a04): rent logged this month counts in full here; the Weekly summary spreads it by week
       rent: r2(ex.filter(x => x.cat === 'Rent or mortgage').reduce((a, x) => a + (+x.amt || 0), 0)),
       pay,
+      old, // pay for the hours brought in: {pay, cost, hours, who}, an estimate
       payExp,
       // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
       payEst: ld.est,
@@ -425,6 +426,12 @@
       draws,
     };
   }
+  // Money out so far: Expenses, pay from the time clock, and the estimate for hours brought in
+  const spentAll = m => m.spent + m.pay + (m.old ? m.old.cost : 0);
+  // The item costs of sales with no stock bought: the store's own departments, else the usual margin for its kind. One
+  // rule for Money's month and the year's income tax (books.js costGuess).
+  const itemGuess = (from, to, site, sales) =>
+    deptGuess(from, to, site, sales) || (A.cogsGuess ? A.cogsGuess(sales) : null);
   const srcLine = m =>
     m.src === 'shopify'
       ? 'Sales from Shopify.'
@@ -469,6 +476,7 @@
         ? '; staff pay is from Payroll expenses, not the time clock, so it counts once'
         : '') +
     '.' +
+    (m.old ? ' Spent here has ' + A.oldPaySay(m.old) + ' (an estimate, until you log what you paid).' : '') +
     // fixw35 (a05): how Tax year counts it, in the words Tax year uses (it said "when it sells" with no shelf value)
     (m.stockExp && m.stockSrc != null && A.books.stockSay ? ' ' + A.books.stockSay(m.stockSrc) : '') +
     (m.cogsEst
@@ -688,7 +696,8 @@
         (opened && opened < first) ||
         typed(from, first, site).length ||
         (S().exp || []).some(x => x.site === site && x.date >= from && x.date < first);
-    return closedOf()[k] || !any ? null : k;
+    // not open yet: no month of sales to close
+    return closedOf()[k] || !any || notOpenYet() ? null : k;
   }
   // Dec 27 (a07): the first 10 days of a month, "Close <last month>: N of 5 checks" at the top of Money (Today has
   // its own line until the 15th). The count comes from the same Close card, worked out off screen.
@@ -968,7 +977,7 @@
             'div',
             { class: 'grid g3' },
             stat(money(m.sales), 'Sales in'),
-            stat(money(m.spent + m.pay), 'Spent', null, paidNow(m)),
+            stat(money(spentAll(m)), 'Spent', null, paidNow(m)),
             m.src && m.gap
               ? h('p', { class: 'nosales salesgap' }, gapTxt(m))
               : m.src
@@ -989,6 +998,7 @@
           back ? '' : owedLine(),
           m.src ? '' : yearLine(back),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
+          m.old ? h('p', { class: 'small oldpay' }, 'Spent has ' + A.oldPaySay(m.old) + ' (estimate).') : '',
           // Anchor 9 (a04): pay for a shift later today is not spent yet
           m.planPay > 0
             ? h(
@@ -1467,19 +1477,14 @@
   // A first month made of files: sales came in, but the pay behind the old hours and the bills did not. The books are
   // left alone (the owner logs what was paid); this says what the two figures below are missing.
   function notIn(m) {
-    const old = !m.payExp && A.bringPay ? A.bringPay(m.from, m.end) : null,
+    const old = m.old,
       bare = !m.nExp && !m.costs && !m.grid;
     if (!(m.sales > 0) || !(old || bare)) return '';
     return h(
       'p',
       { class: 'small notin' },
-      'Not in these numbers: ' +
-        (old
-          ? 'pay for the hours you brought in' +
-            (old.pay ? ' (about ' + money(Math.round(old.pay)).replace(/\.00$/, '') + ')' : '') +
-            ', and '
-          : '') +
-        'any bills you haven’t logged. ',
+      (old ? 'Taken off as an estimate: ' + A.oldPaySay(old) + '. ' : '') +
+        (bare ? 'Not in these numbers: any bills you haven’t logged. ' : ''),
       h('a', { href: '#/expenses' }, 'Add what you paid ›'),
     );
   }
@@ -1692,6 +1697,7 @@
           .join('') +
         (m.grid || m.costs ? row('Typed for the month on Tax year', money(r2(m.grid + m.costs)), 'sub') : '') +
         row('Pay (with employer taxes)', money(m.pay)) +
+        (m.old ? row('Pay for the hours brought in (estimate, with employer taxes)', money(m.old.cost)) : '') +
         row((m.left >= 0 ? 'Left' : 'Short') + (m.cogsEst ? ' (estimate)' : ''), money(Math.abs(m.left)), 'sum') +
         (m.draws > 0 ? row('Owner draws (cash you took out, not a cost)', money(m.draws)) : '') +
         '</table><p class="small">From the app on ' +
@@ -1811,7 +1817,8 @@
         opened = A.books && A.books.openedFor ? A.books.openedFor(+from.slice(0, 4)) : (S().tax || {}).opened,
         day1 = opened || [...have].sort()[0] || from,
         miss = [];
-      for (let d = day1 > from ? day1 : from; d <= end; d = addDays(d, 1))
+      const waiting = notOpenYet();
+      for (let d = day1 > from ? day1 : from; d <= end && !waiting; d = addDays(d, 1))
         if (!have.has(d) && !shutDay(d)) miss.push(d);
       const mark = d => () => {
         shut()[d] = true;
@@ -1827,34 +1834,36 @@
       salesLi.replaceWith(
         m.src === 'month'
           ? row(true, 'Sales typed as a month total on Tax year.')
-          : !miss.length
-            ? row(true, 'Sales are in for every day the store was open.')
-            : row(
-                false,
-                plural(miss.length, 'day') + ' with no sales typed:',
-                // Anchor 9 (a07): "Closed that day" stays in sight for a usual month (a fold hid it at 6 days)
-                fold(
-                  miss.length > 10,
-                  h(
-                    'ul',
-                    { class: 'small closedays' },
-                    miss.map(d =>
-                      h(
-                        'li',
-                        { 'data-day': d },
-                        dayLabel(d) + (holiday(d) ? ' (' + holiday(d) + ')' : '') + ' ',
-                        h('button', { class: 'linkbtn', type: 'button', onclick: mark(d) }, 'Closed that day'),
-                        ' · ',
-                        h('a', { href: '#/sales/' + d }, 'Add sales'),
+          : waiting
+            ? row(true, 'Not open yet, so there are no sales to type.')
+            : !miss.length
+              ? row(true, 'Sales are in for every day the store was open.')
+              : row(
+                  false,
+                  plural(miss.length, 'day') + ' with no sales typed:',
+                  // Anchor 9 (a07): "Closed that day" stays in sight for a usual month (a fold hid it at 6 days)
+                  fold(
+                    miss.length > 10,
+                    h(
+                      'ul',
+                      { class: 'small closedays' },
+                      miss.map(d =>
+                        h(
+                          'li',
+                          { 'data-day': d },
+                          dayLabel(d) + (holiday(d) ? ' (' + holiday(d) + ')' : '') + ' ',
+                          h('button', { class: 'linkbtn', type: 'button', onclick: mark(d) }, 'Closed that day'),
+                          ' · ',
+                          h('a', { href: '#/sales/' + d }, 'Add sales'),
+                        ),
                       ),
                     ),
                   ),
+                  miss.length > 5 ? [' ', h('a', { href: '#/sales/import' }, 'Bring in many days at once')] : '',
+                  // the same weekday missing twice: closed those days? fixw37 (a07): the answer is for this month's days
+                  // only; "Every Sunday from now on" is its own tick, off. Days someone worked are left to answer alone.
+                  wkShut(miss) ? wkAsk(miss, k, redo) : '',
                 ),
-                miss.length > 5 ? [' ', h('a', { href: '#/sales/import' }, 'Bring in many days at once')] : '',
-                // the same weekday missing twice: closed those days? fixw37 (a07): the answer is for this month's days
-                // only; "Every Sunday from now on" is its own tick, off. Days someone worked are left to answer alone.
-                wkShut(miss) ? wkAsk(miss, k, redo) : '',
-              ),
       );
     });
     // 2. usual bills not logged
@@ -2012,7 +2021,7 @@
           ': sales ' +
           money(m.sales) +
           ', spent ' +
-          money(r2(m.spent + m.pay)) +
+          money(r2(spentAll(m))) +
           ', ' +
           (m.left >= 0 ? 'left ' : 'short ') +
           money(Math.abs(m.left)) +
@@ -2178,7 +2187,7 @@
           ' of sales typed' +
           (beforePay(m) ? ', before staff pay' : ''),
         // fixw37 (a01): bills due later, under the Free to spend figure
-        sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.' + alsoTxt(),
+        sub: gapTxt(m) + ' Spent: ' + whole(spentAll(m)) + '.' + alsoTxt(),
         act: { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk },
         act2: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
       };
@@ -2186,7 +2195,7 @@
       return {
         n: String(m.gap.miss),
         label: 'of ' + m.gap.of + ' days have no sales ' + (back ? 'in ' + name : 'so far'),
-        sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.',
+        sub: gapTxt(m) + ' Spent: ' + whole(spentAll(m)) + '.',
         act: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
       };
     // Dec 27 (a01): bills due in the next month (the Owed soon line) come off, so "$817 left" isn't read as free
@@ -2203,7 +2212,7 @@
     if (!m.src)
       return m.spent || m.pay
         ? {
-            n: Math.abs(m.spent + m.pay) < 10 ? money(m.spent + m.pay) : whole(m.spent + m.pay), // fixp9 (p19): $1.50, not "$2"
+            n: Math.abs(spentAll(m)) < 10 ? money(spentAll(m)) : whole(spentAll(m)), // fixp9 (p19): $1.50, not "$2"
             label: 'spent ' + (back ? 'in ' + name : 'this month'),
             sub: (m.pay ? spentSplit(m) + '. ' : '') + noSalesTxt(back, name),
           }
@@ -2245,7 +2254,8 @@
   const spanSay = (m, back, name) =>
     back ? 'in ' + name : 'so far this month (' + short(m.from) + '–' + +m.end.slice(8) + ')';
   // fixw37 (a03): staff have pay rates and no pay counts this month yet: the headline says "before staff pay"
-  const beforePay = m => !(m.pay > 0) && !m.payExp && !(m.planPay > 0) && !!A.payWaits && A.payWaits(m.from, m.end);
+  const beforePay = m =>
+    !(m.pay > 0) && !m.old && !m.payExp && !(m.planPay > 0) && !!A.payWaits && A.payWaits(m.from, m.end);
   // fixw37 (a01): "You also owe $640 (Yarn Co, due Jan 27)", as text
   const alsoTxt = () => {
     const e = A.alsoOwe ? A.alsoOwe() : null;
@@ -2264,7 +2274,13 @@
         spanSay(m, back, name) +
         (after.length ? ', after ' + after.join(' and ') : '') +
         // Dec 27 (a03, a04): the Weekly summary spreads rent by week; here it is the month's rent in full
-        (m.rent > 0 ? (m.cogsEst ? ' (full rent, estimate)' : ' (full rent)') : m.cogsEst ? ' (estimate)' : '') +
+        (m.rent > 0
+          ? m.cogsEst || m.old
+            ? ' (full rent, estimate)'
+            : ' (full rent)'
+          : m.cogsEst || m.old
+            ? ' (estimate)'
+            : '') +
         (m.taxUnknown ? ', before sales tax' : '') +
         // fixw37 (a05): the income tax in it rests on a payment marked paid with no amount
         (a && lastTax && lastTax.o && lastTax.o.d && lastTax.o.d.assumedN > 0 ? ' (assumed)' : '') +
@@ -2327,7 +2343,9 @@
     return h(
       'span',
       { class: 'small monthbasis', style: 'display:block' },
-      [tax, pay && 'Staff pay here: from ' + pay + '.'].filter(Boolean).join(' '),
+      [tax, pay && 'Staff pay here: from ' + pay + '.', m.old && 'This takes off ' + A.oldPaySay(m.old) + '.']
+        .filter(Boolean)
+        .join(' '),
     );
   }
   // fixw35 (a03): staff with pay rates and no hours anywhere this month: their pay is not in the figure. Said next to it.
@@ -2392,7 +2410,8 @@
       'Sales ' +
         whole(m.sales) +
         ' − spending ' +
-        whole(m.spent + m.pay) +
+        whole(spentAll(m)) +
+        (m.old ? ' (with ' + A.oldPaySay(m.old) + ', an estimate)' : '') +
         (m.cogsEst ? ' − about ' + whole(m.cogsEst.amt) + ' item costs (no stock bought)' : '') +
         ' = ' +
         sg(m.left) +
@@ -2621,7 +2640,16 @@
     }
     // fixw34 (a01): under the line, the state's own longer choice (Ohio vendors: twice a year, never quarterly)
     const g = {
-      f: q >= lim.q && freqOk('month') ? 'month' : freqOk('quarter') ? 'quarter' : freqOk('half') ? 'half' : 'month',
+      f:
+        q >= lim.q && freqOk('month')
+          ? 'month'
+          : freqOk('quarter')
+            ? 'quarter'
+            : freqOk('half')
+              ? 'half'
+              : lim.q && freqOk('year')
+                ? 'year'
+                : 'month',
       q,
       lim,
     };
@@ -4437,7 +4465,13 @@
           null,
           // fixw40 (r01): no day for this state: the permit letter has it, never a made-up date
           stDay()
-            ? A.fmtDate(p.due) + (stFreq() ? '' : ' (guess)')
+            ? [
+                A.fmtDate(p.due) + (stFreq() ? '' : ' (guess)'),
+                // the state's usual day, not one the owner typed
+                stFreq() && !ownDay()
+                  ? h('span', { class: 'small muted usualdue' }, ' usual date, check your letter')
+                  : '',
+              ]
             : h('span', { class: 'muted' }, 'See your permit letter'),
           // anchor 19 (a01): the weekend reason shows with a guessed schedule too (Ohio's 23rd on a Saturday)
           stDay() && !p.paid && p.due >= t ? h('span', { class: 'muted stmoved' }, movedSay(p)) : '',
@@ -4788,7 +4822,7 @@
       : o.known
         ? Math.max(0, r2(o.inc - o.paid))
         : o.d.rough != null && !o.d.noSales
-          ? Math.max(0, o.d.rough)
+          ? Math.max(0, r2(o.inc - o.paid))
           : 0;
   const monthInc = (left, rate, cap) =>
     !(rate > 0) || !(left > 0) || (cap != null && !(cap > 0))
@@ -4897,7 +4931,13 @@
           ' a quarter.'
       : g.f === 'half'
         ? 'We guessed twice a year: ' + g.lim.name + ' allows it under ' + whole(g.lim.q / 3) + ' sales tax a month.'
-        : 'We guessed quarterly.';
+        : g.f === 'year'
+          ? 'We guessed once a year: ' +
+            g.lim.name +
+            ' wants it monthly from ' +
+            whole(g.lim.q * 4) +
+            ' of sales tax a year.'
+          : 'We guessed quarterly.';
   }
   function monthlyHint() {
     const g = freqGuessOf();
@@ -5640,6 +5680,7 @@
                   null,
                   'Put aside ' + whole(d.rough) + ' for income tax ' + (d.pastYear ? 'for ' + d.y : 'by ' + sd(d.date)),
                 ),
+                d.early && d.rough >= 1 ? ', from your sales so far' : '',
                 // fixw39 (a04): a $0 figure says why ("Goes down when…" can't apply to $0)
                 d.rough < 1
                   ? d.roughLoss
@@ -5668,7 +5709,11 @@
                       : h(
                           'a',
                           { href: '#/expenses', onclick: toStockExp },
-                          'Goes down when you add what you paid suppliers ›',
+                          d.guess
+                            ? 'Your item costs are a guess here (' +
+                                d.guess.say +
+                                '). Add what you paid suppliers to make it real ›'
+                            : 'Goes down when you add what you paid suppliers ›',
                         ),
                   ),
             )
@@ -6983,6 +7028,68 @@
     // (outside Wisconsin), it says "can't tell yet" and Money asks for the rate.
     const taxSay = h('p', { class: 'small taxest', 'aria-live': 'polite' }),
       noTax = h('input', { type: 'checkbox', name: 'noTax', checked: (dr ? dr.noTax : e && e.noTax) ? '' : null });
+    // A register report often shows sales before tax. Ticked: the sales tax is added to the typed number, and the day is
+    // saved with tax in it, as always.
+    const preTax = h('input', { type: 'checkbox', name: 'preTax', checked: dr && dr.preTax ? '' : null }),
+      preSay = h('p', { class: 'small presay', 'aria-live': 'polite' }),
+      preBox = h(
+        'div',
+        { class: 'pretax' },
+        h('label', { class: 'small' }, preTax, ' This number is before sales tax'),
+        preSay,
+      ),
+      // the sales tax to add: typed, or worked out at the store's rate; null when no rate is known
+      addTax = x => {
+        const pct = storeTaxPct(S().site);
+        return x.tax != null
+          ? x.tax
+          : pct == null
+            ? null
+            : r2((Math.max(0, (+x.total || 0) - (+x.refunds || 0) - (+x.untaxed || 0) - (+x.gcSold || 0)) * pct) / 100);
+      },
+      boxNum = k => A.amt(f.querySelector('input[name=' + k + ']').value) || 0,
+      // the total with tax, from what is in the boxes now
+      fullTotal = () => {
+        const t = boxNum('total');
+        if (!preTax.checked || noTax.checked) return t;
+        const tx = f.querySelector('input[name=tax]').value.trim(),
+          x = { total: t, refunds: boxNum('refunds'), untaxed: boxNum('untaxed'), gcSold: boxNum('gcSold') };
+        if (tx !== '') x.tax = A.amt(tx) || 0;
+        return r2(t + (addTax(x) || 0));
+      },
+      preUpd = () => {
+        const t = boxNum('total'),
+          all = fullTotal();
+        preSay.textContent =
+          !preTax.checked || !(t > 0)
+            ? ''
+            : noTax.checked
+              ? 'No sales tax to add: ' + money(t) + ' is saved.'
+              : all > t
+                ? money(t) + ' + ' + money(all - t) + ' sales tax = ' + money(all) + ' customers paid. Saved that way.'
+                : 'Type the sales tax in its box below, so it can be added.';
+        preSay.hidden = !preSay.textContent;
+      };
+    // the Cash typed here beside the cash sales on that day's drawer count: a note, never a stop
+    const cashSay = h('p', { class: 'small cashday', 'aria-live': 'polite', hidden: true }),
+      dCash = A.tillDayCash ? A.tillDayCash(d) : null,
+      cashUpd = () => {
+        const c = boxNum('cash'),
+          near = v => Math.abs(c - v) < 0.5;
+        cashSay.hidden =
+          !dCash ||
+          !(c > 0) ||
+          [0, boxNum('tips')].some(t => near(dCash.sales + t) || near(dCash.sales - dCash.refunds + t));
+        cashSay.textContent = cashSay.hidden
+          ? ''
+          : 'The drawer count for ' +
+            dayLabel(d) +
+            ' has ' +
+            money(dCash.sales) +
+            ' in cash sales. You typed ' +
+            money(c) +
+            '. Worth a look; you can save either way.';
+      };
     const taxBox = h('div', null, taxSay, h('label', { class: 'small' }, noTax, ' No sales tax on any of it'));
     const ccSay = h('p', { class: 'small warnc ccoff', 'aria-live': 'polite' });
     const ccUpd = () => {
@@ -6991,13 +7098,14 @@
         const v = f.querySelector('input[name=' + k + ']').value.trim();
         if (v !== '') x[k] = r2(A.amt(v));
       });
+      if (x.total != null) x.total = fullTotal();
       ccSay.textContent = ccOff(x);
       ccSay.hidden = !ccSay.textContent;
     };
     const taxUpd = () => {
       const tb = f.querySelector('input[name=tax]'),
         x = {
-          total: A.amt(f.querySelector('input[name=total]').value) || 0,
+          total: fullTotal(),
           refunds: A.amt(f.querySelector('input[name=refunds]').value) || 0,
           untaxed: A.amt(f.querySelector('input[name=untaxed]').value) || 0,
           gcSold: A.amt(f.querySelector('input[name=gcSold]').value) || 0,
@@ -7088,6 +7196,15 @@
           // fixp3 (p08): gift cards are parts of the total
           if (r2((x.gcSold || 0) + (x.untaxed || 0)) > x.total)
             return toast('Gift cards sold are more than the total. The total has them in it: check the numbers.');
+          // typed before tax: the tax goes on top, and the day is kept the way every other day is
+          if (fd.get('preTax') && !fd.get('noTax')) {
+            const g = addTax(x);
+            if (g == null)
+              return toast('Type the sales tax too, so it can be added. Or untick "This number is before sales tax".');
+            if (x.tax == null) x.taxEst = true;
+            x.tax = g;
+            x.total = r2(x.total + g);
+          }
           if (x.gcPaid > r2(x.total + (x.tips || 0)))
             return toast('Paid with gift cards is more than the total. Check the numbers.');
           ['gcSold', 'gcPaid'].forEach(k => !(x[k] > 0) && delete x[k]);
@@ -7323,9 +7440,9 @@
       FIELDS.map(([k, l, hp, g]) => [
         g ? h('h3', { class: 'fgroup' }, g) : null,
         split && k === 'total'
-          ? [splitBoxes(inp(k, l, hp), inp('untaxed', '', '')), dpt]
+          ? [splitBoxes(inp(k, l, hp), inp('untaxed', '', '')), preBox, dpt]
           : k === 'total'
-            ? [inp(k, l, hp), dpt]
+            ? [inp(k, l, hp), preBox, dpt]
             : split && k === 'untaxed'
               ? null
               : k === 'tax'
@@ -7337,6 +7454,7 @@
                     : inp(k, l, hp),
       ]),
       ccSay,
+      cashSay,
       ask,
       // Dec 27 (a04): what is saved for this day, in sight while you type over it
       e
@@ -7412,6 +7530,8 @@
     f.addEventListener('input', taxUpd);
     f.addEventListener('input', ccUpd);
     f.addEventListener('input', gcUpd);
+    f.addEventListener('input', preUpd);
+    f.addEventListener('input', cashUpd);
     // keep what is typed with this day (not the Day box itself: changing it opens the other day)
     f.addEventListener('input', ev => {
       if (ev.target.name === 'd') {
@@ -7422,6 +7542,7 @@
       const o = {};
       FIELDS.forEach(([k]) => (o[k] = f.querySelector('input[name=' + k + ']').value));
       o.noTax = noTax.checked;
+      o.preTax = preTax.checked;
       o.dept = {};
       f.querySelectorAll('input[name^=dp_]').forEach(b => b.value !== '' && (o.dept[b.name.slice(3)] = b.value));
       drafts[dk] = o;
@@ -7430,6 +7551,8 @@
     taxUpd();
     ccUpd();
     gcUpd();
+    preUpd();
+    cashUpd();
     dpt.upd(f);
     return f;
   }
@@ -8024,6 +8147,28 @@
     );
   }
 
+  // " Next open Tuesday at 10 AM." from the saved hours, '' when nothing in the next two weeks says open
+  function nextOpenSay() {
+    for (let i = 1; i <= 14; i++) {
+      const d = addDays(today(), i);
+      if (shutDay(d)) continue;
+      const at = new Date(d + 'T12:00:00'),
+        w = (A.facts && A.facts.get('hours.week')) || {},
+        o = (w[['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][at.getDay()]] || [])[0],
+        [hh, mm] = String(o || '')
+          .split(':')
+          .map(Number);
+      return (
+        ' Next open ' +
+        (i === 1 ? 'tomorrow' : i < 7 ? at.toLocaleDateString('en-US', { weekday: 'long' }) : dayLabel(d)) +
+        (o
+          ? ' at ' + (hh % 12 || 12) + (mm ? ':' + String(mm).padStart(2, '0') : '') + (hh < 12 ? ' AM' : ' PM')
+          : '') +
+        '.'
+      );
+    }
+    return '';
+  }
   // Dec 27 (a06, a08): midday, "where are today's sales?" One line: what is in for today, or why nothing is yet.
   // null when Shopify sends sales in. {t, link: [text, href] or null, typed: today has a day saved}
   async function soFar() {
@@ -8045,6 +8190,12 @@
         typed: true,
       };
     if (ringsHere() || notOpenYet()) return null;
+    if (shutDay(today()))
+      return {
+        t: 'Closed today.' + nextOpenSay(),
+        link: ['Open after all? Type sales ›', '#/sales'],
+        link2: ['Change your hours', '#/facts'],
+      };
     // fixw36 (a06, a08): no register picked yet: the register's own report, no Shopify words
     const shop = (!A.usesShopify || A.usesShopify()) && (!A.registerPicked || A.registerPicked());
     return {
@@ -8257,7 +8408,7 @@
       name: monthName(mk),
       closed: !!closedOf()[mk],
       sales: m ? m.sales : null,
-      spent: m ? r2(m.spent + m.pay) : null,
+      spent: m ? r2(spentAll(m)) : null,
       left: m ? m.left : null,
       estimate: !!(m && m.cogsEst),
       refunds: r2(ty.reduce((a, x) => a + (+x.refunds || 0), 0)), // typed on Today's sales
@@ -8300,6 +8451,7 @@
     noSync,
     workedNoSales,
     monthPay,
+    itemGuess,
     openDay, // Anchor 8 (a04): a day the store was open (Weekly's labor %)
     // Dec 27 (a05, a06): Weekly names the days with no sales, with "Closed that day" (same rule as Today's sales)
     markShut,

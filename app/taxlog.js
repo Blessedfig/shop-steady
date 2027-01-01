@@ -995,7 +995,9 @@
             '.'
           : c.cogsSrc === 'shopify'
             ? "From Shopify's item costs. Jan 1 stock " + inv(c.beg) + ' · Dec 31 stock ' + inv(c.end) + '.'
-            : 'Stock bought, until both stock values are in: Jan 1 ' + inv(c.beg) + ' · Dec 31 ' + inv(c.end) + '.',
+            : c.cogsSrc === 'unsold'
+              ? 'Not open yet: stock you bought counts when it sells.'
+              : 'Stock bought, until both stock values are in: Jan 1 ' + inv(c.beg) + ' · Dec 31 ' + inv(c.end) + '.',
       row = (t, v, b) =>
         h('tr', null, h('td', null, b ? h('b', null, t) : t), h('td', null, b ? h('b', null, money(v)) : money(v)));
     const go = e => {

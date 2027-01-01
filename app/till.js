@@ -201,10 +201,22 @@
     const t = s.till;
     t.sites = t.sites || {};
     const st = (t.sites[s.site] = t.sites[s.site] || {});
-    st.float = st.float == null ? 150 : st.float;
+    // floatAsk: nobody has said what the drawer starts with (150 is only a stand-in). The first count becomes it.
+    if (st.float == null) {
+      st.float = 150;
+      st.floatAsk = true;
+    }
     st.cap = st.cap == null ? 300 : st.cap;
     st.allow = st.allow == null ? 5 : st.allow;
     st.sessions = st.sessions || [];
+    if (st.floatAsk) {
+      const c1 = st.sessions.find(x => x.inCount && !x.noCountIn && +x.inTotal > 0);
+      if (c1) {
+        st.float = +c1.inTotal;
+        // kept by the server only from a manager or the owner; another phone works it out again
+        if (A.RANK[s.tier] >= A.RANK.manager) delete st.floatAsk;
+      }
+    }
     t.trained = t.trained || {};
     return st;
   }
@@ -1392,7 +1404,8 @@
             : null,
         );
       const held = st.held || [],
-        heldSum = r2(held.reduce((a, e) => a + (+e.amt || 0), 0));
+        heldSum = r2(held.reduce((a, e) => a + (+e.amt || 0), 0)),
+        firstCount = !!st.floatAsk && !(prev && prev.left != null);
       const card = h(
         'div',
         { class: 'card grid' },
@@ -1401,19 +1414,28 @@
         h(
           'p',
           null,
-          'The drawer should start with ' +
-            money(st.float) +
-            (prev && prev.left != null ? ' (the last shift left ' + money(prev.left) + ')' : '') +
-            '. Count every bill and coin.',
+          firstCount
+            ? 'Count every bill and coin in the drawer now. Your first count becomes the cash it starts each day with.' +
+                (canSet() ? ' You can change that in Drawer settings below.' : '')
+            : 'The drawer should start with ' +
+                money(prev && prev.left != null ? prev.left : st.float) +
+                (prev && prev.left != null
+                  ? ' (the last shift left ' +
+                    money(prev.left) +
+                    (Math.abs(prev.left - st.float) > 0.004 ? '; your starting float is ' + money(st.float) : '') +
+                    ')'
+                  : '') +
+                '. Count every bill and coin.',
         ),
         heldSum // fixp6 (p16): cash paid out before anyone counted in is taken off what should be there
           ? h(
               'p',
               { class: 'msg heldout' },
               held.map(heldSay).join(' ') +
-                ' Count what is there now: it should be ' +
-                money(r2((prev && prev.left != null ? prev.left : st.float) - heldSum)) +
-                '.',
+                ' Count what is there now' +
+                (firstCount
+                  ? '.'
+                  : ': it should be ' + money(r2((prev && prev.left != null ? prev.left : st.float) - heldSum)) + '.'),
             )
           : null,
         prev && lateSum(prev) > 0
@@ -1516,7 +1538,7 @@
                 else card.append(pause);
                 return;
               }
-              const want = r2((prev && prev.left != null ? prev.left : st.float) - heldSum); // fixp6: less what was held
+              const want = firstCount ? tot : r2((prev && prev.left != null ? prev.left : st.float) - heldSum); // fixp6: less what was held
               // A slip of the finger shouldn't go down as "short" on day one (bot playtest round 2): check once first.
               // Round 38 (zv183, council r79): off by exactly last night's late cash sale: say so, in one line.
               const late = prev ? lateSum(prev) : 0;
@@ -1610,7 +1632,14 @@
           DENOMS.forEach(([k, v]) => (t += (+((f.elements[k] || {}).value || 0) || 0) * v));
           return r2(t);
         };
-        if (f && inOffState && Math.abs(inOffState.tot - nowTot()) < 0.005) {
+        // a new starting float is a new answer: the old "it should be" goes
+        const wantNow = r2((prev && prev.left != null ? prev.left : st.float) - heldSum);
+        if (
+          f &&
+          inOffState &&
+          Math.abs(inOffState.tot - nowTot()) < 0.005 &&
+          Math.abs(inOffState.want - wantNow) < 0.005
+        ) {
           inWarned = inOffState.tot;
           inOff.hidden = false;
           inOffMsg.textContent = inOffState.t;
@@ -2457,6 +2486,7 @@
                 e.preventDefault();
                 const d = new FormData(e.target);
                 st.float = +d.get('float') || 0;
+                delete st.floatAsk;
                 st.cap = +d.get('cap') || 0;
                 st.allow = +d.get('allow') || 0;
                 A.save();
@@ -2495,7 +2525,10 @@
   A.setTillQuick = (on, float) => {
     const st = T();
     st.mode = on ? 'quick' : 'full';
-    if (float > 0) st.float = r2(float);
+    if (float > 0) {
+      st.float = r2(float);
+      delete st.floatAsk;
+    }
     A.save();
   };
   const asMoney = i => {
@@ -3464,8 +3497,10 @@
         'a',
         { href },
         href === '#/till'
-          ? 'count your drawer in (' + money(st.float) + ') ›'
-          : 'take the cash training (about 5 minutes), then count your drawer in (' + money(st.float) + ') ›',
+          ? 'count your drawer in' + (st.floatAsk ? '' : ' (' + money(st.float) + ')') + ' ›'
+          : 'take the cash training (about 5 minutes), then count your drawer in' +
+              (st.floatAsk ? '' : ' (' + money(st.float) + ')') +
+              ' ›',
       ),
     );
   };
@@ -3560,7 +3595,7 @@
         trained(who)
           ? isQuick()
             ? 'No count-in here. At closing, leave ' + money(st.float) + ' and put the rest in an envelope.'
-            : 'Count the drawer in first: it should hold ' + money(st.float) + '.'
+            : 'Count the drawer in first' + (st.floatAsk ? '.' : ': it should hold ' + money(st.float) + '.')
           : 'Take the cash training first (about 5 minutes).',
       ),
       h(
@@ -4778,7 +4813,23 @@
       worked = {};
     st.sessions.forEach(x => [x.inAt, x.closeAt].forEach(t => t && counted.add(day(t))));
     const team = teamHere();
-    const sold = A.daySales ? A.daySales.typed(from, today, S().site).filter(x => +x.total > 0) : [];
+    // Days before the store used the app never had a drawer count to miss: sales brought in from an old register count
+    // only from its first real day here (a count, a clock-in, or a day's sales typed or rung up).
+    const real = [
+      ...counted,
+      ...(((S().shifts || {}).punches || {})[S().site] || [])
+        .filter(p => p.in && p.via !== 'sample' && !typedWk(p))
+        .map(p => day(p.in)),
+      ...(A.daySales
+        ? A.daySales
+            .typed('2000-01-01', A.addDays(A.isoDay(new Date()), 1), S().site)
+            .filter(x => x.via !== 'import')
+            .map(x => x.d)
+        : []),
+    ].sort()[0];
+    const sold = A.daySales
+      ? A.daySales.typed(from, today, S().site).filter(x => +x.total > 0 && real && x.d >= real)
+      : [];
     const soldOn = new Set(sold.map(x => x.d));
     // Security read (Dec 27): a day people clocked in is skipped only when it is a regular closed day with no sales
     // typed, never because someone tapped "Closed that day" (that would let a skipped count hide from the owner).
@@ -4812,6 +4863,17 @@
       .map(d => ({ d, who: [...worked[d]], salesOnly: !worked[d].size }));
   }
   A.tillMissedCounts = missedCounts;
+  // The cash sales on a day's finished drawer counts (Today's sales compares a typed Cash with it): {sales, refunds},
+  // or null when nothing was counted, a drawer is still open, or this login does not get the money details.
+  A.tillDayCash = d => {
+    if (!A.drawerOn() || !isMgr()) return null;
+    const L = (T().sessions || []).filter(x => x.inAt && A.isoDay(new Date(x.inAt)) === d);
+    if (!L.length || L.some(x => !x.closeAt || x.sales == null)) return null;
+    return {
+      sales: r2(L.reduce((a, x) => a + (+x.sales || 0), 0)),
+      refunds: r2(L.reduce((a, x) => a + (+x.refunds || 0), 0)),
+    };
+  };
   // Wave 5 (zv291): yesterday was listed nowhere when nobody worked. One line for each of the last 7 days: counted,
   // missing, a reason or late count, or nobody clocked in.
   function weekCard(away) {

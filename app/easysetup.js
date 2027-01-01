@@ -387,7 +387,7 @@
           h(
             'p',
             { class: 'small muted' },
-            'State plus county or city. It is on an old receipt or your seller’s permit papers.',
+            'The whole rate: your state’s, plus a county or city part if you have one. It is on an old receipt or your seller’s permit papers.',
           ),
           // wave 9 (zv323): a starting point the owner confirms; it fills the box, nothing is saved yet
           // taxSuggest is null for a state with no sure rate; '' so append doesn't print "null"

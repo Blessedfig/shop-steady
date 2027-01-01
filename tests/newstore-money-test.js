@@ -192,8 +192,8 @@ const flat = s =>
   ok(!/No bills are logged for December yet|No pay is logged for December yet/.test(t), '4. the owner can say there was none');
   await s.done();
 
-  // ---------- 5: Iowa, Q1 over, no due day known ----------
-  s = await store('2027-04-25', { opened: '2027-01-02', days: { '2027-03-10': { total: 214, tax: 14 } } });
+  // ---------- 5: Kansas, Q1 over, no due day known ----------
+  s = await store('2027-04-25', { state: 'Kansas', opened: '2027-01-02', days: { '2027-03-10': { total: 214, tax: 14 } } });
   t = await s.go('#/home');
   await s.shot('5-today');
   ok(/Sales tax for Q1 2027: about \$14\.00 to send to the state/.test(t), '5. Today has the sales tax');

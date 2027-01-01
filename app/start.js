@@ -100,7 +100,7 @@
         // Dec 27 (a04): the state's part stays under the box after a rate is typed, to check the total against
         const typed = rate.value !== '';
         hint.textContent = !x || x.base == null ? (typed ? '' : 'Optional. Leave it empty if you don\'t know yet.')
-          : x.base ? x.label+': state '+x.base+'% + your county or city.'+(typed ? '' : ' Look up your total rate.') : x.label+' has no state sales tax. A city may still have one.';
+          : A.stateRateSay(x.code)+(x.base && !x.noLocal && !typed ? ' Look up your total rate.' : '');
         if (x && x.license) hint.textContent += ' ' + x.license; // Dec 27 (a01): a state's license step
         look.replaceChildren(stPick.value && A.rateLookup ? A.rateLookup(stPick.value) || '' : ''); }; // w35 (a04)
       const look = h('span',{class:'ratelook'});

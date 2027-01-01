@@ -290,7 +290,11 @@
           h('label', { class: 'f' }, 'Town or city', town),
           h('label', { class: 'f' }, 'State', state),
         ),
-        h('p', { class: 'small muted' }, 'Tax dates and the minimum wage depend on your state.'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'We use it for your tax rate, tax dates where we have them, and the minimum wage.',
+        ),
       ),
     };
   };
