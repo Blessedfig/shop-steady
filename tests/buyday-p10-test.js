@@ -107,6 +107,17 @@ const ok = (c, m) => {
   const USUAL = { buyMax: 20, buyAt: '2027-01-01T10:00:00Z', offerAt: '2027-01-01T10:00:00Z' };
 
   await step('A', async () => {
+    // a seller's name and phone kept for someone who never comes back to the screen go by themselves
+    const left = await page.evaluate(() => {
+      const at = h => Date.now() - h * 36e5,
+        put = (k, x) => localStorage.setItem(k, JSON.stringify(x));
+      put('ss-ubvisit:old', { seller: 'Old Sample', phone: '555-0100', kept: at(9) });
+      put('ss-ubvisit:new', { seller: 'New Sample', phone: '555-0101', kept: at(1) });
+      put('ss-ubvisit-back:p', { v1: { seller: 'Old Sample', sentAt: at(50) }, v2: { seller: 'New Sample', sentAt: at(5) }, kept: at(5) });
+      document.dispatchEvent(new Event('ss-lock'));
+      return Object.keys(localStorage).filter(k => /^ss-ubvisit/.test(k)).map(k => localStorage.getItem(k)).join(' ');
+    });
+    ok(!/Old Sample/.test(left) && (left.match(/New Sample/g) || []).length === 2, 'A. an old unsent visit and an old sent one leave the device; newer ones stay');
     await fresh(USUAL);
     await go('#/usedin/buy', 'staff');
     await visitBox().getByLabel("Seller's name").fill('Dana Sample');

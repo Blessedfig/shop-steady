@@ -547,6 +547,15 @@
   const VDK = k => 'ss-ubvisit:' + k, BACKK = k => 'ss-ubvisit-back:' + k;
   const jget = (k, n) => { try { const x = JSON.parse(localStorage.getItem(k) || 'null'); return x && Date.now() - (x.kept || 0) < (n || 8 * 36e5) ? x : null; } catch (e){ return null; } };
   const jset = (k, x) => { try { if (x) localStorage.setItem(k, JSON.stringify(Object.assign({}, x, {kept:Date.now()}))); else localStorage.removeItem(k); } catch (e){} };
+  // A seller's name and phone don't stay on the device past that, also when that person never opens this screen again:
+  // looked at when the app opens and each time someone locks or switches.
+  const vdSweep = () => { try { A.storeKeys(localStorage).forEach(k => {
+    if (/^ss-ubvisit:/.test(k)){ if (!jget(k)) localStorage.removeItem(k); return; }
+    if (!/^ss-ubvisit-back:/.test(k)) return;
+    const x = JSON.parse(localStorage.getItem(k) || '{}') || {}, n = Object.keys(x).length; delete x.kept;
+    Object.keys(x).forEach(i => { if (!x[i] || Date.now() - (x[i].sentAt || 0) > 2 * 864e5) delete x[i]; });
+    if (!Object.keys(x).length) localStorage.removeItem(k); else if (Object.keys(x).length < n - 1) jset(k, x); }); } catch (e){} };
+  vdSweep(); document.addEventListener('ss-lock', vdSweep);
   const vdNew = k => ({who:k, seller:'', phone:'', day:today(), brought:'', deal:'cash', amt:'', from:'drawer', pick:{}, hb:[]});
   const hbN = d => (d.hb || []).length; // handed back: one entry per book, {r: the reason, l: the scanned book's id if it was one}
   const vdTyped = d => !!(d.seller || d.phone || d.brought || d.amt || hbN(d) || d.dealSet);
@@ -785,7 +794,7 @@
       if (A.ownerAsk) A.ownerAsk('Buying used books: ' + bookWord(n) + ' for ' + money(amt) + ' cash, over the ' + (ask === 'day' ? money(dayMaxOf(set)) + ' a day cash limit (' + money(paidToday(m)) + ' paid today)' : money(+set.buyMax || 0) + ' cash limit') + '. OK to pay? (Buying from the public)', true, false, {quiet:true, ubv:v.id});
       say = 'Sent to the owner: ' + money(amt) + ' for ' + bookWord(n) + '. Don\'t pay yet. The owner\'s OK shows here.';
       // fixp10 (p23): kept so "Take this back" puts the seller and the deal back in the form
-      const k = d.who, kept = jget(BACKK(k), 2 * 864e5) || {}; delete kept.kept; kept[v.id] = Object.assign({}, d0, {pick:{}, hb:[], back:false, hbFor:''});
+      const k = d.who, kept = jget(BACKK(k), 2 * 864e5) || {}; delete kept.kept; kept[v.id] = Object.assign({}, d0, {pick:{}, hb:[], back:false, hbFor:'', sentAt:Date.now()});
       Object.keys(kept).slice(0, -5).forEach(i => delete kept[i]); jset(BACKK(k), kept);
     } else { say = finish(v); if (+v.cost.cash > 0) cashNote(v); }
     delete vds[d.who]; jset(VDK(d.who), null); A.save(); toast(say, {mood:ask ? 'thinking' : 'happy'}); A.route();
