@@ -28,7 +28,10 @@
     {id:'R', t:'Reading copy', pct:0.15, d:'Rough but readable. Priced to move.'}];
   const condOf = id => CONDS.find(c => c.id === id) || null;
   const DEF_SET = {pct:{L:0.5, V:0.4, G:0.33, F:0.25, R:0.15}, floor:2, round:'whole', guess:12, layout:'avery5160', tiers:[1,2,3,4,5,6,8,10,12,15,20],
-    staffMax:25, start:1};
+    staffMax:25, start:1, offerCash:0.25, offerCredit:0.35, buyMax:20};
+  // fixw42 (b01, b03): what to offer the seller, as a share of our sticker price. The starting guess is the lesson's
+  // guide (cash about a quarter, store credit 20-50% more) until the owner sets their own (set.offerAt).
+  const offerOf = (price, share) => Math.round((+price || 0) * (+share || 0) * 100) / 100;
 
   function roundPrice(x, how){
     if (!(x > 0)) return 0;
@@ -173,7 +176,28 @@
   }
   const titleFor = l => (String(l.title || 'Used book').slice(0, 200) + ' (used, ' + ((condOf(l.cond) || {}).t || 'used') + ')');
 
-  const api = {CONDS, DEF_SET, LAYOUTS, LOOK, condOf, roundPrice, suggest, isbn13, addonPrice, usedCode, tierCode, parseCode, c128Values, c128Widths, barsSvg, stickers, sheetHtml, lookLinks, shopifyCsv, titleFor};
+  // ---------- buying from the public (fixf1) ----------
+  // What was paid for a pile, split over the books taken: each copy's share of the total by its sticker price (or by the
+  // cost typed on it, when one was). Returns {lineId: cost per copy}. Rounded to the cent; the last book takes what is left.
+  function splitCost(lines, total){
+    total = Math.round((+total || 0) * 100); const out = {}, L = (lines || []).filter(l => l && l.id);
+    const wt = l => (l.cost != null && l.cost !== '' && +l.cost > 0 ? +l.cost : +l.price || 0) * Math.max(1, +l.qty || 1);
+    const all = L.reduce((a, l) => a + wt(l), 0); let left = total;
+    L.forEach((l, i) => { const n = Math.max(1, +l.qty || 1), last = i === L.length - 1;
+      const each = !total ? 0 : last ? Math.floor(left / n) : all > 0 ? Math.round(total * wt(l) / all / n) : Math.round(total / L.length / n);
+      out[l.id] = each / 100; left -= each * n; });
+    return out;
+  }
+  // Totals of the visits in one month ('2026-12'): money only where the visit carries it (a Front desk copy has none).
+  function visitSums(visits, mk){
+    const V = (visits || []).filter(v => v && v.status !== 'ask' && v.status !== 'no' && String(v.day || '').startsWith(mk || ''));
+    const c = v => v.cost || {}, paidOf = v => (+c(v).cash || 0) + (+c(v).credit || 0);
+    const bought = V.filter(v => v.deal !== 'donation' && paidOf(v) > 0), stick = bought.reduce((a, v) => a + (+v.sticker || 0), 0);
+    return {n:V.length, books:V.reduce((a, v) => a + (+v.taken || 0), 0), cash:V.reduce((a, v) => a + (+c(v).cash || 0), 0), credit:V.reduce((a, v) => a + (+c(v).credit || 0), 0),
+      donated:V.filter(v => v.deal === 'donation').reduce((a, v) => a + (+v.taken || 0), 0), pct:stick > 0 ? Math.round(bought.reduce((a, v) => a + paidOf(v), 0) / stick * 100) : null};
+  }
+
+  const api = {splitCost, visitSums, offerOf, CONDS, DEF_SET, LAYOUTS, LOOK, condOf, roundPrice, suggest, isbn13, addonPrice, usedCode, tierCode, parseCode, c128Values, c128Widths, barsSvg, stickers, sheetHtml, lookLinks, shopifyCsv, titleFor};
   if (typeof module !== 'undefined' && module.exports){ module.exports = api; return; }
   window.SSUsed = api;
 
@@ -184,9 +208,10 @@
   const S = () => A.state();
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const isMgr = () => (RANK[S().tier] || 0) >= 3;
+  const isOwner = () => S().tier === 'owner';
   const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
   const hint = t => newMode() ? h('p',{class:'small muted'}, t) : '';
-  function U(){ const s = S(); s.usedin = s.usedin || {}; const m = s.usedin[s.site] = s.usedin[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); m.set.pct = Object.assign({}, DEF_SET.pct, m.set.pct || {}); m.lines = m.lines || []; return m; }
+  function U(){ const s = S(); s.usedin = s.usedin || {}; const m = s.usedin[s.site] = s.usedin[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); m.set.pct = Object.assign({}, DEF_SET.pct, m.set.pct || {}); m.lines = m.lines || []; m.visits = m.visits || []; return m; }
   const pile = () => U().lines.filter(l => l.status === 'pile');
   const looks = () => U().lines.filter(l => l.status === 'look');
   const live = () => !A.demo && !!A.sb;
@@ -212,6 +237,7 @@
   }
 
   function view(v){
+    if (A.param() === 'visits') return visitsView(v);
     const m = U(), set = m.set;
     v.append(head('Stock · ' + A.site().name, 'Price used books', 'Scan it, tap the condition, print the sticker. A manager sends the pile to Shopify in one press.'));
     if (newMode() && !draft) v.append(h('div',{class:'card soft'}, h('b',null,'How it works'), h('ol',{class:'small'},
@@ -225,6 +251,7 @@
     if (looks().length) v.append(lookCard());
     const learned = learnedCard(); if (learned) v.append(learned);
     v.append(pileCard(m));
+    v.append(visitCard(m));
     v.append(tierCard(m));
     if (isMgr()) v.append(settingsCard(m));
   }
@@ -250,7 +277,8 @@
     list.addEventListener('change', () => { d.list = +list.value || null; if (d.list === drawn) return; d.price = null; if (list.isConnected) redraw(); });
     box.append(h('h2',null,'2. ' + (d.title || 'This book')), h('p',{class:'small muted'}, 'ISBN ' + d.isbn + (d.from ? ' · found in ' + d.from : ' · not found: type the title')),
       d.newOnHand > 0 ? h('p',{class:'small'}, 'You also have ' + d.newOnHand + ' new on the shelf. The used sticker keeps them apart at the register.') : '',
-      d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Nothing knows this one'), h('p',{class:'small'}, 'Shopify, our title list and Open Library have no record of it. That usually means one of two things: it\'s very rare and worth a lot, or it\'s obscure and worth little. Only someone who has seen a lot of books can tell, so it goes to the owner for a look. Type what you can see below.')) : '',
+      // fixw42 (b01): "very rare and worth a lot" made staff think a common manga was treasure. Plain next step instead.
+      d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Not found'), h('p',{class:'small'}, 'Shopify, our title list and Open Library have no record of it. ' + (isOwner() ? 'Look it up before you buy (sold listings say what people really pay).' : 'Set it aside for the owner.') + ' Type what you can see below.')) : '',
       h('div',{class:'grid small'}, h('label',null,'Title ', title), h('label',null,'Author ', author), h('label',null,'New price on the back ', list)));
     const chips = h('div',{class:'row', role:'radiogroup', 'aria-label':'Condition'});
     CONDS.forEach(c => chips.append(h('button',{type:'button', class:'btn sm ' + (d.cond === c.id ? '' : 'ghost'), role:'radio', 'aria-checked':String(d.cond === c.id), title:c.d,
@@ -259,11 +287,18 @@
     if (d.cond){
       const s = suggest(d.list, d.cond, set); if (d.price == null) d.price = s.price;
       const price = h('input',{type:'number', step:'0.01', min:'0', inputmode:'decimal', value:(+d.price).toFixed(2), 'aria-label':'Sticker price', style:'max-width:7em;font-size:1.3rem;font-weight:700'});
-      price.addEventListener('input', () => { d.price = +price.value || 0; });
+      // fixw42 (b01): the cash offer shows in We paid as a hint only (security: a donated or already-owned book must not get
+      // a cost nobody paid, which would reach Shopify). A cost is saved only when typed, or when "Use this offer" is tapped.
+      const offer = () => offerOf(d.price, set.offerCash);
+      const offHint = () => { cost.placeholder = offer() > 0 ? offer().toFixed(2) : 'optional'; useOff.hidden = !(offer() > 0); useOff.textContent = 'Use this offer: ' + money(offer()); };
+      price.addEventListener('input', () => { d.price = +price.value || 0; offHint(); offSay.textContent = offLine(); });
       const qty = h('input',{type:'number', min:'1', max:'50', step:'1', value:d.qty || 1, 'aria-label':'How many copies like this', style:'max-width:5em'}); qty.addEventListener('input', () => { d.qty = Math.max(1, Math.round(+qty.value || 1)); });
       const cost = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', value:d.cost, placeholder:'optional', 'aria-label':'What we paid for it', style:'max-width:7em'}); cost.addEventListener('input', () => { d.cost = cost.value; });
-      box.append(h('h3',null,'3. Price'), h('div',{class:'row'}, h('label',null,'Sticker price $ ', price), h('label',null,'Copies ', qty), h('label',{class:'small'},'We paid $ ', cost)),
-        h('p',{class:'small muted'}, s.why));
+      const useOff = h('button',{type:'button', class:'linkbtn small ub-useoffer', onclick:() => { cost.value = d.cost = offer().toFixed(2); }}, '');
+      const offLine = () => +d.price > 0 ? 'Buying it? Offer ' + money(offerOf(d.price, set.offerCash)) + ' cash or ' + money(offerOf(d.price, set.offerCredit)) + ' store credit' + (set.offerAt ? ' (the owner\'s rule).' : ' (the lesson\'s guide; the owner can change it).') : '';
+      const offSay = h('p',{class:'small ub-offer'}, offLine()); offHint();
+      box.append(h('h3',null,'3. Price'), h('div',{class:'row'}, h('label',null,'Sticker price $ ', price), h('label',null,'Copies ', qty), h('label',{class:'small'},'We paid $ ', cost), useOff),
+        h('p',{class:'small muted'}, s.why), offSay);
       if (!isMgr() && +d.price > set.staffMax) box.append(h('p',{class:'small'}, '⚠️ Over $' + set.staffMax + ': this one waits for the owner or a manager.'));
       const looksBox = h('details',{class:'small', open:d.look.length ? '' : null}, h('summary',null, 'Worth a closer look? ' + (d.look.length ? '(' + d.look.length + ' ticked)' : '')));
       LOOK.forEach(([k, t]) => { const cb = h('input',{type:'checkbox', checked:d.look.includes(k)}); cb.addEventListener('change', () => { d.look = cb.checked ? d.look.concat(k) : d.look.filter(x => x !== k); });
@@ -321,6 +356,10 @@
     const set = m.set, P = pile(), copies = P.reduce((a, l) => a + (+l.qty || 1), 0), total = P.reduce((a, l) => a + l.price * (+l.qty || 1), 0);
     const box = h('div',{class:'card'}, h('h2',null,'The pile: ' + copies + ' book' + (copies === 1 ? '' : 's') + (copies ? ' · ' + money(total) + ' on the shelf' : '')));
     if (!P.length){ box.append(h('p',{class:'muted small'}, 'Nothing waiting. Scan a used book above.')); return box; }
+    // fixw42 (b01, b03): the number needed with the seller standing there: the whole pile's offer
+    const offC = P.reduce((a, l) => a + offerOf(l.price, set.offerCash) * (+l.qty || 1), 0), offS = P.reduce((a, l) => a + offerOf(l.price, set.offerCredit) * (+l.qty || 1), 0);
+    if (offC > 0) box.append(h('p',{class:'ub-pileoffer'}, h('b',null,'Offer ' + money(offC) + ' cash or ' + money(offS) + ' store credit'), h('span',{class:'small muted'}, ' for the pile' + (set.offerAt ? ' (the owner\'s rule)' : ' (the lesson\'s guide)') + '. '),
+      h('a',{class:'small', href:'#/usedin', onclick:e => { e.preventDefault(); const c = document.getElementById('ub-visit'); if (c){ c.open = true; c.scrollIntoView({block:'start'}); } }}, 'Buying them? Record the visit ›')));
     P.forEach(l => box.append(h('div',{class:'item'}, h('b',null, (l.qty > 1 ? l.qty + ' × ' : '') + l.title),
       h('span',{class:'small'}, [l.kind === 'tier' ? 'price-tier sticker' : (condOf(l.cond) || {}).t, money(l.price), l.code, l.printed ? 'printed' : 'not printed yet'].filter(Boolean).join(' · ')),
       h('button',{class:'linkbtn small', type:'button', onclick:() => { m.lines.splice(m.lines.indexOf(l), 1); A.save(); A.route(); }}, 'Remove'))));
@@ -404,15 +443,184 @@
     rnd.addEventListener('change', () => { set.round = rnd.value; A.save(); });
     const tiers = h('input',{type:'text', value:set.tiers.join(', '), 'aria-label':'Tier prices', style:'max-width:16em'});
     tiers.addEventListener('change', () => { const t = tiers.value.split(/[,\s]+/).map(Number).filter(x => x > 0 && x < 1000); if (t.length){ set.tiers = Array.from(new Set(t)).sort((a, b) => a - b); A.save(); } });
+    // fixw42 (b01): what to offer a seller is the owner's call; until saved it is the lesson's guide
+    const offBox = (k, t) => { const i = h('input',{type:'number', min:'0', max:'100', step:'1', value:Math.round(set[k] * 100), disabled:!isOwner(), 'aria-label':t + ': percent of our price', style:'max-width:5em'});
+      i.addEventListener('change', () => { set[k] = Math.max(0, Math.min(100, +i.value || 0)) / 100; set.offerAt = new Date().toISOString(); A.save(); toast(t + ': ' + Math.round(set[k] * 100) + '% of our price ✓'); });
+      return h('label',null, t + ': ', i, ' % of our price'); };
+    g.append(offBox('offerCash', 'Offer in cash'), offBox('offerCredit', 'Offer in store credit'));
+    // fixf1: the cash a buyer may pay one seller without asking, the owner's call (one limit for staff and managers,
+    // like the refund limit); until saved it is a starter
+    const buy = h('input',{type:'number', min:'0', step:'1', value:set.buyMax, disabled:!isOwner(), 'aria-label':'Cash anyone but the owner may pay per visit', style:'max-width:5em'});
+    buy.addEventListener('change', () => { set.buyMax = Math.max(0, Math.round(+buy.value || 0)); set.buyAt = new Date().toISOString(); A.save(); toast('Cash per visit without asking: ' + money(set.buyMax) + ' ✓'); });
+    g.append(h('label',null,'Staff and managers may pay up to $ ', buy, ' cash per visit'));
     g.append(h('label',null,'Lowest price $ ', floor), h('label',null,'Unknown new price: assume $ ', guess), h('label',null,'Staff can price up to $ ', cap), h('label',null,'Round to ', rnd), h('label',null,'Tier prices ', tiers));
-    box.append(g);
+    box.append(g, h('p',{class:'small muted'}, (set.offerAt ? 'Offers: the owner\'s numbers.' : 'Offers: starting guess from the lesson\'s guide (cash about a quarter of our price, store credit 20-50% more).' + (isOwner() ? ' Change them to your own.' : ' The owner sets these.')) +
+      (set.buyAt ? '' : ' Cash per visit: starter limit' + (isOwner() ? '; set your own.' : '; the owner sets it.'))));
     return box;
+  }
+
+  // ---------- buying from the public: the seller's visit (fixf1) ----------
+  // One visit = one seller and the books taken from them: who sold, the day, who bought, how many were looked at and taken,
+  // and the deal (cash, store credit or a donation). Saved with it: each book's cost (its share of what was paid), the cash
+  // in Expenses (Inventory purchases) and on the drawer's Paid out list, and store credit as owed.
+  // Privacy: the seller's name and phone and the money sit under "cost". The database leaves every "cost" out of what a
+  // Front desk login reads of this area (supabase/secure.sql, mask_keys) and puts it back when they save, so a Front desk
+  // phone never holds other people's payouts or sellers. Screens show Front desk only their own visits, without totals.
+  const r2 = n => Math.round(n * 100) / 100;
+  const whoKey = () => { const kw = A.whoNow && A.whoNow(); return kw ? 'id:' + kw.id : A.me(); };
+  let vd = null; // the visit being typed, for the person typing it (gone on a lock, like other drafts on staff screens)
+  document.addEventListener('ss-lock', () => { vd = null; });
+  const today = () => A.isoDay(new Date());
+  const VD = () => { if (!vd || vd.who !== whoKey()) vd = {who:whoKey(), seller:'', phone:'', day:today(), brought:'', deal:'cash', amt:'', from:'drawer', pick:{}}; return vd; };
+  const openLines = () => U().lines.filter(l => (l.status === 'pile' || l.status === 'look') && !l.visit);
+  const picked = l => { const p = VD().pick[l.id]; return p != null ? p : !!l.at && A.isoDay(new Date(l.at)) === today(); };
+  const copiesOf = L => L.reduce((a, l) => a + (+l.qty || 1), 0);
+  const stickerOf = L => r2(L.reduce((a, l) => a + (+l.price || 0) * (+l.qty || 1), 0));
+  const bookWord = n => n + ' book' + (n === 1 ? '' : 's');
+  const mine = x => A.samePerson ? A.samePerson(x.by || '', A.me()) : x.by === A.me();
+  const limSay = set => !(+set.buyMax > 0) ? 'The owner set no cash limit, so any cash buy asks the owner first.'
+    : 'Up to ' + money(set.buyMax) + ' cash per visit is yours to pay' + (set.buyAt ? ' (the owner set this).' : ' (starter limit; the owner can change it).');
+  const overLim = (set, d, amt) => d.deal === 'cash' && !isOwner() && amt > (+set.buyMax || 0);
+
+  function visitCard(m){
+    const set = m.set, d = VD(), L = openLines(), mineWait = m.visits.filter(x => mine(x) && (x.status === 'ask' || (x.okAt && A.isoDay(new Date(x.okAt)) === today()) || x.status === 'no' && x.noAt && A.isoDay(new Date(x.noAt)) === today()));
+    const box = h('details',{class:'card', id:'ub-visit', open:L.some(picked) || mineWait.length ? '' : null},
+      h('summary',null, h('b',null,'6. Buying these from someone? Record the visit')),
+      hint('Price their books first (above). Then tick the ones you take, agree the deal, and save. It keeps the buy record, puts the cost on each book and the cash on the drawer count.'));
+    mineWait.forEach(x => box.append(h('p',{class:'msg' + (x.status === 'no' ? ' warn' : ''), role:'status'}, x.status === 'ask' ? '⏳ ' + bookWord(x.taken) + ': waiting for the owner\'s OK (asked ' + A.fmtTime(x.at) + '). Don\'t pay yet.'
+      : x.status === 'no' ? '✋ ' + bookWord(x.taken) + ': the owner said no. Offer store credit or less, or hand the books back.'
+      : '✓ ' + bookWord(x.taken) + ': the owner said OK. Pay the seller' + (x.drawer === 'logged' ? ' from the drawer; it is on the drawer\'s Paid out list.' : '.'))));
+    if (!L.length){ box.append(h('p',{class:'small muted'}, 'No books waiting. Scan and price the seller\'s books first.'), visitsLink()); return box; }
+    // which books
+    const list = h('div',{class:'ub-vbooks'});
+    const sum = h('p',{class:'small ub-vsum', 'aria-live':'polite'}, '');
+    const amt = h('input',{type:'text', inputmode:'decimal', value:d.amt, 'aria-label':'Amount', style:'max-width:7em'});
+    const offerBtn = h('button',{type:'button', class:'linkbtn small'}, '');
+    const limLine = h('p',{class:'small ub-vlim'}, '');
+    const save = h('button',{class:'btn', type:'button'}, 'Save the visit');
+    const chosen = () => L.filter(picked);
+    const redo = () => { const C = chosen(), n = copiesOf(C), st = stickerOf(C), off = r2(C.reduce((a, l) => a + offerOf(l.price, d.deal === 'credit' ? set.offerCredit : set.offerCash) * (+l.qty || 1), 0));
+      sum.textContent = n ? bookWord(n) + ' ticked · ' + money(st) + ' on our stickers' : 'Tick the books you are taking.';
+      amtLab.hidden = offerBtn.hidden = d.deal === 'donation'; amtWord.textContent = d.deal === 'credit' ? 'Store credit $ ' : 'Cash $ ';
+      offerBtn.textContent = off > 0 ? 'Use the offer: ' + money(off) : ''; offerBtn.hidden = d.deal === 'donation' || !(off > 0); offerBtn.onclick = () => { amt.value = d.amt = off.toFixed(2); redo(); };
+      fromLab.hidden = d.deal !== 'cash' || !(A.drawerOn && A.drawerOn());
+      const a = +A.amt(d.amt) || 0, over = overLim(set, d, a);
+      limLine.textContent = d.deal !== 'cash' || isOwner() ? '' : over ? 'Over your limit: ' + money(a) + ' is more than ' + money(+set.buyMax || 0) + '. Send it to the owner for an OK first.' : limSay(set);
+      limLine.className = 'small ub-vlim' + (over ? ' msg warn' : '');
+      save.textContent = over ? 'Send to the owner for an OK' : 'Save the visit'; };
+    L.forEach(l => { const cb = h('input',{type:'checkbox', checked:picked(l)}); cb.addEventListener('change', () => { d.pick[l.id] = cb.checked; redo(); });
+      list.append(h('label',{style:'display:block'}, cb, ' ' + (l.qty > 1 ? l.qty + ' × ' : '') + l.title + ' · ' + money(l.price) + (l.status === 'look' ? ' · set aside for a closer look' : ''))); });
+    const text = (k, lab, more) => { const i = h('input', Object.assign({type:'text', value:d[k], 'aria-label':lab}, more || {})); i.addEventListener('input', () => { d[k] = i.value; if (k === 'amt') redo(); }); return i; };
+    const deal = h('div',{class:'row', role:'radiogroup', 'aria-label':'The deal'});
+    [['cash','Cash'],['credit','Store credit'],['donation','Donation ($0)']].forEach(([k, t]) => deal.append(h('button',{type:'button', role:'radio', 'aria-checked':String(d.deal === k), class:'btn sm ' + (d.deal === k ? '' : 'ghost'),
+      onclick:e => { d.deal = k; deal.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.className = 'btn sm ' + (on ? '' : 'ghost'); b.setAttribute('aria-checked', String(on)); }); redo(); }}, t)));
+    const amtWord = h('span',null,'Cash $ '), amtLab = h('label',null, amtWord, amt);
+    amt.addEventListener('input', () => { d.amt = amt.value; redo(); });
+    const from = h('select',{'aria-label':'Cash from'}, h('option',{value:'drawer', selected:d.from === 'drawer'}, 'the drawer'), h('option',{value:'other', selected:d.from === 'other'}, 'the safe or the owner\'s pocket'));
+    from.addEventListener('change', () => { d.from = from.value; });
+    const fromLab = h('label',{class:'small'}, 'Cash comes from ', from);
+    const day = h('input',{type:'date', value:d.day, max:today(), 'aria-label':'Day of the visit'}); day.addEventListener('change', () => { d.day = day.value || today(); });
+    save.addEventListener('click', () => saveVisit(m, L.filter(picked)));
+    box.append(h('h3',null,'Which books are you taking?'), list, sum,
+      h('div',{class:'grid small'}, h('label',null,'Books they brought ', text('brought', 'How many books they brought', {inputmode:'numeric', placeholder:'e.g. 30', style:'max-width:6em'})),
+        h('label',null,'Seller\'s name ', text('seller', 'Seller\'s name', {maxlength:'80', autocomplete:'off'})),
+        h('label',null,'Phone (optional) ', text('phone', 'Seller\'s phone (optional)', {type:'tel', maxlength:'30', autocomplete:'off'})),
+        h('label',null,'Day ', day)),
+      h('p',{class:'small muted'}, 'Bought by ' + A.me() + '. The seller\'s name and what was paid are seen only by managers and the owner.'),
+      h('h3',null,'The deal'), deal, h('div',{class:'row'}, amtLab, offerBtn, fromLab), limLine, h('div',{class:'row'}, save), visitsLink());
+    redo();
+    return box;
+  }
+  const visitsLink = () => h('p',{class:'small'}, h('a',{href:'#/usedin/visits'}, isMgr() ? 'Buying from the public: every visit ›' : 'Your buying visits ›'));
+
+  function saveVisit(m, L){
+    const set = m.set, d = VD(), a = A.amt(d.amt), amt = r2(+a || 0), seller = d.seller.trim(), n = copiesOf(L);
+    if (!L.length){ toast('Tick the books you are taking first.', {mood:'thinking'}); return; }
+    if (d.deal !== 'donation' && !(amt > 0)){ toast(isNaN(a) ? 'Can\'t read "' + d.amt + '" as money. Type just the number, like 12.50' : 'Type what you are paying, or pick Donation.', {mood:'thinking'}); return; }
+    if (d.deal !== 'donation' && !seller){ toast('Type the seller\'s name. It is the buy record' + (d.deal === 'credit' ? ', and the store credit needs a name.' : '.'), {mood:'thinking'}); return; }
+    const ask = overLim(set, d, amt);
+    const v = {id:uid(), at:new Date().toISOString(), day:d.day || today(), by:A.me(), brought:Math.max(n, Math.round(+d.brought || 0)), taken:n, sticker:stickerOf(L), deal:d.deal,
+      lines:L.map(l => l.id), what:L.map(l => (l.qty > 1 ? l.qty + ' × ' : '') + l.title).join('; ').slice(0, 400), status:ask ? 'ask' : 'new',
+      cost:{seller:seller.slice(0, 80), phone:d.phone.trim().slice(0, 30), cash:d.deal === 'cash' ? amt : 0, credit:d.deal === 'credit' ? amt : 0, from:d.deal === 'cash' ? (A.drawerOn && A.drawerOn() ? d.from : 'other') : ''}};
+    L.forEach(l => { l.visit = v.id; });
+    m.visits.unshift(v);
+    let say;
+    if (ask){
+      if (A.ownerAsk) A.ownerAsk('Buying used books: ' + bookWord(n) + ' for ' + money(amt) + ' cash, over the ' + money(+set.buyMax || 0) + ' cash limit. OK to pay? (Buying from the public)', true, false, {quiet:true});
+      say = 'Sent to the owner: ' + money(amt) + ' for ' + bookWord(n) + '. Don\'t pay yet. The owner\'s OK shows here.';
+    } else say = finish(v);
+    vd = null; A.save(); toast(say, {mood:ask ? 'thinking' : 'happy'}); A.route();
+  }
+  // The money of a visit that may go ahead: each book's cost, Expenses, the drawer. Returns what to tell the person.
+  function finish(v){
+    const m = U(), c = v.cost || {}, paid = r2((+c.cash || 0) + (+c.credit || 0)), L = m.lines.filter(l => (v.lines || []).includes(l.id));
+    if (v.deal === 'donation') L.forEach(l => { l.cost = 0; l.donated = true; });
+    else { const sh = splitCost(L, paid); L.forEach(l => { l.cost = sh[l.id]; }); }
+    v.status = 'done';
+    const bits = [v.deal === 'donation' ? 'Saved: ' + bookWord(v.taken) + ' donated, $0 cost.' : 'Saved: ' + bookWord(v.taken) + ' from ' + (c.seller || 'the seller') + ', ' + money(paid) + (v.deal === 'credit' ? ' store credit (owed to them).' : ' cash.')];
+    if (+c.cash > 0){
+      if (c.from === 'drawer' && !v.drawer){ v.drawer = A.tillPayOut ? A.tillPayOut(+c.cash, 'Used books bought (' + bookWord(v.taken) + ')', v.by) : 'none';
+        bits.push(v.drawer === 'logged' ? 'On the drawer\'s Paid out list.' : v.drawer === 'later' ? 'The closing count lists it as paid out.' : v.drawer === 'none' ? 'Nobody has the drawer counted in, so tell whoever counts it next.' : ''); }
+      if (bookExp(v)) bits.push('In Expenses.');
+    }
+    if (+c.credit > 0 && A.giftFromVisit) bits.push(A.giftFromVisit(v)); // feature 3: an entry on the store credit list
+    return bits.filter(Boolean).join(' ');
+  }
+  // Cash paid goes in Expenses once (its id comes from the visit). Expenses are managers' and the owner's only, so a
+  // Front desk buy is added the next time one of them opens Buying from the public.
+  function bookExp(v){
+    const c = v.cost || {}; if (!isMgr() || v.exp || v.status !== 'done' || !(+c.cash > 0)) return false;
+    const s = S(), id = 'ubv-' + v.id; s.exp = s.exp || [];
+    if (!s.exp.some(x => x.id === id)) s.exp.push({id, site:s.site, date:v.day, cat:'Inventory purchases', amt:r2(+c.cash), payee:c.seller || 'Used book seller',
+      note:'Used books bought from the public: ' + bookWord(+v.taken || 0), usedVisit:v.id, by:A.me(), status:'ok'});
+    v.exp = id; return true;
+  }
+
+  let booked = {n:0, at:0}; // "Added N cash buys to Expenses" stays a minute, through the redraws that follow
+  function visitsView(v){
+    const m = U(), mgr = isMgr(), mk = today().slice(0, 7);
+    v.append(head('Stock · ' + A.site().name, 'Buying from the public', mgr ? 'Who sold us books, what we took and what we paid.' : 'The books you bought from people.'),
+      h('p',{class:'small'}, h('a',{href:'#/usedin'}, '← Price used books')));
+    if (mgr){ const n = m.visits.filter(bookExp).length; if (n){ A.save(); booked = {n, at:Date.now(), who:whoKey()}; }
+      if (Date.now() - booked.at < 6e4 && booked.who === whoKey()) v.append(h('p',{class:'msg', role:'status'}, 'Added ' + booked.n + ' cash buy' + (booked.n === 1 ? '' : 's') + ' by the team to Expenses (Inventory purchases).')); }
+    v.append(hint(mgr ? 'One row per seller. The seller\'s name, phone and what was paid are for managers and the owner only. Cash buys go in Expenses as Inventory purchases; store credit goes on the Gift cards and store credit list, and they spend it a bit at a time.'
+      : 'Only your own visits show here. What was paid is on the drawer\'s Paid out list; the owner and managers keep the rest.'));
+    const V = mgr ? m.visits : m.visits.filter(mine);
+    // waiting for the owner's OK
+    const wait = V.filter(x => x.status === 'ask');
+    if (wait.length) v.append(h('div',{class:'card ub-wait'}, h('h2',null,'Waiting for ' + (isOwner() ? 'your' : 'the owner\'s') + ' OK (' + wait.length + ')'),
+      wait.map(x => h('div',{class:'item'}, h('b',null, bookWord(x.taken) + (x.cost && x.cost.cash ? ' for ' + money(x.cost.cash) + ' cash' : '')),
+        h('span',{class:'small'}, [x.by, 'asked ' + A.fmtTime(x.at), x.cost && x.cost.seller ? 'from ' + x.cost.seller : ''].filter(Boolean).join(' · ')),
+        isOwner() ? h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:() => { x.okBy = A.me(); x.okAt = new Date().toISOString(); const say = finish(x); A.save(); toast('OK given. ' + x.by + ' can pay the seller. ' + say); A.route(); }}, 'OK, pay it'),
+          h('button',{class:'btn ghost sm', type:'button', onclick:() => { x.status = 'no'; x.noAt = new Date().toISOString(); m.lines.forEach(l => { if (l.visit === x.id) delete l.visit; }); A.save(); toast('Told ' + x.by + ': not this time.'); A.route(); }}, 'No')) : null))));
+    if (mgr){
+      const t = visitSums(m.visits, mk);
+      v.append(h('div',{class:'card ub-month'}, h('h2',null,'This month'),
+        t.n ? h('p',null, t.n + ' visit' + (t.n === 1 ? '' : 's') + ' · ' + bookWord(t.books) + ' taken · ' + money(t.cash) + ' cash · ' + money(t.credit) + ' store credit' + (t.donated ? ' · ' + bookWord(t.donated) + ' donated' : ''))
+          : h('p',{class:'muted small'}, 'No buying visits yet this month.'),
+        t.pct != null ? h('p',{class:'small'}, 'On average we paid ' + t.pct + '% of our sticker price.') : null));
+      if (A.giftOwedCard) v.append(A.giftOwedCard()); // feature 3: the real store credit list (gift.js), balances used a bit at a time
+    }
+    const rows = V.filter(x => x.status !== 'ask').slice(0, 80);
+    v.append(h('div',{class:'card ub-visits'}, h('h2',null, mgr ? 'Every visit' : 'Your visits'),
+      rows.length ? rows.map(x => { const c = x.cost || {};
+        const deal = x.status === 'no' ? 'the owner said no' : x.deal === 'donation' ? 'donation' : x.deal === 'credit' ? 'store credit' + (mgr && c.credit ? ' ' + money(c.credit) : '') : 'cash' + (mgr && c.cash ? ' ' + money(c.cash) : '');
+        return h('div',{class:'item'}, h('b',null, A.fmtDate(x.day) + (mgr && c.seller ? ' · ' + c.seller : '') + (mgr && c.phone ? ' · ' + c.phone : '')),
+          h('span',{class:'small'}, [bookWord(x.taken) + (x.brought > x.taken ? ' of ' + x.brought + ' looked at' : ''), deal, 'by ' + x.by].join(' · ')),
+          x.what ? h('span',{class:'small muted', style:'display:block'}, x.what) : null); })
+        : h('p',{class:'muted small'}, mgr ? 'No visits yet. Record one under Price used books, step 6.' : 'You haven\'t recorded a buying visit yet.')));
+    if (mgr){ const ts = A.taxState ? A.taxState() : {}, src = window.SSGovData && SSGovData.SRC && SSGovData.SRC.secondhand;
+      v.append(h('p',{class:'small ub-record'}, h('b',null,'Buy records: '), 'Check whether your city requires a buy record (secondhand dealer rules). This list is that record: seller, day and what you bought. ',
+        ts.wi && src ? [h('a',{href:src.u, target:'_blank', rel:'noopener'}, src.t), ': books aren\'t on Wisconsin\'s list; discs, games and electronics are.'] : 'Your city or county clerk can tell you.')); }
   }
 
   A.register({id:'usedbooks', name:'Price used books', what:'Scan a used book, tap its condition, get a price, print barcode stickers on plain label sheets or a thermal printer, and send the pile to Shopify. Valuable-looking books wait for the owner.', tiers:['staff','lead','manager','owner'],
     views:{usedin:{t:'Price used books', ic:'🏷️', render:view, area:'stock', group:'Shelves'}}});
-  if (A.addScreenTips) A.addScreenTips({usedin:'Scan the ISBN, tap the condition, check the price, Add to the pile. Print the stickers, then a manager sends the pile to Shopify.'});
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = looks().length, p = pile().length;
-    return [n ? {t:n + ' used book' + (n === 1 ? '' : 's') + ' set aside for your price check', href:'#/usedin', area:'stock'} : null,
+  if (A.addScreenTips) A.addScreenTips({usedin:'Scan the ISBN, tap the condition, check the price, Add to the pile. Buying them from someone? Step 6 records the visit: the books you take, the seller and the deal (cash, store credit or donation). Print the stickers, then a manager sends the pile to Shopify. Every visit is under Buying from the public (#/usedin/visits).'});
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = looks().length, p = pile().length, V = U().visits;
+    const w = isOwner() ? V.filter(x => x.status === 'ask').length : 0, b = V.filter(x => x.status === 'done' && !x.exp && x.cost && +x.cost.cash > 0).length;
+    return [w ? {t:w + ' used-book buy' + (w === 1 ? '' : 's') + ' waiting for your OK', href:'#/usedin/visits', area:'stock'} : null,
+      b ? {t:b + ' cash buy' + (b === 1 ? '' : 's') + ' of used books to add to Expenses', href:'#/usedin/visits', area:'money'} : null,
+      n ? {t:n + ' used book' + (n === 1 ? '' : 's') + ' set aside for your price check', href:'#/usedin', area:'stock'} : null,
       p ? {t:p + ' used book line' + (p === 1 ? '' : 's') + ' not in Shopify yet', href:'#/usedin', area:'stock'} : null].filter(Boolean); });
 })();

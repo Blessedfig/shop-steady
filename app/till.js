@@ -667,6 +667,27 @@
   };
   // Dec 27 (a11): anyone's drawer still counted in (the last one out at closing is told, shifts.js leftNote)
   A.tillOpenAny = () => A.drawerOn() && !!openSession();
+  // fixf1 (used books): cash paid to someone selling us books comes out of the drawer. It goes on the counted-in
+  // drawer's Paid out list ('logged'). With Quick close (nobody counts in) it waits for the closing count, which
+  // lists it and takes it off ('later'). 'none': the drawer isn't counted in; 'off': this store counts no drawer.
+  A.tillPayOut = (amt, note, by) => {
+    if (!A.drawerOn() || !(amt > 0)) return 'off';
+    const st = T(),
+      o = openSession(),
+      x = {
+        id: uid(),
+        k: 'payout',
+        amt: r2(amt),
+        note: String(note || '').slice(0, 100),
+        at: new Date().toISOString(),
+        by,
+      };
+    if (o) o.events.push(x);
+    else if (isQuick()) (st.outLater = st.outLater || []).push(x);
+    else return 'none';
+    A.save();
+    return o ? 'logged' : 'later';
+  };
   // Wave 3 (zv274, council r121 #2): Clock out warns, it doesn't block. "Clock out anyway" marks the open drawer, so
   // Today says "Drawer still open" until someone counts it out.
   A.tillLeftOpen = (n, self) => {
@@ -700,6 +721,9 @@
   function countForm(label, onDone, hint, draft, extra) {
     const total = h('b', null, '$0.00'),
       f = h('form', { class: 'grid', 'data-boxes': label + ': ' }); // a redraw never carries count-in numbers into the count-out
+    // fixp2 (p06): a screen reader hears the total once typing stops (the counted cash only, never over or short)
+    const totalSay = h('span', { class: 'sr', 'aria-live': 'polite' });
+    let sayT = null;
     const keep = () => {
       if (!draft) return;
       const d = {};
@@ -730,6 +754,7 @@
               ? '= ' + money(r2(n * v))
               : '';
           o.classList.toggle('warn', !!bad);
+          o.setAttribute('aria-hidden', bad ? 'false' : 'true'); // fixp2: a "Whole bills only" warning is read with the box
         }
         // the phone's own "not a valid value" pop-up says it in the same words
         if (f.elements[k] && f.elements[k].setCustomValidity)
@@ -738,6 +763,8 @@
           );
       });
       total.textContent = money(r2(t));
+      clearTimeout(sayT);
+      sayT = setTimeout(() => (totalSay.textContent = 'Total ' + total.textContent), 900);
       return r2(t);
     };
     f.append(
@@ -749,7 +776,16 @@
           h(
             'label',
             { class: 'f' },
-            h('span', null, l, ' ', k === 'roll' ? '' : h('span', { class: 'small muted rowsum', 'data-k': k })),
+            // fixp2 (p06): read as "How many $20 bills", without the row's "= $100.00" (no aria-label: shell.js keeps
+            // typed boxes by it)
+            h(
+              'span',
+              null,
+              k[0] === 'b' ? h('span', { class: 'sr' }, 'How many ') : '',
+              l,
+              ' ',
+              k === 'roll' ? '' : h('span', { class: 'small muted rowsum', 'data-k': k, 'aria-hidden': 'true' }),
+            ),
             h('input', {
               type: 'number',
               name: k,
@@ -766,6 +802,7 @@
         ),
       ),
       h('p', { class: 'big' }, 'Total: ', total),
+      totalSay,
       h('button', { class: 'btn', type: 'submit' }, label),
     );
     f.addEventListener('submit', e => {
@@ -2393,7 +2430,10 @@
       result = h('p', { class: 'quicksay', role: 'status' }, '');
     let posCash = null,
       asked = -1;
-    const want = () => r2(had + asMoney(sales) - asMoney(refunds) - asMoney(paid) - st.float);
+    // fixf1: cash already paid out for used books since the last close (A.tillPayOut), counted with Paid out
+    const later = (st.outLater || []).filter(x => x.at >= from.at),
+      laterSum = r2(later.reduce((a, x) => a + (+x.amt || 0), 0));
+    const want = () => r2(had + asMoney(sales) - asMoney(refunds) - asMoney(paid) - laterSum - st.float);
     const left = () => (due && float.value.trim() !== '' ? asMoney(float) : st.float);
     const off = () => r2(asMoney(env) + left() - st.float - want());
     const bad = () => [env, sales, refunds, paid, float].find(i => isNaN(asMoney(i)));
@@ -2438,6 +2478,15 @@
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
         h('label', { class: 'f' }, 'Paid out of the drawer ($), receipt in the envelope', paid),
       ),
+      laterSum
+        ? h(
+            'p',
+            { class: 'small usedout' },
+            'Cash paid for used books: ' +
+              money(laterSum) +
+              '. Already counted as paid out; don’t type it again above.',
+          )
+        : null,
       due
         ? h(
             'div',
@@ -2494,9 +2543,10 @@
           cashFrom: from.at,
           inTotal: had,
           inWant: had,
-          events: paidOut
+          events: (paidOut
             ? [{ id: uid(), k: 'payout', amt: paidOut, note: 'Typed at quick close', at: now, by: me.n }]
-            : [],
+            : []
+          ).concat(later),
           sales: s,
           refunds: asMoney(refunds),
           outTotal: r2(kept + asMoney(env)),
@@ -2515,6 +2565,7 @@
         st.floatAt = now;
       }
       st.sessions.push(o);
+      if (later.length) st.outLater = (st.outLater || []).filter(x => !later.includes(x));
       justFinished = o.id;
       if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
       A.save();
@@ -2743,6 +2794,7 @@
                 '), plus drops, minus deposits and money taken out since.'
             : 'Count the safe once to set the starting balance.',
         ),
+        !lastCount && A.takeoverNote ? A.takeoverNote('safe') : null, // fixp1 (p04): after a takeover
       ),
     );
     const pending = drops.filter(d => !sf.checked[d.id]).sort((a, b) => b.at.localeCompare(a.at));
@@ -3021,6 +3073,7 @@
       1,
     ],
   ];
+  A.cashTrainSize = () => ({ cards: LESSONS.length, qs: QUIZ.length }); // fixp1 (p01): the tip counts the real cards
   function train(v) {
     const me = actor();
     v.append(h('a', { class: 'small', href: '#/training' }, '← All training'));
@@ -3052,7 +3105,9 @@
         h(
           'ol',
           { class: 'grid' },
-          LESSONS.map(([t, b]) => h('li', null, h('b', null, t), h('p', { class: 'small' }, b))),
+          LESSONS.map(([t, b]) =>
+            h('li', null, h('b', { role: 'heading', 'aria-level': '2' }, t), h('p', { class: 'small' }, b)),
+          ), // fixp2 (p06): each topic is a heading
         ),
       ),
     );
@@ -3074,7 +3129,7 @@
           quiz.wrong[i]
             ? h(
                 'p',
-                { class: 'msg err', role: 'status' },
+                { class: 'msg err' }, // fixp2 (p06): read out once, in the line by Check my answers
                 quiz.wrong[i] === 'none'
                   ? 'Not answered yet: pick one.'
                   : 'Look again: not this one yet. Re-read the cards above, then pick again.',
@@ -4054,7 +4109,7 @@
     v.append(
       h(
         'p',
-        { class: 'small muted' },
+        { class: 'small muted teach' },
         'Corrections never erase: the first number, who changed it and why stay on every shift.',
       ),
     );
@@ -4211,6 +4266,7 @@
         min: '0',
         inputmode: 'decimal',
         'aria-label': 'Cash counted ($)',
+        'aria-describedby': 'ccfloat-' + d,
       }),
       // Wave 9 (zv325 #5): that day's cash sales and starting cash, so over or short can be shown
       num = (label, ph) =>
@@ -4304,7 +4360,9 @@
                   dayName(d) +
                   ', with your name and the time. ' +
                   (off != null && Math.abs(off) > T().allow + 0.004
-                    ? 'It is past the limit, so it waits in Drawer counts until a manager or the owner marks it reviewed.'
+                    ? 'It is past the limit, so it waits in Drawer counts until ' +
+                      (S().tier === 'manager' ? 'the owner' : 'a manager or the owner') +
+                      ' marks it reviewed.'
                     : 'It is off the Today list now.'),
               );
               A.route();
@@ -4326,7 +4384,18 @@
                     : 'Type ' + dayName(d) + "'s cash sales from the register, so the app can show over or short.",
                 ),
               ]),
-              h('label', { class: 'f' }, 'Cash counted ($)', amt),
+              // fixp2 (b04): said up front, so nobody types only the day's sales cash
+              h(
+                'label',
+                { class: 'f' },
+                'Cash counted ($)',
+                amt,
+                h(
+                  'span',
+                  { class: 'small muted', id: 'ccfloat-' + d },
+                  'All the cash, including the ' + money(T().float || 0) + ' float.',
+                ),
+              ),
               h(
                 'label',
                 { class: 'f' },
@@ -4485,7 +4554,11 @@
       { class: 'card missedcounts' },
       h('h2', null, list.length ? 'Days with no drawer count' : 'Reasons for days with no count'),
       list.length
-        ? h('p', { class: 'small' }, 'Someone worked, but nobody counted the drawer. Fix each day one of two ways:')
+        ? h(
+            'p',
+            { class: 'small teach' },
+            'Someone worked, but nobody counted the drawer. Fix each day one of two ways:',
+          )
         : null,
       // Dec 27 (a06): each day is one row; its two forms open from it
       // w28 (a06, a08): folded, the row showed two small buttons with no words. Now the two are in view, by name.

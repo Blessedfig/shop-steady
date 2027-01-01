@@ -10,7 +10,7 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen','gift']; // 'catalog' is shared separately by count.js
   // Wave 11 (zv344 #5, #7): the app's own bookkeeping (screen counts, timings, guide ticks). They still sync, but are not
   // offered in Undo a wipe and don't count as changes waiting to send.
   const SYSTEM = ['trial','timing','guideDone'];
@@ -406,7 +406,7 @@
     let r; try { r = await sb.rpc('my_role'); } catch(e){ r = {error:e}; }
     if (r.error){
       // offline: keep the level the database gave this person last time on this device, else staff screens
-      let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)) last = x.role; } catch(e){}
+      let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)){ last = x.role; if (x.id && !A.myPay) A.myPay = {id:x.id}; if (x.name && !A.myName) A.myName = x.name; } } catch(e){} // pass 2 (p05): who this login is (id and name only, never the pay), so Home keeps their clock card
       A.myRole = last || 'staff';
       if (!last) toast('Could not check your access level yet. Showing staff screens until it connects.');
       applyRole(); throw r.error;
@@ -442,6 +442,7 @@
       yes('private_doc', 'stays')]); // rental money waits for supabase/rentals.sql
     gates.catch(() => {}); // a lost connection is thrown where the answers are used, below
     [A.myName, A.mfa, A.myPay] = await Promise.all([answer('my_name'), answer('mfa_status'), answer('my_pay')]); // my_pay: this person's own pay rate, if a manager linked their sign-in on the Team screen
+    try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role, id:(A.myPay || {}).id, name:A.myName || undefined})); } catch(e){} // pass 2 (p05): for opening offline
     // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
     if (A.mfa && A.mfa.required && !A.mfa.done && (A.mfa.listed_role === 'owner' || A.mfa.listed_role === 'manager'))
       A.fixToast({msg:'Your '+A.tierName(A.mfa.listed_role)+' screens are locked until you turn on two-step sign-in for this login. It takes about 2 minutes.', fix:'#/safety', fixText:'Set it up'});
@@ -529,8 +530,8 @@
       if (r.data == null && await removedNow()) return;
       ready = false; await init(); await pull(); A.fillSwitchers(); refresh(); };
     setInterval(() => { recheck().catch(() => {}); if (busy) return; if (document.visibilityState === 'visible') pull().then(() => waiting() && push()).catch(() => {}); else if (waiting()) push(); }, 30000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull().then(() => push()).catch(() => {}); else if (waiting()) push(); });
-    window.addEventListener('online', () => pull().then(() => push()).catch(() => push()));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ retryIn = 0; pull().then(() => push()).catch(() => {}); } else if (waiting()) push(); });
+    window.addEventListener('online', () => { retryIn = 0; pull().then(() => push()).catch(() => push()); }); // pass 2 (p05): back online sends now, not after the long wait offline built up
     window.addEventListener('pagehide', () => { if (waiting()) push(); });
   }
   // is this record (by id) on the server's copy yet? Used for the ✓ Sent marks.

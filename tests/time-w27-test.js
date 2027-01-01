@@ -151,7 +151,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await page.evaluate(() => { const S = SSApp.state(); S.payroll.runs = []; SSApp.save(true); });
     await page.evaluate(() => { SSApp.state().shifts.tsWeek = null; });
     await go('owner', '#/timesheets', 1200);
-    let t = await page.locator('main').innerText();
+    let t = await page.locator('main').textContent(); // p2: in Expert the why sits behind a "?" (still in the page)
     ok(/Employer taxes add about 11% on top \(Social Security, Medicare, unemployment; less once someone passes the yearly wage caps\)/.test(t), '4. no pay run: "about 11%", and why it can be less');
     // a saved (not yet paid) pay run whose figured employer taxes are under 11%
     const k = await page.evaluate(sam => { const S = SSApp.state(), site = S.site;
@@ -159,7 +159,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       S.payroll.runs = [{ id: 'run-w27', site, start: '2026-11-30', end: '2026-12-13', payday: '2026-12-18', rows, status: 'ready', made: new Date().toISOString() }];
       SSApp.save(true); const c = SSApp.payroll.employerCost(rows, '2026', S.payroll.runs[0]); return Math.round(c.total / 20000 * 1000) / 10; }, P.sam);
     await go('owner', '#/timesheets', 1200);
-    t = await page.locator('main').innerText();
+    t = await page.locator('main').textContent();
     ok(k < 11 && new RegExp('Employer taxes add about ' + String(k).replace('.', '\\.') + '% on top \\(from your last pay run').test(t), '4. with a pay run: its real share, about ' + k + '%');
     ok(Math.abs(SSApp_tax(await page.evaluate(() => SSApp.PAYROLL_TAX)) - k) < 0.1, '4. Money and the weekly summary use the same share');
   });

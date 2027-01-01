@@ -4556,12 +4556,15 @@
         withSales < open &&
         !c.monthsMissing.length &&
         new Date().getMonth() < 9;
-    const pace = canStretch ? (c.profit * open) / withSales : c.profit;
+    // fixp1 (p04): a new owner's tax counts only their part of the year (no stretching a part year)
+    const own = ownShare(c),
+      pace = canStretch && own === 1 ? (c.profit * open) / withSales : c.profit * own;
     return {
       withSales,
-      canStretch,
+      canStretch: canStretch && own === 1,
       pace,
-      profit: P.mode === 'sofar' ? c.profit : P.mode === 'typed' && P.profitTyped !== '' ? +P.profitTyped : pace,
+      own,
+      profit: P.mode === 'sofar' ? c.profit * own : P.mode === 'typed' && P.profitTyped !== '' ? +P.profitTyped : pace,
     };
   }
   // Paid so far for year y: payments recorded on Owner pay (or the total typed on Year-end plan), plus wages withheld.
@@ -4570,7 +4573,7 @@
   // quarter's share of the year's tax (the same share the payment table shows), never an amount saved as typed
   function shareOf(c) {
     const set = Math.max(0, planProfit(c).profit) * c.rate,
-      opened = openedFor(c.y),
+      opened = taxFrom(c.y),
       open = taxDates(c.y).map(x => !(opened && x.end <= opened)),
       nOpen = Math.max(1, open.filter(Boolean).length);
     return q => (open[q - 1] ? set / nOpen : 0);
@@ -4633,6 +4636,29 @@
     if (ys > 1800) return ys !== +y ? ys + '-01-01' : null;
     return A.demo ? '2022-01-01' : null;
   }
+  // fixp1 (p04): a new owner who bought a running store says the day (duties[site].ownedFrom, owner only). Taxes
+  // before it were the previous owner's: estimated tax and income tax count from that day, earlier ones are not asked.
+  const ownedFrom = () => ((S().duties || {})[S().site] || {}).ownedFrom || '';
+  const taxFrom = y => {
+    const o = openedFor(y),
+      w = ownedFrom();
+    return w && (!o || w > o) ? w : o;
+  };
+  // The part of year y's profit that is the new owner's: sales from the day they took over (by month, the first month
+  // by its days), or the months when no sales are typed. 1 when no day is set or it is before the year.
+  function ownShare(c) {
+    const w = ownedFrom(),
+      y = +c.y;
+    if (!w || w <= y + '-01-01') return 1;
+    if (w >= y + 1 + '-01-01') return 0;
+    const k = w.slice(0, 7),
+      dim = new Date(y, +w.slice(5, 7), 0).getDate(),
+      part = (dim - +w.slice(8) + 1) / dim,
+      ms = c.months || [],
+      wt = m => (m.k > k ? 1 : m.k === k ? part : 0),
+      all = ms.reduce((a, m) => a + (m.sales || 0), 0);
+    return all > 0 ? ms.reduce((a, m) => a + (m.sales || 0) * wt(m), 0) / all : ms.reduce((a, m) => a + wt(m), 0) / 12;
+  }
   // Anchor 11 (a02): months the store was open in year y, to one decimal (this year: up to this month). The month it
   // opened counts as the part it was open (opened Apr 12: 19 of 30 days), as on Get loan-ready. whole: calendar months
   // with any open day (a monthly bill like rent is paid for the whole first month).
@@ -4682,7 +4708,7 @@
       paidFull = paid,
       noSales = !(c.salesTotal > 0),
       unsure = !noSales && cogsLow(c),
-      opened = openedFor(n.y),
+      opened = taxFrom(n.y), // fixp1 (p04): or the day a new owner took over
       // wave 10 (zv333 #3): the year's tax is spread over the payments due after opening, so they add up to the year
       open = taxDates(n.y).map(x => !(opened && x.end <= opened)),
       nOpen = Math.max(1, open.filter(Boolean).length),
@@ -4819,7 +4845,10 @@
       // Anchor 12 (a02): only December typed for a store open all year read as the whole year's tax. Months gone by
       // with no sales typed (since it opened, or Jan 1) are named, and the figure says it is partial.
       tk = t.slice(0, 7),
-      unTyped = noSales || !c.monthsMissing ? [] : c.monthsMissing.filter(m => m.k < tk && m.k.startsWith(c.y + '')),
+      unTyped =
+        noSales || !c.monthsMissing
+          ? []
+          : c.monthsMissing.filter(m => m.k < tk && m.k.startsWith(c.y + '') && !(opened && m.k < opened.slice(0, 7))),
       typedMs = unTyped.length ? (c.months || []).filter(m => m.sales != null) : [],
       partSay = unTyped.length
         ? monthRun(unTyped) +
@@ -4923,6 +4952,12 @@
                   : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
     if (partSay && amount > 0) out.text = out.text.replace(/\(estimate/, '(partial estimate') + '. ' + partSay.trim();
+    // fixp1 (p04): counted from the day a new owner took over, and said so
+    const own = ownedFrom();
+    if (own > n.y + '-01-01' && own < n.y + 1 + '-01-01') {
+      out.ownFrom = own;
+      out.text += (/[.]$/.test(out.text) ? ' ' : '. ') + 'Counted from ' + A.fmtDate(own) + ', when you took over.';
+    }
     if (catchUp && earlier > 1) {
       const nb = due.filter(x => x !== thisQ).length;
       out.catchUp = nb;
@@ -4954,6 +4989,21 @@
     const d = taxDueFor(c, taxDates(c.y)[3]);
     if (!d.opened) d.amount = d.total; // a year gone by: its return settles the whole year
     d.pastYear = true;
+    // fixp1 (p04): a year over before the new owner took over was the previous owner's: not asked, not owed
+    if (ownedFrom() >= c.y + 1 + '-01-01') {
+      Object.assign(d, {
+        settled: true,
+        notMine: true,
+        notRec: [],
+        missed: [],
+        noData: [],
+        short: [],
+        amount: 0,
+        total: 0,
+      });
+      d.text = 'For ' + c.y + ': before you owned the store. Not yours to pay.';
+      return d;
+    }
     // Dec 27 anchor 14 (a06): the owner said the year is filed and settled: nothing is past due or owed for it
     if (filedYes(c.y)) {
       Object.assign(d, { settled: true, notRec: [], missed: [], noData: [], short: [], amount: 0, total: 0 });
@@ -5482,6 +5532,21 @@
         h('summary', { style: 'display:inline' }, 'Late fees? ›'),
         who + ' an underpayment penalty, like interest, for each day it is late. Paying now stops it growing. ',
       ),
+      // fixp1 (p03): the prior-year safe harbor, next to "short", with its source
+      sh.length || days.length
+        ? h(
+            'span',
+            { class: 'small safeharbor', style: 'display:block' },
+            'Paid at least your whole ' +
+              ((list[0] || sh[0]).y - 1) +
+              ' tax this year, in 4 parts on time (110% if your income was over $150,000)? Then there is usually no federal penalty. ',
+            h(
+              'a',
+              { href: 'https://www.irs.gov/instructions/i2210', target: '_blank', rel: 'noopener' },
+              'IRS Form 2210 instructions',
+            ),
+          )
+        : '',
       ' Paid it already? ',
     ];
   }
@@ -5621,7 +5686,26 @@
   function splitNext(d) {
     const ts = A.taxState ? A.taxState() : {};
     if (d.unsure || d.pastYear || !(d.amount > 0) || ts.noIncome || !window.Ripple) return null;
-    const sp = incSplit(d.amount),
+    // fixp1 (p03): a payment gone by and part paid keeps its own split (an IRS payment leaves the state part short), as
+    // its row says; only the rest goes by the rate's shares. It said IRS $304 · Wisconsin $65 over rows of $22 · $347.
+    const part = (d.quarters || []).filter(
+        x => x.past && !x.before && x.paid > 0 && !x.split && !x.noAmt && x.paid < x.suggest - 5 && incSplit(x.suggest),
+      ),
+      own = part.reduce(
+        (a, x) => {
+          const q = incSplit(x.suggest);
+          a.fed += Math.max(0, q.fed - (x.paid - x.paidSt));
+          a.st += Math.max(0, q.st - x.paidSt);
+          return a;
+        },
+        { fed: 0, st: 0 },
+      ),
+      rest = d.amount - own.fed - own.st,
+      r0 =
+        part.length && rest >= -1 ? incSplit(Math.max(0, rest)) || { fed: Math.round(Math.max(0, rest)), st: 0 } : null,
+      sp = r0
+        ? { fed: Math.round(own.fed) + r0.fed, st: Math.round(own.st) + r0.st, name: incSplit(1000).name }
+        : incSplit(d.amount),
       who = ts.wi || ts.picked ? ts.label : 'your state',
       when = A.fmtDate(d.date).replace(/, \d{4}$/, '') + ': ';
     return h(
@@ -5635,7 +5719,7 @@
             sp.name +
             ' about ' +
             usd(sp.st) +
-            ' (the same shares as your rate).'
+            (r0 ? ' (what each payment still needs).' : ' (the same shares as your rate).')
         : when + 'all of it is for the IRS; ' + who + ' income tax is not in this estimate until you type its rate. ',
       sp ? '' : h('a', { href: '#/books', onclick: toRate }, 'Type it ›'),
     );
@@ -5861,7 +5945,13 @@
       h(
         'table',
         { class: 't small', style: both ? 'font-size:.78rem' : null },
-        h('caption', { class: 'small muted', style: 'text-align:left' }, "Based on today's profit"),
+        h(
+          'caption',
+          { class: 'small muted', style: 'text-align:left' },
+          "Based on today's profit",
+          // fixp1 (p04): the payments before a new owner took over are not listed: say why
+          d.ownFrom && d.quarters.some(x => x.before) ? '. Earlier payments: before you owned it, not yours.' : '',
+        ),
         h(
           'thead',
           null,
@@ -6048,6 +6138,7 @@
               )
             : 0),
       ),
+      date: l.map(q => q.date).sort()[0] || '', // fixp1 (p04): the first one past due, for Today's date badge
       // "3 for 2025, 3 for 2026": a bare "Jan 15" could be either year's
       say:
         l.length === 1
@@ -6077,21 +6168,35 @@
                   href: '#/money',
                   area: 'money',
                   first: true,
+                  dueOn: od.date,
                 },
               ]
             : [];
       if (!owes(d, n) && n.date > A.addDays(t, 24)) return late;
+      // fixw42 (b03): not open yet, nothing owed: a calm line at the end, not a tax date at the top
+      if (!owes(d, n) && notOpenYet())
+        return late.concat([
+          {
+            t: 'No income tax to pay before you open. It starts after your first sales.',
+            href: '#/money',
+            area: 'money',
+            last: true,
+          },
+        ]);
       return late.concat([
         {
           t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
           href: d && d.unsure ? (unpaidSup().length ? '#/bills' : '#/books') : '#/ownerpay',
           area: 'money',
           first: n.date <= A.addDays(t, 7), // fixw40 (r07): a tax due within 7 days leads Needs you
+          dueOn: owes(d, n) ? n.date : '', // fixp1 (p04): due today: first, with a date badge
         },
       ]);
     });
 
   A.books = {
+    ownedFrom,
+    taxFrom,
     defaultRate,
     typedFor,
     typedTax,

@@ -213,6 +213,148 @@
     };
   }
 
+  // fixp1 (p04): a store that changed hands. "New owner since" is the owner's answer (Business details or the
+  // Hand-over's first step), kept in the owner-only duties area: taxes before it were the previous owner's.
+  const bare = n => String(n || '').replace(/ \(sample\)$/, '');
+  const ownedFrom = () => ((S().duties || {})[S().site] || {}).ownedFrom || '';
+  function setOwnedFrom(v) {
+    if (S().tier !== 'owner') return false;
+    if (v && !/^\d{4}-\d\d-\d\d$/.test(v)) return false;
+    if (v > isoDay(new Date())) {
+      toast('That day has not happened yet.');
+      return false;
+    }
+    const s = S(),
+      d = ((s.duties = s.duties || {})[s.site] = s.duties[s.site] || {});
+    if (v) d.ownedFrom = v;
+    else delete d.ownedFrom;
+    A.save();
+    return true;
+  }
+  // The store changed hands lately: a new owner in the last 120 days, or a store manager who left in the last 60.
+  function takeoverRecent() {
+    const t = isoDay(new Date()),
+      own = ownedFrom(),
+      team = ((S().shifts || {}).team || {})[S().site] || [],
+      mgr = team.filter(p => p.tier === 'manager' && p.left && p.left >= A.addDays(t, -60)).pop();
+    if (own && own >= A.addDays(t, -120)) return { own, who: mgr ? bare(mgr.n) : '' };
+    return mgr ? { who: bare(mgr.n), left: mgr.left } : null;
+  }
+  // One line for screens that list what is still open (bills, the safe): the app only knows what it has seen.
+  function takeoverNote(kind) {
+    if (!takeoverRecent()) return null;
+    return h(
+      'p',
+      { class: 'msg small takeovernote' },
+      kind === 'safe'
+        ? 'This is what the app has seen. The last manager may have kept the safe on paper: count it once and start from that.'
+        : 'This is what the app has seen. The last manager may have kept others on paper or in email: check the holds shelf and the mail.',
+    );
+  }
+  A.takeoverRecent = takeoverRecent;
+  A.takeoverNote = takeoverNote;
+  A.setOwnedFrom = setOwnedFrom;
+  // Today, owner: a store manager left, and nobody has written down how the store runs yet
+  if (window.SSAreas && SSAreas.needs)
+    SSAreas.needs.push(() => {
+      const r = S().tier === 'owner' ? takeoverRecent() : null;
+      if (!r || !r.who || HB().handedAt || HB().pulled) return [];
+      return [
+        {
+          t: 'Take over from ' + r.who + ': write down how the store runs (about 20 minutes) ›',
+          href: '#/handover',
+          area: 'home',
+        },
+      ];
+    });
+
+  // fixp1 (p04): what the store's own records say, for the steps a new owner can't answer from memory. Each one is
+  // shown as "found in your records, check it", never saved until the step is saved.
+  const FOUND_SAY = 'Found in your records: check it';
+  async function fromRecords() {
+    const out = {},
+      DS = A.daySales;
+    if (!DS || !DS.thisMonth) return out;
+    // last month, whole, as Money adds it up (Shopify and typed days, Expenses and the time clock)
+    const m = await DS.thisMonth(true).catch(() => null);
+    if (!m) return out;
+    const days = new Date(+m.end.slice(0, 4), +m.end.slice(5, 7), 0).getDate(),
+      payExp = (S().exp || [])
+        .filter(x => x.site === S().site && x.cat === 'Payroll' && x.date >= m.from && x.date <= m.end)
+        .reduce((a, x) => a + (+x.amt || 0), 0);
+    if (m.sales > 0 && !m.gap) out.sales = Math.round((m.sales * 7) / days);
+    if (m.rent > 0) out.rent = Math.round(m.rent);
+    if (payExp + (m.pay || 0) > 0) out.payroll = Math.round(payExp + (m.pay || 0));
+    out.month = new Date(m.from + 'T12:00:00').toLocaleString('en-US', { month: 'long' });
+    return out;
+  }
+  // Open hours from the schedule and the time clock (last 8 weeks): each day's first start and last finish, to the
+  // half hour. null when fewer than 3 days of the week have any.
+  function hoursFromShifts() {
+    const t = isoDay(new Date()),
+      from = A.addDays(t, -56),
+      sh = S().shifts || {},
+      site = S().site,
+      span = {},
+      mins = d => d.getHours() * 60 + d.getMinutes(),
+      add = (day, a, b) => {
+        if (!(b > a)) return;
+        const k = DAYKEY[new Date(day + 'T12:00:00').getDay()],
+          x = (span[k] = span[k] || [a, b]);
+        x[0] = Math.min(x[0], a);
+        x[1] = Math.max(x[1], b);
+      },
+      hm = v => {
+        const [hh, mm] = String(v || '')
+          .split(':')
+          .map(Number);
+        return hh * 60 + (mm || 0);
+      };
+    ((sh.sched || {})[site] || []).forEach(x => {
+      if (x.date && x.date >= from && x.start && x.end) add(x.date, hm(x.start), hm(x.end));
+    });
+    ((sh.punches || {})[site] || []).forEach(p => {
+      if (!p.in || !p.out) return;
+      const a = new Date(p.in),
+        b = new Date(p.out),
+        day = isoDay(a);
+      if (day >= from && day <= t && b - a < 16 * 3600e3 && isoDay(b) === day) add(day, mins(a), mins(b));
+    });
+    if (Object.keys(span).length < 3) return null;
+    const tm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const out = {};
+    DAYKEY.forEach(k => {
+      const x = span[k];
+      out[k] = x ? [tm(Math.floor(x[0] / 30) * 30), tm(Math.min(23 * 60 + 30, Math.ceil(x[1] / 30) * 30))] : null;
+    });
+    return out;
+  }
+  // Who stock was bought from: Expenses (stock bought, by payee) and the products' vendors, most money first.
+  function boughtFrom() {
+    const site = S().site,
+      year = A.addDays(isoDay(new Date()), -365),
+      by = {};
+    (S().exp || [])
+      .filter(
+        x =>
+          x.site === site &&
+          x.date >= year &&
+          /^(inventory purchases|food and ingredients)$/i.test(x.cat || '') &&
+          x.payee &&
+          !/used book seller|buyback/i.test(x.payee),
+      )
+      .forEach(x => {
+        const b = (by[x.payee] = by[x.payee] || { n: x.payee, amt: 0, items: 0 });
+        b.amt += +x.amt || 0;
+      });
+    ((S().inv && S().inv[site]) || []).forEach(i => {
+      if (!i.vendor || /^consignor|^buyback/i.test(i.vendor)) return;
+      const b = (by[i.vendor] = by[i.vendor] || { n: i.vendor, amt: 0, items: 0 });
+      b.items++;
+    });
+    return Object.values(by).sort((a, b) => b.amt - a.amt || b.items - a.items);
+  }
+
   // ---------- the hand-over steps ----------
   const STEPS = {
     takeover: ['start', 'pull', 'hours', 'openclose', 'vendors', 'regulars', 'money', 'calls', 'done'],
@@ -315,7 +457,7 @@
           ? A.sitcomAt('ramp:know', 'now')
           : null);
     if (still) v.append(still);
-    const body = h('div', { class: 'grid' });
+    const body = h('div', { class: 'grid hobody' });
     v.append(body);
     const foot = (label, onNext, o) =>
       h(
@@ -339,6 +481,12 @@
           : h('a', { class: 'btn quiet sm', href: '#/handover/' + (steps[i + 1] || 'done') }, 'Skip for now'),
       );
     (PAINT[step] || PAINT.start)(body, foot, next);
+    // fixp1 (p04): the save bar sits just above the bottom tabs, however tall large text makes them
+    requestAnimationFrame(() => {
+      const n = document.querySelector('nav.side');
+      if (n && getComputedStyle(n).position === 'fixed')
+        document.documentElement.style.setProperty('--navh', n.offsetHeight + 'px');
+    });
   }
 
   const PAINT = {};
@@ -367,6 +515,7 @@
     ];
     const pick = h('div', { class: 'grid hopick', role: 'radiogroup', 'aria-label': 'How are you starting?' });
     const draw = () => {
+      if (ownBox) ownBox.hidden = modeOf() !== 'takeover';
       pick.replaceChildren(
         ...modes.map(([id, ic, t, s]) =>
           h(
@@ -409,6 +558,24 @@
         .map(t => h('option', { value: t.id, selected: (hb.role || defRole()) === t.id }, A.tierName(t.id))),
     );
     const start = h('input', { type: 'date', value: hb.start || isoDay(new Date()) });
+    // fixp1 (p04): the owner who bought the store says the day, so Money stops asking about the old owner's taxes
+    const ownIn =
+      S().tier === 'owner'
+        ? h('input', { type: 'date', max: isoDay(new Date()), value: ownedFrom(), 'aria-label': 'New owner since' })
+        : null;
+    const ownBox = ownIn
+      ? h(
+          'label',
+          { class: 'f hoowned' },
+          'Did you buy this store? New owner since (leave empty if not)',
+          ownIn,
+          h(
+            'span',
+            { class: 'small muted' },
+            "Taxes before this day were the previous owner's: Money won't ask you about them.",
+          ),
+        )
+      : null;
     const expSel = h(
       'select',
       null,
@@ -449,6 +616,7 @@
           h('label', { class: 'f' }, 'Their first day', start),
         ),
         h('label', { class: 'f' }, 'Have they done this kind of job before?', expSel),
+        ownBox,
         h(
           'p',
           { class: 'small muted' },
@@ -464,6 +632,8 @@
             who.focus();
             return false;
           }
+          if (ownIn && modeOf() === 'takeover' && ownIn.value !== ownedFrom() && !setOwnedFrom(ownIn.value))
+            return false;
           Object.assign(hb, {
             who: n,
             role: roleSel.value,
@@ -536,6 +706,19 @@
           'In QuickBooks, export the Vendor list and the Profit and Loss by month, then add both files in Import records.',
           false,
           guide('quickbooks', 'Where to find this'),
+        ),
+        // fixp1 (p04): empty pickup, order and bill screens read as "nothing open"; the app only knows what it saw
+        row(
+          '📬',
+          'Holds, special orders and bills still open',
+          'This is what the app has seen. The last manager may have kept others on paper or in email: check the holds shelf and the mail, then add what you find.',
+          false,
+          h(
+            'span',
+            { class: 'row' },
+            h('a', { class: 'btn ghost sm', href: '#/pickup' }, 'Customer pickup'),
+            h('a', { class: 'btn ghost sm', href: '#/bills' }, 'Bills'),
+          ),
         ),
       ),
     );
@@ -650,12 +833,16 @@
   };
 
   PAINT.hours = (v, foot) => {
+    // fixp1 (p04): with no hours saved, the schedule and clock-ins say when the store is really open (not 10 to 6)
+    const seen = hoursOf() ? null : hoursFromShifts();
     const hb = HB(),
       hrs = hoursOf()
         ? JSON.parse(JSON.stringify(hoursOf()))
-        : A.facts && A.facts.weekFor
-          ? A.facts.weekFor(defaultHours())
-          : defaultHours();
+        : seen
+          ? seen
+          : A.facts && A.facts.weekFor
+            ? A.facts.weekFor(defaultHours())
+            : defaultHours();
     const grid = h('div', { class: 'hohours' });
     DAYS.forEach(([d, name]) => {
       const x = hrs[d];
@@ -679,6 +866,13 @@
           { class: 'small muted' },
           'The app uses these to show the opening list in the morning and the closing list near close.',
         ),
+        seen
+          ? h(
+              'p',
+              { class: 'small msg hofound' },
+              FOUND_SAY + '. From the schedule and clock-ins of the last 8 weeks: staff may come in before opening.',
+            )
+          : null,
         grid,
       ),
     );
@@ -875,8 +1069,18 @@
         'Tick the ones you really use. For each, how you order and on what day: that is the reorder rhythm the new person follows.',
       ),
     );
-    const using = list.filter(x => x.status === 'Active'),
-      rest = list.filter(x => x.status !== 'Active');
+    // fixp1 (p04): the vendors the store really bought from (Expenses payees and the products' vendors) come first
+    const norm = t =>
+        String(t || '')
+          .toLowerCase()
+          .replace(/\(.*?\)|^faire: |[^a-z0-9]/g, ''),
+      same = (a, b) => !!a && !!b && (a.includes(b) || b.includes(a)),
+      bought = boughtFrom(),
+      boughtOf = x => bought.find(b => same(norm(b.n), norm(x.name))),
+      using = list.filter(x => x.status === 'Active'),
+      seenL = list.filter(x => x.status !== 'Active' && boughtOf(x)),
+      rest = list.filter(x => x.status !== 'Active' && !boughtOf(x)),
+      newB = bought.filter(b => !list.some(x => same(norm(b.n), norm(x.name)))).slice(0, 8);
     const row = x => {
       const on = x.status === 'Active';
       const card = h(
@@ -966,6 +1170,54 @@
       return card;
     };
     v.append(...using.map(row));
+    if (seenL.length || newB.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card grid hofoundv' },
+          h('h2', null, 'You bought from these'),
+          h(
+            'p',
+            { class: 'small msg hofound' },
+            FOUND_SAY + ': from your products and the stock bought in Expenses. Tick the ones you still use.',
+          ),
+          ...seenL.map(row),
+          newB.length
+            ? h(
+                'div',
+                { class: 'chips' },
+                newB.map(b =>
+                  h(
+                    'button',
+                    {
+                      class: 'chip',
+                      type: 'button',
+                      onclick: () => {
+                        list.push({
+                          id: uid(),
+                          name: b.n,
+                          covers: '',
+                          how: '',
+                          terms: '',
+                          lead: 0,
+                          status: 'Active',
+                          contact: '',
+                          email: '',
+                          phone: '',
+                          min: '',
+                          notes: 'Found in your records',
+                        });
+                        A.save();
+                        A.route();
+                      },
+                    },
+                    '+ ' + b.n + (b.amt > 0 ? ' (' + money(b.amt) + ' this year)' : ''),
+                  ),
+                ),
+              )
+            : null,
+        ),
+      );
     if (rest.length)
       v.append(
         h(
@@ -1087,26 +1339,42 @@
       return;
     }
     const m = HM(),
-      founder = modeOf() === 'new';
-    const num = (k, label, hint) =>
-      h(
-        'label',
-        { class: 'f' },
-        label,
-        h('input', {
-          type: 'number',
-          min: '0',
-          step: '1',
-          inputmode: 'decimal',
-          value: m[k] || '',
-          placeholder: hint || '',
-          onchange: e => {
-            m[k] = e.target.value === '' ? '' : +e.target.value;
-            A.save();
-            drawSum();
-          },
-        }),
-      );
+      founder = modeOf() === 'new',
+      // fixp1 (p04): numbers the app already has (last month's sales, rent and staff pay), not asked again. They fill
+      // the empty boxes once Money has added them up, marked "found in your records".
+      took = {},
+      boxes = {};
+    const num = (k, label, hint) => {
+      const inp = h('input', {
+        type: 'number',
+        min: '0',
+        step: '1',
+        inputmode: 'decimal',
+        value: m[k] || '',
+        placeholder: hint || '',
+        onchange: e => {
+          m[k] = e.target.value === '' ? '' : +e.target.value;
+          delete took[k];
+          A.save();
+          drawSum();
+        },
+      });
+      const lab = h('label', { class: 'f' }, label, inp);
+      boxes[k] = [inp, lab];
+      return lab;
+    };
+    if (!founder)
+      fromRecords().then(rec => {
+        ['sales', 'rent', 'payroll'].forEach(k => {
+          const b = boxes[k];
+          if (!b || !(rec[k] > 0) || b[0].value !== '' || !(m[k] === '' || m[k] == null) || !b[0].isConnected) return;
+          b[0].value = rec[k];
+          took[k] = b[0];
+          b[1].append(
+            h('span', { class: 'small hofound' }, FOUND_SAY + (rec.month ? ' (from ' + rec.month + ')' : '')),
+          );
+        });
+      });
     v.append(
       h(
         'p',
@@ -1223,7 +1491,14 @@
       );
     }
     drawSum();
-    v.append(foot());
+    // fixp1 (p04): numbers found in the records are saved with the step, as shown (or as changed)
+    v.append(
+      foot(null, () => {
+        Object.entries(took).forEach(([k, inp]) => {
+          if (inp.value !== '' && (m[k] === '' || m[k] == null)) m[k] = +inp.value;
+        });
+      }),
+    );
   };
   // The money picture in plain words (used here and on the handbook page).
   const money = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');

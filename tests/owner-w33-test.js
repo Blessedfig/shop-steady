@@ -210,7 +210,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     ok(/^If none of these were paid: up to \$[\d,]+ owed\.$/.test(up2) || !(await page.locator('main .catchtop .yrrow').count()), '5. after Not yet, the worst case shows: "' + up2 + '"');
     await go('#/home', 6000);
     const n = (await needs()).find(x => /^Sales tax: no payment saved/.test(x.t));
-    ok(n && /I paid Q\d ›$/.test(n.t) && /^#\/money\/stpay\.\d{4}-\d\d-\d\d$/.test(n.href), '6. Today: ' + JSON.stringify(n));
+    ok(n && /I paid Q\d ›$/.test(n.t) && /^#\/money\/stfile\.\d{4}-\d\d-\d\d$/.test(n.href), '6. Today: ' + JSON.stringify(n));
     if (n) {
       await page.evaluate(h => { location.hash = h; }, n.href);
       await page.waitForTimeout(9000);

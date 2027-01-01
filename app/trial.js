@@ -85,7 +85,8 @@
     const btn = h(
       'button',
       { class: 'linkbtn small confusedbtn', type: 'button', 'aria-expanded': 'false' },
-      '😕 Something here confusing? Tell us',
+      h('span', { 'aria-hidden': 'true' }, '😕 '), // fixp2 (p06): read as "Something here confusing? Tell us"
+      'Something here confusing? Tell us',
     );
     btn.addEventListener('click', () => {
       if (open) {

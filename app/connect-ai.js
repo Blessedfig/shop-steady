@@ -51,7 +51,7 @@
   }
 
   if (demo){
-    consent({client:'Claude', store:'The Blessed Fig Tree', email:'owner@example.com', role:'owner', redirect:'https://claude.ai/api/mcp/auth_callback',
+    consent({client:'Claude', store:'Lantern Row Books', email:'owner@example.com', role:'owner', redirect:'https://claude.ai/api/mcp/auth_callback',
       allow:() => say('Demo: Claude would now be connected.'), deny:() => say('Demo: not connected.')});
     return;
   }

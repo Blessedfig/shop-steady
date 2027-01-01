@@ -53,7 +53,7 @@ const done = () => { console.log(fails ? fails + ' failed' : 'all passed'); proc
   const go = async (hash, wait) => { await page.evaluate(h => { location.hash = '#/settings'; location.hash = h; }, hash); await page.waitForTimeout(wait || 900); };
   const setState = st => page.evaluate(async st => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); await SSApp.facts.set('business.state', st); }, st);
 
-  ok(await page.evaluate(() => SSApp.setupOf('main').name === 'The Blessed Fig Tree' && SSApp.setupOf('main').named), 'the demo keeps its sample store name');
+  ok(await page.evaluate(() => SSApp.setupOf('main').name === 'Lantern Row Books' && SSApp.setupOf('main').named), 'the demo keeps its sample store name');
   await setState('OH');
   ok(await page.evaluate(() => !SSApp.taxState().wi && /check your state/i.test(SSApp.taxState().check)), 'one helper: an Ohio store is not Wisconsin, with a neutral "check your state\'s rules" line');
   await go('#/people', 1500);
@@ -93,7 +93,7 @@ const done = () => { console.log(fails ? fails + ' failed' : 'all passed'); proc
 
   // D: type it once
   await go('#/bizinfo', 1500);
-  ok(await page.locator('#bizinfo input[name=dba]').inputValue() === 'The Blessed Fig Tree', 'Business details shows the store\'s own name as the store name');
+  ok(await page.locator('#bizinfo input[name=dba]').inputValue() === 'Lantern Row Books', 'Business details shows the store\'s own name as the store name');
   await page.locator('#bizinfo input[name=phone]').fill('(715) 555-0199');
   await page.locator('#bizinfo input[name=dba]').fill('Pine Street Hardware');
   await page.locator('#bizinfo button[type=submit]').click(); await page.waitForTimeout(600);

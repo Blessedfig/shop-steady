@@ -121,6 +121,13 @@
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
+    if (A.askCharged && A.askCharged(q) && A.askLocal){ const l = A.askLocal(q); if (l) return {t:l.say(), acts:[['Open Stuck? on Ring up a sale', l.href]].concat(toOwner)}; }
+    // p2 (p07): "expert mode" found Store mode. Expert, less help, beginner, more help: the help level, with one tap to switch.
+    if (A.setHelpLevel && /\bexpert( mode)?\b|\b(less|fewer|more) (help|tips|hand-?holding)\b|\bbeginner( mode)?\b|\bi know my way\b|\bshow me around\b|\bhelp level\b/.test(s) && !/\b(tax|taxes|account\w*|lawyer|hire|hiring|pricing|appraisal)\b/.test(s)){
+      const ex = A.expertOn ? A.expertOn() : A.helpLevel() === 'expert', to = ex ? ['new', 'Show me around'] : ['expert', 'Expert (less help)'];
+      return {t:'Help level now: '+(ex ? 'I know my way (Expert: less help)' : 'Show me around')+'.\nExpert tucks tips and how-to lines behind a small "?", lets you pin tiles to Today, and adds keys on a computer (press ? to see them).\nShow me around gives a tip the first time each screen opens.\nChange it any time: Help, in the menu at the top.',
+        acts:[['Switch to '+to[1], () => { A.setHelpLevel(to[0]); toast('Help: '+to[1]+'.'); }]]}; }
     // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
     const words = s.split(/\s+/).filter(Boolean).length;
     // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.
@@ -248,7 +255,7 @@
     // Wave 6 (zv298 #3): a return with no receipt gets the short rule right here, and a button with "No receipt" picked.
     if (A.noReceipt && A.viewOn('away') && /\b(no|without( a| the)?|lost( the| their| her| his)?|forgot( the| their| her| his)?|didn'?t keep( the)?) receipts?\b/.test(s) && !/\b(we|you|the store|store) (buy|trade)\b/.test(s)){
       const r = A.noReceipt();
-      return {t:'↩️ A return with no receipt\n'+r.rule+(r.starter ? ' ('+A.STARTER_SAY.replace(/^It's /, 'This is ')+')' : '')+'\n'+r.steps.map((x, k) => (k + 1)+'. '+x).join('\n'),
+      return {t:'↩️ A return with no receipt\n'+r.rule+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? ' ('+A.STARTER_SAY.replace(/^It's /, 'This is ')+')' : '')+'\n'+r.steps.map((x, k) => (k + 1)+'. '+x).join('\n'),
         acts:[['Open it with "No receipt" picked', r.go]].concat(A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [])}; }
     if (A.VIEWS.rules && A.viewOn('rules') && (/\b(change|edit|write|add|update|set|make|fix|remove|delete)\b[^?.!]{0,30}\b(rules?|polic(y|ies))\b/.test(s) || /\b(store|shop) rules?\b|\b(where|find|see|read|list)\b[^?.!]{0,20}\brules\b/.test(s))){
       const mgr = A.RANK[S().tier] >= A.RANK.manager;
@@ -278,7 +285,7 @@
       const leadOwner = (r, sit) => { if (!r || !wantsOwner || !A.needOwnerDraft) return r;
         return Object.assign({}, r, {acts:[askOwnerAct(sit)].concat(r.acts.filter(a => a[0] !== 'Ask the owner'))}); };
       const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t);
-        return {t:sit.ic+' '+sit.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
+        return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
           acts:[['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])}; };
       const rr = sure && leadOwner(ruleReply(top), top);
       if (rr) return rr;
@@ -429,7 +436,7 @@
       wrap.append(h('section',{class:'card nextup'+(clear ? ' calm' : ''),'aria-label':'Next up'},
         h('span',{class:'nextkick'}, clear ? 'All caught up' : (x.kicker || 'Next up')),
         h('h2',{class:'nexttitle'}, clear ? 'Nothing waiting right now' : x.t),
-        why ? h('p',{class:'nextwhy'}, why) : '',
+        why ? h('p',{class:'nextwhy'+(x.teach ? ' teach' : '')}, why) : '',
         pr ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*pr.done/pr.all)+'%'})), h('a',{href:'#/ramp',class:'small'}, pr.done+' of '+pr.all+' done')) : '',
         acts.length ? h('div',{class:'row'}, acts, x.alt ? h('a',{class:x.altBtn ? 'btn ghost nextalt' : 'nextalt small',href:x.alt[1]}, x.alt[0]) : '') : ''));
     }
@@ -456,10 +463,11 @@
     }
     const where = curView(), VI = A.VIEWS[where] || {};
     const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What do you need?'}]);
-    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle'},'Ask the app'), h('span',{class:'small muted'}, S().tier === 'owner' ? 'The app answers from your store\'s own screens.' : 'The app answers. To reach the owner, use I need the owner.')),
+    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle',role:'heading','aria-level':'2'},'Ask the app'), h('span',{class:'small muted'}, S().tier === 'owner' ? 'The app answers from your store\'s own screens.' : 'The app answers. To reach the owner, use I need the owner.')),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
     sheet.hidden = false; if (fab) fab.hidden = true;
     const inp = sheet.querySelector('input');
+    // fixp2 (p06): the focus lands on the sheet's heading ("Ask the app"), read as a heading
     // Anchor 2 (a11): after Enter on Today's ask line the focus fell to the page, so a screen reader heard nothing.
     // It moves into the sheet, and the sheet's status line reads the answer out.
     if (typeof q === 'string' && q){ sheet.querySelector('.sheettitle').focus({preventScroll:true}); pn.say(q); } else if (inp && matchMedia('(pointer:fine)').matches) inp.focus();

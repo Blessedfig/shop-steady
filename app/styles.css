@@ -375,6 +375,9 @@ body.simple .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;
 .tile .badge.hot{background:var(--mustard);border-color:var(--mustard);color:var(--ink)}
 /* offline banner */
 .netbar{position:sticky;top:0;z-index:30;background:var(--amber-soft);border-bottom:2px solid var(--amber);color:var(--ink);font-weight:600;padding:.65rem max(16px,env(safe-area-inset-left));text-align:center}
+.netbar.ok{background:var(--calm-soft);border-bottom-color:var(--calm)}
+.netbar .offlist{font-weight:400;margin:.4rem auto 0;max-width:30rem;text-align:left}.netbar .offlist ul{margin:0 0 .4rem;padding-left:1.2rem}
+.offwait.warn{color:var(--amber);font-weight:600}.offwait.ok{color:var(--calm);font-weight:600}
 /* checklist: one part at a time, progress, whole row to tap */
 .cl-progress{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .75rem;margin:.2rem 0 .6rem}
 .cl-progress b{white-space:nowrap}
@@ -522,6 +525,17 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);border-radius
 .helpq{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--sky);font:800 .95rem/1 var(--display);cursor:pointer;vertical-align:middle;margin-left:.25rem;position:relative}
 .helpq::before{content:"";position:absolute;inset:-9px}
 .helpq[aria-expanded="true"]{background:var(--sky);color:#fff;border-color:var(--sky)}
+/* p2 Expert (expert.js): tucked help behind a small "?", Pin on tiles, the keys list */
+.teachdone[hidden]{display:none!important}
+.teachq{display:inline-grid;place-items:center;width:44px;height:44px;min-height:44px;margin:-10px -4px;padding:0;border:0;background:none;cursor:pointer;vertical-align:middle}
+.teachq>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--sky);font:800 .8rem/1 var(--display)}
+.teachq[aria-expanded="true"]>span{background:var(--sky);color:#fff;border-color:var(--sky)}
+.tilewrap{position:relative;display:grid}
+.tilewrap>.tile{padding-right:3.2rem}
+.tilepin{position:absolute;top:.35rem;right:.35rem;min-width:44px;min-height:32px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-size:.8rem;cursor:pointer}
+.tilepin.on{color:var(--ink);border-color:var(--line-strong)}
+.pinrowkeys{text-transform:none;letter-spacing:0;font-weight:400}
+.keyhelp kbd{display:inline-block;min-width:1.4em;padding:0 .3em;border:1px solid var(--line-strong);border-radius:4px;font:700 .85em/1.4 ui-monospace,monospace;text-align:center}
 .helpbox{background:var(--sky-soft);border-color:var(--sky-deep);box-shadow:none}
 .modeask .hocard{min-height:120px}
 .modeseg button{flex:0 1 auto}
@@ -1085,6 +1099,9 @@ li.right{font-weight:600;color:var(--pine)}
 .grid[hidden]{display:none}
 /* wave 5 (zv289), anchor 9 (a09): label.f's display beat [hidden], so I need the owner showed the start time, Who are you? and end time fields */
 label.f[hidden]{display:none}
+/* fixw42 (b02): the hold limit warning under the Hold until date */
+.holdph{display:grid;gap:.3rem;align-content:start;font-size:.88rem;font-weight:600;color:var(--muted)} /* fixp2: phone box + its tick box */
+label.f > .holdlong{color:var(--red);font-weight:600}
 /* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
 .bas-gem .bas-gem-t{font-size:1.15rem;font-weight:600;color:var(--pine);margin:.2rem 0 .6rem}
 .bas-more>summary{list-style:none;cursor:pointer;margin:.25rem 0;display:inline-flex}
@@ -1093,8 +1110,15 @@ label.f[hidden]{display:none}
 .bas-more{display:grid;gap:1rem}
 
 /* shown while the app's files arrive on a first visit */
-.firstload{display:flex;flex-direction:column;gap:.4rem;max-width:30rem;margin:20vh auto 0;padding:1.2rem 1.4rem;text-align:center;color:#2f3b33}
+.firstload{display:flex;flex-direction:column;gap:.4rem;max-width:30rem;margin:0 auto;position:relative;top:20vh;padding:1.2rem 1.4rem;text-align:center;color:#2f3b33}
 .firstload b{font-size:1.15rem}
+/* fixp1: the loading line is moved down, not pushed down by a margin (that moved the whole page: layout shift 0.39), and
+   floats over the empty page once the app shows */
+.firstload:has(~ #app:not([hidden])){position:fixed;left:0;right:0;z-index:1}
+/* fixp1: the Ask box's place on Today while its file is still on the way (areas.js askLine) */
+.askhold{min-height:calc(48px + .5rem + 2px);margin:.25rem 0 1rem}
+/* fixp1: the demo's line at the top (shell.js shows it only in the demo) */
+.demobar{max-width:none;margin:0;padding:.3rem 1rem;background:var(--mustard);color:#1B2A22;font-weight:700;font-size:.9rem;text-align:center}
 /* Critique Dec 6 (Design 4): on phones every level gets the one Menu button; View as, Help, Store, Password,
    Safety and Sign out fold behind it (they took about 300 of 844 px on an owner's phone). */
 @media (max-width:640px){
@@ -1570,8 +1594,9 @@ button.pcchip{cursor:pointer}
 @media (max-width:640px){.brand .brand-store{white-space:normal;overflow:visible}}
 /* zv292 #3: Password, Sign-in safety and Sign out are real buttons with room between them; Sign out stands apart. */
 .top .who{gap:.5rem .6rem}
-.top .who .topbtn{display:inline-flex;align-items:center;min-height:44px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 .9rem/1 var(--body);text-decoration:none;cursor:pointer}
-.top .who .topbtn:hover{background:rgba(255,255,255,.12)}
+/* fixp1 (p01): the ☰ Menu screen links sit outside .who and were green on green */
+.top :is(.who,.menulinks) .topbtn{display:inline-flex;align-items:center;min-height:44px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 .9rem/1 var(--body);text-decoration:none;cursor:pointer}
+.top :is(.who,.menulinks) .topbtn:hover{background:rgba(255,255,255,.12)}
 .top .who .signout{margin-left:1.5rem} /* anchor 22 (a08): stands apart; on a shared tablet it asks first */
 @media (max-width:640px){
   .top .who{flex-basis:100%;padding-bottom:.4rem}
@@ -1627,6 +1652,9 @@ button.pcchip{cursor:pointer}
 .card form.inday{border:1px dashed var(--line-strong);box-shadow:none;padding:.9rem}
 .card.emptyday{gap:.2rem;padding:.8rem 1.2rem}
 .card.emptyday h3,.card.emptyday .emptyline{margin:0}
+/* fixw42 (b04): the day's last row: + Note on the left, Close far right (away from + shift); the note box */
+.daybtm{justify-content:space-between;margin-top:.6rem}.daybtm .closetoggle{margin-left:auto}
+.daynotebox{margin-top:.5rem}.daynotebox input{width:100%}.daynote{display:block}
 .tellold s{color:var(--muted,#666)}
 .moredaysbtn{display:none;justify-self:start}
 form.inday:not(.moredays) .repeaton{display:none}
@@ -1650,3 +1678,32 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
 /* fixw33 (anchor 21, a12): each safety check is its own box, its buttons inside it */
 .up-safety .up-saferow{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.5rem .7rem;margin:.45rem 0}
 .up-safety .up-yours{font-weight:600}
+/* fixp1 (p01): Stuck? fixes as 1-3 short numbered steps, the full text behind More */
+.stucklist .stuckshort{list-style:decimal;margin:.2rem 0 0;padding-left:1.4rem;display:grid;gap:.15rem}
+.stucklist .stuckshort li{font-size:1.05rem;line-height:1.4}
+.stucklist .stuckmore summary{display:flex;align-items:center;font-weight:700;cursor:pointer}
+.stucklist .stuckmore p{margin:.2rem 0 0}
+
+/* fixp1 (p04): the hand-over on a phone with large text (390 wide, text 130-150%): nothing runs off the right edge,
+   step pills wrap, the save bar is slim and sits above the bottom tabs. A due-today tax gets a red badge on Today. */
+.hosteps{flex-wrap:wrap;overflow-x:visible}
+.hobody input,.hobody select,.hobody textarea{min-width:0;max-width:100%}
+.hobody button.chip{white-space:normal;text-align:left;max-width:100%;line-height:1.25}
+.hobody .btn{white-space:normal;max-width:100%}
+.hosteps a{white-space:normal;max-width:100%}
+.hohours{grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,1fr)}
+.hoowned[hidden]{display:none}
+.hofound{color:var(--sky);font-weight:600}
+.needlist .chip.duebadge{background:var(--red-soft);color:var(--red);border:1px solid var(--red)}
+.needlist li.needdue a{border-left:4px solid var(--red)}
+.stfile .stfilesteps li{margin:.35rem 0}
+@media (max-width:640px){
+  .hohours{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .hohours > .checkrow{grid-column:1/-1}
+  .hobody .horow{grid-template-columns:minmax(0,1fr)}
+  .hofoot{padding:.3rem 0;gap:.2rem .5rem}
+  .hofoot .btn{min-height:44px;padding:.35rem .9rem}
+  .hofoot a.btn.quiet{border:0;background:none;text-decoration:underline;min-height:36px;padding:0 .3rem}
+  body:not(.simple):not(.kiosk) .hofoot{bottom:calc(var(--navh,68px) + env(safe-area-inset-bottom))}
+  body:not(.simple) nav.side a{font-size:min(.78rem,3.2vw);overflow:hidden}
+}

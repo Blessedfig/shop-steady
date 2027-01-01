@@ -28,7 +28,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const ask = q => page.evaluate(async q => { const r = await SSJune.answer(q); return r.t || ''; }, q);
   for (const q of ["customer wants the owner's cell number", "can i give out the boss's phone number", 'a lady wants his personal number', "customer wants the manager's personal line"]) {
     const t = await ask(q);
-    ok(/can't give out personal numbers/.test(t) && /Follow this/.test(t), 'help answers "' + q + '" with the starter, marked');
+    ok(/can't give out personal numbers/.test(t) && !/hasn't written their own rule/.test(t), 'help answers "' + q + '" with the starter (staff: no "no rule yet" line, fixp1)');
   }
   ok(/uncomfortable/i.test(await ask('a guy keeps asking for my number')), 'asking for MY number still goes to "uncomfortable"');
   ok(/inside the owner's limits/.test(await ask('the owner is away, can I give a refund?')), 'owner-away refund question unchanged');

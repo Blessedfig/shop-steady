@@ -115,7 +115,8 @@
   }
   // toast(msg) or toast(msg, {who, mood}). A face shows only when the caller names a cast member (no unexplained character, Dec 9).
   // Wave 11 (zv344 #8): offline, signed in, a plain "Saved" says where it is saved
-  const offSaved = t => { const a = window.SSApp; if (navigator.onLine !== false || !a || a.demo || !a.sb) return t;
+  const offSaved = t => { const a = window.SSApp; if (a && a.savedWord) return a.savedWord(t); // pass 2 (p05): offline.js, also when the server can't be reached
+    if (navigator.onLine !== false || !a || a.demo || !a.sb) return t;
     if (!/^Saved\b/.test(t) || /on this device|kept here/.test(t)) return t;
     const up = 'It goes up when you\'re online.', m = /^Saved([.!:]|$)\s*/.exec(t); // w29: "Saved: Sysco $612.40 on …" too
     return m ? 'Saved on this device. ' + up + ' ' + t.slice(m[0].length) : t.replace(/^Saved\b/, 'Saved on this device').replace(/[.!]?$/, '. ' + up); };
@@ -166,7 +167,7 @@
   // (o.keep: a second note about the same item, such as "check that phone", stays beside it).
   function undoToast(text, fn, ms, label, o){
     if (!(o && o.keep)) document.querySelectorAll('#toasttray .toast:not([data-keep])').forEach(x => x.remove());
-    const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
+    const t = h('div',{class:'toast long',role:'status'}, offSaved(text)+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
     // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
     // w28 (a08): "Message cleared. Put it back", then Today at once: it followed them for 20 seconds. o.strict: any page change closes it.
@@ -277,6 +278,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(S)); full = false; }
     catch(e){ full = true; if (Date.now() - fullSaid > 60000){ fullSaid = Date.now(); try { window.SSApp.toast('This device\'s storage is full, so changes can\'t be kept on it. Stay online so they reach the shared copy, and free up space (Settings > Storage).'); } catch(_){} } }
     if (window.SSApp && window.SSApp.onSaveName) window.SSApp.onSaveName();
+    if (!localOnly && window.SSApp && window.SSApp.onSaved) window.SSApp.onSaved(); // pass 2 (p05): offline.js counts one save as one item
     if (!localOnly){ saves++; if (acted && Date.now() - acted.at < 3000) lastSave = Date.now(); if (window.SSApp && window.SSApp.onSave) window.SSApp.onSave(); }
     return !full;
   }
@@ -448,7 +450,9 @@
   const SIMPLE = [['checklists','✅','Today\'s checklist'],['ringup','🧾','Ring up a sale'],['sell','🧾','Ring up a sale'],['handoff','🔁','Note for next shift'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay'],['needowner','✋','I need the owner'],['away','🧭','Need a decision?'],
                   ['refund','↩️','Return or refund','#/away/refund','away'], // anchor 3 (a11): added last, nothing moves
-                  ['rough','😣','Rough moment with a customer?','#/away/rudeme','away']]; // anchor 14 (a11, a12): the rude-customer help, added last
+                  ['rough','😣','Rough moment with a customer?','#/away/rudeme','away'], // anchor 14 (a11, a12): the rude-customer help, added last
+                  ['signups','🎟️','Event sign-ups'], // feature 2 (Dec 31): only while an event is planned in the next 2 weeks (events.js tileGate), added last
+                  ['gift','🎁','Gift card or store credit']]; // feature 3 (Dec 31): gift.js, added last
   const SIMPLE_MORE = [['doors','🔑','Door codes'],['fast','🎤','Listen for an order'],['trace','🔎','Where is it?'],['neworder','📝','Take a customer order'],['calendar','🗓️','What\'s coming up'],['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['cardcheck','📇','Check a rewards phone number'],['turnover','🛏️','Turnover between guests'],['teamvoice','💬','Let it out: rants and ideas'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
                   ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
@@ -1058,6 +1062,7 @@
   // Offline: a plain banner says the work is safe on this device and how much is waiting to send (sync.js tells us).
   function netbar(){
     const bar = $('netbar'); if (!bar) return;
+    if (window.SSApp && window.SSApp.netbar) return window.SSApp.netbar(bar); // pass 2 (p05): offline.js lists what waits
     const sy = window.SSApp && window.SSApp.sync, off = navigator.onLine === false, failing = !!(sy && sy.failing && sy.failing());
     if (!off && !failing){ bar.hidden = true; return; }
     const w = sy && sy.changes ? sy.changes() : sy && sy.waiting ? sy.waiting() : 0, stuck = !off && w > 0;
@@ -1306,6 +1311,7 @@
     const u = !r && A.payroll && A.payroll.employerCost && runs.filter(x => x.site === S.site && x.status !== 'paid' && String(x.payday || '').slice(0, 4) === y && (x.rows || []).length)
       .sort((a, b) => String(a.payday).localeCompare(String(b.payday))).pop();
     if (u){ const g = u.rows.reduce((t, x) => t + (+x.gross || 0), 0); if (g > 0) k = A.payroll.employerCost(u.rows, y, u).total / g; }
+    if (!r && !u && A.payroll && A.payroll.ytdTax) k = A.payroll.ytdTax(y) || 0; // fixp1 (p03): wages before the app saved
     return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : null;
   } catch(e){ return null; } };
   Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => runTax() || 0.11});
@@ -1341,6 +1347,7 @@
   if (window.SSApp.demo){
     $('gate').hidden = true; $('app').hidden = false; $('whoEmail').textContent = 'Demo with sample data';
     $('signOut').textContent = 'Leave demo'; $('signOut').addEventListener('click', () => location.assign(location.pathname+'#/home')); // back to the real store
+    const db = $('demoBar'); if (db && D.DEMO){ db.textContent = D.DEMO.banner; db.hidden = false; } // fixp1: "Demo store, made-up numbers."
     const show = () => whenAll(1500).then(() => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); fillSwitchers(); route(); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
     return;

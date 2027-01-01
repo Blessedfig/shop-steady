@@ -880,9 +880,11 @@
         .filter(Boolean)
         .map(b => b[0] + ' ' + b[1])
         .join(' · ');
+    // fixw42 (b01): Net 60 moves the card (bills sort by due date), and a redraw found "Change the details" by its place
+    // in the list, so it closed under the next tap. Each card and its details are named by the account (data-part).
     const el = h(
       'details',
-      { class: 'card billacct ' + s.cls, open },
+      { class: 'card billacct ' + s.cls, open, 'data-part': a.id ? 'acct-' + a.id : null },
       h(
         'summary',
         null,
@@ -998,7 +1000,7 @@
         terms ? null : payPanel(a),
         h(
           'details',
-          null,
+          { 'data-part': a.id ? 'acctdet-' + a.id : null },
           h('summary', null, 'Change the details'),
           h(
             'div',
@@ -1208,6 +1210,11 @@
           : null,
       ),
     );
+    // fixp1 (p04): after a takeover an empty list may only mean the last manager kept the bills on paper
+    if (!list.length && A.takeoverNote) {
+      const tn = A.takeoverNote('bills');
+      if (tn) v.append(tn);
+    }
     // things that need you but aren't a bill (a declined card)
     const notes = c.billNotes.filter(n => !n.done);
     if (notes.length)

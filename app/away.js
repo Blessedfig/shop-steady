@@ -17,7 +17,7 @@
   const S = () => A.state();
   const SYN = {hurt:'injured bleeding fire smoke threat gun knife fight unconscious', faint:'dizzy faint fainted passed woozy sick ill collapse floor seizure diabetic', firstaid:'cut nosebleed bandage scrape',
       broke:'broke broken smashed shattered dropped spilled accident mess', pricetag:'price tag sticker wrong price different mismatch label zero 0.00 $0 blank no price free', giftcard:'gift card balance giftcard left',
-      coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', discount:'discount deal cheaper', refund:'refund return money back exchange',
+      coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', lowchange:'coins quarters dimes nickels pennies rolls ones fives', discount:'discount deal cheaper', refund:'refund return money back exchange',
       uncomfortable:'creepy harass number stalking flirt', ownerphone:'cell cellphone personal private mobile owner boss number call text home address', bathroom:'bathroom restroom toilet washroom lavatory loo potty pee',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
@@ -86,6 +86,7 @@
   A.splitSteps = splitSteps;
   A.stepsEl = t => { const r = splitSteps(t); if (!r.steps.length) return h('p',null, t);
     return h('div',{class:'stepsans'}, r.intro ? h('p',null, h('b',null, r.intro.replace(/:$/, ''))) : null, h('ol',{class:'gsteps',style:'font-size:1.05rem;line-height:1.5'}, r.steps.map(x => h('li',null,x)))); };
+  const NEED_CHANGE = 'Need change at the register (low on small bills and coins).'; // fixp1: Low on change
   // The store's own rule for a situation, else the starter (marked).
   A.situationInfo = id => { const st = R.SITUATIONS.find(x => x[0] === id); return st ? {id:st[0], ic:st[1], t:st[2], kind:st[3]} : null; };
   A.situationRule = id => { const st = R.SITUATIONS.find(x => x[0] === id); if (!st) return null; const key = st[4] || id;
@@ -197,6 +198,13 @@
     const noCash = /\bno cash\b|\bnot (in|as) cash\b|\bnever (give |refund )?(in )?cash\b|\bcash refunds? (are )?not\b/.test(rt);
     const creditOnly = /\b(store credit|exchanges?) only\b|\bonly (store credit|exchanges?)\b/.test(rt);
     const ruleStop = full => !r || !full ? '' : creditOnly ? 'store credit or exchanges only' : noCash && q.paid === 'cash' ? 'no cash refunds' : '';
+    // fixw42 (b02): with no receipt the clerk has only the price sticker (before tax). The box asks for that, and the
+    // credit adds the store's sales tax, unless the owner's rule says no tax ('' = the rule doesn't say: tax is added).
+    const taxRule = /\b(before|without|no|minus|less|excluding|not including)\s+(sales\s+)?tax\b|\bpre-?tax\b/.test(rt) ? 'no' : /\b(with|plus|add|adds|including|incl\.?)\s+(the\s+)?(sales\s+)?tax\b|\btax included\b/.test(rt) ? 'yes' : '';
+    st.noRec = () => q.rec === 'no' && !noRef(st.v);
+    st.taxRule = taxRule;
+    st.credit = v => { const r = A.salesTax ? +A.salesTax() || 0 : 0; v = +v || 0;
+      return !st.noRec() || !(r > 0) || taxRule === 'no' || !(v > 0) ? v : Math.round(v * (100 + r)) / 100; };
     const Q = [...(ban ? [['ban','Is it something your rule says can\'t be returned?',[['no','No'],['yes','Yes']]]] : []),['here','Did they buy it here?',[['yes','Yes'],['unsure','Not sure'],['else','Somewhere else (Amazon, another store)']]],
       ['cond','How is it?',[['new','Like new or unopened'],['used',book ? 'Looks read or used' : 'Looks used']]],
       ['when','When did they buy it?',[['in','In the last '+days+' days'],['old','Longer ago, or not sure']]],
@@ -211,13 +219,13 @@
     // How to actually do it on the register (round 5: "it says store credit but not how").
     // Wave 10 (zv338 #3): only the steps for the answer given, so a full refund doesn't read like store credit.
     const how = v => h('p',{class:'small regsteps'}, h('b',null,'On the register: '), 'once Check says yes, Orders → find the sale (name, date or receipt number) → Return → pick the item → '
-      + (v === 'full' ? 'refund it '+(RET_TO[q.paid] || 'the way they paid')+'.' : 'refund it to store credit or a gift card. No sale to find? '+giftSay(st.amt && st.amt.value)+', and write why in the note above.'));
+      + (v === 'full' ? 'refund it '+(RET_TO[q.paid] || 'the way they paid')+'.' : 'refund it to store credit or a gift card. No sale to find? '+giftSay(st.amt && st.credit(st.amt.value))+', and write why in the note above.'));
     // Wave 9 (zv326 #1): the answers are saved with the decision, in short words the owner can read
     const ANS = {ban:{no:'not an item the rule excludes', yes:'an item the store\'s rule excludes'}, here:{yes:'bought here', unsure:'not sure it was bought here', else:'bought somewhere else'}, cond:{new:'like new', used:'looks used'},
       when:{in:'in the last '+days+' days', old:'longer ago or not sure'}, rec:{yes:'receipt or found', gift:'gift receipt', no:'no receipt'}, paid:{cash:'paid cash', card:'paid by card', gift:'paid by gift card or store credit'}};
     // The pin: one result line, with the amount once it is typed below. Anchor 4 (a11): it leads with what you can do
     // ("You can do this" or "Over your limit: send it to the owner") and one next step; the rest is under Why? below.
-    const pinSay = () => { const how = st.v, amt = st.amt ? +st.amt.value || 0 : 0;
+    const pinSay = () => { const how = st.v, amt = st.amt ? st.credit(st.amt.value) : 0;
       // fixw35 (anchor 23, a11): the rule's answer, in one big line above Check, as soon as the answers decide it. The
       // line keeps its space while empty, so Check doesn't move under a finger.
       rule.replaceChildren(h('b',null,'The rule says: '+(how ? retRes(how, q.paid) : '…'))); rule.style.visibility = how ? '' : 'hidden';
@@ -239,7 +247,7 @@
         // fixw38 (anchor 26, a08): over the limit, Send is right here at once (it writes the decision down, as Check does)
         noRef(how) ? 'Say it kindly, as below.' : over ? h('span',null, overSay(amt, st.lim)+'.', logged || !st.check ? '' : [' ', h('button',{class:'btn sm sendnext',type:'button',onclick:() => st.check()},'Send to the owner ›')]) // anchor 11 (a08): once logged, the one status line is just above
         : how === 'full' && !q.paid ? 'Next: tap How did they pay?' : amt ? (st.lim && how !== 'ask' ? 'Inside your '+fmtLim('refund', st.lim)+' limit. ' : '')+'Next: tap Check my limit.'
-        : h('span',null,'Next: ', typeIt('type the total on the receipt above'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
+        : h('span',null,'Next: ', typeIt(st.noRec() ? 'type the price on the sticker above' : 'type the total on the receipt above'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
     if (st.amt) st.amt.addEventListener('input', pinSay);
     st.pinSay = pinSay;
     // w28 (a11): the answers picked, repeated in the result in short words ("Cash · receipt · like new")
@@ -251,7 +259,7 @@
     const hold = () => requestAnimationFrame(() => { if (out.isConnected && out.offsetHeight > (parseFloat(out.style.minHeight) || 0)) out.style.minHeight = out.offsetHeight+'px'; });
     const say = () => { sayNow(); hold(); };
     const sayNow = () => {
-      st.paid = q.paid; st.stop = ''; chosen();
+      st.paid = q.paid; st.stop = ''; chosen(); if (st.recSay) st.recSay();
       st.ans = Object.keys(ANS).filter(k => q[k] && (ban || k !== 'ban')).map(k => ANS[k][q[k]]).join(', ');
       if (ban && q.ban === 'yes'){ st.v = 'rule'; pinSay(); return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: your store\'s rule says this can\'t be returned. '),
         'Say kindly: "I\'m sorry, our rule is that this can\'t be returned." Show them the rule above if they ask. Don\'t give money or store credit for it.')); }
@@ -344,10 +352,11 @@
           // fixw34 (anchor 22, a11): this is the one box after a yes. It says where to do the return ("Orders" read as
           // part of this app), and a cash refund that waits for a manager while nobody is here gets a way to reach the owner.
           const rs = key === 'refund' && entry.how !== 'ask' ? retNow(entry) : null, alone = key === 'refund' ? cashAlone(entry) : null;
-          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, rs, alone, undo)); }
+          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, rs, alone, key === 'refund' && entry.how === 'credit' && A.giftRefundBtn ? A.giftRefundBtn(entry) : null, undo)); } // feature 3: Make the store credit (gift.js)
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         // Anchor 4 (a11): after the send, say when it went and where the owner's answer will show (right here)
-        const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'msg sentowner',role:'status'}, h('b',null,'✓ Sent to the owner at '+hm(entry.sent)+' (needed today).'), entry.phone ? ' Customer: '+entry.phone+'.' : '', ' ', ownerSaid(entry) ? h('b',{class:'owneranswer'}, 'Their answer: '+ownerSaid(entry)) : 'Their answer shows here.')
+        // fixp2 (p06): not read out again: the pop-up after Send says it once
+        const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'msg sentowner'}, h('b',null,'✓ Sent to the owner at '+hm(entry.sent)+' (needed today).'), entry.phone ? ' Customer: '+entry.phone+'.' : '', ' ', ownerSaid(entry) ? h('b',{class:'owneranswer'}, 'Their answer: '+ownerSaid(entry)) : 'Their answer shows here.')
           : (() => { const ph = h('input',{type:'tel',autocomplete:'off',placeholder:'If they\'ll leave it',value:(entry.id in phoneDrafts ? phoneDrafts[entry.id] : phoneDrafts['sit:'+id]) || '',oninput:() => { phoneDrafts[entry.id] = ph.value; }});
             return h('div',{class:'row'}, h('label',{class:'f'},'Customer\'s phone', ph), h('button',{class:'btn sendown',type:'button',onclick:() => {
               // the saved entry, read fresh (a sync may have swapped the list since this was drawn), so the send is kept
@@ -368,31 +377,38 @@
           // Anchor 11 (a08): "On the owner's list" and "Next: send it" read as sent and not sent. One status line.
           entry.sent ? null : h('p',{class:'small sentok'}, 'Not sent to the owner yet (written down at '+hm(entry.at)+'). Add the customer\'s phone if they\'ll leave it, then tap Send:'), sendBox, h('p',null, undo)].filter(Boolean)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
-        if (e.amt && !noRef(e.how)){ amt.value = String(e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
+        if (e.amt && !noRef(e.how)){ amt.value = String(e.sticker || e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
       { const dr = amtDrafts[id]; if (dr && Date.now() - dr.at < 2 * 36e5 && !amt.value && !note.value){ amt.value = dr.v; note.value = dr.n; } }
       // Anchor 19 (a11): with sales tax, one line under the amount (it never blocks).
       // Anchor 20 (a11): the box is tax included, so the line takes tax out instead of adding it again
       const tin = key === 'refund' ? h('span',{class:'small muted taxin',id:'taxin'},'Type the total on the receipt, tax included.') : '';
-      const taxSay = () => { if (!tin) return; const r = A.salesTax ? +A.salesTax() || 0 : 0, v = +amt.value || 0;
+      // fixw42 (b02): no receipt: the box is the sticker price, and the line says the credit with tax (or the rule's no tax)
+      const amtLab = h('span',null, key === 'discount' ? 'How much off (%)' : 'How much'), cr = v => key === 'refund' && rh.credit ? rh.credit(v) : +v || 0;
+      const taxSay = () => { if (!tin) return; const r = A.salesTax ? +A.salesTax() || 0 : 0, v = +amt.value || 0, nr = rh.noRec && rh.noRec();
+        amtLab.textContent = nr ? 'Price on the sticker' : 'How much';
+        if (nr) return tin.textContent = !(r > 0) ? 'No receipt: type the price on the sticker. No sales tax rate is set, so the credit is the sticker price.'
+          : rh.taxRule === 'no' ? (v > 0 ? 'Store credit: '+money(v)+'. Your store\'s rule says no tax added.' : 'No receipt: type the price on the sticker. Your store\'s rule says no tax added.')
+          : (v > 0 ? 'Store credit: '+money(cr(v))+' ('+money(v)+' + '+r+'% sales tax).' : 'No receipt: type the price on the sticker, before tax. The app adds the '+r+'% sales tax.')+(rh.taxRule ? '' : ' Your store\'s rule doesn\'t say, so tax is added.');
         tin.textContent = r > 0 && v > 0 ? 'Receipt total, tax included. That\'s '+money(Math.round(v * 10000 / (100 + r)) / 100)+' before tax.' : 'Type the total on the receipt, tax included.'; };
+      rh.recSay = () => { taxSay(); if (chk) chkSet(); };
       const keepDraft = () => { amtDrafts[id] = {v:amt.value, n:note.value, at:Date.now()}; taxSay(); chkSet(); }; amt.addEventListener('input', keepDraft); note.addEventListener('input', keepDraft);
       // w29 (a11): after "✓ Sent", Check lit up again and read like a step still to do. It stays off until something changes.
       // Anchor 19 (a11): a refund's Check waits for every question, and says which: "Answer: How did they pay?"
       let chk = null, touched = false; rh.changed = () => { touched = true; chkSet(); };
       const need = h('p',{class:'small chkneed',id:'chkneed-'+id,hidden:true});
       function chkSet(){ if (!chk) return; const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]), left = key === 'refund' && rh.left ? rh.left() : [];
-        chk.disabled = left.length > 0 || (!touched && !!(e && e.sent && !e.undone && (+amt.value || 0) === e.amt && note.value.trim() === (e.note || '')));
+        chk.disabled = left.length > 0 || (!touched && !!(e && e.sent && !e.undone && cr(amt.value) === e.amt && note.value.trim() === (e.note || '')));
         need.textContent = left.length ? 'Answer: '+left.join(' · ') : ''; need.hidden = !left.length; }
       // Wave 10 (zv332 #3): a manager is told what they may approve, for themselves or for a clerk who asks
       // w27 (a08): it didn't say what the clerk's own limit is. The owner sets one limit for both.
       box.append(h('p',null, L && isMgr() && !isOwner() ? 'You\'re a manager: up to '+fmtLim(key, L)+' is yours to approve, yours or a clerk\'s. A clerk\'s own limit is the same. More than that, the owner decides.'
         : L ? 'Up to '+fmtLim(key, L)+' is yours to decide. '+(a.limAt ? 'The owner set this so you don\'t have to wait.' : 'Starter limit; the owner can change it.') : 'The owner hasn\'t set a limit for this, so it needs a yes from them'+(mgrAsks ? '' : ' or '+inCharge())+'.'),
-        h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt, tin), h('label',{class:'f'},'Note', note)),
+        h('div',{class:'grid g2'}, h('label',{class:'f'}, amtLab, amt, tin), h('label',{class:'f'},'Note', note)),
         chk = h('button',{class:'btn chkbtn',type:'button','aria-describedby':'chkneed-'+id,onclick:e => { let v = +amt.value || 0;
           // An empty box after a log (zv300 #5; anchor 4 keeps the amount, but it can be cleared): the case just written
           // down (same person, 10 minutes) is the one it repeats, and the round 34 guard below still catches it
           const last = !v && !note.value.trim() && lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id] && x.by === A.me() && !x.undone && x.amt && Date.now() - Date.parse(x.at) < 10 * 6e4);
-          if (last) v = last.amt;
+          const raw = v; if (last) v = last.amt; else v = cr(v);
           if (!(v > 0)) return toast('Enter the amount');
           // Round 34 (zv167, council r73): a second tap after the page grew recorded the same decision twice.
           // Round 36 (zv178, council r77): the guard lived in memory, so after a reload the same $20 went on the list twice.
@@ -400,7 +416,7 @@
           const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)))
             // Wave 12 (a11): the same amount and answer sent under a minute ago (by anyone, any note) is asked about too
             || HB().awayLog.find(x => x.sit === id && !x.undone && x.amt === v && (x.how || null) === (rh.v || null) && Date.now() - Date.parse(x.at) < 6e4);
-          const rec = again => { delete amtDrafts[id]; if (key === 'refund') retDrop(); const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || '', stop:rh.stop || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay();
+          const rec = again => { delete amtDrafts[id]; if (key === 'refund') retDrop(); const entry = log(Object.assign({amt:v, note:nt}, !last && v !== raw ? {sticker:raw} : {}, {ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || '', stop:rh.stop || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay();
             // anchor 17 (a08): over the limit, Send sat below the screen. The Send button comes into view with the verdict.
             setTimeout(() => { const sb = out.querySelector('.sendown'); out.scrollIntoView({block:'nearest'}); if (sb) sb.scrollIntoView({block:'nearest'}); out.focus({preventScroll:true}); }, 30); }; // anchor 4 (a08): the amount stays, so the answer above still matches it (a second tap is caught below)
           if (prev){ lastRes[id] = prev.id; showRes(prev);
@@ -419,11 +435,17 @@
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);
       // No store rule yet: the app's starter, marked so nobody takes it for the owner's word (round 11, council item C).
       // Dec 27 anchor 11 (a12): someone was just yelled at. Their card starts kind; the "no rule yet" line is for managers up.
+      // fixp1 (p02): on every card, not only that one (it showed on almost every staff answer).
       const kind = id === 'rudeme', boss = A.RANK[S().tier] >= A.RANK.manager;
       if (kind) box.append(h('p',{class:'rudekind'}, h('b',null,'Sorry that happened. You did nothing wrong.')));
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
-        : h('div',null, kind && !boss ? null : h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, boss ? h('span',null,' ', h('a',{href:'#/rules/'+(key || id)},'Write the store\'s own rule ›')) : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
+        : h('div',null, !boss ? null : h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, boss ? h('span',null,' ', h('a',{href:'#/rules/'+(key || id)},'Write the store\'s own rule ›')) : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
         h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
+      // fixp1 (p02): typing a card in follows the owner's Store fact; low on change shows where the rolls are and
+      // one tap to tell the manager.
+      if (key === 'registerdown' && A.byHandLine) box.append(A.byHandLine());
+      if (key === 'declined' && A.cardByHand && A.cardByHand() === 'no' && !r) box.append(h('p',{class:'small byhand'}, h('b',null,'Typing a card in: '), 'the owner says no. Cash, another card, or hold the items.'));
+      if (key === 'lowchange') box.append(h('div',{class:'lowchange'}, A.changeWhere ? A.changeWhere() : null, A.needOwnerDraft && !boss && A.viewOn('needowner') ? h('p',null, h('button',{class:'btn ghost',type:'button',onclick:() => A.needOwnerDraft(NEED_CHANGE, true)},'Tell the manager: need change')) : null));
       // Round 37 (zv182, council r78): the money topic had nothing for a cash sale after the count-out.
       if (key === 'drawer' && A.drawerOn() && A.tillLateSteps) box.append(h('p',{class:'small latesale'}, h('b',null,'A cash sale after the drawer is counted out? '), A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
       const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
@@ -472,7 +494,7 @@
         const loc0 = A.askLocal && A.askLocal(t), loc = loc0 && !loc0.maybe ? loc0 : null; // the built-in answers (card reader down, a big bill, returns...)
         const maybe = loc0 && loc0.maybe ? loc0 : null; // council r61: a "can they / do we" question only matched by one word
         const sentLine = () => h('p',{class:'small',role:'status'}, 'Sent with "needed today" at '+A.fmtTime(new Date(lastAsk.urgentAt).toISOString())+'. The owner gets it on their phone; their answer shows under I need the owner > My questions.');
-        out.replaceChildren(h('p',{class:'msg ok askedsent',role:'status'}, h('b',null,'✓ Sent to the owner\'s list: '), '"'+t+'". Their answer shows under I need the owner > My questions.'),
+        out.replaceChildren(h('p',{class:'msg ok askedsent',role:'status'}, h('b',null,A.offline && A.offline.word() ? A.offline.word()+' ' : '✓ Sent to the owner\'s list: '), '"'+t+'". Their answer shows under I need the owner > My questions.'),
           loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : '') : '',
           // Round 13 (Dec 19, council): a word match isn't an answer. Say plainly there's no rule for this exact thing,
           // and show matches only as "maybe related", so nobody follows the wrong rule (a guest's package got the Holds rule).
@@ -537,7 +559,7 @@
     // Round 28 (zv143, zv145): "Written ✓" didn't say whether the owner would see it, so they sent it twice.
     // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
     // Dec 27 (read of v398): staff logins can read where it is kept, so not "only". Private things go to Let it out.
-    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, 'Sent to the owner ✓ The owner and managers see this. It is under My questions on ', h('a',{href:'#/needowner'},'I need the owner ›'))
+    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, (A.savedWord || String)('Sent to the owner ✓ The owner and managers see this. It is under My questions on '), h('a',{href:'#/needowner'},'I need the owner ›'))
       : h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
       h('button',{class:'linkbtn',type:'button',onclick:() => { delete noted[nk]; A.needOwnerDraft((log.topic ? log.topic+': ' : '')+said); }},'Need an answer? Ask the owner ›'));
     const n = noted[nk] && Date.now() - noted[nk].at < 2 * 36e5 ? noted[nk] : null, done = rough ? 'Sent ✓' : 'Written ✓';

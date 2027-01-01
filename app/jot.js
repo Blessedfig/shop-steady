@@ -608,6 +608,7 @@
       m = r && /up to (\d+) days?/i.exec(r.t);
     return m ? +m[1] : 3;
   };
+  A.holdDays = holdDays;
   // Round 25 (zv131): "the hobbit hold til fri" was saved as the title. The hold words go; the book stays.
   // Council r46: only a lowercase command at the start or end goes ("The Hold Steady", "Hold Me Closer" stay).
   const HW =
@@ -615,6 +616,7 @@
   const holdTitle = t => {
     const o = String(t || '');
     const c = o
+      .replace(/^\s*hold\s*:\s*(?=\S)/i, '') // fixp1 (p02): "Hold: Piranesi" is the command with a colon
       .replace(/^\s*Hold(?=\s+(?:The|A|An|My|Our|This|That)\b)\s*/, '') // round 26: "Hold The Night Circus" (zv135)
       .replace(/[\s,:;-]*\b(?:until|till|by)\s*$/i, '') // a date word left behind once the date was read
       .replace(new RegExp('^\\s*' + HW + '\\b[\\s,:;-]*'), '')
@@ -663,7 +665,8 @@
       // Round 23 (zv123, council r38): name and phone on the hold itself, so it can be found and they can be called
       hn = h('input', { type: 'text', maxlength: '80', 'aria-label': 'Hold for (name)', autocomplete: 'off' }),
       hp = h('input', { type: 'tel', maxlength: '120', 'aria-label': 'Their phone or email', autocomplete: 'off' });
-    const noPh = h('input', { type: 'checkbox' });
+    const noPh = h('input', { type: 'checkbox' }),
+      longSay = h('span', { class: 'small holdlong', role: 'status', hidden: true });
     const el = h(
       'div',
       { class: 'msg', role: 'status', hidden: true, 'data-keepopen': keepKey || 'hold' },
@@ -677,14 +680,15 @@
         'div',
         { class: 'grid g2' },
         h('label', { class: 'f' }, 'Name', hn),
+        // fixp2 (p06): the tick box has its own label, not inside the phone's (a screen reader read both as one)
         h(
-          'label',
-          { class: 'f' },
-          'Phone or email',
-          hp,
+          'div',
+          { class: 'holdph' },
+          h('label', { class: 'f' }, 'Phone or email', hp),
           h('label', { class: 'checkrow small' }, noPh, " They won't give one"),
         ),
-        h('label', { class: 'f' }, 'Hold until', until),
+        // fixw42 (b02): the hold limit warning sits under the date itself, as soon as the date passes it
+        h('label', { class: 'f' }, 'Hold until', until, longSay),
         h('label', { class: 'f' }, 'Deposit taken ($)', dep),
       ),
       note,
@@ -697,7 +701,7 @@
           {
             class: 'btn sm',
             type: 'button',
-            onclick: () => {
+            onclick: function saveHold(again) {
               const [t, n, c] = vals(),
                 o = orderFrom(t, n, c),
                 max = holdDays(),
@@ -717,9 +721,19 @@
                 .replace(new RegExp('\\s*\\bfor\\s+' + esc + '\\b', 'i'), ' ')
                 .replace(/\s+/g, ' ')
                 .trim();
+              // fixp1 (p02): a second customer got a hold on the same last copy with no word. Asked first.
+              const held = again === true || !A.heldElse ? [] : A.heldElse({ text: ttl, name: nm2, contact: ph2 });
+              if (held.length)
+                return A.undoToast(
+                  A.heldSay(held) + ' Hold another copy only if we have one.',
+                  () => saveHold(true),
+                  15000,
+                  'We have another copy: hold it',
+                );
               const s = add(ttl, nm2, ph2, {
                 hold: true,
                 holdUntil: u,
+                ...(o.whenSaid ? { said: o.whenSaid } : {}),
                 ...(paid > 0 ? { paid } : {}),
                 // council r52: cash taken after count-out sits in an envelope; the owner's list says so
                 ...(paid > 0 && A.afterCountOut && A.afterCountOut() ? { envelope: true } : {}),
@@ -769,6 +783,9 @@
       const [t, n, c] = vals(),
         o = orderFrom(t, n, c),
         max = holdDays();
+      let usedMax = false;
+      [note, longSay].forEach(x => (x.style.minHeight = ''));
+      const short = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
       until.value = o.needBy || (A.addDays ? A.addDays(localToday(), max) : '');
       // Round 39 (zv189, zv185; council r81): "hold Spy x Family 12 for Theo til Saturday" left the name empty. A hold is
       // for someone, so a capitalised name after "for" is the name (not a title word like "for Book Club").
@@ -795,46 +812,64 @@
       hp.value = o.contact || c || '';
       dep.value = o.paid ? String(o.paid) : '';
       const say = () => {
-        const long = until.value && A.addDays && until.value > A.addDays(localToday(), max);
+        const long = until.value && A.addDays && until.value > A.addDays(localToday(), max),
+          // fixp1 (p02): "Tuesday = Jan 5", read from the words, while the date is still that day
+          said = o.daySaid && until.value === o.needBy ? o.daySaid + ' = ' + short(o.needBy) : '';
+        if (usedMax && A.addDays && until.value !== A.addDays(localToday(), max)) usedMax = false;
         // Round 25 (zv131, council r46): the store's hold rule shows before saving, while the customer is still here,
         // with a one-tap way back to the limit.
         // round 26 (zv135): replaceChildren writes a bare null as the word "null"; only real parts go in
         const parts = [
-          (o.needBy
-            ? 'Read from what you typed: check the date. '
-            : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
-            (long
-              ? +dep.value > 0
-                ? // round 28 (zv145): the warning stayed after the deposit was typed
-                  "Past the store's " + max + '-day hold limit, with a deposit: OK. '
-                : "That date is past the store's " +
-                  max +
-                  '-day hold limit: ask for a deposit, or a shorter date, or ask the owner. '
-              : '') +
+          (said
+            ? said + ': check the date. '
+            : o.needBy
+              ? 'Read from what you typed: check the date. '
+              : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
             (+dep.value > 0
               ? 'Deposit read as $' +
                 (+dep.value).toFixed(2) +
                 ': check it.' +
                 (A.afterCountOut ? A.afterCountOut() : '')
               : 'No deposit read. Took one? Type it.'),
-          long && A.addDays
+          // fixp1 (p02): the button used to vanish once tapped, the buttons below moved up, and the next tap
+          // landed on "No, it's an order". It stays the same size, used.
+          (long || usedMax) && A.addDays
             ? h(
                 'button',
                 {
                   class: 'btn quiet sm holdmax',
                   type: 'button',
+                  disabled: !long,
                   onclick: () => {
+                    // the text above the buttons gets shorter: its room is kept, so nothing below moves
+                    const hs = [note, longSay].map(x => x.offsetHeight);
                     until.value = A.addDays(localToday(), max);
+                    usedMax = true;
                     say();
+                    [note, longSay].forEach((x, i) => (x.style.minHeight = hs[i] + 'px'));
                   },
                 },
-                'Use the ' + max + '-day limit',
+                long ? 'Use the ' + max + '-day limit' : max + '-day limit used ✓',
               )
             : null,
         ];
         note.replaceChildren(...parts.filter(Boolean));
+        longSay.hidden = !long && !usedMax;
+        longSay.textContent = !long
+          ? usedMax
+            ? 'Set to ' + short(until.value) + ', the ' + max + '-day limit.'
+            : ''
+          : +dep.value > 0
+            ? // round 28 (zv145): the warning stayed after the deposit was typed
+              "Past the store's " + max + '-day hold limit, with a deposit: OK.'
+            : (said ? said + ', past the ' : "That date is past the store's ") +
+              max +
+              '-day ' +
+              (said ? 'limit' : 'hold limit') +
+              ': ask for a deposit, or a shorter date, or ask the owner.';
       };
       until.onchange = say;
+      until.oninput = say;
       dep.oninput = say;
       say();
       el.hidden = false;
@@ -899,17 +934,22 @@
       /\b(deposit|paid|prepaid|pre-paid)\b/i.test(v) &&
       ((near && (near[1] || near[2])) || (amts.length === 1 ? amts[0].replace(/[^\d.]/g, '') : null));
     const m = v.match(/\bin (\d+) (days?|weeks?)\b/i),
-      wd = v.match(/\b(?:by|next|until|till|on) (mon|tues|wednes|thurs|fri|satur|sun)day\b/i),
+      // fixp1 (p02): "pick up Tuesday" was not read, so the hold got the 3-day date while the words said Tuesday
+      wd = v.match(
+        /\b(?:by|next|until|till|on|(?:pick(?:s|ing)?[\s-]?up|come(?:s|ing)? (?:in|back))(?: on| by| next)?) (mon|tues|wednes|thurs|fri|satur|sun)day\b/i,
+      ),
       md = v.match(
         /\b(?:by|until|till|on|for)?\s?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\b|\b(?:by|until|till|on) (\d{1,2})\/(\d{1,2})\b/i,
       ),
       today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local day, not UTC
-    let needBy = m && A.addDays ? A.addDays(today, +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
+    let daySaid = '',
+      needBy = m && A.addDays ? A.addDays(today, +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
     if (!needBy && /\btomorrow\b/i.test(v) && A.addDays) needBy = A.addDays(today, 1);
     if (!needBy && wd && A.addDays) {
       const want = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(wd[1].toLowerCase()),
         now = new Date(today + 'T12:00:00').getDay();
       needBy = A.addDays(today, (want - now + 7) % 7 || 7);
+      daySaid = wd[1].charAt(0).toUpperCase() + wd[1].slice(1).toLowerCase() + 'day';
     }
     if (!needBy && md) {
       const mo = md[1]
@@ -943,6 +983,12 @@
         /,?\s*(?:needs?|needed|wants? it)?(?:\s+it\b)?\s*(?:(?:by|until|till) next|by|next|until|till) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
         '',
       )
+      // fixp1 (p02): "pick up by Mon" left "pick up" in the title; the words are kept on the hold as what they said
+      .replace(
+        /,?\s*(?:(?:will|to|can|they'll|she'll|he'll)\s+)?(?:pick(?:s|ing)?[\s-]?up|come(?:s|ing)? (?:in|back))(?: on| next)? (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
+        '',
+      )
+      .replace(/,?\s*(?:(?:will|to|can)\s+)?pick(?:s|ing)?[\s-]?up\s*$/i, '')
       .replace(
         /,?\s*(?:needs?|needed|wants? it)?(?:\s+it\b)?\s*(?:by|until|till) (?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2})\b/gi,
         '',
@@ -983,6 +1029,7 @@
       paid: paid ? +paid : null,
       needBy,
       need: needBy ? 'date' : '',
+      ...(daySaid ? { daySaid, whenSaid: wd[0] } : {}),
     };
   }
   A.orderFrom = orderFrom;

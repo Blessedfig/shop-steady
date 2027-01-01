@@ -107,7 +107,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('owner', '#/away', 1200);
   t = await page.locator('main .card', { hasText: 'While you were away' }).innerText();
   ok(/✓ Full refund to their card: \$18\.99/.test(t) && /Their answers: bought here, like new/.test(t), 'owner\'s list: result line and the answers');
-  ok(/not given, ask the owner · Ask the owner: \$9\.00/.test(t), 'owner\'s list: the undecided one is marked');
+  ok(/not given, ask the owner · Ask the owner: \$9\.50/.test(t), 'owner\'s list: the undecided one is marked (fixw42: no receipt = $9 sticker + 5.5% tax)');
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();

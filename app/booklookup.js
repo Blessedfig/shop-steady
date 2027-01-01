@@ -318,31 +318,39 @@
       down: !gj && !oj && !nj,
     };
   }
-  // ask -> {items, top, say, note, ms, down}
-  async function find(ask, extra) {
-    const A = window.SSApp,
-      t0 = Date.now();
-    const qy = queryFor(ask);
-    let found = [],
-      down = false;
+  // The lists themselves: the store's server function (cached) first, the browser when that isn't set up.
+  async function lookup(qy, ask) {
+    const A = window.SSApp;
     if (A && A.demo) {
       await new Promise(r => setTimeout(r, 350)); // about what the cached server lookup takes
-      found = demoFind(ask);
-    } else {
-      let r = null;
-      if (A && A.sb) {
-        try {
-          const res = await timed(A.sb.functions.invoke('book-lookup', { body: qy }), 6000);
-          if (res && res.data && Array.isArray(res.data.found)) r = res.data;
-        } catch (e) {}
-      }
-      if (!r) r = await browserFind(qy);
-      found = r.found || [];
-      down = !!r.down;
+      return { found: demoFind(ask), down: false };
     }
-    found = found.concat((extra || []).map(x => Object.assign({ src: 'Our catalog' }, x)));
+    let r = null;
+    if (A && A.sb) {
+      try {
+        const res = await timed(A.sb.functions.invoke('book-lookup', { body: qy }), 6000);
+        if (res && res.data && Array.isArray(res.data.found)) r = res.data;
+      } catch (e) {}
+    }
+    if (!r) r = await browserFind(qy);
+    return { found: r.found || [], down: !!r.down };
+  }
+  // fixw42 (receiving, b04): one scanned ISBN -> that exact book {isbn, title, author, ...} or null.
+  async function byIsbn(raw) {
+    const i = isbn13(raw);
+    if (!i) return null;
+    const r = await lookup({ isbn: i, q: '', qn: '', newest: false }, i);
+    return merge([r.found]).find(x => x.isbn === i && x.title) || null;
+  }
+  // ask -> {items, top, say, note, ms, down}
+  async function find(ask, extra) {
+    const t0 = Date.now();
+    const qy = queryFor(ask);
+    const r = await lookup(qy, ask);
+    const down = r.down;
+    const found = r.found.concat((extra || []).map(x => Object.assign({ src: 'Our catalog' }, x)));
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     return Object.assign(decide(ask, found, today), { ms: Date.now() - t0, down: down && !found.length });
   }
-  window.SSBookLookup = Object.assign({}, api, { find, whyDown, blockedHost: () => blockedHost });
+  window.SSBookLookup = Object.assign({}, api, { find, byIsbn, whyDown, blockedHost: () => blockedHost });
 })();

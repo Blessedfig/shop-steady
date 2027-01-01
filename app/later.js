@@ -4,6 +4,7 @@
 (() => {
   if (window.STUBE && window.STUBE.hold) return; // another page is about to open (stores.js, lib/linkask.js)
   const LATER = [
+    'offline.js',
     'scan.js',
     'inventory.js',
     'receiptread.js',
@@ -167,6 +168,7 @@
     'paylink.js',
     'fastscreen.js',
     'usedin.js',
+    'gift.js',
     'oneoff.js',
     'posguide-data.js',
     'posguide.js',
@@ -198,10 +200,24 @@
     'easysetup.js',
     'lib/bringin-read.js',
     'bringin.js',
+    'expert.js',
   ];
+  // fixp1 (website demo, slow phone): Today waited for every file (about 19 s on a slow phone). Now the files load in
+  // parts, each part asked for once the one before is in, so the first ones don't share the line with the rest. Today
+  // redraws after a part: jot.js ends what its top needs (sales line, team line, who's working), knowhow.js the Ask box.
+  // The order files run in never changes: it decides menus, where cards show and what each file finds as it loads.
+  const STOPS = ['jot.js', 'knowhow.js'];
+  const parts = [];
+  LATER.forEach(f => { if (!parts.length || STOPS.includes(parts[parts.length - 1][parts[parts.length - 1].length - 1])) parts.push([]); parts[parts.length - 1].push(f); });
+  const todayIn = () => { const A = window.SSApp, f = document.activeElement;
+    if (!A || !A.route || (A.allLoaded && A.allLoaded()) || document.getElementById('firstload') || !/^#?\/?(home)?$/.test(location.hash)) return;
+    if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return;
+    A.keepTyped = true; A.route(); };
   window.SSLater = LATER;
-  let left = LATER.length;
-  const one = () => { if (--left === 0 && window.SSApp && window.SSApp.laterDone) window.SSApp.laterDone(); };
-  LATER.forEach(src => { const s = document.createElement('script'); s.src = src; s.async = false;
-    s.onload = one; s.onerror = () => { console.warn('Could not load', src); one(); }; document.head.appendChild(s); });
+  let left = LATER.length, partLeft = 0;
+  const one = () => { if (--partLeft === 0 && parts.length){ add(parts.shift()); todayIn(); }
+    if (--left === 0 && window.SSApp && window.SSApp.laterDone) window.SSApp.laterDone(); };
+  const add = list => { partLeft = list.length; list.forEach(src => { const s = document.createElement('script'); s.src = src; s.async = false;
+    s.onload = one; s.onerror = () => { console.warn('Could not load', src); one(); }; document.head.appendChild(s); }); };
+  add(parts.shift());
 })();

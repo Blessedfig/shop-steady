@@ -12,9 +12,13 @@ select public.fact_set('main', 'owner.hours_per_week', '55');
 select public.fact_set('main', 'money.margin_target', '0.5');
 select public.fact_set('main', 'hours.week', '{"mon":["10:00","18:00"],"sun":null}');
 select public.fact_set('main', 'building.ownership', '"own"');
+-- fixp1: the front desk facts (typing a card in, where the spare change is)
+select public.fact_set('main', 'money.card_by_hand', '"no"');
+select public.fact_set('main', 'money.change_where', '"Rolls in the office drawer"');
 do $$ begin
   begin perform public.fact_set('main', 'money.margin_target', '"half"'); raise exception 'took words for a percent'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
   begin perform public.fact_set('main', 'money.margin_target', '1.5'); raise exception 'took 150%% margin'; exception when others then if sqlerrm !~ 'fact-range' then raise; end if; end;
+  begin perform public.fact_set('main', 'money.card_by_hand', '"sometimes"'); raise exception 'took an unknown card choice'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
   begin perform public.fact_set('main', 'building.ownership', '"maybe"'); raise exception 'took an unknown choice'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
   begin perform public.fact_set('main', 'hours.week', '{"mon":["10","6pm"]}'); raise exception 'took bad hours'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
   begin perform public.fact_set('main', 'made.up', '1'); raise exception 'took an unknown fact'; exception when others then if sqlerrm !~ 'fact-unknown' then raise; end if; end;
@@ -48,6 +52,7 @@ select set_config('request.jwt.claims', '{"email":"desk@test.local","sub":"00000
 do $$ declare r jsonb := public.facts_read(); begin
   if not exists (select 1 from jsonb_array_elements(r->'facts') x where x->>'key' = 'hours.week') then raise exception 'staff should read open hours'; end if;
   if exists (select 1 from jsonb_array_elements(r->'facts') x where x->>'key' in ('money.margin_target','owner.hours_per_week')) then raise exception 'staff read a private fact'; end if;
+  if (select count(*) from jsonb_array_elements(r->'facts') x where x->>'key' in ('money.card_by_hand','money.change_where')) <> 2 then raise exception 'staff should read the card and spare-change facts'; end if;
   if jsonb_array_length(r->'spaces') <> 4 or jsonb_array_length(r->'routines') <> 1 then raise exception 'staff should see rooms and routines: %', r; end if;
   begin perform public.fact_set('main', 'business.city', '"Elsewhere"'); raise exception 'staff wrote a fact'; exception when others then if sqlerrm !~ 'manager-only' then raise; end if; end;
   begin perform public.space_save('{"site":"main","name":"Mine"}'); raise exception 'staff added a room'; exception when others then if sqlerrm !~ 'manager-only' then raise; end if; end;

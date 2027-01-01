@@ -161,7 +161,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     S.shifts.punches[S.site].push({ id: 'w16pu', pid: a.id, who: a.n, in: '2026-12-21T16:00:00', out: '2026-12-21T16:07:00' }); SSApp.save(true); });
   await go('#/timesheets', 4000);
   const ts = await page.locator('main').innerText();
-  const tsTot = num((ts.match(/this week costs about (\$[\d,.]+)/) || [])[1]);
+  const tsTot = num((ts.match(/(?:this week costs about|With employer taxes: about) (\$[\d,.]+)/) || [])[1]);
   // "9 h 58 min", "7 min", "26 h" to hours
   const hOf = t => { const H = /(\d+) h/.exec(t || ''), M = /(\d+) min/.exec(t || ''); return (H ? +H[1] : 0) + (M ? +M[1] / 60 : 0); };
   const tsH = (await page.locator('main table.t tbody tr').allInnerTexts()).reduce((a, x) => a + hOf(x.split('\t')[1]) + hOf(x.split('\t')[2]), 0);
