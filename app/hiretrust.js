@@ -51,7 +51,22 @@
       svc() ? s : Object.assign({}, s, D.RETAIL[s.id] || {}),
     );
   };
-  const stepDone = s => s.steps.every((_, i) => T().ticks[s.id + ':' + i]);
+  // fixp15 (p33 #6): a step part ticks itself from what was saved (job lines, scores, references, the decision)
+  const anyC = f => T().cands.some(f);
+  const AUTO = {
+    'job:0': t => !!t.job.what,
+    'job:1': t => !!t.job.musts,
+    'job:2': t => !!(t.job.lo || t.job.hi),
+    'find:2': () => anyC(c => !!c.from),
+    'interview:1': () => anyC(c => qsFor().every(q => (c.scores || {})[q[1]])),
+    'interview:2': () => anyC(c => Object.values(c.scores || {}).some(Boolean)),
+    'refs:1': () => anyC(c => (c.refs || []).some(r => r.notes)),
+    'check:0': () => anyC(c => !!(c.check && c.check.type)),
+    'their:2': () => anyC(c => !!(c.welcome && c.welcome.plan)),
+  };
+  const autoOn = k => !!(AUTO[k] && AUTO[k](T()));
+  const tickOn = k => !!T().ticks[k] || autoOn(k);
+  const stepDone = s => s.steps.every((_, i) => tickOn(s.id + ':' + i));
   const esc = s =>
     String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const store = () => (A.site() && A.site().name) || 'our business';
@@ -168,6 +183,50 @@
       ),
     );
   }
+  // fixp15 (p33 #5): the job lines, must-haves and pay range as a post to put up (window, local groups, a job board)
+  const money2 = n => '$' + (+n).toFixed(2).replace(/\.00$/, '');
+  function postText(what, musts, lo, hi) {
+    const m = String(musts || '')
+        .split(/\n|;/)
+        .map(x => x.trim().replace(/^[-•*\d.)\s]+/, ''))
+        .filter(Boolean),
+      pay = lo && hi && +hi > +lo ? money2(lo) + ' to ' + money2(hi) : lo || hi ? money2(lo || hi) : '';
+    return [
+      "We're hiring at " + store() + '!',
+      String(what || '').trim(),
+      m.length ? 'What you need:\n' + m.map(x => '- ' + x).join('\n') : '',
+      pay ? 'Pay: ' + pay + ' an hour.' : '',
+      'To apply: stop by the store and ask for the owner, or send us a message.',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+  function jobPost(f) {
+    const out = h('p', { class: 'small jobpost', style: 'white-space:pre-line' });
+    const text = () =>
+      postText(f.elements.what.value, f.elements.musts.value, f.elements.lo.value, f.elements.hi.value);
+    const show = () => {
+      out.textContent = text();
+    };
+    f.addEventListener('input', show);
+    show();
+    return h(
+      'details',
+      { class: 'card soft jobpostbox' },
+      h('summary', null, 'Your job post, ready to put up'),
+      out,
+      h(
+        'button',
+        { class: 'btn quiet sm', type: 'button', onclick: e => A.copy(text(), e.target) },
+        'Copy the job post',
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Change the boxes above and the post changes with them. Check it reads right before you post it.',
+      ),
+    );
+  }
   const TOOLS = {
     job() {
       const j = T().job;
@@ -178,14 +237,15 @@
           'label',
           { class: 'f' },
           'The job in three lines',
-          h('textarea', { name: 'what', rows: '3', maxlength: '600' }, j.what || ''),
+          // fixp15 (p33 #5): a longer box that says how much room is left, never a silent cut
+          h('textarea', { name: 'what', rows: '4', maxlength: '1000', 'data-count': '' }, j.what || ''),
         ),
         h(
           'label',
           { class: 'f' },
           'Three must-haves',
           // fixp1 (p04): a box that shows all three, not one cut-off line
-          h('textarea', { name: 'musts', rows: '3', maxlength: '200' }, j.musts || ''),
+          h('textarea', { name: 'musts', rows: '3', maxlength: '300', 'data-count': '' }, j.musts || ''),
         ),
         h(
           'label',
@@ -212,6 +272,7 @@
         };
         A.save();
         toast('Saved');
+        A.route();
       });
       const box = h('div');
       const btn = h(
@@ -231,7 +292,7 @@
         },
         '📊 See the true cost per hour',
       );
-      return h('div', null, f, btn, box);
+      return h('div', null, f, jobPost(f), btn, box);
     },
     find() {
       const t1 =
@@ -250,7 +311,14 @@
           h('p', null, t),
           h('button', { class: 'btn quiet sm', type: 'button', onclick: e => A.copy(t, e.target) }, 'Copy'),
         );
-      return h('div', null, one('Post for a local group', t1), one('Text to someone you trust', t2));
+      const j = T().job;
+      return h(
+        'div',
+        null,
+        j.what ? one('Your job post (from the job lines above)', postText(j.what, j.musts, j.lo, j.hi)) : null,
+        one('Post for a local group', t1),
+        one('Text to someone you trust', t2),
+      );
     },
     interview() {
       const qs = qsFor();
@@ -659,6 +727,12 @@
 
   // ---------- one step ----------
   const OPEN = new Map(); // steps opened or closed by hand stay that way while you work in them
+  // fixp15 (p33 #5): the step that opens by itself is picked once per visit. A save that finished a step opened the
+  // next one on the redraw, so the owner's tap on it closed it again ("wouldn't open").
+  let firstOpen = null;
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== '#/hire') firstOpen = null;
+  });
   function stepCard(s, open) {
     const done = stepDone(s),
       ex = expert();
@@ -666,13 +740,15 @@
       'div',
       null,
       s.steps.map((t, i) => {
-        const k = s.id + ':' + i;
+        const k = s.id + ':' + i,
+          auto = !T().ticks[k] && autoOn(k);
         return h(
           'label',
           { class: 'checkrow' },
           h('input', {
             type: 'checkbox',
-            checked: !!T().ticks[k],
+            checked: tickOn(k),
+            disabled: auto || null,
             onchange: e => {
               if (e.target.checked) T().ticks[k] = today();
               else delete T().ticks[k];
@@ -681,6 +757,7 @@
             },
           }),
           t,
+          auto ? h('span', { class: 'small muted autotick' }, ' ✓ from what you saved') : null,
         );
       }),
     );
@@ -802,10 +879,28 @@
           ' of ' +
           list.length +
           ' steps done' +
-          (left.length ? '. Next: ' + left[0].t + '.' : ". You're ready to hire well."),
+          (left.length ? '. Next: ' : ". You're ready to hire well."),
+        left.length
+          ? h(
+              'a',
+              {
+                href: '#/hire',
+                onclick: e => {
+                  e.preventDefault();
+                  const d = document.getElementById('hire-' + left[0].id);
+                  if (!d) return;
+                  d.open = true;
+                  d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                },
+              },
+              left[0].t,
+            )
+          : null,
+        left.length ? '.' : null,
       ),
     );
-    list.forEach(s => v.append(stepCard(s, left[0] === s)));
+    if (firstOpen == null) firstOpen = left.length ? left[0].id : '';
+    list.forEach(s => v.append(stepCard(s, s.id === firstOpen)));
     v.append(candidates());
   }
 
@@ -1202,19 +1297,7 @@
             ),
           ),
         ),
-        c.decision === 'hired'
-          ? h(
-              'p',
-              null,
-              'Welcome them in: ',
-              h('a', { href: '#/team' }, 'add them to the Team'),
-              ', then their ',
-              h('a', { href: '#/hr' }, 'HR file'),
-              ' and ',
-              h('a', { href: '#/ramp' }, 'first-days plan'),
-              '.',
-            )
-          : null,
+        c.decision === 'hired' ? welcome(c) : null,
         c.decision === 'no' && ck.type === 'cra' && ck.report && !ck.final
           ? h(
               'p',
@@ -1238,6 +1321,113 @@
           'Remove candidate',
         ),
       ),
+    );
+  }
+
+  // fixp15 (p33 #1): "Hired" starts one new-hire flow. Pay and first day are typed once here; they fill in the Team
+  // form (or the Team entry already there), the HR file's start date (so the paperwork shows due dates) and the
+  // first-days plan. The email only passes through to the Team form (kept in memory there), never saved here.
+  const teamNow = () => ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).filter(p => !p.left);
+  function welcome(c) {
+    const w = c.welcome || {},
+      p = teamNow().find(x => A.samePerson(x.n, c.n)),
+      plan = A.rampPlanOf ? A.rampPlanOf(c.n) : null,
+      nm = String(c.n).split(' ')[0],
+      rateNow = p && A.rateOn ? A.rateOn(p) : 0;
+    const f = h(
+      'form',
+      { class: 'grid welcomeform' },
+      h(
+        'label',
+        { class: 'f' },
+        'Pay ($/hour)',
+        h('input', {
+          name: 'pay',
+          type: 'text',
+          inputmode: 'decimal',
+          value: w.pay || rateNow || T().job.lo || '',
+        }),
+      ),
+      h(
+        'label',
+        { class: 'f' },
+        'First day',
+        h('input', { name: 'start', type: 'date', value: w.start || (p && p.start) || '' }),
+      ),
+      p
+        ? null
+        : h(
+            'label',
+            { class: 'f' },
+            'Their email (optional: for their own login)',
+            h('input', { name: 'em', type: 'email', maxlength: '120', autocomplete: 'off' }),
+          ),
+      h(
+        'button',
+        { class: 'btn sm', type: 'submit' },
+        p ? 'Fill in their HR file and first-days plan' : 'Add ' + nm + ' to the Team, HR file and first-days plan',
+      ),
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const d = new FormData(f),
+        pay = A.amt ? A.amt(d.get('pay')) : +d.get('pay'),
+        start = /^\d{4}-\d\d-\d\d$/.test(String(d.get('start') || '')) ? String(d.get('start')) : '';
+      if (Number.isNaN(pay) || pay < 0) return toast('Type the pay as a number, like 14.50, or leave it empty.');
+      c.welcome = Object.assign({}, w, { pay: pay || '', start, at: today() });
+      const pl = A.rampAdd
+        ? A.rampAdd({ who: c.n, tier: 'staff', track: 'staff', start: start || today(), mode: 'new' })
+        : null;
+      if (pl) c.welcome.plan = pl.id;
+      if (p) {
+        const hr = S().hr,
+          fl = ((hr.people = hr.people || {})[p.id] = hr.people[p.id] || {});
+        if (start && !fl.start) fl.start = start;
+        A.save();
+        toast(nm + "'s HR file and first-days plan are ready.");
+        return A.route();
+      }
+      A.save();
+      if (A.teamPrefill) A.teamPrefill({ n: c.n, rate: pay || '', start, em: String(d.get('em') || '').trim() });
+      toast('Filled in for ' + nm + '. Give them a PIN, then tap Add to team.');
+      location.hash = '#/team';
+    });
+    const done = (ok, txt, href, go) =>
+      h('li', null, ok ? '✓ ' : '', href ? h('a', { href }, txt) : txt, go ? [' · ', go] : null);
+    const again =
+      !p && c.welcome
+        ? h(
+            'button',
+            {
+              class: 'linkbtn small',
+              type: 'button',
+              onclick: () => {
+                if (A.teamPrefill) A.teamPrefill({ n: c.n, rate: w.pay || '', start: w.start || '' });
+                location.hash = '#/team';
+              },
+            },
+            'Add to the Team (filled in) ›',
+          )
+        : null;
+    return h(
+      'div',
+      { class: 'card soft welcome' },
+      h('b', null, 'Welcome ' + nm + ' in'),
+      h('p', { class: 'small muted' }, 'Type these once. They fill in the Team, the HR file and the first-days plan.'),
+      c.welcome || p
+        ? h(
+            'ul',
+            { class: 'small welcomelist' },
+            done(!!p, p ? 'On the Team' : 'Not on the Team yet', p ? '#/team' : '', again),
+            done(
+              !!p,
+              p ? 'HR file (new-hire papers with due dates)' : 'HR file: ready once they are on the Team',
+              p ? '#/hrfile/' + encodeURIComponent(p.id) : '',
+            ),
+            done(!!plan, plan ? 'First-days plan' : 'First-days plan: not made yet', plan ? '#/ramp/' + plan.id : ''),
+          )
+        : null,
+      f,
     );
   }
 

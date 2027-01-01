@@ -501,10 +501,19 @@
       {
         class: 'linkbtn small',
         type: 'button',
+        // fixp15 (p33 #7): it only focused the box, which still said "ourselves". Now it always shows the services;
+        // a pick sets the setup box (and says to Save) or, on a pay run, saves at once.
         onclick: () => {
-          const sel = document.querySelector('main select[name=provider], main select[name=howpay]');
-          if (sel) return sel.focus();
-          btn.replaceWith(svcPick(k => pick(k, run)));
+          const sel = document.querySelector('main select[name=provider]'),
+            sp = svcPick(k => {
+              if (!sel) return pick(k, run);
+              sel.value = k;
+              sel.dispatchEvent(new Event('change', { bubbles: true }));
+              sel.focus();
+              toast(PROVIDERS[k] + ' picked. Tap Save to keep it.');
+            });
+          btn.replaceWith(sp);
+          sp.focus();
         },
       },
       'Use a payroll service instead',

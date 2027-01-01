@@ -30,8 +30,10 @@
     qbi: 0.2, // federal qualified business income deduction (made permanent in 2025); Wisconsin has none
     wc: 1.0, // workers' comp, $ per $100 of pay: a retail store in Wisconsin often pays roughly $0.70-$2. Your policy has the real rate.
     cardFee: 2.7, // card processing, % of the sale (Shopify in person is about 2.4-2.7% plus a few cents)
+    // fixp15 (p33 #1): checked 2027-01-01 on public price pages: small-business payroll services charge a monthly base
+    // of about $40-$80 plus about $6-$12 per person. We count the low end ($49 base + $6 a person); the words give the range.
     payrollBase: 49,
-    payrollPer: 6, // Gusto Simple per month: $49 base + $6 per person
+    payrollPer: 6,
     fed: [
       [10, '10%: taxable income up to $12,400 (single)'],
       [12, '12%: $12,400 to $50,400 (single)'],
@@ -700,10 +702,16 @@
             '🧮',
             'Payroll service',
             $$(y.service / d),
-            (o.firstHire ? 'First employee: $' + RATES.payrollBase + ' a month base plus ' : '') +
-              '$' +
-              RATES.payrollPer +
-              ' a month per person (Gusto Simple). It files the taxes and W-2s for you.',
+            (o.firstHire
+              ? 'First employee: a base fee (about $40 to $80 a month; we count $' +
+                RATES.payrollBase +
+                ') plus about $' +
+                RATES.payrollPer +
+                ' to $12 a month per person.'
+              : 'About $' +
+                RATES.payrollPer +
+                ' to $12 a month for one more person. You already pay the base fee (about $40 to $80 a month).') +
+              ' It files the taxes and W-2s for you. Prices checked Jan 2027.',
             'cost',
             3,
           ),

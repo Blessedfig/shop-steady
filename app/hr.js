@@ -208,6 +208,8 @@
       return;
     }
     const f = file(p.id),
+      // fixp15 (p33 #3): the first day typed on Team (or at "Hired") is the start date until the file has its own
+      st0 = f.start || p.start || '',
       them = asThem(p),
       seen = r => !them || r.shared; // reviews and coaching: the person sees them only once shared
     v.append(head('HR file', p.n, A.tierName(p.tier)));
@@ -227,7 +229,7 @@
       'form',
       { class: 'card grid' },
       h('h2', null, 'Basics'),
-      h('label', { class: 'f' }, 'Start date', h('input', { type: 'date', name: 'start', value: f.start || '' })),
+      h('label', { class: 'f' }, 'Start date', h('input', { type: 'date', name: 'start', value: st0 })),
       h(
         'label',
         { class: 'f' },
@@ -349,10 +351,11 @@
             },
           }),
           t + (x && x.done ? ' · ' + A.fmtDate(x.at) + (x.note ? ' · ' + x.note : '') : ''),
+          !(x && x.done) && dueBy(k, st0) ? h('b', { class: 'small hrdue' }, ' · ' + dueBy(k, st0)) : null,
         ),
       );
     });
-    const i9 = i9Until(f);
+    const i9 = i9Until(Object.assign({}, f, { start: st0 }));
     if (i9) pc.append(h('p', { class: 'small' }, h('b', null, 'I-9: '), i9));
     v.append(pc);
 
@@ -793,6 +796,24 @@
     );
   }
 
+  // fixp15 (p33 #3): due dates from the first day. I-9: by the 3rd business day after it. New-hire report: Wisconsin
+  // 20 days; other states say "about" (most are 20, some shorter).
+  function dueBy(k, start) {
+    if (!start || !/^\d{4}-\d\d-\d\d$/.test(start)) return '';
+    const d = new Date(start + 'T12:00:00');
+    if (k === 'i9') {
+      for (let n = 0; n < 3;) {
+        d.setDate(d.getDate() + 1);
+        if (d.getDay() % 6) n++;
+      }
+      return 'due by ' + A.fmtDate(isoDay(d));
+    }
+    if (k === 'newhire') {
+      d.setDate(d.getDate() + 20);
+      return (A.taxState && !A.taxState().wi ? 'due by about ' : 'due by ') + A.fmtDate(isoDay(d));
+    }
+    return '';
+  }
   // I-9s are kept for 3 years after hiring or 1 year after the job ends, whichever is later, then destroyed.
   function i9Until(f) {
     if (!f.start) return '';
