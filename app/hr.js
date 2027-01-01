@@ -452,7 +452,8 @@
       toast('Review saved');
       A.route();
     });
-    rv.append(h('details', null, h('summary', null, 'Add a review'), rf));
+    // security read v465: nobody writes in their own file (the server keeps it as it was too)
+    if (!them) rv.append(h('details', null, h('summary', null, 'Add a review'), rf));
     v.append(rv);
 
     // coaching and write-ups
@@ -522,7 +523,7 @@
             h(
               'div',
               { class: 'row' },
-              !a.told
+              !a.told && !them
                 ? h(
                     'button',
                     {
@@ -537,7 +538,7 @@
                     'Mark discussed',
                   )
                 : null,
-              !a.signed
+              !a.signed && !them
                 ? h(
                     'button',
                     {
@@ -552,7 +553,7 @@
                     'Mark signed',
                   )
                 : null,
-              a.follow && !a.closed
+              a.follow && !a.closed && !them
                 ? h(
                     'button',
                     {
@@ -630,7 +631,7 @@
       A.route();
     });
     const det = h('details', null, h('summary', null, 'Add an entry'), af);
-    ac.append(det);
+    if (!them) ac.append(det);
     // Filled in from the "performance or personal?" check: the facts and the rule, ready to read over and save.
     let pre = null;
     try {

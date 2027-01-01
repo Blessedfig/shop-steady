@@ -1350,6 +1350,18 @@ revoke all on function public.owner_team_ids() from public, anon, authenticated;
 create or replace function public.team_names(ids text[]) returns text[] language sql stable security definer set search_path = public as $$
   select coalesce(array_agg(distinct t.n), '{}') from public.team_rows() t where t.id = any(ids) and coalesce(t.n, '') <> '' $$;
 revoke all on function public.team_names(text[]) from public, anon, authenticated;
+-- whose file counts as the signed-in manager's own here: their team ids; a login the team list can't place (not linked, no
+-- such name) could be any of the managers, so every manager's file is treated as theirs until it is linked on Team
+create or replace function public.hr_self_ids() returns text[] language sql stable security definer set search_path = public as $$
+  select case when public.my_own_ids() <> '{}' then public.my_own_ids()
+    else (select coalesce(array_agg(distinct t.id), '{}') from public.team_rows() t where t.id is not null and t.p ->> 'tier' = 'manager') end $$;
+revoke all on function public.hr_self_ids() from public, anon, authenticated;
+-- "shared with them" on a review or coaching entry is the owner's tick: a manager's save keeps it as it was
+create or replace function public.share_keep(ol jsonb, nl jsonb) returns jsonb language sql immutable as $$
+  select case when jsonb_typeof(nl) is distinct from 'array' then nl else (select coalesce(jsonb_agg(case when jsonb_typeof(x.value) <> 'object' then x.value else (x.value - 'shared')
+      || coalesce((select jsonb_build_object('shared', y.value -> 'shared') from jsonb_array_elements(public.list_of(ol)) y
+           where jsonb_typeof(y.value) = 'object' and y.value ? 'shared' and (y.value = x.value or y.value ->> 'id' = x.value ->> 'id') limit 1), '{}'::jsonb) end order by x.i), '[]'::jsonb)
+    from jsonb_array_elements(nl) with ordinality x(value, i)) end $$;
 -- the rows of a list the owner marked shared
 create or replace function public.shared_rows(l jsonb) returns jsonb language sql immutable as $$
   select case when jsonb_typeof(l) <> 'array' then l else (select coalesce(jsonb_agg(x.value order by x.i), '[]'::jsonb)
@@ -1373,7 +1385,7 @@ create or replace function public.hr_mask(d jsonb, mine text[], boss text[]) ret
               else p.value - 'onotes' end), '{}'::jsonb) from jsonb_each(d -> 'people') p where not p.key = any(boss))) else '{}'::jsonb end
     || case when jsonb_typeof(d -> 'calls') = 'array' then jsonb_build_object('calls', (select coalesce(jsonb_agg(c.value order by c.i), '[]'::jsonb)
          from jsonb_array_elements(d -> 'calls') with ordinality c(value, i) where not (coalesce(c.value ->> 'pid', '') = any(mine || boss) and coalesce(c.value ->> 'told', '') = ''))) else '{}'::jsonb end end $$;
--- hr after a manager's save: the owner's file and "Owner only" notes as they were; on their own file, what they weren't shown
+-- hr after a manager's save: the owner's file and "Owner only" notes as they were; on their own file, every review, coaching entry and check as it was
 create or replace function public.hr_keep(o jsonb, n jsonb, mine text[], boss text[]) returns jsonb language plpgsql immutable as $$
 declare op jsonb := case when jsonb_typeof(o -> 'people') = 'object' then o -> 'people' else '{}'::jsonb end; np jsonb; f jsonb; k text; seen jsonb := public.hr_mask(o, mine, boss);
 begin
@@ -1384,15 +1396,17 @@ begin
       np := (np - k) || coalesce((select jsonb_build_object(k, op -> k) where op ? k), '{}'::jsonb); continue;
     end if;
     if jsonb_typeof(op -> k) <> 'object' then
-      if jsonb_typeof(np -> k) = 'object' then np := np || jsonb_build_object(k, (np -> k) - 'onotes' - case when k = any(mine) then 'fair' else '' end); end if;
+      if jsonb_typeof(np -> k) = 'object' then np := np || jsonb_build_object(k, ((np -> k) - 'onotes' - case when k = any(mine) then array['fair','reviews','actions'] else '{}'::text[] end)
+        || case when k = any(mine) then '{}'::jsonb else (select coalesce(jsonb_object_agg(z, public.share_keep(null, np -> k -> z)), '{}'::jsonb) from unnest(array['reviews','actions']) z where np -> k ? z) end); end if;
       continue;
     end if;
     f := case when jsonb_typeof(np -> k) = 'object' then np -> k else '{}'::jsonb end;
     f := (f - 'onotes') || coalesce((select jsonb_build_object('onotes', op -> k -> 'onotes') where op -> k ? 'onotes'), '{}'::jsonb);
     if k = any(mine) then
-      f := (f - 'fair') || coalesce((select jsonb_build_object('fair', op -> k -> 'fair') where op -> k ? 'fair'), '{}'::jsonb);
-      if op -> k ? 'reviews' then f := f || jsonb_build_object('reviews', public.hidden_keep(op -> k -> 'reviews', seen -> 'people' -> k -> 'reviews', f -> 'reviews')); end if;
-      if op -> k ? 'actions' then f := f || jsonb_build_object('actions', public.hidden_keep(op -> k -> 'actions', seen -> 'people' -> k -> 'actions', f -> 'actions')); end if;
+      -- what is written about them is written by others: reviews, coaching and checks stay as they were, shared ones too
+      f := (f - array['fair','reviews','actions']) || (select coalesce(jsonb_object_agg(z, op -> k -> z), '{}'::jsonb) from unnest(array['fair','reviews','actions']) z where op -> k ? z);
+    else
+      f := f || (select coalesce(jsonb_object_agg(z, public.share_keep(op -> k -> z, f -> z)), '{}'::jsonb) from unnest(array['reviews','actions']) z where f ? z);
     end if;
     if np ? k or f <> '{}'::jsonb then np := np || jsonb_build_object(k, f); end if;
   end loop;
@@ -1453,8 +1467,8 @@ begin
   if r >= coalesce(public.mask_rank(k), 0) or d is null then return d; end if;
   if public.mask_keys(k, r) <> '{}' then return public.strip_keys(d, public.mask_keys(k, r)); end if;
   if k = 'exp' then return public.draws_mask(d); end if;
-  if k = 'hr' then return public.hr_mask(d, public.my_own_ids(), public.owner_team_ids()); end if;
-  if k = 'staffnotes' then return public.notes_mask(d, array_remove(public.team_names(public.my_own_ids() || public.owner_team_ids()) || lower(trim(coalesce(public.my_name(), ''))), '')); end if;
+  if k = 'hr' then return public.hr_mask(d, public.hr_self_ids(), public.owner_team_ids()); end if;
+  if k = 'staffnotes' then return public.notes_mask(d, array_remove(public.team_names(public.hr_self_ids() || public.owner_team_ids()) || lower(trim(coalesce(public.my_name(), ''))), '')); end if;
   if k = 'handmoney' then return public.plan_mask(d); end if;
   if k = 'handbook' then return public.rules_mask(d); end if;
   if jsonb_typeof(d) <> 'object' then return d; end if;
@@ -1592,7 +1606,7 @@ begin
     return new;
   end if;
   -- the owner-only parts (Jan 2 2027): as they were
-  if new.key = 'hr' then new.data := public.hr_keep(old.data, new.data, public.my_own_ids(), public.owner_team_ids()); return new; end if;
+  if new.key = 'hr' then new.data := public.hr_keep(old.data, new.data, public.hr_self_ids(), public.owner_team_ids()); return new; end if;
   if new.key = 'staffnotes' then
     new.data := public.hidden_keep(old.data, public.mask_doc('staffnotes', old.data), new.data); return new;
   end if;
