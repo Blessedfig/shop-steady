@@ -582,7 +582,7 @@
       if (p) readFile(p.file);
     };
     // fixp12 (p26): every check-in ends on a Done step: who these books are for
-    if (x.status === 'done') v.append(...doneBits(x));
+    if (x.status === 'done') v.append(...doneBits(x), ...[ownLine(x)].filter(Boolean));
     // fixp12 (p26): typed by hand with the number of an order placed in the app: fill in what was ordered
     const ord =
       x.status !== 'done' && !x.lines.some(l => l.qty) && window.SSAllIn && SSAllIn.orderFor
@@ -657,6 +657,8 @@
     // check in by scanning
     const cat = await (A.countCatalog ? A.countCatalog().catch(() => null) : null);
     const titleOf = code => {
+      const mine = ownItem({ code }); // the app's own list knows its own codes (priya 053)
+      if (mine) return mine.t;
       if (!cat) return '';
       const k = cat.codes[code];
       return k && cat.items[k] ? cat.items[k].t : '';
@@ -849,6 +851,7 @@
             reclaim(x);
             box.dataset.fixed = '1';
             if (k === 'got' || k === 'bad') track(ln, k, was, v, cf);
+            ownSync(x);
           }
           A.save();
           paint();
@@ -1188,7 +1191,9 @@
   A.claimRule = baseRule;
   // allin.js may wrap A.claimRule so the vendor's own claim window (vendors.claim_days) wins; always read through it.
   const ruleFor = ven => (A.claimRule || baseRule)(ven);
-  const deliveredOn = x => (x.arrivedAt || x.doneAt || x.at || isoDay(new Date())).slice(0, 10);
+  // priya 058: a box checked in at 9:31 PM had the next day's date (doneAt is a UTC time): read it as the store's day.
+  const dayIn = t => (/T/.test(t) ? isoDay(new Date(t)) : String(t).slice(0, 10));
+  const deliveredOn = x => dayIn(x.arrivedAt || x.doneAt || x.at || isoDay(new Date()));
   const claimDue = x => A.addDays(deliveredOn(x), ruleFor(x.ven).days);
   const daysLeft = day =>
     Math.round((new Date(day + 'T12:00:00') - new Date(isoDay(new Date()) + 'T12:00:00')) / 864e5);
@@ -1363,6 +1368,7 @@
         to: to == null ? null : to,
       };
       shipFix.claim(x, e, claimFrom);
+      ownSync(x);
       (x.fixLog = Array.isArray(x.fixLog) ? x.fixLog : []).push(e);
       return e;
     },
@@ -1487,11 +1493,78 @@
       card,
     ].filter(Boolean);
   }
+  // Round 3 (priya 053, 054): "9 good copies checked in" and Inventory still said 0. A store with no Shopify keeps its
+  // counts here (the list Ring up a sale reads), so the good items go on it once, when the box is checked in. l.inStock is
+  // what this line already added: a Received or Damaged fixed later (or taken back with Undo) moves the count by the
+  // difference, never twice. With Shopify nothing happens here: counts live there.
+  const ownCounts = () => !!(A.usesShopify && !A.usesShopify()) || !!(A.ownStock && A.ownStock());
+  const goodOf = l => Math.max(0, (l.got || 0) - (l.bad || 0));
+  function ownItem(l) {
+    if (!ownCounts()) return null;
+    const inv = (S().inv || {})[S().site] || [],
+      c = norm(l.code),
+      low = t =>
+        String(t || '')
+          .trim()
+          .toLowerCase(),
+      t = low(l.t);
+    return (
+      (c && inv.find(i => [i.sku, i.isbn, i.barcode].some(k => k && norm(k) === c))) ||
+      (t && inv.find(i => low(i.t) === t)) ||
+      null
+    );
+  }
+  // A line that matched nothing when the box was checked in stays out (l.notIn): the item may be added by hand later,
+  // with its count typed, and a fix here must not add it again.
+  function ownSync(x, first) {
+    if (!x.ownStock || x.status !== 'done') return;
+    x.lines.forEach(l => {
+      const it = l.notIn ? null : ownItem(l),
+        move = goodOf(l) - (l.inStock || 0);
+      if (first && !it && goodOf(l)) l.notIn = true;
+      if (!it || !move) return;
+      it.have = Math.max(0, (+it.have || 0) + move);
+      if ((it.cost == null || it.cost === '') && l.cost != null) it.cost = l.cost;
+      l.inStock = goodOf(l);
+      l.stocked = isoDay(new Date());
+    });
+  }
+  function ownLine(x) {
+    if (!x.ownStock) return null;
+    const n = x.lines.reduce((a, l) => a + (l.inStock || 0), 0),
+      not = x.lines.filter(l => goodOf(l) > 0 && !l.inStock);
+    return h(
+      'div',
+      { class: 'card ownadded' },
+      n
+        ? h(
+            'p',
+            null,
+            h('b', null, '✓ ' + n + ' added to your Inventory count. '),
+            'If you fix Received or Damaged below, the count follows.',
+          )
+        : null,
+      not.length
+        ? h(
+            'p',
+            null,
+            'Not in Inventory, so not counted: ' +
+              not.map(l => (l.t || l.code || 'an item') + ' ×' + goodOf(l)).join(', ') +
+              '. Add ' +
+              (not.length === 1 ? 'it' : 'them') +
+              ' there with how many you have.',
+          )
+        : null,
+      h('a', { class: 'small', href: '#/inventory' }, 'See Inventory ›'),
+    );
+  }
   function finish(x, toExp) {
+    if (ownCounts()) x.ownStock = true;
     x.lines = x.lines.filter(l => l.got || l.qty || l.bad || l.cost > 0); // fixp3 (p07): 0-copy lines not on the order go
     x.status = 'done';
     x.doneAt = new Date().toISOString();
     x.doneBy = A.me();
+    ownSync(x, true);
     {
       const p = problems(x);
       if (p.short || p.bad || p.extra) x.claimBy = claimDue(x);
@@ -1702,6 +1775,7 @@
     crushed: 'crushed or bent',
     wet: 'wet or water damaged',
     torn: 'torn or ripped',
+    broken: 'broken',
     wrong: 'the wrong item',
     missing: 'missing from the box',
   };
@@ -1804,6 +1878,10 @@
         ),
       ),
     );
+    {
+      const b = brokeCard();
+      if (b) v.append(b);
+    }
     const em = h('textarea', {
       rows: '3',
       'aria-label': 'Order or delivery email',
@@ -1884,6 +1962,72 @@
         ),
       );
     v.append(ruleCard(null));
+  }
+  // Round 3 (priya 046, 059): "3 broke, take them off the count" needed a shipment and a claim. Broke here, nobody to
+  // claim from: the item and how many, and the app's own count goes down. With Shopify the count lives there, so no card.
+  function brokeCard() {
+    const inv = ((S().inv || {})[S().site] || []).filter(i => +i.have > 0);
+    if (!ownCounts() || !inv.length) return null;
+    const t = h('input', {
+        type: 'text',
+        list: 'brokeItems',
+        maxlength: '120',
+        autocomplete: 'off',
+        'aria-label': 'What broke',
+      }),
+      n = h('input', {
+        type: 'number',
+        min: '1',
+        max: '999',
+        value: '1',
+        inputmode: 'numeric',
+        style: 'width:5em',
+        'aria-label': 'How many broke',
+      });
+    const f = h(
+      'form',
+      { class: 'card grid broke' },
+      h('h2', null, 'Broke here? Take it off the count'),
+      h('p', { class: 'small muted' }, 'For something that broke or spoiled in the store. No claim is started.'),
+      h('div', { class: 'row' }, h('label', { class: 'f' }, 'What', t), h('label', { class: 'f' }, 'How many', n)),
+      h(
+        'datalist',
+        { id: 'brokeItems' },
+        inv.slice(0, 500).map(i => h('option', { value: i.t })),
+      ),
+      h('button', { class: 'btn sm', type: 'submit' }, 'Take it off the count'),
+      can(MGR) && A.VIEWS.taxlog && A.viewOn('taxlog')
+        ? h(
+            'p',
+            { class: 'small muted' },
+            'For your taxes, ',
+            h('a', { href: '#/taxlog' }, 'note the loss under Tax records ›'),
+          )
+        : null,
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const it = ownItem({ t: t.value, code: t.value }),
+        k = Math.round(+n.value) || 0;
+      if (!it) return toast('Pick the item from the list as you type.');
+      if (!(k > 0)) return toast('Type how many broke.');
+      if (k > (+it.have || 0))
+        return toast('Inventory says you have ' + (+it.have || 0) + '. Type that many or fewer.');
+      const sku = it.sku,
+        find = () => ((S().inv || {})[S().site] || []).find(y => y === it || (sku && y.sku === sku)) || it;
+      it.have -= k;
+      (it.lost = it.lost || []).push({ at: isoDay(new Date()), n: k, by: A.me() });
+      A.save();
+      A.route();
+      A.undoToast(k + ' × ' + it.t + ' off the count. ' + it.have + ' left.', () => {
+        const y = find();
+        y.have = (+y.have || 0) + k;
+        (y.lost || []).pop();
+        A.save();
+        A.route();
+      });
+    });
+    return f;
   }
   function ruleCard(x) {
     const r = ruleFor(x && x.ven);
@@ -2214,7 +2358,10 @@
     const whyIn = h(
       'select',
       { name: 'why' },
-      Object.keys(WHY).map(k => h('option', { value: k }, WHY[k][0].toUpperCase() + WHY[k].slice(1))),
+      // things that aren't books mostly break (priya 046)
+      (!A.words || A.words().isBook ? Object.keys(WHY) : [...new Set(['broken', ...Object.keys(WHY)])]).map(k =>
+        h('option', { value: k }, WHY[k][0].toUpperCase() + WHY[k].slice(1)),
+      ),
     );
     const follow = () => {
       const l = lines.find(y => y.id === pick.value);
@@ -2282,6 +2429,7 @@
       };
       if (!c.t) return toast('Pick the item or type its title');
       if (l && c.why !== 'missing') l.bad = Math.max(l.bad || 0, c.n);
+      ownSync(x);
       x.claims.push(c);
       if (!x.claimBy) x.claimBy = due;
       A.save();
