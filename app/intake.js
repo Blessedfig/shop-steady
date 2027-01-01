@@ -395,7 +395,7 @@
       const cost = h('input',{type:'text', inputmode:'decimal', value:b.cost === '' || b.cost == null ? '' : b.cost, placeholder:'optional', 'aria-label':'What we paid', style:'max-width:7em'});
       cost.addEventListener('change', () => { b.cost = num('cost', cost.value); changed(); });
       const qty = h('input',{type:'number', min:'1', step:'1', value:b.qty || 1, 'aria-label':'Copies', style:'max-width:5em'}); qty.addEventListener('change', () => { b.qty = Math.max(1, Math.round(+qty.value || 1)); changed(); });
-      const notes = h('textarea',{rows:2, 'aria-label':'Your notes'}, b.ownerNotes || ''); notes.addEventListener('change', () => { b.ownerNotes = notes.value.trim(); A.save(); });
+      const notes = h('textarea',{rows:2, 'aria-label':'Your notes'}, b.ownerNotes || ''), keep = A.noteSaver(notes, () => b.ownerNotes, v => { b.ownerNotes = v; }); notes.addEventListener('change', () => { keep(); A.save(); });
       out.push(h('div',{class:'grid small'}, h('label',{class:'f'}, 'Final price $ ', fin), h('label',{class:'f'}, 'We paid $ ', cost), h('label',{class:'f'}, 'Copies ', qty), h('label',{class:'f'}, 'Your notes ', notes)));
       const priceNow = () => +b.finalPrice || +suggest(b, set).price || 0, sent = b.shopifyId || b.status === 'file';
       if (b.shopifyId) out.push(h('p',null, '✓ In Shopify as a draft. ', b.adminUrl ? h('a',{href:b.adminUrl, target:'_blank', rel:'noopener'}, 'Open it in Shopify') : null, ' Set it to Active there when you\'re ready to sell it.'));

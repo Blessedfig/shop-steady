@@ -218,6 +218,12 @@
           status.error = /order_mail|schema cache|does not exist/.test(error.message) ? 'setup' : error.message;
           break;
         }
+        // Round 3 (theo): "On. Last read just now" showed with no mailbox connected. Only an email that came in proves one is.
+        if (data.length) status.any = true;
+        else if (!status.any) {
+          const seen = await A.sb.from('order_mail').select('id').limit(1);
+          if (!seen.error) status.any = !!(seen.data && seen.data.length);
+        }
         if (!data.length) break;
         const done = [];
         let added = 0;
@@ -343,7 +349,9 @@
           h(
             'p',
             { class: 'small muted' },
-            'Checked every 30 minutes. ' + (status.at ? 'Last read in this app ' + A.fmtTime(status.at) + '.' : ''),
+            status.any === false
+              ? 'No email has reached the app yet. It reads them once a mailbox is connected.'
+              : 'Checked every 30 minutes. ' + (status.at ? 'Last read in this app ' + A.fmtTime(status.at) + '.' : ''),
           ),
           h(
             'div',

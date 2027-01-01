@@ -245,7 +245,8 @@
         expert() ? h('details', {class:'bp-explain'}, h('summary', {class:'small'}, 'Explain this'), ...explain) : h('div', {class:'bp-explain'}, ...explain),
         autoBox(s.auto.flatMap(k => auto(k, n, m.aud))),
         ...fields.map(x => { const t = h('textarea', {rows:'3', placeholder:x.eg, 'aria-label':x.t}, getF(x) || '');
-          t.addEventListener('change', () => { setF(x, t.value); cnt.textContent = ' · ' + filled() + ' of ' + fields.length; after(drawTop); });
+          const keep = A.noteSaver(t, () => getF(x), v => setF(x, v));
+          t.addEventListener('change', () => { keep(); cnt.textContent = ' · ' + filled() + ' of ' + fields.length; after(drawTop); });
           return h('label', {class:'f'}, h('b', null, x.t, x.need || (x.needFor || []).includes(m.aud) ? '' : h('span', {class:'small muted'}, ' (optional)')), h('span', {class:'small muted'}, x.q), t,
             x.lr ? h('span', {class:'small muted'}, 'Also on Get loan-ready\'s short plan.') : null); }),
         s.id === 'financials' ? projCard() : null,
@@ -419,7 +420,7 @@
           ...(own === 'rent' ? [inp('rent', 'Rent, a month', {ph:'e.g. 1200'}), inp('leaseEnd', 'Lease ends', {type:'date'}), h('label', {class:'f'}, 'Who fixes the roof and heat?', (() => { const s = h('select', {'aria-label':'Who fixes the roof and heat'}, ...[['','Pick one'],['landlord','The landlord'],['me','I do (check the lease)'],['split','It depends (read the lease)']].map(([k, t]) => h('option', {value:k, selected:(b.fixes || '') === k}, t))); s.onchange = () => { b.fixes = s.value; save(); }; return s; })())] :
             [inp('value', 'What it\'s worth, about', {ph:'e.g. 150000', help:'An assessment or appraisal; say which in your notes.'}), inp('owed', 'Owed on it', {ph:'e.g. 0'}), inp('mortgage', 'Mortgage payment, a month', {ph:'e.g. 0'})]),
           inp('tax', 'Property tax, a year', {ph:'e.g. 2700'}), inp('ins', 'Building insurance, a year', {ph:'e.g. 1900'}), inp('util', 'Heat, power and water, a year', {ph:'e.g. 4800'})),
-        h('label', {class:'f'}, 'Notes (assessment vs appraisal, history, quirks)', (() => { const t = h('textarea', {rows:'2', 'aria-label':'Building notes'}, b.notes || ''); t.onchange = () => { b.notes = t.value; save(); }; return t; })()),
+        h('label', {class:'f'}, 'Notes (assessment vs appraisal, history, quirks)', (() => { const t = h('textarea', {rows:'2', 'aria-label':'Building notes'}, b.notes || ''); const keep = A.noteSaver(t, () => b.notes, v => { b.notes = v; }); t.onchange = () => { keep(); save(); }; return t; })()),
         costLine());
     }
     function costLine(){

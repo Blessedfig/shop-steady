@@ -3842,6 +3842,15 @@
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = baseLists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
+  // For How it went (handoff.js): from day d to day e, who worked and how long, the opening and closing steps nobody ticked on
+  // a day someone worked (the same steps the list counts), and what was reported. No pay in it.
+  A.recapStaff = (d, e) => { if (!isMgr() || !ready2()) return {days:[], hours:[], missed:[], reports:[]};
+    const pu = punches().filter(p => p.in && dayOf(p.in) >= d && dayOf(p.in) <= e && !notOff(p)), by = new Map(), days = [...new Set(pu.map(p => dayOf(p.in)))].sort(), missed = [];
+    pu.forEach(p => { const n = bareN(whoOf(S().site, p)); by.set(n, (by.get(n) || 0) + minutesOf(p)); });
+    days.forEach(x => { const done = X().checks[S().site+':'+x] || {}; ['open', 'close'].forEach(part => { if (x === today() && part === 'close') return;
+      const L = lists()[part] || [], all = L.map((t, i) => [t, i]).filter(([t]) => !stepOff(t) && !ownStep(t)), left = all.filter(([, i]) => !tickId(done, part, i)).map(([t]) => t);
+      if (left.length) missed.push({d:x, part, done:all.length - left.length, total:all.length, left}); }); });
+    return {days, hours:[...by].map(([n, min]) => ({n, min})), missed, reports:(X().reports || []).filter(r => r.site === S().site && r.at && dayOf(r.at) >= d && dayOf(r.at) <= e)}; };
   // Dec 26 anchor 3 (a10): someone already clocked out today (and not back in): the time they left, else ''.
   const outAtToday = name => { const L = punches().filter(p => dayOf(p.in) === today() && A.samePerson(whoOf(S().site, p), name));
     if (!L.length || L.some(p => !p.out)) return ''; return clockT(L.map(p => p.out).sort().slice(-1)[0]); };

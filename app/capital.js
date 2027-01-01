@@ -904,7 +904,7 @@
     const cnt = h('span', {class:'small muted'}, ' · ' + done() + ' of ' + D().plan.length + ' filled');
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '8. A short business plan'), cnt),
       h('p', {class:'small'}, 'Nine short answers. Lenders read the first and the last most closely. The numbers come into the package from your books by themselves.'),
-      ...D().plan.map(p => { const t = h('textarea', {rows:'3', placeholder:p.eg, 'aria-label':p.t}, m.plan[p.id] || ''); t.addEventListener('change', () => { m.plan[p.id] = t.value; A.save(); cnt.textContent = ' · ' + done() + ' of ' + D().plan.length + ' filled'; });
+      ...D().plan.map(p => { const t = h('textarea', {rows:'3', placeholder:p.eg, 'aria-label':p.t}, m.plan[p.id] || ''), keep = A.noteSaver(t, () => m.plan[p.id], v => { m.plan[p.id] = v; }); t.addEventListener('change', () => { keep(); A.save(); cnt.textContent = ' · ' + done() + ' of ' + D().plan.length + ' filled'; });
         return h('label', {class:'f'}, h('b', null, p.t), h('span', {class:'small muted'}, p.q), t); }),
       h('p', {class:'small muted'}, 'Example text shows in each box until you type. ', chips(['brinckmann2010'])));
     v.append(d);

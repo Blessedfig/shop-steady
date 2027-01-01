@@ -63,9 +63,11 @@
   function stepRow(redraw, id, who, t, why, href){
     const x = X(), own = isOwner(), [ic, wt] = WHO[who] || WHO.you;
     const note = h('input',{type:'text', value:x.notes[id] || '', maxlength:'140', placeholder:'Note (e.g. done at the branch, ask the lawyer)', disabled:!own, 'aria-label':'Note for ' + t});
+    // Two owners can have this page open at once: the other one's note is kept, never written over (sync.js)
+    const keep = A.noteSaver(note, () => x.notes[id], v => { x.notes[id] = v; });
     note.addEventListener('change', () => { const v = note.value.trim();
       if (/\d{6,}/.test(v.replace(/[\s-]/g, ''))) { note.value = x.notes[id] || ''; return toast('Leave account and ID numbers out. Write where the paper is instead.'); }
-      x.notes[id] = v; A.save(true); });
+      keep(); A.save(true); });
     return h('div',{class:'card grid', style:'gap:.3rem'},
       h('label',{class:'checkrow'}, h('input',{type:'checkbox', checked:!!x.done[id], disabled:!own,
         onchange:e => { if (e.target.checked) x.done[id] = today(); else delete x.done[id]; A.save(true); redraw(); }}), h('b',null, t)),

@@ -394,7 +394,7 @@
   }
 
   function view(v){
-    v.append(head('Today', 'Waiting for your OK', 'Claude did the legwork overnight. Nothing here goes anywhere until you tap OK.'));
+    v.append(head('Today', 'Waiting for your OK', 'Drafts the app made, for you to check. Nothing here goes anywhere until you tap OK.'));
     const body = h('div',{class:'grid'}); v.append(body);
     const ui = {all:false};
     const redraw = async () => {
@@ -411,7 +411,7 @@
       const pl = postsLine(); if (pl) out.push(pl);
       const ec = pasteCard(); if (ec) out.push(ec);
       const rl = restockLine(); if (rl) out.push(rl);
-      if (!waiting.length && !orders && !pl) out.push(h('div',{class:'card'}, h('h2',null,'Nothing waiting'), h('p',{class:'small'}, 'Each night Claude looks for boxes that have likely arrived, titles to reorder, receipts and emails to answer, and drafts them here. Check back in the morning.')));
+      if (!waiting.length && !orders && !pl) out.push(h('div',{class:'card'}, h('h2',null,'Nothing waiting'), h('p',{class:'small'}, (A.ai && A.ai.mode() !== 'built' ? 'This store runs without the app\'s AI, so receipts and emails are done by hand. ' : '')+'When there is a box that has likely arrived, a title to reorder, or a receipt or email to answer, a draft shows here in the morning.')));
       const fc = fixCard(fx, d.fixes || 0, redraw); if (fc) out.push(fc);
       if (d.drafts) out.push(h('p',{class:'small'}, '✳️ ' + d.drafts + ' suggestion' + (d.drafts > 1 ? 's' : '') + ' from someone\'s own AI: ', h('a',{href:'#/connectai'}, 'decide on Connect your AI')));
       const cc = capCard(st, redraw); if (cc) out.push(cc);

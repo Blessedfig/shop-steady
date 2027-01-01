@@ -213,7 +213,7 @@
       'You\'re never expected to take abuse. Stepping away is allowed.',
       'A calm handoff ends most of these, and the owner decides if that customer is welcome back.',
       'Not a discipline rule. Write down what happened so the owner can follow up.'],
-    ['returns', 'Customers', 'Like new or unopened, within 30 days: a full refund the way they paid. Longer than that, or it looks read: store credit. Not sure? Use Need a decision? or ask the owner.',
+    ['returns', 'Customers', 'Like new or unopened, within 30 days: a full refund the way they paid. Longer than that, no receipt, or it looks read: store credit. Not sure? Use Need a decision? or ask the owner.',
       'Knowing the rule lets you say yes or no kindly, without calling anyone.',
       'Fair, steady returns keep regulars coming back and stop the few who take advantage.',
       'Not a discipline rule: if you weren\'t sure, write it down and the owner looks at it later.'],

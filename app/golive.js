@@ -125,7 +125,7 @@
       box.append(h('div',{class:'card'+(n ? '' : ' ok')},
         h('h2',null, n ? n+' step'+(n > 1 ? 's' : '')+' left for you' : 'All set for you.'),
         !n && techLeft ? h('p',{class:'small'},'Whoever set up your app still has '+techLeft+' step'+(techLeft > 1 ? 's' : '')+' (below). The store works without them.') : null,
-        ours() ? h('p',{class:'small'}, 'The database, updates and AI are already set up for you. You need no account for any of them.') : null,
+        ours() ? h('p',{class:'small oursay'}, (st.fn && st.fn.keys && allSet(st.fn.keys.ai) ? 'The database, updates and AI are already set up for you.' : 'The database and updates are already set up for you.'+(st.fn && st.fn.keys ? ' The AI isn\'t on yet. That part is ours, and every screen works by hand until then.' : ''))+' You need no account for any of them.') : null,
         // w30 (a01): one plain line on where records live (sync.js saves them on the server; the server keeps no backups)
         live() ? h('p',{class:'small gosafe'}, 'Your store\'s records are saved on '+(ours() ? 'our' : 'your store\'s')+' server, so every signed-in phone sees them. ', h('a',{href:'#/backups'},'Download a copy'),' is an extra copy for you.') : null,
         st.db && st.db.applied_at ? h('p',{class:'small muted'},'Database last updated '+A.fmtTime(st.db.applied_at)+'.') : null,
