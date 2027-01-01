@@ -153,7 +153,7 @@ const htmlToText = (h: string) =>
 // ---------- who sent it ----------
 // A mailbox search for "usbank.com" can also find that text in a name or inside a longer domain, so the sender is checked
 // here too. The address is the part in the last < >; the name in front of it is whatever the sender typed.
-// app/mailwatch.js checks the same way (tests/mailbox-fn-test.mjs runs both on the same list).
+// A line that lists a second sender counts as nobody. app/mailwatch.js checks the same way (tests/mailbox-fn-test.mjs runs both on the same list).
 export function addressOf(from: unknown): string {
   const s = String(from ?? "")
     .replace(/&lt;/g, "<")
@@ -161,14 +161,20 @@ export function addressOf(from: unknown): string {
     .trim();
   const m = /<([^<>]*)>$/.exec(s);
   const a = (m ? m[1] : s).trim().toLowerCase();
+  const name = m ? s.slice(0, m.index).replace(/"(?:[^"\\]|\\.)*"/g, " ") : "";
+  const others = name.match(/[^\s@,;:"()]+@[^\s@,;:"()]+/g) ?? [];
+  if (/[<>]/.test(name) || others.some(x => x.split("@")[1].toLowerCase() !== a.split("@")[1])) return "";
   return /^[^\s@<>,;:"()]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(a) ? a : "";
 }
+// Addresses these shops lend to their sellers and buyers: the words in that mail are a stranger's, not the shop's.
+const LENT = ["marketplace.amazon.com", "members.ebay.com"];
 // who: a domain ("faire.com", also mail.faire.com) or one whole address ("automated@airbnb.com").
 export function isFrom(from: unknown, who: string): boolean {
   const a = addressOf(from),
-    d = a.split("@")[1] ?? "";
+    d = a.split("@")[1] ?? "",
+    at = (x: string) => d === x || d.endsWith("." + x);
   who = who.toLowerCase();
-  return !!a && (who.includes("@") ? a === who : d === who || d.endsWith("." + who));
+  return !!a && (who.includes("@") ? a === who : at(who)) && !LENT.some(at);
 }
 
 // ---------- Zoho Mail (read only) ----------
@@ -275,7 +281,11 @@ async function gmail() {
         (m.payload?.headers ?? []).find((x: { name: string }) => x.name.toLowerCase() === n)?.value ?? "";
       const b = bodyOf(m.payload);
       return {
-        sender: hd("from"),
+        // a mail with two From lines is from nobody we know
+        sender:
+          (m.payload?.headers ?? []).filter((x: { name: string }) => x.name.toLowerCase() === "from").length === 1
+            ? hd("from")
+            : "",
         subject: hd("subject"),
         at: Number(m.internalDate) || Date.now(),
         body: b.html || b.text,
@@ -435,6 +445,28 @@ Deno.serve(async req => {
     /* the other steps still run */
   }
   if (!mail) return json({ kept, skipped: "Zoho Mail is not connected" });
+  // One check at a time from here, so two at once can't read the same email twice or go past the day's limit. The turn is
+  // a row whose time is moved on in one step; one that stopped halfway gives its turn up after 10 minutes.
+  const TURN = "mailbox-turn",
+    free = new Date(0).toISOString();
+  await admin.from("ok_seen").upsert({ ref: TURN, at: free }, { onConflict: "ref", ignoreDuplicates: true });
+  const { data: turn } = await admin
+    .from("ok_seen")
+    .update({ at: new Date().toISOString() })
+    .eq("ref", TURN)
+    .lt("at", new Date(Date.now() - 6e5).toISOString())
+    .select("ref");
+  if (!turn?.length) return json({ kept, skipped: "Another check is running" });
+  try {
+    return json({ kept, ...(await readShipping(admin, mail)) });
+  } finally {
+    await admin.from("ok_seen").update({ at: free }).eq("ref", TURN);
+  }
+});
+
+// The timer's steps 1 and 2 (top of this file).
+// deno-lint-ignore no-explicit-any
+async function readShipping(admin: any, mail: any) {
   let read = 0,
     matched = 0,
     ai = 0;
@@ -517,8 +549,8 @@ Deno.serve(async req => {
   };
   const AUTO =
     /ticket|received your|we have received|thank you for (contacting|reaching)|out of (the )?office|closure|automatic|auto-?reply|do not reply/i;
-  for (const d of [...new Set((watch ?? []).map(w => w.domain))]) {
-    const vid = watch!.find(w => w.domain === d)!.vendor_id;
+  for (const d of [...new Set<string>((watch ?? []).map((w: { domain: string }) => w.domain))]) {
+    const vid = watch!.find((w: { domain: string }) => w.domain === d)!.vendor_id;
     for (const m of await mail.search("sender:" + d)) {
       if (Number(m.receivedTime) < since || !isFrom(m.fromAddress, d)) continue;
       await file(
@@ -531,8 +563,8 @@ Deno.serve(async req => {
   for (const m of await mail.search("sender:mailer-daemon")) {
     if (Number(m.receivedTime) < since) continue;
     const to = /([\w.+-]+@([\w-]+\.[\w.-]+))/.exec(String(m.summary ?? ""));
-    const w = to && (watch ?? []).find(x => x.domain === to[2].toLowerCase().replace(/\.+$/, ""));
+    const w = to && (watch ?? []).find((x: { domain: string }) => x.domain === to[2].toLowerCase().replace(/\.+$/, ""));
     if (w) await file({ ...m, subject: "Bounced: " + to![1] }, w.vendor_id, "bounce");
   }
-  return json({ read, matched, filed, kept });
-});
+  return { read, matched, filed };
+}

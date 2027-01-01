@@ -30,21 +30,31 @@
       .replace(/\s+/g, ' ');
 
   // ---------- who sent it ----------
-  // The address in the last < >; the name in front of it is whatever the sender typed. The mailbox function checks the
-  // same way before it keeps an email (tests/mailbox-fn-test.mjs runs both on the same list).
+  // The address in the last < >; the name in front of it is whatever the sender typed. A line that lists a second sender
+  // counts as nobody. The mailbox function checks the same way before it keeps an email (tests/mailbox-fn-test.mjs runs both
+  // on the same list).
   function addressOf(from) {
     const s = String(from == null ? '' : from)
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
       .trim();
     const m = /<([^<>]*)>$/.exec(s),
-      a = (m ? m[1] : s).trim().toLowerCase();
+      a = (m ? m[1] : s).trim().toLowerCase(),
+      name = m ? s.slice(0, m.index).replace(/"(?:[^"\\]|\\.)*"/g, ' ') : '';
+    if (
+      /[<>]/.test(name) ||
+      (name.match(/[^\s@,;:"()]+@[^\s@,;:"()]+/g) || []).some(x => x.split('@')[1].toLowerCase() !== a.split('@')[1])
+    )
+      return '';
     return /^[^\s@<>,;:"()]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(a) ? a : '';
   }
+  // Addresses these shops lend to their sellers and buyers: the words in that mail are a stranger's, not the shop's.
+  const LENT = ['marketplace.amazon.com', 'members.ebay.com'];
   // who: a domain ("faire.com", also mail.faire.com)
   function isFrom(from, who) {
-    const d = addressOf(from).split('@')[1] || '';
-    return d === who || d.endsWith('.' + who);
+    const d = addressOf(from).split('@')[1] || '',
+      at = x => d === x || d.endsWith('.' + x);
+    return at(who) && !LENT.some(at);
   }
   const VENDOR = [
     [/penguin|random house|\bprh\b/i, ['prh.com', 'penguinrandomhouse.com']],
@@ -116,13 +126,13 @@
     if (r.code) parts.push('Code ' + r.code);
     return parts.join(' · ') || 'Nothing to do in this one';
   }
-  // add what an email said to the two screens; returns how many things changed
-  function useEmail(r, how) {
+  // add what an email said to the two screens; returns how many things changed. yes: a person pressed "Use this".
+  function useEmail(r, how, yes) {
     let n = 0;
     if (r.notices.length && window.SSAllIn) n += window.SSAllIn.addNotices(r.notices, how);
     if ((r.stays || []).length && window.SSGlance) n += window.SSGlance.addBookings(r.stays);
     if (r.bills.length && window.SSBills) {
-      r.bills.forEach(window.SSBills.apply);
+      r.bills.forEach(b => window.SSBills.apply(b, yes));
       window.SSBills.syncForecast();
       A.save();
       n += r.bills.length;
@@ -150,7 +160,7 @@
     const i = asks.findIndex(y => y.m.id === x.m.id);
     if (i >= 0) asks.splice(i, 1);
     if (r.data === 0) toast('Someone already answered this one');
-    else if (use) toast(useEmail(x.r, howOf(x.m)) ? 'Added' : 'Already had that one');
+    else if (use) toast(useEmail(x.r, howOf(x.m), true) ? 'Added' : 'Already had that one');
     else toast('Left out');
     A.route();
   }
@@ -447,7 +457,7 @@
                         class: 'btn sm',
                         type: 'button',
                         onclick: () => {
-                          const n = useEmail(r, 'pasted');
+                          const n = useEmail(r, 'pasted', true);
                           toast(n ? 'Added' : 'Already had that one');
                           ta.value = '';
                           A.route();

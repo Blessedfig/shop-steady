@@ -400,6 +400,9 @@ async function textAfterCall(callSid: string, from: string | null, s: Any) {
   const { data: all } = await admin.from("phone_requests").select("*").eq("call_sid", callSid).order("created_at");
   const quoted = ((all ?? []) as Any[]).filter(r => r.status === "quoted" && r.text_ok === true && r.phone === from);
   if (!from || !quoted.length) return;
+  // Twilio may tell us twice that the call ended, even at the same moment. A key can go in only once, so one of them sends.
+  const { error: taken } = await admin.from("ok_seen").insert({ ref: "phone-text:" + callSid.slice(0, 80) });
+  if (taken?.code === "23505") return;
   const { data: day, error } = await admin
     .from("phone_requests")
     .select("phone")
@@ -407,17 +410,19 @@ async function textAfterCall(callSid: string, from: string | null, s: Any) {
     .gte("link_sent_at", new Date(Date.now() - 864e5).toISOString())
     .limit(TEXTS_A_DAY);
   const full =
-    !!error || (day ?? []).length >= TEXTS_A_DAY || (day ?? []).filter(r => r.phone === from).length >= TEXTS_A_NUMBER;
-  let texted = (all ?? []).some((r: Any) => r.link_sent_at); // Twilio may tell us twice that the call ended
+    !!taken ||
+    !!error ||
+    (day ?? []).length >= TEXTS_A_DAY ||
+    (day ?? []).filter(r => r.phone === from).length >= TEXTS_A_NUMBER;
+  let texted = (all ?? []).some((r: Any) => r.link_sent_at);
   for (const r of quoted) {
     if (!texted && !full) {
       texted = true;
       try {
-        await textDepositLink(r, s);
+        if (await textDepositLink(r, s)) continue;
       } catch (e) {
         console.error("deposit link", (e as Error).message);
       }
-      continue;
     }
     if (!r.auto_note)
       await admin

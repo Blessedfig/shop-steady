@@ -24,24 +24,33 @@ const from = t => {
   const tests = [];
   let one = false;
   let count = false;
+  let patch = null;
   const rows = () => table(t).filter(r => tests.every(f => f(r)));
   const q = {
     select: (_, o) => ((count = !!(o && o.count)), q),
     eq: (k, v) => (tests.push(r => r[k] === v), q),
     in: (k, v) => (tests.push(r => v.includes(r[k])), q),
     gte: (k, v) => (tests.push(r => r[k] >= v), q),
+    lt: (k, v) => (tests.push(r => r[k] < v), q),
+    update: v => ((patch = v), q),
     maybeSingle: () => ((one = true), q),
     insert: async v => (table(t).push({ id: table(t).length + 1, ...v }), { error: null }),
     upsert: async v => {
       if (!table(t).some(r => r.ref === v.ref)) table(t).push(v);
       return { error: null };
     },
-    then: (a, b) =>
-      Promise.resolve({
+    then: (a, b) => {
+      if (patch) {
+        const hit = rows();
+        hit.forEach(r => Object.assign(r, patch));
+        return Promise.resolve({ data: hit, error: null }).then(a, b);
+      }
+      return Promise.resolve({
         data: one ? rows()[0] || null : rows(),
         count: count ? rows().length : null,
         error: null,
-      }).then(a, b),
+      }).then(a, b);
+    },
   };
   return q;
 };
@@ -149,6 +158,18 @@ table('shopify_conn').push({ id: 1, cron_key: 'key' });
     ['"alerts@usbank.com" <x@other.test>', 'usbank.com', false],
     ['<alerts@usbank.com> <x@other.test>', 'usbank.com', false],
     ['x@other.test, alerts@usbank.com', 'usbank.com', false],
+    ['Other <x@other.test>, Bank <alerts@usbank.com>', 'usbank.com', false],
+    ['x@other.test, Bank <alerts@usbank.com>', 'usbank.com', false],
+    ['"Bank" <x@other.test>, "Bank" <alerts@usbank.com>', 'usbank.com', false],
+    ['"Orders, Inc. (Books) <hello>" <orders@faire.com>', 'faire.com', true],
+    ['info@faire.com <no-reply@faire.com>', 'faire.com', true],
+    ['Penguin Random House, LLC <sdbatch@prh.com>', 'prh.com', true],
+    // addresses a shop lends to its sellers and buyers
+    ['Shop <abc@marketplace.amazon.com>', 'amazon.com', false],
+    ['buyer <b1@members.ebay.com>', 'ebay.com', false],
+    // and the shops' own longer addresses
+    ['Amazon Business <auto-confirm@business.amazon.com>', 'amazon.com', true],
+    ['eBay <ebay@reply.ebay.com>', 'ebay.com', true],
     ['usbank.com', 'usbank.com', false],
     ['', 'usbank.com', false],
     [null, 'usbank.com', false],
@@ -222,6 +243,23 @@ table('shopify_conn').push({ id: 1, cron_key: 'key' });
   inbox = { [key]: Array.from({ length: 60 }, () => ship()) };
   for (let i = 0; i < 6; i++) await tick();
   ok(ai.length === 20, 'at most 20 a day (' + ai.length + ')');
+
+  ai.length = 0;
+  db.ai_spend = Array.from({ length: 10 }, () => ({ job: 'mailbox', at: new Date().toISOString() }));
+  inbox = { [key]: Array.from({ length: 25 }, () => ship()) };
+  const both = await Promise.all([tick(), tick()]);
+  ok(
+    ai.length === 10 && both.filter(r => r.j.skipped).length === 1,
+    'two checks at the same moment: one reads, the day still ends at 20 (' + (10 + ai.length) + ')',
+  );
+  db.ai_spend = [];
+  await tick();
+  ok(ai.length === 20, 'and the next check has its turn again');
+  const turn = db.ok_seen.find(r => r.ref === 'mailbox-turn') || {};
+  turn.at = new Date(Date.now() - 6e4).toISOString();
+  ok((await tick()).j.skipped, 'a check that is still going keeps its turn');
+  turn.at = new Date(Date.now() - 11 * 6e4).toISOString();
+  ok(!(await tick()).j.skipped, 'one that stopped halfway gives it up');
 }
 
 // ---------- 4. the emailed order file ----------

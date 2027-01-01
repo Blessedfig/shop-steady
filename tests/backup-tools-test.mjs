@@ -48,7 +48,7 @@ try {
   posted.length = 0;
   const look = await run('restore-db.mjs', [out, '--tables', 'app_docs,store_facts,audit_log', '--files']);
   ok(posted.length === 0 && uploads.length === 0 && /Nothing changed/.test(look), 'restore without --apply changes nothing');
-  await run('restore-db.mjs', [out, '--apply', '--tables', 'app_docs,shopify_conn,audit_log', '--files']);
+  await run('restore-db.mjs', [out, '--apply', '--into=' + new URL(env.SUPABASE_URL).host, '--tables', 'app_docs,shopify_conn,audit_log', '--files']);
   ok(posted.some(([t]) => t === 'app_docs') && !posted.some(([t]) => t === 'shopify_conn' || t === 'audit_log'), 'restore puts back areas, never tokens or the log');
   ok(uploads.length === 1, 'restore --files uploads files again');
 } catch(e){ console.log('FAIL ' + e.message); fails++; }
@@ -56,7 +56,7 @@ srv.close(); fs.rmSync(out, {recursive:true, force:true});
 
 // ---------- a bigger pretend store ----------
 // Answers like PostgREST: rows after a key, at most `max` a page, counts, links between tables, ids only the database may number.
-const KEYS = {desk_members:['email'], app_docs:['key'], vendors:['id'], catalog_titles:['item_key'], purchase_orders:['id'], vendor_aliases:['vendor_id','name'], rewards_members:['user_id'], rewards_ledger:['id'], receipts:['id'], phone_outbox:['id'], backup_runs:['id'], app_photos:['id']};
+const KEYS = {desk_members:['email'], app_docs:['key'], vendors:['id'], catalog_titles:['item_key'], purchase_orders:['id'], vendor_aliases:['vendor_id','name'], rewards_members:['user_id'], rewards_ledger:['id'], receipts:['id'], phone_outbox:['id'], backup_runs:['id'], app_photos:['id'], project_home:['id']};
 const LINK = {purchase_orders:{vendor_id:'vendors'}, vendor_aliases:{vendor_id:'vendors'}, rewards_ledger:{user_id:'rewards_members'}};
 const COLS = {catalog_titles:['item_key','title','isbn13']}, NUMBERS = new Set(['rewards_ledger','phone_outbox']), MADE = {catalog_titles:'isbn13'};
 function store(data, o = {}){
@@ -77,7 +77,7 @@ function store(data, o = {}){
     if (t && q.method === 'HEAD') return send(200, undefined, {'content-range':'0-0/' + d[t].length});
     if (t && q.method === 'GET'){
       let rows = [...d[t]].sort((a, b) => KEYS[t].reduce((n, k) => n || cmp(a[k], b[k]), 0)); const k = KEYS[t][0];
-      if (P.get(k)){ const v = P.get(k).slice(3); rows = rows.filter(r => typeof r[k] === 'number' ? r[k] > +v : r[k] > v); }
+      if (P.get(k)){ const v = P.get(k).slice(3), eq = P.get(k).startsWith('eq.'); rows = rows.filter(r => eq ? String(r[k]) === v : typeof r[k] === 'number' ? r[k] > +v : r[k] > v); }
       if (P.get('or')){ const [, a, b, c] = /^\(\w+\.gt\."(.*?)",and\(\w+\.eq\."(.*?)",\w+\.gt\."(.*)"\)\)$/.exec(P.get('or')), un = x => x.replace(/\\(.)/g, '$1'); rows = rows.filter(r => r[k] > un(a) || (r[k] === un(b) && r[KEYS[t][1]] > un(c))); }
       return send(200, rows.slice(+P.get('offset') || 0).slice(0, Math.min(s.max, +P.get('limit') || 1e9))); }
     if (t && q.method === 'POST'){ const rows = [].concat(JSON.parse(body)); if (t === 'backup_runs'){ d[t].push(rows[0]); return send(201); }
@@ -91,7 +91,7 @@ function store(data, o = {}){
     if (f && q.method === 'GET'){ w.writeHead(200); return w.end(o.files[f]); }
     if (f){ const ty = q.headers['content-type']; if (!['application/pdf','image/jpeg','image/png'].includes(ty)) return send(400, {message:`mime type ${ty} is not supported`}); s.up[f] = ty; return send(200, {}); }
     send(404, {}); }); });
-  return new Promise(r => s.srv.listen(0, '127.0.0.1', () => { s.url = 'http://127.0.0.1:' + s.srv.address().port; r(s); }));
+  return new Promise(r => s.srv.listen(0, '127.0.0.1', () => { s.url = 'http://127.0.0.1:' + s.srv.address().port; s.into = '--into=' + new URL(s.url).host; r(s); }));
 }
 const tool = (f, a, s, e = {}) => new Promise(done => { import('node:child_process').then(({execFile}) => execFile('node', [path.join(ROOT, 'tools', f), ...a],
   {env:{...process.env, SUPABASE_URL:s.url, SUPABASE_SERVICE_KEY:'svc', RETRY_MS:'5', ...e}}, (err, so, se) => done({code:err ? err.code : 0, text:so + se}))); });
@@ -137,6 +137,10 @@ try {
   ok(r.code === 0 && !to.seen.some(x => /^POST/.test(x)) && /Nothing changed/.test(r.text) && /Lena \(lead\)/.test(r.text), 'restore --all looks first, changes nothing, and names who would get their access back');
   const t0 = Math.floor(Date.now() / 1000); to.seen.length = 0;
   r = await tool('restore-db.mjs', [good, '--all', '--apply'], to);
+  ok(r.code === 1 && !to.seen.some(x => /^POST/.test(x)) && /already holds 2 rows in 2 tables/.test(r.text) && r.text.includes('add ' + to.into), 'a database with records in it is not touched until its address is given');
+  r = await tool('restore-db.mjs', [good, '--all', '--apply', '--into=other.test'], to);
+  ok(r.code === 1 && !to.seen.some(x => /^POST/.test(x)), 'and another address is refused');
+  r = await tool('restore-db.mjs', [good, '--all', '--apply', to.into], to);
   const same = t => JSON.stringify([...to.d[t]].map(x => JSON.stringify(x)).sort()) === JSON.stringify([...src.d[t]].map(x => JSON.stringify(x)).sort());
   ok(r.code === 0 && ['desk_members','vendors','catalog_titles','purchase_orders','vendor_aliases','receipts'].every(same), 'restore --all puts every row back');
   ok(/put back 1,203 of 1,203/.test(r.text) && /Done\. Put back ([\d,]+) of \1 rows and 3 of 3 files/.test(r.text) && to.d.desk_members.length === 2, 'and says how many of how many');
@@ -145,6 +149,35 @@ try {
   ok(to.d.phone_outbox.find(x => x.id === 7).tries === 3 && to.d.phone_outbox.find(x => x.id === 8).tries === 1, 'texts still waiting that night are not sent now');
   ok(to.up['one.pdf'] === 'application/pdf' && to.up['two.JPG'] === 'image/jpeg' && to.up.noending === 'image/png', 'each file goes back as the kind of file it is');
   ok(!to.d.backup_runs.length, 'the backup record is not restored');
+
+  ok(to.d.project_home.length === 1 && to.d.project_home[0].url === to.url, 'a new database is told its own address, so its timers run');
+  to.d.project_home[0].url = 'https://kept.test'; r = await tool('restore-db.mjs', [good, '--all', '--apply', to.into], to);
+  ok(r.code === 0 && to.d.project_home[0].url === 'https://kept.test' && /kept\.test, not/.test(r.text), 'one that has an address keeps it, and a different one is said');
+
+  // a backup that is not whole never ends with "Done", and a damaged file stops it before anything goes in
+  const copy = async change => { const d = folder(); fs.cpSync(good, d, {recursive:true}); change(d); const s = await open({}, {users:[{id:'u1', email:'a@test.local'}, {id:'u2', email:'b@test.local'}]}); return {s, r:await tool('restore-db.mjs', [d, '--all', '--apply'], s)}; };
+  const edit = (d, t, f) => fs.writeFileSync(path.join(d, t + '.json'), JSON.stringify(f(read(d, t))));
+  let c = await copy(() => {}); ok(c.r.code === 0 && /\nDone\./.test(c.r.text), 'an empty database is filled without asking');
+  c = await copy(d => edit(d, '_summary', x => ({...x, ok:false, problems:['file papers/three.pdf (500)']})));
+  ok(c.r.code === 1 && !/\nDone\./.test(c.r.text) && /three\.pdf/.test(c.r.text) && c.s.d.receipts.length === 4, 'a PARTIAL backup: the rest goes back, and it ends saying what is missing');
+  c = await copy(d => edit(d, 'receipts', x => x.slice(1)));
+  ok(c.r.code === 1 && !/\nDone\./.test(c.r.text) && /receipts: the backup says 4 rows, but the file holds 3/.test(c.r.text), 'fewer rows in a file than the backup says');
+  c = await copy(d => fs.rmSync(path.join(d, 'storage', 'papers', 'one.pdf')));
+  ok(c.r.code === 1 && !/\nDone\./.test(c.r.text) && /one\.pdf/.test(c.r.text), 'a file that is gone from the folder');
+  c = await copy(d => fs.writeFileSync(path.join(d, 'vendors.json'), '[{"id":"v1","na'));
+  ok(c.r.code === 1 && !c.s.seen.some(x => /^POST/.test(x)) && /vendors\.json/.test(c.r.text) && /nothing was changed/.test(c.r.text), 'a damaged file stops it before anything is put in');
+  r = await tool('restore-db.mjs', [good, '--apply', '--tables', 'vendors', 'receipts'], c.s);
+  ok(r.code === 1 && !c.s.seen.some(x => /^POST/.test(x)) && /"receipts" doesn't belong/.test(r.text), 'a stray word is refused, not skipped');
+
+  // the locked file opens without openssl or tar (plain Windows has no openssl), with what the nightly job really runs
+  const {execFileSync} = await import('node:child_process'), lock = folder(), away = folder(), yml = fs.readFileSync(path.join(ROOT, '.github/workflows/nightly-backup.yml'), 'utf8');
+  const long = 'x'.repeat(120) + '.pdf'; fs.cpSync(good, path.join(lock, 'db-backup'), {recursive:true}); fs.writeFileSync(path.join(lock, 'db-backup', 'storage', 'papers', long), 'long name');
+  const line = /^ *(tar -czf - db-backup \| openssl .*)$/m.exec(yml)[1]; execFileSync('bash', ['-c', 'name=locked.enc; ' + line], {cwd:lock, env:{...process.env, BACKUP_PASSPHRASE:'a long pass phrase é'}});
+  const unlock = (pass, file) => { try { return {code:0, text:execFileSync('node', [path.join(ROOT, 'tools/restore-db.mjs'), '--unlock', file], {cwd:away, env:{...process.env, BACKUP_PASSPHRASE:pass}, stdio:'pipe'}).toString()}; } catch(e){ return {code:e.status, text:String(e.stderr)}; } };
+  let u = unlock('not it', path.join(lock, 'locked.enc')); ok(u.code === 1 && /passphrase is not the right one/.test(u.text) && !fs.existsSync(path.join(away, 'db-backup')), '--unlock: a wrong passphrase is said in plain words');
+  u = unlock('a long pass phrase é', path.join(lock, 'locked.enc'));
+  ok(u.code === 0 && fs.readFileSync(path.join(away, 'db-backup', 'storage', 'papers', long), 'utf8') === 'long name' && fs.readdirSync(good).filter(f => f.endsWith('.json')).every(f => fs.readFileSync(path.join(good, f)).equals(fs.readFileSync(path.join(away, 'db-backup', f)))), '--unlock: opens what the nightly job locked, every file the same');
+  u = unlock('a long pass phrase é', path.join(lock, 'locked.enc')); ok(u.code === 1 && /already/.test(u.text), '--unlock: never mixes two backups in one folder');
 
   // refusals are said, counted and end with an error
   fs.writeFileSync(path.join(good, 'vendors.json'), JSON.stringify([...full.vendors, {id:'v3', name:'Bad', bad:true}]));
