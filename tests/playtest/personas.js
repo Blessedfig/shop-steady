@@ -3637,6 +3637,19 @@ Object.assign(module.exports, {
   p08: {port:48244, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p08', clock:'15:00', group:'book',
     who:'Nell, 52, owner of a small used-and-new bookstore; busy after the holidays with people spending gift cards; runs a monthly book club; not patient with screens.',
     week:['Type in the three old paper gift cards from the drawer.','Sell a $25 gift card and later let a customer spend $18 of it.','Buy a box of used books from a seller for store credit and let them spend part of it.','Plan next month\'s book club night with sign-ups and send reminders.','See how much the store owes on gift cards and store credit.']},
+  // Jan 1 pass 4 angles: p09 month close, p10 rush, p11 brand-new opener, p12 manga series.
+  p09: {port:48245, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p09', clock:'20:00', group:'book',
+    who:'Ruth, 61, bookstore owner closing out December at the kitchen table; careful with money, slow typist, wants to know what she made and what she owes.',
+    week:['Close out December: sales, expenses, what was left.','Check the sales tax for December and when it is due.','Pay the team and check the hours.','See what is owed on gift cards and store credit at month end.','Decide how much she can take home this month.']},
+  p10: {port:48246, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p10', clock:'11:00', group:'book',
+    who:'Marcus, 19, part-time clerk on the busiest Saturday after the holidays; line out the door, people returning gifts and spending gift cards.',
+    week:['Open the store fast.','Take three returns of gifts (one with no receipt) and give store credit for one.','Let a customer spend a gift card that has less than the book costs.','Save two holds and one special order while the line waits.','Count the drawer out and pass on the day.']},
+  p11: {port:48247, email:'owner@test.local', device:laptop, seed:'empty', db:'pt_p11', clock:'19:00', group:'book',
+    who:'Priya, 38, software engineer who wants to open a small bookstore in a Midwest town next year; has savings, no retail experience; evenings only.',
+    week:['Find out what it takes to open a bookstore and whether she can afford it.','Make a startup budget.','Figure out the papers and vendor accounts she needs.','Decide what to stock first.','Make a plan for opening week.']},
+  p12: {port:48248, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p12', clock:'14:00', group:'book',
+    who:'Kenji, 29, manager who runs the manga section; knows the series cold; wants to stop running out of volume 2s.',
+    week:['See which manga series have gaps.','Find which series readers keep going with and which stall at volume 1.','Order what is missing without doubling an order already placed.','Note the next volume release date for two series.','See who asked for a series so he can call them when it comes in.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
