@@ -331,6 +331,17 @@
   // Dec 27 (a11): a refund this person sent as needed today, still without the owner's answer (shifts.js says so at clock-out)
   A.refundsWaitingToday = () => HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && !ownerSaid(x) && new Date(x.sent).toDateString() === new Date().toDateString()).length; // fixp4: Pass on today's numbers
   A.refundWaiting = name => HB().awayLog.find(x => x.sit === 'refund' && x.sent && !x.undone && !ownerSaid(x) && new Date(x.sent).toDateString() === new Date().toDateString() && A.samePerson(x.by, name)) || null;
+  // fixp5 (p13): store credit given on Gift cards (gift.js) by anyone but the owner goes on this list too, and a return's
+  // credit uses the same refund limit (the owner's number, never changed here). creditWaiting: a refund still waiting for
+  // the owner for this customer (same phone, or same amount sent today); creditClose: it was given as store credit instead.
+  A.refundLim = () => +AW().lim.refund || 0;
+  A.creditLog = o => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:'refund', seen:false, how:'credit', res:'Store credit'}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); return e; };
+  const dig = x => String(x || '').replace(/\D/g, '').slice(-10);
+  A.creditWaiting = (amt, ph) => HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && !x.gc && !ownerSaid(x) && !noRef(x.how) && ((dig(ph).length >= 7 && dig(x.phone) === dig(ph)) || (+amt > 0 && +x.amt === +amt && new Date(x.sent).toDateString() === new Date().toDateString())));
+  A.creditClose = (id, no, said) => { const x = HB().awayLog.find(y => y.id === id); if (!x) return; if (no) x.gc = no; else delete x.gc;
+    const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null; if (!a) return;
+    if (no && !a.done) Object.assign(a, {done:'reply', reply:said, repliedBy:A.me(), repliedAt:new Date().toISOString()}); else if (!no && a.done === 'reply' && a.reply === said){ delete a.done; delete a.reply; delete a.repliedBy; delete a.repliedAt; } };
+  A.creditUndo = id => { const x = HB().awayLog.find(y => y.id === id); if (x && !x.undone) x.undone = new Date().toISOString(); };
   // Wave 6 (zv300 #6): the finished drawer count a logged cash refund went into (counted out later the same day), if any
   const countedIn = x => { if (x.sit !== 'refund' || x.paid !== 'cash' || x.how !== 'full' || !x.ok) return null;
     const ss = ((((S().till || {}).sites || {})[S().site]) || {}).sessions || [];
@@ -719,7 +730,7 @@
     // Dec 27 anchor 14 (a11): a refund sent to the owner vanished from Return or refund. Today's sends wait on top, with the answer.
     if (s && s[0] === 'refund') HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && A.samePerson(x.by, A.me()) && new Date(x.sent).toDateString() === new Date().toDateString()).slice(0, 3).forEach(x => {
       const said = ownerSaid(x), tm = A.clockAt(x.sent);
-      v.append(h('p',{class:'msg '+(said ? 'ok' : 'warn')+' refundwait'}, h('b',null, (said ? 'The owner answered' : 'Waiting on the owner')+': '+fmtLim('refund', x.amt)+' refund, sent '+tm+'.'), x.phone ? ' Customer: '+x.phone+'.' : '', said ? ' Their answer: '+said : '')); });
+      v.append(h('p',{class:'msg '+(said ? 'ok' : 'warn')+' refundwait'}, h('b',null, (x.gc ? 'Given as store credit '+x.gc : said ? 'The owner answered' : 'Waiting on the owner')+': '+fmtLim('refund', x.amt)+' refund, sent '+tm+'.'), x.phone ? ' Customer: '+x.phone+'.' : '', said ? ' Their answer: '+said : '')); });
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
       if (direct) v.append(h('details',{class:'card othertopics'}, h('summary',null,'Other topics ›'), ...rest));
