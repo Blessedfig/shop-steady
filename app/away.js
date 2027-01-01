@@ -783,7 +783,7 @@
   A.awayLine = () => { if (!awayNow()) return ''; const a = AW();
     return owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+(a.note ? 'Their note: "'+a.note+'" ' : ''); };
   // fixp5 (p13): the day the owner left (for "Add everything since …"), and the money decisions from a day on, in words
-  A.awayFrom = () => awayNow() ? AW().from || (AW().at ? isoDay(new Date(AW().at)) : '') : '';
+  A.ownerAwayFrom = () => awayNow() ? AW().from || (AW().at ? isoDay(new Date(AW().at)) : '') : '';
   // fixp6 (p13): a refund sent to the owner, then asked again as store credit on Gift cards ("Instead of the $64.00 refund
   // sent at …" in that ask): the store credit ask replaces it. Summaries say it once; My questions folds the old one.
   const insteadOf = y => { if (y.how !== 'credit' || !y.sent || y.undone || !y.askId || !A.knowAsksAbout) return null;

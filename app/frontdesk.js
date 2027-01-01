@@ -1117,7 +1117,7 @@
           q.value = q.value.trim() ? q.value.trim()+'\n'+add : add; keep(); q.focus(); toast('Added. Check it and change anything before you send.'); };
         window.SSShifts && SSShifts.ensure ? SSShifts.ensure().then(fin, fin) : fin(); };
       setTimeout(run, 30); }}, label);
-    const awayD = mgr && A.awayFrom ? A.awayFrom() : '', addChg = mgr ? h('div',{class:'row'}, addBtn('', "Add today's changes"),
+    const awayD = mgr && A.ownerAwayFrom ? A.ownerAwayFrom() : '', addChg = mgr ? h('div',{class:'row'}, addBtn('', "Add today's changes"),
       awayD && awayD < isoDay(new Date()) ? addBtn(awayD, 'Add everything since '+A.fmtDate(awayD).replace(/, \d{4}$/, '')) : null) : null;
     const staffBits = [h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'Ask the owner to fix my start time'),
         ' · ', h('button',{class:'linkbtn dayfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.dayFixText() + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'My time is wrong today')),
