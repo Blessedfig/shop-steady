@@ -449,6 +449,14 @@
     A.save();
     return n;
   };
+  // fixp12 (p26): Notes' "For the owner" saves the same "Owner only" note (a manager). False when this login can't.
+  A.ownerNote = t => {
+    if (!canPrivate() || !String(t || '').trim()) return false;
+    const n = { id: A.uid(), site: S().site, at: new Date().toISOString(), by: who(), log: String(t).slice(0, 400) };
+    SN().unshift(Object.assign(n, { kind: 'owner', text: textOf(n), when: n.at.slice(0, 10) }));
+    A.save();
+    return true;
+  };
   A.register({
     id: 'handoff',
     name: 'Note for the next shift',

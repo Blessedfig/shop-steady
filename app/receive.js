@@ -76,6 +76,32 @@
       : 'not found in the book lists: type it';
   };
   const nameOf = (t, code) => (t && t !== code ? t : '') || typedT(code) || (code ? noTitle(code) : t || 'this item');
+  // fixp12 (p26): a title key that ignores commas, "Vol." and case, to match a box's line to a line of the order
+  const wkey = t =>
+    String(t || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w && !/^(the|a|an|of|and|vol|volume)$/.test(w))
+      .join(' ');
+  const nref = r =>
+    String(r || '')
+      .replace(/[^0-9a-z]/gi, '')
+      .toLowerCase();
+  // a code typed at check-in, then the title of a line from the order (no ISBN on it): one line, counted on the order
+  function joinOrdered(x, l) {
+    const y = R().find(s => s.id === x.id) || x,
+      ln = y.lines.find(z => z === l || z.id === l.id);
+    if (!ln || ln.qty || !ln.t || y.status === 'done') return false;
+    const o = y.lines.find(z => z !== ln && z.qty > 0 && /^t:/i.test(String(z.code || '')) && wkey(z.t) === wkey(ln.t));
+    if (!o) return false;
+    o.got = (o.got || 0) + (ln.got || 0);
+    o.bad = (o.bad || 0) + (ln.bad || 0);
+    o.code = ln.code;
+    y.lines = y.lines.filter(z => z !== ln);
+    A.save();
+    return true;
+  }
   // a title typed for a line: kept on it, and on every open line with that code once the box is left
   function titleIn(x, l, after) {
     const save = (el, all) => {
@@ -103,7 +129,9 @@
       oninput: e => save(e.target, false),
       onchange: e => {
         save(e.target, true);
+        const joined = joinOrdered(x, l);
         if (after) after();
+        else if (joined) A.route();
       },
     });
   }
@@ -306,6 +334,52 @@
       return;
     }
     const vendors = ((S().people && S().people.vendors && S().people.vendors[S().site]) || []).map(x => x.name);
+    // fixp12 (p26): orders placed in the app (running order list, vendor emails) with nothing checked in yet. Starting
+    // from one fills in its lines, so the box checks in against the order instead of "Not on the order".
+    const AI = window.SSAllIn,
+      open = AI && AI.openOrders ? AI.openOrders() : [],
+      books = o => o.lines.reduce((a, l) => a + (l.qty || 0), 0);
+    if (open.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card rcvorders' },
+          h('h2', null, 'A box from an order you placed?'),
+          h(
+            'p',
+            { class: 'small muted' },
+            'Start from the order: its books fill in, so each one checks in against it.',
+          ),
+          h(
+            'div',
+            { class: 'list' },
+            open.slice(0, 6).map(o =>
+              h(
+                'div',
+                { class: 'item' },
+                h('b', null, o.ven.replace(/ \(.*\)$/, '') + (o.ref ? ' · #' + o.ref : '')),
+                h(
+                  'span',
+                  { class: 'small muted' },
+                  (o.date ? 'Placed ' + A.fmtDate(o.date) + ' · ' : '') +
+                    books(o) +
+                    (books(o) === 1 ? ' book: ' : ' books: ') +
+                    o.lines
+                      .slice(0, 2)
+                      .map(l => l.t || l.code)
+                      .join(', ') +
+                    (o.lines.length > 2 ? '…' : ''),
+                ),
+                h(
+                  'button',
+                  { class: 'btn ghost sm', type: 'button', onclick: () => AI.startOrder(o) },
+                  'Check in this order',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     const f = h(
       'form',
       { class: 'card grid' },
@@ -336,6 +410,11 @@
       e.preventDefault();
       const d = new FormData(f),
         id = uid();
+      const same = open.find(o => o.ref && nref(o.ref) === nref(d.get('ref')));
+      if (same) {
+        toast('That is order ' + same.ref + ': filled in ' + cnt(same.lines.length).replace('item', 'line') + '.');
+        return AI.startOrder(same);
+      }
       R().unshift({
         id,
         site: S().site,
@@ -502,6 +581,59 @@
       const p = await A.scanner.photo({ max: 2000, quality: 0.85, file: true });
       if (p) readFile(p.file);
     };
+    // fixp12 (p26): every check-in ends on a Done step: who these books are for
+    if (x.status === 'done') v.append(...doneBits(x));
+    // fixp12 (p26): typed by hand with the number of an order placed in the app: fill in what was ordered
+    const ord =
+      x.status !== 'done' && !x.lines.some(l => l.qty) && window.SSAllIn && SSAllIn.orderFor
+        ? SSAllIn.orderFor(x.ref)
+        : null;
+    const fillIn = () => {
+      fresh();
+      ord.lines.forEach(o => {
+        const l = x.lines.find(z => (z.code && norm(z.code) === norm(o.code)) || (z.t && wkey(z.t) === wkey(o.t)));
+        if (l) {
+          l.qty = o.qty;
+          if (!l.t) l.t = o.t;
+          if (l.check === NOT_ON) delete l.check;
+        } else
+          x.lines.push({
+            id: uid(),
+            code: o.code,
+            t: o.t,
+            a: '',
+            qty: o.qty,
+            cost: null,
+            price: null,
+            got: 0,
+            bad: 0,
+            quote: '',
+            check: '',
+          });
+      });
+      x.fromArrival = x.fromArrival || ord.g.orders[0].id;
+      A.save();
+      toast('Filled in ' + cnt(ord.lines.length).replace('item', 'line') + ' from order ' + ord.ref);
+      A.route();
+    };
+    if (ord && ord.lines.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card soft rcvfill' },
+          h(
+            'p',
+            null,
+            h('b', null, 'This is order ' + ord.ref + ' from ' + ord.ven.replace(/ \(.*\)$/, '') + '.'),
+            ' Placed ' +
+              (ord.date ? A.fmtDate(ord.date) : 'in the app') +
+              ', ' +
+              cnt(ord.lines.length).replace('item', 'line') +
+              '.',
+          ),
+          h('button', { class: 'btn sm', type: 'button', onclick: fillIn }, 'Fill in what was ordered'),
+        ),
+      );
     if (x.status !== 'done')
       v.append(
         h(
@@ -540,6 +672,12 @@
       const code = norm(raw);
       if (!code) return;
       let l = x.lines.find(l => norm(l.code) === code);
+      const t0 = titleOf(code) || typedT(code);
+      // fixp12 (p26): a line from the order with no ISBN, and this code's title is the same book
+      if (!l && t0) {
+        l = x.lines.find(z => z.qty > 0 && /^t:/i.test(String(z.code || '')) && wkey(z.t) === wkey(t0));
+        if (l) l.code = code;
+      }
       if (!l) {
         l = {
           id: uid(),
@@ -896,8 +1034,16 @@
                 if (!x.lines.some(l => l.got)) return toast('Nothing has been checked in yet');
                 finish(x, showCost && toExp.checked);
                 A.timing && A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
+                // fixp12 (p26): series holds and "tell me when it's in", the same as Done checking in on the front desk
+                const n = heldNow(x);
                 A.save();
-                toast('Checked in');
+                toast(
+                  'Checked in' +
+                    (n
+                      ? '. ' +
+                        (can(MGR) ? n + ' for customers: see the top.' : heldSay(n) + ': a manager will text them.')
+                      : ''),
+                );
                 A.route();
               },
             },
@@ -1293,6 +1439,54 @@
     if (A.timing) A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
     A.save();
   };
+  // fixp12 (p26): who the books in a finished box are for. A manager or the owner: names (customer memory), and watch
+  // items are marked In; anyone else: a count only, and the managers get one note (the same as the front desk's Done).
+  const heldSay = n => (n === 1 ? '1 is held for a customer' : n + ' are held for customers');
+  function heldNow(x) {
+    if (can(MGR)) return A.custArrivedIn ? A.custArrivedIn(x.lines, x.ven) : 0;
+    const n = A.custHeldIn ? A.custHeldIn(x.lines) : 0;
+    if (n && !x.heldNote && A.ownerAsk) {
+      x.heldNote = n;
+      A.ownerAsk(
+        'FYI: ' +
+          n +
+          ' of the books checked in' +
+          (x.ven ? ' from ' + x.ven : '') +
+          ' are held for customers (series holds). A manager: put them on the hold shelf and text them. Open the shipment under Receiving to see who.',
+        false,
+        false,
+        { fyi: true, quiet: true },
+      );
+    }
+    return n;
+  }
+  function doneBits(x) {
+    const c = x.lines.reduce((a, l) => a + Math.max(0, (l.got || 0) - (l.bad || 0)), 0),
+      mgr = can(MGR),
+      card = mgr && A.custArrivalCard ? A.custArrivalCard(x.lines) : null,
+      n = !mgr && A.custHeldIn ? A.custHeldIn(x.lines) : 0,
+      today = x.doneAt && isoDay(new Date(x.doneAt)) === isoDay(new Date());
+    return [
+      h(
+        'div',
+        { class: 'card rcvdone' },
+        h('p', null, h('b', null, '✓ Done: ' + c + (c === 1 ? ' good copy' : ' good copies') + ' checked in.')),
+        n
+          ? h(
+              'p',
+              { class: 'msg small cihold', role: 'status' },
+              heldSay(n) +
+                ': a manager will text them. Set ' +
+                (n === 1 ? 'it' : 'them') +
+                ' aside for the hold shelf.',
+            )
+          : !card && today
+            ? h('p', { class: 'small muted' }, 'No series hold or "tell me when it\'s in" matches these.')
+            : null,
+      ),
+      card,
+    ].filter(Boolean);
+  }
   function finish(x, toExp) {
     x.lines = x.lines.filter(l => l.got || l.qty || l.bad || l.cost > 0); // fixp3 (p07): 0-copy lines not on the order go
     x.status = 'done';
