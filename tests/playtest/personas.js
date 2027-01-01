@@ -3678,6 +3678,13 @@ Object.assign(module.exports, {
   p20: {port:48256, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p20', clock:'18:45', group:'book',
     who:'Tess, 22, clerk checking people in at an author event in the back room where the phone keeps losing signal; she also sells two gift cards at the door.',
     week:['Open the event and check people in as they arrive.','Add walk-ins.','Sell two gift cards at the door.','Log how many came.','Make sure everything saved once signal is back.']},
+  // Jan 1 pass 9 angles: p21 manager doing store credit and returns over a week with a screen reader, p22 owner planning a holiday gift card push.
+  p21: {port:48257, email:'mgr@test.local', device:laptop, seed:'lived', db:'pt_p21', clock:'10:00', group:'book',
+    who:'Omar, 39, store manager who is blind and uses a screen reader on a laptop; handles returns over the clerk limit, store credit and the week\'s events sign-ups.',
+    week:['Find what is waiting for him today.','Give store credit for a return and check the limit rules.','Look up a gift card by name for a customer on the phone.','Add sign-ups to next week\'s book club.','Leave the owner a note on what he did.']},
+  p22: {port:48258, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p22', clock:'13:00', group:'book',
+    who:'Bea, 58, owner planning a spring gift card push and a used-book trade-in week; wants to know what gift cards owe, how much store credit is sitting unused, and how used-book buying is going.',
+    week:['See what gift cards and store credit owe and how old they are.','See how much used-book buying cost this month and what sold.','Set the store rules for a trade-in week (credit only, higher limit).','Plan the trade-in week as an event and tell the staff.','Check the month\'s money picture.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
