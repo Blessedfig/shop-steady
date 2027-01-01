@@ -22,7 +22,7 @@
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
       rudeme:'rude comes coming again yell yelled yelling yells shout shouting scream screaming swear swore swearing cursing insult insulted names mean angry abuse abusive',
-      favor:'charge charger charging phone battery outlet plug bag backpack purse coat jacket umbrella stroller keep leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', paidorder:'paid deposit took money order custom sale promised', orderin:'came in arrived delivered special order who is it for hold shelf pickup', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
+      favor:'charge charger charging phone battery outlet plug bag backpack purse coat jacket umbrella stroller keep leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing stole stolen shoplift thief thieves pocketed', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', paidorder:'paid deposit took money order custom sale promised', orderin:'came in arrived delivered special order who is it for hold shelf pickup', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
       weather:'weather snow snowing storm ice icy blizzard cancel cancelled canceled postpone postponed moved reschedule event', spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
   // One matcher for every "what do I do?" box (round 15, council r10): word starts only ("pet" no longer finds
   // "competitor"); the title and everyday words count double, the rule text once. Ready answers, best first.
@@ -53,6 +53,19 @@
     }).filter(x => x.sc >= (min || 1) && (!(min >= 2) || x.tops)).sort((a, b) => b.sc - a.sc); // strong = a title or everyday-word hit
   }
   A.findSituations = findSituations;
+  // fixp14 (p32, a clerk alone): her own words ("put a book in their bag", "customer is yelling", "I'm shaken") found
+  // nothing or a business lesson. These lead every question box: 'theft', 'rudeme' or 'shaken' (null = none).
+  const THEFT = /\b(steal\w*|stole|stolen|shoplift\w*|thie(f|ves)|theft|pocket(ed|ing)|walk(ed|s|ing)? out with|(left|ran|run|walked) (out )?without paying|(took|take|takes|taking)\b[^.?!]{0,30}\b(without paying|and (left|ran|walked))|(put|puts|putting|hid|hide|hiding|slipped|slip|stuffed|stuck)\b[^.?!]{0,30}\b(in|into|under|up) (their|his|her|a) (bag|pocket|backpack|purse|coat|jacket|sleeve|shirt|pants))\b/;
+  const RUDE = /\b(angry|furious|yell\w*|rude|swear\w*|scream\w*|shout\w*|cuss\w*|cursing|cursed|insult\w*|abusive)\b|\b(customer|guy|man|woman|lady|person|he|she|they)('s| is| was| are| were| got| gets)? (so |really |very )?(upset|mad)\b|\bupset (customer|guy|man|woman|lady|person)\b/;
+  const SHAKEN = /\b(shaken|shook up|shaky|scared|frightened|afraid|terrified|crying|cry|cried|tears|rough (day|shift|moment|night)|bad day|freaked( out)?|panick\w*|anxious|trembling|upset)\b/;
+  A.safeTopic = q => { const s = String(q || '').toLowerCase().replace(/\u2019/g, "'"); if (!s.trim()) return null;
+    if (THEFT.test(s)) return 'theft';
+    if (RUDE.test(s) && !/\b(co-?workers?|staff|employees?|clerks?|cashiers?|teammates?|boss|manager|owner)\b/.test(s)) return 'rudeme';
+    return SHAKEN.test(s) && !/\b(tax(es)?|money|bills?|loan|payroll|sales|rent|pay)\b/.test(s) ? 'shaken' : null; };
+  // The owner's number the way this person already sees it (Opening alone's "Who to text"; hidden on a locked tablet)
+  A.textOwnerSay = () => { const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {}; return on.text && !on.pinHid ? 'Who to text: '+on.text : ''; };
+  // A theft or rude-customer note this person wrote today (the clock-out thanks them for it)
+  A.hardToday = who => HB().awayLog.some(x => (x.sit === 'theft' || x.sit === 'rudeme') && x.note && !x.undone && A.samePerson(x.by, who) && new Date(x.at).toDateString() === new Date().toDateString());
   // Dec 24 stress test: "someone is choking" got a lesson, "i smell gas" got "ask the owner", and "the owner texted me to buy
   // gift cards" got the steps to ring them up. Every question box asks this first. Null = an ordinary question.
   const EMERGENCY = [
@@ -530,6 +543,7 @@
       taxSay(); chkSet();
       // Round 35 (zv172, council r76): from Ring up a sale there was no way back but the browser's Back.
       if (key === 'refund'){ let fs = 0; try { fs = +sessionStorage.getItem('ss-from-sale') || 0; } catch(e){}
+        box.insertBefore(h('p',{class:'small upsetlink'}, h('a',{href:'#/away/rudeme'},'Customer upset or yelling? What to say ›')), box.children[1]); // fixp14 (p32): the calm-down help, from the refund
         if (fs) box.insertBefore(h('p',null, h('a',{class:'btn ghost sm backsale',href:'#/ringup',onclick:() => { try { sessionStorage.removeItem('ss-from-sale'); } catch(e){} }},'← Back to the sale')), box.children[1]); }
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
     } else if (kind === 'rule'){
@@ -567,7 +581,7 @@
       if (id === 'online') box.append(h('div',{class:'row'}, on2('titles') ? go('#/titles','Title search') : null, go('#/away/holds','The hold rule')));
       if (id === 'job'){ box.append(jobForm(log)); return box; }
       // w29 (a12): the rough-moment box goes to the owner, so it needs words (it said "optional", then Send asked for them)
-      box.append(noteForm(log, id === 'rudeme' ? 'What happened (a few words)' : 'Write down what happened (optional)', id === 'rudeme'));
+      box.append(noteForm(log, id === 'rudeme' ? 'What happened (a few words)' : 'Write down what happened (optional)', id === 'rudeme', id === 'theft'));
     } else if (kind === 'close'){
       const e = lim.early;
       box.append(h('p',null, e === 'yes' ? 'Yes, you can close early when it isn\'t safe to stay open or nobody can cover. Put a sign on the door, update the hours online if you can, and write it here.'
@@ -657,8 +671,18 @@
   const noted = {};
   // rough: a rough moment with a customer (Dec 27, a12: the note "went nowhere"). It goes the way I need the owner goes,
   // so it is under My questions, and the owner and managers see it under Asked of you. Only the person's own words go.
-  function noteForm(log, label, rough){
+  // fixp14 (p32): fair: a theft note. It saved "stole… I think it was <a name>". The box says what to write, and a note
+  // that accuses or names someone gets one gentle check before it saves (never a block; nothing is kept anywhere new).
+  const UNFAIR = t => /\b(stole|stolen|steal\w*|thie(f|ves)|shoplifter\w*)\b/i.test(t) || /\b([Ii]t was|[Tt]hat was|[Ii]t's|[Ww]as probably|[Pp]robably)\s+[A-Z][a-z]+\b/.test(t);
+  function noteForm(log, label, rough, fair){
     const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label}), drop = keepDraft(t, 'note:'+label), nk = (log.topic || '')+'|'+label;
+    const fairBox = fair ? h('div',{class:'msg warn small fairask',role:'status',hidden:true}) : null;
+    const fairAsk = b => { if (!fair || t.dataset.ok === t.value || !UNFAIR(t.value)) return false;
+      fairBox.replaceChildren(h('p',null, h('b',null,'Write what you saw, not who you think it was. '), 'Someone may not have taken it, or may be someone else.'),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { fairBox.hidden = true; t.focus(); }},'Change it'),
+          h('button',{class:'btn ghost sm',type:'button',onclick:() => { fairBox.hidden = true; t.dataset.ok = t.value; b.click(); }},'Save as it is')));
+      fairBox.hidden = false; return true; };
+    if (fair) t.addEventListener('input', () => { fairBox.hidden = true; });
     // Round 28 (zv143, zv145): "Written ✓" didn't say whether the owner would see it, so they sent it twice.
     // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
     // Dec 27 (read of v398): staff logins can read where it is kept, so not "only". Private things go to Let it out.
@@ -669,10 +693,11 @@
     // w28 (a12): who reads it was said only after saving. Now before typing, with the private place next to it.
     const pre = rough ? h('p',{class:'small roughwho'}, h('b',null,'The owner and managers will read this.'),
       A.VIEWS.teamvoice ? h('span',null,' Something private about a coworker or you? Use ', h('a',{href:'#/teamvoice'},'Let it out ›')) : '') : null;
-    return h('div',null, pre, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = done;
+    return h('div',null, pre, fair ? h('p',{class:'small fairhint'}, 'What you saw: item, time, what they looked like, which way they went, what you did. Don\'t guess names or write "stole".') : null,
+      h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); if (fairAsk(e.currentTarget)) return; log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = done;
       // fixw37 (anchor 25, a12): "Sent to the owner ✓" was said twice (a message and the line below). The line says it once.
       if (rough && A.ownerAsk) A.ownerAsk('Rough moment with a customer: '+log.last, false, true, {rough:true, quiet:true}); // gap: not a call to the owner on the first-week score
-      const b = e.currentTarget; if (!b.parentNode.nextSibling) b.parentNode.after(where(log.last)); }}, n ? done : rough ? 'Send to the owner and managers' : 'Save note')), n ? where(n.said) : null);
+      const b = e.currentTarget; if (!b.parentNode.parentNode.querySelector('.notewhere')) (fairBox || b.parentNode).after(where(log.last)); }}, n ? done : rough ? 'Send to the owner and managers' : 'Save note')), fairBox, n ? where(n.said) : null);
   }
 
   // ---------- owner: limits, away switch, before you go, while you were away ----------
@@ -802,7 +827,7 @@
 
     const SAFETY = /\b(sick|ill|faint|dizz|hurt|bleed|blood|breath|chest|seizure|unconscious|passed out|collaps|fire|smoke|threat|weapon|gun|knife|fight|overdose|allerg)/;
     const MONEY = /\b(price|cost|pay|paid|money|cash|card|coupon|discount|refund|charge|\$)/;
-    const none = h('p',{class:'msg', role:'status', hidden:true});
+    const none = h('p',{class:'msg', role:'status', hidden:true}), safelead = h('p',{class:'msg warn safelead', hidden:true});
     const urgent = h('div',{class:'msg err urgent', role:'alert', hidden:true});
     // Round 14 (Dec 19): "split", "two cards", "each pay half" is a ringing question, not a decision: point to the steps.
     const PAYWAY = /\b(split|two cards|2 cards|separate cards|half|halves|each pay)/;
@@ -811,17 +836,20 @@
     const gifthint = h('p',{class:'msg gifthint', hidden:true}, h('b',null,'Selling a gift card? '), h('a',{href:'#/ringup/giftcard'},'Steps on Ring up a sale ›'), ' Checking what\'s left: the Gift card balance button below.');
     find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(), w = q.split(/\s+/).filter(x => x.length > 1); let shown = 0;
       { const u = A.emergency(find.value); urgent.hidden = !u; urgent.replaceChildren(...(u ? [h('p',null,h('b',null,u.t)), h('div',{class:'row'}, u.acts.map(([t, href]) => h('a',{class:'btn',href}, t)))] : [])); }
-      const hits = new Set(findSituations(q).map(x => x.id));
+      const tp = A.safeTopic(find.value), hits = new Set(tp === 'theft' ? ['theft'] : findSituations(q).map(x => x.id)); if (tp) hits.add(tp === 'theft' ? 'theft' : 'rudeme'); // theft: only that answer
+      // fixp14 (p32): "shoplifter", "stole", "yelling", "I'm shaken": the safety answer leads, above the buttons
+      safelead.hidden = !tp; safelead.replaceChildren(...(!tp ? [] : [h('b',null, tp === 'theft' ? '🕵️ Think someone is taking something? ' : tp === 'rudeme' ? '😣 A customer is rude or yelling? ' : 'Shaken up? You did nothing wrong. '),
+        h('a',{href:'#/away/'+(tp === 'shaken' ? 'rudeme' : tp)}, tp === 'theft' ? 'Safety steps first ›' : 'What to do ›')]));
       grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit);
         b.hidden = !!w.length && st[0] !== 'other' && !hits.has(st[0]); if (!b.hidden && st[0] !== 'other') shown++; });
       none.hidden = !w.length || shown > 0;
       payhint.hidden = !PAYWAY.test(q); gifthint.hidden = !/gift ?(card|cert)/.test(q);
       none.replaceChildren(...(SAFETY.test(q) ? [h('b',null,'Anyone sick, hurt or unsafe: '), 'their safety comes first. Stay with them and call 911 if you\'re not sure. Then tap 🚑 Someone got hurt below, and text the owner.']
         : MONEY.test(q) ? [h('b',null,'A money or price question: '), 'don\'t promise anything you\'re not sure of. Anything inside your limits (discount, refund) is yours to give. Otherwise say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.']
-        : [h('b',null,'Nothing written for that yet. '), 'Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.'])); });
+        : [h('b',null,'Nothing found. '), 'Nothing written for that yet. Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else', ...(isOwner() ? ['.'] : [', or ', h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner')])])); });
     const s = pick && R.SITUATIONS.find(x => x[0] === pick);
     // Dec 27 (a11): a direct link (Return or refund) opens on that topic; the other topics fold under it.
-    const direct = !!s && pick === prm, rest = [h('label',{class:'f'}, 'Find what\'s going on', find), urgent, payhint, gifthint, none, grid];
+    const direct = !!s && pick === prm, rest = [h('label',{class:'f'}, 'Find what\'s going on', find), urgent, safelead, payhint, gifthint, none, grid];
     if (!direct) v.append(...rest);
     // Dec 27 anchor 14 (a11): a refund sent to the owner vanished from Return or refund. Today's sends wait on top, with the answer.
     if (s && s[0] === 'refund') HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && A.samePerson(x.by, A.me()) && new Date(x.sent).toDateString() === new Date().toDateString()).slice(0, 3).forEach(x => {

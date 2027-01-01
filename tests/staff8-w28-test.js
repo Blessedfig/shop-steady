@@ -179,7 +179,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/checklists', 'staff');
     await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
     // anchor 18 (a10, a12): front desk sees no name and no button for an old clock-in; the owner is told by itself
-    ok(await page.locator('main .stillon button.stillgone').count() === 0 && await page.locator('main .stillon .stillanon').count() === 1, '7. front desk: no "Tell the owner" button, one line with no name');
+    ok(await page.locator('main .stillon button.stillgone').count() === 0 && await page.locator('main .stillon').count() === 0, '7. front desk: no "Tell the owner" button and no line (fixp14)');
     const tx = await main();
     ok(/No shift lead, manager or owner is on the clock/.test(tx) && !/Nobody above you/.test(tx), '7. "No shift lead, manager or owner is on the clock"');
     const g = await page.locator('main .up-safety [data-task]').evaluateAll(rs => rs.map(r => [r.getAttribute('role'), r.getAttribute('aria-label')]));
