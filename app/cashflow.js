@@ -65,12 +65,23 @@
     shopSales = 0;
     try {
       const from = addDays(today(), -28),
-        r = await A.sb.from('shopify_order_lines').select('net').gte('day', from).eq('cancelled', false).limit(20000);
-      if (!r.error && r.data && r.data.length) {
-        shopSales = r.data.reduce((a, x) => a + (+x.net || 0), 0) / 4;
+        r = await A.outbox.seen('shop4weeks', async () => {
+          const q = await A.sb
+            .from('shopify_order_lines')
+            .select('net')
+            .gte('day', from)
+            .eq('cancelled', false)
+            .limit(20000);
+          if (q.error) throw q.error;
+          return (q.data || []).reduce((a, x) => a + (+x.net || 0), 0) / 4;
+        });
+      if (r.data) {
+        shopSales = r.data;
         A.route();
       }
-    } catch (e) {}
+    } catch (e) {
+      if (A.netFail(e)) window.addEventListener('online', () => (shopSales = null), { once: true }); // ask again once back online
+    }
   }
   // Scheduled shifts from `from` up to (not including) `to` x pay rates: {pay (before employer taxes), by: [{n, mins,
   // rate, pay}], last: the last day with a shift on the schedule}

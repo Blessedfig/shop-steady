@@ -116,17 +116,25 @@
       hit = shopCache[key];
     if (hit && Date.now() - hit.at < 120000) return hit.out; // Money's card and headline ask at the same moment
     try {
-      const r = await A.sb
-        .from('shopify_order_lines')
-        .select('day,net')
-        .gte('day', from)
-        .lt('day', to)
-        .eq('cancelled', false)
-        .limit(20000);
-      if (r.error) return out;
-      (r.data || []).forEach(x => {
-        out.days.add(String(x.day).slice(0, 10));
-        out.net += +x.net || 0;
+      // No connection: the totals this device last read, so the month doesn't drop to "no sales" (outbox.js)
+      const r = await A.outbox.seen('shopnet-' + key, async () => {
+        const q = await A.sb
+          .from('shopify_order_lines')
+          .select('day,net')
+          .gte('day', from)
+          .lt('day', to)
+          .eq('cancelled', false)
+          .limit(20000);
+        if (q.error) throw q.error;
+        const by = {};
+        (q.data || []).forEach(
+          x => (by[String(x.day).slice(0, 10)] = (by[String(x.day).slice(0, 10)] || 0) + (+x.net || 0)),
+        );
+        return by;
+      });
+      Object.entries(r.data).forEach(([d, n]) => {
+        out.days.add(d);
+        out.net += n;
       });
       shopCache[key] = { at: Date.now(), out };
     } catch (e) {}

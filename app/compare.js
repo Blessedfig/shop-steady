@@ -105,9 +105,10 @@
     if (profile || A.demo || !A.sb) return profile || {};
     try {
       const r = await A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' });
+      if (r.error && A.netFail(r.error)) return {}; // no connection: ask again next time
       profile = (!r.error && r.data) || {};
     } catch (e) {
-      profile = {};
+      return {};
     }
     return profile;
   }

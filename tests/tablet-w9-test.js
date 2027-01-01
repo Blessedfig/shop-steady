@@ -60,7 +60,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await t.ctx.unroute(/rpc\/check_pin$/);
   // the request never reaches the server: that one is about the internet
   await t.ctx.route(/rpc\/check_pin$/, r => r.abort('internetdisconnected'));
-  ok(await tap('Kayla', '1111') === null && /needs internet/.test(await toasts()), 'no connection: "The store tablet needs internet"');
+  ok(await tap('Kayla', '1111') === null && /No internet right now, so PINs can't be checked\. Write down your time below\./.test(await toasts()), 'no connection: says PINs can\'t be checked and to write the time down');
   await t.ctx.unroute(/rpc\/check_pin$/);
   ok(await tap('Kayla', '1111') === 'Kayla', 'back online with the full check: name tile works');
   ok(!t.errs.length, 'no page errors ' + t.errs.slice(0, 2).join(' | '));

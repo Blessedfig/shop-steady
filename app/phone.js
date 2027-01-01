@@ -252,6 +252,8 @@
       A.sb.rpc('phone_requests_list', { p_site: site }),
       A.sb.rpc('phone_callers_list', { p_site: site }),
     ]);
+    const bad = [st, rq, cl].find(r => r.error && A.netFail(r.error));
+    if (bad) return { off: true }; // can't look: never an empty list that reads as "nobody called"
     if (st.error) return { error: st.error.message };
     return { settings: st.data, reqs: rq.data || [], callers: cl.data || [] };
   }
@@ -380,6 +382,9 @@
           const { data, error } = await A.sb.functions.invoke('phone-line?step=send-link', {
             body: { site: S().site, id: r.id },
           });
+          // the answer got lost on the way back: the text may have gone out, so never just "try again"
+          if (error && A.netFail(error) && navigator.onLine !== false)
+            return toast('No answer came back. The text may have gone out: ask them before you send it again.');
           if (error) {
             let code = '';
             try {
@@ -1285,6 +1290,20 @@
     v.append(body);
     const d = cache || (cache = await load());
     body.replaceChildren();
+    if (d.off) {
+      cache = null;
+      body.append(
+        A.offCard({
+          what: 'The phone robot and its list',
+          by: 'answer the phone yourself and write the call down as a quick note or a customer order. It sends when you are back online.',
+          hand: [
+            ['Write a quick note', '#/jot'],
+            ['Take a customer order', '#/neworder'],
+          ],
+        }),
+      );
+      return;
+    }
     if (d.error) {
       body.append(
         h(

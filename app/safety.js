@@ -65,7 +65,7 @@
         // an earlier setup that was never finished blocks a new one: clear it first
         for (const x of (f.all || []).filter(x => x.status !== 'verified')) await sb.auth.mfa.unenroll({factorId:x.id});
         const {data, error} = await sb.auth.mfa.enroll({factorType:'totp', friendlyName:'Downtown Stube '+new Date().toISOString().slice(0,10)});
-        if (error) return toast('Could not start the setup: '+error.message);
+        if (error || !data || !data.totp) return toast(error && !A.netFail(error) ? 'Could not start the setup: '+error.message : 'Could not start the setup. It needs the internet: try again when you\'re back online.');
         const code = h('input',{type:'text',inputmode:'numeric',autocomplete:'one-time-code',maxlength:'8',required:true,placeholder:'123456'});
         const form = h('form',{class:'grid'},
           h('ol',{class:'mfasteps'},
@@ -79,6 +79,7 @@
         form.addEventListener('submit', async e => { e.preventDefault();
           const c = code.value.replace(/\D/g,''); if (c.length !== 6) return toast('The code is 6 digits.');
           const {error} = await sb.auth.mfa.challengeAndVerify({factorId:data.id, code:c});
+          if (error && A.netFail(error)) return toast('No internet, so the code could not be checked. Two-step sign-in is not on yet.');
           if (error) { toast('That code did not match. Codes change every 30 seconds: type the one showing now.'); code.select(); return; }
           toast('Two-step sign-in is on. Next time you sign in, have your phone handy.');
           try { const m = await sb.rpc('mfa_status'); if (!m.error) A.mfa = m.data; } catch(err){}
@@ -139,8 +140,8 @@
   // Which login the store tablet uses: the one that recorded the newest clock-in made with a PIN.
   // w22 (a06): the same punches Timesheets reads ("🔢 tablet PIN"); n counts them even when they carry no login.
   function tabletLogin(){ const all = []; let n = 0; Object.values(((A.state().shifts || {}).punches) || {}).forEach(L => (L || []).forEach(p => {
-      if (p.via === 'tablet' || p.outVia === 'tablet') n++;
-      if (p.via === 'tablet' && p.by) all.push([p.in, p.by]); if (p.outVia === 'tablet' && p.outBy) all.push([p.out, p.outBy]); }));
+      if (p.via === 'tablet' || /^(tablet|wrote)$/.test(p.outVia)) n++;
+      if (p.via === 'tablet' && p.by) all.push([p.in, p.by]); if (/^(tablet|wrote)$/.test(p.outVia) && p.outBy) all.push([p.out, p.outBy]); }));
     all.sort((a, b) => String(b[0]).localeCompare(String(a[0]))); return all[0] ? {email:all[0][1], at:all[0][0]} : n ? {n} : null; }
   function tabletCard(){
     const t = tabletLogin(), own = !!t && !!t.email && t.email.toLowerCase() === String(A.myEmail || '').toLowerCase();
@@ -192,6 +193,9 @@
     oneoff:'One-off items', intake:'Book intake', staysafe:'Staying safe', changeline:'Changing what you sell', posguide:'Register guide', household:'Household money',
     bizplan:'Business plan', building:'Your building', loanready:'Loan ready', register:'Register', posdesk:'Register desk', posopen:'Register opening'}[k] || k);
   // Wave 7 (zv314 #2, #7): plain words for the owner; the file name and SQL link are for a tech helper.
+  // No connection: "couldn't look", never "not on yet".
+  const noLook = (card, title, error) => { if (!error || !A.netFail(error)) return false;
+    card.replaceChildren(h('h2',null,title), h('p',{class:'small muted safeoff'},'Needs the internet to look. Nothing here has changed: open this screen again when you\'re back online.')); return true; };
   const safekeepMissing = (card, title) => card.replaceChildren(h('h2',null,title),
     h('p',null,'Not on yet. It turns on with one setup step that whoever set up your app (or you, under Finish setup) can do.'),
     techFold(h('p',{class:'small'},'Run supabase/safekeep.sql (part of go-live-everything.sql).'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor')));
@@ -244,6 +248,7 @@
         return [t ? h('div',{class:'card soft'}, h('p',null, elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you on Mondays.'))
           : h('div',{class:'card warn',role:'alert'}, h('p',null, lead+' '+WEEKLY),
             h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))), A.downloadCard ? sameFile() : null)]; };
+      if (error && A.netFail(error)){ bkInfo = null; card.replaceChildren(h('h2',null,'Backups'), ...off('Can\'t check the nightly backups without the internet.')); return; }
       bkInfo = error || !data ? {none:true} : data;
       if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off(NOTSET)); return; }
       const last = data.last_backup, hrs = last ? (Date.now() - new Date(last.at)) / 36e5 : Infinity;
@@ -300,6 +305,7 @@
     const list = h('div',{class:'list'});
     card.append(h('p',null,'If a schedule, list or record area was wiped or messed up, put back an earlier copy. What is there now is saved as its own copy first, so this can be undone.'), pick, list);
     const keys = sb.rpc('doc_history_keys').then(({data, error}) => {
+      if (noLook(card, 'Undo a wipe', error)) return;
       if (error) return safekeepMissing(card, 'Undo a wipe');
       // Wave 11 (zv344 #5): the app's own bookkeeping (screen counts, timings, guide ticks) is not offered to put back
       const rows = (data || []).filter(r => !(A.SYSTEM_AREAS || []).includes(r.key)).sort((a, b) => AREA(a.key).localeCompare(AREA(b.key)));
@@ -425,6 +431,7 @@
     const card = h('div',{class:'card'}, h('h2',null,'Recent changes'), h('p',{class:'muted'},'Checking…'));
     const draw = async (onlyBig) => {
       const {data, error} = await sb.rpc('audit_recent', {p_limit:60, p_tbl:null, p_ref:null});
+      if (noLook(card, 'Recent changes', error)) return;
       if (error) return safekeepMissing(card, 'Recent changes');
       const rows = (data || []).filter(r => !onlyBig || r.note || r.tbl !== 'app_docs' || MONEY.includes(r.ref));
       const flag = r => r.note === 'big removal' || r.tbl === 'desk_members' || r.tbl === 'security_settings' || r.op === 'delete';
@@ -465,6 +472,7 @@
   function statusCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'What\'s protected in your database'), h('p',{class:'muted'},'Checking…'));
     Promise.all([sb.rpc('security_status'), peekOk(sb)]).then(([{data, error}, can]) => {
+      if (noLook(card, 'What\'s protected in your database', error)) return;
       if (error){ card.replaceChildren(h('h2',null,'What\'s protected in your database'),
         A.whyCard('Not checked yet', 'This list appears after supabase/secure.sql has run in Supabase.', [['Open the SQL Editor', A.SUPA.sql()]], {inline:true})); return; }
       const rows = [

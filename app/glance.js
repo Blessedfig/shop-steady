@@ -196,6 +196,7 @@
     const mw = window.SSMailWatch ? SSMailWatch.status : null, live = !A.demo && !!A.sb;
     const ago = s => { if (!s) return ''; const m = Math.round((Date.now() - new Date(s)) / 60000); return m < 2 ? 'just now' : m < 60 ? m+' min ago' : A.fmtTime ? 'at '+A.fmtTime(s) : ''; };
     const mail = !live ? ['Sample store', 'On a real store, read every 30 minutes'] : !mw || mw.error === 'setup' ? ['Waiting on setup', 'Finish setup turns on the inbox reader', '#/golive']
+      : mw.error && A.netFail && A.netFail({message:mw.error}) ? ['Can\'t check', 'No connection right now. The reader itself runs on the server and goes on.', '#/mailwatch']
       : mw.error ? ['Stopped', mw.error, '#/mailwatch'] : ['On', mw.at ? 'Last read '+ago(mw.at) : 'Reads when the app opens', '#/mailwatch'];
     const accts = (((S().cashflow || {})[S().site] || {}).accounts || []).filter(a => a.due).length;
     return [

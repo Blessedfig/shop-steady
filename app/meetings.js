@@ -209,6 +209,8 @@
     mine.onerror = e => {
       if (rec !== mine || e.error === 'no-speech' || e.error === 'aborted') return;
       misses++;
+      if (e.error === 'network' && navigator.onLine === false)
+        return pause('Listening needs the internet here. Type the notes instead: what you have so far is kept.');
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture' || misses > 3) {
         pause(
           e.error === 'not-allowed' || e.error === 'service-not-allowed'

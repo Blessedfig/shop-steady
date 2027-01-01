@@ -187,10 +187,10 @@
   let shelfCache = null;
   async function loadShelf(){
     if (shelfCache && shelfCache.site === site() && Date.now() - shelfCache.at < 10 * 60e3) return shelfCache;
-    let rows = null, from = 'inventory';
-    if (isMgr() && A.sb && !A.demo){ try { const r = await A.sb.rpc('book_mix_stock'); if (!r.error && Array.isArray(r.data)){ rows = r.data.map(x => ({title:x.title, isbn:/^97[89]/.test(x.k || '') ? x.k : '', qty:+x.qty || 0, ptype:x.ptype, cls:x.cls, subjects:x.subjects, pub:x.pub})); from = 'shopify'; } } catch(e){} }
+    let rows = null, from = 'inventory', old = null, cut = false;
+    if (isMgr() && A.sb && !A.demo){ try { const r = await A.outbox.seen('mixshelf', async () => { const x = await A.sb.rpc('book_mix_stock'); if (x.error) throw x.error; return x.data; }); old = A.outbox.asOf(r); if (Array.isArray(r.data)){ rows = r.data.map(x => ({title:x.title, isbn:/^97[89]/.test(x.k || '') ? x.k : '', qty:+x.qty || 0, ptype:x.ptype, cls:x.cls, subjects:x.subjects, pub:x.pub})); from = 'shopify'; } } catch(e){ cut = !!e.offline; } }
     if (!rows) rows = ((S().inv || {})[site()] || []).map(it => ({title:it.t, isbn:it.isbn || '', qty:Math.max(0, +it.have || 0), cat:it.cat, year:it.year}));
-    shelfCache = {site:site(), at:Date.now(), rows, from}; return shelfCache;
+    const got = {site:site(), at:Date.now(), rows, from, old, cut}; if (!old && !cut) shelfCache = got; return got; // with no connection, look again next time
   }
   let memo = null, aimsOpen = false;
   function current(){ const set = mySet(), key = site() + '|' + set.days + '|' + JSON.stringify(set.targets) + '|' + tags().length;
@@ -302,9 +302,9 @@
     const shelfBox = h('div'); v.append(shelfBox);
     const fresh = newStore() && !m.total;
     const paint = shelf => { shelfBox.replaceChildren(...AXES.map(ax => axisTable(ax, m, shelf)),
-      shelf && !fresh ? h('p',{class:'small muted'}, shelf.src === 'shopify' ? 'On the shelf: Shopify\'s on-hand count today.' : 'On the shelf: this app\'s inventory list' + (isMgr() && !A.demo ? ' (Shopify\'s own counts appear once supabase/bookmix.sql has run).' : '.')) : ''); };
+      shelf && !fresh ? h('p',{class:'small muted'}, shelf.src === 'shopify' ? 'On the shelf: Shopify\'s on-hand count today.' : 'On the shelf: this app\'s inventory list' + (shelf.cut ? '. Shopify\'s own count needs the internet.' : isMgr() && !A.demo ? ' (Shopify\'s own counts appear once supabase/bookmix.sql has run).' : '.')) : ''); };
     paint(null);
-    loadShelf().then(sh => { const sm = mix(sh.rows, tags(), set.targets, nowYear(), cats()); sm.src = sh.from; paint(sm); }).catch(() => {});
+    loadShelf().then(sh => { const sm = mix(sh.rows, tags(), set.targets, nowYear(), cats()); sm.src = sh.from; sm.cut = sh.cut; paint(sm); if (sh.old) shelfBox.append(sh.old); }).catch(() => {});
 
     if (isMgr()){ const aims = h('details',{class:'card', open:!hasAim() || aimsOpen}, h('summary',null, h('b',null, 'Set your aim')), h('p',{class:'small'}, 'The share of your ordering you want each kind of book to get. Leave a view empty to just watch it.'));
       AXES.forEach(ax => aims.append(aimEditor(ax, () => { aimsOpen = true; A.route(); }))); v.append(aims); }

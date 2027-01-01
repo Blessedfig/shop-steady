@@ -16,13 +16,14 @@ const session = (email, secs) => { const exp = nowS() + (secs == null ? 3600 : s
 
 // db: {roles:{email:level}, docs:{key:{data, version}}, pins:{pin:personId}, who:[ids], old:[missing functions], mode:'ok'|'net'|'500'|'revoked', saves:[], calls:[], rpc:{name:fn}, fn:{edgeFunction:fn}}
 async function open(db, o){
-  o = o || {}; const b = await chromium.launch(), errs = [];
+  o = o || {}; const b = await chromium.launch(require('./nowhere.js').launchWith()), errs = [];
   Object.assign(db, {mode:db.mode || 'ok', saves:[], calls:[], deletes:[], rpc:db.rpc || {}, old:db.old || []});
   const ctx = await b.newContext({viewport:{width:900, height:1000}, serviceWorkers:'block'});
   await ctx.route('https://shop.test/**', r => { let u = new URL(r.request().url()).pathname.replace(/^\/shop-steady/, ''); if (u.endsWith('/')) u += 'index.html';
     if (o.files && o.files[u]) return r.fulfill({status:200, contentType:types[path.extname(u)], body:o.files[u]});
     const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({status:404, body:''}); r.fulfill({status:200, body:fs.readFileSync(f), headers:{'content-type':types[path.extname(f)] || 'application/octet-stream'}}); });
   await ctx.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
+  await ctx.routeWebSocket(/./, () => {}); // live updates too: a test never reaches the real project
   await ctx.route(/^https:\/\/[a-z0-9]{20}\.supabase\.co\//, async r => {
     const q = r.request(), u = new URL(q.url()), cors = {'access-control-allow-origin':'*', 'access-control-allow-headers':'*', 'access-control-allow-methods':'*'};
     const j = (x, s) => r.fulfill({status:s || 200, contentType:'application/json', headers:cors, body:JSON.stringify(x)});
@@ -43,7 +44,7 @@ async function open(db, o){
     if (!me) return j({code:'42501', message:'permission denied for function ' + f}, 401);
     if (me.exp < nowS()) return j({code:'PGRST301', message:'JWT expired'}, 401);
     if (db.old.includes(f)) return j({code:'PGRST202', message:'Could not find the function public.' + f + ' in the schema cache'}, 404);
-    if (db.rpc[f]) return j(db.rpc[f](a, me));
+    if (db.rpc[f]){ const v = db.rpc[f](a, me); return v && v.refuse ? j({code:'P0001', message:v.refuse}, 400) : j(v); } // {refuse:'why'}: the server raised an error
     const role = db.roles[me.email] || null, k = RANK[role] || 0;
     switch (f){
       case 'is_desk_member': return j(!!role);

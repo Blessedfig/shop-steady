@@ -559,7 +559,9 @@
           got = { lines, charges: [] };
         } else got = await aiRead(file, x.ven);
       } catch (e) {
-        why = (e && e.message) || '';
+        why = A.plain((e && e.message) || '');
+        if (A.netFail(e) || /reached|internet|connection/i.test(why))
+          why += ' A CSV file, scanning or typing each line works here with no internet.';
       }
       const y = R().find(s => s.id === id);
       if (got && got.lines.length && y) {

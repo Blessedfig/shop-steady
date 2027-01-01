@@ -312,12 +312,26 @@
       'Check email now',
     );
     if (live()) {
-      const { data: rows, error } = await A.sb
-        .from('order_mail')
-        .select('id,mailbox,sender,subject,received_at,read_at,result')
-        .order('received_at', { ascending: false })
-        .limit(60);
-      if (error) {
+      // Nothing read here is kept on the device (sign-in codes come by email), so with no internet there is nothing to show.
+      const noNet = { error: new Error('Failed to fetch') };
+      const { data: rows, error } = await (navigator.onLine === false
+        ? noNet
+        : Promise.race([
+            A.sb
+              .from('order_mail')
+              .select('id,mailbox,sender,subject,received_at,read_at,result')
+              .order('received_at', { ascending: false })
+              .limit(60),
+            new Promise(ok => setTimeout(() => ok(noNet), 12000)),
+          ]));
+      if (error && A.netFail(error)) {
+        st.replaceWith(
+          A.offCard({
+            what: 'Reading your mailboxes',
+            by: 'if the email is open on your phone, copy it and paste it in the box below. The app reads it right here.',
+          }),
+        );
+      } else if (error) {
         st.replaceChildren(
           h(
             'p',

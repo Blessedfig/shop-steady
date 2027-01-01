@@ -400,6 +400,7 @@
     busy = '',
     aiLeft = null,
     aiChecked = false,
+    aiAway = false, // asked, and no answer came (bad connection)
     stopAI = false;
   const SKIP_FILE = /^(\.|~\$|thumbs\.db$|desktop\.ini$|icon\r?$)/i;
   const fileKey = f => [f.name, f.size, f.lastModified].join('|');
@@ -493,6 +494,11 @@
     }
     try {
       const r = await A.sb.from('records_ai').select('files_left').eq('id', 1).maybeSingle();
+      if (r.error && A.netFail(r.error)) {
+        aiAway = true; // asked again when the screen opens next
+        return;
+      }
+      aiAway = false;
       aiLeft = r.error ? null : r.data ? r.data.files_left : 0;
     } catch (e) {
       aiLeft = null;
@@ -774,10 +780,28 @@
         });
         counts.record += recs.length;
       } else {
-        const res = await A.sb.from('owner_records').upsert(
+        let res = await A.sb.from('owner_records').upsert(
           recs.map(x => x.row),
           { onConflict: 'file_key', ignoreDuplicates: true },
         );
+        // no connection: each waits on this device and goes by itself; file_key keeps one from going in twice
+        if (res.error && A.netFail(res.error))
+          try {
+            for (const x of recs)
+              await A.outbox
+                .write({
+                  table: 'owner_records',
+                  row: x.row,
+                  same: { file_key: x.row.file_key },
+                  label: 'Business record',
+                })
+                .catch(e => {
+                  if (e.code !== '23505') throw e;
+                });
+            res = {};
+          } catch (e) {
+            res = { error: e };
+          }
         if (res.error)
           recErr = /owner_records|schema cache|relation/.test(res.error.message)
             ? 'Business records need supabase/records.sql run once first.'
@@ -1110,7 +1134,9 @@
             : aiLeft == null
               ? aiChecked
                 ? ['Not set up yet: run supabase/records.sql.', A.sqlLinks('records.sql')]
-                : 'Checking…'
+                : aiChecked === false && aiAway
+                  ? "The AI can't be reached right now. The free reading beside this works without it."
+                  : 'Checking…'
               : aiLeft > 0
                 ? aiLeft.toLocaleString() + ' files left in your AI onboarding.'
                 : 'Not on for this store yet: ' +
@@ -1163,6 +1189,16 @@
         })(),
       ),
     );
+    // No AI, or no internet: the free sorting beside this does the job, so a line instead of a button that can't work
+    if (!local() && A.ai && !A.ai.ready() && busy !== 'ai')
+      tiers.lastChild.replaceWith(
+        h(
+          'p',
+          { class: 'small muted' },
+          A.ai.why() +
+            ', so sorting here is free and by plain rules: tap "Read inside the files (free)", then pick where each one goes. That works with no internet too.',
+        ),
+      );
     v.append(tiers);
     if (!rows.length) {
       v.append(
@@ -1312,17 +1348,25 @@
   // ---------- business records ----------
   async function loadRecs() {
     if (local()) return (S().ownrec || []).slice();
-    const r = await A.sb.from('owner_records').select('*').order('created_at', { ascending: false }).limit(2000);
-    if (r.error) throw r.error;
-    return r.data || [];
+    const r = await A.outbox.seen('ownrec', async () => {
+      const q = await A.sb.from('owner_records').select('*').order('created_at', { ascending: false }).limit(2000);
+      if (q.error) throw q.error;
+      return q.data || [];
+    });
+    const list = A.outbox.over('owner_records', r.data);
+    list.asOf = A.outbox.asOf(r);
+    return list;
   }
   async function delRec(x) {
     if (local()) {
       S().ownrec = (S().ownrec || []).filter(y => y.id !== x.id);
       A.save();
     } else {
-      const r = await A.sb.from('owner_records').delete().eq('id', x.id);
-      if (r.error) return toast(r.error.message);
+      try {
+        await A.outbox.write({ table: 'owner_records', op: 'delete', id: x.id, label: 'Removed a business record' });
+      } catch (e) {
+        return toast('Not removed: ' + A.plain(e.message));
+      }
     }
     if (x.file_key) delete imported()[x.file_key];
     A.save();
@@ -1417,8 +1461,11 @@
         S().ownrec.push(Object.assign({ id: uid(), created_at: new Date().toISOString() }, row));
         A.save();
       } else {
-        const r = await A.sb.from('owner_records').insert(row);
-        if (r.error) return toast(r.error.message);
+        try {
+          await A.outbox.write({ table: 'owner_records', row, label: 'Business record' });
+        } catch (e) {
+          return toast('Not added: ' + A.plain(e.message));
+        }
       }
       toast('Added');
       A.route();
@@ -1430,10 +1477,11 @@
       .then(list => {
         if (!list.length)
           return box.replaceChildren(
+            list.asOf || '',
             h('div', { class: 'card' }, h('p', null, 'No business records yet. Import a folder, or add one by hand.')),
           );
         const up = list.flatMap(soon);
-        const out = [];
+        const out = list.asOf ? [list.asOf] : [];
         if (up.length)
           out.push(
             h(
@@ -1511,14 +1559,19 @@
       })
       .catch(e =>
         box.replaceChildren(
-          h(
-            'div',
-            { class: 'msg err' },
-            /owner_records|schema cache|relation/.test(e.message || '')
-              ? 'Business records are not set up yet: run supabase/records.sql once in Supabase.'
-              : 'Could not load: ' + e.message,
-            /owner_records|schema cache|relation/.test(e.message || '') ? A.sqlLinks('records.sql') : null,
-          ),
+          e.offline || A.netFail(e)
+            ? A.offCard({
+                what: 'Your list of records',
+                by: 'this device has no copy of it yet. "Add one by hand" above still works: it is kept here and goes up by itself later. The originals are where you filed them.',
+              })
+            : h(
+                'div',
+                { class: 'msg err' },
+                /owner_records|schema cache|relation/.test(e.message || '')
+                  ? 'Business records are not set up yet: run supabase/records.sql once in Supabase.'
+                  : 'Could not load: ' + e.message,
+                /owner_records|schema cache|relation/.test(e.message || '') ? A.sqlLinks('records.sql') : null,
+              ),
         ),
       );
   }

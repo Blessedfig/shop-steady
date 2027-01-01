@@ -134,8 +134,19 @@
         try {
           const list = local()
             ? S().ownrec || []
-            : (await A.sb.from('owner_records').select('title,party,amount,renews_on').eq('kind', 'insurance')).data ||
-              [];
+            : A.outbox.over(
+                'owner_records',
+                (
+                  await A.outbox.seen('insurance', async () => {
+                    const r = await A.sb
+                      .from('owner_records')
+                      .select('title,party,amount,renews_on,kind')
+                      .eq('kind', 'insurance');
+                    if (r.error) throw r.error;
+                    return r.data || [];
+                  })
+                ).data,
+              );
           const ins = list.filter(x => x.kind === undefined || x.kind === 'insurance');
           have.replaceChildren(
             ...(ins.length
@@ -232,13 +243,15 @@
           S().ownrec = S().ownrec || [];
           S().ownrec.push(Object.assign({ id: A.uid(), created_at: new Date().toISOString() }, row));
         } else {
-          const r = await A.sb.from('owner_records').insert(row);
-          if (r.error)
+          try {
+            await A.outbox.write({ table: 'owner_records', row, label: 'Insurance policy' });
+          } catch (err) {
             return toast(
-              /owner_records|schema cache|relation/.test(r.error.message)
+              /owner_records|schema cache|relation/.test(err.message)
                 ? "Business records aren't set up yet: run supabase/records.sql once."
-                : r.error.message,
+                : err.message,
             );
+          }
         }
         if (d.get('exp') && row.amount)
           (S().exp = S().exp || []).push({
@@ -392,13 +405,15 @@
       if (!isOwner()) return ownerOnly('business details');
       const inp = h('input', { name: 'seller_permit', maxlength: '40', autocomplete: 'off' }),
         st = h('input', { name: 'resale_state', maxlength: '40', value: 'WI' });
-      let prof = {};
-      if (!local())
+      let prof = null; // null: not read yet. Saving over details nobody could read would blank the rest of them.
+      const get = () =>
         A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' }).then(r => {
+          if (r.error) return;
           prof = r.data || {};
-          if (prof.seller_permit) inp.value = prof.seller_permit;
+          if (prof.seller_permit && !inp.value) inp.value = prof.seller_permit;
           if (prof.resale_state) st.value = prof.resale_state;
         });
+      if (!local()) get();
       const f = h(
         'form',
         { class: 'grid g2' },
@@ -418,6 +433,13 @@
           toast('Demo: saved');
           return done();
         }
+        const typed = [inp.value, st.value];
+        if (!prof) await get();
+        [inp.value, st.value] = typed;
+        if (!prof)
+          return toast(
+            "Not saved: no connection right now. The number is still typed here: save again once you're back online.",
+          );
         const out = Object.assign({}, prof, { seller_permit: v, resale_state: st.value.trim() });
         ['id', 'updated_at', 'site'].forEach(k => delete out[k]);
         const r = await A.sb.rpc('business_profile_save', { p: out });
@@ -692,8 +714,9 @@
           });
           return;
         }
-        // No AI (fact ai.help, Dec 18 2026): point to the lines of this tutorial that share the most words with the question.
-        if (A.ai && !A.ai.ready()) {
+        // No AI (fact ai.help, Dec 18 2026), no connection or no answer: the lines of this tutorial that share the most
+        // words with the question.
+        const fromHere = why => {
           const ws = x =>
               String(x)
                 .toLowerCase()
@@ -709,14 +732,15 @@
           chat.push({
             role: 'assistant',
             content: best.length
-              ? A.ai.why() + '. The closest lines in this tutorial:\n' + best.join('\n')
-              : A.ai.why() +
+              ? why + '. The closest lines in this tutorial:\n' + best.join('\n')
+              : why +
                 ", and no line in this tutorial matches. Try the Ask screen, which searches every guide and the store's own know-how.",
           });
-          return;
-        }
+        };
+        if (A.ai && !A.ai.ready()) return fromHere(A.ai.why());
+        const CANT = "The assistant can't be reached right now";
         const now = new Date();
-        const { data, error } = await A.sb.functions.invoke('ask', {
+        const asked = A.sb.functions.invoke('ask', {
           body: {
             messages: chat,
             site: S().site,
@@ -724,6 +748,10 @@
             tutorial: ('Tutorial: ' + title + '\n' + text()).slice(0, 12000),
           },
         });
+        const late = new Promise(res => setTimeout(() => res({ late: true }), 12000));
+        const r = await Promise.race([asked, late]).catch(error => ({ error }));
+        if (r.late || (r.error && A.netFail(r.error))) return fromHere(CANT);
+        const { data, error } = r;
         if (error) {
           let j = {};
           try {
@@ -736,7 +764,7 @@
               ? "That's today's question limit. The owner can raise it on the Ask screen."
               : j.error === 'not-configured'
                 ? "The assistant isn't set up yet (owner: Ask screen)."
-                : "The assistant didn't answer. Try again in a minute.",
+                : "The assistant didn't answer. Your question is still in the box: try again in a minute.",
           );
           return;
         }

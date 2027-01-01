@@ -90,7 +90,7 @@
   }
   // Database and network messages in plain words, so nobody sees "JWT expired" or "violates check constraint".
   const PLAIN = [
-    [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection right now. Your change is kept on this device and goes through when you\'re back online.'],
+    [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection right now, so that did not go through. Nothing you typed is lost: try again once you\'re back online.'],
     [/jwt expired|invalid jwt|refresh token|session.*(missing|expired)/i, 'Your sign-in ran out. Sign out and back in, then try again.'],
     [/\bnot-member\b/, 'This login is not on the store\'s team list. Ask the owner to add you under Team logins.'],
     [/\bbig-removal\b/, 'That would remove most of a shared list, so it was not saved. A store manager can make big clean-ups.'],
@@ -437,7 +437,10 @@
     return rankTier(Math.min(RANK[t], RANK[kw.lvl] || RANK.lead)); };
   let loginRole; // the login's level from the database (sync.js); SSApp.myRole reads lower while someone lower is tapped in
   const roleNow = () => { const t = tapTier(); return t && loginRole && (RANK[t] || 1) < (RANK[loginRole] || 1) ? t : loginRole; };
-  const myRank = () => { const t = tapTier(), r = window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4; return t ? Math.min(r, RANK[t] || 1) : r; };
+  // Signed in, but the database has not said the level yet: what it said last time for this same person, else Front desk.
+  const unsure = () => { const A = window.SSApp; return !!(A && !demo && A.myEmail && !A.myRole); };
+  const lastLevel = () => { const A = window.SSApp; return (A.sync && A.sync.lastLevel && A.sync.lastLevel()) || null; };
+  const myRank = () => { const t = tapTier(), r = window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : unsure() ? RANK[lastLevel()] || 1 : 4; return t ? Math.min(r, RANK[t] || 1) : r; };
   const rankTier = n => Object.keys(RANK).find(k => RANK[k] === n) || 'staff';
   // Tapped in: the screens use that person's level; after Switch or the auto-lock they read as Front desk ('-'). The
   // login's own level comes back when the device is no longer the store tablet.
@@ -446,7 +449,8 @@
     if (id){ if (!S.tapId) S.ownTier = S.tier; S.tapId = id; S.tier = rankTier(myRank()); }
     else { if (S.ownTier) S.tier = S.ownTier; delete S.tapId; delete S.ownTier; }
     save(true); try { if (rendered) window.SSApp.fillSwitchers(); } catch(e){ /* not drawn yet */ } }
-  const clampTier = () => { tapSync(); if ((RANK[S.tier] || 1) > myRank()){ S.tier = rankTier(myRank()); save(true); } };
+  // tierGuess: Front desk only until the level is known; sync.js applyRole then opens the person's own screens
+  const clampTier = () => { if (!S.tierGuess && unsure() && !lastLevel()){ S.tierGuess = 1; S.tier = 'staff'; save(true); } tapSync(); if ((RANK[S.tier] || 1) > myRank()){ S.tier = rankTier(myRank()); save(true); } };
   // Counting a cash drawer is the store's choice: some stores don't count every shift. Off hides the count screens, steps
   // and reminders; nothing counted before is erased, and sales, refunds, the Safe log and the money pages never read it.
   const DRAWER_VIEWS = ['till', 'drawerlog', 'cashtrain'];
@@ -1214,7 +1218,8 @@
     const feat = FEATURE[name] || 'This part of the app', soon = ' Everything else works, and you can do this by hand meanwhile.';
     if (code === 'ai-cap'){ if (A.ai) A.ai.noteCap(); msg = feat+' uses AI, and this month\'s AI help is used up. It comes back on the 1st.'+soon; }
     else if (code === 'ai-off') msg = feat+' uses AI, and this store runs without the app\'s AI.'+soon;
-    else if (navigator.onLine === false) msg = 'You\'re offline. '+feat+' needs the internet; it works again once you\'re back online.'+soon;
+    else if (navigator.onLine === false || (error && /FunctionsFetchError|Failed to send a request/i.test(error.name+' '+error.message) && A.offline && !(await A.offline.reach())))
+      msg = (navigator.onLine === false ? 'You\'re offline. ' : 'The store\'s server can\'t be reached right now. ')+feat+' needs the internet; it works again once you\'re back online.'+soon;
     else if (/not-configured|no-key/.test(code || '')) { msg = feat+' isn\'t switched on for this store yet.'+soon+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'bad-key') { msg = feat+' stopped working: its account key was turned down. It needs a fresh key.'+(owner ? '' : ask); fix = SUPA.secrets(); }
     else if (code === 'limit') msg = 'That\'s today\'s limit for this login. It resets tomorrow.';

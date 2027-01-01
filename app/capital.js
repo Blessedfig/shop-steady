@@ -757,7 +757,7 @@
     const typedOver = () => typedOverOf(m);
     const drawSane = () => { const c = C(); fill(box.sane, sanity(N, c.sales, val('cogs', N.cogs), c.cov.lead, typedOver()), banker(N, c.sales, val('cogs', N.cogs), typedOver())); };
     // What the package still needs that this screen (or one tap away) fills; each opens the place to fix it
-    const who = A.bizDetails ? A.bizDetails().then(z => { z = z || {}; return [!(z.contact_name || z.contact_first || z.contact_last) && 'owner', !z.entity_type && 'legal form', !(z.street || z.city) && 'address', !z.phone && 'phone'].filter(Boolean); }).catch(() => []) : Promise.resolve([]);
+    const who = A.bizDetails ? A.bizDetails().then(z => { z = z || {}; if (z._off) return []; return [!(z.contact_name || z.contact_first || z.contact_last) && 'owner', !z.entity_type && 'legal form', !(z.street || z.city) && 'address', !z.phone && 'phone'].filter(Boolean); }).catch(() => []) : Promise.resolve([]);
     const drawTop = () => { const c = C(), inv = nowInv(m) != null ? nowInv(m) : val('inv', N.inv), li = [];
       if (c.noHome) li.push(h('li', null, jump('#lr-pfs', 'Household costs'), ': lenders count what your household lives on.'));
       if (c.bank == null) li.push(h('li', null, jump('#lr-num', 'Cash in the bank'), ': not entered.'));

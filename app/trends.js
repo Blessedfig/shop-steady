@@ -136,9 +136,10 @@
   async function loadSales(){
     if (salesCache && salesCache.at === today()) return salesCache.rows;
     if (!isMgr() || !A.sb || A.demo) return null;
-    try { const from = A.addDays(today(), -28), r = await A.sb.rpc('restock_sold', {p_from:from, p_to:today(), p_q:null, p_cover:1});
-      if (r.error) return null; const rows = (r.data || []).flatMap(g => g.items || []).map(i => ({title:i.title, sold:+i.sold || 0}));
-      salesCache = {at:today(), rows}; return rows; } catch(e){ return null; }
+    try { const from = A.addDays(today(), -28), r = await A.outbox.seen('trendsales', async () => { const x = await A.sb.rpc('restock_sold', {p_from:from, p_to:today(), p_q:null, p_cover:1}); if (x.error) throw x.error; return x.data; });
+      const rows = (r.data || []).flatMap(g => g.items || []).map(i => ({title:i.title, sold:+i.sold || 0}));
+      // last-seen sales are asked for again next time
+      salesCache = {at:r.old ? '' : today(), rows, old:r.old && r}; return rows; } catch(e){ return null; }
   }
   function input(sales){
     const k = K(), open = k ? k.openLines() : {lines:[], partial:[]}, d = D(), t = T();
@@ -211,7 +212,8 @@
         A.townNotesCard ? A.townNotesCard() : null, scorecard(), settings(), sourcesCard()].filter(Boolean));
     };
     paint(salesCache && salesCache.rows);
-    if (isMgr() && !A.demo && !(salesCache && salesCache.at === today())) loadSales().then(s => { if (s && v.isConnected) paint(s); });
+    const sayOld = s => { const p = s ? salesCache && salesCache.old && A.outbox.asOf(salesCache.old) : navigator.onLine === false ? h('p',{class:'small warn offasof', role:'status'}, 'No connection, so this list doesn\'t know what sold here lately. It uses the outside charts and your own lists.') : null; if (p) v.append(p); };
+    if (isMgr() && !A.demo && A.sb && !(salesCache && salesCache.at === today())) loadSales().then(s => { if (!v.isConnected) return; if (s) paint(s); sayOld(s); });
   }
   function settings(){
     const t = T();

@@ -40,6 +40,10 @@ browser only. That is what the public test link shows.
    `A.register({...})` call at the bottom. Every screen follows that shape.
 4. **`app/sync.js`**: how records reach every device. Each area (`shifts`, `notes`, `voice`...) is one
    row in `app_docs`; two devices that change the same area are merged record by record.
+   With no connection: shared areas and store facts wait on the device by themselves, and a change that goes straight to a
+   table (books, papers, vendors) goes through `app/outbox.js`, which also keeps the last answer read and has the one card
+   for what can't work offline (`A.offCard`). Money, orders, messages and logins are never queued: they say they did not go.
+   `app/page-sw.js` does the same for the quick note and rewards pages.
 5. **`app/facts.js`** with **`supabase/facts.sql`**: the newer, stricter pattern. Each fact about the store
    (hours, rooms, margin target) has one typed home, and every screen reads it through `A.facts`. New
    features should build on this, not on free-form documents.
@@ -105,6 +109,8 @@ phone line) are scheduled by `pg_cron` from the SQL files.
 ## Checks that run on every change
 
 Locally: `npm install` once, then `npm run lint` (style) and `npm test` (every feature test and every screen).
+To run one test by hand, load the guard that keeps its browser away from the real store:
+`node --require ./tests/wait-again.js tests/<feature>-test.js` (`npm test -- <feature>` does it for you).
 
 | Workflow           | What it proves                                                                                                         |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |

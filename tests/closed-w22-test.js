@@ -313,7 +313,7 @@ const ok = (c, m) => {
     'Sign-in safety: PIN punches seen (' + card.slice(0, 90) + ')',
   );
   const src = fs.readFileSync(path.join(ROOT, 'app/safety.js'), 'utf8');
-  ok(/if \(p\.via === 'tablet' \|\| p\.outVia === 'tablet'\) n\+\+/.test(src), 'safety.js counts PIN punches with no login');
+  ok(/if \(p\.via === 'tablet' \|\| \/\^\(tablet\|wrote\)\$\/\.test\(p\.outVia\)\) n\+\+/.test(src), 'safety.js counts PIN punches with no login');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

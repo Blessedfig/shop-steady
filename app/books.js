@@ -504,12 +504,27 @@
     s.booksLocal = s.booksLocal || { years: {}, assets: [], inv: [] };
     return s.booksLocal;
   };
+  // With no connection the books open from the copy this device last read, and what is typed waits to send (outbox.js).
+  // oldest: the oldest kept answer used since it was last cleared, for the line at the top of the screen.
+  const yearWas = {};
+  let oldest = null;
+  const kept = async (key, ask) => {
+    const r = await A.outbox.seen('books-' + key, async () => {
+      const x = await ask();
+      if (x.error) throw x.error;
+      return x.data;
+    });
+    if (r.old && (!oldest || r.at < oldest.at)) oldest = { old: true, at: r.at };
+    return r.data;
+  };
   const DB = {
     async year(y) {
       if (local()) return JSON.parse(JSON.stringify(L().years[y] || {}));
-      const r = await A.sb.from('books_years').select('data').eq('year', y).maybeSingle();
-      if (r.error) throw r.error;
-      return (r.data && r.data.data) || {};
+      const d = await kept('year' + y, () => A.sb.from('books_years').select('data').eq('year', y).maybeSingle()),
+        now = A.outbox.over('books_years', d ? [{ id: y, data: d.data }] : []).find(x => x.id === y),
+        Y = (now && now.data) || {};
+      yearWas[y] = JSON.parse(JSON.stringify(Y));
+      return JSON.parse(JSON.stringify(Y));
     },
     async saveYear(y, data) {
       if (local()) {
@@ -517,14 +532,25 @@
         A.save(true);
         return;
       }
-      const r = await A.sb.from('books_years').upsert({ year: y, data, updated_at: new Date().toISOString() });
-      if (r.error) throw r.error;
+      const r = await A.outbox.write({
+        table: 'books_years',
+        op: 'upsert',
+        id: y,
+        on: 'year',
+        match: { year: y },
+        base: yearWas[y],
+        row: { year: y, data, updated_at: new Date().toISOString() },
+        label: 'Tax year ' + y,
+      });
+      yearWas[y] = JSON.parse(JSON.stringify(data)); // the next save on this screen starts from this one
+      return r;
     },
     async assets() {
       if (local()) return L().assets.slice();
-      const r = await A.sb.from('books_assets').select('*').order('in_service');
-      if (r.error) throw r.error;
-      return r.data || [];
+      return A.outbox.over(
+        'books_assets',
+        await kept('assets', () => A.sb.from('books_assets').select('*').order('in_service')),
+      );
     },
     async saveAsset(a) {
       if (local()) {
@@ -535,10 +561,12 @@
         A.save(true);
         return;
       }
-      const r = a.id
-        ? await A.sb.from('books_assets').update(a).eq('id', a.id)
-        : await A.sb.from('books_assets').insert(a);
-      if (r.error) throw r.error;
+      return A.outbox.write({
+        table: 'books_assets',
+        op: a.id ? 'update' : 'insert',
+        row: a,
+        label: 'Equipment: ' + a.name,
+      });
     },
     async delAsset(id) {
       if (local()) {
@@ -546,17 +574,17 @@
         A.save(true);
         return;
       }
-      const r = await A.sb.from('books_assets').delete().eq('id', id);
-      if (r.error) throw r.error;
+      return A.outbox.write({ table: 'books_assets', op: 'delete', id, label: 'Removed from Equipment' });
     },
     async inv() {
       if (local())
         return L()
           .inv.slice()
           .sort((a, b) => b.as_of.localeCompare(a.as_of));
-      const r = await A.sb.from('books_inventory').select('*').order('as_of', { ascending: false }).limit(400);
-      if (r.error) throw r.error;
-      return r.data || [];
+      const l = await kept('inv', () =>
+        A.sb.from('books_inventory').select('*').order('as_of', { ascending: false }).limit(400),
+      );
+      return A.outbox.over('books_inventory', l).sort((a, b) => b.as_of.localeCompare(a.as_of));
     },
     async snapshot() {
       if (local())
@@ -564,6 +592,10 @@
           'Recording the stock value needs Shopify connected (not the demo). Type a counted value instead.',
         );
       const r = await A.sb.rpc('books_snapshot', { p_note: null });
+      if (r.error && A.netFail(r.error))
+        throw new Error(
+          'This reads the live stock in Shopify, so it needs the internet. By hand: tap "Type a counted value" below.',
+        );
       if (r.error) throw r.error;
       return r.data;
     },
@@ -573,16 +605,17 @@
         A.save(true);
         return;
       }
-      const r = await A.sb.from('books_inventory').insert({ as_of, kind: 'count', value_cost: value, note });
-      if (r.error) throw r.error;
+      const row = { as_of, kind: 'count', value_cost: value, note };
+      return A.outbox.write({ table: 'books_inventory', row, same: row, label: 'Stock count ' + as_of });
     },
     async loans() {
       if (local()) return { loans: L().loans || [], pays: L().pays || [] };
-      const a = await A.sb.from('books_loans').select('*').order('started'),
-        b = await A.sb.from('books_loan_payments').select('*').order('paid_on');
-      if (a.error) throw a.error;
-      if (b.error) throw b.error;
-      return { loans: a.data || [], pays: b.data || [] };
+      const a = await kept('loans', () => A.sb.from('books_loans').select('*').order('started')),
+        b = await kept('pays', () => A.sb.from('books_loan_payments').select('*').order('paid_on')),
+        loans = A.outbox.over('books_loans', a);
+      // a loan removed here takes its payments along, as the database does
+      const pays = A.outbox.over('books_loan_payments', b).filter(p => loans.some(l => l.id === p.loan_id));
+      return { loans, pays: pays.sort((p, q) => String(p.paid_on).localeCompare(String(q.paid_on))) };
     },
     async saveLoan(x) {
       if (local()) {
@@ -593,10 +626,12 @@
         A.save(true);
         return;
       }
-      const r = x.id
-        ? await A.sb.from('books_loans').update(x).eq('id', x.id)
-        : await A.sb.from('books_loans').insert(x);
-      if (r.error) throw r.error;
+      return A.outbox.write({
+        table: 'books_loans',
+        op: x.id ? 'update' : 'insert',
+        row: x,
+        label: 'Loan: ' + x.lender,
+      });
     },
     async delLoan(id) {
       if (local()) {
@@ -605,8 +640,7 @@
         A.save(true);
         return;
       }
-      const r = await A.sb.from('books_loans').delete().eq('id', id);
-      if (r.error) throw r.error;
+      return A.outbox.write({ table: 'books_loans', op: 'delete', id, label: 'Removed a loan' });
     },
     async addPays(rows) {
       if (local()) {
@@ -614,8 +648,8 @@
         A.save(true);
         return;
       }
-      const r = await A.sb.from('books_loan_payments').insert(rows);
-      if (r.error) throw r.error;
+      for (const row of rows)
+        await A.outbox.write({ table: 'books_loan_payments', row, label: 'Loan payment ' + row.paid_on });
     },
     async delPay(id) {
       if (local()) {
@@ -623,8 +657,7 @@
         A.save(true);
         return;
       }
-      const r = await A.sb.from('books_loan_payments').delete().eq('id', id);
-      if (r.error) throw r.error;
+      return A.outbox.write({ table: 'books_loan_payments', op: 'delete', id, label: 'Removed a loan payment' });
     },
     async sales(y) {
       // Demo: made-up monthly sales (shell.js demoSales) so the tax year reads like a real store. Signed in with no server: none.
@@ -640,9 +673,7 @@
             : null;
         }).filter(Boolean);
       if (local()) return [];
-      const r = await A.sb.rpc('books_sales_year', { p_year: y });
-      if (r.error) throw r.error;
-      return r.data || [];
+      return (await kept('sales' + y, () => A.sb.rpc('books_sales_year', { p_year: y }))) || [];
     },
   };
 
@@ -1561,16 +1592,28 @@
       v.append(A.needLevel('owner', 'The books'));
       return;
     }
+    oldest = null;
     await lastFirst();
     v.append(controls());
     const box = h('div', { class: 'grid' }, h('p', { class: 'muted' }, 'Adding it up…'));
     v.append(box);
     try {
       const c = await compute(curYear());
-      box.replaceChildren();
+      box.replaceChildren(A.outbox.asOf(oldest) || '');
       await body(box, c);
       box.append(NOTADVICE);
     } catch (e) {
+      if (e.offline || A.netFail(e))
+        return box.replaceChildren(
+          A.offCard({
+            what: title,
+            by: 'this device has no copy of the books yet. Sales and expenses typed on these screens are kept here and count once you are back online.',
+            hand: [
+              ["Today's sales", '#/sales'],
+              ['Expenses', '#/expenses'],
+            ],
+          }),
+        );
       box.replaceChildren(
         card(
           'Could not load the books',
@@ -1887,18 +1930,19 @@
       const Y = await DB.year(c.y);
       setTyped(Y, site, { [k]: v }, key);
       delete Y.linked;
-      await DB.saveYear(c.y, Y);
+      const r = await DB.saveYear(c.y, Y);
       setTyped(c.Y, site, { [k]: v }, key);
+      return r;
     });
     monthQ = run.catch(() => {});
     run
       .then(
-        () => {
+        r => {
           if (pending[id] && pending[id].v === raw) {
             delete pending[id];
             stash();
           }
-          say('✓ Saved', 'var(--pine)');
+          say(r && r.waits ? '✓ Kept here, sends later' : '✓ Saved', 'var(--pine)');
         },
         () => {
           delete monthLast[id];
@@ -3982,7 +4026,7 @@
                       return;
                     }
                     S().booksDel = null;
-                    await DB.delAsset(d.a.id);
+                    await DB.delAsset(d.a.id).catch(e => toast('Not removed: ' + A.plain(e.message)));
                     A.route();
                   },
                 },
@@ -4158,7 +4202,7 @@
                       class: 'btn quiet sm',
                       type: 'button',
                       onclick: async () => {
-                        await DB.delPay(r.p.id);
+                        await DB.delPay(r.p.id).catch(e => toast('Not removed: ' + A.plain(e.message)));
                         A.route();
                       },
                     },
@@ -4242,7 +4286,7 @@
                         toast('Tap again to remove ' + l.lender + ' and its payments');
                         return;
                       }
-                      await DB.delLoan(l.id);
+                      await DB.delLoan(l.id).catch(e => toast('Not removed: ' + A.plain(e.message)));
                       A.route();
                     },
                   },
@@ -4559,8 +4603,10 @@
             )
             .catch(() => {});
       })
-      .catch(() => {
+      .catch(e => {
         c0.lastChild.remove();
+        if (e.offline || A.netFail(e))
+          return c0.append(h('p', { class: 'small muted' }, 'The tax year shows here when you are back online.'));
         c0.append(
           h(
             'p',

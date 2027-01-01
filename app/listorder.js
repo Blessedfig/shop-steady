@@ -956,6 +956,9 @@
       return { n: +x.have || 0, from: 'inventory', name: x.t };
     }
     if (hits.length > 1) return { n: null, from: 'several', names: hits.map(x => x.t + ' (' + (+x.have || 0) + ')') };
+    // no connection: "not found" would only mean "couldn't look"
+    if (l.isbn && !A.demo && A.offline && (navigator.onLine === false || !(await A.offline.reach())))
+      return { n: null, from: 'no-net' };
     return { n: l.isbn ? 0 : null, from: l.isbn ? 'not in Shopify' : '' };
   }
   const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
@@ -1007,8 +1010,10 @@
   // Fill in what rules and lookups can: shelf count, ISBN candidates, publisher group, vendor, arrival.
   async function resolve(list, l) {
     l.busy = true;
+    l.cant = false;
     if (!l.isbn && (l.title || l.ask) && !A.demo) {
       const c = await olFind([l.title || l.ask, l.author].filter(Boolean).join(' '));
+      if (!c) l.cant = true; // the book lookup gave no answer
       if (c && c.length) {
         l.cands = c.slice(0, 4);
       }
@@ -1050,6 +1055,7 @@
       } catch (e) {}
     }
     const sh = await shelfOf(l);
+    if (sh.from === 'no-net') l.cant = true;
     l.shelf = sh.n;
     l.shelfFrom = sh.from;
     l.shelfNames = sh.names || null;
@@ -1587,8 +1593,28 @@
           ? 'Not on the shelf (Shopify: 0' + (l.shelfFrom === 'not in Shopify' ? ', not in the store yet' : '') + ')'
           : l.shelfNames
             ? 'Several matches in Shopify: ' + l.shelfNames.join('; ')
-            : 'Shelf count unknown: add the ISBN, or glance at the shelf.';
+            : l.cant
+              ? 'Couldn’t look this one up (no connection). Look on the shelf yourself, and type the ISBN from the book or the seller’s page if you have it.'
+              : 'Shelf count unknown: add the ISBN, or glance at the shelf.';
     card.append(h('p', { class: 'small' }, '📚 ' + shelfTxt));
+    if (l.cant && !l.placed)
+      card.append(
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: async e => {
+              e.currentTarget.disabled = true;
+              if (l.do === 'order') l.do = '';
+              await resolve(x, l);
+              save();
+              if (l.cant) toast('Still no connection. What you have here is saved.');
+            },
+          },
+          'Look it up again',
+        ),
+      );
     if (!l.placed) {
       const seg = h(
         'div',

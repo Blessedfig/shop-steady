@@ -82,7 +82,9 @@
         why: !A.ai.builtIn() ? 'aioff' : navigator.onLine === false ? 'offline' : 'cap',
       };
     try {
-      const { data, error } = await A.sb.functions.invoke('note-polish', {
+      // no answer in 25 seconds counts as none: the basic tidy is better than waiting
+      const late = new Promise((_, no) => setTimeout(() => no(new Error('no-answer')), 25000));
+      const asked = A.sb.functions.invoke('note-polish', {
         body: {
           text,
           kind: ctx.kind || 'update',
@@ -92,6 +94,7 @@
           business: A.site().name,
         },
       });
+      const { data, error } = await Promise.race([asked, late]);
       if (error) {
         let code = '';
         try {
@@ -118,7 +121,7 @@
       }
       return data;
     } catch (e) {
-      return { note: tidy(text), missing: [], basic: true, why: 'offline' };
+      return { note: tidy(text), missing: [], basic: true, why: navigator.onLine === false ? 'offline' : 'error' };
     }
   }
   const WHY = {
@@ -215,6 +218,19 @@
     box.append(btn);
     return box;
   }
+  // What a Talk button says when the device's own listening stops. Most browsers turn speech into words over the
+  // internet, so with no connection it went back to "Talk" without a word.
+  A.micSay = e => {
+    const why = e && e.error;
+    if (why === 'aborted') return;
+    toast(
+      why === 'not-allowed' || why === 'service-not-allowed'
+        ? 'The microphone is blocked. Allow it in the browser, or type it.'
+        : why === 'no-speech'
+          ? 'I didn’t hear anything. Tap Talk and try again, or type it.'
+          : 'Talking needs the internet on this device. Type it, or try the 🎤 on your keyboard.',
+    );
+  };
   A.polish = polish;
   A.polishButton = polishButton;
   A.tidy = tidy;
