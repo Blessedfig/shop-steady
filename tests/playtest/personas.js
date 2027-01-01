@@ -3713,6 +3713,13 @@ Object.assign(module.exports, {
   p30: {port:48266, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p30', clock:'16:00', group:'book',
     who:'Iris, 49, owner promoting her best clerk to manager next week so she can step back to three days a week.',
     week:['Give the new manager the right access and limits.','Hand over what only she knows (vendors, rules, how-tos).','Set what the manager decides alone and what still comes to her.','Plan the first two weeks together.','Check what the manager will and will not see.']},
+  // Jan 1 pass 14 angles: p31 owner adding local delivery and online pickup orders, p32 clerk facing an angry customer and a suspected shoplifter.
+  p31: {port:48267, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p31', clock:'11:00', group:'book',
+    who:'June, 38, owner who wants to offer order-online, pick-up-in-store and local delivery for books and gifts this spring.',
+    week:['Find out what the app can do for online and pickup orders.','Set up how pickup orders are handled and who gets told.','Decide a local delivery area, fee and who drives.','Teach staff the pickup steps.','See how many online and pickup orders came in and what they earned.']},
+  p32: {port:48268, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p32', clock:'15:20', group:'book',
+    who:'Rae, 19, clerk alone on a Sunday afternoon: an angry customer wants a refund without a receipt, and later she thinks someone slipped a book into a bag.',
+    week:['Handle the angry customer calmly and by the rules.','Know what to do and not do about a suspected shoplifter.','Write down what happened the right way.','Tell the owner.','Finish the shift and feel OK about it.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
