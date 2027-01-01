@@ -84,6 +84,19 @@
       .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
   }
   A.helpSearch = search; // Ask uses the same search when the store runs without AI (fact ai.help)
+  // fixp10 (p24 #5): the month a question names ("December", "Dec 2025", "last month", "this month") as 'YYYY-MM',
+  // the latest one that is not in the future; null when none is named. "may" only as "in May" or "May 2026".
+  const MONS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+  function monthAsked(s){
+    const t = A.isoDay(new Date()), y = +t.slice(0, 4), mo = +t.slice(5, 7);
+    if (/\blast month\b/.test(s)) return A.addDays(t.slice(0, 8) + '01', -1).slice(0, 7);
+    if (/\bthis month\b|\bso far this month\b/.test(s)) return t.slice(0, 7);
+    const x = s.match(/\b(?:(in|for|of|during|since|from) )?(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b\.?(?:,? (20\d\d))?/);
+    if (!x || (x[2] === 'may' && !x[1] && !x[3])) return null;
+    const k = MONS.indexOf(x[2].slice(0, 3)) + 1, yr = x[3] ? +x[3] : k <= mo ? y : y - 1;
+    return yr + '-' + String(k).padStart(2, '0');
+  }
+  const monthName = mk => new Date(mk + '-15T12:00:00').toLocaleString('en-US', {month:'long'})+(mk.slice(0, 4) === A.isoDay(new Date()).slice(0, 4) ? '' : ' '+mk.slice(0, 4));
   const DAYN = d => (A.handbook ? A.handbook.DAYS : []).find(x => x[0] === d);
   function hoursReply(){
     const hrs = A.handbook && A.handbook.hoursOf(); if (!hrs) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
@@ -216,11 +229,49 @@
       return {t:'🔢 Store mode locks this device for the counter.\n1. On the counter tablet, open Store mode and tap Make this the store tablet.\n2. Staff tap their PIN: they see only their own work, never Money, pay or profit.\n3. To leave it, an owner or manager types their PIN.', acts:[['🔢 Store mode','#/kiosk']]};
     // fixp9 (p22): "how much did I spend buying used books this month" got the staff how-to on sellers. An owner or
     // manager gets the month's number from Buying from the public (visits and lot credits); staff go on to the how-to.
-    if (A.usedMonth && A.RANK[S().tier] >= A.RANK.manager && /\bused[- ]?books?\b/.test(s) && /\b(spen[dt]|spending|bought|paid|cost|total|how much did)\b/.test(s) && !/\bhow much (will|do|should) (you|we|i) pay\b/.test(s)){
-      const last = /\blast month\b/.test(s), mk = (last ? A.addDays(A.isoDay(new Date()).slice(0, 8) + '01', -1) : A.isoDay(new Date())).slice(0, 7), t = A.usedMonth(mk) || {n:0};
-      const nm = new Date(mk + '-15T12:00:00').toLocaleString('en-US', {month:'long'});
+    // fixp10 (p22 #2): "which used books sold" can't be known here: the register sends totals, not titles
+    if (/\bused[- ]?books?\b/.test(s) && /\b(sold|sell[- ]?through|selling)\b/.test(s) && !/\b(sold|sell\w*) (it |them |books )?(to )?(us|the store)\b|\bto sell\b/.test(s))
+      return {t:'📚 The app can\'t see which used books sold: '+(A.usesShopify && A.usesShopify() ? 'Shopify sends sales in as totals, not titles.\nTo see them, open Shopify\'s "Sales by product" report and search "used".' : 'the register keeps that, not the app.\nTo see them, open your register\'s sales by item report.')
+        +'\nWhat you bought is on Buying from the public.', acts:A.viewOn('usedin') ? [['📚 Buying from the public','#/usedin/visits']] : []};
+    const mgr2 = A.RANK[S().tier] >= A.RANK.manager, mk = monthAsked(s), mkNow = A.isoDay(new Date()).slice(0, 7);
+    // fixp9 (p22): "how much did I spend buying used books this month" got the staff how-to on sellers. An owner or
+    // manager gets the month's number from Buying from the public (visits and lot credits); staff go on to the how-to.
+    // fixp10 (p24): the month asked ("in December"), not always this one
+    if (A.usedMonth && mgr2 && /\bused[- ]?books?\b/.test(s) && /\b(spen[dt]|spending|bought|buy|buys|paid|cost|total|how much did)\b/.test(s) && !/\bhow much (will|do|should) (you|we|i) pay\b/.test(s)){
+      const m1 = mk || mkNow, t = A.usedMonth(m1) || {n:0}, nm = monthName(m1);
       return {t:t.n ? '📚 Used books bought in '+nm+': '+A.money(t.cash)+' cash · '+A.money(t.credit)+' store credit ('+t.n+(t.n === 1 ? ' visit' : ' visits')+').\nCash buys are in Expenses; store credit is owed until it is spent.'
-        : '📚 No used-book buys recorded in '+nm+' yet. Each one is recorded on Price used books ("Record the visit").', acts:[['📚 Buying from the public','#/usedin/visits']]}; }
+        : '📚 No used-book buys recorded in '+nm+(m1 === mkNow ? ' yet' : '')+'. Each one is recorded on Price used books ("Record the visit").', acts:[['📚 Buying from the public','#/usedin/visits']]}; }
+    // fixp10 (p22 #1, p24 #5): gift cards and store credit: what the store owes, or the credit given in a month, from the
+    // Gift cards list's own totals. One customer's card ("on this card") is the look-up, below.
+    const giftQ = /\bgift ?cards?\b|\bstore credits?\b/.test(s) && !/\b(this|her|his|their|my|a|one|the customer'?s?) (gift )?card\b|\bcard number\b|\blook ?up\b/.test(s);
+    if (giftQ && mk && /\b(give|gave|given|giving|issued|hand(ed)? out)\b/.test(s) && /\bstore credits?\b/.test(s)){
+      const g = mgr2 && A.giftCreditIn ? A.giftCreditIn(mk) : null;
+      if (!g) return {t:'Store credit totals are for managers and the owner. Ask a manager.', acts:A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : []};
+      return {t:'🎁 Store credit given in '+monthName(mk)+': '+A.money(g.sum)+' ('+g.n+(g.n === 1 ? ' credit' : ' credits')+')'+(g.ret.n ? ', '+A.money(g.ret.sum)+' of it for returns ('+g.ret.n+')' : '')+'.\nTaken-back credits are left out. Each one is on Gift cards and store credit.',
+        acts:A.viewOn('giftlist') ? [['🎁 Gift cards and store credit','#/giftlist']] : []}; }
+    if (giftQ && /\b(owe|owed|owing|unused|unspent|outstanding|sitting|liabilit(y|ies)|not (been |yet )?used|total|all together|altogether)\b/.test(s)){
+      const g = mgr2 && A.giftOwedNow ? A.giftOwedNow() : null;
+      if (!g) return {t:'The total owed on gift cards is for managers and the owner. To check one card: Gift card or store credit > Look up a card.', acts:A.viewOn('gift') ? [['🎁 Look up a card','#/gift']] : []};
+      return {t:'🎁 Owed on gift cards and store credit: '+A.money(g.sum)+' ('+g.n+(g.n === 1 ? ' card' : ' cards')+').\nGift cards '+A.money(g.gift.sum)+' · Store credit '+A.money(g.credit.sum)+'.'
+        +(g.old.n ? '\nUnused 1 year or more: '+A.money(g.old.sum)+' ('+g.old.n+')'+(g.old3.n ? ' · 3 years or more: '+A.money(g.old3.sum)+' ('+g.old3.n+')' : '')+'.' : '')
+        +'\nIt is money you owe customers, not income, until they use it.', acts:A.viewOn('giftlist') ? [['🎁 Gift cards and store credit','#/giftlist']] : []}; }
+    // fixp10 (p24 #5): "December sales", "how much did we sell last month", "refunds in December": Money's own month
+    // figures (A.daySales.month, the same sum as Money > Last month). Managers and the owner; staff are told where.
+    const salesQ = /\b(sell|sold|sales|revenue|we made|(did|do) we make|take in|took in|brought in|spent|spend|profit|left over|refunds?|returns?|refunded)\b/.test(s) && !/\bsales tax\b|\bhow (do|to|can|should) (i|we|you)\b|\b(type|enter|record|log|add)\b|\bspen[dt] on\b|\b(gift ?cards?|store credits?|used[- ]?books?|events?|rules?|polic(y|ies))\b/.test(s);
+    if (salesQ && (mk || /\bhow much did we (sell|make|take in|spend)\b/.test(s))){
+      const m1 = mk || mkNow, nm = monthName(m1), retQ = /\b(refunds?|returns?|refunded)\b/.test(s) && !/\b(sell|sold|sales)\b/.test(s);
+      if (!mgr2 || !A.daySales || !A.daySales.month) return {t:'Sales totals are for the owner and managers, on Money. Ask a manager.', acts:A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : []};
+      if (m1 > mkNow) return {t:nm+' hasn\'t started yet.', acts:[['💵 Money','#/money']]};
+      const m = await A.daySales.month(m1).catch(() => null), last = m1 === A.addDays(mkNow + '-01', -1).slice(0, 7);
+      const go = m1 === mkNow ? [['💵 Money','#/money']] : last && A.daySales.showLast ? [['💵 Money: '+nm.replace(/ \d{4}$/, ''), Object.assign(() => { A.daySales.showLast(); location.hash = '#/money'; A.route(); }, {href:'#/money'})]]
+        : A.viewOn('books') ? [['🧮 Tax year, by month','#/books']] : [['💵 Money','#/money']];
+      if (!m) return {t:'Money couldn\'t add up '+nm+' just now. Open it to see.', acts:go};
+      const ret = m.returns ? 'Refunds and returns: '+A.money(m.returns)+', already taken out of Sales in.' : 'No refunds typed for '+nm+'.';
+      if (retQ) return {t:'↩️ '+nm+': '+ret, acts:go};
+      const out = m.left, spent = 'Spent '+A.money(m.spent + m.pay);
+      return {t:'💵 '+nm+(m1 === mkNow ? ' so far' : '')+', from Money:\n'+(!m.src ? 'No sales in for '+nm+'. '+spent+'.'
+        : 'Sales in '+A.money(m.sales)+' · '+spent+(m.gap ? '.\nSales missing for '+m.gap.miss+' of '+m.gap.of+' days, so no Left figure yet.' : ' · '+(out >= 0 ? 'Left ' : 'Short ')+A.money(Math.abs(out))+(m.cogsEst ? ' (estimate)' : '')+'.'))
+        +(m.returns ? '\n'+ret : ''), acts:go}; }
     // w23 (a03): "how much should I set aside for taxes" gets the set-aside number from Money, with the link to it (owner)
     if (/\b(set|put|keep|save)( it)? (aside|away)\b[^?.!]{0,30}\btax(es)?\b|\btax(es)?\b[^?.!]{0,30}\b(set|put|keep|save) (aside|away)\b|\bhow much\b[^?.!]{0,20}\b(save|keep)\b[^?.!]{0,20}\btax(es)?\b/.test(s)){
       if (S().tier !== 'owner' || !A.daySales || !A.daySales.taxOwed || !A.books) return {t:'Tax money is the owner\'s job. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
