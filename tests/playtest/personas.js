@@ -3720,6 +3720,13 @@ Object.assign(module.exports, {
   p32: {port:48268, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p32', clock:'15:20', group:'book',
     who:'Rae, 19, clerk alone on a Sunday afternoon: an angry customer wants a refund without a receipt, and later she thinks someone slipped a book into a bag.',
     week:['Handle the angry customer calmly and by the rules.','Know what to do and not do about a suspected shoplifter.','Write down what happened the right way.','Tell the owner.','Finish the shift and feel OK about it.']},
+  // Jan 1 pass 15 angles: p33 owner making a first-ever hire, p34 manager handling a tax-exempt school order.
+  p33: {port:48269, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p33', clock:'20:30', group:'book',
+    who:'Dale, 55, owner who has run the store alone for six years and is hiring his first part-time clerk.',
+    week:['Find out what he must do before the first day (forms, new-hire report, pay setup).','Write the job post and pick from applicants.','Set pay, the schedule and a login or PIN.','Plan the first week of training.','See what the new person will cost him each month.']},
+  p34: {port:48270, email:'manager@test.local', device:tablet, seed:'lived', db:'pt_p34', clock:'10:15', group:'book',
+    who:'Priya, 41, store manager; a local school wants 60 copies of a class novel, tax-exempt, paid by purchase order in 30 days.',
+    week:['Price the order and check the margin.','Handle the tax-exempt form so no sales tax is charged.','Order the books and track them.','Invoice the school and track the 30-day payment.','Tell the owner and close it out when paid.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
