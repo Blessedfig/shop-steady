@@ -229,6 +229,12 @@
       return {t:'🔢 Store mode locks this device for the counter.\n1. On the counter tablet, open Store mode and tap Make this the store tablet.\n2. Staff tap their PIN: they see only their own work, never Money, pay or profit.\n3. To leave it, an owner or manager types their PIN.', acts:[['🔢 Store mode','#/kiosk']]};
     // fixp9 (p22): "how much did I spend buying used books this month" got the staff how-to on sellers. An owner or
     // manager gets the month's number from Buying from the public (visits and lot credits); staff go on to the how-to.
+    // fixp11 (p26): "standing order", "subscription", "series hold", "pull list" got "Not sure". They mean a series hold.
+    if (A.words && A.words().isBook && (/\bstanding orders?\b|\bseries holds?\b|\bpull ?lists?\b|\bhold (every|each|all)( the)?( new)? (volume|vol|issue|book)s?\b/.test(s) || (/\bsubscri\w*/.test(s) && /\b(manga|comics?|series|volumes?|vols?|customers?|regulars?)\b/.test(s)))){
+      const m3 = A.RANK[S().tier] >= A.RANK.manager;
+      return {t:m3 ? '📌 Series hold (a standing order): every new volume of a series, held for one regular.\n1. Open their card on Who\'s this?. Under Collects, tap "Hold every new volume of …". Or on Series on the shelf, open the series and tap "Hold every new volume for a customer".\n2. When the next volume is set or shows on the shelf, tap "Add N to the order list for holds" there.\n3. When the box comes in, Done checking in shows who it\'s for. Put it on the hold shelf and tap Text them.'
+        : '📌 Series holds are set by a manager or the owner. When a box comes in, Done checking in says how many are held: set those aside for the hold shelf. A manager texts the customer.',
+        acts:m3 ? [['🙋 Who\'s this?','#/whois']].concat(A.viewOn('series') ? [['📚 Series on the shelf','#/series']] : []) : A.viewOn('checkin') ? [['📦 Check in a delivery','#/checkin']] : []}; }
     // fixp10 (p22 #2): "which used books sold" can't be known here: the register sends totals, not titles
     if (/\bused[- ]?books?\b/.test(s) && /\b(sold|sell[- ]?through|selling)\b/.test(s) && !/\b(sold|sell\w*) (it |them |books )?(to )?(us|the store)\b|\bto sell\b/.test(s))
       return {t:'📚 The app can\'t see which used books sold: '+(A.usesShopify && A.usesShopify() ? 'Shopify sends sales in as totals, not titles.\nTo see them, open Shopify\'s "Sales by product" report and search "used".' : 'the register keeps that, not the app.\nTo see them, open your register\'s sales by item report.')

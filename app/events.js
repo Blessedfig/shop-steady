@@ -718,6 +718,31 @@
                       'Has the book',
                     )
                   : null,
+                // fixp11 (p26 #6): the head count changes in place (managers, whoever runs it, whoever took the sign-up)
+                isMgr() || runsIt(x) || (s.by && A.samePerson(s.by, A.me()))
+                  ? h(
+                      'label',
+                      { class: 'checkrow small evqty' },
+                      'How many ',
+                      h('input', {
+                        type: 'number',
+                        min: '1',
+                        step: '1',
+                        style: 'width:4em',
+                        value: String(qtyOf(s)),
+                        'aria-label': 'How many for ' + s.n,
+                        onchange: e => {
+                          const n = Math.max(1, parseInt(e.target.value, 10) || 1),
+                            was = qtyOf(s);
+                          if (n === was) return;
+                          s.qty = n;
+                          A.save();
+                          A.route();
+                          toast(s.n + ': ×' + was + ' → ×' + n + '. ' + headcount(x) + ' signed up.');
+                        },
+                      }),
+                    )
+                  : null,
                 // fixp6 (p15): a signing: copies this party wants (a couple may want one)
                 wants
                   ? h(
@@ -968,6 +993,21 @@
             .reduce((a, q) => a + (+q.qty || 0), 0)
         : 0,
       still = Math.max(0, c.order - onList);
+    // fixp11 (p26 #5): once the order is placed the line says so: "4 ordered from PRH #PRH-88213"
+    const listSay = () => {
+      const L = LO.ui.Q().filter(q => q.ev === x.id && !q.gone),
+        by = {};
+      L.filter(q => q.placed).forEach(q => {
+        const c = (LO.ui.chan && LO.ui.chan(q.ch)) || {},
+          k = String(c.t || q.ch || 'the vendor').replace(/ \(.*\)$/, '') + (q.ref ? ' #' + q.ref : '');
+        by[k] = (by[k] || 0) + (+q.qty || 0);
+      });
+      const wait = L.filter(q => !q.placed).reduce((a, q) => a + (+q.qty || 0), 0);
+      return Object.keys(by)
+        .map(k => by[k] + ' ordered from ' + k)
+        .concat(wait ? [wait + ' on the order list'] : [])
+        .join(' · ');
+    };
     const line =
       still +
       ' × ' +
@@ -1018,9 +1058,7 @@
           c.have +
           ' on the shelf.',
       ),
-      onList
-        ? h('p', { class: 'small' }, onList + ' on the order list ✓ ', h('a', { href: '#/tobuy' }, 'See it ›'))
-        : null,
+      onList ? h('p', { class: 'small' }, listSay() + ' ✓ ', h('a', { href: '#/tobuy' }, 'See it ›')) : null,
       still
         ? h(
             'div',
