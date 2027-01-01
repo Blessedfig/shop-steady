@@ -667,7 +667,7 @@
   // Dec 27 (a04): hourly people with no clock-ins or shifts yet. Shifts scheduled after `after` are said as such (pay
   // comes once they clock in), not as missing. Money and the weekly summary both use these words.
   A.noPaySay = (noPay, after, when) => {
-    const P = window.SSShifts && window.SSShifts.plan, later = [], none = [], names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const P = window.SSShifts && (A.state() || {}).shifts && window.SSShifts.plan, later = [], none = [], names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
     let first = '';
     // Dec 27 (a04): a shift later today counts as scheduled (Money passes today, so it said the next day)
     const t = isoDay(new Date());
