@@ -343,10 +343,12 @@
   A.refundLim = () => +AW().lim.refund || 0;
   A.creditLog = o => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:'refund', seen:false, how:'credit', res:'Store credit'}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); return e; };
   const dig = x => String(x || '').replace(/\D/g, '').slice(-10);
-  A.creditWaiting = (amt, ph) => HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && !x.gc && !ownerSaid(x) && !noRef(x.how) && ((dig(ph).length >= 7 && dig(x.phone) === dig(ph)) || (+amt > 0 && +x.amt === +amt && new Date(x.sent).toDateString() === new Date().toDateString())));
+  A.creditWaiting = (amt, ph) => HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && !x.gc && !x.repl && !ownerSaid(x) && !noRef(x.how) && ((dig(ph).length >= 7 && dig(x.phone) === dig(ph)) || (+amt > 0 && +x.amt === +amt && new Date(x.sent).toDateString() === new Date().toDateString())));
   A.creditClose = (id, no, said) => { const x = HB().awayLog.find(y => y.id === id); if (!x) return; if (no) x.gc = no; else delete x.gc;
     const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null; if (!a) return;
     if (no && !a.done) Object.assign(a, {done:'reply', reply:said, repliedBy:A.me(), repliedAt:new Date().toISOString()}); else if (!no && a.done === 'reply' && a.reply === said){ delete a.done; delete a.reply; delete a.repliedBy; delete a.repliedAt; } };
+  // a waiting refund replaced by an over-limit store credit ask: close the old ask so the owner can't say yes to both
+  A.creditReplace = (id, said) => { const x = HB().awayLog.find(y => y.id === id); if (!x) return; x.repl = new Date().toISOString(); const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null; if (a && !a.done) Object.assign(a, {done:'reply', reply:said, repliedBy:A.me(), repliedAt:x.repl}); };
   A.creditUndo = id => { const x = HB().awayLog.find(y => y.id === id); if (x && !x.undone) x.undone = new Date().toISOString(); };
   // Wave 6 (zv300 #6): the finished drawer count a logged cash refund went into (counted out later the same day), if any
   const countedIn = x => { if (x.sit !== 'refund' || x.paid !== 'cash' || x.how !== 'full' || !x.ok) return null;

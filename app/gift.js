@@ -870,6 +870,7 @@
               const k = A.knowMine && A.knowMine().find(x => x.q === ('TODAY: ' + q).slice(0, 1200));
               if (k) e.askId = k.id;
             }
+            if (w && A.creditReplace) A.creditReplace(w.id, 'Replaced by the store credit ask for the same customer: answer that one.');
             A.save();
             d.gave = { asked: e.id, lim: L, at };
             out.replaceChildren(gaveBox());
