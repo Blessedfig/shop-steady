@@ -109,6 +109,8 @@ phone line) are scheduled by `pg_cron` from the SQL files.
 ## Checks that run on every change
 
 Locally: `npm install` once, then `npm run lint` (style) and `npm test` (every feature test and every screen).
+To run one test by hand, load the guard that keeps its browser away from the real store:
+`node --require ./tests/wait-again.js tests/<feature>-test.js` (`npm test -- <feature>` does it for you).
 
 | Workflow           | What it proves                                                                                                         |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |

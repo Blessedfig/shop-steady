@@ -43,6 +43,11 @@ Module._load = function (request, ...rest) {
   const m = load.call(this, request, ...rest);
   if (request === 'playwright' && m.chromium && !done.has(m)) {
     done.add(m);
+    // A dead proxy: nothing a test browser asks for leaves this machine, not even while it closes (see helpers-signedin.js).
+    const launch = m.chromium.launch;
+    Object.getPrototypeOf(m.chromium).launch = function (o) {
+      return launch.call(this, Object.assign({ proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' } }, o));
+    };
     wrap(m.chromium, 'launch', patchBrowser);
     wrap(m.chromium, 'launchPersistentContext', patchContext);
   }

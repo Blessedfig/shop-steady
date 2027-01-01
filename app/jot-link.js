@@ -103,8 +103,8 @@
   async function post(x) {
     const ctl = new AbortController(),
       timer = setTimeout(() => ctl.abort(), 12000);
-    try {
-      const r = await fetch(cfg.supabaseUrl + '/rest/v1/rpc/jot_add', {
+    const ask = more =>
+      fetch(cfg.supabaseUrl + '/rest/v1/rpc/jot_add', {
         method: 'POST',
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
@@ -114,8 +114,12 @@
           apikey: cfg.supabaseKey,
           Authorization: 'Bearer ' + cfg.supabaseKey,
         },
-        body: JSON.stringify({ p_key: x.k, p_text: x.text, p_name: x.name, p_contact: x.contact }),
+        body: JSON.stringify(Object.assign({ p_key: x.k, p_text: x.text, p_name: x.name, p_contact: x.contact }, more)),
       });
+    try {
+      // the note's own number: when an answer got lost and the note goes again, the store adds it once
+      let r = await ask({ p_ref: x.id });
+      if (r.status === 404) r = await ask(); // a store whose database doesn't take the number yet: nothing was added
       const ans = r.ok ? await r.json() : 'net';
       return ['ok', 'slow', 'no'].includes(ans) ? ans : 'net';
     } catch (e) {

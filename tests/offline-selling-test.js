@@ -124,6 +124,7 @@ async function pages() {
   const at = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 400, height: 800 } });
+  const sent = [];
   const notes = [];
   let net = true,
     say = 'ok';
@@ -133,6 +134,11 @@ async function pages() {
     if (!net) return r.abort();
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     if (/jot_add/.test(u)) {
+      const a = JSON.parse(r.request().postData());
+      sent.push(a);
+      if (say === 'lost') return r.abort(); // it got there, the answer did not
+      if (say === 'old' && 'p_ref' in a) return r.fulfill({ status: 404, contentType: 'application/json', headers: cors, body: '{"code":"PGRST202"}' });
+      if (say === 'old') return (notes.push(a.p_text), json(r, 'ok'));
       if (say === 'ok') notes.push(JSON.parse(r.request().postData()).p_text);
       return json(r, say);
     }
@@ -169,6 +175,21 @@ async function pages() {
   await p.reload();
   await p.waitForTimeout(500);
   ok(notes.length === 1 && !/waiting on this phone/.test(await text()), 'and only once');
+  // the answer gets lost: it goes again with the same number, so the store can tell it is the same note
+  sent.length = 0;
+  say = 'lost';
+  await p.fill('#what', 'Ben wants Emma');
+  await p.click('[type=submit]');
+  ok(await until(async () => /1 note waiting/.test(await text())), 'the answer got lost: the note waits');
+  say = 'ok';
+  await p.reload();
+  ok(await until(() => notes.includes('Ben wants Emma')), 'and goes again by itself');
+  ok(sent.length > 1 && !!sent[0].p_ref && sent.every(a => a.p_ref === sent[0].p_ref), 'with the same number each time');
+  say = 'old';
+  await p.fill('#what', 'Cy wants Holes');
+  await p.click('[type=submit]');
+  ok(await until(async () => /Saved/.test(await text())), 'a database without the number still takes a note');
+  ok(notes.filter(t => t === 'Cy wants Holes').length === 1, 'once');
   say = 'no';
   await p.fill('#what', 'Kept words');
   await p.click('[type=submit]');

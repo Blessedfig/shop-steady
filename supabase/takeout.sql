@@ -25,7 +25,7 @@ create or replace function public.takeout_left_out() returns text[] language sql
   select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets','desk_pin_oks','desk_gone','store_doors',
     'project_home','security_settings','setup_applied','backup_runs','app_docs_history','book_lookup_cache','product_lookups',
     'store_fact_keys','shopify_stock_seen','shopify_sync_log','ai_spend','ai_usage','ask_usage','page_assist_cap',
-    'page_assist_uses','ok_seen','records_ai','rewards_join_log'] $$;
+    'page_assist_uses','ok_seen','records_ai','rewards_join_log','jot_seen'] $$;
 revoke all on function public.takeout_tables() from public, anon, authenticated;
 revoke all on function public.takeout_left_out() from public, anon, authenticated;
 

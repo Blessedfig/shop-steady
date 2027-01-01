@@ -25,8 +25,11 @@ const failed = [];
 for (const f of files) {
   // Server-function tests load the TypeScript source directly.
   const flags = f.endsWith('-fn-test.mjs') ? ['--experimental-strip-types', '--no-warnings'] : [];
+  // wait-again.js also keeps every test browser away from the real store.
   const started = Date.now();
-  const run = spawnSync(process.execPath, [...flags, join(TESTS, f)], { encoding: 'utf8' });
+  const run = spawnSync(process.execPath, ['--require', join(TESTS, 'wait-again.js'), ...flags, join(TESTS, f)], {
+    encoding: 'utf8',
+  });
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   if (run.status === 0) console.log(`  ok    ${f} (${secs}s)`);
   else {
