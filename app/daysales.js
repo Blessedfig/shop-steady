@@ -1846,7 +1846,6 @@
           '.',
         cashProfit(m),
         giftEnd(end),
-        safeLine(),
       ),
     );
     c.append(
