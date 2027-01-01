@@ -1069,16 +1069,99 @@
     if (location.hash === '#/neworder') A.route();
     else A.go('neworder');
   }
+  const tel = t =>
+    String(t || '')
+      .replace(/\D/g, '')
+      .slice(-10);
+
+  // ---------- do they already have this one coming? ----------
+  // Same person: the phone or email matches, or the full name does and the phone or email doesn't say otherwise.
+  function sameBuyer(it, who, ct) {
+    const name = t =>
+        String(t || '')
+          .trim()
+          .replace(/\s+/g, ' ')
+          .toLowerCase(),
+      mail = t => ((/\S+@\S+/.exec(t || '') || [])[0] || '').toLowerCase(),
+      num = t =>
+        tel(String(t || '').replace(/\S+@\S+/g, '')).length >= 7 ? tel(String(t).replace(/\S+@\S+/g, '')) : '',
+      [a, b] = /@/.test(ct) ? [mail(ct), mail(it.contact)] : [num(ct), num(it.contact)];
+    if (a && b) return a === b;
+    return !!name(who) && name(who) === name(it.who);
+  }
+  // Same book: the ISBN when both have one. Otherwise the title, its volume (0 is a real one, none means the first) and
+  // the author when both say. "Dune Messiah" is not "Dune"; "Dune: Deluxe Edition" is.
+  const isbnOf = (t, i) => (/97[89]\d{10}/.exec(String(i || t || '').replace(/(\d)[ -](?=\d)/g, '$1')) || [''])[0];
+  function sameBook(a, b) {
+    const ia = isbnOf(a.item, a.isbn),
+      ib = isbnOf(b.what, b.isbn);
+    if (ia && ib) return ia === ib;
+    const plain = t => what({ item: t }).replace(/,?\s+used$/i, ''),
+      cut = t => plain(t).split(/\s+by\s+(?=\S)/i),
+      [ta, wa] = cut(a.item),
+      [tb, wb] = cut(b.what),
+      vol = t => {
+        const n = W.SSKeep ? W.SSKeep.volOf(t) : null;
+        return n == null ? 1 : n;
+      },
+      core = t =>
+        t
+          .split(/[:(,]/)[0]
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f'’]/g, '')
+          .toLowerCase()
+          .split(/[^a-z0-9]+/)
+          .filter(w => w && !/^(the|a|an|and|vols?|volumes?|no)$/.test(w))
+          .join(' ')
+          .replace(/( book)? \d{1,3}$/, '');
+    if (!core(ta) || core(ta) !== core(tb) || vol(ta) !== vol(tb)) return false;
+    if (wa && wb && !W.SSTrace.sameTitle(wa, wb)) return false;
+    // "Saga: Part One" and "Saga: Part Two" start alike and are two books
+    const rest = t =>
+      t
+        .split(/[:(,]/)
+        .slice(1)
+        .join(' ')
+        .replace(/\bvol(ume)?s?\b\.?|[\d)]/gi, ' ')
+        .trim();
+    return !rest(ta) || !rest(tb) || W.SSTrace.sameTitle(rest(ta), rest(tb));
+  }
+  // What this customer already has open, for each of these books, wherever it was written down (here, Order a book,
+  // a customer's list, a hold). Finished ones don't count. d: {n, contact, items: [{item, isbn}]} -> [{it, line}]
+  function already(d) {
+    const T = W.SSTrace;
+    if (!T || !T.all) return [];
+    const open = T.all().items.filter(
+      it => !['done', 'closed'].includes(it.stage) && sameBuyer(it, d.n, String(d.contact || '')),
+    );
+    return open.length
+      ? (d.items || []).flatMap((x, line) => open.filter(it => sameBook(x, it)).map(it => ({ it, line })))
+      : [];
+  }
+  function whereItIs(it) {
+    return (
+      (it.hold
+        ? 'on hold on our shelf since ' + nice(it.asked)
+        : it.stage === 'asked'
+          ? (it.asked ? 'asked for on ' + nice(it.asked) + ', ' : '') + 'not ordered yet'
+          : it.stage === 'ordered'
+            ? 'ordered' +
+              (it.ven ? ' from ' + it.ven : '') +
+              (it.orderedOn ? ' on ' + nice(it.orderedOn) : '') +
+              (it.ref ? ', order ' + it.ref : '') +
+              (it.due ? ', due ' + nice(it.due) : '')
+            : it.stage === 'here'
+              ? 'here' + (it.hereOn ? ' since ' + nice(it.hereOn) : '') + ', and they have not been told yet'
+              : 'here, waiting for them to pick it up') + (cents(it.paid) ? '. ' + usd(it.paid) + ' paid' : '')
+    );
+  }
+
   // The customer (found or added) and one record per book.
   // x: {who, ct, xs: [{item, price, found}], pay, dep, charged, sale, at, needBy, usedOk, why} -> {c, orders}
   function record(x) {
     const all = people().customers[S().site],
       ct = x.ct || '',
-      mail = /@/.test(ct),
-      tel = t =>
-        String(t || '')
-          .replace(/\D/g, '')
-          .slice(-10);
+      mail = /@/.test(ct);
     // Same name but a different number is a different person (two Sarahs), never a merge.
     let c = all.find(
       y =>
@@ -1277,6 +1360,7 @@
           paidBy.who ? null : h('p', { class: 'small' }, 'Not sure who? Ask whoever was on the register that day.'),
         ),
       );
+    const twice = h('div', { role: 'alert' }); // "they already have this one", filled in by warn()
     const f = h(
       'form',
       // data-keepopen: sync.js leaves the screen alone while an order is being typed
@@ -1345,6 +1429,7 @@
         ),
       ),
       sum,
+      twice,
       h('button', { class: 'btn', type: 'submit' }, 'Save the order'),
     );
     const val = k => String(new FormData(f).get(k) || '').trim();
@@ -1422,7 +1507,65 @@
           ? 'That is ' + money(m.short) + ' less than it should be. Is a ' + A.words().thing + ' missing from the sale?'
           : '';
     }
-    f.addEventListener('input', draw);
+    // Saving the same book for the same person twice ordered it twice (playtest, Jan 1). Say what they have, and let a
+    // second copy through only on purpose.
+    const filled = () => [...lines.children].filter(r => r.querySelector('[name=item]').value.trim());
+    let meant = false; // they said yes, another copy
+    function warn() {
+      const xs = rows(),
+        dup = already({
+          n: val('n'),
+          contact: val('contact'),
+          items: xs.map(x => ({ item: x.item, isbn: x.found.isbn })),
+        });
+      twice.replaceChildren();
+      if (!dup.length) return false;
+      const its = [...new Set(dup.map(x => x.it))],
+        bad = [...new Set(dup.map(x => x.line))],
+        all = bad.length === xs.length;
+      twice.append(
+        h(
+          'div',
+          { class: 'card warn grid', tabindex: '-1' },
+          h('h2', null, (its[0].who || val('n')) + ' already has ' + (bad.length > 1 ? 'these' : 'this one')),
+          h(
+            'ul',
+            null,
+            its.map(it => h('li', null, h('b', null, what({ item: it.what })), ': ' + whereItIs(it) + '.')),
+          ),
+          h('p', null, 'Do they want another copy as well?'),
+          h(
+            'div',
+            { class: 'row' },
+            btn(
+              bad.length > 1 ? 'Yes, add more copies' : 'Yes, add another copy',
+              () => {
+                meant = true;
+                f.requestSubmit();
+                meant = false;
+              },
+              'sm',
+            ),
+            btn(all ? 'No, don’t save it' : bad.length > 1 ? 'No, take those off' : 'No, take that one off', () => {
+              if (all) {
+                toast('Nothing saved. Their first order is on this list.');
+                return A.go('trace');
+              }
+              const r = filled();
+              bad.forEach(i => r[i].remove());
+              twice.replaceChildren();
+              draw();
+              toast('Taken off. Check the rest, then save.');
+            }),
+          ),
+        ),
+      );
+      return true;
+    }
+    f.addEventListener('input', () => {
+      draw();
+      twice.replaceChildren(); // something changed: asked again on save
+    });
     f.addEventListener('change', draw);
     f.addEventListener('submit', e => {
       e.preventDefault();
@@ -1442,6 +1585,10 @@
       if (!val('need') && !val('norush')) return stop('need', 'Ask when they need it by, or tick No rush.');
       if (k && xs.some(x => !x.price)) return stop('price', 'Add a price for each one, so the payment is clear.');
       if (k === 'part' && !(+dep.value > 0)) return stop('dep', 'Type the deposit they paid.');
+      if (!meant && warn()) {
+        twice.scrollIntoView({ block: 'center' });
+        return twice.firstChild.focus({ preventScroll: true }); // not a button: a second Enter must not answer it
+      }
       saved = record({
         who,
         ct,
@@ -1459,12 +1606,14 @@
     });
     draw();
     v.append(f);
+    if (heard.length) warn(); // heard at the counter: say it before they read the order back
   }
 
   Object.assign(W.SSCustomerOrder, {
     form,
     start,
     save,
+    already,
     orderedForm,
     swapForm,
     tell,

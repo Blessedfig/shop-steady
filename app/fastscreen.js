@@ -1327,7 +1327,8 @@
     if (no) return toast(no);
     const CO = window.SSCustomerOrder;
     // nothing paid yet and nothing left to ask: saved in this one tap, and the order to the seller is ready below
-    if (CO && CO.save && r.paid !== 'part' && r.paid !== 'full') {
+    // (a book they already have coming goes to the filled-in form instead, which shows the first order and asks)
+    if (CO && CO.save && r.paid !== 'part' && r.paid !== 'full' && !CO.already(draft()).length) {
       const own = ownCopies();
       done = CO.save(draft());
       if (SE.mayBuy()) addOurs(own, done.orders[0] && done.orders[0].grp);

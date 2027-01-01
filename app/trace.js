@@ -677,6 +677,7 @@
       receiving: (S().receiving || []).filter(x => x.site === S().site),
       today: isoDay(new Date()),
     });
+  W.SSTrace.all = all; // customer-order.js asks what someone already has coming
   const CHIP = {
     red: ['red', 'Needs help now'],
     amber: ['amber', 'Do this next'],
