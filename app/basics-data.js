@@ -296,7 +296,7 @@
     short:['Shrink is the gap between what your records say you have and what\'s on the shelf. It comes from shoplifting, employee theft, vendor mistakes (short shipments), and paperwork errors (a sale rung wrong, a damaged book never written off).',
       'You can\'t fix what you don\'t measure: count regularly, check every box against the packing slip, and look at which sections run short.'],
     steps:[{t:'Check every delivery against the packing slip before shelving.', href:'#/receiving'},
-      {t:'Count one section a week (a cycle count) instead of only once a year.', href:'#/count'},
+      {t:'Count one section a week (a cycle count) instead of only once a year.', href:'#/count/compare'},
       {t:'Count the drawer at the start and end of every shift.', href:'#/till'},
       'Keep the counter where you can see the door; greet everyone who comes in.'],
     proof:['Count records with dates','Receiving checks and vendor short-ship claims','Drawer counts'],
@@ -304,7 +304,7 @@
     pro:'If shrink jumps suddenly or cash runs short more than once: talk to the police non-emergency line, your insurance agent (crime coverage), and your accountant.',
     roles:{staff:'Greet everyone, keep an eye on the door, check boxes against the slip, and count the drawer carefully. Never confront anyone: tell the person in charge.', lead:'Do the weekly section count and note anything short.', manager:'Look at which sections and shifts run short, and fix the process before blaming people.'},
     deep:[{t:'Where shrink comes from, and the fix', table:[['Source','Fix'],['Shoplifting','Greet everyone, clear sight lines, small pricey items near the counter'],['Receiving errors','Check every box against the slip before shelving'],['Register errors','Scan, don\'t type; fix voids right away'],['Damaged goods never written off','Record damage the day you find it'],['Employee theft','Split duties, two-person drawer counts, read the bank statement yourself']]}],
-    calc:'ripple:order', links:[['Stock counts','#/count'],['Receiving','#/receiving'],['Theft, insurance and write-offs','#/lesson/theft'],['Cameras and security','#/security']],
+    calc:'ripple:order', links:[['Stock counts','#/count/compare'],['Receiving','#/receiving'],['Theft, insurance and write-offs','#/lesson/theft'],['Cameras and security','#/security']],
     sources:['https://www.irs.gov/publications/p334'],
     unsure:[]},
 

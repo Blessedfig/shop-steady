@@ -136,7 +136,7 @@ const ok = (c, m) => {
     ok(/Compare with last count/.test(t) && /manga: 5 on Jan 1, 2027, 4 now · 2 fewer, 1 more/i.test(t), 'A. Manga compared with Jan 1 (' + (t.match(/Compare with last count.{0,90}/) || [''])[0] + ')');
     await page.locator('details.cntcmp summary').first().click();
     const rows = flat(await page.locator('details.cntcmp table').first().innerText());
-    ok(/9780000000011 3 1 ↓ -2/.test(rows) && /9780000000042 0 1 ↑ \+1/.test(rows), 'A. per title: down 2, up 1 (' + rows.slice(0, 120) + ')');
+    ok(/9780000000011 (Name it )?3 1 ↓ -2/.test(rows) && /9780000000042 (Name it )?0 1 ↑ \+1/.test(rows), 'A. per title: down 2, up 1 (' + rows.slice(0, 120) + ')');
     await shot('a-compare');
     await fits('A.');
     await page.locator('button', { hasText: 'Save this count now' }).click();
@@ -160,7 +160,7 @@ const ok = (c, m) => {
     await go('#/home', 'manager');
     let r = await ask('Manga shelf looks thin, are books going missing?');
     const hrefs = r.acts.map(a => a[1]);
-    ok(/Missing or miscounted/.test(r.t) && hrefs.includes('#/lesson/shrink') && hrefs.includes('#/count') && hrefs.includes('#/drawerlog'), 'C. manager: Shrink lesson, Stock count, Drawer counts (' + hrefs + ')');
+    ok(/Missing or miscounted/.test(r.t) && hrefs.includes('#/lesson/shrink') && hrefs.includes('#/count/compare') && hrefs.includes('#/drawerlog'), 'C. manager: Shrink lesson, Stock count, Drawer counts (' + hrefs + ')');
     r = await ask('what is our shrink this year');
     ok(/Missing or miscounted/.test(r.t), 'C. "shrink" too');
     await go('#/home', 'staff');

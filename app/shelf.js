@@ -607,6 +607,17 @@
       );
       return;
     }
+    // fixp18 (p38 #4): saved counts and Compare live on Stock count
+    if (A.viewOn('count'))
+      v.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          'To save a count and compare it with a later one, scan the section on ',
+          h('a', { href: '#/count/compare' }, 'Stock count'),
+          '.',
+        ),
+      );
     const c = cur();
     if (!c) return startView(v);
     countView(v, c);

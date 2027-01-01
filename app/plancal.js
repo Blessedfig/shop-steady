@@ -1730,20 +1730,33 @@
           if (n) ((out[d] = n), shopHad.add(d));
         }
     } else if (A.sb && (!A.shopHere || A.shopHere(S().site))) {
+      // fixp18 (security): the server gives at most 1,000 rows a read, so read them in pages of 1,000, in order.
+      // A page that fails means the totals would be too low: none are shown (out.failed), and nothing is kept.
+      const got = [];
       try {
-        const r = await A.sb
-          .from('shopify_order_lines')
-          .select('day,net')
-          .gte('day', from)
-          .lt('day', to)
-          .eq('cancelled', false)
-          .limit(50000);
-        (r.data || []).forEach(x => {
-          const d = String(x.day).slice(0, 10);
-          out[d] = (out[d] || 0) + (+x.net || 0);
-          shopHad.add(d);
-        });
-      } catch (e) {}
+        for (let page = 0; ; page++) {
+          if (page >= 200) throw new Error('too many');
+          const r = await A.sb
+            .from('shopify_order_lines')
+            .select('day,net')
+            .gte('day', from)
+            .lt('day', to)
+            .eq('cancelled', false)
+            .order('line_id')
+            .range(page * 1000, page * 1000 + 999);
+          if (r.error || !r.data) throw r.error || new Error('no rows');
+          got.push(...r.data);
+          if (r.data.length < 1000) break;
+        }
+      } catch (e) {
+        Object.defineProperty(out, 'failed', { value: true });
+        return out;
+      }
+      got.forEach(x => {
+        const d = String(x.day).slice(0, 10);
+        out[d] = (out[d] || 0) + (+x.net || 0);
+        shopHad.add(d);
+      });
     }
     if (D && D.typed)
       D.typed(from, to, S().site).forEach(x => {
@@ -1814,12 +1827,35 @@
       daySales(addDays(weekStart(from), -364), addDays(to, -364)),
     ]);
     wait.remove();
-    const days = Object.keys(now)
-        .filter(d => d >= from && d < to)
-        .sort(),
+    const failed = now.failed || before.failed;
+    if (failed)
+      v.append(
+        h(
+          'div',
+          { class: 'card', role: 'status' },
+          h('h2', null, 'Could not read all of Shopify’s sales'),
+          h(
+            'p',
+            null,
+            'Part of the sales did not arrive, so no totals are shown: they would be too low. Check the internet and try again.',
+          ),
+          h(
+            'div',
+            { class: 'row' },
+            h('button', { class: 'btn ghost', type: 'button', onclick: () => A.route() }, 'Try again'),
+          ),
+        ),
+      );
+    const days = failed
+        ? []
+        : Object.keys(now)
+            .filter(d => d >= from && d < to)
+            .sort(),
       nShop = days.filter(d => shopHad.has(d)).length,
       src = nShop ? (nShop < days.length ? 'Shopify and typed days' : 'Shopify') : 'the days typed on Today’s sales';
-    if (!days.length) {
+    if (failed) {
+      // nothing: the card above says why
+    } else if (!days.length) {
       v.append(
         h(
           'div',
@@ -2051,6 +2087,7 @@
       LY[wk] = null;
       daySales(addDays(wk, -364), addDays(wk, -357))
         .then(o => {
+          if (o.failed) return (LY[wk] = false);
           const L = Object.values(o);
           LY[wk] = L.length >= 4 ? { net: L.reduce((a, x) => a + x, 0), n: L.length } : false;
           if (LY[wk] && root && root.isConnected && shownWeek() === wk) redrawBoard();

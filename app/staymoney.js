@@ -350,14 +350,25 @@
   let shop = {at:'', v:{}};
   async function loadShop(p){ const k = p.from + p.to; if (shop.at === k || A.demo || !A.sb) return; shop = {at:k, v:{}};
     const store = sitesAll().find(s => !s.rental); if (!store) return;
-    try { const r = await A.sb.from('shopify_order_lines').select('net').gte('day', p.from).lte('day', p.to).eq('cancelled', false).limit(50000);
-      if (!r.error && r.data && r.data.length){ shop.v[store.id] = r.data.reduce((t, x) => t + (+x.net || 0), 0); A.route(); } } catch(e){} }
+    // fixp18 (security): at most 1,000 rows come back a read, so page through them in order. One page missing = no totals.
+    let sum = 0, n = 0;
+    try { for (let page = 0; ; page++){ if (page >= 200) throw new Error('too many');
+        const r = await A.sb.from('shopify_order_lines').select('net').gte('day', p.from).lte('day', p.to).eq('cancelled', false).order('line_id').range(page * 1000, page * 1000 + 999);
+        if (r.error || !r.data) throw r.error || new Error('no rows');
+        r.data.forEach(x => { sum += +x.net || 0; n++; });
+        if (r.data.length < 1000) break; } }
+    catch(e){ shop.failed = true; A.route(); return; }
+    if (n){ shop.v[store.id] = sum; A.route(); } }
   function linesView(v){
     const p = P(); loadShop(p);
     v.append(head('Money · all locations', 'Every business side by side', 'Money in, money out and profit for the store, the rentals and anything else you run, with building costs split the way you set.'));
     v.append(h('div', {class:'card'}, periodPicker(), h('p', {class:'small muted'}, A.fmtDate(p.from) + ' to ' + A.fmtDate(p.to) + '. Money in, less money out, as it was paid: not the tax-year books.')));
     const sites = sitesAll(), st = S().stays || {}, typedSales = {};
     sites.forEach(s => { typedSales[s.id] = ((st[s.id] || {}).sales || {})[s.id] || {}; });
+    if (shop.failed && shop.at === p.from + p.to)
+      return v.append(h('div', {class:'card', role:'status'}, h('h2', null, 'Could not read all of Shopify\'s sales'),
+        h('p', null, 'Part of the sales for these dates did not arrive, so no totals are shown: they would be too low. Check the internet and try again.'),
+        h('div', {class:'row'}, h('button', {class:'btn ghost', type:'button', onclick:() => { shop = {at:'', v:{}}; A.route(); }}, 'Try again'))));
     const L = lines({sites, stays:st, exp:S().exp || [], sales:typedSales, shopify:shop.at === p.from + p.to ? shop.v : {}, p});
     const tb = h('tbody');
     L.rows.forEach(r => tb.append(h('tr', null, h('td', null, h('b', null, r.name), h('div', {class:'small muted'}, r.rental ? 'rental income after platform fees' : r.salesFrom ? 'sales (' + r.salesFrom + ')' : 'no sales yet: type them below')),

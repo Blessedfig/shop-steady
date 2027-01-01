@@ -58,6 +58,14 @@
     const yr = span >= 350 ? total : total / span * 365, src = shop && shop.days.size ? (typed.length ? 'Shopify and typed sales' : 'Shopify') : 'the sales typed here';
     return {sales:Math.round(yr / 1000) * 1000, say:(span >= 350 ? 'Your last 12 months' : 'Your ' + days.length + ' days of sales, made into a year') + ', from ' + src + '.'};
   }
+  // fixp18 (p38 #5): after a compare on Stock count, offer its shrink (copies fewer / copies counted then), saying where from
+  function fromCount(m){
+    const k = A.countShrink && A.countShrink();
+    if (!k || !k.fewer) return null;
+    const when = A.fmtDate(k.from) + ' to ' + (k.to ? A.fmtDate(k.to) : 'now');
+    return h('span',{class:'small muted'}, 'Your count: ' + k.fewer + ' fewer of ' + k.was + ' copies (' + k.secs.slice(0, 2).join(', ') + ', ' + when + ') = ' + k.pct + '%. That includes anything sold in between, so it is the most it could be. ',
+      +m.rate === k.pct ? h('b',null,'Using it ✓') : h('button',{type:'button', class:'btn quiet sm', onclick:() => { m.rate = k.pct; A.save(true); A.route(); }}, 'Use ' + k.pct + '%'));
+  }
   // ---------- 1. What theft costs you ----------
   function costCard(){
     const m = mine(), box = h('div',{class:'grid'});
@@ -85,7 +93,7 @@
     const x = expert();
     box.append(h('div',{class:'sec-inputs'},
       num('Sales a year', 'sales', DEF.sales, '1000', m.sales == null ? (own ? own.say : 'Not known yet: $150,000 is a starting guess. Type yours.') : m.salesFrom || (x ? null : 'Type yours, or it fills in from How you compare.')),
-      num('Shrink, % of sales', 'rate', DEF.rate, '0.1', x ? null : 'From your count. Not counted yet? 1.5% is the industry figure.'),
+      num('Shrink, % of sales', 'rate', DEF.rate, '0.1', fromCount(m) || (x ? null : 'From your count. Not counted yet? 1.5% is the industry figure.')),
       num('Gross margin %', 'gm', DEF.gm, '1', x ? null : 'Left of a sale after what you paid for it.'),
       num('Profit margin %', 'net', DEF.net, '0.5', x ? null : 'Left after every bill. Many small shops: 2% to 10%.')), out);
     draw();

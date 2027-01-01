@@ -208,7 +208,7 @@
       tip:'Put your count\'s shrink into the calculator: it shows how many extra sales it takes to earn the loss back.',
       short:['Shrink is what your records say you have minus what\'s really there. Big chains averaged about 1.6% of sales in 2022, roughly two-thirds of it theft; two out of three small and midsize retailers said theirs was above 1.5%.',
         'The hidden cost: a loss comes straight out of profit. At a 5% profit margin, losing $1,000 of stock at cost takes $20,000 of extra sales to earn back.'],
-      steps:[{t:'Count one section and compare with what the system says.', href:'#/count'},
+      steps:[{t:'Count one section and compare with what the system says.', href:'#/count/compare'},
         {t:'Type your shrink into the calculator on Cameras and security.', href:'#/security'},
         'Pick one fix for the section that loses most: a camera, moving it into the counter\'s view, or a lock.',
         'Count that section again in a month and compare.'],
@@ -217,7 +217,7 @@
         {t:'Why the national numbers are shaky', p:TREND_DISPUTE}],
       ev:ev(['nrf2023','swadvice2023','ccj2025','anzretail2024','orcmyth']),
       calc:'ripple:order',
-      links:[['Cameras and security','#/security'],['Stock counts','#/count'],['Shrink: where stock disappears','#/lesson/shrink']],
+      links:[['Cameras and security','#/security'],['Stock counts','#/count/compare'],['Shrink: where stock disappears','#/lesson/shrink']],
       sources:[],
       unsure:['The 1.6% and 1.5% figures are from big chains and self-reported surveys. No one has measured shrink across small downtown stores; yours comes from your own counts.'],
       mentor:{lead:'margot', say:'Theft feels like a moral problem. On the books it\'s a margin problem, and margin problems have numbers.'}}
