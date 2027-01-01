@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // (b) over the limit: exact numbers, then a note is needed
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.fill('input[name="b5"]', '1'); await page.fill('input[name="b1"]', '1');
   await fin();
-  ok(/Counted \$156\.00, expected \$150\.00: \$6\.00 over \(more than the \$5\.00 limit\)\. Count again\. Same number\? Add a note/.test(await tray()), 'over the limit says counted, expected and the limit exactly');
+  ok(/Counted \$156\.00, expected \$150\.00: \$6\.00 over \(more than the \$5\.00 limit\)\. Not finished yet: count again\. Same number\? Add a note/.test(await tray()), 'over the limit says counted, expected and the limit exactly');
   await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await fin();
   o = await sess();

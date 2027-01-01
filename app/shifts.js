@@ -4189,7 +4189,7 @@
       if (!A.ownerAsk || !A.ownerAsk(bareN(p.n)+' said yes to cover '+span+' today. Please add the shift on the schedule.', true, false, {quiet:true})) return;
       toast('Sent to '+(A.askWho ? A.askWho() : 'the owner')+': '+f+' said yes. A manager adds the shift.'); };
     return h('span',{class:'row coverask'}, ph.replace(/\D/g, '').length >= 7 ? [h('a',{class:'btn ghost sm covertext',href:'sms:'+ph+'?&body='+encodeURIComponent(t)},'Text '+f), h('a',{class:'btn ghost sm',href:'tel:'+ph},'Call '+f)]
-      : [addIt && h('button',{class:'btn ghost sm coveraskcopy',type:'button',onclick:e => A.copy(t, e.currentTarget)},'Copy "can you cover?"'), h('span',{class:'small muted'},'No phone for '+f+' in the app.')], addIt || isMgr() ? null : h('button',{class:'btn quiet sm coveryes',type:'button',onclick:yes}, f+' said yes')); }
+      : [addIt && h('button',{class:'btn ghost sm coveraskcopy',type:'button',onclick:e => A.copy(t, e.currentTarget)},'Copy "'+f+', can you cover?"'), h('span',{class:'small muted'},'No phone for '+f+' in the app.')], addIt || isMgr() ? null : h('button',{class:'btn quiet sm coveryes',type:'button',onclick:yes}, f+' said yes')); }
   // Need a decision? > Event changed or cancelled (weather) (away.js): the words, then everyone to tell, one tap each.
   // The words typed stay per person and go on ss-lock (the away.js pattern).
   let wx = null;
