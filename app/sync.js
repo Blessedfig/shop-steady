@@ -129,7 +129,9 @@
     if (PRIVATE.includes(k) && !(role === 'owner' || role === 'manager')) return false;
     if (OWNER_ONLY.includes(k) && role !== 'owner') return false;
     return shareable(k); }
-  const waiting = () => sb ? SHARED.filter(mine).length : 0;
+  // Changes that don't live in a shared area: outbox.js (books, papers, vendors) and store facts (facts.js)
+  const elsewhere = () => (A.outbox ? A.outbox.count() : 0) + (A.facts && A.facts.waiting ? A.facts.waiting() : 0);
+  const waiting = () => sb ? SHARED.filter(mine).length + elsewhere() : 0;
   // Wave 11 (zv344 #7): what the offline line counts: the records changed, not every area a save touched
   const idsOf = (d, out = {}, at = '', depth = 0) => { if (!d || typeof d !== 'object' || depth > 5) return out;
     if (Array.isArray(d)) d.forEach(x => isObj(x) && x.id != null ? (out[at+'#'+x.id] = JSON.stringify(x)) : idsOf(x, out, at, depth + 1));
@@ -137,7 +139,7 @@
     return out; };
   const changedRecs = (a, b) => { const x = idsOf(a), y = idsOf(b); return new Set([...Object.keys(x), ...Object.keys(y)].filter(k => x[k] !== y[k])).size; };
   const changes = () => { if (!sb) return 0; const S = A.state();
-    return SHARED.filter(k => !SYSTEM.includes(k) && mine(k)).reduce((n, k) => n + Math.max(1, changedRecs(base[k], S[k])), 0); };
+    return SHARED.filter(k => !SYSTEM.includes(k) && mine(k)).reduce((n, k) => n + Math.max(1, changedRecs(base[k], S[k])), 0) + elsewhere(); };
   // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
   // Round 44 (zv210, council r91): a waiting redraw fired 300 ms after a box lost focus, which is right after a tap on
   // the form's button, and wiped the warning that tap had just shown. It now also waits 1.5 s after the last tap or key.
@@ -305,6 +307,8 @@
       }
       saveVer(); A.save(true);
       if (stuck) throw new Error('busy');
+      if (A.facts && A.facts.waiting && A.facts.waiting()) await A.facts.flush();
+      if (A.outbox && A.outbox.count() && await A.outbox.pump()) sentAny = true;
       if (bad){ console.error('Not saved: ' + bad); throw new Error(bad.replace(/^\w+: /, '')); }
       // Dec 27 anchor 9 (a03): not the bare word "Saved", which sat in the header above every Save button
       status(turned ? 'Sent, but the server kept part of it as it was. See the screen.' : '✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
@@ -314,7 +318,7 @@
       // Wave 10 (zv334 #4, council r127 E): a "rate limit" here is the sign-in server (Supabase Auth, per address), not
       // a limit on saves. Nothing is refused: say the change is kept on this device and wait a minute before sending again.
       const slow = /rate limit|too many requests|\b429\b/i.test(e.message || '');
-      status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : slow ? 'Saved on this device. The server is busy, so sending waits a minute and goes by itself.' : 'Not synced yet: '+A.plain(e.message||'try again in a moment')+' Trying again by itself.', true);
+      status(navigator.onLine === false ? 'Offline: changes are kept here and sync later' : slow ? 'Saved on this device. The server is busy, so sending waits a minute and goes by itself.' : A.netFail && A.netFail(e) ? 'Can\'t reach the server. Your changes are kept here and go up by themselves.' : 'Not synced yet: '+A.plain(e.message||'try again in a moment')+' Trying again by itself.', true);
       // try again by itself: 5 s, 10 s, 20 s ... up to every 2 minutes, until it goes through
       retryIn = Math.min(120000, Math.max(slow ? 60000 : 0, retryIn ? retryIn * 2 : 5000)); clearTimeout(retryT); retryT = setTimeout(() => { if (waiting()) push(); }, retryIn);
     }
@@ -327,7 +331,10 @@
   // roles
   function applyRole(){
     const S = A.state(), mine = RANK[A.myRole] || 1, own = A.loginRole || A.myRole;
-    if ((RANK[S.tier] || 1) > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
+    // On a slow device the menus can be drawn before the database has said which level this login is. That wrote "no level"
+    // over the owner's own, and the app opened as Front desk with most screens hidden (found Jan 1, robot pass).
+    if (!own) return;
+    if (!RANK[S.tier] || (RANK[S.tier] || 1) > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
     const ts = document.getElementById('tierSel'); if (!ts) return;
     [...ts.options].forEach(o => { if ((RANK[o.value] || 1) > mine) o.remove(); }); // anchor 10: not offered at all
   }
@@ -342,7 +349,7 @@
   const WHO = 'shop-steady-who';
   let epoch = 0; // goes up each time the copy is taken off, so an answer still on its way can't put it back
   // What stays: how this device is set up (store tablet, help level, scanner), never what the store's people typed or read.
-  const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
+  const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-outbox','shop-steady-facts-wait','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
     'shop-steady-dev','shop-steady-scan','shop-steady-mode','shop-steady-helpwho','shop-steady-tips','shop-steady-fullapp','shop-steady-uses','shop-steady-keephelp','shop-steady-fadeoffer','shop-steady-alerts',
     'shop-steady-jot-first','shop-steady-learnthis-hide','shop-steady-setup-hidden','stube-store','stube-device','stube-quickstart-hidden','ss-stay-signed-in','ss-last-active',
     'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login','ss-demo-left']);
@@ -359,6 +366,7 @@
       tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); done(); }; }; } catch(e){ done(); } });
   async function forget(o){
     epoch++;
+    if (A.facts && A.facts.park) A.facts.park(!!(o && o.drop));
     const S = A.state();
     [...SHARED, ...LOCAL, 'catalog', 'loanready', 'kioskWho', 'tapId', 'ownTier'].forEach(k => { delete S[k]; });
     Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
@@ -372,6 +380,7 @@
     IDB.db = null;
     await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });
     await dropPhotos(o && o.drop ? [] : pending());
+    if (A.outbox) await A.outbox.forget(!!(o && o.drop));
     if (o && o.drop) await clearStore('shop-steady-count', 'kv', []); // the product list a removed person loaded
     A.demoLeft = false; try { localStorage.removeItem('ss-demo-left'); } catch(e){} // last: until here, closing the app halfway means start over
   }
@@ -424,7 +433,7 @@
     // again, masked), unless a change of their own is still waiting in it; and the facts, sales and photos kept here.
     if ((RANK[before] || 0) > (RANK[role] || 1)){
       if (role !== 'manager') ['gift','usedin'].concat(role === 'staff' ? ['shifts','inv','receiving','oneoff','intake'] : []).forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
-      if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); }
+      if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); if (A.outbox) await A.outbox.clearSeen(); }
     }
     // Receipts someone below manager logged before they had a way out (taxlog.js handIn): in the shared tax area a manager checks them
     if (off.includes('exp')){ const had = new Set((base.exp || []).map(x => x.id)), L = (S.exp || []).filter(x => x && x.status === 'pending' && !had.has(x.id));
@@ -556,14 +565,18 @@
   const loginLog = () => { const s = A.state(); s.pay = s.pay || {}; return (s.pay.logins = s.pay.logins || {}); };
   function addedBy(email){ const L = loginLog(); if (L[email]) return; L[email] = {by:(A.me && A.me()) || A.myEmail || 'The owner', at:new Date().toISOString()}; A.save(); }
   // Adding an email that already signs in used to change that person's level and name without a word (stress test, Dec 24).
-  async function hasLogin(email){ const {data} = await sb.rpc('list_members'); return (data || []).find(m => String(m.email).toLowerCase() === email) || null; }
+  // It can't look (no internet): it throws, so nobody's level is changed on a guess.
+  async function hasLogin(email){ const {data, error} = await sb.rpc('list_members'); if (error) throw error; return (data || []).find(m => String(m.email).toLowerCase() === email) || null; }
   const hadSay = m => 'Nothing changed: '+(m.name || m.email)+' already signs in as '+(NAMES()[m.role] || m.role)+'. To change their level, use the list on Team logins.';
+  // Logins are never kept on the device to send later: who may sign in has to be seen live.
+  const notAdded = e => A.netFail(e) ? 'No internet, so the login was not added. What you typed is still here: tap Add again when you\'re back online.' : e.message || 'The login was not added. Try again.';
   async function makeLogin({email, role, name}){
     email = String(email || '').trim().toLowerCase();
     if (!sb) return {error:'offline', step:'login'};
-    const had = await hasLogin(email); if (had && had.role !== (role || 'staff')) return {error:hadSay(had), step:'login'};
+    let had; try { had = await hasLogin(email); } catch(e){ return {error:notAdded(e), step:'login'}; }
+    if (had && had.role !== (role || 'staff')) return {error:hadSay(had), step:'login'};
     const {error} = await sb.rpc('set_member', {p_email:email, p_role:role || 'staff', p_name:String(name || '')});
-    if (error) return {error:error.message, step:'login'};
+    if (error) return {error:notAdded(error), step:'login'};
     if (!had) addedBy(email);
     try { const r = await sb.functions.invoke('invite-member', {body:{email}});
       if (r.error) return {error:r.error.message || 'invite', step:'invite'};
@@ -655,21 +668,21 @@
       h('button',{class:'btn',type:'submit'},'Add'));
     f.addEventListener('submit', async e => { e.preventDefault(); A.loginDraft = null; const d = new FormData(f), email = String(d.get('email')).trim().toLowerCase();
       const name = String(d.get('name')||'');
-      { const had = await hasLogin(email); if (had) return toast(hadSay(had)); }
-      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(error.message); addedBy(email); toast('Added'); return A.route(); }
+      { let had; try { had = await hasLogin(email); } catch(x){ return toast(notAdded(x)); } if (had) return toast(hadSay(had)); }
+      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(notAdded(error)); addedBy(email); toast('Added'); return A.route(); }
       const r = await makeLogin({email, role:String(d.get('role')), name});
       if (r.step === 'login') return toast(r.error);
       A.route();
       if (r.ok) toast(r.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited');
       else showInviteTrouble(email, name); });
     v.append(f, h('div',{class:'card'}, h('h2',null,'People with access'), list));
-    sb.rpc('list_members').then(({data, error}) => {
-      if (error) return list.replaceChildren(h('p',{class:'msg err'}, error.message));
-      list.replaceChildren(...(data || []).map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
+    A.outbox.seen('logins', async () => { const {data, error} = await sb.rpc('list_members'); if (error) throw error; return data || []; }).then(r => {
+      const data = r.data, old = r.old; // old: the list this device saw last; levels and removing wait for the internet
+      list.replaceChildren(...[old ? A.outbox.asOf(r) : null, old ? h('p',{class:'small'},'Adding, changing or removing a login needs the internet.') : null].filter(Boolean), ...data.map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
         loginFacts(m),
-        h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
+        h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,disabled:old,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
-          h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
+          h('button',{class:'btn quiet sm',type:'button',disabled:old,'aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
             if (!confirm('Remove '+m.email+'? They will not be able to sign in, and the tablet PIN on their Team card ends too, if the card has this email.\n\nDoor and alarm codes don\'t change by themselves. If this person may know any, change those too, on Door codes.')) return;
             // Wave 3 (zv272): the removal is saved on the server before "Removed" shows; until then the button says so.
             const b = e.currentTarget; b.disabled = true; b.textContent = 'Removing…';
@@ -677,7 +690,8 @@
             if (error){ b.disabled = false; b.textContent = 'Remove'; return toast('Not removed: '+error.message); }
             loginOff(m.email); A.route();
             A.undoToast('Removed: '+m.email+' can no longer sign in. Their tablet PIN ends too, if their Team card has this email. Did they leave the store? Mark it on Team (This person left), and change any door or alarm code they may know (Door codes).', () => { location.hash = '#/team'; }, 15000, 'Open Team'); }},'Remove')))));
-    });
+    }, e => list.replaceChildren(e.offline ? A.offCard({what:'The list of who can sign in', by:'everyone who is already signed in keeps working, and the store tablet still writes down clock times. Lost a device? Remove its login from any phone that has internet.'})
+      : h('p',{class:'msg err'}, A.plain(e.message))));
   }
   A.register({id:'logins', name:'Team logins', what:'Who can sign in and at what level; invite people by email.', tiers:['owner'], views:{logins:{t:'Team logins', ic:'🔑', render:logins}}});
 })();

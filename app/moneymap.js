@@ -189,6 +189,7 @@
       })
       .catch(() => {
         years[y] = { months: [], failed: true };
+        window.addEventListener('online', () => delete years[y], { once: true });
       });
   }
   function known(ym, main) {

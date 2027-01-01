@@ -5,6 +5,7 @@
   if (window.STUBE && window.STUBE.hold) return; // another page is about to open (stores.js, lib/linkask.js)
   const LATER = [
     'offline.js',
+    'outbox.js',
     'scan.js',
     'inventory.js',
     'receiptread.js',

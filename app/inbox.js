@@ -425,7 +425,12 @@
     if (A.demo || !A.sb || A.myRole !== 'owner' || server) return;
     server = [];
     A.sb.rpc('audit_recent', { p_limit: 80, p_tbl: null, p_ref: null }).then(({ data, error }) => {
-      if (error) return;
+      if (error) {
+        server = null; // not kept as "no changes": the next visit asks again
+        const at = document.querySelector('main .changesoff');
+        if (at) at.hidden = false;
+        return;
+      }
       const W = A.changeWords || { plainWho: a => a, plainRef: r => r };
       server = (data || [])
         .filter(r => TBL[r.tbl] || r.note)
@@ -559,6 +564,11 @@
               'You were last here ' + (A.storeTime || A.fmtTime)(from) + '. Newer changes are marked New.',
             )
           : null,
+        h(
+          'p',
+          { class: 'small warn changesoff', role: 'status', hidden: true },
+          'Logins and settings changes need the internet, so they are missing from this list right now.',
+        ),
         list.length
           ? h(
               'ul',

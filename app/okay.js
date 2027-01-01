@@ -74,16 +74,18 @@
   // ---------- reads ----------
   async function load(all){
     if (!live()){ const d = demo(); return {items:d.items.filter(i => i.min_rank <= rank() && (i.status === 'waiting' || all)), fixes:0, drafts:0}; }
-    const {data, error} = await A.sb.rpc('ok_list', {p_all:!!all});
-    if (error) return {error:error.message};
-    return data;
+    try {
+      const r = await A.outbox.seen('oklist|' + !!all, async () => { const {data, error} = await A.sb.rpc('ok_list', {p_all:!!all}); if (error) throw error; return data || {items:[], fixes:0, drafts:0}; });
+      return Object.assign({}, r.data, {old:r.old ? r : null});
+    } catch(e){ return {error:e.message, off:!!e.offline}; }
   }
   async function settings(){
     if (!live()){ const d = demo(); return {cap:d.cap, plan:PLAN_DEMO, jobs:d.jobs, budget:{cap:d.cap, plan:PLAN_DEMO, spent:d.spent, left:d.cap - d.spent, calls:d.calls}}; }
+    if (navigator.onLine === false) return null;
     const {data} = await A.sb.rpc('ok_settings_get'); return data;
   }
   async function fixes(){
-    if (!live() || rank() < 3) return [];
+    if (!live() || rank() < 3 || navigator.onLine === false) return [];
     const {data} = await A.sb.from('product_fixes').select('id,title,kind,old_value,new_value,reason,confidence,status')
       .eq('status', 'open').eq('confidence', 'high').neq('kind', 'check').order('id').limit(8);
     return data || [];
@@ -97,7 +99,7 @@
       d.log.unshift({at:x.decided_at, who:A.me ? A.me() : 'you', action:ok ? (fix ? 'fix' : 'ok') : 'no', note:x.title}); A.save(true); return x;
     }
     const {data, error} = await A.sb.rpc('ok_decide', {p_id:i.id, p_ok:ok, p_fix:fix || null, p_result:result || null});
-    if (error){ toast(words(error.message)); return null; }
+    if (error){ toast(A.netFail(error) ? 'No connection, so this is still waiting. Your changes are still on the screen. Tap it again when you\'re back online.' : words(error.message)); return null; }
     return data;
   }
   async function undo(i){
@@ -330,7 +332,7 @@
         ok.disabled = true;
         try {
           const {data:ids, error} = await A.sb.rpc('approve_fixes', {p_ids:[f.id], p_picks:{}});
-          if (error) return toast('Not sent: ' + error.message);
+          if (error) return toast('Not sent: ' + A.plain(error.message));
           if (ids && ids.length){ const {data:r, error:e2} = await A.sb.functions.invoke('shopify-sync', {body:{action:'apply', ids}}); if (e2) await A.fnToast('shopify-sync', e2); else toast(r && r.applied ? 'Sent to Shopify' : 'Queued; see the Product fixer screen'); }
           redraw();
         } finally { ok.disabled = false; }
@@ -385,7 +387,7 @@
   async function logCard(){
     if (rank() < 3) return null;
     let list = [];
-    if (!live()) list = demo().log; else { const {data} = await A.sb.rpc('ok_log_list'); list = data || []; }
+    if (!live()) list = demo().log; else if (navigator.onLine === false) return null; else { const {data} = await A.sb.rpc('ok_log_list'); list = data || []; }
     const card = h('details',{class:'card'}, h('summary',null,'Everything that happened (log)'));
     const W = {made:'Claude drafted', ok:'OK', fix:'OK with changes', no:'No', undo:'Undone', run:'Nightly run', cap:'Stopped at the cap'};
     card.append(list.length ? h('div',{class:'list'}, list.slice(0, 80).map(l => h('div',{class:'item small'}, (W[l.action] || l.action) + ' · ' + (l.note || '') + ' · ' + (l.who || '') + ' · ' + when(l.at))))
@@ -395,12 +397,15 @@
 
   function view(v){
     v.append(head('Today', 'Waiting for your OK', 'Claude did the legwork overnight. Nothing here goes anywhere until you tap OK.'));
-    const body = h('div',{class:'grid'}); v.append(body);
+    const body = h('div',{class:'grid'}, h('p',{class:'muted', role:'status'}, 'Checking…')); v.append(body);
     const ui = {all:false};
     const redraw = async () => {
-      const [d, st, fx] = await Promise.all([load(ui.all), settings(), fixes()]), out = [];
+      const more = Promise.all([settings(), fixes()]).catch(() => [null, []]), d = await load(ui.all), out = [];
+      const [st, fx] = d.off || d.old ? [null, []] : await more; // with no connection those only make the list wait
+      if (d.off){ const pc = pasteCard(); body.replaceChildren(A.offCard({what:'The list of things waiting for your OK', by:'nothing on it goes anywhere without you, so it can wait. You can still order, answer an email or add an expense yourself.', hand:[['Order list', '#/tobuy'], ['Add an expense', '#/expenses']].filter(x => A.viewOn(x[1].slice(2))), retry:redraw}), ...[ordersCard(), postsLine(), pc].filter(Boolean)); return; }
       if (d.error){ body.replaceChildren(h('div',{class:'card'}, h('p',{class:'small'}, 'Couldn\'t load the list. The owner may need the database update (Setup guide below).'), h('p',{class:'small muted'}, d.error))); return; }
       const items = d.items || [], waiting = items.filter(i => i.status === 'waiting'), orders = ordersCard();
+      if (d.old) out.push(A.outbox.asOf(d.old));
       out.push(h('p',{class:'msg small'}, '🔒 Claude drafts, you decide. It never sends, orders, pays, refunds or changes tax settings, and every step is logged. ' + (waiting.length ? waiting.length + ' waiting.' : orders ? 'No drafts waiting.' : 'All caught up.')));
       const sc = sureCard(items, redraw); if (sc) out.push(sc);
       if (orders) out.push(orders);
@@ -415,7 +420,7 @@
       const fc = fixCard(fx, d.fixes || 0, redraw); if (fc) out.push(fc);
       if (d.drafts) out.push(h('p',{class:'small'}, '✳️ ' + d.drafts + ' suggestion' + (d.drafts > 1 ? 's' : '') + ' from someone\'s own AI: ', h('a',{href:'#/connectai'}, 'decide on Connect your AI')));
       const cc = capCard(st, redraw); if (cc) out.push(cc);
-      const lc = await logCard(); if (lc) out.push(lc);
+      const lc = d.old ? null : await logCard(); if (lc) out.push(lc);
       out.push(h('p',{class:'small'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => { ui.all = !ui.all; redraw(); }}, ui.all ? 'Hide the ones decided' : 'Show the last 7 days (to undo one)'), ' · ', h('a',{href:'#/guide/oklist'},'Setup guide for the owner (one time)')));
       body.replaceChildren(...out);
     };

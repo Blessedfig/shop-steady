@@ -29,7 +29,7 @@
 
   async function settings(){
     if (!live()){ const d = demoData(); return {on:d.on, cap:d.cap, suggest:d.suggest}; }
-    const {data} = await A.sb.rpc('ai_connect_get'); return data || {on:false, cap:'owner', suggest:true, missing:true};
+    const {data, error} = await A.sb.rpc('ai_connect_get'); if (error && A.netFail(error)) return {off:true}; return data || {on:false, cap:'owner', suggest:true, missing:true};
   }
   async function setSettings(p){
     if (!live()){ Object.assign(demoData(), p); A.save(true); return true; }
@@ -84,7 +84,9 @@
       d.why && d.kind !== 'expense' ? h('span',{class:'small muted'}, d.why) : null,
       h('span',{class:'small muted'}, 'Suggested by ' + (d.by_name || 'someone') + '\'s ' + (/gpt|openai/i.test(d.client_id || '') ? 'ChatGPT' : /claude|anthropic/i.test(d.client_id || '') ? 'Claude' : 'AI') + (d.made_at ? ' · ' + (A.fmtTime ? A.fmtTime(d.made_at) : d.made_at) : '')),
       h('div',{class:'row'},
-        h('button',{class:'btn sm',type:'button',onclick:async () => { const msg = apply(d); if (!msg) return toast('Open the Running order list once, then try again.'); if (await decide(d, true)){ A.save(); toast(msg); redraw(); } else toast('Not saved. Try again.'); }}, 'Accept'),
+        h('button',{class:'btn sm',type:'button',onclick:async e => { const b = e.currentTarget; if (d.kind === 'order_line' && !(window.SSListOrder && window.SSListOrder.ui)) return toast('Open the Running order list once, then try again.');
+          // the server says yes first: an Accept that did not get through used to leave the note here, and Try again made two
+          b.disabled = true; if (await decide(d, true)){ const msg = apply(d); A.save(); toast(msg || 'Accepted'); redraw(); } else b.disabled = false; }}, 'Accept'),
         h('button',{class:'btn ghost sm',type:'button',onclick:async () => { if (await decide(d, false)){ toast('Dismissed'); redraw(); } }}, 'Dismiss')))));
     card.append(box); return card;
   }
@@ -137,7 +139,8 @@
     if (!live() || !A.sb.auth.oauth || !A.sb.auth.oauth.listGrants) return null;
     const card = h('div',{class:'card'}, h('h2',null,'Your connections'));
     let grants = [];
-    try { const {data} = await A.sb.auth.oauth.listGrants(); grants = Array.isArray(data) ? data : (data && data.grants) || []; } catch(e){ return null; }
+    try { const {data, error} = await A.sb.auth.oauth.listGrants(); grants = Array.isArray(data) ? data : (data && data.grants) || []; if (error) throw error; }
+    catch(e){ card.append(h('p',{class:'small muted'},'Couldn\'t look up your connections right now.')); return card; }
     if (!grants.length){ card.append(h('p',{class:'small muted'},'None yet. Follow "Connect it" above.')); return card; }
     const box = h('div',{class:'list'}); card.append(box);
     grants.forEach(g => { const c = g.client || {}, name = c.name || c.client_name || 'An AI app', cid = c.id || c.client_id || g.client_id;
@@ -150,7 +153,7 @@
   async function logCard(){
     if (rank() < 4) return null;
     let list = [];
-    if (!live()) list = demoData().log; else { const {data} = await A.sb.rpc('ai_log_list'); list = data || []; }
+    if (!live()) list = demoData().log; else { const {data, error} = await A.sb.rpc('ai_log_list'); if (error && A.netFail(error)) return null; list = data || []; }
     const card = h('details',{class:'card'}, h('summary',null,'What AI connections looked at (owner)'));
     if (!list.length){ card.append(h('p',{class:'small muted'},'Nothing yet. Each time an AI uses a tool, a line shows here: who, which AI, which tool. Questions and answers are never kept.')); return card; }
     card.append(h('div',{class:'list'}, list.slice(0, 60).map(l => h('div',{class:'item small'}, (l.ok ? '✓ ' : '✗ ') + l.tool + ' · ' + (l.email || '') + ' · ' + (/gpt|openai/i.test(l.client_id || '') ? 'ChatGPT' : /claude|anthropic/i.test(l.client_id || '') ? 'Claude' : (l.client_id || 'AI')) + ' · ' + (A.fmtTime ? A.fmtTime(l.at) : l.at)))));
@@ -181,6 +184,10 @@
       const st = await settings(), out = [];
       out.push(h('p',{class:'msg small'}, '🔒 Your AI sees only what your login sees, and it can\'t change anything by itself: its suggestions wait here for a person\'s Accept.'));
       out.push(aiHelpCard());
+      if (st.off){ // can't look: never "off" or "nothing waiting"
+        out.push(A.offCard({what:'Connecting your own AI', by:'ask the app itself, from your guides, lessons and know-how.', hand:[['Ask a question', '#/ask']], retry:redraw}));
+        return body.replaceChildren(...out);
+      }
       out.push(switchCard(st, redraw));
       if (rank() >= 2) out.push(waitingCard(await drafts(), redraw));
       if (st.on || rank() >= 4) out.push(connectCard(), tryCard());

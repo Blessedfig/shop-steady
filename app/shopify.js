@@ -37,27 +37,36 @@
   const ago = at => { if (!at) return 'never'; const m = Math.round((Date.now() - new Date(at))/60000);
     return m < 1 ? 'just now' : m < 60 ? m+' min ago' : m < 1440 ? Math.round(m/60)+' h ago' : A.fmtDate(at); };
 
-  const render = v => draw(v).catch(e => v.append(h('div',{class:'card'}, h('p',null,'Could not load Shopify data: '+e.message))));
-  async function draw(v){
-    v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'), onlineLine());
-    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.'), S().tier === 'owner' ? guideLink() : null)); return; }
-    const p = A.param(); if (p){ v.append(p === 'not-configured' ? A.whyCard('Shopify keys are missing', MSG[p], [['Open Supabase secrets', A.SUPA.secrets()]]) : h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
-    const box = h('div',null, h('p',{class:'muted'},'Loading…')); v.append(box);
-    const sr = await A.sb.rpc('shopify_status'), st = sr.data;
-    box.textContent = '';
-    if (sr.error){ box.append(h('div',{class:'card warn why'}, h('h2',null,'Shopify isn\'t set up in the database yet'),
-      h('p',null,'Run supabase/go-live.sql (or shopify.sql) once in Supabase, then reload.', A.sqlLinks('go-live.sql')), h('p',{class:'small muted'}, sr.error.message))); return; }
-    box.append(statusCard(st));
-    if (!st || !st.connected) return;
-    const [days, sellers, sum, changes, online, recent] = await Promise.all([
+  const render = v => draw(v).catch(e => v.append(h('div',{class:'card'}, h('p',null,'Could not load Shopify data: '+A.plain(e.message)))));
+  // Everything this screen reads, in one go, so the last good answer can be shown when there is no connection (outbox.js)
+  async function readAll(){
+    const ok = r => { if (r.error && A.netFail(r.error)) throw r.error; return r; };
+    const sr = ok(await A.sb.rpc('shopify_status')); if (sr.error || !sr.data || !sr.data.connected) return {st:sr.data, err:sr.error ? sr.error.message : ''};
+    const [days, sellers, sum, changes, online, recent] = (await Promise.all([
       A.sb.from('shopify_sales_day').select('*').order('day',{ascending:false}).limit(14),
       A.sb.from('shopify_sellers_30').select('*').order('qty30',{ascending:false}).limit(200),
       A.sb.rpc('shopify_stock_summary'),
       A.sb.from('shopify_changes').select('*').in('status',['pending','failed']).order('id',{ascending:false}).limit(100),
       A.sb.rpc('online_review'),
-      A.sb.from('online_changes').select('*').order('id',{ascending:false}).limit(30)]);
-    box.append(salesCard(days.data || []), insightsCard(sum.data, sellers.data || []), reorderCard(sellers.data || []), sellersCard(sellers.data || []), changesCard(changes.data || []));
-    if (!online.error && online.data) box.append(onlineCard(online.data, recent.data || []));
+      A.sb.from('online_changes').select('*').order('id',{ascending:false}).limit(30)])).map(ok);
+    return {st:sr.data, days:days.data || [], sellers:sellers.data || [], sum:sum.data, changes:changes.data || [], online:online.error ? null : online.data, recent:recent.data || []};
+  }
+  const noNet = () => A.offCard({what:'Live Shopify sales and stock', many:true, by:'look at the shelf for stock, and at the Shopify POS iPad for today\'s sales. Write down a price or cost change now and make it here later.',
+    hand:[['Write it down','#/notes'], ['Count the shelf','#/count']]});
+  async function draw(v){
+    v.append(head('Store manager and owner', 'Shopify', 'Sales and stock come in from Shopify every 15 minutes. Changes to Shopify wait for the owner.'), onlineLine());
+    if (A.demo || !A.sb){ v.append(h('div',{class:'card'}, h('p',null,'Shopify works in the signed-in app, not the demo.'), S().tier === 'owner' ? guideLink() : null)); return; }
+    const p = A.param(); if (p){ v.append(p === 'not-configured' ? A.whyCard('Shopify keys are missing', MSG[p], [['Open Supabase secrets', A.SUPA.secrets()]]) : h('div',{class:'card'}, h('p',null, MSG[p] || p))); history.replaceState(null,'',location.pathname+'#/shopify'); }
+    const box = h('div',null, h('p',{class:'muted'},'Loading…')); v.append(box);
+    let r; try { r = await A.outbox.seen('shopify', readAll); } catch(e){ if (!e.offline) throw e; box.replaceChildren(noNet()); return; }
+    const d = r.data, st = d.st;
+    box.textContent = ''; box.append(A.outbox.asOf(r) || '');
+    if (d.err){ box.append(h('div',{class:'card warn why'}, h('h2',null,'Shopify isn\'t set up in the database yet'),
+      h('p',null,'Run supabase/go-live.sql (or shopify.sql) once in Supabase, then reload.', A.sqlLinks('go-live.sql')), h('p',{class:'small muted'}, d.err))); return; }
+    box.append(statusCard(st));
+    if (!st || !st.connected) return;
+    box.append(salesCard(d.days), insightsCard(d.sum, d.sellers), reorderCard(d.sellers), sellersCard(d.sellers), changesCard(d.changes));
+    if (d.online) box.append(onlineCard(d.online, d.recent));
   }
 
   // fixp14 (p31): online orders, pickup and delivery are Shopify's; one line says so and opens the page that says what
@@ -201,7 +210,8 @@
       const s = q.value.trim().replace(/[%,()]/g,' '); out.textContent = ''; if (s.length < 3) return;
       const r = await A.sb.from('shopify_variants').select('variant_id,inventory_item_id,product_title,variant_title,vendor,barcode,sku,price,available').neq('status','ARCHIVED')
         .or('product_title.ilike.%'+s+'%,barcode.eq.'+s+',sku.eq.'+s).limit(10);
-      if (r.error) return out.append(h('p',{class:'small'}, r.error.message));
+      if (q.value.trim().replace(/[%,()]/g,' ') !== s) return; // typed on meanwhile: the newer search answers
+      if (r.error) return out.append(A.netFail(r.error) ? h('p',{class:'small warn'}, 'Finding a product needs the internet. Write the change down (', h('a',{href:'#/notes'},'Notes'), ') and make it here when you\'re back online.') : h('p',{class:'small'}, A.plain(r.error.message)));
       const costs = {}; const ids = (r.data||[]).map(x => x.inventory_item_id).filter(Boolean);
       if (ids.length){ const c = await A.sb.from('shopify_costs').select('*').in('inventory_item_id', ids); (c.data||[]).forEach(x => costs[x.inventory_item_id] = x.cost); }
       (r.data||[]).forEach(x => out.append(item(x, costs[x.inventory_item_id])));
@@ -230,7 +240,9 @@
         if (!rows.length) return toast('Nothing changed');
         const r = await A.sb.from('shopify_changes').insert(rows.map(o => ({kind:o.kind, variant_id:x.variant_id, old_value:o.old == null ? null : String(o.old), new_value:o.val, note:name}))).select('id');
         if (r.error) throw new Error(r.error.message);
-        if (isOwner()){ const a = await call('shopify-sync',{action:'apply', ids:(r.data||[]).map(y => y.id)}); toast(a.applied+' saved to Shopify'+(a.failed ? ', '+a.failed+' failed (see Changes)' : '')); }
+        if (isOwner()){ let a; try { a = await call('shopify-sync',{action:'apply', ids:(r.data||[]).map(y => y.id)}); }
+          catch(e){ toast('Saved here, but it has not reached Shopify yet. It waits under Changes: tap Send there when the connection is back.'); return A.route(); } // never typed or sent twice
+          toast(a.applied+' saved to Shopify'+(a.failed ? ', '+a.failed+' failed (see Changes)' : '')); }
         else toast('Sent to the owner');
         A.route(); });
       const fld = (label, el) => h('label',{class:'small',style:'display:grid;gap:.2rem;min-width:0'}, label, el);
@@ -296,7 +308,8 @@
   A.register({id:'shopify', name:'Shopify live sync', what:'Sales and stock from Shopify every 15 minutes, top sellers, what to reorder, stock value, and price, cost, barcode and vendor changes that go to Shopify after the owner approves.', tiers:['manager','owner'],
     views:{shopify:{t:'Shopify', ic:'🛍️', render, min:'manager'}}});
   A.ownerHooks.push(v => { if (A.demo || !A.sb) return; const c = h('div',{class:'card'}, h('h2',null,'Shopify'), h('p',{class:'muted small'},'Checking…')); v.append(c);
-    A.sb.rpc('shopify_status').then(({data:s}) => { c.lastChild.remove();
+    A.sb.rpc('shopify_status').then(({data:s, error}) => { c.lastChild.remove();
+      if (error && A.netFail(error)) return c.append(h('p',{class:'small'},'No connection, so Shopify can\'t be checked right now. ', h('a',{href:'#/shopify'},'What it last showed')));
       c.append(!s || !s.connected ? h('p',null,'Not connected. ', h('a',{href:'#/shopify'},'Connect Shopify'))
         : h('p',null, (s.variants||0)+' products synced, last run '+ago(s.last && s.last.at)+'. ', s.last && !s.last.ok ? h('span',{class:'chip red'},'Problem') : null, ' ', h('a',{href:'#/shopify'},'Open'))); }); });
 })();

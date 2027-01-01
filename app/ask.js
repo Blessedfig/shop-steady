@@ -550,11 +550,9 @@
         }),
         late,
       ]);
-      if (r.late && navigator.onLine === false && A.helpSearch) return fromGuides("You're offline");
-      if (r.late)
-        return fail(
-          navigator.onLine === false ? "You look offline, so I can't look that up." : 'No answer came back in time.',
-        );
+      const noNet = () => (navigator.onLine === false ? "You're offline" : "The assistant can't be reached right now");
+      if (r.late && navigator.onLine === false) return fromGuides(noNet());
+      if (r.late) return fail('No answer came back in time.');
       const { data, error } = r;
       if (error || !data || data.answer == null) {
         let j = {};
@@ -566,7 +564,7 @@
           return fromGuides(A.ai.why());
         }
         if (j.error === 'ai-off') return fromGuides('This store runs without AI');
-        if (navigator.onLine === false && A.helpSearch) return fromGuides("You're offline");
+        if (A.netFail(error)) return fromGuides(noNet());
         if (j.error === 'limit')
           return mine.push({
             role: 'assistant',

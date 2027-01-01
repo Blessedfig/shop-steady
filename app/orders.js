@@ -26,6 +26,20 @@
       '\n\nPlease confirm availability and the ship date, and reply with your order number.\n\nThank you,\n' + (A.me ? A.me() : '');
   }
   async function rpc(name, args){ const r = await A.sb.rpc(name, args); if (r.error) throw new Error(r.error.message); return r.data; }
+  const list = async (name, args) => await rpc(name, args) || [];
+  // No connection: the running order list (listorder.js) is kept on this device and syncs later, so the line isn't lost.
+  // Asked, never done by itself: the vendor order may have taken it just before the signal dropped, and it would be bought twice.
+  function toList(rows){
+    const LO = window.SSListOrder; if (!LO || !LO.ui) return toast('The order list isn\'t ready yet. Try again in a moment.');
+    const st = LO.ui.set();
+    rows.forEach(r => { const isbn = r.item_key.replace(/^sku:/, '');
+      LO.ui.Q().push({id:uid(), at:isoDay(new Date()), by:A.me ? A.me() : '', isbn, title:r.title || isbn, qty:r.qty || 1, forWho:r.customer || '', ch:LO.preferred ? LO.preferred(isbn, '', st) : undefined, src:'Added by hand', status:'', note:r.note || '', cost:null}); });
+    A.save(); toast('Saved: ' + rows.length + (rows.length === 1 ? ' title is' : ' titles are') + ' on the running order list.');
+  }
+  const offerList = rows => A.undoToast((navigator.onLine === false ? 'You\'re offline, so ' : 'No connection, so ') + 'the vendor\'s order can\'t be reached. ' + (navigator.onLine === false ? '' : 'Check it once you\'re back before adding again. '),
+    () => toList(rows), 20000, 'Put ' + (rows.length === 1 ? 'it' : 'them') + ' on the running order list', {keep:true});
+  const sqlSay = (e, re, words) => h('p',{class:'msg err'}, re.test(e.message) ? words : A.plain(e.message), re.test(e.message) ? A.sqlLinks('catalog.sql') : null);
+  let kept = null; // the orders on screen, when they are the last ones seen: a lookup with no connection searches these
 
   // Used by Title search: add one title to the vendor's open order.
   // The "already ordered" guard (keepstock.js) runs before anything is added for the shelf. A special order for a
@@ -35,9 +49,10 @@
     if (K && !customer){ const a = K.alreadyFor({code:itemKey, title:title || ''});
       if (a.length && !confirm(a.map(K.lineText).join('\n') + '\n\nAdd ' + (qty || 1) + ' more anyway?')) return false; }
     try { await rpc('add_to_order', {p_vendor:vendorId, p_item:itemKey, p_qty:qty || 1, p_note:note || null, p_customer:customer || null}); toast('Added to the order'); return true; }
-    catch(e){ toast(/add_to_order|schema cache/.test(e.message) ? 'Ordering is not set up yet: run the latest supabase/catalog.sql' : 'Could not add: ' + e.message); return false; }
+    catch(e){ if (A.netFail(e)){ offerList([{item_key:itemKey, title, qty:qty || 1, note, customer}]); return false; }
+      toast(/add_to_order|schema cache/.test(e.message) ? 'Ordering is not set up yet: run the latest supabase/catalog.sql' : 'Could not add: ' + e.message); return false; }
   }
-  window.SSOrders = {addToOrder};
+  window.SSOrders = {addToOrder, toList};
 
   // Package tracking links by carrier (number shape), opened on the carrier's own site.
   function trackUrl(n, carrier){
@@ -58,8 +73,15 @@
     f.addEventListener('submit', async e => {
       e.preventDefault(); if (inp.value.trim().length < 2) return;
       out.replaceChildren(h('p',{class:'muted'},'Looking…'));
-      let rows; try { rows = await rpc('lookup_orders', {p_q:inp.value.trim()}); } catch(err){ out.replaceChildren(h('p',{class:'msg err'}, /lookup_orders|schema cache/.test(err.message) ? 'Run the latest supabase/catalog.sql in Supabase first.' : err.message, /lookup_orders|schema cache/.test(err.message) ? A.sqlLinks('catalog.sql') : null)); return; }
-      out.replaceChildren();
+      let rows; try { rows = await list('lookup_orders', {p_q:inp.value.trim()}); }
+      catch(err){
+        if (!A.netFail(err)) return out.replaceChildren(sqlSay(err, /lookup_orders|schema cache/, 'Run the latest supabase/catalog.sql in Supabase first.'));
+        const q = inp.value.trim().toLowerCase(), here = (kept || []).flatMap(o => o.lines.filter(l => [l.title, code(l), o.po_number, l.note, l.customer].some(x => String(x || '').toLowerCase().includes(q)))
+          .map(l => ({title:l.title, qty:l.qty, qty_received:l.qty_received || 0, status:o.status, customer:l.customer, vendor:o.vendor.name, po_number:o.po_number, sent_at:o.sent_at, expected_on:o.expected_on, received_at:l.received_at, note:l.note, packages:[]})));
+        out.replaceChildren(h('p',{class:'small warn'}, 'No connection, so this only looked through the vendor orders ' + (kept ? 'this device last saw' : 'kept here, and there are none') + '. ', A.VIEWS.customers && A.viewOn('customers') ? h('a',{href:'#/customers'},'Special orders work offline ›') : null,
+          here.length ? null : ' Or take their name and number and tell them you\'ll call back.'));
+        rows = here; if (!rows.length) return; }
+      if (!out.querySelector('.warn')) out.replaceChildren();
       if (!rows.length){ out.append(h('p',{class:'small'},'No order found. Check the spelling, or search by the book’s title.')); return; }
       rows.forEach(r => {
         const got = r.qty_received >= r.qty;
@@ -84,6 +106,7 @@
     f.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); if (!ta.value.trim()) return; go.disabled = true; msg.textContent = 'Reading…';
       const {data, error} = await A.sb.functions.invoke('mailbox', {body:{action:'paste', text:ta.value}});
+      if (error && A.netFail(error)){ go.disabled = false; msg.replaceChildren('No connection, so this was not added. Your text is still here. ', A.VIEWS.allin && A.viewOn('allin') ? h('a',{href:'#/allin'},'Orders all in? reads a pasted email without the internet ›') : ''); return; }
       let err = data && data.error; if (error && !err){ try { err = (await error.context.json()).error; } catch(_){ err = error.message; } }
       go.disabled = false;
       if (err){ msg.textContent = err === 'no-tracking' ? 'No tracking number found in that text.' : 'Could not read it: ' + err; return; }
@@ -111,7 +134,7 @@
     try {
       const {data, error} = await A.sb.functions.invoke('send-order', {body:{po:o.id, store:A.site().name}});
       if (!error && data && data.ok){ toast('Sent to ' + data.to); btn.textContent = 'Emailed ✓'; return; }
-      const me = (await A.sb.auth.getUser()).data.user?.email || '';
+      const me = A.myEmail || ''; // known here, so the by-hand email opens with no connection too
       if (me) location.href = 'mailto:' + encodeURIComponent(me) + '?subject=' + encodeURIComponent('Order ' + o.po_number + ' for ' + o.vendor.name + ' (not sent yet)') + '&body=' + encodeURIComponent(emailBody(o) + '\n\nPaste list:\n' + pasteText(o));
       if (error){ const r = await A.fnErr('send-order', error, data); A.fixToast({msg:'Opening your email app instead. '+r.msg, fix:r.fix}); }
       else toast('Opening your email app (automatic email is not set up yet)');
@@ -207,13 +230,17 @@
     v.append(head('Buying · ' + A.site().name, 'Orders', 'One order per vendor. Add titles from Title search, check stock, then send it the way that vendor takes orders.'));
     if (!live()){ v.append(h('div',{class:'card'}, h('p',null,'Orders use the shared database. Sign in to the live app after the owner runs supabase/catalog.sql.'))); return; }
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Loading…')); v.append(box);
-    let orders;
-    try { orders = await rpc('list_orders', {p_status:null}); }
-    catch(e){ box.replaceChildren(h('p',{class:'msg err'}, /list_orders|schema cache/.test(e.message) ? 'Ordering is not set up yet. The owner needs to run the latest supabase/catalog.sql in Supabase.' : e.message, /list_orders|schema cache/.test(e.message) ? A.sqlLinks('catalog.sql') : null)); return; }
-    box.replaceChildren(lookupCard());
+    let orders, old = null;
+    try { old = await A.outbox.seen('orders', () => list('list_orders', {p_status:null})); orders = kept = old.data; }
+    catch(e){ kept = null;
+      box.replaceChildren(!e.offline ? sqlSay(e, /list_orders|schema cache/, 'Ordering is not set up yet. The owner needs to run the latest supabase/catalog.sql in Supabase.')
+        : A.offCard({what:'The list of vendor orders', by:'put what to order on the running order list (it works offline), or order on the vendor\'s own site or by phone and check it in under Receiving.',
+          hand:[['Running order list','#/tobuy'], ['Receiving','#/receiving'], ['Customer special orders','#/customers']].filter(x => { const k = x[1].slice(2); return A.VIEWS[k] && A.viewOn(k); })}));
+      if (e.offline) box.append(lookupCard()); return; }
+    box.replaceChildren(A.outbox.asOf(old) || '', lookupCard());
     const warn = isMgr() && window.SSKeep ? SSKeep.partialBanner() : null; if (warn) box.prepend(warn);
     if (isMgr()) box.append(pasteCard(), restockCard());
-    syncReceiving(orders);
+    if (!old.old) syncReceiving(orders);
     if (!orders.length) box.append(h('div',{class:'card'}, h('p',null,'No orders yet. Find a title in '), h('a',{href:'#/titles'},'Title search'), h('p',{class:'small muted'},' and press Add to order next to the vendor you want.')));
     if (isMgr()) box.append(await reorderCard());
     const drafts = orders.filter(o => o.status === 'draft'), rest = orders.filter(o => o.status !== 'draft' && o.lines.length);
@@ -235,9 +262,11 @@
       h('p',{class:'small muted'},'Everything that sold in these dates: how many sold, how many are on the shelf now, how many are already on order, and how many to order. Each title goes to the best vendor (an active account first, then stock, then cost). You can move a title to another vendor. Building the drafts sends nothing: you review and send each order below.'), f, out);
     async function run(){
       out.replaceChildren(h('p',{class:'muted'},'Loading…'));
-      let groups;
-      try { groups = await rpc('restock_sold', {p_from:from.value, p_to:to.value, p_q:q.value.trim() || null, p_cover:+cover.value}); }
-      catch(e){ out.replaceChildren(h('p',{class:'msg err'}, /restock_sold|schema cache/.test(e.message) ? 'Needs the latest supabase/catalog.sql (section 16) and the Shopify link.' : e.message, /restock_sold|schema cache/.test(e.message) ? A.sqlLinks('catalog.sql') : null)); return; }
+      let groups, seen;
+      const args = {p_from:from.value, p_to:to.value, p_q:q.value.trim() || null, p_cover:+cover.value};
+      try { seen = await A.outbox.seen('restock-' + Object.values(args).join('|'), () => list('restock_sold', args)); groups = seen.data; }
+      catch(e){ out.replaceChildren(!e.offline ? sqlSay(e, /restock_sold|schema cache/, 'Needs the latest supabase/catalog.sql (section 16) and the Shopify link.')
+        : A.offCard({what:'What sold', by:'walk the shelf and put the gaps on the running order list.', hand:A.viewOn('tobuy') ? [['Running order list','#/tobuy']] : [], retry:run})); return; }
       if (!groups.length){ out.replaceChildren(h('p',{class:'small muted'},'Nothing matching sold in those dates.')); return; }
       // one row per title; the vendor can be changed, so rows are regrouped when building
       const rows = [];
@@ -245,7 +274,7 @@
       const need = lines.filter(i => i.suggest > 0), units = need.reduce((a,i) => a + i.suggest, 0);
       const est = need.reduce((a,i) => a + (i.cost != null ? i.cost * i.suggest : 0), 0);
       const sum = h('p',null, lines.length + ' titles sold · ' + lines.reduce((a,i) => a + i.sold, 0) + ' copies · ' + need.length + ' titles to restock (' + units + ' copies' + (est ? ', about ' + fmt(est) + ' at cost' : '') + ')');
-      out.replaceChildren(sum);
+      out.replaceChildren(A.outbox.asOf(seen) || '', sum);
       const warn = window.SSKeep ? SSKeep.partialBanner() : null; if (warn) out.append(warn);
       groups.forEach(g => {
         const sec = h('div',{class:'card'}, h('h3',null, g.vendor, ' ', h('span',{class:'chip ' + (g.orderable ? 'calm' : g.vendor_id ? 'amber' : 'grey')}, g.orderable ? 'Can order now' : g.vendor_id ? (g.status || 'Account pending') : 'No vendor')));
@@ -270,7 +299,9 @@
         if (!send.length) return toast('Nothing to order: set a quantity above 0');
         build.disabled = true;
         try { const res = await rpc('restock_to_orders', {p:send}); toast(res.lines + ' titles added to ' + res.orders + ' draft order' + (res.orders === 1 ? '' : 's')); A.route(); }
-        catch(e){ build.disabled = false; toast('Could not build the drafts: ' + e.message); }
+        catch(e){ build.disabled = false;
+          if (A.netFail(e)) return offerList(send.map(x => ({item_key:x.item_key, qty:x.qty, title:(rows.find(r => r.it.item_key === x.item_key) || {it:{}}).it.title, note:'Sold, restock'})));
+          toast('Could not build the drafts: ' + A.plain(e.message)); }
       }}, 'Build draft orders');
       out.append(h('div',{class:'row'}, build, h('button',{class:'btn quiet', type:'button', onclick:() => download('restock-' + isoDay(today) + '.csv', 'text/csv', toCsv([['Vendor','ISBN/SKU','Title','Sold','On shelf','On order','Order','Cost each','Shelf price'],
         ...rows.map(r => [r.sel.tagName === 'SELECT' ? r.sel.selectedOptions[0].textContent.split(' · ')[0] : 'No vendor', r.it.item_key.replace(/^sku:/,''), r.it.title, r.it.sold, r.it.available, r.it.on_order, r.qty.value, r.it.cost ?? '', r.it.price ?? ''])]))}, 'Download (.csv)')),
@@ -284,7 +315,8 @@
   async function reorderCard(){
     const card = h('details',{class:'card'}, h('summary',null, h('b',null,'Reorder suggestions')));
     let data;
-    try { data = await rpc('reorder_suggestions', {p_min:1}); } catch(e){ card.append(h('p',{class:'small muted'}, /reorder_suggestions|schema cache|shopify/.test(e.message) ? 'Needs the Shopify link and the latest catalog.sql.' : e.message)); return card; }
+    try { const r = await A.outbox.seen('reorder', () => list('reorder_suggestions', {p_min:1})); data = r.data; card.append(A.outbox.asOf(r) || ''); }
+    catch(e){ card.append(h('p',{class:'small muted'}, e.offline ? 'These come from live Shopify stock, which needs the internet. By hand: check the shelf for titles down to one.' : /reorder_suggestions|schema cache|shopify/.test(e.message) ? 'Needs the Shopify link and the latest catalog.sql.' : A.plain(e.message))); return card; }
     if (!data.length){ card.append(h('p',{class:'small muted'},'Nothing selling is down to 1 or fewer right now (items already on an order are left out).')); return card; }
     card.querySelector('summary').append(' · ' + data.reduce((a,g) => a + g.items.length, 0) + ' items');
     data.forEach(g => {
@@ -316,10 +348,15 @@
     v.append(f, out);
     async function run(){
       out.replaceChildren(h('p',{class:'muted'},'Loading…'));
-      let rows; try { rows = await rpc('purchase_history', {p_q:inp.value || null, p_days:+days.value}); } catch(e){ out.replaceChildren(h('p',{class:'msg err'}, e.message)); return; }
+      // with no connection: the whole list this device last saw for that period, searched here
+      const all = q => A.outbox.seen('buyhistory-' + days.value, () => list('purchase_history', {p_q:q, p_days:+days.value}));
+      let rows, r0 = null; try { if (inp.value.trim() && navigator.onLine !== false) rows = await list('purchase_history', {p_q:inp.value || null, p_days:+days.value}); else { r0 = await all(null); rows = r0.data; } }
+      catch(e){ try { if (!A.netFail(e) || e.offline) throw e; r0 = await all(null); rows = r0.data; }
+        catch(e2){ out.replaceChildren(e2.offline ? A.offCard({what:'Purchase history', by:'look at the vendor\'s invoices, or the shipments already checked in under Receiving.', hand:A.viewOn('receiving') ? [['Receiving','#/receiving']] : [], retry:run}) : h('p',{class:'msg err'}, A.plain(e2.message))); return; } }
+      if (r0 && inp.value.trim()){ const q = inp.value.trim().toLowerCase(); rows = rows.filter(r => [r.title, r.item_key, r.vendor].some(x => String(x || '').toLowerCase().includes(q))); }
       const spent = rows.reduce((a,r) => a + (r.line_cost || 0), 0), units = rows.reduce((a,r) => a + r.qty, 0);
       const withM = rows.filter(r => r.margin != null), avgM = withM.length ? withM.reduce((a,r) => a + r.margin * r.qty, 0) / withM.reduce((a,r) => a + r.qty, 0) : null;
-      out.replaceChildren(h('div',{class:'card'}, h('p',null, rows.length + ' lines · ' + units + (book ? ' copies · ' : ' units · ') + fmt(spent) + (avgM != null ? ' · average margin ' + Math.round(avgM*100) + '%' : '')),
+      out.replaceChildren(A.outbox.asOf(r0) || '', h('div',{class:'card'}, h('p',null, rows.length + ' lines · ' + units + (book ? ' copies · ' : ' units · ') + fmt(spent) + (avgM != null ? ' · average margin ' + Math.round(avgM*100) + '%' : '')),
         h('button',{class:'btn quiet sm', type:'button', onclick:() => download('purchase-history-' + isoDay(new Date()) + '.csv', 'text/csv', toCsv([['Date','ISBN/SKU','Title','Author','Publisher','Vendor','Our PO','Their #','Qty','Cost each','List price','Shelf price','Margin','Line cost','Note'],
           ...rows.map(r => [String(r.at).slice(0,10), r.item_key.replace(/^sku:/,''), r.title, r.contributors||'', r.publisher||'', r.vendor, r.po_number, r.vendor_ref||'', r.qty, r.unit_cost ?? '', r.list_price ?? '', r.store_price ?? '', r.margin == null ? '' : Math.round(r.margin*1000)/10 + '%', r.line_cost ?? '', r.note||''])]))}, 'Download (.csv)')));
       rows.slice(0, 300).forEach(r => out.append(h('div',{class:'item'}, h('b',null, r.title), h('span',{class:'small muted'}, [String(r.at).slice(0,10), r.vendor, r.item_key.replace(/^sku:/,'SKU '), r.qty + ' × ' + (r.unit_cost != null ? fmt(+r.unit_cost) : 'cost unknown'),

@@ -204,6 +204,7 @@
 
   // ---------- photos: private storage when signed in, this device otherwise ----------
   const urls = {};
+  const noNet = () => navigator.onLine === false;
   async function photoUrl(p){
     if (p.local){ if (!urls[p.local] && A.photos) urls[p.local] = await A.photos.get(p.local).catch(() => null); return urls[p.local]; }
     if (!p.path || !live()) return null;
@@ -227,7 +228,7 @@
     let n = 0; for (const p of (b.photos || []).filter(x => x.local && !x.path)){ const d = await A.photos.get(p.local).catch(() => null); if (!d) continue;
       const path = 'photos/' + b.id.replace(/[^A-Za-z0-9_-]/g, '') + '/' + p.slot.toLowerCase().replace(/[^a-z]+/g, '-') + '-' + Date.now() + '.jpg';
       const up = await A.sb.storage.from(BUCKET).upload(path, dataBlob(d), {contentType:'image/jpeg', upsert:false}); if (!up.error){ p.path = path; delete p.local; n++; } }
-    A.save(); toast(n ? n + ' photo' + (n > 1 ? 's' : '') + ' uploaded' : 'Still offline: try again in a moment.'); A.route();
+    A.save(); toast(n ? n + ' photo' + (n > 1 ? 's' : '') + ' uploaded' : 'Nothing went up yet. The photos are safe on this phone: try again when the connection is back.'); A.route();
   }
 
   // ---------- saving rules ----------
@@ -319,9 +320,9 @@
     // 1. photos
     const strip = h('div',{class:'row', id:'bi-photos'});
     const drawPhotos = () => { strip.replaceChildren(); (b.photos || []).forEach(async p => { const u = await photoUrl(p);
-      strip.append(h('figure',{class:'small', style:'margin:0;max-width:110px'}, u ? h('a',{href:u, target:'_blank', rel:'noopener'}, h('img',{src:u, alt:p.slot + ' photo', style:'width:100px;height:100px;object-fit:cover;border-radius:6px'})) : h('div',{class:'muted'}, '(on another phone)'),
+      strip.append(h('figure',{class:'small', style:'margin:0;max-width:110px'}, u ? h('a',{href:u, target:'_blank', rel:'noopener'}, h('img',{src:u, alt:p.slot + ' photo', style:'width:100px;height:100px;object-fit:cover;border-radius:6px'})) : h('div',{class:'muted'}, p.local ? '(on another phone)' : noNet() ? '(shows when you\'re back online)' : '(could not open it just now)'),
         h('figcaption',null, p.slot + (p.local && !p.path ? ' · this phone only' : ''), locked ? null : h('button',{class:'linkbtn small', type:'button', 'aria-label':'Remove ' + p.slot + ' photo', onclick:async () => {
-          if (p.path && live()){ const r = await A.sb.storage.from(BUCKET).remove([p.path]); if (r.error){ toast(r.error.message); return; } }
+          if (p.path && live()){ const r = await A.sb.storage.from(BUCKET).remove([p.path]); if (r.error){ toast(A.netFail(r.error) ? 'Removing this photo needs the internet. Try again when you\'re back online.' : r.error.message); return; } }
           b.photos = b.photos.filter(x => x !== p); A.save(); drawPhotos(); }}, 'Remove')))); }); };
     const have = new Set((b.photos || []).map(p => p.slot));
     const slotBtns = h('div',{class:'row'}, SLOTS.map(s => h('button',{class:'btn sm ' + (have.has(s) ? 'ghost' : ''), type:'button', disabled:locked || null, onclick:async e => {
@@ -330,7 +331,7 @@
     const waiting = (b.photos || []).some(p => p.local && !p.path) && live();
     v.append(h('div',{class:'card'}, h('h2',null,'2. Photos'), hint('Cover, spine, title page and copyright page for every book; the signature too if it has one. Fill the frame and keep it sharp: the copyright page decides first editions.'),
       slotBtns, strip, waiting ? h('button',{class:'btn sm', type:'button', onclick:() => retryUploads(b)}, 'Upload photos saved on this phone') : null,
-      aiOn() && !locked ? h('div',{class:'row'}, h('button',{class:'btn ghost sm', type:'button', onclick:e => aiIdentify(b, e.target)}, '✨ Identify from the photos'), hint('Reads the photos against the store\'s knowledge database and fills in what it can. It shows why for every field.')) : null,
+      aiOn() && !locked ? h('div',{class:'row'}, h('button',{class:'btn ghost sm', type:'button', onclick:e => aiIdentify(b, e.target)}, '✨ Identify from the photos'), hint('Reads the photos against the store\'s knowledge database and fills in what it can. It shows why for every field.')) : locked ? null : aiOffNote(),
       aiPanel(b)));
     drawPhotos();
 
@@ -427,6 +428,7 @@
     const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'intake-draft', book:shopifyInput(b, price, A.site().name)}});
     let msg = data && data.error; if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
     if (msg && !(data && data.product_id)){ btn.disabled = false; btn.textContent = 'Try again';
+      if (A.netFail(error)) return toast('No connection, so this book is not in Shopify yet. It is saved here with your price. Send it again when you\'re back online; it is never added twice.', {mood:'thinking'});
       if (msg === 'not-connected') return A.fixToast({msg:'Shopify is not connected yet.', fix:'#/shopify', fixText:'Connect Shopify'});
       return A.fnToast('shopify-sync', error, {error:msg}); }
     b.shopifyId = data.product_id; b.adminUrl = data.admin_url || ''; b.status = 'shopify'; b.sentAt = new Date().toISOString(); b.okBy = A.me(); A.save();
@@ -435,7 +437,8 @@
   }
 
   // ---------- optional AI (book-ai function) ----------
-  const aiOn = () => !!M().set.ai && live();
+  const aiOn = () => !!M().set.ai && live() && (!A.ai || A.ai.ready()); // the store's AI switch, the monthly limit and no connection all mean: by hand
+  const aiOffNote = () => M().set.ai && live() && A.ai && !A.ai.ready() ? h('p',{class:'small muted'}, A.ai.offLine('Reading the photos and finding prices') + ' Type what the title page and copyright page say in step 3.') : null;
   const aiErr = (error, data) => A.fnToast ? A.fnToast('book-ai', error, data) : toast((data && data.error) || (error && error.message) || 'The AI could not answer.');
   async function call(body){ const {data, error} = await A.sb.functions.invoke('book-ai', {body}); if (error || !data || data.error){ let d = data; if (error && !d){ try { d = await error.context.json(); } catch(_){} } aiErr(error, d); return null; } return data; }
   const typed = b => ({title:b.title, author:b.author, publisher:b.publisher, year:b.year, edition:b.edition, numberLine:b.numberLine, binding:b.binding, jacket:b.jacket, signed:b.signed, place:b.place,

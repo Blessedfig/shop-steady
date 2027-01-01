@@ -36,13 +36,25 @@
       shopP ||
       (shopP = (async () => {
         const o = {};
+        let missed = false;
+        // the answer now, or the one this device last read (outbox.js)
+        const last = (key, ask) =>
+          A.outbox
+            .seen(key, async () => {
+              const r = await ask();
+              if (r.error) throw r.error;
+              return r.data;
+            })
+            .then(r => ((missed = missed || r.old), r.data))
+            .catch(e => {
+              missed = missed || A.netFail(e);
+              throw e;
+            });
         try {
-          const r = await A.sb
-            .from('shopify_sales_day')
-            .select('orders,net')
-            .order('day', { ascending: false })
-            .limit(30);
-          const d = (r.data || []).filter(x => +x.net > 0);
+          const r = await last('ripple-days', () =>
+            A.sb.from('shopify_sales_day').select('orders,net').order('day', { ascending: false }).limit(30),
+          );
+          const d = (r || []).filter(x => +x.net > 0);
           if (d.length) {
             const net = d.reduce((a, x) => a + +x.net, 0),
               orders = d.reduce((a, x) => a + (+x.orders || 0), 0);
@@ -52,13 +64,18 @@
         } catch (e) {}
         if (isOwner())
           try {
-            const r = await A.sb.rpc('books_sales_year', { p_year: new Date().getFullYear() });
-            const m = r.data || [],
+            const m =
+                (await last('books-sales' + new Date().getFullYear(), () =>
+                  A.sb.rpc('books_sales_year', { p_year: new Date().getFullYear() }),
+                )) || [],
               cost = m.reduce((a, x) => a + +x.cost, 0),
               covered = m.reduce((a, x) => a + +x.net_with_cost, 0);
             if (covered > 500 && cost > 0) o.margin = (100 * (covered - cost)) / covered;
           } catch (e) {}
-        return (shop = o);
+        if (missed)
+          shopP = null; // no connection: ask again next time, don't keep an empty answer
+        else shop = o;
+        return o;
       })())
     );
   }

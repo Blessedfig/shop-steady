@@ -182,12 +182,14 @@
       src = A.demo ? 'sample' : 'none';
     } else {
       try {
-        const r = await A.sb.rpc('buying_sold', { p_days: days });
-        if (!r.error && Array.isArray(r.data)) { src = 'shopify';
+        const r = await A.outbox.seen('sold|' + days, async () => { const x = await A.sb.rpc('buying_sold', { p_days: days }); if (x.error) throw x.error; return x.data; });
+        if (Array.isArray(r.data)) { src = 'shopify';
           rows = r.data.map(x => ({ key: String(x.variant_id), isbn: isbnOf(x.barcode), code: x.barcode || x.sku || '', title: x.title || '', vendor: x.vendor || '', type: x.product_type || '',
             qty: +x.qty || 0, net: +x.net || 0, available: x.available == null ? 0 : +x.available, cost: x.cost == null ? null : +x.cost, price: x.price == null ? null : +x.price }));
+          // old sales would order the wrong books: only the money on this screen uses them. Not kept, so the next look asks again
+          if (r.old) return { key, rows: [], src: 'offline', last: rows, seen: r };
         } else src = 'missing';
-      } catch (e) { src = 'missing'; }
+      } catch (e) { if (A.netFail(e) || e.offline) return { key, rows: [], src: 'offline' }; src = 'missing'; }
     }
     soldCache = { key, at: Date.now(), rows, src }; return soldCache;
   }
@@ -242,6 +244,8 @@
     const out = h('div', null, h('p', { class: 'small muted' }, 'Adding up what sold…')); v.append(out);
     const [sd] = await Promise.all([soldRows(+set.days || 30), slowShare()]);
     const listed = openQ();
+    if (sd.src === 'offline' && !sd.last) { out.replaceChildren(A.offCard({ what: 'What sold, which sets this budget,', by: 'the order list takes books you type or scan. Spend only what came in this month less rent, pay and bills until the numbers are back.', hand: A.viewOn('tobuy') ? [['Open the order list', '#/tobuy']] : [] })); return; }
+    if (sd.last) sd.rows = sd.last;
     const base = { sold: sd.rows, days: +set.days || 30, targetFor, onOrder: guard, queued: queuedFor, margins: rules(), cashRoom: cashRoom() };
     const debtMonthly = () => (set.debtEvery === 'week' ? Math.round(+set.debtPay * 52 / 12) : +set.debtPay);
     const knobs = () => ({ growPct: +set.grow, salesAdj: +set.adj, holdPct: +set.hold, debtPay: debtMonthly(), committed: committedNow().total, margins: rules() });
@@ -250,6 +254,7 @@
       const planned = r2(listed.filter(x => !p0.lines.some(l => sameLine(x, l))).reduce((a, x) => a + (+x.cost > 0 ? +x.cost * (+x.qty || 1) : 0), 0));
       return plan(Object.assign({}, base, knobs(), { planned })); };
     out.replaceChildren();
+    if (sd.seen) out.append(A.outbox.asOf(sd.seen));
     if (sd.src === 'missing') out.append(h('div', { class: 'card warn why' }, h('h2', null, 'Sales aren\'t reaching this screen yet'),
       h('p', null, 'This screen reads what rang up in Shopify. It needs supabase/buybudget.sql (part of the one-paste database file) and Shopify connected.'),
       h('p', { class: 'small' }, h('a', { href: '#/shopify' }, 'Open Shopify'), ' · ', h('a', { href: '#/golive' }, 'Finish setup'))));

@@ -105,7 +105,7 @@
       // Round 55 (zv252, council r113): the app's content policy blocks the browser from reaching other sites, so the
       // tile always said "Not answering". The look runs on the server (site-publish, look:true) on the saved address.
       try { const r = await A.sb.functions.invoke('site-publish', {body:{site:site(), look:true}});
-        if (r.error || !r.data) Object.assign(out, {status:'unknown', why:'function'}); else Object.assign(out, r.data); }
+        if (r.error || !r.data) Object.assign(out, {status:'unknown', why:A.netFail(r.error) ? 'net' : 'function'}); else Object.assign(out, r.data); }
       catch(e){ Object.assign(out, {status:'unknown', why:'function'}); }
       out.up = out.status === 'up';
       if (live() && A.myRole && A.myRole !== 'staff') try { const r = await A.sb.rpc('site_settings_get', {p_site:site()}); setup = r.error ? null : r.data; } catch(e){}
@@ -120,7 +120,7 @@
       : L.status === 'down' ? [' urgent', '⚠️ Not answering', 'No answer, checked twice' + at + '. Open it on your phone; if it won\'t open, call your host.']
       : L.status === 'error' ? [' urgent', '⚠️ Answers with an error', 'The site\'s server gave an error' + (L.http ? ' (' + L.http + ')' : '') + at + '. Try again in a few minutes, then your host.']
       : L.status === 'blocked' ? ['', '🟡 Answers', 'It answered but turned the check away' + at + '. Open the website to look yourself.']
-      : ['', '❔ Couldn\'t check from here', L.why === 'address' ? 'The saved address needs to start with https:// (Setup below).' : L.why === 'too-soon' ? 'Checked a moment ago: try again in 15 seconds.' : 'Open the website to look yourself.'];
+      : ['', '❔ Couldn\'t check from here', L.why === 'address' ? 'The saved address needs to start with https:// (Setup below).' : L.why === 'net' ? 'The app needs the internet to look. This says nothing about your website.' : L.why === 'too-soon' ? 'Checked a moment ago: try again in 15 seconds.' : 'Open the website to look yourself.'];
     return h('div',{class:'tile' + cls}, h('b',null, big), h('span',{class:'small'}, small)); }
 
   function statusCard(){
@@ -131,7 +131,7 @@
     box.append(h('div',{class:'grid g3'},
       upTile(look),
       h('div',{class:'tile' + (d != null && d > 90 ? ' urgent' : '')}, h('b',null, d == null ? '–' : d === 0 ? 'Today' : d + ' day' + (d === 1 ? '' : 's') + ' ago'), h('span',{class:'small'}, look.last ? 'Last change: ' + look.last.msg : 'Last change (connect its repository to see)')),
-      h('div',{class:'tile'}, h('b',null, look.json && look.json.notice && look.json.notice.text ? '📣 Notice on' : 'No notice'), h('span',{class:'small'}, look.json && look.json.notice && look.json.notice.text ? look.json.notice.text : 'Nothing at the top of the page right now'))),
+      h('div',{class:'tile'}, h('b',null, look.json && look.json.notice && look.json.notice.text ? '📣 Notice on' : look.json ? 'No notice' : '–'), h('span',{class:'small'}, look.json && look.json.notice && look.json.notice.text ? look.json.notice.text : look.json ? 'Nothing at the top of the page right now' : 'The line at the top (couldn\'t look)'))),
       h('div',{class:'row'}, h('a',{class:'btn sm',href:c.url,target:'_blank',rel:'noopener'},'Open the website'),
         KINDS[c.kind] && KINDS[c.kind].edit(c) ? h('a',{class:'btn ghost sm',href:KINDS[c.kind].edit(c),target:'_blank',rel:'noopener'}, c.kind === 'github' ? 'Its files on GitHub' : 'Open the editor') : null,
         h('button',{class:'btn ghost sm',type:'button',onclick:async () => { look = null; A.route(); await check(); A.route(); }},'↻ Check again')));
@@ -143,7 +143,7 @@
     const c = web(), j = look && look.json, a = may();
     const box = h('div',{class:'card',id:'home-page'}, h('h2',null,'Home page'));
     if (!j || !Array.isArray(j.sections)){
-      if (look && look.status !== 'up' && c.kind === 'github'){ box.append(hint('The home page settings couldn\'t load because the check couldn\'t reach the site (see Is it up?). Try ↻ Check again.')); return box; }
+      if (look && look.status !== 'up' && c.kind === 'github'){ box.append(hint('The home page settings couldn\'t load because the check couldn\'t reach the site (see Is it up?). Try ↻ Check again.')); if (look.why === 'net'){ box.append(hint('Write your line at the top now and copy it. Paste it in when you\'re back online.'), noticeCopy()); } return box; }
       box.append(hint(c.kind === 'github' ? 'Your site doesn\'t have a settings file (site.json) yet. Once it does, you can order its sections and add a top notice right here.' :
         'Change the page in your website\'s own editor (button above). Want a line at the top for holiday hours? Write it here and copy it over.'));
       if (c.kind && c.kind !== 'github') box.append(noticeCopy());

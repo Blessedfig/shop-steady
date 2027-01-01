@@ -499,6 +499,7 @@
     }
     if (row.children.length) card.append(row);
   });
+  let amazonTry = {}; // an order whose answer never came back
   async function amazonSend(gr, items, btn, trial) {
     if (A.demo || !A.sb)
       return toast(
@@ -512,7 +513,9 @@
     )
       return;
     btn.disabled = true;
-    const id = 'stube-' + Date.now().toString(36);
+    // The same press again after a lost answer keeps its number, so Amazon can tell it is the same order
+    const what = items.map(i => i.isbn + 'x' + i.qty).join(','),
+      id = (!trial && amazonTry.what === what && amazonTry.id) || 'stube-' + Date.now().toString(36);
     const lines = items.map(i => ({
       asin: window.SSListOrder.isbn10(i.isbn) || i.isbn,
       qty: i.qty,
@@ -521,6 +524,15 @@
     }));
     const { data, error } = await A.sb.functions.invoke('amazon-business-order', { body: { id, lines, trial } });
     btn.disabled = false;
+    if (error && A.netFail(error)) {
+      if (!trial) amazonTry = { what, id };
+      return toast(
+        trial || navigator.onLine === false
+          ? 'No connection, so nothing was ordered. Your list is still here. Order on Amazon from another phone, or try again when you’re back online.'
+          : 'No answer came back. Look at Your Orders on Amazon before you press this again: the order may have gone in.',
+      );
+    }
+    if (!trial) amazonTry = {};
     if (error || !data || data.error) {
       const msg = (data && data.error) || (error && error.message) || 'failed';
       return toast(

@@ -25,6 +25,7 @@
 
   // ---------- rows ----------
   let rows = null,
+    lookedAt = null, // when the list was last read (outbox.js seen)
     loading = null,
     loadErr = '';
   const DEMO = () =>
@@ -48,16 +49,28 @@
       return Promise.resolve(rows);
     }
     if (loading && !force) return loading;
-    loading = A.sb
-      .from('business_papers')
-      .select('*')
-      .order('added_at', { ascending: false })
-      .then(r => {
-        loadErr = r.error ? r.error.message : '';
-        rows = r.error ? [] : r.data || [];
-        loading = null;
-        return rows;
-      });
+    loading = A.outbox
+      .seen('papers', async () => {
+        const r = await A.sb.from('business_papers').select('*').order('added_at', { ascending: false });
+        if (r.error) throw r.error;
+        return r.data || [];
+      })
+      .then(
+        r => {
+          loadErr = '';
+          lookedAt = r;
+          rows = A.outbox.over('business_papers', r.data);
+          return rows;
+        },
+        e => {
+          const off = A.netFail(e) || e.offline;
+          loadErr = off ? 'offline' : e.message;
+          lookedAt = null;
+          rows = null; // couldn't look: asked again next time, never kept as "you have none"
+          return [];
+        },
+      )
+      .finally(() => (loading = null));
     return loading;
   }
   const norm = s =>
@@ -123,7 +136,20 @@
       A.save(true);
       return true;
     }
-    if (file) {
+    // a mark with no file ("kept on paper", "not needed") waits for the internet by itself
+    if (!file) {
+      try {
+        const r = await A.outbox.write({ table: 'business_papers', row, label: 'Business paper' });
+        rows = [Object.assign({ id: r.id, added_at: new Date().toISOString() }, row)].concat(rows || []);
+        return true;
+      } catch (e) {
+        toast(e.message);
+        return false;
+      }
+    }
+    const NOFILE =
+      'A file needs the internet to be saved here, so this one was not. Keep it on this device and add it once you\'re back online, or tap "Kept on paper" for now.';
+    {
       const path = 'papers/' + row.paper + '/' + Date.now() + '-' + safe(file.name);
       const up = await A.sb.storage
         .from(BUCKET)
@@ -132,7 +158,9 @@
         toast(
           /bucket|not found/i.test(up.error.message)
             ? "Papers storage isn't set up yet: run supabase/papers.sql."
-            : up.error.message,
+            : A.netFail(up.error)
+              ? NOFILE
+              : up.error.message,
         );
         return false;
       }
@@ -141,7 +169,7 @@
     const r = await A.sb.from('business_papers').insert(row).select().single();
     if (r.error) {
       if (row.path) await A.sb.storage.from(BUCKET).remove([row.path]);
-      toast(r.error.message);
+      toast(A.netFail(r.error) ? NOFILE : r.error.message);
       return false;
     }
     rows = [r.data].concat(rows || []);
@@ -162,9 +190,10 @@
         return false;
       }
     }
-    const d = await A.sb.from('business_papers').delete().eq('id', r.id);
-    if (d.error) {
-      toast(d.error.message);
+    try {
+      await A.outbox.write({ table: 'business_papers', op: 'delete', id: r.id, label: 'Removed a business paper' });
+    } catch (e) {
+      toast(e.message);
       return false;
     }
     rows = (rows || []).filter(x => x.id !== r.id);
@@ -177,7 +206,12 @@
       return;
     }
     const s = await A.sb.storage.from(BUCKET).createSignedUrl(r.path, 300);
-    if (s.error) return toast(s.error.message);
+    if (s.error)
+      return toast(
+        A.netFail(s.error)
+          ? 'Opening a file needs the internet. Your own copy is where you filed it.'
+          : s.error.message,
+      );
     window.open(s.data.signedUrl, '_blank', 'noopener');
   }
 
@@ -613,6 +647,15 @@
       const out = [],
         r = A.papersReady(),
         expert = A.helpLevel && A.helpLevel() === 'expert';
+      if (loadErr === 'offline')
+        return [
+          A.offCard({
+            what: 'Your list of papers',
+            by: 'this device has no copy of the list yet. The papers themselves are wherever you filed them, and your store name, address and phone are on Store facts.',
+            hand: [['Store facts', '#/facts']],
+          }),
+        ];
+      if (lookedAt && lookedAt.old) out.push(A.outbox.asOf(lookedAt));
       if (loadErr)
         out.push(
           h(

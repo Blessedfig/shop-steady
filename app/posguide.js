@@ -41,11 +41,13 @@
     refunds:[{createdAt:new Date().toISOString(), note:'', transactions:[{kind:'REFUND', status:'SUCCESS', gateway:'shopify_payments', amount:10.69}],
       lines:[{qty:1, restock:'NO_RESTOCK', title:'Spy x Family, Vol. 1', amount:9.99}]}],
     returns:[{status:'CLOSED', lines:[{qty:1, reason:'UNKNOWN'}]}]};
+  const NO_NET = 'This check reads the order from Shopify, so it needs the internet. By hand: in Shopify POS tap Orders, open the order, and see that the refund amount, the way it was paid back and the book going back to stock are right. Not sure? Show a manager.';
   async function fetchOrder(name){
     if (A.demo){ await new Promise(ok => setTimeout(ok, 300)); return Object.assign({}, DEMO_ORDER, {name:'#' + String(name).replace(/^#/, '')}); }
     if (!A.sb) throw new Error('Checking needs you signed in.');
     const {data, error} = await A.sb.functions.invoke('shopify-sync', {body:{action:'order-check', name}});
     let msg = data && data.error;
+    if (error && !msg && A.netFail && A.netFail(error)) throw new Error(NO_NET);
     if (error && !msg){ try { msg = (await error.context.json()).error; } catch(_){ msg = error.message; } }
     if (msg === 'not-connected') throw Object.assign(new Error('Shopify is not connected yet.'), {fix:'#/shopify'});
     if (msg === 'manager-only') throw new Error('This store\'s server is older than this check. Ask the owner to update the app (redeploy shopify-sync).');
@@ -97,7 +99,7 @@
     try { if (rec) rec.abort(); } catch(_){}
     rec = new Rec(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
     rec.onresult = e => { const t = e.results[0] && e.results[0][0] ? e.results[0][0].transcript : ''; if (t) onText(t); };
-    rec.onerror = () => { if (onEnd) onEnd(); }; rec.onend = () => { if (onEnd) onEnd(); };
+    rec.onerror = e => { if (A.micSay && e.error !== 'no-speech') A.micSay(e); if (onEnd) onEnd(); }; rec.onend = () => { if (onEnd) onEnd(); };
     try { rec.start(); } catch(_){}
   }
   const stopVoice = () => { handsFree = false; try { if (rec) rec.abort(); } catch(_){} try { speechSynthesis.cancel(); } catch(_){} };

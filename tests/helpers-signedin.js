@@ -23,6 +23,7 @@ async function open(db, o){
     if (o.files && o.files[u]) return r.fulfill({status:200, contentType:types[path.extname(u)], body:o.files[u]});
     const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({status:404, body:''}); r.fulfill({status:200, body:fs.readFileSync(f), headers:{'content-type':types[path.extname(f)] || 'application/octet-stream'}}); });
   await ctx.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
+  await ctx.routeWebSocket(/./, () => {}); // live updates too: a test never reaches the real project
   await ctx.route(/^https:\/\/[a-z0-9]{20}\.supabase\.co\//, async r => {
     const q = r.request(), u = new URL(q.url()), cors = {'access-control-allow-origin':'*', 'access-control-allow-headers':'*', 'access-control-allow-methods':'*'};
     const j = (x, s) => r.fulfill({status:s || 200, contentType:'application/json', headers:cors, body:JSON.stringify(x)});

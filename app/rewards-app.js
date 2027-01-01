@@ -5,6 +5,7 @@
 //   Hold     : "hold a book for me" requests and their status.
 //   Me       : name, phone, birthday, email OK, points history, how to add the app to the home screen, sign out.
 // Data comes from the rewards_* database functions (supabase/rewards.sql); a customer can only ever see their own.
+// With no internet the page still opens (page-sw.js) and shows the card, points and codes as this phone last saw them.
 // Add ?demo to the address to see it with sample data and no sign-in.
 (function () {
   if (window.STUBE && window.STUBE.hold) return; // another store's page is opening (stores.js)
@@ -41,6 +42,23 @@
   };
   const fmtDate = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const money = n => '$' + Number(n || 0).toFixed(2);
+  const noNet = e =>
+    navigator.onLine === false ||
+    /failed to fetch|networkerror|load failed|failed to send a request|timed? ?out|aborterror|retryable/i.test(
+      ((e && e.name) || '') + ' ' + ((e && e.message) || e),
+    );
+  const NO_NET = 'No internet, so that did not go through. What you typed is still here: try again with signal.';
+  // the last answer, kept on this phone until sign-out, so the card still shows at a counter with no signal
+  const KEPT = 'fig-rewards-last',
+    HOLD = 'fig-rewards-hold';
+  const store = (k, v) => {
+    try {
+      if (v === undefined) return JSON.parse(localStorage.getItem(k));
+      if (v === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, JSON.stringify(v));
+    } catch (e) {}
+    return null;
+  };
   const busy = async (btn, label, work) => {
     const t = btn.textContent;
     btn.disabled = true;
@@ -48,7 +66,7 @@
     try {
       await work();
     } catch (e) {
-      toast(e.message || String(e));
+      toast(noNet(e) ? NO_NET : e.message || String(e));
     } finally {
       btn.disabled = false;
       btn.textContent = t;
@@ -131,6 +149,7 @@
   let me = null,
     pub = null,
     view = 'home',
+    asOf = 0, // when this phone last saw it, while there is no internet
     email = '';
 
   async function load() {
@@ -138,14 +157,25 @@
       me = JSON.parse(JSON.stringify(SAMPLE));
       return;
     }
-    const {
-      data: { session },
-    } = await sb.auth.getSession();
-    me = session ? await rpc('rewards_me') : null;
+    const { data, error } = await sb.auth.getSession();
+    const session = data && data.session;
+    // a sign-in that couldn't be renewed without internet is not a sign-out
+    if (!session && (error || navigator.onLine === false) && noNet(error) && store(KEPT))
+      throw error || new Error('Failed to fetch');
+    const now = session ? await rpc('rewards_me') : null;
+    me = now;
+    asOf = 0;
+    store(KEPT, me && me.member ? { at: Date.now(), me } : null);
     if (!me || !me.member) {
       pub = pub || (await rpc('rewards_public').catch(() => null));
     }
   }
+  // after something went through: a list that can't be read again must not say the thing itself failed
+  const again = () =>
+    load().then(
+      () => true,
+      () => false,
+    );
   const prog = () => (me && me.program) || pub || SAMPLE.program;
 
   function route() {
@@ -162,6 +192,21 @@
       return join();
     }
     $('tabs').hidden = false;
+    if (asOf)
+      main.append(
+        h(
+          'p',
+          { class: 'demo', role: 'status' },
+          'Can’t reach the store right now. This is what your phone last saw, ' +
+            new Date(asOf).toLocaleString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+            }) +
+            '. Your card still works at the counter.',
+        ),
+      );
     document
       .querySelectorAll('#tabs a')
       .forEach(a => a.setAttribute('aria-current', a.dataset.t === view ? 'page' : 'false'));
@@ -266,6 +311,7 @@
               busy(go, 'Opening…', async () => {
                 if (!DEMO) {
                   const { error } = await sb.auth.verifyOtp({ email, token: code.value.trim(), type: 'email' });
+                  if (error && noNet(error)) throw error;
                   if (error) throw new Error('That code did not work. Check it, or send a new one.');
                   await rpc('rewards_enroll', { p_name: name.value });
                 }
@@ -490,8 +536,19 @@
         points: r.points,
       });
     } else {
-      await fn('rewards', { action: 'redeem', reward_id: r.id });
-      await load();
+      try {
+        await fn('rewards', { action: 'redeem', reward_id: r.id });
+      } catch (e) {
+        // the answer can get lost after the code was made: never a second try without looking first
+        if (noNet(e))
+          throw new Error(
+            navigator.onLine === false
+              ? 'Getting a code needs the internet. Your points are safe. At the counter, show your card and ask.'
+              : 'No answer came back. Before you try again, look under Scan once you have signal: the code may be there.',
+          );
+        throw e;
+      }
+      if (!(await again())) return toast('Your code was made. It shows under Scan once you have signal.');
     }
     location.hash = '#/card';
     toast(r.title + ' is ready. Show the code at the counter.');
@@ -594,6 +651,17 @@
       maxlength: '500',
       placeholder: 'Paperback or hardcover, how many, when you need it',
     });
+    // a request typed with no signal is still here the next time the page opens; it is sent only by the button
+    const was = DEMO ? null : store(HOLD);
+    if (was) {
+      t.value = was.t || '';
+      n.value = was.n || '';
+    }
+    const typed = () => {
+      if (!DEMO) store(HOLD, t.value || n.value ? { t: t.value, n: n.value } : null);
+    };
+    t.addEventListener('input', typed);
+    n.addEventListener('input', typed);
     const go = h('button', { class: 'btn wide', type: 'submit' }, 'Ask the store');
     main.append(
       h(
@@ -641,7 +709,11 @@
                   });
                 else {
                   await rpc('rewards_request_hold', { p_title: t.value, p_note: n.value });
-                  await load();
+                  store(HOLD, null);
+                  if (!(await again()))
+                    me.holds = [
+                      { id: 0, title: t.value, note: n.value, status: 'new', at: new Date().toISOString() },
+                    ].concat(me.holds || []);
                 }
                 route();
                 toast("Sent! We'll let you know.");
@@ -737,7 +809,7 @@
                     p_birthday: bday.value,
                     p_email_ok: ok.checked,
                   });
-                  await load();
+                  if (!(await again())) Object.assign(me.member, { name: name.value, email_ok: ok.checked });
                 }
                 route();
                 toast('Saved');
@@ -829,8 +901,11 @@
             class: 'link',
             type: 'button',
             onclick: async () => {
+              store(KEPT, null);
+              store(HOLD, null);
               if (!DEMO) await sb.auth.signOut();
               me = null;
+              asOf = 0;
               location.hash = '#/home';
               route();
             },
@@ -861,12 +936,36 @@
         )
       : null;
 
-  (async () => {
+  const busyTyping = () =>
+    [...main.querySelectorAll('input, textarea')].some(x => x.type !== 'checkbox' && x.value !== x.defaultValue);
+  async function start() {
+    // what this phone last saw first: a slow or missing signal never leaves a customer without their card
+    const had = DEMO ? null : store(KEPT);
+    if (had && !me) {
+      me = had.me;
+      asOf = had.at;
+      if (navigator.onLine === false) route();
+    }
+    const slow = had ? setTimeout(route, 2500) : 0;
     try {
       await load();
     } catch (e) {
-      toast('Could not load: ' + e.message);
+      if (!asOf)
+        toast(
+          noNet(e)
+            ? 'No internet. Your points are safe: at the counter, give your email or phone.'
+            : 'Could not load: ' + e.message,
+        );
     }
-    route();
-  })();
+    clearTimeout(slow);
+    if (!busyTyping()) route();
+  }
+  start();
+  window.addEventListener('online', () => {
+    if (asOf || !me) start();
+  });
+  if (!DEMO && 'serviceWorker' in navigator)
+    window.addEventListener('load', () =>
+      navigator.serviceWorker.register('page-sw.js?p=rewards', { scope: './rewards.html' }).catch(() => {}),
+    );
 })();
