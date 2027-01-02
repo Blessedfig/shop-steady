@@ -228,11 +228,9 @@ const done = () => {
     const row = page.locator('main .item', { hasText: NAME }).first();
     const line = flat(await row.locator('.teamcost').innerText());
     const want = await page.evaluate(() => {
-      const R = window.Ripple,
-        s = R.forState(Object.assign({}, R.DEFAULTS, SSApp.state().ripple || {}));
-      if (s.suta == null) s.suta = R.RATES.suta * 100;
       // the weeks with her shifts: Jan 10 (5 h + 5 h) and Jan 17 (6 h) -> 8 h a week on average
-      return Math.round(R.employerCost(0, R.payYear(14.5, 8, 52).year, s).total / 12);
+      // $14.50 x 8 h x 52 / 12 = $502.67, and the employer taxes Timesheets and Money use (newstore-money4-test.js)
+      return Math.round((((14.5 * 8 * 52) / 12) * (1 + SSApp.PAYROLL_TAX) * 100) / 100);
     });
     ok(
       line.includes('About $' + want.toLocaleString() + ' a month with employer taxes') && /8 h(rs?)? a week scheduled/.test(line),

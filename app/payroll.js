@@ -271,6 +271,11 @@
         .filter(x => !String(x.src || '').startsWith('payroll:'))
         .reduce((a, x) => a + (+x.amt || 0), 0),
     );
+  // ns4 (grace): "$30.00 paid before the app" was paid inside it. Of outsidePay, what is other pay on top of the clock
+  // (weekly.js payKinds), and the rest, which may be from before the app.
+  const extraPay = (from, to) => (A.typedPay ? A.typedPay(from, to).extra : []);
+  const sumAmt = l => r2(l.reduce((a, x) => a + (+x.amt || 0), 0));
+  const prePay = y => (outsidePay(y) > 0 ? r2(outsidePay(y) - sumAmt(extraPay(y + '-01-01', y + '-12-31'))) : 0);
   // Pay handed over in cash and typed in Expenses, then paid again on a pay run, counted twice. Expenses that look like
   // this run's pay: Payroll that no run made, from the period's first day to a week after payday, for what the run or
   // one person on it is owed. "Yes" makes it the run's own expense (src), so every screen counts it once.
@@ -290,6 +295,7 @@
         +x.amt > 0 &&
         +x.amt <= gross - used + 0.005 &&
         !no.includes(x.id) &&
+        x.payIs !== 'extra' && // said on the Weekly summary already
         (near(+x.amt, gross) ||
           run.rows.some(
             r =>
@@ -449,7 +455,7 @@
   // Year-to-date is known once the owner saved the before-the-app wages, or the app ran pay from the year's start.
   const ytdKnown = y => {
     if ((P().ytdSet || {})[site() + ':' + y]) return true;
-    if (outsidePay(y) > 0) return false;
+    if (prePay(y) > 0.005) return false;
     const first = P()
       .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
       .sort((a, b) => a.start.localeCompare(b.start))[0];
@@ -1409,7 +1415,9 @@
         h(
           'li',
           null,
-          'Federal unemployment (FUTA, usually 0.6% of the first $7,000 a year each; 2.1% in California for 2026): ' +
+          'Federal unemployment (FUTA, usually 0.6% of the first $7,000 a year each' +
+            (A.taxState().code === 'CA' ? '; 2.1% in California for 2026' : '') +
+            '): ' +
             money(c.futa),
           high(),
         ),
@@ -1973,7 +1981,7 @@
         h(
           'label',
           { class: 'f' },
-          'Taxes deposited on (can be later)',
+          diy(pv) ? 'Federal deposit sent on (can be later)' : 'Taxes deposited on (can be later)',
           h('input', { type: 'date', name: 'taxOn', value: '' }),
         ),
         h('button', { class: 'btn', type: 'submit' }, 'Mark as paid'),
@@ -1985,7 +1993,7 @@
         diy(pv)
           ? 'Empty: not deposited yet. The federal deposit is due by ' +
               A.fmtDate(taxDates(run).fed) +
-              ". This is for the store's share above; the tax held back from pay is asked once the run is paid."
+              ". This is for the store's share of Social Security and Medicare. Unemployment taxes and the tax held back from pay are asked once the run is paid."
           : 'Empty: the same day as the pay. ' + providerName(pv) + ' usually takes the taxes on payday.',
       ),
       run.payday < today()
@@ -2081,6 +2089,7 @@
           src: 'payroll:' + run.id,
           notSent: notSent || undefined,
         });
+      if (diy(pv) && d.get('taxOn')) splitTax(run); // the day typed is the federal deposit's
       if (run.paid.fee)
         ex.push({
           id: 'pay-' + run.id + '-fee',
@@ -2358,15 +2367,131 @@
   // " (not deposited yet; due by …)" when the day was left empty doing payroll yourself
   function depSay(run) {
     const p = run.paid || {};
-    if (p.taxNot) return ' (not deposited yet; due by ' + A.fmtDate(taxDates(run).fed) + ')';
+    const c = employerCost(run.rows, run.payday.slice(0, 4), run),
+      later = r2(c.futa + c.suta),
+      // ns4 (grace 018): only Social Security and Medicare are due with the federal deposit
+      parts = diy(run.provider) && later > 0 && later < p.tax && (p.taxNot || isSplit(run)),
+      rest = parts ? '; ' + money(later) + ' of unemployment taxes go later, on their own days' : '';
+    if (p.taxNot)
+      return (
+        ' (' +
+        (parts ? money(p.tax - later) + ' of it ' : '') +
+        'not deposited yet; due by ' +
+        A.fmtDate(taxDates(run).fed) +
+        rest +
+        ')'
+      );
     if (!p.taxOn) return '';
-    return (p.taxOn > today() ? ' (to deposit by ' : ' (deposited ') + A.fmtDate(p.taxOn) + ')';
+    return (
+      ' (' +
+      (parts ? money(p.tax - later) + ' of it ' : '') +
+      (p.taxOn > today() ? 'to deposit by ' : 'deposited ') +
+      A.fmtDate(p.taxOn) +
+      rest +
+      ')'
+    );
   }
   // the day the store's own share was sent, when it has gone by ('' when not)
   const shareSent = r => {
     const p = r.paid || {};
     return p.taxOn && !p.taxNot && p.taxOn <= today() ? p.taxOn : '';
   };
+  // ns4 (grace 016): the store's share goes out in three: Social Security and Medicare with the federal deposit, state
+  // unemployment after the quarter, federal unemployment (FUTA) once a year. "I sent it" on the first one marked all of
+  // it sent. Each is its own Payroll taxes expense once any of them is sent (the total stays the same).
+  const taxExp = (run, k) => (S().exp || []).find(x => x.id === 'pay-' + run.id + '-' + k);
+  function splitTax(run) {
+    const e = taxExp(run, 'tax');
+    if (!e || taxExp(run, 'sui') || taxExp(run, 'futa')) return;
+    const c = employerCost(run.rows, run.payday.slice(0, 4), run);
+    if (c.futa + c.suta > +e.amt) return;
+    e.amt = r2(+e.amt - c.futa - c.suta);
+    [
+      ['sui', c.suta, 'state unemployment'],
+      ['futa', c.futa, 'federal unemployment'],
+    ].forEach(([k, amt, say]) => {
+      if (!(amt > 0)) return;
+      S().exp.push(
+        Object.assign({}, e, {
+          id: 'pay-' + run.id + '-' + k,
+          amt,
+          date: paidOn(run),
+          note: e.note + ', ' + say,
+          notSent: true,
+        }),
+      );
+    });
+  }
+  const isSplit = run => !!(taxExp(run, 'sui') || taxExp(run, 'futa'));
+  // A "Taxes deposited on" day from before the split: the owner said the whole share went, unemployment too
+  const allSent = r => !!shareSent(r) && !isSplit(r) && (r.paid.shareAll || r.paid.taxOn !== r.paid.fedOn);
+  // What was sent for a quarter's state unemployment ('sui:2027-1') or a year's FUTA ('940:2027'): [{on, amt}]
+  const sentKey = k => site() + ':' + k;
+  const sentFor = k => (P().taxSent || {})[sentKey(k)] || [];
+  const runsIn = (y, q) =>
+    P().runs.filter(
+      r =>
+        r.site === site() &&
+        diy(r.provider) &&
+        paidOn(r).slice(0, 4) === String(y) &&
+        (!q || Math.ceil(+paidOn(r).slice(5, 7) / 3) === q),
+    );
+  function markSent(k, e, on) {
+    const all = (P().taxSent = P().taxSent || {}),
+      l = (all[sentKey(k)] = all[sentKey(k)] || []),
+      [kind, when] = k.split(':'),
+      [y, q] = when.split('-');
+    if (on) l.push({ on, amt: e });
+    else l.pop();
+    (kind === 'more' ? [] : runsIn(y, +q || 0)).forEach(r => {
+      splitTax(r);
+      const x = taxExp(r, kind === '940' ? 'futa' : 'sui');
+      if (!x) return;
+      if (on && x.notSent) ((x.date = on), (x.sentAs = k + ':' + l.length), delete x.notSent);
+      else if (!on && x.sentAs === k + ':' + (l.length + 1))
+        ((x.date = paidOn(r)), (x.notSent = true), delete x.sentAs);
+    });
+    A.save();
+    A.route();
+  }
+  // State unemployment: {y, q, due, all: the quarter's amount so far, left}. Due dates: Wisconsin (DWD UI Employer
+  // Handbook) and Georgia (dol.georgia.gov "File Tax and Wage Reports and Make Payments": April 30, July 31, October 31
+  // and January 31, next business day; checked Jan 2, 2027). Any other state's is not known here: due ''.
+  function suiOf(y, q) {
+    const own = suiNow(),
+      out = outsidePay(y, q),
+      runs = runsIn(y, q).filter(r => !(allSent(r) && !A.taxState().wi)),
+      all = r2(
+        runs.reduce((a, r) => a + employerCost(r.rows || [], r.payday.slice(0, 4), r).suta, 0) +
+          (out * (own.pct || 0)) / 100,
+      ),
+      known = A.taxState().wi || A.taxState().code === 'GA';
+    return {
+      all,
+      out,
+      left: r2(all - sumAmt(sentFor('sui:' + y + '-' + q))),
+      due: known ? nextBizDay(isoDay(new Date(+y, q * 3 + 1, 0, 12))) : '',
+    };
+  }
+  // Social Security and Medicare on other pay typed in Expenses in one month (not on a pay run): with that month's
+  // federal deposit. {pay, left, due}
+  function moreOf(mo) {
+    const y = +mo.slice(0, 4),
+      m = +mo.slice(5),
+      pay = sumAmt(extraPay(mo + '-01', isoDay(new Date(y, m, 0, 12))));
+    return {
+      pay,
+      left: r2(r2(pay * 2 * (RATES.ss + RATES.med)) - sumAmt(sentFor('more:' + mo))),
+      due: nextBizDay(isoDay(new Date(y, m, 15, 12))),
+    };
+  }
+  function futaLeft(y) {
+    const fy = futaYear(y),
+      gone = runsIn(y)
+        .filter(allSent)
+        .reduce((a, x) => a + employerCost(x.rows, y, x).futa, 0);
+    return Object.assign(fy, { left: r2(fy.amt - gone - sumAmt(sentFor('940:' + y))) });
+  }
   // Doing payroll yourself: say when each part was sent, so it leaves "still to send" on Money and Today
   function sentCard(run) {
     const dp = depositOf(run),
@@ -2376,14 +2501,23 @@
         if (!(amt > 0)) return null;
         const day = h('input', { type: 'date', value: today(), max: today(), 'aria-label': name + ' sent on' }),
           set = v => {
+            if (k === 'fedOn' && v && allSent(run)) p.shareAll = true; // the two can fall on one day
             if (v) p[k] = v;
             else delete p[k];
             if (k === 'fedOn' && v && p.taxNot) {
-              // the store's share goes with the same deposit
+              // the store's Social Security and Medicare go with the same deposit; unemployment taxes do not
+              splitTax(run);
               delete p.taxNot;
               p.taxOn = v;
-              const e = (S().exp || []).find(x => x.id === 'pay-' + run.id + '-tax');
+              p.withFed = true;
+              const e = taxExp(run, 'tax');
               if (e) ((e.date = v), delete e.notSent);
+            } else if (k === 'fedOn' && !v && p.withFed) {
+              delete p.withFed;
+              delete p.taxOn;
+              p.taxNot = true;
+              const e = taxExp(run, 'tax');
+              if (e) ((e.date = paidOn(run)), (e.notSent = true));
             }
             A.save();
             A.route();
@@ -2418,17 +2552,84 @@
           share && !p.fedOn ? dp.held : dp.total,
         ),
         line('stOn', A.taxState().wi ? 'Wisconsin income tax held back' : 'State income tax held back', dp.state),
+        unempLine('more', run),
+        unempLine('sui', run),
+        unempLine('940', run),
       ].filter(Boolean);
     return L.length
       ? card(
           'Taxes sent?',
           share
-            ? h('p', { class: 'small' }, "The store's share " + money(p.tax) + ': sent ' + A.fmtDate(share) + '.')
+            ? h(
+                'p',
+                { class: 'small' },
+                "The store's share of Social Security and Medicare " +
+                  money(isSplit(run) || !allSent(run) ? dp.emp : p.tax) +
+                  ': sent ' +
+                  A.fmtDate(share) +
+                  '.',
+              )
             : null,
           dp.typed ? null : h('p', { class: 'small' }, 'Type what you held back under Take-home first.'),
           L,
         )
       : null;
+  }
+  // State unemployment for the run's quarter, and federal unemployment for its year: one payment for all its pay runs
+  function unempLine(kind, run) {
+    const t = taxDates(run),
+      y = +t.on.slice(0, 4),
+      fed = kind === '940',
+      more = kind === 'more',
+      mo = t.on.slice(0, 7),
+      o = more ? moreOf(mo) : fed ? futaLeft(y) : suiOf(y, t.q),
+      k = more ? 'more:' + mo : fed ? '940:' + y : 'sui:' + y + '-' + t.q,
+      name = more
+        ? 'Social Security and Medicare on the ' + money(o.pay) + ' of other pay in Expenses'
+        : fed
+          ? 'Federal unemployment (Form 940) for ' + y
+          : (A.taxState().wi ? 'Wisconsin' : 'State') + ' unemployment for Q' + t.q,
+      due = fed ? nextBizDay(y + 1 + '-01-31') : o.due,
+      got = sentFor(k),
+      day = h('input', { type: 'date', value: today(), max: today(), 'aria-label': name + ' sent on' });
+    if (!(o.left > 0.005) && !got.length) return null;
+    return h(
+      'div',
+      { class: 'row sentrow' },
+      got.length
+        ? [
+            h(
+              'span',
+              null,
+              '✓ ' + name + ' ' + got.map(g => money(g.amt) + ': sent ' + A.fmtDate(g.on)).join(', ') + '. ',
+            ),
+            h('button', { class: 'linkbtn', type: 'button', onclick: () => markSent(k, 0, '') }, 'Undo'),
+          ]
+        : null,
+      o.left > 0.005
+        ? [
+            h(
+              'span',
+              null,
+              (got.length ? 'Since then ' : name + (more ? ' ' : ', all pay runs so far ')) +
+                money(o.left) +
+                ', due by ' +
+                (due ? A.fmtDate(due) : "your state's due date") +
+                ': sent on ',
+            ),
+            day,
+            h(
+              'button',
+              {
+                class: 'btn ghost sm',
+                type: 'button',
+                onclick: () => (day.value ? markSent(k, o.left, day.value) : toast('Pick the day you sent it.')),
+              },
+              'I sent it',
+            ),
+          ]
+        : null,
+    );
   }
   function taxDates(run) {
     const on = paidOn(run),
@@ -2487,8 +2688,12 @@
     P()
       .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
       .forEach(r => r.rows.forEach(x => (by[x.id] = (by[x.id] || 0) + x.gross)));
-    const amt = Object.values(by).reduce((a, g) => a + Math.min(g, RATES.futaBase) * RATES.futa, 0);
-    return { amt: r2(amt), pre: r2(pre), out: ytdKnown(y) ? 0 : outsidePay(y) };
+    // ns4 (grace 029): other pay typed in Expenses counts too ($971.14 on a pay run + $30.00 = $1,001.14 x 0.6%)
+    const more = sumAmt(extraPay(y + '-01-01', y + '-12-31'));
+    const amt =
+      Object.values(by).reduce((a, g) => a + Math.min(g, RATES.futaBase) * RATES.futa, 0) +
+      Math.min(more, RATES.futaBase) * RATES.futa;
+    return { amt: r2(amt), pre: r2(pre), more, out: ytdKnown(y) ? 0 : prePay(y) };
   }
   // a07: one due line for a saved run's taxes. Federal deposit by the store's IRS schedule (monthly: the 15th of
   // next month; semiweekly: Wed to Fri paydays by the next Wednesday, Sat to Tue by the next Friday), and
@@ -2528,7 +2733,9 @@
         // quarter, next business day (DWD UI Employer Handbook, Part 4 Section 2). Other states: not in the app's data.
         (wi
           ? ' · Wisconsin unemployment (UCT-101 report and payment) for Q' + t.q + ' by ' + A.fmtDate(t.f941)
-          : ". Check your state's unemployment quarterly due date") +
+          : suiOf(+t.on.slice(0, 4), t.q).due
+            ? ' · state unemployment for Q' + t.q + ' by ' + A.fmtDate(suiOf(+t.on.slice(0, 4), t.q).due)
+            : ". Check your state's unemployment quarterly due date") +
         ' · Form 940 (federal unemployment) for ' +
         t.on.slice(0, 4) +
         ' by ' +
@@ -2602,11 +2809,16 @@
         // Expenses" and left the sum to the owner): both shares of Social Security and Medicare, and unemployment
         const y = +t.on.slice(0, 4),
           outQ = outsidePay(y, t.q),
+          extraQ = sumAmt(extraPay(isoDay(new Date(y, t.q * 3 - 3, 1, 12)), isoDay(new Date(y, t.q * 3, 0, 12)))),
           first = !seen['q' + y + t.q],
           notHere = outQ > 0 ? ' (with the ' + money(outQ) + ' of pay in Expenses)' : '';
         seen['q' + y + t.q] = 1;
         const outFica = first ? r2(outQ * 2 * (RATES.ss + RATES.med)) : 0,
-          outSui = first ? r2((outQ * (suiNow().pct || 0)) / 100) : 0;
+          // what of it went already, as a federal deposit
+          gone = r2(
+            (pd.fedOn ? dp.total : shareSent(r) ? dp.emp : 0) +
+              (seen['x' + t.on.slice(0, 7)] ? 0 : sumAmt(sentFor('more:' + t.on.slice(0, 7)))),
+          );
         // fixw35 (a07): with every row's withholding typed, the same sum as the deposit (it was a cent off: $304.27
         // deposit, 941 "about $304.26"), so both round once from the same numbers
         add(
@@ -2619,43 +2831,70 @@
             t.q +
             ' about ' +
             money(a) +
-            ((e && !e.all) || outQ > 0 ? ' + income tax withheld' : '') +
+            // ns4 (grace 029): what was held back and typed is in the amount already
+            ((e && !e.all) || outQ - extraQ > 0.005 ? ' + income tax withheld' : '') +
             notHere +
             ' by ' +
             A.fmtDate(t.f941) +
-            (wi ? '' : "; also your state's unemployment report"),
+            (e && e.gone >= 0.01 ? ' (' + money(e.gone) + ' of it is already sent)' : '') +
+            (!wi && suiNow().pct == null ? "; also your state's unemployment report" : ''),
         );
-        if (wi)
+        const q = by['q' + t.f941];
+        if (q) q.gone = r2((q.gone || 0) + gone);
+        // Social Security and Medicare on other pay typed in Expenses: with the federal deposit for its month
+        const mo = t.on.slice(0, 7),
+          more = seen['x' + mo] ? null : moreOf(mo);
+        seen['x' + mo] = 1;
+        if (more && more.pay > 0 && more.left > 0.005)
           add(
-            'uct',
-            t.f941,
+            'more',
+            more.due,
             null,
-            r2(employerCost(r.rows || [], r.payday.slice(0, 4), r).suta + outSui),
+            more.left,
             a =>
-              'Wisconsin unemployment (UCT-101) for Q' +
-              t.q +
-              ' about ' +
+              'Social Security and Medicare on ' +
+              money(more.pay) +
+              ' of other pay in Expenses ' +
               money(a) +
-              notHere +
               ' by ' +
-              A.fmtDate(t.f941),
+              A.fmtDate(more.due),
           );
+        // ns4 (grace 016): state unemployment stands on its own, in every state, until it is marked sent
+        if (first) {
+          const su = suiOf(y, t.q),
+            old = isoDay(new Date(y, t.q * 3 + 4, 0, 12)) < t0; // a state with no date here: not forever
+          if (wi || su.due || !old)
+            if (wi || su.left > 0.005)
+              if (!(sentFor('sui:' + y + '-' + t.q).length && su.left < 0.005))
+                add(
+                  wi ? 'uct' : 'sui',
+                  su.due,
+                  null,
+                  su.left,
+                  a =>
+                    (wi ? 'Wisconsin unemployment (UCT-101)' : 'state unemployment') +
+                    ' for Q' +
+                    t.q +
+                    ' about ' +
+                    money(a) +
+                    notHere +
+                    ' by ' +
+                    (su.due ? A.fmtDate(su.due) : "your state's due date"),
+                );
+        }
         // fixw32 (a07): federal unemployment is counted in the cost, so it gets its due line: Form 940 once a year,
         // by Jan 31 (next business day). Once $500 or more builds up, it is deposited after that quarter instead (IRS due dates page).
         // fixw34 (a07): once a year, from the whole year's wages (futaYear)
         const f940 = nextBizDay(y + 1 + '-01-31');
         if (seen[y]) return;
         seen[y] = 1;
-        const fy = futaYear(y),
-          futaSent = P()
-            .runs.filter(x => x.site === site() && diy(x.provider) && shareSent(x) && x.payday.startsWith(String(y)))
-            .reduce((a, x) => a + employerCost(x.rows, y, x).futa, 0);
-        if (futaSent && fy.amt - futaSent < 0.005) return; // all of it went with the store's share
+        const fy = futaLeft(y);
+        if (fy.left < 0.005) return; // all of it is sent
         add(
           '940',
           f940,
           null,
-          r2(fy.amt - futaSent),
+          fy.left,
           a =>
             'Form 940 (federal unemployment) about ' +
             money(a) +
@@ -3088,7 +3327,7 @@
     // a07: pay from before the app this year, per person, so the totals and the wage caps are whole
     const who = staff().concat(salaryMode() ? owners() : []),
       known = ytdKnown(y),
-      out = outsidePay(y);
+      out = prePay(y);
     who.forEach(m => {
       const b = before(m.id, y);
       if (!b) return;
@@ -3329,7 +3568,7 @@
       byPay[m.id] = (byPay[m.id] || 0) + (mins(p) / 60) * rateOn(m, d);
       if (!since || d < since) since = d;
     });
-    const out = outsidePay(y);
+    const out = prePay(y);
     if (out > 0) {
       const pay = Object.keys(by).length ? byPay : allPay,
         w = who.map(m => pay[m.id] || 0),
@@ -3347,9 +3586,12 @@
   // the year's pay no run made is all pay that looks like this run's
   const onlySame = (run, l) => {
     const y = run.payday.slice(0, 4);
-    return outsidePay(y) - l.filter(x => x.date.startsWith(y)).reduce((a, x) => a + (+x.amt || 0), 0) < 0.005;
+    const ex = extraPay(y + '-01-01', y + '-12-31');
+    return (
+      prePay(y) - l.filter(x => x.date.startsWith(y) && !ex.includes(x)).reduce((a, x) => a + (+x.amt || 0), 0) < 0.005
+    );
   };
-  const beforeAsk = y => !ytdKnown(y) && outsidePay(y) > 0;
+  const beforeAsk = y => !ytdKnown(y) && prePay(y) > 0.005;
   function beforeStep(y, start) {
     const who = staff().concat(salaryMode() ? owners() : []);
     if (!who.length || !beforeAsk(y)) return null;
@@ -3374,7 +3616,7 @@
         'p',
         { class: 'small muted' },
         'Expenses show ' +
-          money(outsidePay(y)) +
+          money(prePay(y)) +
           ' of Payroll in ' +
           y +
           ' that no pay run here made. Gross pay, before taxes.',
@@ -4423,7 +4665,11 @@
     if (!isOwner()) return;
     ready().then(() => {
       const y = +today().slice(0, 4),
-        next = [...dueDates(y - 1), ...dueDates(y)].map(([q, d]) => [q, nextBizDay(d)]).find(([, d]) => d >= today());
+        // ns4: Tax year's rule (books.js nextTaxDate), so a store new this year has no January payment for last year
+        nx = A.books && A.books.nextTaxDate ? A.books.nextTaxDate(today()) : null,
+        next = nx
+          ? ['Q' + nx.q, nx.date]
+          : [...dueDates(y - 1), ...dueDates(y)].map(([q, d]) => [q, nextBizDay(d)]).find(([, d]) => d >= today());
       if (next)
         v.append(
           card(

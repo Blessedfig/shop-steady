@@ -55,6 +55,11 @@
     for (let i = 0; i < 10; i++){ const w = wdOf(d); if (w !== 0 && w !== 6 && !feds(d)) return d; d = addDays(d, 1); } return d; };
 
   // ---------- what applies ----------
+  // ns4 (grace): not answered yet, this list said quarterly (past due Jan 20) while Money guessed monthly (due Feb 22). One
+  // guess for every screen: the owner's pick, else Money's (daysales.js stFreqUse), else quarterly
+  const salesFreq = () => { const a = ST().a.salesTax; if (a && a !== 'unsure') return a;
+    try { return (A.daySales && A.daySales.stFreqUse && A.daySales.stFreqUse()) || 'quarter'; } catch(e){ return 'quarter'; } };
+  const FREQ_SAY = {month:'monthly', quarter:'quarterly', half:'twice-a-year', year:'once-a-year'};
   // Wave 11 (zv341 #2): "Anyone on payroll?" is guessed from the team list: people (not owners) with a pay rate
   const paidStaff = () => { const pp = ((S().pay || {}).people) || {};
     return (((S().shifts || {}).team || {})[S().site] || []).filter(p => p.tier !== 'owner' && !p.left && +((pp[p.id] || {}).rate != null ? pp[p.id].rate : p.rate) > 0).length; };
@@ -71,7 +76,7 @@
     const c = {sells:yes('sells', type === 'services' ? 'no' : 'yes'), cash:yes('cash', 'yes'), rentals:yes('rentals', rentalsGuess),
       staff:yes('staff', g.hire === 'yes' || pay.anchor || paidStaff() ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
       llc:entity === 'llc', owner:entity !== 'corp' && entity !== 'ccorp', scorp:entity === 'corp', multi:entity === 'llc' && a.owners === 'more', llcQ:month ? Math.ceil(month / 3) : 0,
-      salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!!(A.taxState && A.taxState().wi), entityGuess:!given,
+      salesTax:a.salesTax || 'unsure', salesFreq:salesFreq(), shopifyFiles:a.shopifyFiles || 'unsure', wi:!!(A.taxState && A.taxState().wi), entityGuess:!given,
       noTax:!!(A.noSalesTax && A.noSalesTax())}; // a state with no sales tax: no returns, no questions about them
     // the state's own day only where read on its site (facts.js); else none until the owner picks it
     c.salesDay = a.salesDay || (A.salesDueDay && !(a.salesTax === 'half' && !(A.salesDueHalf && A.salesDueHalf())) ? A.salesDueDay() : ''); // anchor 15: twice a year only where checked
@@ -83,8 +88,8 @@
     m.every === 'week' ? {due:{wd:+(m.wd != null ? m.wd : 1)}} : m.every === 'month' ? {due:{md:+(m.md || 1)}} : {})));
   const duties = () => { const c = ctx(), d = ST(); return all().filter(x => (!d.off[x.id] || giveBad(x.id)) && x.show(c)); }; // fixw41: a given duty nobody gets is back
   // A store that files sales tax every month read "every quarter" over it: the heading follows the answer
-  const everyOf = x => { const s = /^salestax/.test(x.id) ? ST().a.salesTax : ''; return ['month','year'].includes(s) ? s : x.every; };
-  const everySay = x => /^salestax/.test(x.id) && ST().a.salesTax === 'half' ? 'twice a year' : (DD.EVERY[everyOf(x)] || '').toLowerCase();
+  const everyOf = x => { const s = /^salestax/.test(x.id) ? salesFreq() : ''; return ['month','year'].includes(s) ? s : x.every; };
+  const everySay = x => /^salestax/.test(x.id) && salesFreq() === 'half' ? 'twice a year' : (DD.EVERY[everyOf(x)] || '').toLowerCase();
   const lead = x => x.lead || {day:0, week:6, month:10, quarter:30, year:45, years:60}[x.every] || 14;
 
   // the due dates of duty x between from and to (inclusive), oldest first
@@ -162,7 +167,7 @@
     const d = ST(), c = ctx(), out = [];
     duties().forEach(x => { if ((x.ownDate || x.every === 'years') && !d.dates[x.id]) out.push({x, t:x.t, need:'date'}); });
     if (c.llc && c.wi !== false && !c.llcQ && !d.off.llc) out.push({t:'Which month was the LLC formed? (for the annual report date)', need:'answer', q:'llcMonth'});
-    if (c.sells && !c.noTax && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses quarterly dates, which is a guess. You may owe a return every month, so check your state sales tax account.', need:'answer', q:'salesTax',
+    if (c.sells && !c.noTax && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses '+FREQ_SAY[c.salesFreq]+' dates, which is a guess.'+(c.salesFreq === 'month' ? ' Check your state sales tax account.' : ' You may owe a return every month, so check your state sales tax account.'), need:'answer', q:'salesTax',
       help:c.wi ? 'It\'s on your My Tax Account home page, or the letter that came with your seller\'s permit.' : 'It\'s in your state sales tax account, or the letter that came with your permit.'});
     if (c.sells && !c.noTax && !c.salesDay && !d.off.salestaxother) out.push({t:'What day is your sales tax due? Confirm it with your state: it sets the day.', need:'answer', q:'salesDay',
       help:'Look it up in your state sales tax account.'});
@@ -458,7 +463,9 @@
     const has = (re, due) => said.some(x => re.test(x.t) && (!due || x.dueOn === due));
     const dup = r => /^salestax/.test(r.x.id) ? has(/sales tax/i) : r.x.id === 'estfed' || r.x.id === 'estwi' ? has(/^(estimated|income) tax|^pay about/i) : r.x.id === 'f941' ? has(/Form 941/, r.due) : r.x.id === 'f940' ? has(/Form 940/, r.due) : false;
     const rows = agenda().filter(r => FILINGS.includes(r.x.id) && r.st.st === 'open' && r.due <= t0 && r.due >= addDays(t0, -30) && !dup(r));
-    const one = (l, pre, day) => !l.length ? [] : [{t:pre+l.map(r => SHORT[r.x.id]+(day ? ' ('+A.fmtDate(r.due).replace(/, \d{4}$/, '')+')' : '')).join(', ')+'. Did it, or your payroll service did? Tick it ›', href:'#/duties', area:'home', hiddenOk:true, duty:true, dueOn:l[0].due}];
+    // which sales the return is for: "for December" (Money's own line is for the months since)
+    const forMonth = r => /^salestax/.test(r.x.id) && salesFreq() === 'month' ? ' for '+new Date(addDays(r.due.slice(0,8)+'01', -1)+'T12:00:00').toLocaleString('en-US', {month:'long'}) : '';
+    const one = (l, pre, day) => !l.length ? [] : [{t:pre+l.map(r => SHORT[r.x.id]+forMonth(r)+(day ? ' ('+A.fmtDate(r.due).replace(/, \d{4}$/, '')+')' : '')).join(', ')+'. Did it, or your payroll service did? Tick it ›', href:'#/duties', area:'home', hiddenOk:true, duty:true, dueOn:l[0].due}];
     return one(rows.filter(r => r.due < t0), 'Past due, not ticked: ', true).concat(one(rows.filter(r => r.due === t0), 'Due today: ', false));
   }
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(filingNeeds);

@@ -245,7 +245,7 @@ const flat = s =>
   await page.click('main form.paidform button[type=submit]');
   await page.waitForTimeout(800);
   const rec4 = await g('main');
-  ok(/\(to deposit by Jan 15, 2027\)/.test(rec4) && !/deposited Jan 15, 2027/.test(rec4), '4. a future day: "to deposit by Jan 15, 2027"');
+  ok(/to deposit by Jan 15, 2027/.test(rec4) && !/deposited Jan 15, 2027/.test(rec4), '4. a future day: "to deposit by Jan 15, 2027"');
   await run();
   await go('#/payroll/per.2026-12-01', 1500);
   await page.fill('main form.paidform input[name=on]', '2026-12-15');
