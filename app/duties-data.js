@@ -65,7 +65,8 @@
   // Which day of the month after the period: 'last' (Wisconsin's usual rule) or a day number (Wisconsin early monthly filers
   // and Texas: the 20th). Each state sets its own, so outside Wisconsin there are no dates until the owner picks the day.
   const SALES = (y, c) => { const day = c.salesDay; if (!day) return [];
-    return (c.salesTax === 'year' ? [1] : c.salesTax === 'half' ? [1,7] : c.salesTax === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10])
+    const f = c.salesFreq || c.salesTax; // salesFreq: the guess every screen shares until the owner answers
+    return (f === 'year' ? [1] : f === 'half' ? [1,7] : f === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10])
       .map(m => y+'-'+String(m).padStart(2,'0')+'-'+String(day === 'last' ? new Date(y, m, 0).getDate() : Math.min(+day, new Date(y, m, 0).getDate())).padStart(2,'0')); };
 
   const DUTIES = [

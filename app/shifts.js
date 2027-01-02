@@ -970,9 +970,12 @@
     A.save(); return '';
   }
   const nameTaken = n => { const low = s => String(s || '').replace(' (sample)','').trim().toLowerCase(); return team().some(p => !/ \(sample\)$/.test(p.n) && low(p.n) === low(n)) || ((X().split || {})[S().site] || []).some(s => low(s.n) === low(n)); };
+  // ns4 (grace): $971.13 over two weeks here, $971.14 on the pay run: half a cent fell either way by how it was added up
+  // (by week or by day). Half a cent always rounds up, so every screen has one figure.
+  const toCent = v => Math.round(v * 100 + 1e-6) / 100;
   function payFor(rate, minutes){
     const reg = Math.min(minutes, OT_WEEK*60), ot = Math.max(0, minutes - OT_WEEK*60);
-    return {reg, ot, pay:+(rate*reg/60 + rate*1.5*ot/60).toFixed(2)};
+    return {reg, ot, pay:toCent(rate*reg/60 + rate*1.5*ot/60)};
   }
   // Dec 28 (a09): a raise repriced every past week. Hours are priced at the rate in force on the day worked (A.rateOn).
   // dayMins(site, wk): worked minutes by person key, then by day. payDays(p, days, wk): one workweek's pay; with one rate
@@ -1005,7 +1008,7 @@
     Object.keys(days || {}).sort().forEach(d => { if (days[d].m > 0) (by[days[d].wk] = by[days[d].wk] || []).push(d); });
     const weeks = Object.keys(by).sort().map(wk => { const ds = by[wk], m = ds.reduce((a, d) => a + days[d].m, 0), ot = ds.reduce((a, d) => a + days[d].ot, 0),
       straight = ds.reduce((a, d) => a + days[d].m*at(d)/60, 0), rates = [...new Set(ds.map(at))];
-      return {wk, from:ds[0], to:ds[ds.length - 1], reg:m - ot, ot, rate:at(ds[ds.length - 1]), rates, pay:+(straight + (m ? straight/m*0.5*ot : 0)).toFixed(2)}; });
+      return {wk, from:ds[0], to:ds[ds.length - 1], reg:m - ot, ot, rate:at(ds[ds.length - 1]), rates, pay:toCent(straight + (m ? straight/m*0.5*ot : 0))}; });
     const sum = k => weeks.reduce((a, w) => a + w[k], 0);
     return {reg:sum('reg'), ot:sum('ot'), pay:+sum('pay').toFixed(2), rates:[...new Set([].concat(...weeks.map(w => w.rates)))], weeks};
   }
@@ -1014,7 +1017,7 @@
     const at = d => +A.rateOn(p, d) || 0, rates = [...new Set(ds.map(at))], last = wk ? (addDays(wk, 6) < today() ? addDays(wk, 6) : today()) : today();
     if (rates.length < 2){ const r = rates.length ? rates[0] : at(last); return Object.assign(payFor(r, m), {rate:r, rates:[r]}); }
     const x = payFor(0, m), straight = ds.reduce((a, d) => a + days[d]*at(d)/60, 0);
-    return Object.assign(x, {pay:+(straight + straight/m*0.5*x.ot).toFixed(2), rate:at(ds[ds.length - 1]), rates});
+    return Object.assign(x, {pay:toCent(straight + straight/m*0.5*x.ot), rate:at(ds[ds.length - 1]), rates});
   }
   const rateSay = x => (x.rates || [x.rate]).map(r => money(r)).join(' and ')+'/h';
 
@@ -2288,18 +2291,17 @@
   A.teamPrefill = o => { addDrop(); addFor = (A.me && A.me()) || S().tier; addJump = true;
     jumpSay = o && o.from === 'logins' ? 'From Team logins: give them a PIN, then tap Add to team.' : '';
     ['n','rate','start','em','tier'].forEach(k => { if (o && o[k] != null && o[k] !== '') addDraft[k] = String(o[k]); }); };
-  // fixp15 (p33 #8): owner only: a month of this person's scheduled hours with employer taxes and workers' comp, from
-  // the same true-cost math as the hiring sliders (Ripple). Weekly hours: the average of the weeks with their shifts,
+  // fixp15 (p33 #8): owner only: a month of this person's scheduled hours with employer taxes (Ripple's pay for a year).
+  // Weekly hours: the average of the weeks with their shifts,
   // last week to three weeks ahead.
-  function monthCost(p){ const R = window.Ripple, rate = A.rateOn ? A.rateOn(p) : 0; if (!R || !R.employerCost || !(rate > 0)) return null;
+  function monthCost(p){ const R = window.Ripple, rate = A.rateOn ? A.rateOn(p) : 0; if (!R || !R.payYear || !(rate > 0)) return null;
     const w0 = weekStart(today()), wk = {};
     sched().filter(x => x.who && A.samePerson(x.who, p.n) && x.start && x.end && x.date >= addDays(w0, -7) && x.date < addDays(w0, 28)).forEach(x => {
       const mm = t => { const [a, b] = String(t).split(':'); return +a * 60 + (+b || 0); }, m = mm(x.end) - mm(x.start), k = weekStart(x.date); wk[k] = (wk[k] || 0) + (m > 0 ? m : m + 1440) / 60; });
     const ws = Object.values(wk); if (!ws.length) return null;
-    const hrs = ws.reduce((a, b) => a + b, 0) / ws.length, s = R.forState(Object.assign({}, R.DEFAULTS, S().ripple || {}));
-    if (s.suta == null) s.suta = R.RATES.suta * 100; // a state we have no rate for: the usual new-employer rate
-    const y = R.payYear(rate, hrs, 52), c = R.employerCost(0, y.year, s);
-    return {hrs, month:c.total / 12}; }
+    const hrs = ws.reduce((a, b) => a + b, 0) / ws.length, y = R.payYear(rate, hrs, 52);
+    // ns4 (sky): the same employer tax share as Timesheets, Weekly and Money ($477 here was 12.3% next to their 8.25%)
+    return {hrs, month:A.withTax(y.year / 12)}; }
   const costLine = p => { if (S().tier !== 'owner' || sharedDevice() || p.tier === 'owner') return null; let c = null; try { c = monthCost(p); } catch(e){}
     return c ? h('p',{class:'small muted teamcost'}, 'About '+money(Math.round(c.month)).replace(/\.00$/, '')+' a month with employer taxes ('+A.fmtHrs(c.hrs*60)+' a week scheduled)') : null; };
   window.addEventListener('hashchange', () => { if (!/^#\/team\b/.test(location.hash)) addPin = ''; }); // the PIN: only while on Team

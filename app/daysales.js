@@ -195,9 +195,9 @@
   // ---------- this month: one set of numbers for the Money card and its headline ----------
   // back = true: last month instead (zv288 #4: Money home can show last month too).
   // Wave 11 (zv340): pay from the time clock is a part, not the whole: if it can't be read the month still adds up
-  const laborSafe = (from, end) => {
+  const laborSafe = (from, end, skip) => {
     try {
-      return A.laborDetail(from, end);
+      return A.laborDetail(from, end, skip);
     } catch (e) {
       console.error(e);
       return null;
@@ -205,7 +205,7 @@
   };
   // Wave 12 (a05, a07): one staff pay figure for a month, for Money and Tax year alike. A pay run marked paid is in
   // Expenses on its payday; the time clock estimates the days no paid run covers. A Payroll expense typed by hand
-  // can't say which days it paid, so it stands for the whole month (no estimate), as before.
+  // can't say which days it paid, so one the size of the pay stands for the whole month (no estimate), as before.
   // {cost, est, estWho, noPay, runs: paid runs in the month, gaps: [[from, to], ...] the estimate is for}
   // Dec 27 (a05): 'all' adds up every store's own pay, and another store's pay is read as that store (it was 0, so
   // "All stores" income tax changed with the store picked). An owner on salary counts once, in the first team with one.
@@ -240,9 +240,26 @@
         s.site = was;
       }
     }
-    const out = { cost: 0, est: 0, plan: 0, estWho: [], noPay: [], runs: 0, gaps: [], gone: { n: 0, min: 0, cost: 0 } },
+    const out = {
+        cost: 0,
+        taxOnly: 0,
+        est: 0,
+        plan: 0,
+        estWho: [],
+        noPay: [],
+        runs: 0,
+        gaps: [],
+        gone: { n: 0, min: 0, cost: 0 },
+      },
       ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date <= end && x.cat === 'Payroll');
-    if (ex.some(x => !/^payroll:/.test(x.src || '')) || !A.laborDetail || site !== S().site) return out;
+    // ns4 (grace): a small one ($30 from the drawer) is added to the clocked pay, not put in its place (weekly.js payKinds)
+    const tp =
+      ex.some(x => !/^payroll:/.test(x.src || '')) && site === S().site
+        ? A.typedPay
+          ? A.typedPay(from, end)
+          : { skip: 'all', same: 0 }
+        : { skip: null, same: 0 };
+    if (tp.skip === 'all' || !A.laborDetail || site !== S().site) return out;
     const runs = ((S().payroll || {}).runs || [])
       .filter(
         r =>
@@ -259,16 +276,19 @@
       if (r.end >= d) d = addDays(r.end, 1);
     });
     if (d <= end) out.gaps.push([d, end]);
-    out.runs = ex.length;
+    out.runs = ex.filter(x => /^payroll:/.test(x.src || '')).length;
     // a saved run whose pay is in Expenses already: what that expense leaves out (the employer taxes) until it is marked paid
     runs
       .filter(r => r.status !== 'paid')
       .forEach(r => {
         const gross = (r.rows || []).reduce((a, x) => a + (+x.gross || 0), 0),
           got = ex.filter(x => x.src === 'payroll:' + r.id).reduce((a, x) => a + (+x.amt || 0), 0);
-        out.cost = r2(out.cost + Math.max(0, A.withTax(gross) - got));
+        const rest = Math.max(0, A.withTax(gross) - got);
+        out.cost = r2(out.cost + rest);
+        // ns4 (lena): with the wages in Expenses, what is left is taxes ("$5.72 pay + $0.47" was $6.19 of taxes)
+        out.taxOnly = r2(out.taxOnly + Math.min(rest, A.withTax(gross) - gross));
       });
-    const lds = out.gaps.map(([a, b]) => laborSafe(a, b)).filter(Boolean);
+    const lds = out.gaps.map(([a, b]) => laborSafe(a, b, tp.skip)).filter(Boolean);
     lds.forEach(ld => {
       out.cost = r2(out.cost + ld.cost);
       out.est = r2(out.est + ld.est);
@@ -276,6 +296,13 @@
       out.estWho = [...new Set(out.estWho.concat(ld.estWho))];
       if (ld.gone) ['n', 'min', 'cost'].forEach(k => (out.gone[k] += ld.gone[k]));
     });
+    // pay for clocked hours already in Expenses (so in Spent): only the rest of it is added here
+    if (tp.same) {
+      const cut = Math.min(tp.same, out.cost);
+      out.cost = r2(out.cost - cut);
+      out.taxOnly = r2(out.taxOnly + Math.min(out.cost, A.withTax(cut) - cut));
+      out.est = Math.min(out.est, out.cost);
+    }
     // no pay in any of the days: paid hours or a schedule estimate in one part counts
     out.noPay = lds.length
       ? lds[0].noPay.filter(
@@ -445,6 +472,7 @@
       pay,
       old, // pay for the hours brought in: {pay, cost, hours, who}, an estimate
       payExp,
+      payTaxOnly: ld.taxOnly || 0, // the part of pay that is only employer taxes: its wages are in Expenses
       // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
       payEst: ld.est,
       planPay: back ? 0 : ld.plan,
@@ -487,6 +515,12 @@
           : m.src === 'month'
             ? 'Sales typed as a month total on Tax year.'
             : 'No sales in yet this month.';
+  // "$500.00 pay + about $41.25 employer taxes", with the taxes on pay that is already in Expenses
+  const paySplit = m => {
+    if (!(m.payTaxOnly > 0)) return A.payTax(m.pay);
+    const pay = r2((m.pay - m.payTaxOnly) / (1 + A.PAYROLL_TAX));
+    return money(pay) + ' pay + about ' + money(r2(m.pay - pay)) + ' employer taxes';
+  };
   const spentLine = m =>
     'Spent: ' +
     money(m.spent) +
@@ -504,7 +538,7 @@
       ? ', plus about ' +
         money(m.pay) +
         ' staff pay from the time clock (' +
-        A.payTax(m.pay) +
+        paySplit(m) +
         ')' +
         (m.payRuns ? ', an estimate for the days no paid pay run covers (' + runGaps(m.payGaps) + ')' : '') +
         (!m.payRuns && m.payTyped
@@ -583,7 +617,7 @@
     ' staff pay' +
     (m.payRuns ? ' estimated for days outside paid pay runs' : '') +
     ' (' +
-    A.payTax(m.pay) +
+    paySplit(m) +
     ')';
   // Anchor 9 (a07): "Mark as paid" moved the month's Spent with no word. One line, until "Got it" (or 14 days): the
   // pay run replaced the time-clock estimate for its days. Owner only (pay runs are in the owner's payroll area).
@@ -1019,6 +1053,10 @@
             { class: 'grid g3' },
             stat(money(m.sales), 'Sales in'),
             stat(money(spentAll(m)), 'Spent', null, paidNow(m)),
+            // ns4 (omar): $1,364.57 in, $777.81 spent, "short $141.92" did not add up with this only in small print
+            m.src && !m.gap && m.cogsEst
+              ? stat(money(m.cogsEst.amt), 'Cost of what you sold, estimate', 'cogsrow')
+              : null,
             m.src && m.gap
               ? h('p', { class: 'nosales salesgap' }, gapTxt(m))
               : m.src
@@ -2192,6 +2230,13 @@
               d.closed[k] = { month: k, at: new Date().toISOString(), by: A.me ? A.me() : '' };
               A.save();
               toast(name + ' is closed. Download the file for your accountant.');
+              // the line at the top of Money ("Close January: 4 of 5") follows at once
+              const head = document.querySelector('main .closetop');
+              if (head) {
+                const t = h('div');
+                closedTop(t, top);
+                head.replaceWith(...t.childNodes);
+              }
               redo();
             },
           },
@@ -5209,7 +5254,10 @@
       asks: (o && o.asks) || 0,
       un: o && o.unList && o.unList.length && o.unAmt >= 1 ? { unList: o.unList, unAmt: o.unAmt } : null,
       y: o && o.d ? o.d.y : '',
-      earlier: !(A.books.openedFor(+today().slice(0, 4)) >= today().slice(0, 8) + '01'),
+      // ns4 (grace): and only with sales from an earlier month here ("set aside from earlier months" with none)
+      earlier:
+        !(A.books.openedFor(+today().slice(0, 4)) >= today().slice(0, 8) + '01') &&
+        (!A.usesShopify || A.usesShopify() || typed('2000-01-01', today().slice(0, 8) + '01', S().site).length > 0),
       // w34 (a05, a06): the next estimated payment when it is due within a month (the headline takes the larger)
       next:
         ok && o.d.amount > 0 && o.d.date && o.d.date >= today() && o.d.date <= addDays(today(), 31)
@@ -5667,11 +5715,14 @@
     uct: 'Wisconsin unemployment',
     sit: 'state income tax held back',
     940: 'Form 940',
+    sui: 'state unemployment',
+    more: 'Social Security and Medicare on other pay',
   }; // wt6, uct: Wisconsin only (payroll.js)
   function payTaxPlus(pt) {
     pt = pt || payTaxNow();
     if (!(pt.amt >= 1) && !(pt.tipsQ * A.PAYROLL_TAX >= 1)) return '';
-    const sd = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+    // another year keeps its year: Form 940 for 2027 is due in January 2028
+    const sd = d => (d.slice(0, 4) === today().slice(0, 4) ? A.fmtDate(d).replace(/, \d{4}$/, '') : A.fmtDate(d)),
       l = pt.l || [],
       first = l
         .map(e => e.due)

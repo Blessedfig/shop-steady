@@ -51,12 +51,12 @@
   // so the two screens never differ by cents; hours to the minute, as Timesheets shows them (anchor 7).
   // w16 (a03): skip: people whose pay is logged in Expenses this week (ids), or 'all'; their pay counts from there.
   function labor(wk, lo, hi, skip){
-    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[], noPayHot:[], plan:0, planWho:[]};
+    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, by:{}, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[], noPayHot:[], plan:0, planWho:[]};
     const byWho = sh.weekHours(S().site, wk), team = (S().shifts.team && S().shifts.team[S().site]) || [], pay = (S().pay && S().pay.people) || {};
     const out = p => skip === 'all' || (skip && skip.has(p.id));
-    let wage = 0, cost = 0, hrs = 0; const unknown = [], who = [], ids = new Set();
+    let wage = 0, cost = 0, hrs = 0; const unknown = [], who = [], ids = new Set(), by = {}; // by: each staff person's wages, for payKinds
     (sh.weekPay ? sh.weekPay(wk, byWho) : []).forEach(r => { if (!r.m && !r.off) return; hrs += r.m/60; who.push(r.p.n); ids.add(r.p.id);
-      if (out(r.p)) return; if (!r.rate && r.m) unknown.push(r.p.n); wage += r.x.pay; });
+      if (out(r.p)) return; if (!r.rate && r.m) unknown.push(r.p.n); wage += r.x.pay; by[r.p.id] = r.x.pay; });
     // an owner with an hourly rate who clocks in (Timesheets leaves owners out)
     const dm = sh.dayMins ? sh.dayMins(S().site, wk) : {}, wkPay = (p, days, m) => sh.payDays ? sh.payDays(p, days, wk).pay : sh.payFor(+A.rateOn(p), m).pay;
     team.filter(p => p.tier === 'owner' && byWho[sh.keyOf(p)] && pay[p.id] && +pay[p.id].rate > 0).forEach(p => { const m = byWho[sh.keyOf(p)];
@@ -91,7 +91,7 @@
       const byDay = list => list.reduce((o, s) => (o[s.date] = (o[s.date] || 0) + shiftMin(s), o), {}), dAll = byDay(L), dEnd = byDay(L.filter(ended));
       if (all > m){ plan += (wkPay(p, dAll, all) - wkPay(p, dEnd, m)) * (1 + A.PAYROLL_TAX); planWho.push(p.n); }
       if (!m){ if (!L.length && !openP(p)){ noPay.push(p.n); noPayP.push(p); if (hot(p)) noPayHot.push(p.n); } return; }
-      estW += wkPay(p, dEnd, m); estMin += m; estWho.push(p.n); });
+      estW += by[p.id] = wkPay(p, dEnd, m); estMin += m; estWho.push(p.n); });
     // fixw36 (anchor 24, a08): fixing Sam's Sunday clock-out gave him clock-in hours, and his shifts still to come left
     // Planned pay. Someone with clock-ins this week keeps planned pay for shifts not ended yet on days with no clock-in.
     if (P) P.active().filter(p => p.tier !== 'owner' && (byWho[sh.keyOf(p)] || ids.has(p.id)) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
@@ -111,7 +111,7 @@
       L.forEach(s => { const m = shiftMin(s); gone.n++; gone.min += m; gone.cost += m/60 * (A.rateOn(p, s.date) || 0) * (1 + A.PAYROLL_TAX); }); });
     // fixw38 (a03): someone on Team with no pay set was never named (Team's "No pay yet")
     const noRate = P ? P.active().filter(p => p.tier !== 'owner' && !out(p) && !(+P.rateOf(p) > 0)).map(p => p.n) : [];
-    return {cost:cost + est, hours:(min + estMin)/60, unknown, noRate, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, noPayHot, plan, planWho, gone};
+    return {by, cost:cost + est, hours:(min + estMin)/60, unknown, noRate, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, noPayHot, plan, planWho, gone};
   }
   // "2 scheduled shifts have no clock-in (17 h, about $415 with employer taxes)", with what it does to the number
   A.goneSay = g => g && g.n ? (g.n === 1 ? '1 scheduled shift has' : g.n+' scheduled shifts have')+' no clock-in ('+Math.round(g.min / 6) / 10+' h'+(g.cost >= 1 ? ', about '+whole(g.cost)+' with employer taxes' : '')+'). '+(g.n === 1 ? 'Its' : 'Their')+' pay is not taken off here. ' : '';
@@ -163,15 +163,57 @@
     const tot = l.reduce((a, x) => a + (+x.balance || 0), 0), each = l.slice(0, 2).map(x => (x.name || 'A supplier')+(x.due ? ', due '+A.fmtDate(x.due).replace(/, \d{4}$/, '') : ''));
     return h('p',{class:'small owedstock'}, h('a',{href:'#/bills'},'Owed for stock, not yet paid'), ': '+money(tot)+' ('+each.join('; ')+(l.length > 2 ? '; and '+(l.length - 2)+' more' : '')+'). Not in Left over until you pay it.');
   }
-  // w16 (a03): pay typed in Expenses (Payroll, not a pay run marked paid, which the clock already
-  // counts) is labor in the week it was paid, as Money counts it. Named for a person on the team: it stands for their
-  // pay; otherwise for everyone's that week (the time clock and schedule are left out, so nothing counts twice).
+  // w16 (a03): pay typed in Expenses (Payroll, not a pay run marked paid, which the clock already counts) is labor in the
+  // week it was paid. What it does to the clocked pay (ns4: $30 from the drawer stood in for $603.69 of clocked labor):
+  //   same   the owner said these hours are on the clock already: the clock counts them, so it is not added
+  //   extra  the owner said it is other pay, or it is under half of the clocked wages it could stand for: added on top
+  //   one/all  about the size of the pay itself, or nothing is on the clock: it stands for that person's pay, or for
+  //          everyone's (a store that only types its payroll), and the clock and schedule are left out
+  // mo: for a whole month, where a light or unfinished week is not the one to measure against.
+  const isHand = x => x.site === S().site && x.cat === 'Payroll' && !!x.date && !/^payroll:/.test(x.src || '');
+  const wordIn = (t, w) => w.length > 1 && (' '+String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')+' ').includes(' '+w.toLowerCase()+' ');
+  function payKinds(wk, mo){
+    const ex = (S().exp || []).filter(x => isHand(x) && x.date >= wk && x.date < addDays(wk, 7)), out = {same:[], extra:[], all:[], one:[], ask:[]};
+    if (!ex.length) return out;
+    const team = (((S().shifts || {}).team || {})[S().site] || []).filter(p => p.tier !== 'owner'), said = new Set((((S().payroll || {}).runs) || []).flatMap(r => r.notPay || [])),
+      memo = {}, by = w => memo[w] = memo[w] || (() => { try { return labor(w).by || {}; } catch(e){ return {}; } })(), last = addDays(wk, -7), cents = v => Math.round(v * 100),
+      bare = n => String(n || '').replace(/ \(sample\)$/, ''), first = p => bare(p.n).split(' ')[0], lone = p => team.filter(q => first(q).toLowerCase() === first(p).toLowerCase()).length === 1;
+    const who = x => { const l = team.filter(p => [x.payee, x.note].some(n => n && ((A.samePerson && A.samePerson(p.n, n)) || wordIn(n, bare(p.n)) || (lone(p) && wordIn(n, first(p))))));
+      if (l.length) return l.length === 1 ? l[0] : null;
+      const m = team.filter(p => [wk, last].some(w => by(w)[p.id] > 0 && cents(by(w)[p.id]) === cents(+x.amt))); return m.length === 1 ? m[0] : null; };
+    const wages = (w, p) => p ? by(w)[p.id] || 0 : Object.values(by(w)).reduce((a, v) => a + v, 0);
+    const base = p => { const a = wages(wk, p), b = wages(last, p); let v = mo || addDays(wk, 6) >= isoDay(new Date()) ? Math.max(a, b) : a || b;
+      for (let w = weekStart(wk.slice(0, 8)+'01'); mo && !v && w.slice(0, 7) <= wk.slice(0, 7); w = addDays(w, 7)) v = wages(w, p);
+      return v; };
+    const open = new Map();
+    ex.forEach(x => { if (x.payIs === 'same') return out.same.push(x); if (x.payIs === 'extra' || said.has(x.id)) return out.extra.push(x);
+      const p = who(x), k = p ? p.id : ''; if (!open.has(k)) open.set(k, {p, l:[]}); open.get(k).l.push(x); });
+    open.forEach(({p, l}) => { const v = base(p), sum = l.reduce((a, x) => a + (+x.amt || 0), 0);
+      if (v > 0) out.ask.push(...l);
+      if (v > 0 && sum * 2 < v) out.extra.push(...l); else if (p) out.one.push(...l.map(x => ({x, p}))); else out.all.push(...l); });
+    return out;
+  }
+  const sumOf = l => Math.round(l.reduce((a, x) => a + (+x.amt || 0), 0) * 100) / 100;
+  // skip: whose clock and schedule pay is left out ('all', ids or null)
+  const skipOf = k => k.all.length ? 'all' : k.one.length ? new Set(k.one.map(q => q.p.id)) : null;
+  // the same for Money's month (daysales.js monthPay): {skip, same: what the clock already has in it}
+  A.typedPay = (from, to) => { const m = {skip:null, same:0, extra:[]}, ids = new Set(); let all = false;
+    for (let wk = weekStart(from); wk <= to; wk = addDays(wk, 7)){ const k = payKinds(wk, true), mine = x => x.date >= from && x.date <= to;
+      all = all || k.all.some(mine); k.one.filter(q => mine(q.x)).forEach(q => ids.add(q.p.id)); m.same += sumOf(k.same.filter(mine)); m.extra.push(...k.extra.filter(mine)); }
+    m.skip = all ? 'all' : ids.size ? ids : null; m.same = Math.round(m.same * 100) / 100; return m; };
   function payExp(wk){
-    const end = addDays(wk, 7), team = ((S().shifts || {}).team || {})[S().site] || [];
-    const ex = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === 'Payroll' && !/^payroll:/.test(x.src || ''));
-    const of = x => team.filter(p => p.tier !== 'owner' && A.samePerson && [x.payee, x.note].some(n => n && A.samePerson(p.n, n)));
-    const ps = ex.map(of), all = ps.some(l => l.length !== 1);
-    return {amt:Math.round(ex.reduce((a, x) => a + (+x.amt || 0), 0)*100)/100, n:ex.length, skip:!ex.length ? null : all ? 'all' : new Set(ps.map(l => l[0].id)), names:all ? [] : ps.map(l => l[0].n)};
+    const k = payKinds(wk), on = k.all.concat(k.one.map(q => q.x), k.extra);
+    return {amt:sumOf(on), n:on.length + k.same.length, skip:skipOf(k), names:k.all.length ? [] : k.one.map(q => q.p.n), k};
+  }
+  // what the pay logged in Expenses did to labor, with the one question only the owner can answer
+  function payExpSay(pe){
+    const k = pe.k, names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1'), x1 = l => money(sumOf(l)), set = (x, v) => { if (v) x.payIs = v; else delete x.payIs; A.save(); A.route(); },
+      btn = (t, c, on) => h('button',{class:c,type:'button',onclick:on}, t);
+    const say = [k.extra.length ? x1(k.extra)+' is added on top of the time clock.' : '', k.one.length ? x1(k.one.map(q => q.x))+' counts as the pay for '+names([...new Set(k.one.map(q => q.p.n))])+', in place of their clock-ins.' : '',
+      k.all.length ? x1(k.all)+' counts as everyone\'s pay, in place of the time clock and schedule this week.' : '', k.same.length ? x1(k.same)+' is pay for hours on the time clock, so it is not added again.' : ''].filter(Boolean).join(' ');
+    return h('span',{class:'payexpsay'}, 'Pay logged in Expenses (Payroll) this week: '+x1(pe.k.same.concat(pe.k.extra, pe.k.all, pe.k.one.map(q => q.x)))+'. '+say,
+      k.ask.map(x => h('span',{class:'row small payask'}, 'Is the '+money(+x.amt)+' on '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+' pay for hours already on the time clock? ', btn('Yes, same pay', 'btn ghost sm', () => set(x, 'same')), ' ', btn('No, it is other pay', 'btn ghost sm', () => set(x, 'extra')))),
+      k.same.concat(k.extra).filter(x => x.payIs).map(x => h('span',{class:'row small'}, 'You said the '+money(+x.amt)+' is '+(x.payIs === 'same' ? 'the same pay' : 'other pay')+'. ', btn('Undo', 'linkbtn', () => set(x, '')))));
   }
   // Dec 27 (a05, a06): sales with no item costs showed gross profit = sales ("left over $5,009" on $6,293). Then item
   // costs are an estimate from the usual margin for the store's kind (the checked figure How you compare uses,
@@ -197,13 +239,13 @@
   }
   async function week(wk){
     const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), dr = S().tier === 'owner' ? draws(wk) : 0, o = other(wk) - draws(wk) + rent.amt;
-    if (pe.amt){ l.exp = pe; l.cost += pe.amt; }
+    if (pe.n){ l.exp = pe; l.cost += pe.amt; }
     // Only typed sales (no Shopify lines): there are no item costs, so stock bought that week (Expenses) stands in for them.
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
       s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && COGS_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
       s.cogsFrom = 'exp'; }
     // hours brought in from an old system and not paid here yet: an estimate, the same one Money takes off its month
-    const old = A.books && A.books.oldPay && !pe.amt ? await A.books.oldPay(wk, addDays(wk, 6), S().site).catch(() => null) : null;
+    const old = A.books && A.books.oldPay && !pe.skip ? await A.books.oldPay(wk, addDays(wk, 6), S().site).catch(() => null) : null;
     if (old){ l.old = old; l.cost += old.cost; l.hours += old.hours; const no = n => !old.who.some(w => A.samePerson ? A.samePerson(w, n) : w === n);
       l.noPay = l.noPay.filter(no); l.noPayHot = l.noPayHot.filter(no); l.noPayP = l.noPayP.filter(p => no(p.n)); }
     // Dec 27 (a05, a06): no item costs at all (no stock bought, none in Shopify): estimated from the usual margin
@@ -241,7 +283,7 @@
     // Wave 8 (zv315 #2, zv322 #2): scheduled pay is marked as an estimate; missing pay is said next to Left over
     // Wave 9 (zv325 #4, zv324 #6): labor has the employer taxes in it, so say the pay and the taxes apart
     const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0);
-      return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null]; };
+      return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp && x.l.exp.amt ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null]; };
     const lab = x => x.l.est ? [m(x.l.cost), ...split(x), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : [m(x.l.cost), ...split(x)];
     const labOld = x => x.l.old ? [lab(x), h('br'), h('span',{class:'small muted payold'}, 'estimate: '+A.oldPaySay(x.l.old))] : lab(x);
     const warn = x => (x.l.noPayHot || []).length ? '⚠ pay missing for '+x.l.noPayHot.length+(x.l.noPayHot.length > 1 ? ' people' : ' person') : (x.l.unknown || []).length ? '⚠ no pay rate for '+x.l.unknown.length+(x.l.unknown.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
@@ -358,7 +400,7 @@
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
     if (a.l.est) out.push(['Pay for '+names(a.l.estWho)+' is an estimate from the schedule: '+Math.round(a.l.estHours*10)/10+' scheduled hours x hourly pay, plus about '+Math.round(A.PAYROLL_TAX*100)+'% payroll taxes. Once they clock in, their clock-ins count instead. Commission or other pay is not in it.']);
-    if (a.l.exp) out.push('Pay logged in Expenses (Payroll) this week: '+money(a.l.exp.amt)+'. It counts as labor'+(a.l.exp.skip === 'all' ? ', in place of the time clock and schedule this week.' : ' for '+names([...new Set(a.l.exp.names)])+', in place of their clock-ins.'));
+    if (a.l.exp) out.push([payExpSay(a.l.exp)]);
     // fixw37 (a05): one list of names. Those on Left over's warning are not named again here; in the week still going
     // the rest are "not clocked in yet"
     const hotS = new Set(a.l.noPayHot || []), cur = a.wk === weekStart(isoDay(new Date())),
@@ -663,27 +705,28 @@
   // Pay from the time clock between two days (whole weeks; the first week counts only its days from `start`).
   // daysales.js uses it for Money's "This month" card and headline.
   // Wave 8 (zv322 #2): A.laborDetail also says how much is a schedule estimate and whose hourly pay is missing.
-  A.laborDetail = (start, end) => {
+  A.laborDetail = (start, end, skip) => { // skip: people whose pay is typed in Expenses (A.typedPay)
     let lab = 0, est = 0, plan = 0; const gone = {n:0, min:0, cost:0}, estWho = new Set(), paid = new Set(), noPay = new Set();
     // wave 7 (zv308 F6): a past month's last week counts only its days up to `end` (Nov 30 left out Dec's hours)
     const past = end < isoDay(new Date());
     for (let wk = weekStart(start); wk <= end; wk = addDays(wk, 7)){ const from = wk < start ? start : wk, to = past && addDays(wk, 6) > end ? end : addDays(wk, 6);
-      const l = labor(wk, from, to > end ? end : to); // shifts count only from `start` up to `end` (today, this month)
+      const l = labor(wk, from, to > end ? end : to, skip); // shifts count only from `start` up to `end` (today, this month)
       // fixw39 (a07): a week cut by the range counts its own days' punches (Payroll's rule), not a share of the week's pay
-      lab += (from === wk && to === addDays(wk, 6) ? l.clock : clockDays(wk, from, to > end ? end : to)) + l.est; est += l.est; plan += l.plan; if (l.gone) ['n', 'min', 'cost'].forEach(k => gone[k] += l.gone[k]);
+      lab += (from === wk && to === addDays(wk, 6) ? l.clock : clockDays(wk, from, to > end ? end : to, skip)) + l.est; est += l.est; plan += l.plan; if (l.gone) ['n', 'min', 'cost'].forEach(k => gone[k] += l.gone[k]);
       l.estWho.forEach(n => estWho.add(n)); l.clockWho.forEach(n => paid.add(n)); l.noPay.forEach(n => noPay.add(n)); }
     return {cost:lab, est, plan, gone, estWho:[...estWho], noPay:[...noPay].filter(n => !paid.has(n) && !estWho.has(n))};
   };
   // fixw39 (a07): Money said $1,340.58 pay for Dec 16-28 while Payroll's Dec 16-31 said $1,441.08: Money took 4/7 of
   // the Dec 13-19 week's pay. Clock pay for days `from` to `to` inside week `wk`, by the punches' own days
   // (SSShifts.rangeMins/rangePay, as Payroll counts), with paid time off on those days; owner salary by days.
-  function clockDays(wk, from, to){
+  function clockDays(wk, from, to, skip){
     const sh = window.SSShifts; if (!sh || !sh.rangeMins || !S().shifts) return 0;
     const site = S().site, team = (S().shifts.team && S().shifts.team[site]) || [], pay = (S().pay && S().pay.people) || {},
       dm = sh.rangeMins(site, from, to), off = sh.awayIn ? sh.awayIn(wk).filter(r => r.date >= from && r.date <= to) : [];
     let c = 0;
     team.forEach(p => { const d = dm[sh.keyOf(p)];
       if (p.tier === 'owner'){ if (d && pay[p.id] && +pay[p.id].rate > 0) c += sh.rangePay(p, d).pay; return; }
+      if (skip && (skip === 'all' || skip.has(p.id))) return;
       if (d) c += sh.rangePay(p, d).pay;
       c += Math.round(off.filter(r => sh.awayFor(r, p)).reduce((t, r) => t + (+r.hours || 0)*A.rateOn(p, r.date), 0)*100)/100; });
     const n = Math.round((new Date(to+'T12:00:00') - new Date(from+'T12:00:00'))/864e5) + 1;

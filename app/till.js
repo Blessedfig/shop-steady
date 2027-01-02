@@ -5366,7 +5366,7 @@
   const isBack = t => /\b(refund\w*|return\w*|money back)\b/i.test(String(t || ''));
   function drawerPaid(from, to) {
     if (!isMgr()) return [];
-    const have = new Set((S().exp || []).map(x => x.src).filter(Boolean));
+    const have = new Set((S().exp || []).flatMap(x => [x.src, x.src0]).filter(Boolean)); // src0: now a pay run's (payroll.js samePayCard)
     return (T().sessions || [])
       .flatMap(x => x.events || [])
       .filter(e => {
