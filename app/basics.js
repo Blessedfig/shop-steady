@@ -21,13 +21,15 @@
   const L = D.lessons;
   // State layer (wave 12, a03/a04): a lesson's Wisconsin-only lines sit in l.wi and show only for a Wisconsin store;
   // any other store keeps the plain lines. Redone when the store's state changes (facts.js fires ss-facts).
-  const plainOf = {}, inWI = () => !!(A.taxState && A.taxState().wi);
+  const plainOf = {}, stWas = {}, inWI = () => !!(A.taxState && A.taxState().wi);
   const stateLayer = () => { const wi = inWI();
     for (const k in L){ const l = L[k]; if (!l || !l.wi) continue;
+      Object.assign(l, stWas[k] || {}); delete stWas[k]; // what the last state's own lines replaced
       if (!plainOf[k]) plainOf[k] = Object.fromEntries(Object.keys(l.wi).map(f => [f, l[f]]));
       Object.assign(l, wi ? l.wi : plainOf[k]);
       // w18 (a03): l.st(ts, help) fills the plain lines with the store's own state (name, rate, due day) where the app knows them
-      if (!wi && l.st && A.taxState) { const ts = A.taxState(); Object.assign(l, l.st(ts, A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {})); } } };
+      if (!wi && l.st && A.taxState) { const ts = A.taxState(); const own = l.st(ts, A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {});
+        stWas[k] = Object.fromEntries(Object.keys(own).map(f => [f, l[f]])); Object.assign(l, own); } } };
   stateLayer(); document.addEventListener('ss-facts', stateLayer);
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const myRank = () => RANK[S().tier] || 1;
@@ -225,7 +227,7 @@
   function regionLine(v, id){
     const R = window.SSRegion; if (!R) return;
     const tuned = Object.keys(R.REGIONS).filter(k => ((R.REGIONS[k].lessons || {})[id]));
-    if (!tuned.length) return;
+    if (!tuned.length || R.current() === 'neutral' && !inWI()) return; // the tuned stories are the first store's region
     const cur = R.current(), other = cur === 'neutral' ? tuned[0] : 'neutral';
     const lab = cur === 'neutral' ? 'Plain version' : 'Tuned for ' + R.REGIONS[cur].name.replace(/^[^:]*:\s*/, '');
     v.append(h('p',{class:'small muted bas-region'}, lab + ' · ',
@@ -302,7 +304,7 @@
   const LEVELS = ['urgent','soon','later'];
   const levelOf = (c, a) => typeof c.level === 'function' ? c.level(a) : c.level || 'later';
   const answerOf = (c, a) => a[c.id] != null ? a[c.id] : c.auto ? c.auto() : null;
-  const active = a => CHECKS.filter(c => !c.if || c.if(a));
+  const active = a => CHECKS.filter(c => (!c.if || c.if(a)) && !(['permit', 'salestax'].includes(c.id) && A.noSalesTax && A.noSalesTax())); // no sales tax in this state: nothing to ask
   function status(c, a){ const x = answerOf(c, a); if (x == null) return 'ask'; return c.gap.includes(String(x)) ? 'gap' : 'ok'; }
   A.checkupGaps = () => { const a = ANS();
     return active(a).filter(c => c.gap.length && status(c, a) === 'gap').map(c => ({id:c.id, t:c.t, why:c.why, href:'#/lesson/'+c.lesson, level:levelOf(c, a)}))

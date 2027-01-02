@@ -163,7 +163,7 @@
     // the owner's duties and to-dos: missed, today and this week (duties.js)
     if (window.SSDuties) try { SSDuties.forGlance().forEach(add); } catch(e){ console.error(e); }
     // everything else on Today's "When you have a minute" list
-    if (window.SSAreas && SSAreas.needsList) SSAreas.needsList().filter(x => !/^#\/(allin|bills|stays)\b/.test(x.href || ''))
+    if (window.SSAreas && SSAreas.needsList) SSAreas.needsList().filter(x => !x.duty && !/^#\/(allin|bills|stays)\b/.test(x.href || ''))
       .forEach(x => add({kind:'do', due:'', from:((SSAreas.AREAS || []).find(a => a.id === x.area) || {}).t || '', href:x.href, t:x.t}));
     return out;
   }

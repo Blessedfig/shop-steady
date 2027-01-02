@@ -397,7 +397,9 @@
       h(
         'p',
         { class: 'muted' },
-        'State numbers are for Wisconsin. In another state, look up your state labor department. Checked ' +
+        (A.taxState && !A.taxState().wi && A.laborOffice
+          ? 'For state rules, ask ' + A.laborOffice().name + '. Checked '
+          : 'State numbers are for Wisconsin. In another state, look up your state labor department. Checked ') +
           A.fmtDate(H.CHECKED) +
           '.',
       ),

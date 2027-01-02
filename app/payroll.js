@@ -810,7 +810,10 @@
         );
       // fixw32 (a04): a person marked "Gets tips" on Team may be paid a tipped wage (Team asked when it was saved)
       const tipOk = x => (((S().pay || {}).people || {})[x.id] || {}).tipped && x.rate >= 2.13,
-        low = f.rows.filter(x => !x.salaried && x.rate < RATES.minWage && !tipOk(x));
+        // round 3 (an Oregon store paid $12.00 with only the federal $7.25 shown): the state's figure where it was checked
+        stMin = (!A.taxState().wi && A.stateMinWage && A.stateMinWage()) || {},
+        minW = stMin.r > RATES.minWage ? stMin.r : RATES.minWage,
+        low = f.rows.filter(x => !x.salaried && x.rate < minW && !tipOk(x));
       if (low.length)
         v.append(
           h(
@@ -821,9 +824,13 @@
               null,
               h('b', null, 'Below minimum wage: '),
               low.map(x => x.n + ' at ' + money(x.rate) + '/h').join(', ') +
-                (A.taxState().wi ? '. The federal and Wisconsin minimum is ' : '. The federal minimum is ') +
-                money(RATES.minWage) +
-                ' an hour. Many states and some cities set a higher one: check yours. Change pay on the Team screen.',
+                (minW > RATES.minWage
+                  ? '. ' + A.minWageSay()
+                  : (A.taxState().wi ? '. The federal and Wisconsin minimum is ' : '. The federal minimum is ') +
+                    money(RATES.minWage) +
+                    ' an hour. Many states and some cities set a higher one: check yours.') +
+                ' Change pay on the Team screen.',
+              A.taxState().wi || !A.laborLink ? null : [' ', A.laborLink()],
             ),
           ),
         );
@@ -2355,12 +2362,17 @@
   // Dec 27 (a07): doing payroll yourself, Today's Needs you lists the coming tax dates from the saved pay runs:
   // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
   function taxNeeds() {
-    return taxDue().map(e => ({
-      t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt, e),
-      href: '#/payroll',
-      area: 'people',
-      first: !!e.due && e.due <= addDays(today(), 7), // fixw40 (r07): a tax due within 7 days leads Needs you
-    }));
+    // a year's Form 940 stood on Today from its first pay run, a year before it is due: from 30 days ahead is enough
+    const soon = addDays(today(), 30);
+    return taxDue()
+      .filter(e => e.k !== '940' || e.due <= soon)
+      .map(e => ({
+        dueOn: e.due <= today() ? e.due : '', // due today leads Needs you, with its date badge
+        t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt, e),
+        href: '#/payroll',
+        area: 'people',
+        first: !!e.due && e.due <= addDays(today(), 7), // fixw40 (r07): a tax due within 7 days leads Needs you
+      }));
   }
   // w31 (a07): "Payroll taxes: federal deposit $381.18 by Jan 15 (employer share $122.13 + withheld $259.05) · Form 941
   // ... by Feb 1." for Money's tax list and Tax summary. null when no pay run of yours has taxes still to send.
@@ -3523,11 +3535,26 @@
               ' of the first ' +
               usd(RATES.futaBase) +
               (A.taxState().wi ? ', Wisconsin unemployment wage base ' + usd(RATES.suiBase) : '') +
-              ', minimum wage ' +
+              ', federal minimum wage ' +
               money(RATES.minWage) +
-              '. Checked November 2026. They change each January. Income tax withholding is not figured here: the payroll service uses the IRS and ' +
+              '. ' +
+              (A.taxState().wi || !A.minWageSay ? '' : A.minWageSay() + ' ') +
+              'Checked January 1, 2027. They change each January. Income tax withholding is not figured here: the payroll service uses the IRS and ' +
               (A.taxState().wi ? 'Wisconsin' : 'state') +
-              ' tables.',
+              ' tables. Sources: ',
+            h(
+              'a',
+              { href: 'https://www.ssa.gov/oact/cola/cbb.html', target: '_blank', rel: 'noopener' },
+              'Social Security wage cap',
+            ),
+            ', ',
+            h(
+              'a',
+              { href: 'https://www.irs.gov/publications/p15', target: '_blank', rel: 'noopener' },
+              'IRS Publication 15',
+            ),
+            A.taxState().wi || !A.laborLink ? null : [', ', A.laborLink()],
+            '.',
           ),
         ),
       );

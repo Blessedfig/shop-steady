@@ -2611,7 +2611,8 @@
         ready +
         '|' +
         Date.now().toString().slice(0, -3);
-    if (!lim) return { f: 'quarter', q: 0, lim: null };
+    // Georgia's site: "for most taxpayers, sales tax returns are due every month" (facts.js)
+    if (!lim) return { f: (A.salesMost && A.salesMost()) || 'quarter', q: 0, lim: null };
     const kept = ((S().duties || {})[S().site] || {}).stGuess;
     if (kept && kept.lim === lim.name && FREQ.some(x => x[0] === kept.f) && freqOk(kept.f))
       return { f: kept.f, q: +kept.q || 0, lim };
@@ -2662,10 +2663,8 @@
   const stFreqUse = () => stFreq() || freqGuessOf().f;
   const isoOf = d =>
     d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const weekday = iso => {
-    while ([0, 6].includes(new Date(iso + 'T12:00:00').getDay())) iso = addDays(iso, 1);
-    return iso;
-  };
+  // a weekend or a bank holiday moves it to the next working day (duties.js)
+  const weekday = iso => A.bizDay(iso, true);
   // The day of the next month it is due: the owner's answer on Owner duties, else Wisconsin's last day. null = another
   // state, not answered yet: the money is held to the end of that month, and no due date is shown.
   // Wave 10 (council r127 A): the state's own day only where it was read on that state's site (A.salesDueDay, facts.js).
@@ -2949,16 +2948,19 @@
       if (near || (p.tax.amt > 0 && !p.paid) || (f !== 'month' && (p.tax.amt > 0 || p.paid))) out.unshift(p);
       p = stPeriod(addDays(p.from, -1), f);
     }
-    return out;
+    // a state with no sales tax (Oregon): no returns, unless tax was typed or paid here
+    return A.noSalesTax && A.noSalesTax() ? out.filter(x => x.tax.amt > 0 || (x.paid && !x.paid.settled)) : out;
   }
+  const stFree = () => !!(A.noSalesTax && A.noSalesTax()) && !stPeriods().length;
   // Dec 27 (a05): a location with no sales of its own, while another has sales, collected no sales tax: it says so,
   // not another store's periods
   const stNone = () =>
-    A.liveSites().length > 1 &&
-    !stPaid().length &&
-    !typed('2000-01-01', addDays(today(), 1), S().site).length &&
-    typed('2000-01-01', addDays(today(), 1), 'all').length > 0 &&
-    stPeriods().every(p => !(p.tax.amt > 0) && !p.tax.unknown);
+    stFree() ||
+    (A.liveSites().length > 1 &&
+      !stPaid().length &&
+      !typed('2000-01-01', addDays(today(), 1), S().site).length &&
+      typed('2000-01-01', addDays(today(), 1), 'all').length > 0 &&
+      stPeriods().every(p => !(p.tax.amt > 0) && !p.tax.unknown));
   // Periods that are over and past due, with sales tax collected and no payment saved
   const stUnpaid = () => stPeriods().filter(p => p.due < today() && !p.paid && p.tax.amt > 0);
   // w13 (a05, a06, a07): a store that paid before it used the app gets one question, not a list of alarms.
@@ -3970,6 +3972,8 @@
       f,
       dayKnown: !!stDay(),
       chosen: !!stFreq(),
+      // round 3 (a Georgia store): a due day the owner typed is theirs, never marked "(guess)"
+      daySure: !!(stFreq() || ownDay()),
       total: r2(pt + ct),
       amt: pt > 0 ? pt : ct,
       due: nx.due,
@@ -3986,6 +3990,12 @@
           : '',
       est: !!(pp.est || cp.est),
       unknown: !!(pp.unknown || cp.unknown),
+      // Jan 1 2027 (round 3): a store open since 1999 read "Next return for January due Feb 25" on Jan 1, with December's
+      // due first. The last period's return is still due even with no sales typed for it.
+      before:
+        !(pt > 0) && prev.due >= t && !paidFor(prev) && openedDay() && openedDay() < prev.to
+          ? { name: prev.name, due: prev.due, raw: prev.raw }
+          : null,
       // w34 (a05, a06): the two periods apart, each with its own due day ("$2,565 by Dec 31" summed two)
       prevAmt: pt,
       curAmt: ct,
@@ -4466,7 +4476,7 @@
           // fixw40 (r01): no day for this state: the permit letter has it, never a made-up date
           stDay()
             ? [
-                A.fmtDate(p.due) + (stFreq() ? '' : ' (guess)'),
+                A.fmtDate(p.due) + (stFreq() || ownDay() ? '' : ' (guess)'),
                 // the state's usual day, not one the owner typed
                 stFreq() && !ownDay()
                   ? h('span', { class: 'small muted usualdue' }, ' usual date, check your letter')
@@ -4665,7 +4675,9 @@
     p.raw && p.raw !== p.due
       ? A.fmtDate(p.raw).replace(/, \d{4}$/, '') +
         ' is a ' +
-        new Date(p.raw + 'T12:00:00').toLocaleString('en-US', { weekday: 'long' })
+        ([0, 6].includes(new Date(p.raw + 'T12:00:00').getDay())
+          ? new Date(p.raw + 'T12:00:00').toLocaleString('en-US', { weekday: 'long' })
+          : 'holiday')
       : '';
   const movedSay = p => (movedBit(p) ? ' (' + movedBit(p) + ')' : '');
   function dueSource(ts) {
@@ -4921,6 +4933,8 @@
   // Texas has you file monthly from $1,500 a quarter.")
   function guessWhy() {
     const g = freqGuessOf();
+    if (g.f === 'month' && !g.lim)
+      return 'We guessed monthly: ' + A.taxState().label + ' says most stores file every month.';
     return g.f === 'month'
       ? 'We guessed monthly: at your pace, about ' +
           whole(g.q) +
@@ -4999,8 +5013,8 @@
       incLeft = ok ? (o.incLeft != null ? o.incLeft : r2(o.inc - o.paid)) : 0,
       when = (x, i, two) =>
         x.so && two
-          ? ' (due ' + (st.dayKnown ? sd(x.due) : 'later') + (st.chosen ? ')' : ', guess)')
-          : !st.chosen
+          ? ' (due ' + (st.dayKnown ? sd(x.due) : 'later') + (st.daySure ? ')' : ', guess)')
+          : !st.daySure
             ? st.dayKnown
               ? ' by ' + sd(x.due) + ' (guess)' + (!i && movedBit(st) ? ', since ' + movedBit(st) : '')
               : ' (due date once you pick how often you file)'
@@ -5842,14 +5856,14 @@
                 ]),
               ),
           // w35 (a07): picked less often than the state wants at this pace: one gentle line stays
-          st.chosen && stFreq() !== 'month' ? monthlyHint() : '',
+          st.chosen && stFreq() !== 'month' && !stFree() ? monthlyHint() : '',
           // Anchor 10 (a07): the catch-up question (or the past-due line) under the sum, not above the month
           lateLine(o, () => setAsideInto(tx, back, name)),
           h(
             'ul',
             { class: 'small' },
             stNone()
-              ? h('li', { class: 'stnone' }, 'No sales tax collected at this location.')
+              ? h('li', { class: 'stnone' }, stFree() ? A.noSalesTaxSay() : 'No sales tax collected at this location.')
               : st.unknown
                 ? h(
                     'li',
@@ -5876,7 +5890,7 @@
                                 money(x.amt) +
                                 ' for ' +
                                 x.name +
-                                (st.dayKnown ? ', due ' + A.fmtDate(x.due) + (st.chosen ? '' : ' (guess)') : '') +
+                                (st.dayKnown ? ', due ' + A.fmtDate(x.due) + (st.daySure ? '' : ' (guess)') : '') +
                                 (x.so ? '' : movedSay(st)),
                             )
                             .join(' + ')
@@ -5888,10 +5902,23 @@
                               ' of it for ' +
                               nxN +
                               (st.dayKnown ? ' due ' + A.fmtDate(st.due) + movedSay(st) : '')
-                            : st.dayKnown
-                              ? '. Next return for ' + nxN + ' due ' + A.fmtDate(st.due) + movedSay(st)
-                              : '. Next return is for ' + nxN) +
+                            : st.dayKnown && st.before
+                              ? '. Next return for ' +
+                                st.before.name +
+                                ' due ' +
+                                A.fmtDate(st.before.due) +
+                                movedSay(st.before)
+                              : st.dayKnown
+                                ? '. Next return for ' + nxN + ' due ' + A.fmtDate(st.due) + movedSay(st)
+                                : '. Next return is for ' + nxN) +
                       '.' +
+                      (st.before && st.chosen && st.dayKnown && st.amt > 0
+                        ? ' First, your ' +
+                          st.before.name +
+                          ' return: due ' +
+                          A.fmtDate(st.before.due) +
+                          ', and no sales are typed for it yet.'
+                        : '') +
                       (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
                     !st.chosen ? null : st.dayKnown ? dueSource(ts) : dueHelp(ts),
                   ),
@@ -5982,7 +6009,7 @@
                   'Add sales by month',
                 )
               : '',
-          st.chosen
+          st.chosen && !stFree()
             ? h(
                 'p',
                 { class: 'small stfreqnow' },
@@ -5997,14 +6024,14 @@
             { class: 'small muted taxfor' },
             'Taxes for ' +
               (ts.wi || ts.picked ? ts.label : 'your state') +
-              (rate == null ? ', no sales tax rate yet' : ', sales tax ' + rate + '%') +
+              (stFree() ? ', no sales tax' : rate == null ? ', no sales tax rate yet' : ', sales tax ' + rate + '%') +
               '. ',
             rateSaidNow(rate) ? h('b', { class: 'ratesaid' }, 'Saved: ' + rate + '%. ') : '',
             h('a', { href: '#/bizinfo' }, 'Change the state'),
           ),
           // wave 10 (zv331 #1): the full local rate can be typed here any time (the state rate is only a hint);
           // with the "can't tell yet" line the same box is already above
-          st.unknown ? '' : h('p', { class: 'small' }, rateAsk(rate)),
+          st.unknown || stFree() ? '' : h('p', { class: 'small' }, rateAsk(rate)),
         );
         // fixw38 (a05, a06): one boxed line to act on, "Move $X to taxes this week"; how it adds up is folded under it
         const mv = r2(o.left + pt.amt),
@@ -6079,103 +6106,103 @@
       });
   }
   // Today, owner: the sales tax due date in Needs you once it is 10 days away or less.
-  if (window.SSAreas && SSAreas.needs)
-    SSAreas.needs.push(() => {
-      if (!isOwner()) return [];
-      const st = salesTaxHeld(),
-        ask = stUnsure(),
-        un = stUnpaid().filter(p => !ask.some(u => u.from === p.from)),
-        out = [];
-      // roadmap step 2 (a07): a past period with sales tax collected and no payment saved
-      // anchor 17: not answered is said plainly (never hidden, never called overdue)
-      // w30 (a06): the same sentence and number as Money (unText from the one sum); until it is added up, no number
-      const m = owedMemo && owedMemo.site === S().site ? owedMemo : null,
-        WAIT = 'Taxes: some past payments have no answer yet. Paid these? Answer on Money.';
-      if (!m || ask.length || m.unList.length) unToday(m);
-      if (m ? m.unList.length && m.unAmt >= 1 : ask.length)
-        out.push({
-          t: m ? unText(m) + ' ›' : WAIT,
-          href: '#/money/pastq',
-          area: 'money',
-        });
-      if (un.length)
-        out.push({
-          t:
-            'Sales tax: no payment saved for ' +
-            un.map(p => p.name).join(', ') +
-            ' (about ' +
-            whole(un.reduce((a, p) => a + p.tax.amt, 0)) +
-            '). I paid ' +
-            un[un.length - 1].name.replace(/ \d{4}$/, '') +
-            ' ›',
-          // w33 (a07): straight to that period's I paid form on Money. fixp1 (p04): its filing step, at the top
-          href: '#/money/stfile.' + un[un.length - 1].from,
-          area: 'money',
-          dueOn: un[0].due, // fixp1 (p04): past due leads Today, with a date badge
-        });
-      // fixp1 (p04): a period over before a new owner took over, due now: not theirs to owe, but the state's deadline
-      // still comes, so it says who to ask
-      stPeriods()
-        .filter(
-          p => p.paid && p.paid.prev && p.tax.amt > 0 && p.due <= addDays(today(), 7) && p.due >= addDays(today(), -30),
-        )
-        .slice(-1)
-        .forEach(p =>
-          out.push({
-            t:
-              'Sales tax for ' +
-              p.name +
-              ' (about ' +
-              whole(p.tax.amt) +
-              ') is due ' +
-              (p.due === today() ? 'today' : A.fmtDate(p.due)) +
-              '. Before you owned it: did the previous owner file it? ›',
-            href: '#/money/stfile.' + p.from,
-            area: 'money',
-            dueOn: p.due,
-            first: true,
-          }),
-        );
-      // fixw34 (a04): a period that is over shows from 30 days before its due date, with its own I paid form
-      // fixw40 (r07, r11): due within 7 days: at the top of Needs you, with a guessed schedule too (said so)
-      const soon = st.amt > 0 && st.dayKnown && st.due <= addDays(today(), 7);
-      // no due day known for this state: the period is over, so it may be due any day now. Ask for the day, never guess
-      if (st.amt > 0 && !st.dayKnown && st.ended)
+  A.salesTaxNeeds = () => {
+    if (!isOwner()) return [];
+    const st = salesTaxHeld(),
+      ask = stUnsure(),
+      un = stUnpaid().filter(p => !ask.some(u => u.from === p.from)),
+      out = [];
+    // roadmap step 2 (a07): a past period with sales tax collected and no payment saved
+    // anchor 17: not answered is said plainly (never hidden, never called overdue)
+    // w30 (a06): the same sentence and number as Money (unText from the one sum); until it is added up, no number
+    const m = owedMemo && owedMemo.site === S().site ? owedMemo : null,
+      WAIT = 'Taxes: some past payments have no answer yet. Paid these? Answer on Money.';
+    if (!m || ask.length || m.unList.length) unToday(m);
+    if (m ? m.unList.length && m.unAmt >= 1 : ask.length)
+      out.push({
+        t: m ? unText(m) + ' ›' : WAIT,
+        href: '#/money/pastq',
+        area: 'money',
+      });
+    if (un.length)
+      out.push({
+        t:
+          'Sales tax: no payment saved for ' +
+          un.map(p => p.name).join(', ') +
+          ' (about ' +
+          whole(un.reduce((a, p) => a + p.tax.amt, 0)) +
+          '). I paid ' +
+          un[un.length - 1].name.replace(/ \d{4}$/, '') +
+          ' ›',
+        // w33 (a07): straight to that period's I paid form on Money. fixp1 (p04): its filing step, at the top
+        href: '#/money/stfile.' + un[un.length - 1].from,
+        area: 'money',
+        dueOn: un[0].due, // fixp1 (p04): past due leads Today, with a date badge
+      });
+    // fixp1 (p04): a period over before a new owner took over, due now: not theirs to owe, but the state's deadline
+    // still comes, so it says who to ask
+    stPeriods()
+      .filter(
+        p => p.paid && p.paid.prev && p.tax.amt > 0 && p.due <= addDays(today(), 7) && p.due >= addDays(today(), -30),
+      )
+      .slice(-1)
+      .forEach(p =>
         out.push({
           t:
             'Sales tax for ' +
-            st.name +
-            (st.chosen ? '' : ' (schedule is our guess)') +
-            ': about ' +
-            money(st.amt) +
-            ' to send to the state. Type the due date from your permit letter ›',
-          href: '#/money',
+            p.name +
+            ' (about ' +
+            whole(p.tax.amt) +
+            ') is due ' +
+            (p.due === today() ? 'today' : A.fmtDate(p.due)) +
+            '. Before you owned it: did the previous owner file it? ›',
+          href: '#/money/stfile.' + p.from,
           area: 'money',
+          dueOn: p.due,
           first: true,
-        });
-      if (soon || (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), st.ended ? 30 : 10)))
-        out.push({
-          t:
-            'Sales tax' +
-            (st.name ? ' for ' + st.name : '') +
-            ': send about ' +
-            money(st.amt) +
-            ' to the state by ' +
-            A.fmtDate(st.due) +
-            ' (' +
-            [st.due === today() && 'today', !st.chosen && 'schedule is our guess', 'not your money']
-              .filter(Boolean)
-              .join('; ') +
-            ')' +
-            (st.ended ? '. File and mark paid ›' : ''),
-          // fixp1 (p04): the period's filing step (where to file, Mark paid), not the top of Money
-          href: st.ended ? '#/money/stfile.' + st.from : '#/duties',
-          area: 'money',
-          first: soon,
-          dueOn: st.due, // fixp1 (p04): due today or past: first on Today, with a date badge
-        });
-      return out;
-    });
+        }),
+      );
+    // fixw34 (a04): a period that is over shows from 30 days before its due date, with its own I paid form
+    // fixw40 (r07, r11): due within 7 days: at the top of Needs you, with a guessed schedule too (said so)
+    const soon = st.amt > 0 && st.dayKnown && st.due <= addDays(today(), 7);
+    // no due day known for this state: the period is over, so it may be due any day now. Ask for the day, never guess
+    if (st.amt > 0 && !st.dayKnown && st.ended)
+      out.push({
+        t:
+          'Sales tax for ' +
+          st.name +
+          (st.chosen ? '' : ' (schedule is our guess)') +
+          ': about ' +
+          money(st.amt) +
+          ' to send to the state. Type the due date from your permit letter ›',
+        href: '#/money',
+        area: 'money',
+        first: true,
+      });
+    if (soon || (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), st.ended ? 30 : 10)))
+      out.push({
+        t:
+          'Sales tax' +
+          (st.name ? ' for ' + st.name : '') +
+          ': send about ' +
+          money(st.amt) +
+          ' to the state by ' +
+          A.fmtDate(st.due) +
+          ' (' +
+          [st.due === today() && 'today', !st.chosen && 'schedule is our guess', 'not your money']
+            .filter(Boolean)
+            .join('; ') +
+          ')' +
+          (st.ended ? '. File and mark paid ›' : ''),
+        // fixp1 (p04): the period's filing step (where to file, Mark paid), not the top of Money
+        href: st.ended ? '#/money/stfile.' + st.from : '#/duties',
+        area: 'money',
+        first: soon,
+        dueOn: st.due, // fixp1 (p04): due today or past: first on Today, with a date badge
+      });
+    return out;
+  };
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(A.salesTaxNeeds);
 
   // Anchor 10 (a07): "Close November" was found only by scrolling Money > Last month. From the 1st to the 15th, while
   // last month is open (and the store was open in it), one line on Today goes straight to the Close card.

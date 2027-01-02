@@ -52,6 +52,21 @@
   const worth = (trips, y) => (A.mileValue ? A.mileValue(trips) : trips.reduce((a, x) => a + x.mi, 0) * rateOf(y));
   // 72.5 cents shows as "72.5¢", not a rounded "$0.73" (an accountant checks the rate against the IRS notice).
   const rateTxt = r => +(r * 100).toFixed(1) + '¢';
+  // Jan 1 2027 (round 3): these miles are the first store's own (and the sample's). Another store starts with no buttons
+  // and saves its own places; the three it was given before are left out unless one of its trips went there.
+  const FIRST_PLACES = () => [
+    { n: 'Post office', mi: 2 },
+    { n: 'Bank', mi: 2 },
+    { n: 'Office supply store', mi: 6 },
+  ];
+  const otherStore = () => !!(window.STUBE && window.STUBE.other);
+  const placesShown = () =>
+    T().places.filter(
+      p =>
+        !otherStore() ||
+        !FIRST_PLACES().some(x => x.n === p.n && x.mi === p.mi) ||
+        (S().trips || []).some(x => x.to === p.n),
+    );
   function T() {
     const s = S();
     s.tax = s.tax || {
@@ -81,12 +96,7 @@
         t[k] = [];
       });
     ['trips', 'writeoffs', 'exp'].forEach(k => (s[k] = s[k] || []));
-    if (!t.places.length)
-      t.places = [
-        { n: 'Post office', mi: 2 },
-        { n: 'Bank', mi: 2 },
-        { n: 'Office supply store', mi: 6 },
-      ];
+    if (!t.places.length && !otherStore()) t.places = FIRST_PLACES();
     return t;
   }
   const here = list => list.filter(x => x.site === S().site);
@@ -292,7 +302,7 @@
         h(
           'div',
           { class: 'row' },
-          t.places.map(p =>
+          placesShown().map(p =>
             h(
               'button',
               {
@@ -876,9 +886,15 @@
         h(
           'p',
           { class: 'small muted' },
-          'The standard rate usually changes each January, and sometimes mid-year: in 2026 it is 72.5¢ through June 30 and 76¢ from July 1. Each trip here uses the rate for its date. Type a rate below only if you want your own for all of ' +
+          'The standard rate usually changes each January, and sometimes mid-year: in 2026 it is 72.5¢ through June 30 and 76¢ from July 1; 2027 is 76.5¢. Each trip here uses the rate for its date. Type a rate below only if you want your own for all of ' +
             y +
-            ". If you deduct mileage this way, you usually can't also deduct gas and repairs for that vehicle.",
+            ". If you deduct mileage this way, you usually can't also deduct gas and repairs for that vehicle. Source: ",
+          h(
+            'a',
+            { href: 'https://www.irs.gov/pub/irs-drop/n-27-02.pdf', target: '_blank', rel: 'noopener' },
+            'IRS Notice 2027-02',
+          ),
+          '.',
         ),
         isMgr()
           ? h(

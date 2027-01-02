@@ -207,9 +207,12 @@
   const TEEN_AGENCY = {OH:'Ohio Department of Commerce', WI:'Wisconsin DWD', TX:'Texas Workforce Commission', MN:'Minnesota Department of Labor and Industry',
     MI:'Michigan Department of Labor', IL:'Illinois Department of Labor', IA:'Iowa Division of Labor', IN:'Indiana Department of Labor'};
   A.teenRule = () => { const st = taxState(), nm = st.picked ? st.label : 'your state';
+    // Texas: "A child who is 16 or 17 has no restrictions on the number of hours or times of day they may work" (read Jan 1, 2027)
+    if (st.code === 'TX') return {nm, t:'Texas sets no limit on hours or times of day for 16 and 17 year olds. Dangerous jobs, and driving on public roads for work, are not allowed under 18. Your city may have a curfew.',
+      u:'https://www.twc.texas.gov/programs/wage-and-hour/texas-child-labor-law', link:'Texas rules for workers under 18 ›'};
     return {nm, t:'Check '+nm+'\'s rules for 16 and 17 year olds (hours, late nights, breaks)'+(TEEN_AGENCY[st.code] ? ', set by the '+TEEN_AGENCY[st.code] : '')+'.',
       u:'https://www.dol.gov/agencies/whd/state/child-labor'}; };
-  A.teenLink = () => { const r = A.teenRule(); return A.h('a',{href:r.u,target:'_blank',rel:'noopener',class:'teenlink'}, r.nm+'\'s rules for minors\' hours ›'); };
+  A.teenLink = () => { const r = A.teenRule(); return A.h('a',{href:r.u,target:'_blank',rel:'noopener',class:'teenlink'}, r.link || r.nm+'\'s rules for minors\' hours ›'); };
 
   // Wave 9 (zv323, zv324; council r126 A): one sales tax rate per store, read by every screen (customer orders, Ring
   // up a sale, Money, Today's sales, Set it up for me). Saved in the three places older screens kept it, so they agree.
@@ -218,8 +221,26 @@
     const s = A.state(); site = site || s.site;
     const r = ((((s.register || {}).sites || {})[site] || {}).set || {}).tax,
       c = ((s.cashflow || {})[site] || {}).taxPct, o = ((s.people || {}).margin || {}).taxPct;
-    return [r, c, o].map(num).find(x => x != null) ?? null;
+    return [r, c, o].map(num).find(x => x != null) ?? (noSalesTax(site) ? 0 : null);
   };
+  // Jan 1 2027 (round 3, an Oregon store): states with no sales tax. Nothing to collect or file, so no screen asks for a
+  // rate, a schedule or a due day. Read that day: sos.oregon.gov/business/information-center/pages/relocating-business.aspx
+  // ("Oregon has no sales tax"); revenue.mt.gov/taxes/general-sales-tax; revenue.delaware.gov (Step 4: Gross Receipts
+  // Taxes); gc.nh.gov RSA 78-E:1 ("does not impose a
+  // traditional broad-based sales and use tax"). Alaska is not here: many of its cities have one.
+  // A rate over 0 the owner saved wins (a Montana resort town, a second state's permit).
+  const NO_SALES = ['DE', 'MT', 'NH', 'OR'];
+  const noSalesTax = site => { const s = A.state(), id = site || s.site;
+    if (!NO_SALES.includes(taxState().code)) return false;
+    const own = ((((s.register || {}).sites || {})[id] || {}).set || {}).tax, cf = ((s.cashflow || {})[id] || {}).taxPct, m = ((s.people || {}).margin || {}).taxPct;
+    return ![own, cf, m].some(x => num(x) > 0); };
+  A.noSalesTax = noSalesTax;
+  // "Oregon has no sales tax: nothing to collect, file or pay." Delaware's own tax on sales is the seller's, so it is named.
+  A.noSalesTaxIn = code => NO_SALES.includes(code); // the state alone, whatever rate is saved
+  A.noSalesTaxSay = code => { const c = code || taxState().code;
+    return US[c] + ' has no sales tax, so there is nothing to collect, file or pay for it here.' +
+      (c === 'DE' ? ' Delaware does have a gross receipts tax, which the business pays itself: see revenue.delaware.gov.' : '') +
+      (c === 'MT' ? ' A few Montana resort towns have a tax of their own: ask your city clerk.' : ''); };
   // The rate to use: the saved one. Wave 10 (council r127 A): no store gets a guessed rate, Wisconsin's 5.5% included;
   // with none saved it is null ("can't tell yet") until the owner types or confirms it.
   A.salesTax = site => A.storeTax(site);
@@ -269,15 +290,23 @@
   // Iowa: rule 701-202.1 (monthly from $1,200 of tax a year, else yearly by Jan 31). Michigan: yearly by Feb 28.
   DUE.IA = {day:'last', url:'https://www.legis.iowa.gov/docs/iac/chapter/12-13-2023.701.202.pdf', checked:'Jan 1, 2027', freqs:['month','year'], monQ:300};
   DUE.MI = {day:'20', url:'https://www.michigan.gov/taxes/business-taxes/sales-use-tax', checked:'Jan 1, 2027', yearDay:'02-28', freqs:['month','quarter','year']};
+  // Georgia: "no later than the 20th day of the month following the period", "for most taxpayers ... every month" (most).
+  // Pennsylvania REV-588: monthly and quarterly the 20th; quarterly under $600 a quarter; twice a year (Aug 20, Feb 20)
+  // at $300 a year or less, which one day of the next month can't show, so no half. Vermont: the 25th for all three.
+  DUE.GA = {day:'20', url:'https://dor.georgia.gov/taxes/business-taxes/sales-use-tax/file-pay', checked:'Jan 1, 2027', most:'month'};
+  DUE.PA = {day:'20', url:'https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/businessregistration/documents/rev-588.pdf', checked:'Jan 1, 2027', freqs:['month','quarter','half'], monQ:600};
+  DUE.VT = {day:'25', url:'https://tax.vermont.gov/business/sales-and-use-tax', checked:'Jan 1, 2027', freqs:['month','quarter','year']};
   const DUE_CHECKED = 'Dec 25, 2026';
   // States where no city or county adds a sales tax of its own (the state's rate is the whole rate). Sources in
   // docs/improve/state-tax-sources.md, read Jan 1, 2027.
   const NO_LOCAL = ['CT', 'IN', 'KY', 'ME', 'MD', 'MA', 'MI', 'NJ', 'RI'];
+  // Where only a few places add to the state's rate (pa.gov and tax.vermont.gov, read Jan 1, 2027)
+  const LOCAL_SAY = {PA:'Only Philadelphia (2% more) and Allegheny County (1% more) add to it.', VT:'Some towns add 1%. Counties add nothing.'};
   // What the state's rate is, and whether a place can add to it. '' when no one state rate is known.
   A.stateRateSay = code => { const c = String(code || '').toUpperCase(), b = BASE[c], n = US[c];
     return b == null || !n ? NO_LOCAL.includes(c) ? n + ' has no city or county sales tax, only the state\'s.' : ''
       : !b ? (c === 'AK' ? 'Alaska has no state sales tax. Many cities and boroughs have their own.' : c === 'DE' ? 'Delaware has no state or local sales tax.' : n + ' has no state sales tax.')
-      : NO_LOCAL.includes(c) ? n + ': ' + b + '%. No city or county adds to it.' : n + ': state ' + b + '% + your county or city.'; };
+      : NO_LOCAL.includes(c) ? n + ': ' + b + '%. No city or county adds to it.' : LOCAL_SAY[c] ? n + ': ' + b + '%. ' + LOCAL_SAY[c] : n + ': state ' + b + '% + your county or city.'; };
   // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
   const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',
     license:'Ohio needs a vendor\'s license from your county auditor.'}};
@@ -320,6 +349,8 @@
   // Anchor 15 (a01): the same day for twice-a-year filers, only where the state's source says so (half)
   // w33 (a04): the state's monthly line ({q: tax a quarter, name}) or null where no limit was read on its site
   A.salesMonQ = () => { const ts = taxState(), d = DUE[ts.code]; return d && d.monQ ? {q:d.monQ, name:US[ts.code] || ts.code} : null; };
+  // Jan 1 2027: the schedule most stores there have, where the state's site says so and names no limit (Georgia: monthly)
+  A.salesMost = () => (DUE[taxState().code] || {}).most || '';
   // fixw40 (r01): a yearly return due on its own day of the next year ('02-05' in Minnesota), else '' (the usual day)
   A.salesDueYear = () => (DUE[taxState().code] || {}).yearDay || '';
   A.salesDueHalf = () => { const ts = taxState(); return !!(DUE[ts.code] || {}).half; };
@@ -330,8 +361,40 @@
     return u ? h('a',{class:'small ratelookup', href:u, target:'_blank', rel:'noopener'}, (x.lookup ? 'Look up your rate by address' : 'Your state\'s tax department') + (x.label ? ' (' + x.label + ')' : '') + ' ↗') : null; };
   // fixw40 (r01): state minimum wage per hour, only where read on the state's own labor site (Dec 31, 2026; sources
   // in docs/improve/labor-sources.md). [from, rate] oldest first. Others: the federal $7.25 and "check yours".
+  // Round 3 (Jan 1, 2027): every other state from the US Labor Department's list, in force Jan 1, 2027 (MW_SRC), read that
+  // day. States it lists at the federal figure, or with none or a lower one of their own, are the federal $7.25.
   const MINW = {WI:[['2009-07-24', 7.25]], TX:[['2009-07-24', 7.25]], IL:[['2025-01-01', 15]],
     MN:[['2026-01-01', 11.41], ['2027-01-01', 11.87]], OH:[['2027-01-01', 11.40]], MI:[['2027-01-01', 15]]};
+  const MW_SRC = 'https://www.dol.gov/agencies/whd/mw-consolidated';
+  const LIST27 = {AK:14, AR:11, AZ:15.65, CA:17.4, CO:15.71, CT:17.48, DC:18.4, DE:15, FL:15, HI:16, MA:15, MD:15, ME:15.7, MO:15, MT:11.2, NE:15.26, NJ:16.48,
+    NM:12, NV:12, NY:16, OR:15.55, RI:17, SD:12.3, VA:13.75, VT:14.91, WA:17.73, WV:8.75};
+  Object.keys(LIST27).forEach(k => { MINW[k] = [['2027-01-01', LIST27[k]]]; });
+  ['AL','GA','IA','ID','IN','KS','KY','LA','MS','NC','ND','NH','OK','PA','SC','TN','UT','WY'].forEach(k => { MINW[k] = [['2009-07-24', 7.25]]; });
+  // What the one figure leaves out, from the same list (Oregon's areas: oregon.gov/boli, minimum wage schedule)
+  const MW_NOTE = {OR:'It is $16.80 in the Portland area and $14.55 in nonurban counties, and changes each July 1.', NY:'It is $17.00 in New York City, Long Island and Westchester.',
+    OH:'A store grossing under $419,000 a year may pay the federal $7.25.', MO:'A shop selling under $500,000 a year may be exempt.', NJ:'Small employers: $16.25.',
+    AK:'It changes each July 1.', DC:'It changes each July 1.', MT:'Some very small businesses have a lower one.', NE:'It is for employers of 4 or more.', AR:'It is for employers of 4 or more.',
+    VT:'It is for employers of 2 or more.', WV:'It is for employers of 6 or more at one place.'};
+  A.minWageNote = code => MW_NOTE[String(code || taxState().code || '').toUpperCase()] || '';
+  A.minWageSrc = () => MW_SRC;
+  // Each state's labor office: name and site as the US Labor Department lists them (dol.gov/agencies/whd/state/contacts,
+  // read Jan 1, 2027)
+  const LABOR = {AL:['Department of Labor','www.labor.alabama.gov'],AK:['Department of Labor and Workforce Development','www.labor.state.ak.us'],AZ:['Industrial Commission of Arizona','www.azica.gov'],
+    AR:['Department of Labor and Licensing','www.labor.arkansas.gov'],CA:['Labor and Workforce Development Agency','www.dir.ca.gov'],CO:['Department of Labor and Employment','cdle.colorado.gov/dlss'],
+    CT:['Department of Labor','www.ct.gov/dol'],DE:['Department of Labor','labor.delaware.gov'],DC:['Department of Employment Services','www.does.dc.gov'],FL:['Department of Business and Professional Regulation','www.myfloridalicense.com/DBPR/'],
+    GA:['Department of Labor','dol.georgia.gov'],HI:['Department of Labor and Industrial Relations','www.labor.hawaii.gov'],ID:['Department of Labor','www.labor.idaho.gov'],IL:['Department of Labor','labor.illinois.gov'],
+    IN:['Department of Labor','www.in.gov/dol'],IA:['Division of Labor','www.iowadivisionoflabor.gov'],KS:['Department of Labor','www.dol.ks.gov'],KY:['Education and Labor Cabinet','elc.ky.gov'],
+    LA:['Workforce Commission','www.laworks.net'],ME:['Department of Labor','www.maine.gov/labor'],MD:['Department of Labor','www.labor.maryland.gov'],MA:['Executive Office of Labor and Workforce Development','www.mass.gov/orgs/executive-office-of-labor-and-workforce-development'],
+    MI:['Department of Labor and Economic Opportunity','www.michigan.gov/leo'],MN:['Department of Labor and Industry','www.dli.mn.gov'],MS:['Department of Employment Security','www.mdes.ms.gov'],MO:['Department of Labor and Industrial Relations','www.labor.mo.gov'],
+    MT:['Department of Labor and Industry','www.dli.mt.gov'],NE:['Department of Labor','www.dol.nebraska.gov'],NV:['Department of Business and Industry','labor.nv.gov'],NH:['Department of Labor','dol.nh.gov'],
+    NJ:['Department of Labor and Workforce Development','www.nj.gov/labor/'],NM:['Department of Workforce Solutions','www.dws.state.nm.us'],NY:['Department of Labor','www.labor.ny.gov'],NC:['Department of Labor','www.labor.nc.gov'],
+    ND:['Department of Labor and Human Rights','www.nd.gov/labor'],OH:['Department of Commerce','www.com.ohio.gov'],OK:['Department of Labor','www.oklahoma.gov/labor'],OR:['Bureau of Labor and Industries','www.oregon.gov/boli'],
+    PA:['Department of Labor and Industry','www.pa.gov/agencies/dli'],RI:['Department of Labor and Training','www.dlt.ri.gov'],SC:['Department of Labor, Licensing and Regulation','llr.sc.gov'],SD:['Department of Labor and Regulation','www.dlr.sd.gov'],
+    TN:['Department of Labor and Workforce Development','www.tn.gov/workforce'],TX:['Texas Workforce Commission','www.twc.texas.gov'],UT:['Labor Commission','www.laborcommission.utah.gov'],VT:['Department of Labor','www.labor.vermont.gov'],
+    VA:['Department of Labor and Industry','www.doli.virginia.gov'],WA:['Department of Labor and Industries','www.lni.wa.gov'],WV:['Division of Labor','labor.wv.gov'],WI:['Department of Workforce Development','dwd.wisconsin.gov'],WY:['Department of Workforce Services','dws.wyo.gov']};
+  A.laborOffice = code => { const c = String(code || taxState().code || '').toUpperCase(), l = LABOR[c];
+    return l ? {name:(l[0].includes(US[c]) ? '' : US[c] + ' ') + l[0], url:'https://' + l[1]} : {name:'your state\'s labor office', url:'https://www.dol.gov/agencies/whd/state/contacts'}; };
+  A.laborLink = () => { const o = A.laborOffice(); return h('a',{href:o.url, target:'_blank', rel:'noopener', class:'laborlink'}, o.name + ' ↗'); };
   // {r, from, next: {r, from} | null, label} for the store's state on day d (today), or null when not known
   A.stateMinWage = (code, d) => { const ts = taxState(), c = String(code || ts.code || '').toUpperCase(), l = MINW[c];
     if (!l) return null; d = d || A.isoDay(new Date());
@@ -343,7 +406,166 @@
     const nx = m.next ? f(m.next.r) + ' from ' + dt(m.next.from) : '';
     return (m.r == null ? m.label + '\'s minimum wage goes to ' + nx + '. Your city may be higher.'
       : m.label + '\'s minimum wage is ' + f(m.r) + (nx ? ' (' + nx + ')' : '') + '. Your city may be higher.') +
-      (m.label === 'Ohio' ? ' A store grossing under $419,000 a year may pay the federal $7.25.' : ''); };
+      (A.minWageNote() ? ' ' + A.minWageNote() : ''); };
+  // ---------- other states read their own state, not Wisconsin (Jan 1 2027, round 3) ----------
+  // The lessons, guides, handbook rules and answers were first written for a Wisconsin store. This is the one place that
+  // decides what another state's store reads (a store with no state picked reads "your state"):
+  //   1. SAY: a line with a national version is reworded, naming the store's own state or its own office where we know it.
+  //   2. Any sentence, table row or web address that is still Wisconsin's alone is left out. A list step is never left out
+  //      (ticks are kept by number): it says to ask the state's office instead.
+  // Data files stay as written, so a Wisconsin store sees every word it always did. New Wisconsin-only text needs nothing
+  // more than the word Wisconsin (or its office's name) in the sentence. Undone if the store's state becomes Wisconsin.
+  // Left alone: research sources, the town comparison data, Start a business and Owner duties (they sort by state already).
+  const WI_RX = /Wisconsin|\bWis\. |\bDWD\b|\bDFI\b|\bDATCP\b|\bWWBIC\b|\bOCI\b|\bDOR\b|My Tax Account|BadgerCare|Antigo|Langlade|UCT-101|\bWT-[467]\b|ST-12/,
+    WI_URL = /^https?:\/\/[^/]*(wisconsin|\.wi\.gov|\.wi\.us|wwbic|wislawjournal)/i;
+  const WI_IN = ['SSBasicsData', 'SSLearnData', 'SSGuideData', 'SSReferee', 'SSHeard', 'SSEmergencyData', 'SSSecurityData', 'SSStaySafeData', 'SSChangeLine', 'SSSpaceData', 'SSWhy', 'SSUpkeepData', 'SSRentalData', 'SSStepPics', 'SSMeetingsData', 'SSSitcomData', 'SSPapers', 'SSConnectAI', 'SSCuesLearn', 'SSBackroomLearn'];
+  const WI_SAY = [
+    // business structure, permits and papers
+    [/^File your LLC's Wisconsin annual report with DFI every year: \$25 online \(\$40 on paper\)\. /, 'Have an LLC? Many states want a regular report and a fee. Ask the state office where you registered it what {S} wants, and when. '],
+    [/ and DFI annual report receipts/, ' and any state report receipts'],
+    [/^Wisconsin LLC annual report( \(DFI\))?$/, 'State LLC report'], [/^\$25 online, \$40 paper \(DFI\)$/, 'Each state sets its own fee and date'],
+    [/^\$25 report in Wisconsin; other states differ/, 'Each state sets its own'],
+    [/ \(in Wisconsin: the Department of Financial Institutions\)/, ''], [/^Wisconsin LLC filing online \(DFI\)$/, 'LLC filing with the state'],
+    [/, and Wisconsin's business office warns about/, ', and state offices warn about'],
+    [/^Fees and office names here are Wisconsin's[^.]*\./, 'Each state has its own fees and office names.'],
+    // insurance, building, theft
+    [/^Wisconsin insurance help line$/, 'Insurance help'], [/^OCI complaints: 1-800-236-8517$/, 'Your state\'s insurance department takes complaints at no cost'],
+    [/^OCI insurance complaints$/, 'Insurance complaints'], [/^1-800-236-8517$/, 'Your state\'s insurance department'],
+    [/the Wisconsin Office of the Commissioner of Insurance \(OCI\)/g, 'your state\'s insurance department'], [/^OCI \(free\)$/, 'Your state\'s insurance department (free)'],
+    [/^Wisconsin requires it once you have 3 employees.*$/, 'Your state sets when you need it; some start at the first employee. Ask {LAB}'],
+    [/Snow and ice: Wisconsin owners are expected to keep walks safe\./, 'Snow and ice: many places expect owners to keep walks safe.'],
+    [/ \(Wisconsin bills come in December; first payment by January 31, or installments\)/, ' (they are printed on the bill)'],
+    [/^Wisconsin civil recovery from a shoplifter$/, 'Getting paid back by a shoplifter'], [/^The goods' value \+ up to \$500 \(minors \$300\).*$/, 'Each state sets what a store can claim. Ask the police or a lawyer'],
+    [/^Stopping a shoplifter: what Wisconsin allows$/, 'Stopping a shoplifter: each state has its own rule'],
+    [/^Wisconsin law lets a merchant or adult employee.*$/, 'Each state has its own rule on whether a store may hold a suspected shoplifter, and for how long. Getting it wrong can hurt someone or get the store sued, so ask the police what {S} allows before you need to know.'],
+    [/^Wisconsin does let a store hold.*?\(943\.50\(3\)\)\. /, 'States differ on whether a store may hold someone. '],
+    [/^Wisconsin (lets a merchant|lets a merchant or adult employee) .*$/, 'States differ on whether a store may hold a suspected shoplifter.'],
+    [/^Wisconsin law does let a store hold a suspected shoplifter[^.]*\./, 'States differ on whether a store may hold a suspected shoplifter.'],
+    [/^Wisconsin allows a reasonable detention, but/, 'Some states let a store hold someone, but'],
+    [/In Wisconsin you can send a civil demand to an adult, or to a child's parents, for the value plus a capped penalty\. No conviction is needed\. Other states set different amounts and steps, so check yours first\./, 'Many states let a store ask for the value, and sometimes more, in a letter. Each sets its own amounts and steps, so check yours first.'],
+    [/^Wisconsin lets a store sue a shoplifter.*$/, 'A store can often sue a shoplifter for what was taken. Each state sets the amounts.'],
+    // taxes and records
+    [/^Wisconsin: repealed, none since the January 1, 2024 assessment\. Some other states/, 'Some states'],
+    [/,? ?(but )?Wisconsin does not allow bonus depreciation but does follow federal Section 179\.?/g, ' Your state may have its own rule'],
+    [/ \(Wisconsin's rule; the federal period is usually 3\)/, ' (the federal period is usually 3; states set their own)'], [/States can go back further: Wisconsin usually has four years\./, 'States can go back further.'],
+    [/the IRS usually has 3 years, Wisconsin usually has 4, and other states set their own/, 'the IRS usually has 3 years, and states set their own'], [/\(IRS usually 3, Wisconsin usually 4; check your state\)/, '(IRS usually 3; check your state)'],
+    [/^Wisconsin DOR \(free\), \(608\) 266-2776$/, '{DOR} (free)'], [/\(income \+ self-employment \+ Wisconsin\)/, '(income + self-employment + an example state tax)'],
+    [/\(federal plus Wisconsin\)/, '(federal plus any state income tax)'], [/5\.3% Wisconsin/g, 'an example 5.3% state tax'], [/5\.3 percent Wisconsin/g, 'an example 5.3 percent state tax'], [/a 12% federal and an example 5\.3% state tax bracket/, 'a 12% federal and an example 5.3% state rate'],
+    // people
+    [/^DWD \(free\); payroll service$/, '{LAB} (free); payroll service'], [/DWD has a separate page for sole proprietors and LLC members we did not open\./, 'each state has its own rule.'],
+    [/^Wisconsin minimum wage$/, '{S\'s} minimum wage'], [/^\$7\.25 an hour, the same as federal, unchanged since 2009$/, '{MIN}'], [/^Nearby on Jan 1, 2027$/, 'Some others on Jan 1, 2027'], [/; not Wisconsin$/, ''],
+    [/Payroll taxes, workers' comp \(Wisconsin: from \$500 a quarter; other states differ\)/, 'Payroll taxes, workers\' comp (your state sets when)'],
+    [/ \(Wisconsin DWD; EEOC\)/, ' (EEOC)'], [/^Who Wisconsin's law covers$/, 'Who the law covers'], [/^Wisconsin Equal Rights Division, \(608\) 266-6860\.$/, '{LAB}, or the EEOC.'],
+    [/, but Wisconsin has its own rules against punishing wage complaints/, ', but many states have their own rules against punishing wage complaints'],
+    [/^Wisconsin, like most states, is at-will \(Montana is not, once probation ends\)/, 'Most states are at-will (Montana is not, once probation ends)'], [/\(in Wisconsin, the Department of Workforce Development\)/, '({LAB})'],
+    [/In Wisconsin the law can require this when 3 or more of us are working and no public restroom is close by\./, 'Some states require this for certain medical needs, so the owner should check {S\'s} rule.'],
+    [/Outside Wisconsin, ask for your state's sales tax exemption form, filled in and signed; not sure it's right, ring it up with tax and tell the owner\.[\s\S]*$/, 'Ask for {S\'s} sales tax exemption form, filled in and signed, and keep a copy. Not sure it\'s right? Ring it up with tax and tell the owner.'],
+    [/ \(Wisconsin DOR, S-211 instructions\)/, ''],
+    // help and money
+    [/^Wisconsin has free business help most owners never use\./, 'There is free business help in every state that most owners never use.'], [/Wisconsin's Small Business Development Center gives/, 'Your state\'s Small Business Development Center gives'],
+    [/the Wisconsin SBDC \(free, confidential consulting\), SCORE \(free mentors\), and WWBIC \(loans and free training, statewide\)/, 'your Small Business Development Center, or SBDC (free, confidential advice), and SCORE (free mentors)'],
+    [/the Wisconsin SBDC \(wisconsinsbdc\.org\)/, 'your nearest SBDC (americassbdc.org finds it)'], [/The Wisconsin SBDC/g, 'Your state\'s SBDC'], [/^Wisconsin SBDC$/, 'Your SBDC'],
+    [/Wisconsin's State Bar runs a lawyer referral service\./, 'Many state bars have a lawyer referral service.'], [/the SBDC \(free\) or WWBIC/, 'the SBDC (free)'], [/\(SBA, WWBIC, CDFIs\)/, '(SBA, CDFIs)'],
+    [/ \(Covering Wisconsin, or HealthCare\.gov's "find local help"\)/, ' (HealthCare.gov\'s "find local help")'],
+    [/^BadgerCare \(Wisconsin\), adults and parents$/, 'Medicaid: your state sets the line'],
+    [/In Wisconsin it comes in three tiers, set by your household income: BadgerCare \(free state coverage\) for adults up to the poverty line and kids up to about three times it; Marketplace/, 'It depends on your household income: your state\'s Medicaid at the low end (each state sets its own line), Marketplace'],
+    // safety and the law
+    [/^Protecting yourself: options and Wisconsin law$/, 'Protecting yourself: options, and your state\'s law'], [/the Wisconsin rules, side by side/, 'what to ask about {S\'s} rules'], [/^A Wisconsin lawyer before/, 'A lawyer in your state before'],
+    [/is a felony in Wisconsin, even/, 'is a serious crime in many states, even'], [/Recording conversations you're not part of is a felony in Wisconsin\./, 'Recording conversations you\'re not part of can be a crime.'], [/^In Wisconsin, recording talk you're not part of is a felony\./, 'Recording talk you\'re not part of can be a crime.'],
+    [/\(a crime in Wisconsin\)/, '(a crime)'], [/We found no Wisconsin rule on how long a store keeps video\./, 'We don\'t know of a rule in your state on how long a store keeps video.'], [/We found no Wisconsin rule on how long a store must keep video; 30/, 'Your state may have a rule on how long a store keeps video; 30'],
+    [/We found no Wisconsin law that requires a sign for video in a store's open areas\./, 'Your state may have a rule about camera signs, so a sign is the safe choice.'], [/no Wisconsin rule sets how long/, 'check if your state sets how long'],
+    [/^No Wisconsin law stops a store from posting its own video\./, 'Posting your own video has risks.'],
+    [/Wisconsin's lodging rule asks/g, 'a lodging rule in your state may ask'], [/Wisconsin's lodging rule says it/, 'a lodging rule in your state may say it'], [/Wisconsin's lodging rule says close/, 'the careful way is to close'], [/Smoking anything is banned inside Wisconsin stores, and the law asks the store to tell the smoker to stop or leave, and to call police if they refuse\./, 'Many states ban smoking inside stores. Ask the smoker to put it out or step outside.'],
+    [/Never because of race, color, religion or creed, sex, sexual orientation, disability, national origin or ancestry \(Wisconsin's list\)\./, 'Never because of race, color, religion, sex, sexual orientation, disability or where someone is from.'],
+    // used goods, resale and vendors (the S-211 words are RESALE's, above)
+    [/ \(for Wisconsin, your S-211\)/, ''], [/ \(Wisconsin: (your |form )?S-211\)/g, ''], [/^Your Wisconsin seller's permit/, 'Your seller\'s permit'], [/(type|Type) your Wisconsin seller's permit/, '$1 your seller\'s permit'],
+    [/, state WI\.$/, ' and your state.'], [/^Choose Wisconsin and type Resale\.$/, 'Choose your state and type Resale.'], [/\(in Wisconsin most grocery food is; books, gifts, candy and soda are not\)/, '(your state\'s tax site lists what is)'],
+    [/^In Wisconsin, books, magazines and most gifts are taxable when you sell them\.$/, 'Your state decides what is taxed when you sell it.'], [/^Wisconsin taxes books, magazines, candy and soft drinks; most other grocery food is exempt\.$/, 'Your state decides what is taxed: many leave most grocery food out.'],
+    [/^Search your county name plus "GIS parcel map" \(in Wisconsin: the statewide parcel map below\)\./, 'Search your county name plus "GIS parcel map".'], [/^ACD Distribution \(Wisconsin\)$/, 'ACD Distribution'],
+    [/^Wisconsin has its own rules too/, 'Your state may have its own rules too'], [/about Wisconsin law/, 'about federal law and one state\'s'],
+    [/^Wisconsin asks how many/, 'A license form may ask how many'],
+    // the comic strips, the papers list and the what-if calculators
+    [/^Easy\. Wisconsin!$/, 'Easy. {SHOP}!'], [/ in a hundred-year-old building in Wisconsin/, ' in a hundred-year-old building'], [/the SBDC or WWBIC \(both free\)/, 'the SBDC (free)'],
+    [/Wisconsin pays experts to help shops like yours\./, 'Every state has experts who help shops like yours.'], [/^Wisconsin has free business help/, 'There is free business help'],
+    [/ \(Wisconsin renews every two years for \$10; other states differ: check yours\)/, ''], [/^Wisconsin mails the permit after you register online \(BTR\)\. .*$/, 'Register on your state\'s tax site and keep the permit it gives you. Lost it? {DOR} can send another.'],
+    [/^In Wisconsin, the Department of Financial Institutions \(DFI\) keeps it\. .*$/, 'The state office where you formed your LLC keeps it, often the Secretary of State. Look up your LLC there and order a copy, or find the one it sent when you filed.'],
+    [/puzzle of Antigo/, 'puzzle of our town'], [/a rough Wisconsin guess/, 'a rough guess'], [/A rough Wisconsin 2027 guess/, 'A rough 2027 guess'], [/\(federal and Wisconsin, never/, '(income tax only, never'], [/in many Wisconsin counties/, 'in many counties'],
+    [/2027 Wisconsin rules\. HealthCare\.gov and access\.wisconsin\.gov give/, '2027, with Wisconsin\'s, as an example. HealthCare.gov gives'], [/\(WT-4 in Wisconsin\)/, '(if yours has one)'],
+    [/^Required in Wisconsin once you .*$/, 'Each state sets when you need it. Ask {LAB}.'], [/^Wisconsin requires workers' comp once you pay \$500 in wages in a quarter, so it starts almost at once\.$/, 'Most states want workers\' comp from the first hires, so ask before the first day.'],
+    [/^Today's Wisconsin rules$/, 'Federal rules today'], [/ Wisconsin has none today$/, ''], [/^A health, retirement or leave rule\. None is required of a shop this size in Wisconsin today$/, 'A health, retirement or leave rule. Check if your state has one'], [/ Wisconsin does not\. Counted as/, ' Counted as'],
+    [/Sources: Wisconsin DWD minimum wage page, /, 'Sources: US Department of Labor, '],
+    [/Wisconsin generally bans selling below cost, but clearance sales, damaged goods and matching a direct competitor's price are exceptions: run it as a real clearance sale and say so\. Other states have their own rules\./, 'Some states limit selling below cost, often with an exception for clearance sales: run it as a real clearance sale and say so.'],
+    [/^Holding someone is legal in Wisconsin\. Getting it wrong is what costs you\.$/, 'Holding someone and getting it wrong is what costs you.'], [/Wisconsin lets a store sue for what was taken plus damages\./, 'many stores can ask to be paid back.'],
+    [/^What a properly formed Wisconsin business must buy to stay valid$/, 'What a properly formed business must buy to stay valid'],
+    [/; (Wisconsin still \$600|\$600 for Wisconsin)\)/, '; your state may differ)'], [/; Wisconsin \$600; other states set their own/, '; states set their own'], [/ In Wisconsin, disability law covers employers with even one employee\./, ' Some states\' disability laws cover even the smallest shops.'],
+  ];
+  const WI_KEEP = /in Middleton, Wisconsin|is a Wisconsin game distributor|order dice from Wisconsin|A Wisconsin bookstore owner who moved|uses Wisconsin rules|Wisconsin's, as an example/; // where a vendor or a story is from, or a worked example that says whose rules it uses
+  let wiUndo = null, wiFor = '';
+  function stateWords(){
+    const ts = taxState(), nm = ts.picked && US[ts.code] ? US[ts.code] : '', lab = A.laborOffice(), m = A.stateMinWage();
+    const fill = {"{S}":nm || 'your state', '{SHOP}':nm || 'A shop', "{S's}":(nm || 'your state') + '\'s', '{LAB}':lab.name, '{DOR}':nm ? nm + '\'s tax department' : 'your state\'s tax department',
+      '{MIN}':m && m.r ? '$' + m.r.toFixed(2) + ' an hour.' + (A.minWageNote() ? ' ' + A.minWageNote() : '') + ' Your city may be higher' : 'The federal $7.25 an hour, or more if your state sets one'};
+    const put = s => s.replace(/\{[A-Z]+('s)?\}/g, x => fill[x] || x), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    // the rest of a text once Wisconsin's own sentences are out ('' when nothing is left)
+    const say = s => { if (/^https?:/.test(s)) return WI_URL.test(s) ? '' : s;
+      if (!WI_RX.test(s) && !/S-211/.test(s) || WI_KEEP.test(s)) return s;
+      let t = s; for (const [re, to] of WI_SAY) if (re.test(t)) t = put(t.replace(re, to)).replace(/^[a-z]/, c => /^[a-z]/.test(s) ? c : c.toUpperCase());
+      t = A.resaleSay(t);
+      return WI_RX.test(t) ? cap(t.split(/(?<=[.?!])\s+(?=["(A-Z0-9])/).filter(x => !WI_RX.test(x)).join(' ')) : t; };
+    return {say, ask:'Ask ' + lab.name + ' or your state\'s tax department what ' + (nm || 'your state') + ' wants here.'};
+  }
+  A.stateSay = s => typeof s !== 'string' || !WI_RX.test(s) || taxState().wi ? s : stateWords().say(s);
+  function wiOff(){ (wiUndo || []).reverse().forEach(([o, k, was, now]) => { if (o[k] === now) o[k] = was; }); wiUndo = null; }
+  function stateLayer(){
+    const ts = taxState(), key = ts.wi ? 'WI' : ts.code || '?';
+    if (key !== wiFor){ wiOff(); wiFor = key; }
+    if (ts.wi) return;
+    const W = stateWords(), lab = () => A.laborOffice(), nmOf = () => ts.picked && US[ts.code] || ''; wiUndo = wiUndo || [];
+    const put = (o, k, v) => { if (o[k] === v) return; wiUndo.push([o, k, o[k], v]); o[k] = v; };
+    const gone = Symbol('gone'), seen = new Set();
+    // returns gone when nothing of x is left to show
+    const fix = (x, steps) => {
+      if (typeof x === 'string'){ const t = W.say(x); return t === x ? x : t || (steps ? W.ask : gone); }
+      if (!x || typeof x !== 'object' || x instanceof RegExp || seen.has(x)) return x;
+      seen.add(x);
+      if (Array.isArray(x)){
+        // a fact and its value, or a table row: a label or a source that is Wisconsin's takes the whole row with it
+        const row = x.length > 1 && x.length < 6 && x.every(y => typeof y === 'string' || typeof y === 'number') && typeof x[0] === 'string' && x[0].length < 400;
+        const out = x.map((y, i) => fix(y, steps));
+        if (out.every((y, i) => y === x[i])) return x;
+        if (row && !steps && (out[0] === gone || out[1] === gone)) return gone;
+        return row && !steps ? out.map(y => y === gone ? '' : y) : out.filter(y => y !== gone);
+      }
+      if (Object.getPrototypeOf(x) !== Object.prototype) return x;
+      for (const k of Object.keys(x)){ if (['wi', 'id', 'href', 'art', 'match', 'url'].includes(k) || k === 'src' && typeof x[k] === 'string') continue;
+        const d = Object.getOwnPropertyDescriptor(x, k); if (!d || d.get || !d.writable) continue;
+        const v = fix(x[k], ['steps', 'items', 'simple', 'guided'].includes(k)); if (v !== x[k]) put(x, k, v === gone ? Array.isArray(x[k]) ? [] : '' : v); }
+      // an item whose own words are all gone goes with them, and a heading with nothing left under it
+      const under = ['p', 'list', 'table'].filter(k => Array.isArray(x[k]));
+      if (under.length && 't' in x && !x.steps && under.every(k => !x[k].length)) return gone;
+      return ('t' in x && x.t === '') || ('q' in x && x.q === '') ? gone : x; };
+    // lessons first: one that left something out says whom to ask. The ones with the S-211 in them are A.resaleLesson's.
+    const LS = (window.SSBasicsData || {}).lessons || {};
+    for (const id of Object.keys(LS)){ const l = LS[id]; if (!l || /S-211/.test(JSON.stringify(Object.assign({}, l, {wi:0, st:0})))){ seen.add(l); continue; }
+      const n = wiUndo.length; fix(l); if (wiUndo.length === n || l.ownState) continue;
+      put(l, 'ownState', true);
+      put(l, 'unsure', (l.unsure || []).concat((nmOf() || 'Your state') + ' has its own rules here. Ask ' + lab().name + ' about pay and hiring, and your state\'s tax department about taxes.')); }
+    for (const n of WI_IN){ const root = window[n]; if (root && typeof root === 'object') fix(root); }
+    const P = ((window.SSGuideData || {}).guides || {}).permit;
+    if (P && !P.ownState){ const x = A.stateTaxHelp(ts.code), nm = ts.picked && x.label ? x.label : '';
+      const set = o => Object.keys(o).forEach(k => put(P, k, o[k])); put(P, 'ownState', true);
+      set({name:'Seller\'s permit (' + (nm || 'your state') + ')', apply:x.site ? {url:x.site, t:(nm || 'Your state') + '\'s tax site'} : null, more:null, sources:x.site ? [x.site] : [], unsure:[],
+        fields:[['Seller\'s permit number / sales tax number / state tax ID', 'The permit your state sent you, or your account on your state\'s tax site.'], ['State of issue', nm || 'Your state']],
+        steps:noSalesTax() ? [A.noSalesTaxSay() + ' A vendor asks for a resale or tax number? Tell them your state has no sales tax, and ask what they take instead.'] : [x.site ? {t:'Open ' + (nm || 'your state') + '\'s tax site and look for "register a business" or "sales tax permit":', url:x.site} : 'Pick your state in Settings > Business details, then open its tax site and look for "sales tax permit".',
+          'Have your EIN ready. Your state says what it costs and how long it takes.', 'Keep the permit number. Ask if your state wants the permit posted where customers can see it.', 'Type its number into Settings > Business details.']}); }
+  }
+  A.stateLayer = stateLayer;
+  let layerT = 0;
+  const layer = () => { try { stateLayer(); } catch(e){ console.error(e); } };
+  document.addEventListener('ss-facts', layer);
+  // the content files arrive after this one: each is read once it is in (later.js adds them as scripts)
+  document.addEventListener('load', e => { if (e.target && e.target.tagName === 'SCRIPT' && /(-data|\/sitcom-[a-z-]+)\.js/.test(e.target.src || '')){ clearTimeout(layerT); layerT = setTimeout(layer, 30); } }, true);
+
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));

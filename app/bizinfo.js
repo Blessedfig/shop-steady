@@ -85,6 +85,27 @@
       h('option', { value: '' }, 'Pick one'),
       ...(v && !ENTITY.includes(v) ? [v] : []).concat(ENTITY).map(x => h('option', { value: x, selected: x === v }, x)),
     );
+  // The same answer runs Owner duties (which tax returns apply), which asked again after it was saved here. An answer
+  // given there stays; both are the owner's alone.
+  const ENTITY_DUTY = [
+    [/^sole prop/i, 'sole', ''],
+    [/^(single-member llc|llc \(single member\))/i, 'llc', 'one'],
+    [/^llc \(more than one/i, 'llc', 'more'],
+    [/^s corp/i, 'corp', ''],
+  ];
+  function entityToDuties(type, sid, changed) {
+    const m = ENTITY_DUTY.find(x => x[0].test(type || '')),
+      s = A.state();
+    if (!m || s.tier !== 'owner' || !window.SSDuties) return;
+    s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
+    const d = (s.duties[sid] = s.duties[sid] || {}),
+      a = (d.a = d.a || {});
+    if (a.entity && !changed) return;
+    if (a.entity === m[1] && (!m[2] || a.owners === m[2])) return;
+    a.entity = m[1];
+    if (m[2]) a.owners = m[2];
+    A.save();
+  }
   const DEMO = {
     legal_name: 'Sample Books LLC',
     dba: 'Sample Books',
@@ -158,6 +179,7 @@
       rate.value = n == null ? '' : A.storeTax(sid);
       said.textContent = n == null ? 'Cleared.' : '✓ Saved: sales tax ' + A.storeTax(sid) + '%. Money uses it too.';
     };
+    if (A.noSalesTax && A.noSalesTax(sid)) said.textContent = A.noSalesTaxSay();
     rate.addEventListener('change', () => keep(rate.value === '' ? null : +rate.value));
     const sug = r0 == null && A.taxSuggest ? A.taxSuggest(n => (keep(n), sug && sug.remove())) : null;
     v.append(
@@ -230,6 +252,8 @@
       p = r.data || {};
       const l = await A.sb.rpc('business_profile_log', { p_limit: 30 });
       log = (l.data || []).filter(x => x.site !== 'app');
+      // saved here before Owner duties read it
+      if (A.state().site === A.D.SITES[0].id) entityToDuties(p.entity_type, A.state().site, false);
     }
     body.replaceChildren();
     dirty = false;
@@ -472,6 +496,7 @@
         rate.value = n == null ? '' : A.storeTax(sid);
         said.textContent = n == null ? 'Cleared.' : '✓ Saved: sales tax ' + A.storeTax(sid) + '%. Money uses it too.';
       };
+      if (A.noSalesTax && A.noSalesTax(sid)) said.textContent = A.noSalesTaxSay();
       rate.addEventListener('input', e => e.stopPropagation()); // saves by itself, so the form's Save isn't asked for
       rate.addEventListener('change', () => {
         const n = rate.value === '' ? null : +rate.value;
@@ -549,6 +574,7 @@
           return toast(err.message);
         }
         saveName(out.dba, sid);
+        if (first) entityToDuties(out.entity_type, sid, out.entity_type !== raw.entity_type);
         const keep = Object.assign({}, out);
         if (!first) PER.forEach(k => (keep[k] = raw[k] ?? ''));
         A.state().bizDemo = keep;
@@ -556,6 +582,7 @@
         return done('Demo: saved' + (many ? ' for ' + here.name : ''));
       }
       saveName(out.dba, sid);
+      if (first) entityToDuties(out.entity_type, sid, out.entity_type !== raw.entity_type);
       // the shared record keeps the first store's own details; another store's go to its own facts only
       const send = Object.assign({}, out);
       if (!first) PER.forEach(k => (send[k] = raw[k] ?? ''));

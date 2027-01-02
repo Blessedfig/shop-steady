@@ -80,6 +80,16 @@
   };
 
   // ---------- helpers ----------
+  // Wisconsin's own lines are reworded or left out for another state's store (A.stateSay, facts.js)
+  // and a margin or average sale nobody typed is called a guess, not "your" (GUESS is set when a tool opens)
+  let GUESS = {};
+  const own = s => {
+    let t = window.SSApp && SSApp.stateSay ? SSApp.stateSay(s) : s;
+    if (GUESS.margin)
+      t = t.replace(/^At your (\d+)% margin/, 'At a $1% margin (a guess: type yours under Your numbers)');
+    if (GUESS.avgSale) t = t.replace(/ more (\$\d+) sales /, ' more sales at $1 each (a guess too) ');
+    return t;
+  };
   function h(tag, attrs, ...kids) {
     const e = document.createElement(tag);
     if (attrs)
@@ -95,7 +105,7 @@
       }
     for (const c of kids.flat(9)) {
       if (c == null || c === false) continue;
-      e.append(c.nodeType ? c : document.createTextNode(String(c)));
+      e.append(c.nodeType ? c : document.createTextNode(own(String(c))));
     }
     return e;
   }
@@ -710,7 +720,7 @@
                 ' to $12 a month per person.'
               : 'About $' +
                 RATES.payrollPer +
-                ' to $12 a month for one more person. You already pay the base fee (about $40 to $80 a month).') +
+                ' to $12 a month for one more person. If you pay a service already, its base fee (about $40 to $80 a month) stays the same.') +
               ' It files the taxes and W-2s for you. Prices checked Jan 2027.',
             'cost',
             3,
@@ -1576,6 +1586,7 @@
             ': up to $' +
             RATES.s179.toLocaleString('en-US') +
             " a year, and it can't create a loss. " +
+            (RATES.year === 2027 ? 'Source: IRS Rev. Proc. 2026-35. ' : '') +
             // wave 10 (zv331 #3): Wisconsin's rule only for a Wisconsin store
             (!window.SSApp || !SSApp.taxState || SSApp.taxState().wi
               ? 'Wisconsin follows Section 179 but not bonus depreciation.'
@@ -2747,6 +2758,10 @@
     // the store's own margin and average sale win, unless the owner typed their own
     if (st.margin && !touched.has('margin')) s.margin = Math.round(st.margin);
     if (st.avgSale && !touched.has('avgSale')) s.avgSale = Math.round(st.avgSale);
+    const setGuess = () => {
+      GUESS = { margin: !st.margin && !touched.has('margin'), avgSale: !st.avgSale && !touched.has('avgSale') };
+    };
+    setGuess();
     let kind = kinds.includes(opts.start) ? opts.start : kinds[0],
       per = 'month';
     const vals = {};

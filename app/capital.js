@@ -921,7 +921,7 @@
   const owedSaid = () => { const s = S(); s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
     const d = (s.duties[s.site] = s.duties[s.site] || {}); return (d.lpOwed = d.lpOwed || {}); };
   const owedBtn = (k, redraw) => h('button', {class:'btn sm ghost', type:'button', onclick:() => { owedSaid()[k] = true; A.save(); redraw(); }}, 'No, still owed');
-  function retDue(y){ let d = (+y + 1) + '-04-15'; while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1); return d; }
+  function retDue(y){ return A.bizDay((+y + 1) + '-04-15'); }
   function fileAsk(x, redraw){
     const amt = h('input', {type:'number', step:'0.01', min:'0', class:'lr-in', placeholder:'0', 'aria-label':'Paid with the ' + x.y + ' return ($)'});
     const say = v => { filedAll()[x.y] = v; A.save(); redraw(); };

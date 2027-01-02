@@ -260,7 +260,7 @@
     if (rate >= MINW){ // at or over the federal minimum: under the store's own state's, where we have read it (facts.js)
       const m = A.stateMinWage ? A.stateMinWage('', start > today() ? start : today()) : null;
       if (tipped || !m || !(m.r > rate)) return {};
-      return confirm(money(rate)+'/h is below '+m.label+'\'s minimum wage of '+money(m.r)+'. '+(m.label === 'Ohio' ? 'A store grossing under $419,000 a year may pay less. ' : 'Some teens, new hires or people who get tips may be paid less: check your state\'s labor office. ')+'Save it anyway?') ? {} : null; }
+      return confirm(money(rate)+'/h is below '+m.label+'\'s minimum wage of '+money(m.r)+'. '+(A.minWageNote() ? A.minWageNote()+' ' : '')+'Some teens, new hires or people who get tips may be paid less: check with '+A.laborOffice().name+'. '+'Save it anyway?') ? {} : null; }
     const wi = A.taxState && A.taxState().wi, until = addDays(start || today(), 90);
     // Wisconsin: $2.13 only as the tipped opportunity wage (under 20, first 90 days), else $2.33
     if (tipped && rate >= 2.13) return confirm('Tipped wage: '+money(rate)+'/h is allowed '+(!wi ? 'federally (at least $2.13/h)' : rate >= 2.33 ? 'in Wisconsin (at least $2.33/h)'
@@ -2241,7 +2241,7 @@
   function lowPayLine(){ if (sharedDevice()) return null; const m = A.stateMinWage && A.stateMinWage(), min = Math.max(MINW, (m && m.r) || 0), st = m && m.r > MINW;
     const L = active().filter(p => p.tier !== 'owner' && !payOf(p).tipped && !oppLeft(p) && rateOf(p) > 0 && rateOf(p) < min); if (!L.length) return null;
     return h('p',{class:'msg warn lowpay'}, h('b',null, 'Below '+(st ? m.label+'\'s' : 'the federal')+' minimum wage of '+money(min)+': '), L.map(p => bareN(p.n)+' ('+money(rateOf(p))+')').join(', ')+'. ',
-      st ? (m.label === 'Ohio' ? 'A store grossing under $419,000 a year may pay less. ' : 'Some teens, new hires or people who get tips may be paid less: check your state\'s labor office. ') : '', 'Tap Change pay under their name.'); }
+      st ? (A.minWageNote() ? A.minWageNote()+' ' : '')+'Some teens, new hires or people who get tips may be paid less: check with '+A.laborOffice().name+'. ' : '', 'Tap Change pay under their name.'); }
   // the cash quiz stops people who already know the drawer on their first day; only the owner can say so (till.js)
   const trainedLine = () => { if (S().tier !== 'owner' || !A.drawerOn() || !A.tillTrainBadge || !A.VIEWS.cashtrain) return null;
     return active().some(p => p.tier !== 'owner' && A.tillTrainBadge(p.n, p.tier)) ? h('p',{class:'small trainedline'}, 'Someone already knows how to count a cash drawer? ', h('a',{href:'#/cashtrain'}, 'Mark them as trained ›'), ' Otherwise they take a 5-minute quiz first.') : null; };

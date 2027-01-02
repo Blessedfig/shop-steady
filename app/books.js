@@ -308,8 +308,8 @@
     2025: { mile: 0.7, s179: 2500000, s179out: 4000000, nec: 600 },
     // The IRS raised the 2026 rate mid-year: 72.5 cents to June 30, 76 cents from July 1 (irs.gov standard mileage rates).
     2026: { mile: 0.725, mileLater: ['07-01', 0.76], s179: 2560000, s179out: 4090000, nec: 2000 },
-    // Rev. Proc. 2026-35. The 2027 mileage rate was not out on Dec 24, 2026: the last known rate stands in, and says so.
-    2027: { mile: 0.76, mileWait: true, s179: 2640000, s179out: 4230000, nec: 2100 },
+    // Rev. Proc. 2026-35; mileage Notice 2027-02 (irs.gov/pub/irs-drop/n-27-02.pdf), read Jan 1, 2027; 1099: Publication 15 (2027).
+    2027: { mile: 0.765, s179: 2640000, s179out: 4230000, nec: 2100 },
   };
   const yr = y =>
     YEARLY[y] ||
@@ -4743,10 +4743,7 @@
   }
   // The four estimated tax payments for tax year y (a weekend date moves to Monday).
   function taxDates(y) {
-    const bump = d => {
-      while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1);
-      return d;
-    };
+    const bump = d => A.bizDay(d);
     // end: the day after the months the payment is for (Q1 is Jan to Mar, Q2 Apr and May, Q3 Jun to Aug, Q4 Sep to Dec)
     return [
       [1, y + '-04-15', y + '-04-01'],
@@ -6327,55 +6324,56 @@
           : l.length + ' payments: ' + ys.map(y => l.filter(q => q.y === y).length + ' for ' + y).join(', '),
     };
   }
-  if (window.SSAreas && SSAreas.needs)
-    SSAreas.needs.unshift(() => {
-      if (!isOwner()) return [];
-      const t = isoDay(new Date()),
-        n = nextTaxDate(t),
-        d = dueMemo.d && dueMemo.d.date === n.date ? dueMemo.d : null;
-      dueRefresh(n);
-      // Anchor 12 (a02): overdue estimated tax leads Needs you, with its amount (Money says "Missed…")
-      const od = d ? overdue() : { amt: 0 },
-        late =
-          od.amt > 0
-            ? [
-                {
-                  t:
-                    'Estimated tax past due: about ' +
-                    usd(od.amt) +
-                    ' (' +
-                    od.say +
-                    '). Paying now stops the penalty growing.',
-                  href: '#/money',
-                  area: 'money',
-                  first: true,
-                  dueOn: od.date,
-                },
-              ]
-            : [];
-      if (!owes(d, n) && n.date > A.addDays(t, 24)) return late;
-      // fixw42 (b03): not open yet, nothing owed: a calm line at the end, not a tax date at the top
-      if (!owes(d, n) && notOpenYet())
-        return late.concat([
-          {
-            t: 'No income tax to pay before you open. It starts after your first sales.',
-            href: '#/money',
-            area: 'money',
-            last: true,
-          },
-        ]);
+  const taxNeeds = () => {
+    if (!isOwner()) return [];
+    const t = isoDay(new Date()),
+      n = nextTaxDate(t),
+      d = dueMemo.d && dueMemo.d.date === n.date ? dueMemo.d : null;
+    dueRefresh(n);
+    // Anchor 12 (a02): overdue estimated tax leads Needs you, with its amount (Money says "Missed…")
+    const od = d ? overdue() : { amt: 0 },
+      late =
+        od.amt > 0
+          ? [
+              {
+                t:
+                  'Estimated tax past due: about ' +
+                  usd(od.amt) +
+                  ' (' +
+                  od.say +
+                  '). Paying now stops the penalty growing.',
+                href: '#/money',
+                area: 'money',
+                first: true,
+                dueOn: od.date,
+              },
+            ]
+          : [];
+    if (!owes(d, n) && n.date > A.addDays(t, 24)) return late;
+    // fixw42 (b03): not open yet, nothing owed: a calm line at the end, not a tax date at the top
+    if (!owes(d, n) && notOpenYet())
       return late.concat([
         {
-          t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
-          href: d && d.unsure ? (unpaidSup().length ? '#/bills' : '#/books') : '#/ownerpay',
+          t: 'No income tax to pay before you open. It starts after your first sales.',
+          href: '#/money',
           area: 'money',
-          first: n.date <= A.addDays(t, 7), // fixw40 (r07): a tax due within 7 days leads Needs you
-          dueOn: owes(d, n) ? n.date : '', // fixp1 (p04): due today: first, with a date badge
+          last: true,
         },
       ]);
-    });
+    return late.concat([
+      {
+        t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
+        href: d && d.unsure ? (unpaidSup().length ? '#/bills' : '#/books') : '#/ownerpay',
+        area: 'money',
+        first: n.date <= A.addDays(t, 7), // fixw40 (r07): a tax due within 7 days leads Needs you
+        dueOn: owes(d, n) ? n.date : '', // fixp1 (p04): due today: first, with a date badge
+      },
+    ]);
+  };
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(taxNeeds);
 
   A.books = {
+    taxNeeds,
     ownedFrom,
     taxFrom,
     defaultRate,

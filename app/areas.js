@@ -153,7 +153,8 @@
     return {n:done+' of '+ids.length, label:'lessons done', teach:'Each one is 30 seconds on top, and as deep as you want below.'}; }; // fixp3: Expert tucks it
   // w18 (a03): the sales tax rate is one line here too, with a link to the box next to the state (Business details)
   HEAD.settings = () => { const r = A.storeTax ? A.storeTax() : null;
-    return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
+    const none = A.noSalesTax && A.noSalesTax();
+    return {n:A.site().name, label:'', sub:A.btype().name + (none ? '. No sales tax in ' + A.taxState().label + '.' : '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.'), act:none ? null : VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
 
   // ---------- things that need you (Today) ----------
   const needs = [];

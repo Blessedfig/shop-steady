@@ -423,7 +423,7 @@
     ],
     [
       'Mileage',
-      'Each business mile counts at 72.5¢ for January to June 2026 and 76¢ for July to December 2026: bank runs, supply pickups, deliveries, events. The drive from home to the store does not count, unless a home office is your main place of business.',
+      'Each business mile counts at 72.5¢ for January to June 2026, 76¢ for July to December 2026 and 76.5¢ in 2027: bank runs, supply pickups, deliveries, events. The drive from home to the store does not count, unless a home office is your main place of business.',
       'A trip log in Tax records with date, place and why.',
       'medium',
     ],

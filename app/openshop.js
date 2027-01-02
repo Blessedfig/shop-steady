@@ -151,7 +151,10 @@
   // ---------- the path ----------
   // s(id, title, how, href, auto). how: one plain line (a how-to for tick-only steps). book: bookstore only; o: the
   // title for any other kind. href '' = a how-to with a tick box.
-  const s = (id, t, how, href, auto, x) => Object.assign({ id, t, how, href: href || '', auto }, x || {});
+  // Jan 1 2027: no permit or resale form to get in a state with no sales tax (facts.js NO_SALES)
+  const noneHere = id => ['permit', 'resale'].includes(id) && !!A.noSalesTax && A.noSalesTax();
+  const s = (id, t, how, href, auto, x) =>
+    noneHere(id) ? null : Object.assign({ id, t, how, href: href || '', auto }, x || {});
   function stages() {
     const w = W(),
       book = !!w.isBook,

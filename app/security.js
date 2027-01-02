@@ -21,7 +21,7 @@
   const usd = n => '$' + Math.round(n).toLocaleString('en-US');
   const mine = () => { const s = S(); s.security = s.security || {}; const m = s.security[s.site] = s.security[s.site] || {}; m.placed = m.placed || {}; return m; };
   const rec = id => (E() && E().findings[id]) || null;
-  const chip = id => { const f = rec(id); if (!f) return null; const lv = E().grade[f.grade] || f.grade;
+  const chip = id => { const f = rec(id); if (!f || /^wis\d/.test(id) && A.taxState && !A.taxState().wi) return null; const lv = E().grade[f.grade] || f.grade;
     return h('a',{class:'chip' + (['solid','some'].includes(f.grade) ? ' calm' : f.grade === 'myth' ? ' amber' : ' grey'), href:f.url, target:'_blank', rel:'noopener', title:f.src}, lv); };
   const chips = ids => (ids && ids.length) ? h('span',{class:'sec-chips'}, ' ', ...ids.map(chip).filter(Boolean)) : null;
 
@@ -130,7 +130,14 @@
       b.src ? [' ', h('a',{href:b.src[0], target:'_blank', rel:'noopener'}, b.src[1])] : null, chips(b.ids))));
     const signs = h('ul',{class:'small'}, D.signs.map(s => h('li',null,s)));
     const keep = h('ul',{class:'small'}, D.keep.map(k => h('li',null, h('b',null, k.t + ': '), k.p, chips(k.ids))));
-    const law = h('ul',{class:'small'},
+    // another state's store: what to check, not Wisconsin's numbers
+    const own = A.taxState && !A.taxState().wi;
+    const law = own ? h('ul',{class:'small'},
+      h('li',null, h('b',null,'Sound: '), 'turn it off. In some states, recording conversations you\'re not part of is a serious crime.'),
+      h('li',null, h('b',null,'Restrooms and changing areas: '), 'never.'),
+      h('li',null, h('b',null,'Holding someone: '), 'states differ on whether a store may. The store\'s rule is don\'t.'),
+      h('li',null, h('b',null,'Face-matching software: '), 'don\'t. A national chain was banned from it after thousands of false matches. ', chips(['riteaid2023'])),
+      h('li',null, h('b',null,'Signs, keeping video and asking for money back: '), 'each state sets its own. Ask the police or a lawyer.')) : h('ul',{class:'small'},
       h('li',null, h('b',null,'Video in the store\'s open areas: '), 'allowed. ', chips(['wis94208'])),
       h('li',null, h('b',null,'Sound: '), 'turn it off. Recording conversations you\'re not part of is a felony in Wisconsin. ', chips(['wis96831'])),
       h('li',null, h('b',null,'Restrooms and changing areas: '), 'never. A crime in Wisconsin. ', chips(['wis94208'])),
@@ -140,7 +147,7 @@
     return part('cameras', '🛒', 'Cameras: what to buy, signs, footage and the law', 'Wired, local, video only, a strong password, and a screen people can see.',
       [h('h3',null,'What to buy'), buy, h('h3',null,'Signs and telling people'), signs, h('h3',null,'Keeping and sharing footage'), keep,
        h('p',{class:'small'}, h('a',{href:'#/lesson/footage'}, '🎓 Save and share footage the right way'), ' (3 minutes)'),
-       h('h3',null,'Wisconsin law in six lines'), law, h('p',{class:'small muted'}, 'Checked ' + D.checked + ' on the statutes and official pages linked. Not legal advice; laws change, and the app re-checks each January.')],
+       h('h3',null, own ? 'The law: check your state' : 'Wisconsin law in six lines'), law, h('p',{class:'small muted'}, own ? 'Not legal advice; laws differ by state and change.' : 'Checked ' + D.checked + ' on the statutes and official pages linked. Not legal advice; laws change, and the app re-checks each January.')],
       {sub:'wired, local, video only'});
   }
 

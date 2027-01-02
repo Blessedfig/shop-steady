@@ -91,7 +91,17 @@
     calc:'ripple:price', links:[['Tax records','#/taxlog']],
     sources:[],
     unsure:['The app does not have your state\'s filing rules. Check them on your state\'s tax site.'],
-    st:(ts, x) => { const st = ts.picked ? ts.label : 'your state', day = x.due === 'last' ? 'the last day' : x.due ? 'the ' + x.due + ({1:'st', 2:'nd', 3:'rd'}[x.due % 10] && !/^1\d$/.test(x.due) ? {1:'st', 2:'nd', 3:'rd'}[x.due % 10] : 'th') : '';
+    st:(ts, x) => { const A = window.SSApp;
+      // Jan 1 2027 (round 3): Oregon was told to collect it and given five filing steps. Checked that day: see NO_SALES, facts.js
+      if (A && A.noSalesTax && A.noSalesTax()) { const say = A.noSalesTaxSay(), nm = ts.label;
+        return {now:say, tip:say, roles:null, calc:null,
+          short:[say, 'The price on the tag is what the customer pays. If a vendor asks for a sales tax or resale number, tell them your state has no sales tax and ask what they take instead.'],
+          steps:['Nothing to do here. Keep sales tax at 0 on your register.'],
+          proof:['Receipts and invoices, as for anything else you buy'], numbers:[['State sales tax', 'None'], ['Returns to file', 'None for sales tax']],
+          pro:'If you ship to customers in other states: an accountant. Some states want tax on what you send there once you sell enough.',
+          deep:[{t:'Selling to other states', p:['Having no sales tax in ' + nm + ' doesn\'t cover orders you ship elsewhere. Small sellers are usually under the limits, but check before you sell online in a big way.']}],
+          links:[['Tax records','#/taxlog']], sources:[x.dueUrl || x.site].filter(Boolean), unsure:[]}; }
+      const st = ts.picked ? ts.label : 'your state', day = x.due === 'last' ? 'the last day' : x.due ? 'the ' + x.due + ({1:'st', 2:'nd', 3:'rd'}[x.due % 10] && !/^1\d$/.test(x.due) ? {1:'st', 2:'nd', 3:'rd'}[x.due % 10] : 'th') : '';
       return {short:['When you ring up a taxable sale, you collect sales tax for ' + st + (x.noLocal ? '' : ' (and often your city or county)') + '. You keep it in trust and send it in with a return every month, quarter or year: ' + (ts.picked ? st + '\'s' : 'your state\'s') + ' tax department tells you which.',
           (day ? 'In ' + st + ', most returns are due by ' + day + ' of the month after the period ends.' : 'Your state sets the due dates.') + ' A return is due even in a period with no sales. If your register collects the tax for you, you still have to file and pay.'],
         numbers:[[ts.picked ? st + ' state rate' : 'State rate', x.base == null ? 'Check your state tax department\'s site' : x.base ? x.base + '%' : 'No state sales tax'],

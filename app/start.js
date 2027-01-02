@@ -102,8 +102,11 @@
         hint.textContent = !x || x.base == null ? (typed ? '' : 'Optional. Leave it empty if you don\'t know yet.')
           : A.stateRateSay(x.code)+(x.base && !x.noLocal && !typed ? ' Look up your total rate.' : '');
         if (x && x.license) hint.textContent += ' ' + x.license; // Dec 27 (a01): a state's license step
-        look.replaceChildren(stPick.value && A.rateLookup ? A.rateLookup(stPick.value) || '' : ''); }; // w35 (a04)
-      const look = h('span',{class:'ratelook'});
+        // Jan 1 2027 (round 3): no rate box in a state with no sales tax, unless a rate is in it already
+        const none = !!(A.noSalesTaxIn && A.noSalesTaxIn(stPick.value)) && !(+rate.value > 0);
+        rateL.hidden = none; taxFree.hidden = !none; taxFree.textContent = none ? A.noSalesTaxSay(stPick.value) : '';
+        look.replaceChildren(!none && stPick.value && A.rateLookup ? A.rateLookup(stPick.value) || '' : ''); }; // w35 (a04)
+      const look = h('span',{class:'ratelook'}), taxFree = h('p',{class:'small qsnotax'}), rateL = h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint);
       rate.addEventListener('input', () => { one.rate = rate.value; suggest(); });
       stPick.addEventListener('change', () => { one.state = stPick.value;
         if (mine && stPick.value !== mine && saved != null && rate.value === String(saved)) one.rate = rate.value = ''; // the old state's rate
@@ -149,7 +152,7 @@
       [openYes, notYet].forEach(r => r.addEventListener('change', () => { one.isOpen = r.value; paperSay(); }));
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'), ...kindPart,
         h('h2',null,'Which state is it in?'), stPick, h('label',{class:'f'},'Town or city', town),
-        h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint), look, svcQ,
+        rateL, taxFree, look, svcQ,
         h('fieldset',{class:'svctax qsopen'}, h('legend',null, h('h2',null,'Are you open yet?')),
           h('div',{class:'row'}, h('label',{class:'checkrow'}, openYes, 'Open now'), h('label',{class:'checkrow'}, notYet, 'Not open yet'))), openedL, planL, paper,
         // Wave 8 (zv317, zv318): say what "Starter version" means (w36: the open picker says it above its tiles)
@@ -292,7 +295,7 @@
         // Wave 10 (zv337): say which kind it was set up as, with a way to change it
         kindName ? h('p',{class:'qskind'}, h('b',null,'Set up as: '), kindName+'. ', h('button',{class:'linkbtn',type:'button',onclick:() => go(0)},'Change')) : '',
         // Wave 11 (zv342): the sales tax rate typed in step 1, said back (or where to type it)
-        h('p',{class:'qstax'}, h('b',null,'Sales tax: '), A.storeTax(here.id) != null ? A.storeTax(here.id)+'%'+(A.taxState().picked ? ' ('+A.taxState().label+')' : '')+'. ' : 'no rate yet. ',
+        A.noSalesTax && A.noSalesTax(here.id) ? h('p',{class:'qstax'}, h('b',null,'Sales tax: '), A.noSalesTaxSay()) : h('p',{class:'qstax'}, h('b',null,'Sales tax: '), A.storeTax(here.id) != null ? A.storeTax(here.id)+'%'+(A.taxState().picked ? ' ('+A.taxState().label+')' : '')+'. ' : 'no rate yet. ',
           h('button',{class:'linkbtn',type:'button',onclick:() => go(0)}, A.storeTax(here.id) != null ? 'Change' : 'Type it')),
         // Another register picked: its files were only ever offered under Settings. Not for a Shopify store (bringin.js).
         A.VIEWS.bringin && A.usesShopify && !A.usesShopify() ? h('p',{class:'qsbring'}, h('b',null,'Coming from another system? '), 'Bring in your items, customers, team and past sales from the files it gives you (Square, Homebase or a spreadsheet). ', h('a',{class:'btn ghost sm',href:'#/bringin'},'Bring it in'), ' It stays under Settings for later.') : '',
