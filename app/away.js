@@ -766,13 +766,19 @@
     // fixw40 (r06): the Going away form has its own page (#/away/going); here one line says where it stands.
     v.append(ready(), f, goingLine(), openFirst() ? '' : review());
   }
+  // Round 4 (omar): a second owner read "You're away" when the first one was. Who is away: the name on the form, when it is
+  // another owner's on Team and not this person's. Else '' (you).
+  const first1 = n => String(n || '').replace(/ \(sample\)$/, '').trim().split(/[\s@]/)[0].toLowerCase();
+  const otherAway = () => { const n = AW().who || ''; if (!n || first1(n) === first1(A.me())) return '';
+    return ((((S().shifts || {}).team || {})[S().site]) || []).some(p => p.tier === 'owner' && !p.left && first1(p.n) === first1(n) && !A.samePerson(p.n, A.me())) ? n : ''; };
+  const awayHead = () => '🌙 '+(otherAway() ? otherAway()+' is away' : 'You\'re away');
   function goingLine(){ const a = AW();
-    const t = awayNow() ? '🌙 You\'re away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '') : awaySoon() ? 'Going away '+A.fmtDate(a.from)+(a.until ? ' to '+A.fmtDate(a.until) : '') : 'Going away?';
-    return h('div',{class:'card goingline'}, h('h2',null, t), h('p',{class:'small muted'}, (a.charge ? a.charge : 'The most senior person working')+' is in charge while you\'re away.'),
+    const t = awayNow() ? awayHead()+(backOn() ? ' until '+A.fmtDate(backOn()) : '') : awaySoon() ? 'Going away '+A.fmtDate(a.from)+(a.until ? ' to '+A.fmtDate(a.until) : '') : 'Going away?';
+    return h('div',{class:'card goingline'}, h('h2',null, t), h('p',{class:'small muted'}, (a.charge ? a.charge : 'The most senior person working')+' is in charge'+(otherAway() ? '.' : ' while you\'re away.')),
       h('a',{class:'btn sm',href:'#/away/going'}, awayNow() || awaySoon() ? 'Change or end it' : 'Set it up')); }
   function goingForm(){
     const a = AW(), ppl = (A.teamNow ? A.teamNow() : []);
-    const w = h('form',{class:'card grid'}, h('h2',null, awayNow() ? '🌙 You\'re away' : awaySoon() ? 'Going away '+A.fmtDate(a.from) : 'Going away?'),
+    const w = h('form',{class:'card grid'}, h('h2',null, awayNow() ? awayHead() : awaySoon() ? 'Going away '+A.fmtDate(a.from) : 'Going away?'),
       h('p',{class:'small muted'},'A newborn, a sick day, a trip, or a manager out: switch this on and everyone sees who\'s in charge and that the app answers first.'),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'on',checked:!!a.on}), 'I\'m away'),
       h('label',{class:'f'},'Away from (empty: from now)', h('input',{type:'date',name:'from',value:a.from || '',onchange:e => { if (e.target.value) e.target.form.elements.on.checked = true; }})),
@@ -939,8 +945,8 @@
       return h('div',{class:'card away'}, h('h2',null,'While you were away'), h('p',null, say+' from the team, ready to look over.'), h('a',{class:'btn sm',href:'#/away'},'Look over')); }
     if (!awayNow()) return null; const a = AW();
     // fixw40 (r06): the owner sees it too (it was the manager's ~115th line): who's in charge, and one tap to change it
-    if (isOwner()) return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 You\'re away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')),
-      h('p',null, (a.charge ? a.charge : 'The most senior person working')+' is in charge. Staff see this at the top of Today.'), a.note ? h('p',{class:'small awaynote'}, 'Your note: '+a.note) : null, h('div',{class:'row'}, A.recapParts ? h('a',{class:'btn sm recapbtn',href:'#/recap/'+(A.ownerAwayFrom() || today())+'.'+today()},'How it is going ›') : null, h('a',{class:'btn ghost sm',href:'#/away/going'},'Change or end it')));
+    if (isOwner()) return h('div',{class:'card away awaypin',role:'note'}, h('h2',null, awayHead()+(backOn() ? ' until '+A.fmtDate(backOn()) : '')),
+      h('p',null, (a.charge ? a.charge : 'The most senior person working')+' is in charge. Staff see this at the top of Today.'), a.note ? h('p',{class:'small awaynote'}, (otherAway() ? 'Their' : 'Your')+' note: '+a.note) : null, h('div',{class:'row'}, A.recapParts ? h('a',{class:'btn sm recapbtn',href:'#/recap/'+(A.ownerAwayFrom() || today())+'.'+today()},'How it is going ›') : null, h('a',{class:'btn ghost sm',href:'#/away/going'},'Change or end it')));
     return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 '+owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')),
       a.note ? h('p',{class:'awaynote'}, h('b',null,'Their note: '), a.note) : null, // fixp5 (p13)
       h('p',null, (a.charge ? a.charge+' is in charge. ' : '')+'Before you call anyone, ask the app: refunds, discounts, call-ins, closing early and more are already decided.'),
