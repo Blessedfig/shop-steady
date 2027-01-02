@@ -169,7 +169,7 @@
       [h('ul',{class:'sec-lessons'}, ls.map(l => h('li',null, h('a',{href:'#/lesson/' + l.id}, l.ic + ' ' + l.t), h('span',{class:'small muted'}, ' · ' + l.min + ' min')))),
        h('p',{class:'small'}, 'Also: ', h('a',{href:'#/lesson/shrink'}, 'Shrink: where stock disappears'), ' · ', h('a',{href:'#/lesson/theft'}, 'Theft, insurance and write-offs'), ' · ', h('a',{href:'#/shelf'}, 'Shelf count from photos')),
        h('details',null, h('summary',{class:'small'}, srcs.length + ' sources checked ' + D.checked),
-         h('ul',{class:'small'}, srcs.map(f => h('li',null, f.claim + ' ', h('a',{href:f.url, target:'_blank', rel:'noopener'}, f.src), ' ', chip(f.id)))))],
+         h('ul',{class:'small'}, srcs.filter(f => !(A.taxState && !A.taxState().wi && /^wis\d/.test(f.id))).map(f => h('li',null, f.claim + ' ', h('a',{href:f.url, target:'_blank', rel:'noopener'}, f.src), ' ', chip(f.id)))))],
       {sub:ls.length + ' short lessons'});
   }
 
