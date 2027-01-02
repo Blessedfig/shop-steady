@@ -277,7 +277,7 @@
     // Bot playtest round 2 (Dec 10): returns and a short drawer were answered nowhere a new person looked.
     {
       // "do we buy used comics for store credit?" is about buying from people, not about returns
-      re: /^(?!.*\b(we|you|the store|store) (buy|trade)\b).*\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
+      re: /^(?!.*\b(we|you|the store|store) (buy|trade)\b)(?!.*\b(tax returns?|file)\b).*\b(return|refund|exchange|no receipt|store credit|money back)\b/i,
       href: '#/away/refund',
       t: 'Need a decision?',
       guide: q => (/\b(exchange|swap)\b/i.test(q) ? 'exchange' : 'return'),
@@ -355,7 +355,7 @@
   const rank = () => A.RANK[S().tier] || 0;
   const DAY = [
     {
-      re: /\b(?:customers?|someone|somebody|kid|child|person|man|woman|lady|guy|coworker|employee|he|she|they)\b[^?]{0,15}\b(?:hurt|injured|fell|fainted)\b(?!.*\bfeelings?\b)/,
+      re: /\b(?:customers?|someone|somebody|kid|child|person|man|woman|lady|guy|coworker|employee|he|she|they)\b[^?]{0,15}\b(?:hurt|injured|fell(?! (?:in love|for|asleep|behind))|fainted)\b(?!.*\bfeelings?\b)/,
       v: 'away',
       go: 'hurt',
       urgent: true,
@@ -460,6 +460,801 @@
         'For this app: on the sign-in screen, type your email and tap Email me a sign-in code. No password needed. Once you are in, the Password button at the top sets a new one. On the store tablet you use your PIN, not a password.',
     },
   ];
+  // ---------- plain answers for plain questions (six people with a brand-new store, Jan 2027) ----------
+  // One word used to pick the answer: "the bathroom is flooding" got "the restroom is staff only", "can I have Saturday
+  // off" got "add a one-off item". These read the whole question and come right after emergencies, on Ask the app
+  // (june.js), on this screen and on Need a decision?. Each gives {t, acts:[[label, link]]} or null to let the rest try.
+  const low = q =>
+    String(q || '')
+      .toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/\bcan ?not\b/g, "can't")
+      .replace(/\s+/g, ' ')
+      .trim();
+  const on = k => !!(A.VIEWS[k] && A.viewOn(k));
+  const link = (t, href) => (on(href.slice(2).split('/')[0]) ? [[t, href]] : []);
+  const site = (t, href) => [[t, Object.assign(() => window.open(href, '_blank', 'noopener'), { href })]];
+  const lesson = id => {
+    const L = ((window.SSBasicsData || {}).lessons || {})[id];
+    return L && on('lesson') ? [['Lesson: ' + L.t, '#/lesson/' + id]] : [];
+  };
+  const isMgr = () => rank() >= A.RANK.manager,
+    isOwner = () => S().tier === 'owner',
+    boss = () => (isMgr() ? 'the owner' : 'the owner or a manager');
+  const toOwner = (label, text) =>
+    isOwner() || !A.needOwnerDraft || !on('needowner')
+      ? []
+      : [[label, Object.assign(() => A.needOwnerDraft(text), { href: '#/needowner' })]];
+
+  // Water coming in, a toilet or sink running over, or where the water shuts off. A spilled drink is its own card.
+  const WET =
+    /\bwater\b|\bwet\b|\bflood\w*|\btoilet|\bsink\b|\bfaucet|\bpipes?\b|\bceiling|\bplumb\w*|\bleak\w*|\bdripp?\w*/;
+  const WATER =
+    /\bflood(ed|ing|s)?\b|\boverflow\w*|\b(burst|broken?|leaky|leaking|frozen) pipes?\b|\bpipes? (is |are |has |have |just )?(burst|broke|leak|froze|drip)\w*|\b(toilet|sink|faucet|tap|water)\b[^.?!]{0,25}\b(won'?t (stop|shut|turn)|running over|everywhere|all over|coming (in|out|up|down|through)|pouring|spraying|gushing|leak\w*|clogged|backed up|plugged|stopped up)\b|\bwater (main|valve|shut ?-?off)\b|\b(turn|shut)\w*( off)? (the )?(water|toilet|sink)\b|\b(leak\w*|dripp?(ing|s)?|water)\b[^.?!]{0,30}\b(ceiling|roof|wall|pipe|upstairs|toilet|sink)\b|\b(ceiling|roof|wall)\b[^.?!]{0,20}\b(leak\w*|dripp?\w*|sagg?ing|wet)\b|\bclogged (toilet|sink|drain)\b|\bwater\b[^.?!]{0,20}\b(floor|basement|books|boxes|shelves)\b/;
+  const NOTWATER =
+    /\b(spill\w*|spilt|coffee|cocoa|tea|soda|bottle|cup|insurance|cover(s|ed)?|book(s)? (on|about)|flood of|orders?|emails?|watercolou?r|plants?|bill)\b/;
+  A.waterAsk = q => {
+    const s = low(q);
+    return (WATER.test(s) || (/\bleak\w*/.test(s) && WET.test(s) && !/\bgas\b/.test(s))) && !NOTWATER.test(s);
+  };
+  A.waterWhere = () => {
+    const n = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
+    return n.water || '';
+  };
+  const POWER =
+    /\b(power|electricity|lights?)\b[^.?!]{0,12}\b(went|gone|is|are|just)\b[^.?!]{0,8}\b(out|off|down|dead)\b|\b(power|electricity) (out|outage|cut|failure)\b|\bno (power|electricity|lights)\b|\bblack ?out\b|\blost power\b/;
+
+  // A child on their own: the steps come before "that sounds hard" (the word "crying").
+  const KIDALONE =
+    /\b(kid|child|boy|girl|toddler|baby)\b[^.?!]{0,25}\b(alone|by (him|her|them)sel\w+|on (his|her|their) own|no (parents?|grown-?ups?|adults?)|without (a |an |his |her |their )?(parents?|mom|dad|adult)|crying)\b|\b(lost|found a?) ?(little |small )?(kid|child|boy|girl|toddler)\b|\b(son|daughter|kid|child|boy|girl|toddler)\b[^.?!]{0,15}\b(is |has |went |has gone |gone )?(missing|wandered|disappeared)\b|\b(can'?t|cannot|cant) find\b[^.?!]{0,20}\b(son|daughter|kid|child|boy|girl|toddler)\b/;
+
+  // ---- cash handed over: [what it costs, what they gave], from words and numbers ("a 50 and a penny", "two twenties") ----
+  const ONES =
+      'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(
+        ' ',
+      ),
+    TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 },
+    COIN = { quarter: 25, dime: 10, nickel: 5, penny: 1, pennie: 1, cent: 1, dollar: 100, buck: 100, single: 100 },
+    BILLW = { hundred: 100, fifty: 50, fiftie: 50, twenty: 20, twentie: 20, ten: 10, five: 5, one: 1 },
+    num = w => (w in TENS ? TENS[w] : ONES.includes(w) ? ONES.indexOf(w) : /^\d/.test(w) ? +w : w === 'couple' ? 2 : 1);
+  const W1 = ONES.slice(1).join('|'),
+    WT = Object.keys(TENS).join('|'),
+    CASHWORD =
+      /\b(change|cash|paid|pays?|paying|gave|gives?|giving|hand(s|ed|ing)?|owes?|bills?|twent(y|ies)|tens|fives|penn(y|ies)|quarters?|dimes?|nickels?)\b/,
+    NOTCHANGE =
+      /\b(refund\w*|discount\w*|deposit\w*|return\w*|off|percent|limit|split|half|each|invoic\w*|tax|hours?|hourly|rate|wage|salary|minutes|year|old|budget|margin|sold|sales|yesterday|week|month|counterfeit|fake|short|over|drawer|till)\b|\bnet[- ]?\d+\b|%/;
+  function cashTokens(s) {
+    const out = [],
+      re = new RegExp(
+        // "two twenties", "2 20s", "a fifty", "3 quarters", "a couple of ones"
+        '\\b(a couple of|an?|\\d{1,2}|' +
+          W1 +
+          ')? ?\\$?\\b(hundred|fifty|fiftie|twenty|twentie|ten|five|one|quarter|dime|nickel|penny|pennie|single)s\\b|' +
+          '\\b(\\d{1,2}|' +
+          W1 +
+          '|a couple of) (100|50|20|10|5|1)s?\\b(?= ?(?:bills?)?)(?<=s|bills?)|' +
+          // "twelve sixty", "twenty five", "a fifty", "ten"
+          '\\b(?:an? )?(' +
+          WT +
+          '|' +
+          W1 +
+          '|hundred)(?:[- ](' +
+          WT +
+          '|' +
+          W1 +
+          ')(?:[- ](' +
+          W1 +
+          '))?)?\\b( (?:dollars?|bucks?|cents?|quarters?|dimes?|nickels?|penny|pennies)\\b)?|' +
+          // "a penny", "a dollar"
+          '\\ban? (quarter|dime|nickel|penny|dollar|buck|single)\\b|' +
+          // "$41.13", "50", ".75", "50 cents"
+          '\\$? ?(\\d{1,4}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\.\\d{2})(?![\\d:])( ?(?:dollars?|bucks?|cents?|quarters?|dimes?|nickels?|penny|pennies)\\b)?',
+        'g',
+      );
+    let m;
+    while ((m = re.exec(s))) {
+      const end = m.index + m[0].length,
+        next = (s.slice(end).match(/^ ?([a-z]+)/) || [])[1] || '';
+      let c = null;
+      const unit = w =>
+        COIN[
+          String(w || '')
+            .trim()
+            .replace(/ies$/, 'y')
+            .replace(/s$/, '')
+        ] || 100;
+      if (m[2]) c = (m[1] ? num(m[1].replace(/^a couple of$/, 'couple')) : 1) * (COIN[m[2]] || BILLW[m[2]] * 100);
+      else if (m[4]) c = num(m[3].replace(/^a couple of$/, 'couple')) * +m[4] * 100;
+      else if (m[5]) {
+        const a = m[5] === 'hundred' ? 100 : num(m[5]),
+          b = m[6] ? num(m[6]) + (m[7] ? num(m[7]) : 0) : 0;
+        // "twenty five" is 25; "twelve sixty" and "eighteen twenty five" are 12.60 and 18.25
+        c = !m[6]
+          ? a * unit(m[8])
+          : a >= 20 && a % 10 === 0 && b < 10 && !m[7]
+            ? (a + b) * unit(m[8])
+            : b >= 10
+              ? a * 100 + b
+              : null;
+        if (
+          !m[6] &&
+          !m[8] &&
+          m[5] !== 'hundred' &&
+          !/^an? /.test(m[0]) &&
+          a < 20 &&
+          /^[a-z]/.test(next) &&
+          !/^(and|for|cash|bill|on|from|give|gave|what|plus)$/.test(next)
+        )
+          c = null; // "two books"
+      } else if (m[9]) c = COIN[m[9]];
+      else if (m[10]) {
+        c = Math.round(+m[10].replace(/,/g, '') * unit(m[11]));
+        if (
+          !/[$.]/.test(m[0]) &&
+          !m[11] &&
+          /^(books?|comics?|items?|copies|copy|volumes?|vols?|people|customers?|things?|issues?|mugs?|st|nd|rd|th|am|pm|x)$/.test(
+            next,
+          )
+        )
+          c = null; // "3 books"
+      }
+      if (c > 0) out.push({ c, i: m.index, end, whole: c % 100 === 0 || !!m[2] || !!m[9] || !!m[11] });
+      if (!m[0]) re.lastIndex++;
+    }
+    return out;
+  }
+  const TOTAL =
+      /\b(owes?|total(s|ed)?|comes? (out )?to|came (out )?to|costs?|price|priced|rang up|rings up|due|it'?s|its|is|was|for|at|buying|bought)\b(?!.*\b(gave|gives?|hand(s|ed)|with|from|out of|paid|using)\b)/,
+    GIVEN =
+      /\b(gave|gives?|giving|hand(s|ed|ing)?|with|from|out of|using|got)\b(?!.*\b(owes?|total(s|ed)?|comes? to|came to|costs?|for|is|was|it'?s)\b)/;
+  // [] no sum asked; [x] only one amount; [total, given]
+  A.cashAmounts = q => {
+    const s = low(q).replace(/(\d+) ?dollars? and (\d{1,2}) ?cents?/g, (x, d, c) => d + '.' + c.padStart(2, '0'));
+    if (!CASHWORD.test(s) || NOTCHANGE.test(s)) return [];
+    const groups = [];
+    let at = 0;
+    cashTokens(s).forEach(t => {
+      const gap = s.slice(at, t.i),
+        last = groups[groups.length - 1],
+        joined =
+          last && /^ ?(bills?|coins?|dollars?|bucks?|cash)? ?(,? ?and|,? ?plus|\+|&)( also)?( an?)? ?$/.test(gap);
+      at = t.end;
+      if (joined && t.whole && last.cue !== 'total' && (last.cue === 'given' || last.whole)) {
+        last.c += t.c;
+        return;
+      }
+      const after = s.slice(t.end, t.end + 7);
+      groups.push({
+        c: t.c,
+        whole: t.whole,
+        cue: /\bchange (for|from|on) ?(an? )?$/.test(gap)
+          ? ''
+          : GIVEN.test(gap) || /^ ?(in )?cash/.test(after)
+            ? 'given'
+            : TOTAL.test(gap)
+              ? 'total'
+              : '',
+      });
+    });
+    if (groups.length > 2) {
+      const T = groups.filter(g => g.cue === 'total'),
+        rest = groups.filter(g => g.cue !== 'total');
+      if (T.length !== 1 || !rest.every(g => g.whole)) return [];
+      return [T[0].c / 100, rest.reduce((a, g) => a + g.c, 0) / 100];
+    }
+    if (groups.length < 2) return groups.map(g => g.c / 100);
+    const [a, b] = groups,
+      swap = (a.cue === 'given' && b.cue === 'total') || (!(a.cue === 'total' && b.cue === 'given') && a.c > b.c);
+    return (swap ? [b, a] : [a, b]).map(g => g.c / 100);
+  };
+  A.changeSay = q => {
+    const am = A.cashAmounts(q);
+    if (!A.changeFor || am.length !== 2) return null;
+    const [t, g] = am,
+      r = A.changeFor(t, g);
+    if (!r) return null;
+    A.changePre = { t, g };
+    const go = '#/ringup/change',
+      acts = link('🧮 Open the change helper', go),
+      // the bigger number can be the total: one tap turns it round
+      turn = () => {
+        A.changePre = { t: g, g: t };
+        location.hash = go;
+        A.route();
+      };
+    if (acts.length && t !== g)
+      acts.push(['Other way round? (total ' + A.money(g) + ')', Object.assign(turn, { href: go })]);
+    const bigBill =
+      g >= 50
+        ? '\nA $50 or $100 bill? Check it before you give change: feel it, tilt it, look for the strip. Low on small bills? Ask: "Do you have anything smaller, or a card?"'
+        : '';
+    if (r.short)
+      return {
+        t:
+          'Not enough yet: they are ' +
+          A.money(r.short) +
+          ' short.\n(Total ' +
+          A.money(t) +
+          ', they handed you ' +
+          A.money(g) +
+          '.) Ask for the rest before you close the sale.',
+        acts,
+      };
+    return {
+      t:
+        'Change: ' +
+        A.money(r.change) +
+        '\n(Total ' +
+        A.money(t) +
+        ', they handed you ' +
+        A.money(g) +
+        '.)' +
+        (r.change ? '\nGive: ' + r.parts.join(', ') + '.' : "\nIt's exact: no change.") +
+        (r.steps.length
+          ? '\nCount it back (say it, or show each piece): "' + A.money(t) + '... ' + r.steps.join('... ') + '."'
+          : '') +
+        bigBill,
+      acts,
+    };
+  };
+
+  // Who a book is for: the saved holds and wants (everyone at the counter sees those on Customer wants), and for
+  // managers and the owner the regulars' series holds too (customer memory, which staff phones never get).
+  const WHOFOR =
+    /\bwho(?:'s| is| all| else)?(?: that)? (?:wants?|waiting (?:for|on)|asked (?:for|about)|ordered|reserved|collects?|gets|getting|needs?) (?:a |an |the |our |copy of )*(?!to\b)(.+)|\bwho (?:has|have|had) (?:the |a )?(.+?) (?:on hold|held|reserved|on order|put aside)\b|\b(?:is |are )?(?:any ?one|any ?body|some ?one) (?:waiting (?:for|on)|wants?|wanting) (?:a |an |the )*(?!to\b)(.+)|\bwho(?:'s| is)? (?:the |this )?(.+?) (?:on hold|held) for\b/;
+  function whoFor(q) {
+    const m = WHOFOR.exec(low(q).replace(/[?.!]+$/, ''));
+    if (!m) return null;
+    const what = (m[1] || m[2] || m[3] || m[4]).replace(/\b(please|right now|on hold|held|next)\b/g, '').trim(),
+      ws = what.split(/[^a-z0-9]+/).filter(w => w && !/^(the|a|an|of|and|new|issues?|vol|volume|book|comic)$/.test(w));
+    if (!ws.length || /^(help|off|paid|money|a raise|raise|in charge|working)$/.test(what)) return null;
+    if (A.sharedTablet && A.sharedTablet() && !A.whoNow()) return null;
+    const fits = t => {
+        const tw = low(t).split(/[^a-z0-9]+/);
+        return ws.every(w => tw.some(x => x === w || (w.length > 4 && (x === w + 's' || x + 's' === w))));
+      },
+      hits = [];
+    ((S().wants || {}).list || [])
+      .filter(
+        x =>
+          x.site === S().site &&
+          x.status === 'new' &&
+          (x.name || x.contact) &&
+          fits((x.title || '') + ' ' + (x.text || '')),
+      )
+      .forEach(x =>
+        hits.push(
+          (x.name || x.contact) +
+            ': ' +
+            String(x.title || x.text).replace(/^hold:?\s+/i, '') +
+            (x.hold ? ' (on hold' + (x.holdUntil ? ' until ' + A.fmtDate(x.holdUntil) : '') + ')' : ' (wants it)'),
+        ),
+      );
+    if (isMgr() && A.custHolds)
+      A.custHolds
+        .holds()
+        .filter(x => !x.off && fits(x.series))
+        .forEach(x => {
+          const c = A.custHolds.byId(x.cust);
+          if (c) hits.push(c.n + ': every new ' + x.series + (x.has ? ' (has up to ' + x.has + ')' : ''));
+        });
+    const acts = link('🙋 Customer wants', '#/wants').concat(link('📦 Customer pickup', '#/pickup'));
+    if (hits.length)
+      return {
+        t:
+          (hits.length === 1 ? '1 person' : hits.length + ' people') +
+          ':\n' +
+          hits
+            .slice(0, 8)
+            .map(x => '• ' + x)
+            .join('\n') +
+          (hits.length > 8 ? '\n…and ' + (hits.length - 8) + ' more.' : ''),
+        acts,
+      };
+    return {
+      t:
+        'Nobody is down for "' +
+        what +
+        '" in the app: no hold and no saved request' +
+        (isMgr() ? '.' : ' that I can see.') +
+        '\nCheck the hold shelf too, in case one was never written down.',
+      acts,
+    };
+  }
+
+  // Reaching the people who make the app. The address is in config.js; the home store has its own people.
+  const SUPPORT =
+    /\b(customer|tech(nical)?|app|live|phone) support\b|\bsupport (number|phone|email|line|team)\b|\bhelp ?(line|desk)\b|\b(talk|speak|chat)\w* (to|with) (a |an |some )?(real |actual |live )?(person|human|somebody|someone|agent|rep)( real)?\b|\breal (person|human)\b|\b(contact|reach|call|email|phone|write to|get (a )?hold of) (you guys|you|downtown stube|stube|support|the (app|developers?|makers?|company)|whoever made|the people who (made?|built|run))|\b(people|person|company|someone|who) (who |that )?(made|makes?|built|runs?) (this|the) (app|program|software|thing|site)\b|\bwho (made|makes|built) this\b|\b(cancel|stop|end|pause|change) (my |the |our |this )?(subscription|free trial|trial|account|plan)\b|\b(report|found) a (bug|problem with the app)\b|\b(this|the) app\b[^.?!]{0,25}\b(broken?|broke|crash\w*|froze|frozen|not work\w*|doesn'?t work|stopped|glitch\w*|wrong|bug\w*)\b/;
+  function support(s) {
+    const to = A.helpEmail && A.helpEmail();
+    if (
+      !to ||
+      !SUPPORT.test(s) ||
+      /\b(customers?|they|she|he|guy|lady|man|woman) (wants?|needs?|asks?|is asking|asked)\b|\b(shopify|square|bank|ingram|vendor|publisher)\b/.test(
+        s,
+      )
+    )
+      return null;
+    const plan = /\b(subscription|trial|account|plan)\b/.test(s) ? link('Plan and billing', '#/billing') : [];
+    return {
+      t:
+        (isOwner() ? '' : 'About the store or your shift? Ask ' + boss() + '.\nAbout the app itself: ') +
+        (isOwner() ? 'The' : 'the') +
+        ' people who make this app answer by email: ' +
+        to +
+        '\n' +
+        A.helpWhat() +
+        '\nThere is no phone line.',
+      acts: plan.concat(
+        [['✉️ Email us', A.helpMailto(S().tier)]],
+        isOwner() ? [] : link('I need the owner', '#/needowner'),
+      ),
+    };
+  }
+
+  const MY = /\b(i|me|my|mine|i'?m|i'?ve)\b/,
+    DAYW = 'mon|tues?|wed(nes)?|thurs?|fri|satur|sun|sat|thur',
+    DAYOFF = new RegExp(
+      '\\b(have|take|get|need|want|request|ask(ing)? for|like)\\b[^.?!]{0,40}\\b(off|time off|day off|days off|vacation)\\b(?! (the|a|my|this|sale|price|to)\\b)|\\btime off\\b|\\b(' +
+        DAYW +
+        ')(day)?s? off\\b|\\bdays? off\\b|\\brequest (a )?vacation\\b',
+    ),
+    PAYQ =
+      /\bwhen\b[^.?!]{0,15}\b(get|be|am|are|do)\b[^.?!]{0,10}\bpaid\b|\b(pay ?day|next (pay ?check|check|pay))\b|\bwhen (is|are|do)\b[^.?!]{0,20}\b(pay ?checks?|pay)\b/,
+    RATEQ =
+      /\b(my|what'?s my|whats my) (hourly |pay |wage )*(rate|wage|hourly)\b|\bhow much (do|am|will) i (make|get|earn|paid|get paid|getting paid|making)( paid)?\b[^.?!]{0,8}\b(an|per|each|every) hour\b|\bwhat do i (make|earn|get)\b[^.?!]{0,8}\bhour\b/,
+    COUNTWRONG =
+      /\b(wrong|mis-?|mistake|typo|incorrect|messed up|screwed up|bad number)\w*\b[^.?!]{0,40}\b(count(ed|ing)?|drawer|till|cash|float|start(ing)?)\b|\b(count(ed|ing)?|drawer|till|float)\b[^.?!]{0,40}\b(wrong|mistake|typo|incorrect|messed up|miscount\w*|too (much|many|high|low))\b|\bmis-?count\w*|\btyped\b[^.?!]{0,25}\b(wrong|mistake)\b[^.?!]{0,30}\b(count|drawer|till|cash)\w*/;
+  function payAsk(s) {
+    const rate = RATEQ.test(s),
+      when = PAYQ.test(s) && MY.test(s + (/\b(pay ?day|paycheck)\b/.test(s) ? ' i' : ''));
+    if (
+      (!rate && !when) ||
+      isOwner() ||
+      /\b(pay (the|a|my) (staff|bills?|rent|employees?|vendor)|sales tax|invoice)\b/.test(s)
+    )
+      return null;
+    const go = link('My hours and pay', '#/myhours');
+    if (A.sharedTablet && A.sharedTablet())
+      return {
+        t: 'Your pay opens with your PIN on this tablet, so nobody else reads it. Tap My hours and pay, then your PIN.',
+        acts: go,
+      };
+    const r = A.myPay && A.myPay.id && A.rateOn ? +A.rateOn(A.myPay.id, A.isoDay(new Date())) || +A.myPay.rate || 0 : 0,
+      out = [],
+      PP = A.payPeriods;
+    if (rate || r)
+      out.push(
+        r
+          ? 'You make ' + A.money(r) + ' an hour, before taxes.'
+          : "Your rate isn't linked to your sign-in yet. " +
+              (isMgr() ? 'The owner links it on Team.' : 'The owner or a manager links it on Team.'),
+      );
+    let day = '';
+    if (when && isMgr() && PP && PP.isSet && PP.isSet()) {
+      try {
+        const now = A.isoDay(new Date());
+        for (let i = 0, d = A.addDays(now, -35); i < 12 && !day; i++) {
+          const p = PP.periodOf(d);
+          if (PP.payday(p) >= now) day = PP.payday(p);
+          d = A.addDays(p.end, 1);
+        }
+      } catch (e) {}
+    }
+    if (when)
+      out.push(
+        day
+          ? 'The next pay day is ' + A.fmtDate(day) + '.'
+          : "The pay day isn't in the app for you to see: ask " + boss() + ' which day it is.',
+      );
+    return {
+      t: out.join('\n') + '\nMy hours and pay shows your hours so far and about what they come to.',
+      acts: go.concat(day ? [] : toOwner('Ask which day is pay day', 'Which day do we get paid?')),
+    };
+  }
+
+  const TEENS =
+      /\b(1[3-7])[- ]?(years?[- ]old|year|yrs?|yo)\b|\b(is|are|turned|just|who'?s|aged?) (only )?(1[3-7])\b|\b(teen(ager)?s?|minors?|under ?-?(age|16|18)|high ?school\w*)\b/,
+    TEENWORK =
+      /\b(work\w*|hours?|late|clos(e|es|ing)|shifts?|schedul\w*|hire|hiring|employ\w*|nights?|past \d|allowed|permit)\b/;
+  // Federal hours for teens: dol.gov/agencies/whd/fact-sheets/43-child-labor-non-agriculture (read Jan 1 2027)
+  function teens(s) {
+    const age = +((s.match(/\b(1[3-7])\b/) || [])[1] || 0);
+    if (!isMgr() || !TEENS.test(s) || !TEENWORK.test(s) || /\b(books?|comics?|buy|section|customer)\b/.test(s))
+      return null;
+    const st = A.teenRule ? A.teenRule() : null,
+      young =
+        '14 or 15: not past 7 PM (9 PM from June 1 to Labor Day), up to 3 hours on a school day and 18 in a school week.',
+      old = '16 or 17: federal law sets no limit on hours, but many states do, above all on school nights.';
+    return {
+      t:
+        (age === 13
+          ? 'Under 14: with few exceptions, too young for a store job.'
+          : age && age < 16
+            ? young
+            : age
+              ? old
+              : old + '\n' + young) +
+        '\nIf your state is stricter, the state rule counts. Check it before you put them on a late shift.\nOn Team, mark their age, so the schedule can warn you' +
+        (age && age < 16 ? '.' : ' (it checks under 16 only).'),
+      acts: (st && st.u ? site(st.nm + "'s rules for minors", st.u) : []).concat(
+        link('👥 Team', '#/team'),
+        link('📅 Schedule', '#/schedule'),
+      ),
+    };
+  }
+
+  const HELPER =
+      '(helper|neighbou?r|friend|nephew|niece|cousin|sister|brother|son|daughter|kid|husband|wife|mom|dad|mother|father|someone|somebody|guy|girl|student|volunteer|worker|employee|family)',
+    ISEMP = new RegExp(
+      '\\bunder the table\\b|\\boff the books\\b|\\bis (he|she|it|that|this person) (an? )?(employee|contractor|volunteer)\\b|\\b(employee or|contractor or)\\b|\\b1099\\b[^.?!]{0,20}\\b(work|help|staff|employee|person|contractor)|\\b' +
+        HELPER +
+        's?\\b[^.?!]{0,30}\\b(helps?|works?|working|helping|covers?|minds?)\\b[^.?!]{0,40}\\b(cash|free|allowed|ok(ay)?|legal|employee|paid|pay|books)\\b|\\bpay (my|a|an|the|some) ' +
+        HELPER +
+        '\\b[^.?!]{0,20}\\b(cash|free|books)\\b',
+    );
+  const RAMPM =
+    /\b(new|first time|brand new|started as|starting as|promoted to|made me|became|now|just) (the |a |an |store |assistant |as )*(manager|boss)\b|\b(started|promoted|hired)\b[^.?!]{0,15}\bmanager\b/;
+  const FIRSTDAY =
+    /\b(my |it'?s my )?(very )?first (day|shift|week)\b|\bi'?m new( here)?\b|\bjust (started|got hired|got the job)\b|\bi'?m the new (person|hire|girl|guy|clerk|cashier)\b/;
+  const TOPICS = [
+    s =>
+      A.waterAsk(s) && A.situationRule && A.situationRule('water')
+        ? (() => {
+            const r = A.situationRule('water'),
+              st = A.splitSteps ? A.splitSteps(r.t) : { intro: '', steps: [] },
+              w = A.waterWhere();
+            return {
+              t:
+                '🚰 Water where it should not be' +
+                (w ? '\nWhere the water shuts off here: ' + w : '') +
+                '\n' +
+                (st.steps.length ? st.steps.map((x, i) => i + 1 + '. ' + x).join('\n') : r.t) +
+                (A.textOwnerSay && A.textOwnerSay() ? '\n' + A.textOwnerSay() : ''),
+              acts: link('Open the full answer', '#/away/water').concat(
+                toOwner('Tell the owner now', 'Water problem at the store: '),
+                lesson('leaks'),
+              ),
+            };
+          })()
+        : null,
+    s =>
+      POWER.test(s) && !/\b(register|tablet|ipad|reader|sale|reboot|insurance|bill|flicker\w*)\b/.test(s)
+        ? {
+            t:
+              '💡 The power is out:\n1. Is everyone OK? Use a flashlight or your phone light, no candles. Help people out of dark rooms and off stairs.\n2. Look outside. Dark next door too? It is the whole street: the power company is the one to call.\n3. Only us? Smell burning or see smoke: everyone out, call 911.\n4. Close the drawer and stay by it. Write each cash sale on paper (title, price, time) to ring in later. Never write down a card number.\n5. Tell ' +
+              (isOwner() ? 'the team if you open late or close early.' : 'the owner. They decide about closing.') +
+              (A.textOwnerSay && A.textOwnerSay() && !isOwner() ? '\n' + A.textOwnerSay() : ''),
+            acts: link('Register or tablet won’t work', '#/away/registerdown').concat(
+              link('Alarm, lock or power problem', '#/away/building'),
+            ),
+          }
+        : null,
+    s => {
+      if (!KIDALONE.test(s) || /\b(books?|section|comics?|title|18\+?)\b/.test(s) || !A.situationRule || !on('away'))
+        return null;
+      const r = A.situationRule('lostchild'),
+        alone = /\b(alone|crying|by (him|her|them)|own|no |without)\b/.test(s);
+      return {
+        t:
+          (alone
+            ? '🧒 A child on their own:\nStay with them in the open store, where others can see you. Ask their name and who they came with. Keep them inside. No grown-up found in 5 minutes: call 911.\nThe full steps:\n'
+            : '🧒 A lost child:\n') + r.t,
+        acts: [
+          ['Call 911', 'tel:911'],
+          ['Open the steps', '#/away/lostchild'],
+        ].concat(toOwner('Tell the owner', 'A lost child in the store: ')),
+      };
+    },
+    support,
+    whoFor,
+    teens,
+    s => (A.cashAmounts(s).length === 2 ? A.changeSay(s) : null),
+    payAsk,
+    s =>
+      !isOwner() &&
+      DAYOFF.test(s) &&
+      !/\b(customers?|discount|percent|%|\$|sale|price|lights?|alarm|water|sick|drawer|tax|paid|rule|policy|approve|asked|wants)\b/.test(
+        s,
+      )
+        ? {
+            t:
+              '1. Open Schedule.\n2. Tap "Need time off? Ask here", at the bottom.\n3. Pick the day, or the first and last day, and send it.\nIt goes to ' +
+              boss() +
+              '. You still work that day until the answer says yes.',
+            acts: link('📅 Schedule', '#/schedule'),
+          }
+        : null,
+    s =>
+      !isOwner() &&
+      /\b(cover|swap|trade|switch|take)\b[^.?!]{0,25}\b(my |a |our )(shift|hours|saturday|sunday|monday|tuesday|wednesday|thursday|friday)\b|\b(swap|trade|switch) shifts?\b/.test(
+        s,
+      )
+        ? {
+            t:
+              '1. Open Schedule to see who is not working then, and ask them.\n2. They said yes? Both of you tell ' +
+              boss() +
+              ', so the schedule gets changed.\nUntil it is changed, the shift is still yours. Nobody can? Tell ' +
+              boss() +
+              ' as early as you can.',
+            acts: link('📅 Schedule', '#/schedule').concat(
+              toOwner('Tell the owner', 'I need someone to cover my shift on '),
+            ),
+          }
+        : null,
+    s =>
+      !isOwner() &&
+      /\b(i'?m|i am|i'?ll|i will|im|gonna|going to)\b[^.?!]{0,25}\b(be |running )?late\b(?! fees?)/.test(s)
+        ? {
+            t:
+              'Call or text the person in charge now, before your shift starts. Say when you will be there.' +
+              (A.textOwnerSay && A.textOwnerSay() ? '\n' + A.textOwnerSay() : '') +
+              '\nClock in when you get here, at the real time.',
+            acts: toOwner('Tell the owner', 'I am running late. I will be there at ').concat(
+              link('📅 Schedule', '#/schedule'),
+            ),
+          }
+        : null,
+    s =>
+      COUNTWRONG.test(s) && !/\b(customer|change|stock|inventory|books|shelf|box|price)\b/.test(s) && on('till')
+        ? {
+            t: isMgr()
+              ? '1. Count the drawer again now and write down the real total.\n2. Open Drawer counts, find that count, and add a correction with the right number and why. The first number stays on record.\nDon’t move money to make the numbers match.'
+              : '1. Count the drawer again now and write down the real total.\n2. Tell ' +
+                boss() +
+                ' both numbers, the one you typed and the real one. They add the correction.\n3. Don’t add or take money to make it match.\nA wrong number typed in the morning makes the drawer look short or over at closing. Saying so now clears it up. It happens to everyone.',
+            acts: (isMgr()
+              ? link('🧾 Drawer counts', '#/drawerlog')
+              : toOwner(
+                  'Tell the owner the right number',
+                  'I typed the wrong drawer count. I typed $   . The real total is $   . It was the count at ',
+                )
+            ).concat(link('💵 Cash drawer', '#/till')),
+          }
+        : null,
+    s =>
+      (isMgr() ? RAMPM.test(s) || FIRSTDAY.test(s) : FIRSTDAY.test(s) || RAMPM.test(s)) &&
+      !/\b(customer|hire|hiring|sale|order|sales|review)\b/.test(s) &&
+      !/\bnew manager\b[^.?!]{0,20}\b(add|login|pin)\b|\b(add|invite|give|train)\b[^.?!]{0,20}\bmanager\b/.test(s) &&
+      on('ramp')
+        ? {
+            t:
+              'Start with First days. It is a short plan for someone new: a few small jobs a day, and why each one matters. Tick them off as you go.' +
+              (isMgr()
+                ? '\nToday shows what needs you right now. Checklists has opening and closing, and Schedule has who works when.'
+                : '\nNot sure about something? Ask. Nobody knows this on day one.'),
+            acts: link('🧭 First days', '#/ramp').concat(
+              link('✅ Checklists', '#/checklists'),
+              isMgr() ? link('📅 Schedule', '#/schedule') : link('I need the owner', '#/needowner'),
+            ),
+          }
+        : null,
+    // owner and manager questions that were answered from one word
+    // No law here: the states differ. What the clock does with a break is the app's own rule (shifts.js brkMin).
+    s =>
+      !isMgr() &&
+      /\b((do|can|when|should) (i|we) (get|take|have|go on)|how long is)\b[^.?!]{0,15}\b(breaks?|lunch)\b/.test(s)
+        ? {
+            t:
+              'Ask ' +
+              boss() +
+              ' when yours is. Breaks depend on the store, your state and how long you work.\nGoing now? Tap Start meal break on the time clock, and End break when you are back. Under 30 minutes stays paid.',
+            acts: link('⏱️ Time clock', '#/clock'),
+          }
+        : null,
+    s =>
+      /\b(order|buy|get|need)\b[^.?!]{0,12}\b(bags|tape|receipt paper|register paper|supplies|toilet paper|paper towels)\b/.test(
+        s,
+      ) &&
+      !/\b(customer|book|comic)s?\b/.test(s) &&
+      on('away')
+        ? {
+            t: '🛒 Running low on supplies? This shows how much you may spend without asking, and where to write it down. Keep the receipt.',
+            acts: link('🛒 We ran out of supplies', '#/away/supplies'),
+          }
+        : null,
+    s =>
+      isMgr() && ISEMP.test(s)
+        ? {
+            t: 'Most likely an employee. If you decide what they do, when and how, they work for you, even for a few hours, and even when you pay in cash or in books.\nThat means payroll taxes and, in many states, workers’ comp from the first person. Without it, one fall off a ladder can be yours to pay.\nSort it out before their next shift. An accountant can tell you in one call. This is not legal advice.',
+            acts: lesson('hiring').concat(
+              link('Set up payroll', '#/payrollsetup'),
+              site('IRS: employee or contractor?', 'https://www.irs.gov/taxtopics/tc762'),
+            ),
+          }
+        : null,
+    s =>
+      isMgr() &&
+      (/\bworkers?'?s?'? comp\w*/.test(s) ||
+        /\b(my )?first (employee|hire)\b|\bhow (do|can) (i|we) hire\b|\bhire (someone|somebody|my first|an? )/.test(
+          s,
+        ) ||
+        /\bhow (do|should|can) (i|we) pay (a|my|an|the) (helper|new hire|part[- ]?timer)\b/.test(s)) &&
+      !/\bwants? to (apply|work here)\b/.test(s)
+        ? {
+            t: 'Before someone’s first shift:\n1. Workers’ comp insurance. Many states want it from the first employee.\n2. A federal number (EIN) and your state’s payroll accounts.\n3. Their I-9 and W-4 forms.\nThen pay them through payroll, never loose cash. The lesson has each step and where to go.',
+            acts: lesson('hiring').concat(link('🤝 Hire someone you can trust', '#/hire'), lesson('hiremath')),
+          }
+        : null,
+    // irs.gov/businesses/partnerships (read Jan 1 2027)
+    s =>
+      isMgr() &&
+      /\b(partnership|partners?|co-?owners?|husband|wife|spouse)\b/.test(s) &&
+      /\b(tax(es)?|file|filing|return)\b/.test(s) &&
+      !/\b(sales tax|book|refund)\b/.test(s)
+        ? {
+            t:
+              'Two kinds of return:\n1. The partnership files one of its own, Form 1065. It says what the store made. The partnership pays no income tax itself.\n2. It gives each partner a Schedule K-1 with their share. Each of you puts that on your own tax return and pays the tax there.\n' +
+              (/\b(husband|wife|spouse)\b/.test(s)
+                ? 'A married couple can have other choices: ask your accountant.\n'
+                : '') +
+              'An LLC with two owners is treated as a partnership unless it chose something else. An accountant is worth it for the first one.',
+            acts: lesson('structure').concat(
+              lesson('incometax'),
+              site('IRS: partnerships', 'https://www.irs.gov/businesses/partnerships'),
+            ),
+          }
+        : null,
+    s =>
+      isMgr() && /\b(llc|s-?corp\w*|sole prop\w*|incorporate|business structure)\b/.test(s) && !/\bbook\b/.test(s)
+        ? {
+            t: 'A store can run with no LLC: then you and the store are one in the law, and a debt or a lawsuit can reach your own things. An LLC keeps them apart, if you keep the money apart too.\nThe lesson compares the choices in plain words.',
+            acts: lesson('structure').concat(link('Start or register a business', '#/govpath')),
+          }
+        : null,
+    s =>
+      isMgr() &&
+      /\b(need|takes?|steps?|how)\b[^.?!]{0,15}\b(to )?(open|start|opening|starting) (a|my|our|the|up a) (new )?(book ?store|shop|store|business)\b/.test(
+        s,
+      ) &&
+      !/\b(today|morning|tonight)\b/.test(s)
+        ? {
+            t: 'Two places to start: the papers (a business name, tax numbers, permits, in the right order), and the store itself (money, space, first stock).',
+            acts: link('Start or register a business', '#/govpath').concat(
+              link('Opening a bookstore', '#/openshop'),
+              lesson('licenses'),
+            ),
+          }
+        : null,
+    s =>
+      isMgr() &&
+      /\b(fire|let go|lay off|terminate|write up|write (someone|somebody|him|her|them|an? \w+|[a-z]+) up|written warning|discipline)\b/.test(
+        s,
+      ) &&
+      /\b(someone|somebody|employee|him|her|them|staff|worker|clerk|cashier|write|warning|discipline)\b/.test(s) &&
+      !/\b(fire (drill|extinguisher|exit|alarm|code)|caught|catch)\b/.test(s)
+        ? {
+            t: 'Slowly, and with facts. First a private talk, then a written warning, then a last one, each with what has to change and by when. Use the same steps for everyone.\nExplain a decision helps you find the words. HR files keeps the written record.\nFiring someone over a complaint, an illness or a protected reason is against the law. Not sure? Ask your state labor office first.',
+            acts: link('🗣️ Explain a decision', '#/calls').concat(
+              link('🗂️ HR files', '#/hr'),
+              link('Performance or personal?', '#/fair'),
+            ),
+          }
+        : null,
+    s =>
+      isMgr() &&
+      /\b(employee|staff|clerk|cashier|worker|someone|somebody|he|she|they|guy|girl)\b[^.?!]{0,30}\b(always|keeps?|kept|never|again|every)\b[^.?!]{0,25}\b(late|on time|no[- ]?show)\b/.test(
+        s,
+      ) &&
+      !/\b(customer|payment|pay|deliver\w*|vendor|order|bill)\b/.test(s)
+        ? {
+            t: 'Talk to them in private first, with the dates and times, and ask what is going on. Say what has to change and by when. Still late? The next step is a written warning, the same one anyone would get.\nTimesheets has the real clock-in times.',
+            acts: link('🗣️ Explain a decision', '#/calls').concat(
+              link('⏱️ Timesheets', '#/timesheets'),
+              link('🗂️ HR files', '#/hr'),
+            ),
+          }
+        : null,
+    s =>
+      isMgr() &&
+      /\b(fix|change|correct|edit|adjust|wrong)\b[^.?!]{0,25}\b(hours|punch\w*|clock[- ]?(in|out)s?|time ?sheet|time ?card)\b/.test(
+        s,
+      ) &&
+      !/\b(store|opening|closing|my|open|google|holiday)\b/.test(s)
+        ? {
+            t: '1. Open Timesheets.\n2. Find the person and the day, and tap Fix times.\n3. Type the real times and why, and save. The first times stay on record.',
+            acts: link('⏱️ Timesheets', '#/timesheets'),
+          }
+        : null,
+    s =>
+      isMgr() &&
+      /\b(make|create|build|do|write|set up|plan|start|post|publish)\b[^.?!]{0,12}\bschedule\b/.test(s) &&
+      !/\b(pay|loan|event|post schedule|social)\b/.test(s)
+        ? {
+            t: '1. Open Schedule and go to the week you want.\n2. Add a shift: the day, the times and who.\n3. Same as last week? Copy it, then change what is different.\n4. Tell everyone, so each person sees their shifts.',
+            acts: link('📅 Schedule', '#/schedule').concat(lesson('schedule')),
+          }
+        : null,
+    s =>
+      isMgr() &&
+      /\b(box|shipment|delivery|order|package)\b[^.?!]{0,30}\b(missing|short|damaged|crushed|wet|torn)\b|\b(missing|short|damaged)\b[^.?!]{0,25}\b(from|in) (the |our |a )?(box|shipment|delivery|ingram|order)\b|\b(came|arrived) (in )?(damaged|broken|bent|torn|crushed)\b/.test(
+        s,
+      ) &&
+      !/\b(customer|where'?s|water|sale)\b/.test(s)
+        ? {
+            t: '1. Take photos of the box, the label and what is wrong, before you throw anything out.\n2. Keep the packing slip and mark what is missing or damaged.\n3. Open Report damage: it writes the claim. Most suppliers only take a claim for a short time, so do it today.',
+            acts: link('📦 Report damage', '#/damage').concat(lesson('damage'), link('Orders all in?', '#/allin')),
+          }
+        : null,
+    s =>
+      isMgr() &&
+      /\b(loan|borrow|line of credit|cash advance)\b/.test(s) &&
+      /\b(should|can|get|take|need|apply|how)\b/.test(s) &&
+      !/\b(book about|customer|library)\b/.test(s)
+        ? {
+            t: 'Work out first what the payment does to your worst month. Buying stock with what you already sell is often cheaper than borrowing.\nThe first lesson shows what a loan really costs. The second shows when cash is the better way.',
+            acts: lesson('loans').concat(lesson('paycash'), link('Loans and capital', '#/loans')),
+          }
+        : null,
+    // A standing order, whatever kind of store is picked (june.js had it for bookstores only)
+    s => {
+      if (
+        !/\bpull ?-?(lists?|box(es)?|files?)\b|\bstanding orders?\b|\bsubscription box\b|\b(save|hold|keep|wants?|set aside|pull)\b[^.?!]{0,20}\b(every|each|all)( the)?( new)? (issues?|volumes?|vols?|comics?|books?)\b/.test(
+          s,
+        ) ||
+        !A.custHolds ||
+        !on('whois')
+      )
+        return null;
+      return isMgr()
+        ? {
+            t: '📌 A pull list here is a series hold: every new issue or volume of a series, kept for one regular.\n1. Open their card on Who\'s this?. New to you? Add them first.\n2. Under Collects, add the series, then tap "Hold every new volume of …".\n3. When the next one comes in, checking in the box says who it is for. Put it on the hold shelf and text them.',
+            acts: link('🙋 Who’s this?', '#/whois').concat(link('📚 Series on the shelf', '#/series')),
+          }
+        : {
+            t: '📌 A pull list (a series hold) is set by a manager or the owner. Write down the customer’s name, phone and the series, and pass it on.',
+            acts: toOwner('Send it to the owner', 'A customer wants a pull list. Name:   Phone:   Series: '),
+          };
+    },
+  ];
+  A.plainAsk = q => {
+    const s = low(q);
+    if (!s) return null;
+    for (const f of TOPICS) {
+      const r = f(s);
+      if (r) return r;
+    }
+    return null;
+  };
+
+  // ---------- weighing words ----------
+  // A word that is in nearly every answer ("store", "book", "first") says little; a rare one ("partnership") says what
+  // the question is about. fit(question words, answer words, how many answers hold each word) is 0 to 1: the share of the
+  // question's weight the answer covers. A question word no answer has counts in full, so it can't be skipped quietly.
+  A.wordFit = (qw, has, df, n) => {
+    let got = 0,
+      all = 0;
+    qw.forEach(w => {
+      const v = Math.log(1 + n / (1 + (df[w] || 0)));
+      all += v;
+      if (has(w)) got += v;
+    });
+    return all ? got / all : 0;
+  };
+  // One slip of the finger in a word the app doesn't know: "recipt" -> receipt, "discont" -> discount. Only when one
+  // known word fits, and never for a short word.
+  A.fixTypos = (q, known) => {
+    const near = (a, b) => {
+      if (Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
+      let i = 0;
+      while (i < a.length && a[i] === b[i]) i++;
+      const x = a.slice(i),
+        y = b.slice(i);
+      return (
+        x.slice(1) === y ||
+        x === y.slice(1) ||
+        x.slice(1) === y.slice(1) ||
+        (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2))
+      );
+    };
+    return String(q || '').replace(/[A-Za-z]{5,}/g, w => {
+      const l = w.toLowerCase();
+      if (known.has(l) || known.has(l.replace(/(s|es|ed|ing)$/, ''))) return w;
+      const c = [...known].filter(k => k.length > 4 && near(l, k));
+      return c.length === 1 || (c.length === 2 && (c[0].startsWith(c[1]) || c[1].startsWith(c[0]))) ? c[0] : w;
+    });
+  };
+
   const canSee = k => !!(k && A.VIEWS[k] && A.viewOn(k));
   const everyday = q => {
     const s = String(q || '')
@@ -489,6 +1284,8 @@
   const howto = q => {
     const day = everyday(q);
     if (day) return day;
+    if (A.waterAsk(q) && A.situationRule && A.situationRule('water'))
+      return { sit: 'water', href: '#/away/water', t: 'Need a decision?', say: () => ruleSay('water') };
     const l = word(q) || HOWTO.find(x => x.re.test(q));
     // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe.
     // Wave 5: the refund answer is not a rule about the asked thing ("do we buy used comics… store credit?").
@@ -549,6 +1346,20 @@
         link: a ? { t: a[0], href: a[1] } : null,
         link2: b ? { t: b[0], href: b[1] } : null,
       });
+      draw();
+      return;
+    }
+    const plain = A.plainAsk(q);
+    if (plain) {
+      const to = x =>
+        x
+          ? {
+              t: x[0],
+              href: typeof x[1] === 'string' ? x[1] : x[1].href,
+              act: typeof x[1] === 'function' ? x[1] : null,
+            }
+          : null;
+      mine.push({ role: 'assistant', content: plain.t, link: to(plain.acts[0]), link2: to(plain.acts[1]) });
       draw();
       return;
     }
@@ -822,6 +1633,22 @@
       ),
     );
   }
+  // act: a link that sets something up first (a note to the owner with words in it, an outside page in a new tab)
+  const linkBtn = (l, cls, lead) =>
+    h(
+      'a',
+      {
+        class: cls,
+        href: l.href,
+        onclick: l.act
+          ? e => {
+              e.preventDefault();
+              l.act();
+            }
+          : null,
+      },
+      (l.act || /^(mailto|tel):/.test(l.href) ? '' : lead) + l.t + ' ›',
+    );
   function draw() {
     if (!live) return;
     const { box, btn, status } = live;
@@ -838,8 +1665,8 @@
               h('p', { style: 'white-space:pre-wrap' }, String(m.content || '').replace(/([^.])\.\.(?!\.)/g, '$1.')),
               m.say ? holdLine(m) : null,
               m.send ? sendLine(m) : null,
-              m.link ? h('a', { class: 'btn sm', href: m.link.href }, 'Open ' + m.link.t + ' ›') : null,
-              m.link2 ? h('a', { class: 'btn ghost sm', href: m.link2.href }, 'Then: ' + m.link2.t + ' ›') : null,
+              m.link ? linkBtn(m.link, 'btn sm', 'Open ') : null,
+              m.link2 ? linkBtn(m.link2, 'btn ghost sm', 'Then: ') : null,
             ),
           )
         : [

@@ -33,13 +33,13 @@
         +Math.max(0, Math.min(100, (Z*u - .5)/(Z - 1)*100)).toFixed(1)+'% '+Math.max(0, Math.min(100, (Z*2/3*v - .5)/(Z*2/3 - 1)*100)).toFixed(1)+'%'; };
       img.src = m.art; }
     return badge; }
-  const nameOf = id => { const m = MENT()[id]; return m ? m.name.split(' ')[0]+' · '+m.role : ''; };
+  const nameOf = id => { const m = MENT()[id]; return m ? m.name.split(' ')[0]+' · '+m.role+(A.mentorNote ? A.mentorNote(id) : '') : ''; };
   // A mentor's line for a lesson that came up, as its own bubble.
   function mentorFor(lessonId){ const l = LESS()[lessonId], x = l && l.mentor; if (!x || !MENT()[x.lead] || !A.VIEWS.lesson) return null;
     return {who:'june', as:x.lead, t:'“'+x.say+'”', acts:[['The '+(l.min || 5)+'-minute lesson', '#/lesson/'+lessonId]]}; }
   function mentorIntro(id){ const m = MENT()[id]; if (!m) return {t:'I don\'t know who that is.'};
     const mine = Object.entries(LESS()).filter(([, l]) => l.mentor && l.mentor.lead === id).slice(0, 4);
-    return {as:id, t:'Hi, I\'m '+m.name.split(' ')[0]+'. I can help with '+(ABOUT[id] || 'what I know')+'. What\'s on your mind?',
+    return {as:id, t:'Hi, I\'m '+m.name.split(' ')[0]+', a made-up character in this app.'+(id === 'roscoe' ? ' I\'m not a real lawyer, and this is not legal advice.' : '')+' I can help with '+(ABOUT[id] || 'what I know')+'. What\'s on your mind?',
       acts:A.VIEWS.lesson ? mine.map(([lid, l]) => [l.t.replace(/\s*\(.*\)$/,''), '#/lesson/'+lid]) : []}; }
 
   // ---------- what June knows ----------
@@ -81,8 +81,19 @@
     const qw = words(q); if (!qw.length) return [];
     const calm = !SCARY.test(q) && !/\b(fire|smoke|emergency|attack\w*|danger\w*|threat\w*|911)\b/i.test(q);
     return corpus().filter(x => !calm || !SCARY.test(x.t)).map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
-      .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
+      .filter(r => r.s >= 1.4).map(r => { r.x.cov = fit(qw, r.x.w, r.x.tw); r.s *= .5 + r.x.cov; return r; }).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
   }
+  // How much of the question an answer covers, rare words counting most (A.wordFit, ask.js). Under BAR it is a guess, and
+  // is shown as one. How many answers hold each word is counted once in a while, not on every question.
+  const BAR = .5;
+  let seen = null;
+  function wordsSeen(){ if (seen && Date.now() - seen.at < 6e5) return seen; const df = {}, L = corpus();
+    L.forEach(x => x.w.forEach(w => { df[w] = (df[w] || 0) + 1; }));
+    return (seen = {at:Date.now(), df, n:L.length}); }
+  const same = (w, set) => set.has(w) || (w.length > 3 && [...set].some(y => y.length > 3 && (y.startsWith(w) || w.startsWith(y))));
+  const fit = (qw, w, tw) => { const k = wordsSeen(); return A.wordFit ? .5 * A.wordFit(qw, x => same(x, w), k.df, k.n) + .5 * A.wordFit(qw, x => same(x, tw || w), k.df, k.n) + (tw && qw.some(x => tw.has(x)) && qw.every(x => k.df[x] || same(x, w)) ? .1 : 0) : 1; };
+  // every word the app knows, for one-letter slips in a question (A.fixTypos)
+  function known(){ const k = wordsSeen(); return k.all = k.all || new Set(Object.keys(k.df).concat(((window.SSReferee || {}).SITUATIONS || []).flatMap(s => words(A.sitWords ? A.sitWords(s[0]) : s[2])), 'receipt printer discount customer employee schedule manager deposit register toilet flooding overflowing paycheck payday neighbor partnership'.split(' '))); }
   A.helpSearch = search; // Ask uses the same search when the store runs without AI (fact ai.help)
   // fixp10 (p24 #5): the month a question names ("December", "Dec 2025", "last month", "this month") as 'YYYY-MM',
   // the latest one that is not in the future; null when none is named. "may" only as "in May" or "May 2026".
@@ -169,11 +180,18 @@
       return {t:(L.length ? L.length+' online order'+(L.length === 1 ? '' : 's')+' in the last 7 days, '+A.money(sum)+' taken (with tax).' : 'No online orders in the last 7 days.')+' Pickup and delivery aren\'t told apart here: Shopify has that.', acts:A.viewOn('checkout') ? [['Checkout', '#/checkout']] : []};
     } catch(e){ return no; } }
   const ONLINE = /\b(online (orders?|store|shop|sales?|ordering)|orders? (placed |made )?online|(buy|order|ordering|shop|shopping|bought|ordered) online|pick ?-?ups? in[- ]store|in[- ]store pick ?-?ups?|curbside|local deliver(y|ies)|we deliver\b|deliver (books |orders |it |them )?to (customers|people|their homes?|homes?)|deliver(y|ies) (area|zone|radius|fee|charge)s?|(ship|shipping) (orders )?to customers|e-?commerce)\b/;
+  // A slip of the finger ("recipt", "discont") is read as the word it must be, only when the words as typed found nothing sure.
+  const UNSURE = /^(Not sure|I don't know|Nothing is written)/;
   async function answer(q){
+    const fixed = A.fixTypos ? A.fixTypos(q, known()) : q; if (fixed === q) return answerAs(q);
+    const ai = !A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready()), first = ai ? null : await answerAs(q); if (first && !UNSURE.test(first.t)) return first;
+    const r = await answerAs(fixed); return first && UNSURE.test(r.t) && !(r.list || []).length ? first : r; }
+  async function answerAs(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    { const u = A.plainAsk && A.plainAsk(q); if (u) return u; } // plain questions, read whole (ask.js)
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
     // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
@@ -214,7 +232,7 @@
     const topic = () => (A.askLocal && (A.askLocal(q) || {}).say) || (A.findSituations && A.findSituations(q, 2).some(x => x.strong >= 1));
     if (words <= 6 && /\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s) && !topic()) return nextReply();
     // Round 20 (zv114, council r30): "$50 cash for an $18.25 book" got "not sure". Two amounts and a cash word: work it out.
-    { const am = (q.match(/\$?\d+(?:\.\d{1,2})?/g) || []).map(x => +x.replace('$', '')).filter(n => n > 0 && n < 10000);
+    { const am = A.cashAmounts ? A.cashAmounts(q) : [];
       if (A.changeFor && am.length === 2 && /\b(change|cash|paid|pays|paying|gave|gives|hand(s|ed)?|bill|owe)\b/.test(s) && !/\b(refund\w*|discount|deposit|return\w*|off|percent|limit|split|half|each|invoic\w*)\b|\bnet[- ]?\d+\b|%/.test(s)){
         const g = Math.max(...am), t = Math.min(...am), r = A.changeFor(t, g); A.changePre = {t, g};
         const acts = A.viewOn('ringup') ? [['🧮 Open the change helper','#/ringup/change'], ['Other way round? (total '+A.money(g)+')', () => { A.changePre = {t:g, g:t}; location.hash = '#/ringup/change'; A.route(); }]] : [];
@@ -447,11 +465,13 @@
     // is the owner's written answer, not the "ran out of supplies" limit.
     { const own = search(q).filter(x => x.own); if (own.length && /\b(where|how do (i|we)|how to)\b/.test(s)) return {t:own.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:own.slice(0, 3)}; }
     if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){
-      const all = A.findSituations(q, 2).sort((a, b) => b.strong - a.strong || b.sc - a.sc), top = all[0], next = all[1];
+      const PLAINW = new Set(wordsOf('customer want wants someone our book')), onTitle = x => { const t = wordsOf(x.t).filter(w => !PLAINW.has(w)), n = wordsOf(q).filter(w => t.includes(w)).length; return n && n + n / t.length; }; // a word of the title beats the same word in the everyday list ("discount": the discount answer, not the coupon one)
+      const all = A.findSituations(q, 2).sort((a, b) => b.strong - a.strong || onTitle(b) - onTitle(a) || b.sc - a.sc), top = all[0], next = all[1];
       // Wave 5 (council r123 B12): one specific word in a long question ("keep" in "keep track of what I owe my
       // consignors") is a weak match, not an answer. At least a third of the question's words must hit.
       const fits = x => x.strong >= 2 || x.strong * 3 >= x.n;
-      const sure = top && top.strong >= 1 && top.sc >= 2 && fits(top) && (!next || next.strong < top.strong);
+      const weigh = x => { const w = new Set(wordsOf(A.sitWords ? A.sitWords(x.id) : x.t)); return fit(wordsOf(q), w, w); };
+      const sure = top && top.strong >= 1 && top.sc >= 2 && fits(top) && (!next || next.strong < top.strong || onTitle(top) > onTitle(next)) && (top.strong >= 2 || weigh(top) >= .3);
       if (sure && top.kind === 'limit') return {t:top.ic+' '+top.t+'\nThis one has a limit the owner set. Open it to check the amount: it says what you can do on your own and what to say.', acts:[['Open it','#/away/'+top.id]]};
       // Wave 5 (zv294, council r123 B14): "the owner hasn't written their own rule" now links to writing it (owner or
       // manager), or to asking the owner, with the topic filled in (staff).
@@ -499,11 +519,12 @@
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();
     if (/^ask a mentor/.test(s)) return {t:'Who would you like? Each one has a different angle.', acts:Object.keys(MENT()).map(id => [MENT()[id].name.split(' ')[0]+' ('+MENT()[id].role.replace(/^The /,'')+')', {say:'Ask '+MENT()[id].name.split(' ')[0]}])};
     const who = Object.keys(MENT()).find(id => s === 'ask '+MENT()[id].name.split(' ')[0].toLowerCase()); if (who) return mentorIntro(who);
-    const hits = search(q);
-    if (hits.length){ const r = {t: hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
+    const hits = search(q), firm = hits.length && (hits[0].own || hits[0].cov >= BAR), ai = !A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready());
+    if (hits.length && !firm && !ai) return {t:'Not sure. '+(hits.length === 1 ? 'This might be it:' : 'These might be it:'), list:hits, acts:toOwner, guess:true};
+    if (hits.length && firm){ const r = {t: hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
       const les = hits.find(x => x.lesson), m = les && mentorFor(les.lesson); if (m) r.more = [m]; return r; }
     if (!A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready())) return askAI(q);
-    return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
+    return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : S().tier === 'owner' ? 'Will your team ask it too? Write the answer once on How this store runs.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
       acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
         : (toOwner.length ? toOwner : S().tier === 'owner' ? screenHits(q) : [['I need the owner','#/needowner']]).concat([['How this store runs','#/handbook']])};
   }
@@ -657,7 +678,8 @@
     const where = curView(), VI = A.VIEWS[where] || {};
     const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What do you need?'}]);
     sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle',role:'heading','aria-level':'2'},'Ask the app'), h('span',{class:'small muted'}, S().tier === 'owner' ? 'The app answers from your store\'s own screens.' : 'The app answers. To reach the owner, use I need the owner.')),
-      h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
+      h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el,
+      ...(A.helpEmail && A.helpEmail() ? [h('p',{class:'small muted helpfoot',style:'margin:.5rem .9rem'}, 'Need a person? ', h('a',{href:A.helpMailto(S().tier, VI.t || where)},'Email us'), ': ', h('span',{style:'user-select:all;overflow-wrap:anywhere'}, A.helpEmail()))] : []));
     sheet.hidden = false; if (fab) fab.hidden = true;
     const inp = sheet.querySelector('input');
     // fixp2 (p06): the focus lands on the sheet's heading ("Ask the app"), read as a heading
