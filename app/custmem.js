@@ -202,7 +202,10 @@
   // told or handed over from Customer pickup: the hold in here moves on too
   function holdsCatchUp(){
     let n = 0; custs().forEach(c => (c.orders || []).forEach(o => { if (!o.hold || !['Customer told', 'Arrived, customer told', 'Picked up'].includes(o.status)) return;
-      const x = holds().find(y => y.id === o.hold); if (!x || x.off || (+x.has || 0) >= o.vol) return; holdTold(x, o.vol, o.status === 'Picked up' ? 'picked' : 'told'); n++; }));
+      const x = holds().find(y => y.id === o.hold); if (!x || x.off || (+x.has || 0) >= o.vol) return; const st = o.status === 'Picked up' ? 'picked' : 'told';
+      // the same book typed under "Tell them when it's in" is done too, so it isn't asked about twice
+      (((M().cards[c.id] || {}).watch) || []).forEach(w => { if (['waiting', 'in', 'told'].includes(w.status) && w.status !== st && covers(w.t, o.item)) watchStep(w, st); });
+      holdTold(x, o.vol, st); n++; }));
     if (n) A.save();
   }
   // "Told Ana and Bo, Jan 2": who in this box already knows. The same names the counter sees on Customer pickup.
@@ -528,7 +531,7 @@
     if (!isMgr()){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'Customer memory is for the store manager and the owner. Special orders and pickups are under ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
     const c = byId(A.param());
     if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here anymore. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
-    migrate(c); const k = card(c.id);
+    migrate(c); const k = card(c.id); holdsCatchUp();
     v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
     v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')), (A.owedCustLine && A.owedCustLine(c.n)) || ''); // fixp15 (p34): invoices
     // traits: one tap each
@@ -836,7 +839,7 @@
   A.custTellRow = tellRow;
   // fixp11 (p26): series holds and arrivals (names only for a manager or the owner; heldIn is a count from Keep in stock)
   A.custArrivalCard = arrivalCard; A.custArrivedIn = arrivedIn; A.custHeldIn = heldIn; A.custToldIn = toldIn;
-  A.custHolds = {holds:() => isMgr() ? holds() : [], add:holdAdd, stop:holdStop, due:holdsDue, told:holdTold, mirror, byId};
+  A.custHolds = {holds:() => { if (!isMgr()) return []; holdsCatchUp(); return holds(); }, add:holdAdd, stop:holdStop, due:holdsDue, told:holdTold, mirror, byId};
   A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
   window.SSCustMem = {profileAdd, profOk, profText, forget, checkins, checkText, mailList, vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
 
