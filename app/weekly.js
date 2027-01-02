@@ -197,7 +197,13 @@
   // skip: whose clock and schedule pay is left out ('all', ids or null)
   const skipOf = k => k.all.length ? 'all' : k.one.length ? new Set(k.one.map(q => q.p.id)) : null;
   // the same for Money's month (daysales.js monthPay): {skip, same: what the clock already has in it}
-  A.typedPay = (from, to) => { const m = {skip:null, same:0, extra:[]}, ids = new Set(); let all = false;
+  // one screen asks for the same year several times while it draws: kept until that draw is over
+  let typedMemo = null;
+  A.typedPay = (from, to) => { const k = JSON.stringify([from, to, S().site, (S().exp || []).filter(isHand).map(x => [x.id, x.date, x.amt, x.payIs]), (((S().payroll || {}).runs) || []).map(r => r.notPay || 0)]);
+    if (!typedMemo){ typedMemo = new Map(); setTimeout(() => { typedMemo = null; }, 0); }
+    if (!typedMemo.has(k)) typedMemo.set(k, typedPayOf(from, to));
+    return typedMemo.get(k); };
+  const typedPayOf = (from, to) => { const m = {skip:null, same:0, extra:[]}, ids = new Set(); let all = false;
     for (let wk = weekStart(from); wk <= to; wk = addDays(wk, 7)){ const k = payKinds(wk, true), mine = x => x.date >= from && x.date <= to;
       all = all || k.all.some(mine); k.one.filter(q => mine(q.x)).forEach(q => ids.add(q.p.id)); m.same += sumOf(k.same.filter(mine)); m.extra.push(...k.extra.filter(mine)); }
     m.skip = all ? 'all' : ids.size ? ids : null; m.same = Math.round(m.same * 100) / 100; return m; };

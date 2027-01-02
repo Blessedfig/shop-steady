@@ -2809,6 +2809,7 @@
         // Expenses" and left the sum to the owner): both shares of Social Security and Medicare, and unemployment
         const y = +t.on.slice(0, 4),
           outQ = outsidePay(y, t.q),
+          extraQ = sumAmt(extraPay(isoDay(new Date(y, t.q * 3 - 3, 1, 12)), isoDay(new Date(y, t.q * 3, 0, 12)))),
           first = !seen['q' + y + t.q],
           notHere = outQ > 0 ? ' (with the ' + money(outQ) + ' of pay in Expenses)' : '';
         seen['q' + y + t.q] = 1;
@@ -2831,7 +2832,7 @@
             ' about ' +
             money(a) +
             // ns4 (grace 029): what was held back and typed is in the amount already
-            (e && !e.all ? ' + income tax withheld' : '') +
+            ((e && !e.all) || outQ - extraQ > 0.005 ? ' + income tax withheld' : '') +
             notHere +
             ' by ' +
             A.fmtDate(t.f941) +
