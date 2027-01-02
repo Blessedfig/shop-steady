@@ -81,6 +81,9 @@ async function store(state, now, more) {
   // the same device, the store's state changed to Wisconsin: every word comes back
   const back = await x.p.evaluate(async () => { await SSApp.facts.set('business.state', 'WI', { site: SSApp.state().site }); await new Promise(r => setTimeout(r, 300)); SSApp.stateLayer(); return JSON.stringify([SSBasicsData.lessons.structure, SSGuideData.guides.permit]); });
   ok(/DFI/.test(back) && /Wisconsin/.test(back) && !/ownState/.test(back), '2 Wisconsin\'s lines come back for a Wisconsin store', back.slice(0, 200));
+  // and out again, all files in: a list shared by a lesson and the Security screen is put right in both
+  const never = await x.p.evaluate(async () => { await SSApp.facts.set('business.state', 'OR', { site: SSApp.state().site }); await new Promise(r => setTimeout(r, 300)); return JSON.stringify(SSSecurityData.never); });
+  ok(/\(a crime\)/.test(never) && !/Wisconsin/.test(never), '2 the camera list names no Wisconsin in one pass', never);
   await x.b.close();
 
   // ---------- Wisconsin: nothing changed ----------

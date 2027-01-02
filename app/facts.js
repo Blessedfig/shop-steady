@@ -522,12 +522,15 @@
     if (ts.wi) return;
     const W = stateWords(), lab = () => A.laborOffice(), nmOf = () => ts.picked && US[ts.code] || ''; wiUndo = wiUndo || [];
     const put = (o, k, v) => { if (o[k] === v) return; wiUndo.push([o, k, o[k], v]); o[k] = v; };
-    const gone = Symbol('gone'), seen = new Set();
+    const gone = Symbol('gone'), seen = new Map(), skip = x => seen.set(x, x);
     // returns gone when nothing of x is left to show
     const fix = (x, steps) => {
       if (typeof x === 'string'){ const t = W.say(x); return t === x ? x : t || (steps ? W.ask : gone); }
-      if (!x || typeof x !== 'object' || x instanceof RegExp || seen.has(x)) return x;
-      seen.add(x);
+      if (!x || typeof x !== 'object' || x instanceof RegExp) return x;
+      // a list two places share (a lesson and its screen) gets the same answer in both: the second kept Wisconsin's words
+      if (seen.has(x)) return seen.get(x);
+      skip(x); const v = fixIn(x, steps); seen.set(x, v); return v; };
+    const fixIn = (x, steps) => {
       if (Array.isArray(x)){
         // a fact and its value, or a table row: a label or a source that is Wisconsin's takes the whole row with it
         const row = x.length > 1 && x.length < 6 && x.every(y => typeof y === 'string' || typeof y === 'number') && typeof x[0] === 'string' && x[0].length < 400;
@@ -538,6 +541,7 @@
       }
       if (Object.getPrototypeOf(x) !== Object.prototype) return x;
       for (const k of Object.keys(x)){ if (['wi', 'id', 'href', 'art', 'match', 'url'].includes(k) || k === 'src' && typeof x[k] === 'string') continue;
+        if (k === 'numbers' && /S-211/.test(JSON.stringify(x[k]))) continue; // A.resaleLesson puts this state's rate in as it is shown (sitcom.js)
         const d = Object.getOwnPropertyDescriptor(x, k); if (!d || d.get || !d.writable) continue;
         const v = fix(x[k], ['steps', 'items', 'simple', 'guided'].includes(k)); if (v !== x[k]) put(x, k, v === gone ? Array.isArray(x[k]) ? [] : '' : v); }
       // an item whose own words are all gone goes with them, and a heading with nothing left under it
@@ -546,12 +550,12 @@
       return ('t' in x && x.t === '') || ('q' in x && x.q === '') ? gone : x; };
     // lessons first: one that left something out says whom to ask. The ones with the S-211 in them are A.resaleLesson's.
     const LS = (window.SSBasicsData || {}).lessons || {};
-    for (const id of Object.keys(LS)){ const l = LS[id]; if (!l || /S-211/.test(JSON.stringify(Object.assign({}, l, {wi:0, st:0})))){ seen.add(l); continue; }
+    for (const id of Object.keys(LS)){ const l = LS[id]; if (!l || /S-211/.test(JSON.stringify(Object.assign({}, l, {wi:0, st:0})))){ skip(l); continue; }
       const n = wiUndo.length; fix(l); if (wiUndo.length === n || l.ownState) continue;
       put(l, 'ownState', true);
       put(l, 'unsure', (l.unsure || []).concat((nmOf() || 'Your state') + ' has its own rules here. Ask ' + lab().name + ' about pay and hiring, and your state\'s tax department about taxes.')); }
     // the graded research rows (rows, SRC) stay whole: evidence-data.js reads them by position, backing.js leaves Wisconsin's out
-    for (const n of WI_IN){ const root = window[n]; if (!root || typeof root !== 'object') continue; [root.rows, root.SRC].forEach(t => t && seen.add(t)); fix(root); }
+    for (const n of WI_IN){ const root = window[n]; if (!root || typeof root !== 'object') continue; [root.rows, root.SRC].forEach(t => t && skip(t)); fix(root); }
     const P = ((window.SSGuideData || {}).guides || {}).permit;
     if (P && !P.ownState){ const x = A.stateTaxHelp(ts.code), nm = ts.picked && x.label ? x.label : '';
       const set = o => Object.keys(o).forEach(k => put(P, k, o[k])); put(P, 'ownState', true);

@@ -2677,8 +2677,9 @@
   // Dec 27 (a07): doing payroll yourself, Today's Needs you lists the coming tax dates from the saved pay runs:
   // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
   function taxNeeds() {
-    // a year's Form 940 stood on Today from its first pay run, a year before it is due: from 30 days ahead is enough
-    const soon = addDays(today(), 30);
+    // a year's Form 940 stood on Today from its first pay run, a year before it is due. From December it stands
+    // with the other reports due the same day (941, state unemployment): at 30 days it joined them only in January
+    const soon = addDays(today(), 60);
     return taxDue()
       .filter(e => e.k !== '940' || e.due <= soon)
       .map(e => ({

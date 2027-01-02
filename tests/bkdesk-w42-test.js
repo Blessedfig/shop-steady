@@ -124,7 +124,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await isbn.fill('9780140449136'); await isbn.press('Enter'); await page.waitForSelector('#ub-draft input[aria-label="Title"]');
     await page.getByLabel('New price printed on the book').fill('17.99'); await page.getByLabel('New price printed on the book').dispatchEvent('change');
     await page.getByRole('radio', { name: 'Good', exact: true }).click(); await page.waitForTimeout(150);
-    const paid = page.getByLabel('What we paid for it'), offer = () => page.locator('#ub-draft .ub-offer').innerText();
+    const paid = page.getByLabel('What we paid for each one'), offer = () => page.locator('#ub-draft .ub-offer').innerText();
     ok(await page.getByLabel('Sticker price').inputValue() === '6.00' && await paid.inputValue() === '' && await paid.getAttribute('placeholder') === '1.50', '4. $6 sticker: We paid stays empty, $1.50 (25%) only as a hint (' + (await paid.inputValue()) + ')');
     ok(/Offer \$1\.50 cash or \$2\.10 store credit \(the lesson's guide; the owner can change it\)\./.test(await offer()), '4. "Offer $1.50 cash or $2.10 store credit" (' + (await offer()) + ')');
     await page.getByLabel('Sticker price').fill('8'); await page.waitForTimeout(100);

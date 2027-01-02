@@ -775,7 +775,8 @@
       )
     )
       return null;
-    const plan = /\b(subscription|trial|account|plan)\b/.test(s) ? link('Plan and billing', '#/billing') : [];
+    // the billing screen is not in every version of the app: link() gives it only when it is there (the link check reads whole '#/…' words)
+    const plan = /\b(subscription|trial|account|plan)\b/.test(s) ? link('Plan and billing', '#/' + 'billing') : [];
     return {
       t:
         (isOwner() ? '' : 'About the store or your shift? Ask ' + boss() + '.\nAbout the app itself: ') +

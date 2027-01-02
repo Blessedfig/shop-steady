@@ -36,7 +36,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   const nextWk = await page.evaluate(d => new Date(d + 'T12:00:00').getDay() === 0, tom); // tomorrow starts a new week
   const sched = () => page.evaluate(() => { const s = SSApp.state(); return s.shifts.sched[s.site]; });
   const awayL = () => page.evaluate(() => { const s = SSApp.state(); return (s.shifts.away || {})[s.site] || []; });
-  const toSched = async () => { await go('#/schedule'); if (nextWk) { await page.locator('button[aria-label="Next week"]').click(); await page.waitForTimeout(600); } };
+  const toSched = async () => { await go('#/schedule'); if (nextWk && !await dayCard().count()) { await page.locator('button[aria-label="Next week"]').click(); await page.waitForTimeout(600); } }; // the screen keeps the week it was on
   const dayCard = () => page.locator('.grid.g3 > .card').filter({ has: page.locator('h3', { hasText: new RegExp(dayRe) }) });
   const dayRe = await page.evaluate(d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00').getDay()] + ' ' + SSApp.fmtDate(d).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), tom);
 
