@@ -364,7 +364,7 @@ const flat = s =>
     new MutationObserver(() => {
       const x = document.querySelector('main .head .headline');
       const m = x && (x.innerText.match(/in December|this month \(Jan/) || [])[0];
-      if (m && seen[seen.length - 1] !== m) seen.push(m);
+      if (m && window.seen[window.seen.length - 1] !== m) window.seen.push(m);
     }).observe(document.body, { childList: true, subtree: true });
     location.hash = '#/money';
   });
