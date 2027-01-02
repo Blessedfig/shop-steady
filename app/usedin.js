@@ -678,7 +678,7 @@
   function noBuyEl(){
     const set = U().set, own = Array.isArray(set.noBuy), L = own ? set.noBuy : NO_BUY;
     const box = h('div',{class:'card soft ub-nobuy'}, h('b',null,'What we don\'t buy'), L.length ? h('ul',{class:'small'}, L.map(noBuyLi)) : h('p',{class:'small muted'}, 'Nothing listed.'),
-      own ? null : h('p',{class:'small muted'}, 'Starter list: the owner hasn\'t confirmed it yet.'));
+      own ? null : h('p',{class:'small muted'}, isOwner() ? 'This is a starter list. Tap Use this list to make it yours, or change it.' : 'Starter list: the owner hasn\'t confirmed it yet.'));
     if (!isMgr()) return box;
     const ta = h('textarea',{rows:5, 'aria-label':'What we don\'t buy, one per line'}, L.join('\n'));
     const keep = () => { set.noBuy = ta.value.split('\n').map(t => t.trim().slice(0, 120)).filter(Boolean).slice(0, 15); set.noBuyAt = new Date().toISOString(); set.noBuyBy = A.me(); A.save(); toast('Saved: what we don\'t buy ✓'); A.route(); };
@@ -1000,7 +1000,7 @@
     h('a',{class:'small', href:'#/gift/' + x.id}, 'Open the store credit ›'));
   A.register({id:'usedbooks', name:'Price used books', what:'Scan a used book, tap its condition, get a price, print barcode stickers on plain label sheets or a thermal printer, and send the pile to Shopify. Valuable-looking books wait for the owner.', tiers:['staff','lead','manager','owner'],
     views:{usedin:{t:'Price used books', ic:'🏷️', render:view, area:'stock', group:'Shelves'}}});
-  if (A.addScreenTips) A.addScreenTips({usedin:'Scan the ISBN, tap the condition, check the price, Add to the pile. Buying them from someone? "Record the visit" (further down) keeps the books you take, the ones you hand back and why, the seller and the deal (cash, store credit or donation). Print the stickers, then a manager sends the pile to Shopify. Every visit is under Buying from the public (#/usedin/visits).'});
+  if (A.addScreenTips) A.addScreenTips({usedin:'Scan the ISBN, tap the condition, check the price, Add to the pile. Buying them from someone? "Record the visit" (further down) keeps the books you take, the ones you hand back and why, the seller and the deal (cash, store credit or donation). Print the stickers, then a manager sends the pile to Shopify. Every visit is under Buying from the public, linked on this page.'});
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = looks().length, p = pile().length, V = U().visits;
     const w = isOwner() ? V.filter(waiting).length : 0, b = V.filter(x => x.status === 'done' && !x.exp && x.cost && +x.cost.cash > 0).length;
     return [w ? {t:w + ' used-book buy' + (w === 1 ? '' : 's') + ' waiting for your OK', href:'#/usedin/visits', area:'stock'} : null,

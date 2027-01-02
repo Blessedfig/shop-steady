@@ -245,7 +245,8 @@
       due = h('input', { type: 'date', value: o.terms === 'date' ? o.due || '' : '' }),
       dueBox = h('label', { class: 'f', hidden: (o.terms || '30') !== 'date' }, 'Due on', due),
       dueSayP = h('p', { class: 'small muted owedduesay' }),
-      note = h('textarea', { rows: 2 }, o.note || '');
+      note = h('textarea', { rows: 2 }, o.note || ''),
+      noteWas = o.note || '';
     const rungDef = o.rung != null ? o.rung : shopReg(),
       rung = [true, false].map(b =>
         h('input', { type: 'radio', name: 'owedrung', value: b ? 'yes' : 'no', checked: rungDef === b }),
@@ -298,7 +299,7 @@
         sent: sent.value || today(),
         terms: terms.value,
         due: d,
-        note: note.value.trim(),
+        note: A.bothTexts(noteWas, o.note, note.value),
         rung: rung[0].checked ? true : rung[1].checked ? false : null,
         ex: exOn.checked ? { type: exType.value, num: exNum.value.trim(), kept: exKept.checked } : null,
       });
@@ -408,6 +409,11 @@
   function invView(v, x) {
     const c = C(),
       how = h('textarea', { rows: 2, 'aria-label': 'How to pay' }, c.owedHow || ''),
+      keepHow = A.noteSaver(
+        how,
+        () => c.owedHow,
+        t => (c.owedHow = t),
+      ),
       pre = h('pre', { class: 'owedinv' }, invText(x));
     v.append(
       h('div', { class: 'card' }, pre),
@@ -429,7 +435,7 @@
               class: 'btn ghost sm',
               type: 'button',
               onclick: () => {
-                c.owedHow = how.value.trim();
+                keepHow();
                 A.save();
                 pre.textContent = invText(x);
                 toast('Saved ✓ How to pay is on the invoice.');

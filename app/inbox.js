@@ -513,6 +513,26 @@
       bits.push(h('a', { href: '#/home', class: 'inboxline', onclick: toInbox }, 'Inbox: ' + nIn + ' new'));
     return bits;
   };
+  // Round 3 (nina): a flood reported by the counter was only "Inbox: 1 new". A repair still open is in Needs you, by name.
+  A.afterAll(() => {
+    if (window.SSAreas && SSAreas.needs)
+      SSAreas.needs.push(() =>
+        !isMgr()
+          ? []
+          : ((S().shifts && S().shifts.reports) || [])
+              .filter(r => r.site === S().site && r.kind === 'repair' && r.status === 'open')
+              .slice(0, 3)
+              .map(r => ({
+                t:
+                  'Something broke: ' +
+                  String(r.task || '').replace(/^Repair: /, '') +
+                  (r.by ? ' (' + bare(r.by) + ', ' + when(r.at) + ')' : ''),
+                href: '#/checklists',
+                area: 'home',
+                first: true,
+              })),
+      );
+  });
   let days = 7;
   function view(v) {
     v.append(A.head('Today', 'Changes', 'Who changed what in the app, newest first. For the owner and managers.'));

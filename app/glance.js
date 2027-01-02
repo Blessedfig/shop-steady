@@ -196,7 +196,8 @@
     const mw = window.SSMailWatch ? SSMailWatch.status : null, live = !A.demo && !!A.sb;
     const ago = s => { if (!s) return ''; const m = Math.round((Date.now() - new Date(s)) / 60000); return m < 2 ? 'just now' : m < 60 ? m+' min ago' : A.fmtTime ? 'at '+A.fmtTime(s) : ''; };
     const mail = !live ? ['Sample store', 'On a real store, read every 30 minutes'] : !mw || mw.error === 'setup' ? ['Waiting on setup', 'Finish setup turns on the inbox reader', '#/golive']
-      : mw.error ? ['Stopped', mw.error, '#/mailwatch'] : ['On', mw.at ? 'Last read '+ago(mw.at) : 'Reads when the app opens', '#/mailwatch'];
+      : mw.error ? ['Stopped', mw.error, '#/mailwatch']
+      : mw.any === false ? ['Nothing yet', 'No vendor email has reached the app. It reads them once a mailbox is connected', '#/mailwatch'] : ['On', mw.at ? 'Last read '+ago(mw.at) : 'Reads when the app opens', '#/mailwatch'];
     const accts = (((S().cashflow || {})[S().site] || {}).accounts || []).filter(a => a.due).length;
     return [
       ['Vendor emails: ship notices, cancellations, declined cards', ...mail],
@@ -274,9 +275,9 @@
     if (S().tier !== 'owner') return null;
     const hb = (S().handbook || {})[S().site] || {}, parts = [
       ['Customer orders to OK', ((S().wants || {}).list || []).filter(w => w.site === S().site && w.status === 'request').length, '#/wantbook'],
-      ['Asked of you', A.askedOpen ? A.askedOpen().length : 0, '#/asked'],
+      ['Asked of you', A.askedCount ? A.askedCount() : A.askedOpen ? A.askedOpen().length : 0, '#/asked'],
       ['Waiting for your OK', A.viewOn('okay') && A.okayWaiting ? A.okayWaiting() : 0, '#/okay'],
-      ['Need a decision?', A.viewOn('away') ? (hb.awayLog || []).filter(x => !x.seen).length : 0, '#/away'],
+      ['Need a decision?', A.viewOn('away') ? (A.awayWaiting ? A.awayWaiting() : (hb.awayLog || []).filter(x => !x.seen).length) : 0, '#/away'],
       ['Money this week', A.viewOn('moneyweek') ? mwNew() : 0, '#/moneyweek', ' new'],
       // fixp15 (p34): customers late paying (Owed to us)
       ['Late invoices', A.viewOn('owed') && A.owedLate ? A.owedLate().length : 0, '#/owed']].filter(p => p[1] > 0)

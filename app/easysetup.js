@@ -220,7 +220,7 @@
       },
       {
         t: 'Claude, up to your plan’s monthly amount',
-        line: 'It reads receipts, answers questions and drafts overnight. No key and no separate bill. If it runs out, every screen has a by-hand way.',
+        line: 'It reads receipts, answers questions and writes drafts for you. No key and no separate bill. If it runs out, every screen has a by-hand way.',
         ok: has('ai'),
       },
       books() && {
@@ -228,7 +228,15 @@
         line: 'Titles, covers and ISBNs come from Google Books and Open Library. No account needed.',
         ok: true,
       },
-      { t: 'Phone alerts', line: 'Each person turns them on with one tap on their own phone.', ok: true },
+      {
+        t: 'Phone alerts',
+        line: pushOn()
+          ? 'On for this device. Each person turns them on for their own phone.'
+          : 'Off on this device. Turn them on, or your team’s questions wait in the app until you open it.',
+        ok: pushOn(),
+        href: '#/alerts',
+        go: 'Turn on alerts',
+      },
       {
         t: 'Order copies by email',
         line: has('email_orders')
@@ -238,6 +246,7 @@
       },
     ].filter(Boolean);
   }
+  const pushOn = () => !!(A.phoneAlertsOn && A.phoneAlertsOn());
   const MARK = { true: ['✅', 'done'], false: ['🛠️', 'not on yet'], null: ['⏳', 'checking'] };
 
   // ---------- the screen ----------
@@ -513,7 +522,9 @@
           'p',
           { class: 'small muted' },
           otherStore() || A.demo
-            ? 'They come with your plan. You need no account with any of them.'
+            ? rows.every(r => r.ok)
+              ? 'They come with your plan. You need no account with any of them.'
+              : 'The ones with ✅ work now. The rest are not on yet, and the store works without them.'
             : 'You run the home store, so its keys are yours: Finish setup has the steps. Other stores never see those steps.',
         ),
         h(
@@ -527,7 +538,13 @@
               h('span', { 'aria-hidden': 'true' }, ic + ' '),
               h('b', null, r.t),
               h('span', { class: 'sr' }, ' (' + word + ')'),
-              h('div', { class: 'small' }, r.line),
+              r.ok === false && !r.href ? h('b', { class: 'small noton' }, ' Not on yet.') : null,
+              h(
+                'div',
+                { class: 'small' },
+                r.line,
+                r.href && !r.ok ? [' ', h('a', { href: r.href }, r.go + ' ›')] : null,
+              ),
             );
           }),
         ),

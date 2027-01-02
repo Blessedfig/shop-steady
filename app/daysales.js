@@ -1769,6 +1769,7 @@
       { class: 'btn sm ghost monthprint', type: 'button', onclick: () => printMonth(m, name) },
       'Print ' + name + ' summary',
     );
+  let daysOpen = ''; // the month whose "Show the days" is open
   const CLOSE_CHECKS = 5; // sales days, usual bills, pay runs and clock-outs, stock and supplier bills (below)
   function closeCard(m, name, top) {
     const k = m.from.slice(0, 7),
@@ -1863,7 +1864,67 @@
     // fixp11 (p24): each check not done in a few words, for "Close anyway?"
     const says = { sales: '', bills: '', pay: '', clock: '', stock: '' };
     // 1. days with no sales (from the day the store opened; days it was shut, or the hours say closed, don't count)
-    const fold = (on, el) => (on ? h('details', null, h('summary', { class: 'small' }, 'Show the days'), el) : el);
+    // Once opened it stays open while the days are answered one by one (each answer draws the card again)
+    const fold = (on, el) =>
+      on
+        ? h(
+            'details',
+            {
+              open: daysOpen === k ? '' : null,
+              ontoggle: e => {
+                if (e.target.isConnected) daysOpen = e.target.open ? k : '';
+              },
+            },
+            h('summary', { class: 'small' }, 'Show the days'),
+            el,
+          )
+        : el;
+    // A holiday week or a move: closed from one day to another, in one go. Days with sales or a clock-in are left alone.
+    const closedRun = miss => {
+      const a = h('input', { type: 'date', min: from, max: end, value: miss[0], 'aria-label': 'Closed from' }),
+        b = h('input', { type: 'date', min: from, max: end, value: miss[0], 'aria-label': 'Closed to' });
+      return h(
+        'div',
+        { class: 'row small closedrun' },
+        h('label', null, 'Closed from ', a),
+        h('label', null, ' to ', b),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              if (!a.value || !b.value || b.value < a.value)
+                return toast('Pick the first and the last day you were closed.');
+              const all = miss.filter(d => d >= a.value && d <= b.value),
+                days = all.filter(d => !workedOn(d)),
+                left = all.length - days.length;
+              if (!days.length)
+                return toast(
+                  left
+                    ? 'Someone clocked in on those days. Answer them one by one.'
+                    : 'No days without sales in there.',
+                );
+              days.forEach(d => (shut()[d] = true));
+              A.save();
+              redo();
+              A.undoToast(
+                'Marked closed: ' +
+                  plural(days.length, 'day') +
+                  '.' +
+                  (left ? ' ' + plural(left, 'day') + ' left: someone clocked in.' : ''),
+                () => {
+                  days.forEach(d => delete shut()[d]);
+                  A.save();
+                  redo();
+                },
+              );
+            },
+          },
+          'Mark closed',
+        ),
+      );
+    };
     const salesLi = h('li', null, 'Checking the sales days…');
     ul.append(salesLi);
     c.ready = shopDays(from, to).then(sh => {
@@ -1914,6 +1975,7 @@
                       ),
                     ),
                   ),
+                  miss.length > 2 ? closedRun(miss) : '',
                   miss.length > 5 ? [' ', h('a', { href: '#/sales/import' }, 'Bring in many days at once')] : '',
                   // the same weekday missing twice: closed those days? fixw37 (a07): the answer is for this month's days
                   // only; "Every Sunday from now on" is its own tick, off. Days someone worked are left to answer alone.

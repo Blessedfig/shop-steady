@@ -218,7 +218,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Opening alone/.test(t), 'the opening checklist has an Opening alone card');
   await open('staff', '#/away');
   if (!(await page.locator('text=Looks read or used').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(800); } // section 6 may have it open already
-  await page.locator('[aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); await page.click('text=Looks read or used'); await page.click('text=In the last 30 days'); await page.click('text=No receipt'); await page.waitForTimeout(200);
+  await page.locator('[aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); await page.click('text=Looks read or used'); await page.click('text=In the last 30 days'); await page.locator('button', { hasText: /^No receipt/ }).first().click(); await page.waitForTimeout(200);
   t = await txt();
   ok(/Store credit( if it's \$[\d.]+ or less)?\./.test(t), 'a read book with no receipt gets store credit, not a refund');
   await open('staff', '#/wantbook');

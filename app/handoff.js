@@ -121,7 +121,7 @@
       ? '✓ Seen by ' + by.map(x => x + ' (' + A.fmtTime(n.seen[x]) + ')').join(', ')
       : A.offline && A.offline.notSent('handoff', n.id) // pass 3 (p05)
         ? 'Not sent yet: saved on ' + A.offline.where() + '. It goes to the next shift when the signal is back.'
-        : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
+        : 'Nobody has tapped Got it yet. It stays at the top of their Today until they do.';
   }
   function ownerCard(x) {
     return h(
@@ -457,12 +457,191 @@
     A.save();
     return true;
   };
+  // ---------- How it went (#/recap/<from>.<to>, managers and the owner; round 3, theo) ----------
+  // An owner who was away got a note with shifts and clock fixes and no sales; "how did her day go" took four screens.
+  // One page for a day, a week or a trip, from what the app already keeps: sales, left over, the drawer, refunds and
+  // credits, hours, steps not ticked, what broke. To read, copy or print. Left over only where Weekly shows it.
+  const day = d => A.fmtDate(d).replace(/, \d{4}$/, '');
+  const span = (a, b) => (a === b ? day(a) : day(a) + ' to ' + day(b));
+  const short = t =>
+    String(t)
+      .split(/ \(|: /)[0]
+      .slice(0, 70);
+  const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
+  // [{t: heading, l: [lines]}]; a part with nothing to say says so, so an empty one never reads as "not looked at"
+  A.recapParts = async (from, to) => {
+    const D = A.daySales,
+      m = A.money,
+      next = A.addDays(to, 1),
+      out = [],
+      add = (t, l, none) => out.push({ t, l: l.length ? l : [none] });
+    if (D) {
+      const shop = await D.shopDays(from, next),
+        ty = D.typed(from, next, S().site, shop.days),
+        total = ty.reduce((a, x) => a + x.net, 0) + (+shop.net || 0),
+        n = new Set([...ty.map(x => x.d), ...shop.days]).size,
+        have = new Set([...ty.map(x => x.d), ...shop.days]),
+        gap = (A.recapStaff ? A.recapStaff(from, to).days : []).filter(d => !have.has(d)),
+        l = [];
+      if (n) l.push(m(total) + ' before sales tax, ' + n + ' day' + (n === 1 ? '' : 's') + ' with sales');
+      if (n > 1) ty.forEach(x => l.push(day(x.d) + ': ' + m(x.net)));
+      if (gap.length) l.push('No sales in the app yet for ' + gap.map(day).join(', ') + ', and someone worked');
+      add('Sales', l, 'No sales in the app for these days');
+    }
+    // Weekly's own number for the week, so the two never differ; not under one day
+    if (from !== to && A.weekLeftAt && A.VIEWS.week && A.viewOn('week')) {
+      const l = [];
+      for (let w = A.weekOf(from); w <= to; w = A.addDays(w, 7)) {
+        const e = A.addDays(w, 6);
+        const v = await A.weekLeftAt(w).catch(() => null);
+        if (v != null)
+          l.push(
+            'Week of ' +
+              day(w) +
+              (e >= A.isoDay(new Date()) ? ' so far' : '') +
+              ': ' +
+              (v < 0 ? '−' : '') +
+              m(Math.abs(v)),
+          );
+      }
+      if (l.length) add('Left over after costs (Weekly summary)', l);
+    }
+    const inR = at => at && A.isoDay(new Date(at)) >= from && A.isoDay(new Date(at)) <= to;
+    if (A.drawerOn && A.drawerOn()) {
+      const ss = ((((S().till || {}).sites || {})[S().site] || {}).sessions || []).filter(
+        x => x.closeAt && inR(x.closeAt) && x.diff != null,
+      );
+      add(
+        'Cash drawer',
+        ss.map(
+          x =>
+            day(A.isoDay(new Date(x.closeAt))) +
+            ': ' +
+            (Math.abs(x.diff) < 0.005 ? 'matched' : m(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short')),
+        ),
+        'Not counted out on these days',
+      );
+    }
+    const dec = A.awayDecided ? A.awayDecided(from) : [],
+      late = A.awayDecided ? A.awayDecided(next).length : 0; // oldest first, so the later ones are the tail
+    add('Refunds, credits and discounts', dec.slice(0, dec.length - late), 'None written down');
+    if (A.recapStaff) {
+      const r = A.recapStaff(from, to);
+      add(
+        'Who worked',
+        r.hours.map(x => x.n + ': ' + A.fmtHrs(x.min)),
+        'Nobody clocked in',
+      );
+      if (r.days.length)
+        add(
+          'Opening and closing steps not ticked',
+          r.missed.map(
+            x =>
+              day(x.d) +
+              ', ' +
+              (x.part === 'open' ? 'opening' : 'closing') +
+              (x.done
+                ? ' ' + x.done + ' of ' + x.total + ' ticked. Left: ' + x.left.map(short).join('; ')
+                : ': none of ' + x.total + ' ticked'),
+          ),
+          'All ticked',
+        );
+      add(
+        'Broken or not done',
+        r.reports.map(
+          x => day(A.isoDay(new Date(x.at))) + ': ' + x.task + (x.status === 'open' ? ' (still open)' : ' (handled)'),
+        ),
+        'Nothing reported',
+      );
+    }
+    return out;
+  };
+  const recapText = (from, to, parts) =>
+    'How it went, ' +
+    span(from, to) +
+    '\n' +
+    parts.map(p => '\n' + p.t + '\n' + p.l.map(x => '- ' + x).join('\n')).join('\n');
+  function recap(v) {
+    const today = A.isoDay(new Date()),
+      q = String(A.param() || '').match(/^(\d{4}-\d\d-\d\d)(?:\.(\d{4}-\d\d-\d\d))?$/) || [],
+      left = A.ownerAwayFrom ? A.ownerAwayFrom() : '',
+      from = q[1] && q[1] <= today ? q[1] : today,
+      to = q[1] ? (q[2] && q[2] >= from && q[2] <= today ? q[2] : q[2] ? today : from) : today;
+    v.append(
+      head(
+        'Today',
+        'How it went',
+        'One day or many on one page: sales, the drawer, refunds, who worked and what was missed.',
+      ),
+    );
+    if (!isMgr()) return v.append(A.needLevel('manager', 'How it went'));
+    const go = (a, b) => '#/recap/' + a + '.' + b,
+      link = (t, a, b) => h('a', { class: 'btn sm' + (a === from && b === to ? '' : ' ghost'), href: go(a, b) }, t),
+      f = h('input', { type: 'date', value: from, max: today, 'aria-label': 'From' }),
+      u = h('input', { type: 'date', value: to, max: today, 'aria-label': 'To' }),
+      jump = () => f.value && u.value && (location.hash = go(f.value, u.value < f.value ? f.value : u.value));
+    f.onchange = u.onchange = jump;
+    v.append(
+      h(
+        'div',
+        { class: 'card noprint' },
+        h(
+          'div',
+          { class: 'row' },
+          link('Today', today, today),
+          link('Yesterday', A.addDays(today, -1), A.addDays(today, -1)),
+          link('Last 7 days', A.addDays(today, -6), today),
+          left && left < today ? link('Since ' + day(left), left, today) : null,
+        ),
+        h('div', { class: 'row' }, h('label', { class: 'f' }, 'From', f), h('label', { class: 'f' }, 'To', u)),
+      ),
+    );
+    const box = h('div', { class: 'card recap' }, h('p', { class: 'muted', role: 'status' }, 'Adding it up…'));
+    v.append(box);
+    const SH = window.SSShifts;
+    Promise.resolve(SH && SH.ensure ? SH.ensure() : null)
+      .catch(() => null)
+      .then(() => A.recapParts(from, to))
+      .then(
+        parts =>
+          box.replaceChildren(
+            h('h2', null, A.site().name + ', ' + span(from, to)),
+            ...parts.map(p =>
+              h(
+                'section',
+                null,
+                h('h3', null, p.t),
+                h(
+                  'ul',
+                  { class: 'small' },
+                  p.l.map(x => h('li', null, x)),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { class: 'row noprint' },
+              h(
+                'button',
+                { class: 'btn sm', type: 'button', onclick: e => A.copy(recapText(from, to, parts), e.currentTarget) },
+                'Copy it',
+              ),
+              h('button', { class: 'btn ghost sm', type: 'button', onclick: () => window.print() }, 'Print'),
+            ),
+            h('p', { class: 'small muted' }, 'Steps are checked against the list as it is now.'),
+          ),
+        e => box.replaceChildren(h('p', null, 'Could not add it up: ' + (A.plain ? A.plain(e.message) : e.message))),
+      );
+  }
   A.register({
     id: 'handoff',
     name: 'Note for the next shift',
     what: 'At closing, pass on unfinished work, customer promises, deliveries coming and anything odd; the next shift sees it first thing on Today.',
     tiers: ['staff', 'lead', 'manager', 'owner'],
-    views: { handoff: { t: 'Note for next shift', ic: '🔁', render: view, area: 'home', group: 'Run the shift' } },
+    views: {
+      handoff: { t: 'Note for next shift', ic: '🔁', render: view, area: 'home', group: 'Run the shift' },
+      recap: { t: 'How it went', ic: '🗓️', render: recap, hidden: true, min: 'manager', area: 'home' },
+    },
   });
   Object.values(A.D.BUSINESS_TYPES).forEach(t => {
     if (t.modules && !t.modules.includes('handoff')) t.modules.push('handoff');

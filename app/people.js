@@ -65,7 +65,7 @@
         (x.contact || x.email || x.phone) ? h('p',{class:'small'}, 'Contact: '+[x.contact,x.email,x.phone].filter(Boolean).join(' · ')) : null,
         x.notes ? h('p',{class:'small'}, x.notes) : null, A.guideFor ? A.guideFor(x.name) : null);
       if (canEdit()){
-        const vn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, x.notes);
+        const vn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, x.notes), keepNote = A.noteSaver(vn, () => x.notes, t => { x.notes = t; });
         const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Status', h('select',{name:'status'}, STATUS.map(s => h('option',{selected:s===x.status},s)))),
           // fixp13 (p30): these two could only be typed when adding a vendor
@@ -79,7 +79,7 @@
           h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'local',checked:!!x.local}), 'Local or regional supplier (counts in the community impact report)'),
           h('label',{class:'f'},'Notes', vn), A.polishButton ? A.polishButton(vn, {kind:'vendor', about:x.name}) : null,
           h('button',{class:'btn sm',type:'submit'},'Save'));
-        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['status','covers','how','contact','email','phone','min','notes'].forEach(k => x[k] = String(d.get(k)||'').trim()); x.lead = +d.get('lead')||0; x.local = !!d.get('local'); A.save(); toast('Saved'); A.route(); });
+        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['status','covers','how','contact','email','phone','min'].forEach(k => x[k] = String(d.get(k)||'').trim()); keepNote(); x.lead = +d.get('lead')||0; x.local = !!d.get('local'); A.save(); toast('Saved'); A.route(); });
         card.append(h('details',null, h('summary',null,'Edit'), f));
       }
       v.append(card);
@@ -154,7 +154,7 @@
         c.likes ? h('p',{class:'small'},'Likes: '+c.likes) : null, c.notes && isMgr() ? h('p',{class:'small muted'}, c.notes) : null, A.custLink ? A.custLink(c) : null,
         c.orders.length ? h('div',{class:'list'}, c.orders.map(o => orderItem(c, o))) : null);
       if (canEdit()){
-        const cn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, c.notes);
+        const cn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, c.notes), keepNote = A.noteSaver(cn, () => c.notes, t => { c.notes = t; });
         const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',value:c.email,maxlength:'80'})),
           h('label',{class:'f'},'Phone', h('input',{type:'tel',name:'phone',value:c.phone,maxlength:'30'})),
@@ -165,7 +165,7 @@
           h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'consent',checked:c.consent}), 'They said yes to offers and news by email'),
           h('p',{class:'small muted'},'Texts with offers need their written OK first (federal TCPA), so keep offers to email unless they signed up for texts, and honor a "stop" within 10 business days. Order-ready messages are separate.'),
           h('button',{class:'btn sm',type:'submit'},'Save'));
-        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['email','phone','bday','likes'].concat(d.has('notes') ? ['notes'] : []).forEach(k => c[k] = String(d.get(k)||'').trim());
+        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['email','phone','bday','likes'].forEach(k => c[k] = String(d.get(k)||'').trim()); if (d.has('notes')) keepNote();
           const was = !!c.consent; c.consent = !!d.get('consent'); c.updates = !!d.get('updates');
           if (was !== c.consent){ c.consentAt = isoDay(new Date()); (c.consentLog = c.consentLog || []).push({id:uid(), at:new Date().toISOString(), yes:c.consent, by:A.me()}); }
           A.save(); toast('Saved'); A.route(); });

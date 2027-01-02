@@ -1014,6 +1014,8 @@
   // Round 4 bots (7 of 8): "Tell the owner" opened Team voice (gripes), which counted nowhere, and the button that did
   // count was hidden on the challenge page. Now one Home tile: it goes on the owner's Teach your store list, pings
   // managers, counts on the week challenge, and the answer comes back in How we do it here.
+  let lastUrgent = null; // the last "needed today" send from here: I need the owner offers the words to text with it
+  document.addEventListener('ss-lock', () => { lastUrgent = null; });
   A.ownerAsk = (q, urgent, gap, more) => { // gap: the app had no answer for it (not counted against the person); more: kept on the ask
     q = String(q || '').trim(); if (!q) return false;
     // fixw37 (a12): more.quiet: the caller says "Sent" itself, in the page (one live message, not two)
@@ -1024,11 +1026,12 @@
     if (A.offline){ const st = /I stopped at (\d{1,2}:\d\d [AP]M)/.exec(q); A.offline.label(st ? 'Stop time ' + st[1] : /^TIME FIX/.test(q) ? 'Time fix' : /^FYI|^Rough moment/.test(q) ? 'Note to the owner' : 'Question for the owner'); } // pass 3 (p05): the waiting list names it
     const joined = A.knowAsk && A.knowAsk((urgent ? 'TODAY: ' : '') + q, more || undefined) === 'joined'; // Dec 27 (a12): one time fix a day
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
+    if (urgent) lastUrgent = {q, at:Date.now(), me:A.me()};
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : more && more.fyi ? 'A note for the owner' : 'A question for the owner', q.slice(0, 120), '#/teach');
     if (quiet) return true;
     if (more && more.fyi){ toast('Sent to the owner as FYI. No answer needed: it shows Seen under My questions once they read it.'); return true; }
     if (joined){ toast('Sent. It joins your earlier time fix for that day, so the owner sees one. The answer shows up under My questions on I need the owner.'); return true; }
-    toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '; the owner gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
+    toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '. Can\'t wait? Text or call them too' : '') + '. The answer shows up under My questions on I need the owner.');
     return true;
   };
   // Wave 5 (zv289 #3): another screen hands I need the owner a question to check and send (app: the app wrote it).
@@ -1147,14 +1150,19 @@
     // to finish loading), then the grouped lines go in the box.
     const addBtn = (since, label) => h('button',{class:'btn ghost sm addchg'+(since ? ' addsince' : ''),type:'button',onclick:e => { const b = e.currentTarget, t0 = Date.now(); b.disabled = true; b.textContent = 'Adding…';
       const run = () => { if (!A.todayChanges && Date.now() - t0 < 4000) return setTimeout(run, 200);
-        const fin = () => { b.disabled = false; b.textContent = label; const L = chg(since);
+        const fin = async () => { const L = chg(since);
+          // Round 3 (theo): a note to an owner who is away listed shifts and refunds and no sales. They lead it now.
+          if (since && A.recapParts) try { const d1 = isoDay(new Date()), keepP = (await A.recapParts(since, d1)).filter(p => /^(Sales|Left over|Opening and closing|Broken)/.test(p.t) && !/^(Nothing reported|All ticked)$/.test(p.l[0]));
+            L.unshift(...keepP.map(p => p.t+': '+(p.t === 'Sales' ? p.l.filter((x, i) => !i || /^No sales/.test(x)) : p.l.map(x => x.replace(/ ticked\. Left: .*$/, ' ticked'))).join(', '))); } catch(err){ console.error(err); }
+          b.disabled = false; b.textContent = label;
           if (!L.length) return toast(since ? 'Nothing changed in the app since then. Type your note.' : 'Nothing changed today in the app yet. Type your note.');
           const add = (since ? 'Since '+A.fmtDate(since).replace(/, \d{4}$/, '') : 'Today')+': '+L.join('; ')+'.';
           q.value = q.value.trim() ? q.value.trim()+'\n'+add : add; keep(); q.focus(); toast('Added. Check it and change anything before you send.'); };
         window.SSShifts && SSShifts.ensure ? SSShifts.ensure().then(fin, fin) : fin(); };
       setTimeout(run, 30); }}, label);
     const awayD = mgr && A.ownerAwayFrom ? A.ownerAwayFrom() : '', addChg = mgr ? h('div',{class:'row'}, addBtn('', "Add today's changes"),
-      awayD && awayD < isoDay(new Date()) ? addBtn(awayD, 'Add everything since '+A.fmtDate(awayD).replace(/, \d{4}$/, '')) : null) : null;
+      awayD && awayD < isoDay(new Date()) ? addBtn(awayD, 'Add everything since '+A.fmtDate(awayD).replace(/, \d{4}$/, '')) : null,
+      A.recapParts ? h('a',{class:'small recaplink',href:'#/recap/'+(awayD && awayD < isoDay(new Date()) ? awayD+'.'+isoDay(new Date()) : isoDay(new Date()))},'How it went, on one page to copy or print ›') : null) : null;
     const staffBits = [h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'Ask the owner to fix my start time'),
         ' · ', h('button',{class:'linkbtn dayfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.dayFixText() + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'My time is wrong today')),
       h('p',{class:'small rudelink'}, h('a',{href:'#/away/rudeme'},'Rude or angry customer? What to do now ›'))]; // anchor 10 (a12): where she looked first
@@ -1189,6 +1197,7 @@
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       fyAsk, sendMsg, // fixp2 (p06): the pop-up message reads the send out once; this line is not read out a second time
       Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok'},(A.savedWord || String)('Sent to the owner ✓ It is under '+myTitle()+' below.')) : null,
+      lastUrgent && Date.now() - lastUrgent.at < 10 * 60000 && lastUrgent.me === A.me() && A.reachOwner ? A.reachOwner(lastUrgent.q, lastUrgent.at) : null,
       restored,
       mgr ? h('details',{class:'small mgrown'}, h('summary',null,'Your own time (forgot to clock in, time wrong), or a rude customer'), staffBits) : staffBits,
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),
@@ -1212,7 +1221,7 @@
       v.append(h('section',{class:'card','aria-label':myT}, h('h2',null,myT+' ('+mine.length+')'),
       // fixw35 (anchor 23, a11): an ask taken back with Undo is struck through and says so
       h('ul',{class:'list'}, mine.map(a => h('li',{class:a.back ? 'askback' : null}, a.back ? h('s',null,a.q) : h('span',null,a.q), A.askCust && A.askCust(a.id) ? h('span',{class:'small askcust'},' · '+A.askCust(a.id)) : null, ' ', h('span',{class:'chip'+(a.back ? ' grey' : a.done || a.fyi ? '' : ' amber')}, a.back ? 'Taken back' : a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by '+(a.ansRank === 3 && a.repliedBy ? String(a.repliedBy).replace(' (sample)', '') : 'the owner') : a.done === 'closed' ? 'Done' : 'Answered'),
-        a.back ? null : a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply, a.reply === SOLVED && a.repliedAt && Date.now() - Date.parse(a.repliedAt) < 10 * 6e4 ? [' ', h('button',{class:'linkbtn solvedundo',type:'button',onclick:() => { delete a.done; delete a.reply; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }},'Undo')] : null) // wave 1: a reply from Asked of you
+        a.back ? null : a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy ? (A.sayWho ? A.sayWho(a.repliedBy, a.ansRank || 4) : a.repliedBy) : 'The owner')+': '), a.reply, a.reply === SOLVED && a.repliedAt && Date.now() - Date.parse(a.repliedAt) < 10 * 6e4 ? [' ', h('button',{class:'linkbtn solvedundo',type:'button',onclick:() => { delete a.done; delete a.reply; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }},'Undo')] : null) // wave 1: a reply from Asked of you
           : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : solvedBtn(a),
         ...oldOf(a).map(b => h('details',{class:'askold'}, h('summary',{class:'small muted'},'Earlier ask: replaced by the store credit ask'), h('p',{class:'small muted'}, h('s',null,b.q))))))))); }
     // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
@@ -1230,6 +1239,12 @@
   const seenKey = () => 'ss-asks-seen:'+A.me();
   const seenIds = () => { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch(e){ return []; } };
   function seeAnswers(mine){ const ids = mine.filter(a => a.done).map(a => a.id || a.at); try { localStorage.setItem(seenKey(), JSON.stringify(ids.slice(0, 50))); } catch(e){} }
+  // Round 3 (theo): the owner said yes and the manager's Today said "All clear" (the count is on a tile a manager has no
+  // need to look at). Answers not looked at yet, for Today's list and Everything at a glance (areas.js).
+  A.myAnswers = () => { if (A.sharedTablet && A.sharedTablet()) return []; const seen = seenIds();
+    return (A.knowMine ? A.knowMine() : []).filter(a => a.done && !a.back && !a.fyi && !(a.repliedBy && A.samePerson(a.repliedBy, A.me())) && !seen.includes(a.id || a.at))
+      .map(a => ({q:'You asked: '+String(a.q || '').replace(/^TODAY: /, '').slice(0, 90), t:(a.repliedBy ? (A.sayWho ? A.sayWho(a.repliedBy, a.ansRank || 4) : a.repliedBy) : 'The owner')+' answered'+(a.done === 'reply' && a.reply ? ': "'+String(a.reply).slice(0, 90)+'"' : ' your question')})); };
+  A.afterAll(() => { if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => (S().tier === 'manager' ? A.myAnswers() : []).map(x => ({t:x.t, href:'#/needowner', area:'home', first:true, hiddenOk:true}))); });
   // Round 39 (zv181, zv184, zv190; council r82): Home never said a question was waiting or answered.
   A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
     // fixp8 (p18): your own "Solved it myself" (or "I gave the cash") is not a new answer for you

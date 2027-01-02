@@ -579,6 +579,28 @@
         'div',
         { class: 'row' },
         h('a', { class: 'btn', href: '#/openshop' }, 'Keep going ›'),
+        // a store already running is told these are opening steps only until it says so (one tap, same answer as Quick start)
+        notOpen()
+          ? null
+          : h(
+              'button',
+              {
+                class: 'btn ghost',
+                type: 'button',
+                onclick: () => {
+                  const st = (S().setup[site()] = S().setup[site()] || {});
+                  st.openNow = true;
+                  A.save();
+                  A.route();
+                  A.undoToast('Good: no more opening steps on Today.', () => {
+                    delete st.openNow;
+                    A.save();
+                    A.route();
+                  });
+                },
+              },
+              "We're already open",
+            ),
         h(
           'button',
           {

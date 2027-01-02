@@ -55,7 +55,6 @@
     }
     note(t);
     if (kept) return t;
-    t = t.replace(/gets a ping now/, 'gets a ping once it sends');
     let m = /^Saved:\s*/.exec(t);
     if (m) return WORD() + ' ' + t.slice(m[0].length);
     m = /^((?:Clocked (?:in|out)|Logged|Walk-in added|Added)\b[^.!]*[.!])\s*/.exec(t); // fixp9 (p20): "Logged: Author night, 7 came." too

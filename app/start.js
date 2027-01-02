@@ -44,7 +44,7 @@
   const ownerPinSet = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner' && (p.pinSet || p.pinHash));
   // anchor 19 (a01): after Add the page stayed scrolled to the bottom (only the nav bar): show the step's top
   const toTop = () => { const c = document.querySelector('main .card.qs'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({block:'start'}); };
-  function go(i){ helperPin = ''; helperBad = null; justAdded = ''; trouble = null; ownPin = ''; ownName = null; ownBad = ''; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
+  function go(i){ if (i === 3 && Q().regSaid && (Q().step || 0) < 3) i = 4; helperPin = ''; helperBad = null; justAdded = ''; trouble = null; ownPin = ''; ownName = null; ownBad = ''; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
   const reopen = () => h('p',{class:'small qsreopen'}, 'Change a step: ', STEPS.slice(0, -1).map((t, k) => [k ? ' · ' : '', h('button',{class:'linkbtn',type:'button',onclick:() => go(k)}, t)]));
   const skip = (i, label) => h('button',{class:'linkbtn',type:'button',onclick:() => go(i + 1)}, label || 'Skip for now');
 
@@ -352,7 +352,11 @@
   // so the card does not come back (ramp.js, june.js).
   A.registerLater = other => { const st = S().setup[S().site] = S().setup[S().site] || {}; st.pos = other ? 'none' : 'shopify-later'; if (A.setRegister) A.setRegister(other ? 'other' : 'shopify'); A.save(); };
   // The first question on Today (ramp.js): 'shopify', 'other' or 'none', the same answers as step 4 of Quick start
-  A.registerSay = k => { const st = S().setup[S().site] = S().setup[S().site] || {}; st.pos = k === 'shopify' ? 'shopify' : 'none'; if (A.setRegister) A.setRegister(k); A.save(); };
+  A.registerSay = k => { const st = S().setup[S().site] = S().setup[S().site] || {}; st.pos = k === 'shopify' ? 'shopify' : 'none'; if (A.setRegister) A.setRegister(k);
+    // Answered here, so Quick start doesn't ask it again, and a store already named, with its kind, state and "open yet?", starts at "You"
+    const tx = S().tax || {}, q = Q(), stt = A.facts && A.facts.get ? A.facts.get('business.state') : '';
+    q.regSaid = true; if (!(q.step > 0) && st.name && st.type && stt && (st.openNow || tx.opened || tx.notOpen)) q.step = 1;
+    A.save(); };
   // Round 2 (carla, dev): connecting Shopify counts as set up, so Quick start and its "Are you open yet?" never came. Asked here once.
   const openAsk = v => { const st = (S().setup || {})[S().site] || {}, tx = S().tax || {};
     if (A.demo || !isOwner() || !(window.STUBE && window.STUBE.other) || Q().done || !shopOn() || st.openNow || tx.opened || tx.notOpen) return;

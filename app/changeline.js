@@ -88,7 +88,7 @@
     const own = h('details',{class:'cl-owner'}, h('summary',null, h('b',null,'From an owner who did this'), h('span',{class:'chip grey'},'Owner evidence')),
       h('p',{class:'small muted'},'A Wisconsin bookstore owner who moved from used and rare books, a kitchen and local crafts to new books, manga and gifts. One store\'s experience, shown next to the research, not instead of it.'),
       h('ul',null, st.owner.map(x => h('li',null, x))));
-    const ta = h('textarea',{rows:'2', maxlength:'2000', placeholder:'What you decided and why'}, c.notes[st.id] || ''), on = keepNow(ta, v => { c.notes[st.id] = v; });
+    const ta = h('textarea',{rows:'2', maxlength:'2000', placeholder:'What you decided and why'}, c.notes[st.id] || ''), keepNote = A.noteSaver(ta, () => c.notes[st.id], v => { c.notes[st.id] = v; }), on = keepNow(ta, keepNote);
     Object.keys(on).forEach(k => ta.addEventListener(k.slice(2), on[k]));
     const notes = h('label',{class:'f'}, 'Your notes', ta, EXTRA[st.id] === planBox ? null : savedLine());
     return h('details',{class:'card cl-step', id:'cl-'+st.id, open:(keep ? st.id === keep : st.id === openId) || null,

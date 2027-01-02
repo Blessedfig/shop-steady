@@ -58,6 +58,20 @@
   // later be sent as if it were current and undo newer work.
   const saveVer = () => { if (A.storageFull && A.storageFull()) return; try { localStorage.setItem(VKEY, JSON.stringify(ver)); } catch(e){} };
 
+  // Two people wrote in the same box. was = the text both started from, now = the other person's, mine = this one's.
+  // Only one of them changed it: that one stands. Both did: both texts are kept, the other person's first.
+  function bothTexts(was, now, mine){
+    was = String(was || '').trim(); now = String(now || '').trim(); mine = String(mine || '').trim();
+    if (now === was || now === mine || !now || mine.includes(now)) return mine;
+    if (mine === was || !mine || now.includes(mine)) return now;
+    return now + (/\n/.test(now + mine) ? '\n' : ' · ') + mine; }
+  // For a note box that saves as it is left: get() is what is saved now, put(text) saves. A box drawn before someone else's
+  // save came in used to write its older text over theirs.
+  A.noteSaver = (el, get, put) => { let was = String(get() || '').trim();
+    return () => { const mine = el.value.trim(), v = bothTexts(was, get(), mine); put(v); was = v;
+      if (v !== mine){ el.value = v; if (v.includes(mine) && mine) toast('Someone else wrote in this note too. Both are kept.'); } return v; }; };
+  A.bothTexts = bothTexts;
+
   // three-way merge: base = last agreed copy, l = this device, r = server
   const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
   const idList = a => Array.isArray(a) && a.length > 0 && a.every(x => isObj(x) && x.id != null);
@@ -67,13 +81,15 @@
   // other device's new entries were dropped.)
   const recList = a => Array.isArray(a) && a.length > 0 && a.every(isObj);
   const keysOf = a => { const n = {}; return (Array.isArray(a) ? a : []).map(x => { if (x.id != null) return 'i:' + x.id; const s = 'j:' + plain(x); n[s] = (n[s] || 0) + 1; return s + '#' + n[s]; }); };
-  function merge(b, l, r){
+  // A note two people wrote in at the same time keeps both texts; any other box keeps this device's answer (below).
+  const noteKey = (k, up) => /^(notes?|ownerNotes|owedHow)$/.test(k) || /^(notes|plan)$/.test(up || '');
+  function merge(b, l, r, k, up){
     if (same(l, b)) return clone(r);
     if (same(r, b) || same(l, r)) return clone(l);
     // Two devices took in the same waiting record (a receipt a Lead handed in) and one of them answered it: the answer stays.
     if (b === undefined && isObj(l) && isObj(r) && l.status === 'pending' && ['ok', 'no'].includes(r.status)) return clone(r);
     if (isObj(l) && isObj(r)){ const out = {}, bb = isObj(b) ? b : {};
-      new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => { const v = merge(bb[k], l[k], r[k]); if (v !== undefined) out[k] = v; }); return out; }
+      new Set([...Object.keys(r), ...Object.keys(l)]).forEach(f => { const v = merge(bb[f], l[f], r[f], f, k); if (v !== undefined) out[f] = v; }); return out; }
     if ((recList(l) || Array.isArray(l) && !l.length) && (recList(r) || Array.isArray(r) && !r.length) && (l.length || r.length)){
       const by = a => { const m = new Map(), ks = keysOf(a); (Array.isArray(a) ? a : []).forEach((x, i) => isObj(x) && m.set(ks[i], x)); return m; };
       const bl = Array.isArray(b) && b.every(isObj) ? b : [];
@@ -81,6 +97,7 @@
       const add = id => { if (seen.has(id)) return; seen.add(id); const v = merge(B.get(id), L.get(id), R.get(id)); if (v !== undefined) out.push(v); };
       keysOf(r).forEach(add); keysOf(l).forEach(add);
       return out; }
+    if (typeof l === 'string' && typeof r === 'string' && k && noteKey(k, up)) return bothTexts(b, r, l);
     return clone(l === undefined ? r : l); // both changed the same thing: this device's edit wins
   }
 

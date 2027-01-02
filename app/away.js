@@ -307,7 +307,10 @@
     const pinDraw = quiet => { const how = st.v, amt = st.amt ? st.credit(st.amt.value) : 0;
       // fixw35 (anchor 23, a11): the rule's answer, in one big line above Check, as soon as the answers decide it. The
       // line keeps its space while empty, so Check doesn't move under a finger.
-      rule.replaceChildren(h('b',null,'The rule says: '+(how ? retRes(how, q.paid) : '…'))); rule.style.visibility = how ? '' : 'hidden'; if (st.taxSay) st.taxSay();
+      // round 3: the owner's rule printed above says "a full refund" and nothing on receipts, then this line said "The rule says:
+      // Store credit". With no receipt it says that is why, and that their rule leaves it open.
+      const noRec = how === 'credit' && q.rec === 'no' && r && !/\b(receipts?|proof)\b/.test(rt);
+      rule.replaceChildren(h('b',null, noRec ? 'No receipt: store credit' : 'The rule says: '+(how ? retRes(how, q.paid) : '…')), noRec ? h('span',{class:'small norecwhy'}, ' Your rule doesn\'t say what to do without a receipt, so the app goes the careful way.'+(isMgr() ? '' : ' The owner can add it in Store rules.')) : ''); rule.style.visibility = how ? '' : 'hidden'; if (st.taxSay) st.taxSay();
       out.hidden = false; pin.hidden = !how; if (!how) return pin.replaceChildren();
       const over = !noRef(how) && st.lim && amt > st.lim, line = A.retLine({how, paid:q.paid, amt});
       // Anchor 7 (a11): "You can do this" sat next to "Get a manager to hand over the cash". Only the line that fits this person.
@@ -406,11 +409,19 @@
   // Security read (Jan 1 2027): only the owner's or a manager's answer counts, and it says whose it is. The database marks who
   // answered (ansRank: 4 owner, 3 manager, 1 closed by the person who asked); an older answer goes by the name on it. The ask
   // has to name this amount, so the answer to another ask never shows here.
+  const askRaw = x => x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null;
   const askOf = x => { const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null, k = (R.SITUATIONS.find(s => s[0] === x.sit) || [])[4];
     return !a || a.back || !a.done || a.done === 'back' || (+x.amt > 0 && !String(a.q).includes(fmtLim(k, x.amt))) ? null : a; };
   const ansRank = a => a.ansRank || (a.repliedBy && A.samePerson(a.repliedBy, a.by) ? 1 : a.repliedBy && team3(a.repliedBy) ? 3 : 4);
+  // Round 3: an ask from here is a yes or no. The owner answers it with one tap (knowhow.js); the words say what the yes is for.
+  A.awayYesNo = a => { const x = a && !a.done && isOwner() ? HB().awayLog.find(y => y.askId === a.id) : null, k = x && (R.SITUATIONS.find(s => s[0] === x.sit) || [])[4];
+    if (!x || x.undone || !(+x.amt > 0) || !String(a.q).includes(fmtLim(k, x.amt))) return null;
+    const what = k === 'refund' ? (x.how === 'credit' ? 'store credit ' : x.how === 'full' ? 'the refund ' : '')+money(+x.amt) : fmtLim(k, x.amt);
+    return {yes:'Yes: '+what+'.', no:'No to '+what+'.', seen:() => { x.seen = new Date().toISOString(); }}; };
+  // what still waits on this page for the owner, without the asks already counted under Asked of you
+  A.awayWaiting = () => HB().awayLog.filter(x => !x.seen && !(x.askId && A.knowAsksAbout && A.knowAsksAbout(y => y.id === x.askId && !y.done).length)).length;
   const team3 = n => (((S().shifts || {}).team || {})[S().site] || []).some(p => p.tier !== 'owner' && A.samePerson(p.n, n));
-  const bareBy = a => String(a.repliedBy || 'Someone').replace(' (sample)', '');
+  const bareBy = a => A.sayWho ? A.sayWho(a.repliedBy, ansRank(a)) : String(a.repliedBy || 'Someone').replace(' (sample)', '');
   const ownerSaid = x => { const a = askOf(x), k = a && ansRank(a); return !a || k < 3 ? '' : a.done === 'reply' ? a.reply : (k > 3 ? 'the owner' : bareBy(a))+' marked it done'; };
   const whoSaid = x => { const a = askOf(x); return a && ansRank(a) === 3 ? bareBy(a) : 'The owner'; };
   const closedSay = x => { const a = askOf(x); return a && ansRank(a) < 3 ? 'Closed by '+bareBy(a)+(a.reply ? ': '+a.reply : '') : ''; }; // not an answer
@@ -505,7 +516,7 @@
               // Dec 27 (a11): a note typed after Check still goes with the send
               const n2 = n || note.value.trim().slice(0, 300); if (n2 && !e2.note) e2.note = n2;
               const askd = e2.how === 'ask' ? (e2.stop ? ' asked. The store rule says '+e2.stop+'.' : ' asked. The store rule doesn\'t decide this one.') : ' asked, over the '+fmtLim(key, L)+' limit.';
-              const q = t+': '+fmtLim(key, v)+askd+' Not given yet.'+(e2.ans ? ' ('+e2.ans+')' : '')+(n2 ? ' Note: '+n2 : '')+(pv ? ' Customer phone on file.' : '');
+              const q = t+': '+fmtLim(key, v)+(key === 'refund' && e2.sticker ? ' ('+money(e2.sticker)+' on the sticker + sales tax, added by the app)' : '')+askd+(key === 'refund' && e2.how !== 'ask' && e2.res ? ' The store rule gives: '+e2.res.charAt(0).toLowerCase()+e2.res.slice(1)+'.' : '')+' Not given yet.'+(e2.ans ? ' ('+e2.ans+')' : '')+(n2 ? ' Note: '+n2 : '')+(pv ? ' Customer phone on file.' : '');
               A.ownerAsk(q, true, false, {quiet:true}); const k = A.knowMine && A.knowMine().find(a => a.q === ('TODAY: '+q).slice(0, 1200)); if (k) e2.askId = k.id;
               A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(true); touched = false; chkSet();
               if (pv && A.creditKeepPh) A.creditKeepPh(e2.id, pv).then(ok => { if (!ok) toast('The customer\'s phone didn\'t reach the owner (no connection?). Text it to them.'); });
@@ -516,7 +527,7 @@
         out.replaceChildren(...[h('div',{class:'msg err'}, h('b',null, entry.how === 'ask' ? (entry.stop ? 'Ask the owner: your store\'s rule says '+entry.stop+'. Not given yet. ' : 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ') : key === 'refund' ? 'Over your '+fmtLim(key, L)+' limit: send it to the owner. '+(taxOver(v, L) || v - L < 1 ? overSay(v, L)+'. ' : '') : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, awayNow() && boss() === ownerLc() ? '' : escal)), // fixp5: asking the away owner: the line below says it
           // Anchor 11 (a08): "On the owner's list" and "Next: send it" read as sent and not sent. One status line.
           awaySay(), // fixp5 (p13): the owner is away: when to expect an answer, not "needed today"
-          entry.sent ? null : h('p',{class:'small sentok'}, 'Not sent to the owner yet (written down at '+hm(entry.at)+'). Add the customer\'s phone if they\'ll leave it, then tap Send:'), sendBox, entry.sent ? nextRet() : null, h('p',{class:'small undofar',style:'margin-top:1.5rem'}, (undo.tagName === 'BUTTON' && (undo.className = 'linkbtn small'), undo))].filter(Boolean)); }; // fixp8 (p18): Undo a smaller link, set apart from Send
+          entry.sent ? null : h('p',{class:'small sentok'}, 'Not sent to the owner yet (written down at '+hm(entry.at)+'). Add the customer\'s phone if they\'ll leave it, then tap Send:'), sendBox, entry.sent && A.reachOwner && !ownerSaid(entry) && !closedSay(entry) && Date.now() - Date.parse(entry.sent) < 12 * 36e5 ? A.reachOwner((askRaw(entry) || {}).q || t+': '+fmtLim(key, v), Date.parse(entry.sent)) : null, entry.sent ? nextRet() : null, h('p',{class:'small undofar',style:'margin-top:1.5rem'}, (undo.tagName === 'BUTTON' && (undo.className = 'linkbtn small'), undo))].filter(Boolean)); }; // fixp8 (p18): Undo a smaller link, set apart from Send
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
         if (e.amt && !noRef(e.how)){ amt.value = String(e.sticker || e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
       { const dr = amtDrafts[id]; if (dr && Date.now() - dr.at < 2 * 36e5 && !amt.value && !note.value){ amt.value = dr.v; note.value = dr.n; } }
@@ -647,7 +658,7 @@
         if (fresh){ log({note:t, ok:null, asked:true}); if (A.knowAsk) A.knowAsk(t); lastAsk = {t, at:Date.now(), urgentAt:null}; }
         const loc0 = A.askLocal && A.askLocal(t), loc = loc0 && !loc0.maybe ? loc0 : null; // the built-in answers (card reader down, a big bill, returns...)
         const maybe = loc0 && loc0.maybe ? loc0 : null; // council r61: a "can they / do we" question only matched by one word
-        const sentLine = () => h('p',{class:'small',role:'status'}, 'Sent with "needed today" at '+A.fmtTime(new Date(lastAsk.urgentAt).toISOString())+'. The owner gets it on their phone; their answer shows under I need the owner > My questions.');
+        const sentLine = () => h('p',{class:'small',role:'status'}, 'Sent with "needed today" at '+A.fmtTime(new Date(lastAsk.urgentAt).toISOString())+'. Their answer shows under I need the owner > My questions.');
         out.replaceChildren(h('p',{class:'msg ok askedsent',role:'status'}, h('b',null,A.offline && A.offline.word() ? A.offline.word()+' ' : '✓ Sent to the owner\'s list: '), '"'+t+'". Their answer shows under I need the owner > My questions.'),
           loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : '') : '',
           // Round 13 (Dec 19, council): a word match isn't an answer. Say plainly there's no rule for this exact thing,
@@ -657,7 +668,7 @@
           hits.length ? h('div',null, h('p',{class:'small'}, loc ? 'Here\'s how the store does it:' : 'Maybe related (not an answer to this):'), hits.map(x => h('a',{class:'btn ghost sm',href:'#/know/'+x.id}, x.t))) : '',
           loc ? '' : h('div',{class:'msg'}, h('b',null,'If a customer is waiting, say: '), A.SAFE_SAY || '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"'),
           h('p',{class:'small'}, 'If it can\'t wait: '+escal),
-          !A.ownerAsk ? '' : lastAsk.urgentAt ? sentLine()
+          !A.ownerAsk ? '' : lastAsk.urgentAt ? h('div',null, sentLine(), A.reachOwner ? A.reachOwner(lastAsk.t, lastAsk.urgentAt) : '')
             : h('button',{class:'btn sm',type:'button',onclick:e => { A.ownerAsk(t, true, !(loc || hits.length)); lastAsk.urgentAt = Date.now(); e.currentTarget.replaceWith(sentLine()); }},'Customer waiting? Send it now as needed today'),
           h('button',{class:'btn ghost sm askdone',type:'button',onclick:() => { lastAsk = null; out.replaceChildren(); q.focus(); }},'Done with this'));
       };
@@ -753,7 +764,7 @@
       A.save(); toast(said.length ? 'Saved' : 'Saved (nothing changed)'); A.route(); });
 
     // fixw40 (r06): the Going away form has its own page (#/away/going); here one line says where it stands.
-    v.append(ready(), f, goingLine(), review());
+    v.append(ready(), f, goingLine(), openFirst() ? '' : review());
   }
   function goingLine(){ const a = AW();
     const t = awayNow() ? '🌙 You\'re away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '') : awaySoon() ? 'Going away '+A.fmtDate(a.from)+(a.until ? ' to '+A.fmtDate(a.until) : '') : 'Going away?';
@@ -823,6 +834,8 @@
       h('div',{class:'list'}, items.map(([ok, t, href, label]) => h('div',{class:'item row'}, h('span',null,(ok ? '✓ ' : '○ ')+t), ok ? null : A.VIEWS[href.slice(2).split('/')[0]] ? h('a',{class:'btn ghost sm',href}, label) : null))),
       A.VIEWS.independence ? h('p',{class:'small'}, h('a',{href:'#/independence'},'Could the store run without you? The full check')) : null);
   }
+  // Round 3: "Need a decision? 1" on Today opened a page of 30 buttons with the one waiting at the very bottom. It leads now.
+  const openFirst = () => isOwner() && HB().awayLog.some(x => !x.seen);
   function review(){
     const L = HB().awayLog, open = L.filter(x => !x.seen), ex = expAway(), nOpen = open.length + ex.length;
     const c = h('div',{class:'card'}, h('h2',null,'While you were away'+(nOpen ? ' · '+nOpen+' to look over' : '')));
@@ -837,7 +850,7 @@
       const what = x.res ? x.res.charAt(0).toLowerCase()+x.res.slice(1)+' '+money(+x.amt) : fmtLim(key, x.amt);
       return '⚠ Asked: '+what+(+x.lim > 0 ? ' (over the '+fmtLim(key, x.lim)+' limit)' : '')+(said ? '. '+(whoSaid(x) === 'The owner' ? '' : whoSaid(x)+'\'s ')+(whoSaid(x) === 'The owner' ? 'Answer: ' : 'answer: ')+said : x.undone ? '' : ', not given yet'); };
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
-      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok === false && x.how !== 'ask' ? askedLine(x) : (x.ok ? '✓ ' : x.how === 'ask' ? '⚠ not given, ask the owner · ' : '⚠ over limit · ')+(x.res ? A.retLine(x) : fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)))+' · ' : '')+(x.note || '')),
+      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+(A.sayWho ? A.sayWho(x.by) : x.by)+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok === false && x.how !== 'ask' ? askedLine(x) : (x.ok ? '✓ ' : x.how === 'ask' ? '⚠ not given, ask the owner · ' : '⚠ over limit · ')+(x.res ? A.retLine(x) : fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)))+' · ' : '')+(x.note || '')),
       x.ans ? h('p',{class:'small muted retans'}, 'Their answers: '+x.ans) : null,
       isMgr() && custSay(x) ? h('p',{class:'small retphone'}, 'Customer: '+custSay(x)) : null, // Dec 27 (a11); fixp10 (p21): and the name; fixp12: managers too
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
@@ -860,6 +873,7 @@
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+(set0 ? 'Tap what\'s going on; the app answers the way the owner set it up.' : 'Tap what\'s going on; the app answers with starter limits for now.')
       : set0 ? 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.' : 'Tap what\'s going on, so you don\'t have to wait for anyone. The limits are starter ones until the owner sets their own.'));
     if (!set0 && isOwner()) v.append(h('p',{class:'small starterlim'}, 'These are starter limits, not yours yet. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const c = [...v.querySelectorAll('form.card h2')].find(x => x.textContent === 'Your limits'); if (!c) return; const d = c.closest('details'); if (d) d.open = true; c.scrollIntoView({block:'start'}); }},'Change them under Your limits ›')));
+    if (openFirst() && !(prm && R.SITUATIONS.some(x => x[0] === prm))) v.append(review());
     // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
     const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; retKeep = null; retDrop(); A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
     const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…',autocomplete:'off'});
@@ -926,7 +940,7 @@
     if (!awayNow()) return null; const a = AW();
     // fixw40 (r06): the owner sees it too (it was the manager's ~115th line): who's in charge, and one tap to change it
     if (isOwner()) return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 You\'re away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')),
-      h('p',null, (a.charge ? a.charge : 'The most senior person working')+' is in charge. Staff see this at the top of Today.'), a.note ? h('p',{class:'small awaynote'}, 'Your note: '+a.note) : null, h('a',{class:'btn sm',href:'#/away/going'},'Change or end it'));
+      h('p',null, (a.charge ? a.charge : 'The most senior person working')+' is in charge. Staff see this at the top of Today.'), a.note ? h('p',{class:'small awaynote'}, 'Your note: '+a.note) : null, h('div',{class:'row'}, A.recapParts ? h('a',{class:'btn sm recapbtn',href:'#/recap/'+(A.ownerAwayFrom() || today())+'.'+today()},'How it is going ›') : null, h('a',{class:'btn ghost sm',href:'#/away/going'},'Change or end it')));
     return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 '+owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')),
       a.note ? h('p',{class:'awaynote'}, h('b',null,'Their note: '), a.note) : null, // fixp5 (p13)
       h('p',null, (a.charge ? a.charge+' is in charge. ' : '')+'Before you call anyone, ask the app: refunds, discounts, call-ins, closing early and more are already decided.'),

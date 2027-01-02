@@ -410,9 +410,9 @@
       f.append(pick, txt, h('div',{class:'row'}, cam, x.photo ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { x.photo = ''; A.save(); A.route(); }},'Remove photo') : null), ph, nav(null, true));
       f.addEventListener('submit', e => { e.preventDefault(); x.where = {zone, text:txt.value.trim()}; delete zoneHeld[x.id]; x.upd = now(); A.save(); toFacts(x); go(3); });
     } else {
-      const box = h('textarea',{rows:'4','aria-label':q}, x[key] || '');
+      const box = h('textarea',{rows:'4','aria-label':q}, x[key] || ''), keep = A.noteSaver(box, () => x[key], t => { x[key] = t; });
       f.append(box, h('div',{class:'row'}, mic(box)), nav(null, true));
-      f.addEventListener('submit', e => { e.preventDefault(); x[key] = box.value.trim(); x.upd = now(); A.save(); toFacts(x); go(step + 1); });
+      f.addEventListener('submit', e => { e.preventDefault(); keep(); x.upd = now(); A.save(); toFacts(x); go(step + 1); });
     }
     v.append(f);
   }
@@ -559,13 +559,24 @@
   const pinOutLine = a => { const m = /^(?:TODAY: )?TIME FIX: This is (.+?)\. /.exec(a.q || ''), SH = window.SSShifts;
     const at = m && (a.noPin || /I have no PIN/.test(a.q)) && SH && SH.pinOutOn ? SH.pinOutOn(m[1], a.at) : '';
     return at ? h('p',{class:'small pinout'}, h('b',null, m[1].replace(/ \(sample\)$/, '').split(' ')[0]+' clocked out with PIN at '+new Date(at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+'.'), ' Check before you add this time.') : null; };
+  // Round 3: an answer was signed with the sign-in email when nobody had typed a name. An email is never shown as a name:
+  // the person on the team list with it, else what the store calls the owner, else who they are.
+  A.sayWho = (n, rank) => { const s = String(n || '').replace(/ \(sample\)$/, '').trim(); if (!/@/.test(s)) return s || 'Someone';
+    const p = (((S().shifts || {}).team || {})[site()] || []).find(x => String(x.email || '').toLowerCase() === s.toLowerCase()); if (p && p.n && !/@/.test(p.n)) return p.n.replace(/ \(sample\)$/, '');
+    if (rank && rank < 4) return rank === 3 ? 'A manager' : 'Someone';
+    const w = (((S().handbook || {})[site()] || {}).away || {}).who || ''; return w && !/@/.test(w) ? w : rank === 4 || S().tier !== 'owner' ? 'The owner' : 'Someone'; };
+  // The count in the card's title, for the one line at the top of the owner's Today: they said 2 and 5.
+  A.askedCount = () => (isMgr() ? openAsks().length + [A.okRows, A.drawerOKRows, A.teamOKRows].reduce((t, f) => t + (f ? f().length : 0), 0) : 0);
   function askRow(a){
     const box = h('textarea',{rows:'2',maxlength:'600','aria-label':'Your reply to '+(a.by || 'them'),placeholder:'e.g. Yes, up to 20% off a bent cover. Write it on the receipt.'});
     const form = h('form',{class:'grid askreply',hidden:true,onsubmit:e => { e.preventDefault(); const t = box.value.trim(); if (!t) return box.focus();
       Object.assign(a, {reply:t.slice(0, 600), repliedBy:me(), repliedAt:now(), done:'reply'}, a.off ? {offNo:true} : {}); A.save(); toast('Sent. '+(a.by || 'They').replace(' (sample)','')+' sees your reply under My questions on I need the owner.'); A.route(); }},
       box, h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Send reply'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { form.hidden = true; }},'Cancel')));
+    // Round 3: "$67.84 asked, over the $50 limit" could only be answered in words, or "Done", which answers nothing
+    const yn = A.awayYesNo ? A.awayYesNo(a) : null, say = t => { Object.assign(a, {reply:t, repliedBy:me(), repliedAt:now(), done:'reply'}); yn.seen(); A.save(); A.route();
+      A.undoToast('Sent: "'+t+'"', () => { ['reply', 'repliedBy', 'repliedAt', 'done', 'ansRank'].forEach(k => delete a[k]); A.save(); A.route(); }, 15000, 'Undo'); };
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
-      h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
+      h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+A.sayWho(a.by, 1)+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
       A.askCust && A.askCust(a.id) ? h('p',{class:'small askcust'}, A.askCust(a.id)) : null, // fixp12 (p21): who it is for (custmem)
       // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
@@ -578,7 +589,8 @@
       a.off && A.offPanel ? A.offPanel(a) : null,
       // Dec 27 (a09): a manager's FYI needs no answer: Seen, not Reply
       a.fyi ? h('div',{class:'row'}, h('button',{class:'btn sm fyiseen',type:'button',onclick:() => { Object.assign(a, {done:'seen', repliedBy:me(), repliedAt:now()}); A.save(); A.route(); }},'Seen')) :
-      h('div',{class:'row'}, a.off ? null : h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
+      h('div',{class:'row'}, yn ? [h('button',{class:'btn sm askyes',type:'button',onclick:() => say(yn.yes)},'Yes'), h('button',{class:'btn ghost sm askno',type:'button',onclick:() => say(yn.no)},'No')] : null,
+        a.off ? null : h('button',{class:'btn sm'+(yn ? ' ghost' : ''),type:'button',onclick:() => { form.hidden = false; box.focus(); }}, yn ? 'Reply in words' : 'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
           A.undoToast('Marked done.', () => { delete a.done; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }, 15000, 'Undo'); }},'Done'),
         A.viewOn('teach') && !a.off ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
@@ -617,7 +629,7 @@
     const past = KH().asks.filter(a => a.site === site() && a.done).slice(0, 15);
     if (past.length) v.append(h('section',{class:'card','aria-label':'Answered'}, h('h2',null,'Answered lately'),
       h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h(a.back ? 's' : 'span',null, a.q.replace(/^TODAY: /,'')),
-        h('span',{class:'small'}, a.back ? ' · Taken back: nothing to do' : a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'seen' ? ' · Seen' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
+        h('span',{class:'small'}, a.back ? ' · Taken back: nothing to do' : a.done === 'reply' ? ' · '+(a.repliedBy ? A.sayWho(a.repliedBy, a.ansRank) : 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'seen' ? ' · Seen' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
   }
 
   // Owner's Today: one training question (staff questions are on Asked of you, above).
