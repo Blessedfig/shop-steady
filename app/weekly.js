@@ -705,7 +705,7 @@
       // fixw34 (a01): "$817 in sales today" when the register took $860: the money taken in first, then the part that is yours
       const got = t.reduce((a, x) => a + (+x.total || 0) - (+x.refunds || 0), 0), tx = got - n >= 0.5;
       const goods = !(A.btype && A.btype().base === 'services'), pays = A.payWaits(today, today), bp = !(t.length && n > 0) ? '' : goods ? ', before stock'+(pays ? ' and staff' : '')+' costs' : pays ? ', before staff pay' : '';
-      return t.length && n > 0 ? {n:whole(tx ? got : n), label:tx ? 'taken in today ('+whole(n)+' after sales tax'+bp+')' : 'in sales today'+bp, sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
+      return t.length && n > 0 ? {n:whole(tx ? got : n), label:tx ? 'taken in today ('+whole(n)+' after sales tax'+bp+')' : 'in sales today'+bp, sub:(t.every(x => x.rung) ? money(tx ? got : n)+' rung up in this app' : 'Typed in on Today\'s sales')+'. '+g+'.'} : null; }
     // Next to the same day last week (Christian, Dec 9: one line, how yesterday went), so a slow Tuesday isn't compared to a Saturday.
     const wk = await sales(addDays(y, -7), addDays(today, -7)), day = new Date(y+'T12:00:00').toLocaleDateString(undefined, {weekday:'long'});
     let vs = '';

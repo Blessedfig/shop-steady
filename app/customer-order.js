@@ -1511,6 +1511,13 @@
           ...[
             ring,
             k === 'part' ? h('label', { class: 'f' }, 'Deposit $', dep) : null,
+            k === 'part'
+              ? h(
+                  'p',
+                  { class: 'small depositsay' },
+                  "Ring it up too. It counts in today's sales, and cash in the drawer, only once it is rung up. Writing it here doesn't add it.",
+                )
+              : null,
             k === 'full' ? h('label', { class: 'f' }, 'Total the register charged $', charged) : null,
             k ? h('label', { class: 'f' }, 'Receipt number (if you have it)', sale) : null,
             note,

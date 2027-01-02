@@ -186,7 +186,7 @@
   // Anchor 19 (a11): "the register" meant nothing to a new clerk. Named when it is Shopify POS; otherwise "your register".
   // fixw36 (anchor 24, a06, a08): picked by the owner (here or in Quick start). Until then no screen names Shopify POS.
   A.registerPicked = () => !!KINDS[R().set.kind];
-  A.regSay = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
+  A.regSay = () => (kind() === 'none' ? 'this app\'s own sales screens' : !A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
   // fixw34 (anchor 22, a11): where a refund is done, with the app named first: Shopify only for Shopify stores
   A.regApp = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the Shopify POS app (the register)' : 'your register');
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
@@ -389,7 +389,7 @@
     const pays = Object.keys(T.pay || {});
     if (pays.length) v.append(h('div',{class:'card'}, h('h2',null,'How people paid'), h('table',{class:'tbl'}, h('tbody',null, pays.map(k => h('tr',null, h('td',null,k), h('td',null, h('b',null, money(T.pay[k]))),
       h('td',{class:'small muted'}, k === 'Cash' ? A.viewOn('till') ? h('a',{href:'#/till'}, 'Should be in the drawer') : 'Cash you took in' : k === 'Card' ? 'Your card company pays this to the bank' : '')))))));
-    if (kept){ v.append(hint('Receipts from this day are no longer kept one by one; the totals are.')); return; }
+    if (kept && kept.orders){ v.append(hint('Receipts from this day are no longer kept one by one; the totals are.')); return; }
     const list = st.sales.filter(s => s.day === salesDay || (s.refunds || []).some(r => dayOf(new Date(r.at)) === salesDay)).slice().reverse();
     const box = h('div',{class:'card'}, h('h2',null,'Receipts (' + list.length + ')'));
     if (!list.length) box.append(hint('No sales this day.'));

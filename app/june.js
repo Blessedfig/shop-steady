@@ -67,7 +67,7 @@
     // training steps, with why they help the person doing it and the owner's own reason
     const TC = A.trainingCourse, TRN = S().training || {};
     if (TC && VI.course) ['frontdesk','specialorders','service','openclose','safety','pos','ordering','policies'].map(TC).filter(Boolean).forEach(c => (c.lessons || []).forEach(([t, b, why]) => {
-      const r = (TRN.reasons || {})[c.id+'|'+t]; add(t, b+(why ? '\nWhy it helps you: '+why : '')+(r && r.t ? '\nWhy we do it this way: '+r.t : ''), '#/course/'+c.id, 'The '+c.t+' course'); }));
+      const r = (TRN.reasons || {})[c.id+'|'+t]; add(t, b+(why ? '\nWhy it helps you: '+why : '')+(r && r.t ? '\nWhy we do it this way: '+r.t : ''), '#/course/'+c.id, 'The '+c.t.replace(/^The /, '')+' course'); }));
     // this store's own know-how (Teach your store), first in line: the store's way beats the general advice
     if (A.knowCorpus && VI.know) A.knowCorpus().forEach(k => { add(k.t, k.body, k.href, k.label); out[out.length - 1].own = true; });
     // owners who lived it: textbook vs owners vs the research

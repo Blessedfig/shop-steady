@@ -96,6 +96,8 @@
       ['Calling in', 'Owner: who to call and how early if you are sick or late.']],
       quiz:[]}
   ];
+  // A store that rings up in this app or on another register doesn't have Shopify POS
+  Object.defineProperty(BUILT.find(c => c.id === 'pos'), 't', {enumerable:true, configurable:true, get:() => A.registerKind && A.registerKind() !== 'shopify' ? 'The register' : 'The register (Shopify POS)'});
   const CASH = {id:'cash', ic:'💵', t:'Cash handling', for:'staff', min:5, link:'#/cashtrain'};
   // Read-only guide in the How-to area (guides.js): how buying wholesale works, with an "At the counter" line for new staff.
   const VENDORS = {id:'vendorbasics', ic:'🤝', t:'How vendor accounts work', for:'staff', min:8, link:'#/vendorbasics'};

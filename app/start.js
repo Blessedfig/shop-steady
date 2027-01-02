@@ -24,6 +24,11 @@
   let trouble = null;
   document.addEventListener('ss-lock', () => { helperPin = ''; ownPin = ''; justAdded = ''; });
   const one = {}; // step 1, typed and picked, not yet saved (w15)
+  // Leaving for "Type month totals" and coming back through a reload lost the typed tax rate (the opening day stayed: that
+  // one is saved). What is typed here waits in this tab until Next. No PIN is in it.
+  const ONE = 'ss-quickstart-step1';
+  try { Object.assign(one, JSON.parse(sessionStorage.getItem(ONE) || '{}')); } catch(e){}
+  window.addEventListener('pagehide', () => { try { Object.keys(one).some(k => k !== 'site') ? sessionStorage.setItem(ONE, JSON.stringify(one)) : sessionStorage.removeItem(ONE); } catch(e){} });
   const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
   // w15 (a02): the owner name(s) typed in step 2, for Business details and the lender package when none is saved there
   A.ownerNames = () => [...new Set(A.teamNow().filter(p => p.tier === 'owner' && real(p) && p.n !== 'Owner').map(p => p.n))];
