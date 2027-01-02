@@ -386,7 +386,7 @@
     ((((s.handbook || {})[site] || {}).away || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/away', 'settings'));
     if (S().tier === 'owner') {
       (((s.payroll || {}).settings || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
-      ((s.pay || {}).setLog || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
+      ((s.pay || {}).setLog || []).forEach(e => add(e.at, e.by, e.t, e.href || '#/payrollsetup', 'settings'));
       // fixw41: Received or Damaged changed on a shipment after check-in (receive.js A.shipFix), owner only
       if (A.shipFix)
         (s.receiving || [])

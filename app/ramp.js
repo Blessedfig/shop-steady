@@ -219,6 +219,7 @@
   }
   // fixp15 (p33 #1): "Hired" on a candidate makes the plan with the name and first day already filled in
   A.rampAdd = add;
+  A.rampOn = () => { const p = myPlan(); return !!(p && !status(p).finished); };
   A.rampPlanOf = who => plans().find(p => !p.closed && A.samePerson(p.who, who)) || null;
   function tick(p, id, on){ if (on) p.done[id] = new Date().toISOString(); else delete p.done[id]; A.save(); }
   // Opened a screen that a "visit" task points to: that task is done.
@@ -237,11 +238,13 @@
     if (!hb) return []; hb.rhythmDone = hb.rhythmDone || {}; const today = isoDay(new Date());
     // fixw40 (r06): an owner duty given to someone (Owner duties > Give to) is that person's job only
     return hb.rhythm.filter(r => (r.day === d || r.day === 'daily') && hb.rhythmDone[r.id] !== today && (!r.who || A.samePerson(r.who, A.me()))); }
+  // theo: "Day 1 of 4" on the fifth day read as a stuck clock. Behind the calendar it is that day's list, not today's number.
+  const dayAt = (p, st) => st.tr.unit === 'Day' && p.track !== 'week' && st.cal > st.cur + 1 ? 'Day '+(st.cur+1)+'\'s list' : st.tr.unit+' '+(st.cur+1)+' of '+st.days.length;
   function nextUp(){
     // 1. Your plan's next job.
     const p = myPlan();
     if (p){ const st = status(p); if (!st.finished){ const x = st.days[st.cur], t = x.left[0];
-      return {kind:'plan', kicker:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length+' · '+x.d.t, t:t.t, why:t.why, href:t.href || '#/ramp', min:t.min, task:t, plan:p,
+      return {kind:'plan', kicker:dayAt(p, st)+' · '+x.d.t, t:t.t, why:t.why, href:t.href || '#/ramp', min:t.min, task:t, plan:p,
         progress:{done:st.done, all:st.all}}; } }
     // 1a. A new owner: quick start first (5 minutes), then the hand-over. One "Start here", never two.
     const qs = A.quickStartLeft && A.quickStartLeft();
@@ -680,7 +683,7 @@
   }
 
   // Front desk tile badge: how far along their plan is.
-  A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
+  A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:dayAt(p, st), hot:true}; };
 
   // p2 (p07): Expert's own changes (tucked help, Pin to Today, keys) only once the person picked it, never for "not chosen yet"
   A.expertOn = () => chosen() && mode() === 'expert';

@@ -41,7 +41,17 @@ Deno.serve(async req => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: m } = await admin.from("desk_members").select("email").eq("email", email).maybeSingle();
   if (!m) return json({ error: "not-on-list" }, 400);
-  const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: APP_URL });
+  // Who added them, for the email (tools/new-store.mjs puts it in the invite's words): "You have been invited" from nobody
+  // they know read like spam.
+  const { data: nm } = await asUser.rpc("my_name");
+  const by = String(nm || u.user.email)
+    .replace(/[<>&"'{}]/g, "")
+    .trim()
+    .slice(0, 60);
+  const { error } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo: APP_URL,
+    data: { invited_by: by },
+  });
   if (error) {
     if (/already been registered|already registered|exists/i.test(error.message))
       return json({ ok: true, existed: true });
