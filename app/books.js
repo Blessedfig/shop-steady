@@ -951,6 +951,7 @@
   // ... unless the sales would usually have used up more stock than was bought: then profit looks too high, not too low.
   // The usual item costs (the Close card's estimate), or 0 when they are not above what was bought.
   const stockUnder = c => {
+    if (!String(openedFor(c.y) || '').startsWith(String(c.y))) return 0; // its first year only: no stock from before
     const g = A.cogsGuess ? A.cogsGuess(c.salesTotal) : null;
     return g && g.amt > c.purchases ? g.amt : 0;
   };

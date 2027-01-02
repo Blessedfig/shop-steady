@@ -1976,9 +1976,9 @@
         { class: 'small muted taxonsay' },
         // fixw39 (a07): empty meant "the pay day", so taxes not sent yet read as sent
         diy(pv)
-          ? "The day the store's share above was sent. Empty: not deposited yet. The federal deposit is due by " +
+          ? 'Empty: not deposited yet. The federal deposit is due by ' +
               A.fmtDate(taxDates(run).fed) +
-              '. Once the run is paid, you can mark the tax held back from pay as sent too.'
+              ". This is for the store's share above; the tax held back from pay is asked once the run is paid."
           : 'Empty: the same day as the pay. ' + providerName(pv) + ' usually takes the taxes on payday.',
       ),
       run.payday < today()
