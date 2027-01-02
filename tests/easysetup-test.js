@@ -138,7 +138,7 @@ delete global.window;
     t = await p.go('#/easysetup');
     await p.shot('easysetup-' + tag);
     ok(
-      /Two quick answers/.test(t) && /We already connected these/.test(t) && /Only you can do these/.test(t),
+      /Two quick answers/.test(t) && /What comes with the app/.test(t) && /Only you can do these/.test(t),
       tag + ' B. asks two things, shows what is connected and what is the owner’s',
     );
     ok(!/supabase|github|api key|secret/i.test(t), tag + ' B. no setup jargon');
