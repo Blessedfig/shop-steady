@@ -13,11 +13,11 @@
   // Common bookstore and gift vendors (public facts, Nov 2026). Each store edits its own copy.
   const BOOK_VENDORS = [
     {name:'Penguin Random House (direct)', covers:'Most major manga and comics imprints: Kodansha, Seven Seas, Dark Horse, TOKYOPOP, Square Enix, Titan, IDW, BOOM!, DC and more, plus PRH books', how:'PRH retailer account', terms:'Bookstore: 46% returnable or 50% non-returnable, free freight (May 2026 list)', lead:5},
-    {name:'Simon & Schuster (direct)', covers:'VIZ Media (incl. SuBLime), Udon', how:'New account form by email to S&S account maintenance', terms:'Needs resale certificate, trade and bank references', lead:7},
+    {name:'Simon & Schuster (direct)', covers:'VIZ Media (incl. SuBLime), Udon', how:'New account form (Word file)', terms:'Prepaid form (by fax) or terms form (by email). Terms need trade and bank references', lead:7},
     {name:'Hachette (direct)', covers:'Yen Press, Ize Press, J-Novel Club print', how:'Hachette new account form (Formstack)', terms:'Prepay or credit terms; resale certificate', lead:7},
     {name:'Bookazine', covers:'Fill-ins, special orders, small presses', how:'Lead form, then a sales rep', terms:'', lead:5},
     {name:'IPG', covers:'One Peace Books and other independents', how:'Email IPG sales', terms:'', lead:10},
-    {name:'Lunar Distribution', covers:'Comics; ask about bookstore accounts', how:'Email Lunar customer service', terms:'', lead:7},
+    {name:'Lunar Distribution', covers:'Comics; ask about bookstore accounts', how:'Register at www.lunardistribution.com', terms:'', lead:7},
     {name:'Libro.fm', covers:'Audiobooks (bookstore partner program)', how:'Online partner sign-up', terms:'Store earns a share of audiobook sales', lead:0}
   ];
   const GENERAL_VENDORS = [

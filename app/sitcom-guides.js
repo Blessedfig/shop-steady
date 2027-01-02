@@ -449,7 +449,7 @@
      ],
      [
       "june",
-      "From Lunar Distribution. DC, plus lots of manga.",
+      "From Lunar Distribution. DC Comics, for a start.",
       70
      ],
      [
@@ -458,7 +458,7 @@
       30
      ]
     ],
-    "learn": "Lunar Distribution carries DC Comics and many manga lines for comic shops and bookstores."
+    "learn": "Lunar Distribution carries DC Comics. Ask which manga lines your store can get."
    }
   ]
  },
@@ -903,12 +903,12 @@
     "say": [
      [
       "sam",
-      "New Warhammer drops Saturday! We'll order it Monday.",
+      "New Warhammer gets announced Saturday! We'll order it Monday.",
       30
      ],
      [
       "june",
-      "Pre-orders close Tuesday night. Calendar reminder, every week.",
+      "Pre-orders can close days BEFORE that. Ask the rep, then set a weekly reminder.",
       70
      ],
      [
@@ -917,7 +917,7 @@
       30
      ]
     ],
-    "learn": "Games Workshop sells to stores directly. New releases are announced Saturday and the store's pre-order is due by Tuesday."
+    "learn": "Games Workshop sells to stores directly. Stores pre-order before the Saturday announcement: ask your rep for the day it is due."
    }
   ]
  },
@@ -937,16 +937,16 @@
      ],
      [
       "june",
-      "Same company. New name since last winter. Sign by hand, pay by card.",
+      "Same company. New name since last winter. Fill in their form, watch for email.",
       70
      ],
      [
       "walt",
-      "A new name and they still want my ink. I respect that.",
+      "A new name and still a form. I respect that.",
       30
      ]
     ],
-    "learn": "Universal (formerly Alliance) carries D&D books, dice and games. Its forms must be signed by hand; start on card payment."
+    "learn": "Universal (formerly Alliance) carries role-playing games, dice and board games. Register online, then follow the steps they email you."
    }
   ]
  },
@@ -995,7 +995,7 @@
      ],
      [
       "june",
-      "PHD is our second source. Short form first, then the real one.",
+      "PHD could be our second source. They're not opening new accounts yet, so we ask.",
       70
      ],
      [
@@ -1004,7 +1004,7 @@
       30
      ]
     ],
-    "learn": "Keep a second game distributor, like PHD, for when the first is out of stock."
+    "learn": "Keep a second game distributor for when the first is out of stock. Check first that it is taking new accounts."
    }
   ]
  },

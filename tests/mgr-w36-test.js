@@ -103,7 +103,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/shopify', 'owner');
     t = await main();
     ok(/Connect Shopify/.test(t) && await page.locator('main .devfold').count() >= 1, '3. owner: the connect box, technical steps folded');
-    const fold = await page.locator('main details:not(.devfold) ').filter({ hasText: 'Where to find this info' }).first().evaluate(d => { d.open = true; return [...d.children].filter(x => !x.matches('.devfold') && !x.closest('.devfold')).map(x => x.textContent).join(' '); });
+    const fold = await page.locator('main details:not(.devfold) ').filter({ hasText: 'Connect didn\'t work?' }).first().evaluate(d => { d.open = true; return [...d.children].filter(x => !x.matches('.devfold') && !x.closest('.devfold')).map(x => x.textContent).join(' '); });
     ok(!/SHOPIFY_CLIENT_SECRET/.test(fold), '3. owner: Supabase keys only inside the "For whoever set up the app" fold');
     await set(() => { const w = window._w36; SSApp.demo = w.demo; SSApp.sb = w.sb; SSApp.myRole = w.role; SSApp.myEmail = w.email; });
   });

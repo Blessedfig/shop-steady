@@ -21,6 +21,8 @@ trustworthy three ways:
 5. If something changed: fix the step, cite the page in `sources`, set `checked` to today.
 6. If a page can't be read (blocked, login, PDF won't open): leave `checked` alone and add a line to `unsure` saying
    what could not be confirmed. Never guess.
+   When only part of a guide could be read (a sign-in page, a site that refuses automated readers), leave `checked` as
+   it was and set `part` to the date instead. The guide then says which part is newer, and `unsure` lists the rest.
 7. Rules that never change: the vendor's online sign-up form comes first, email only as the fallback; no stored
    passwords or auto-login; the owner prepays new vendors (leave credit sections blank); no keys in the repo.
 8. Run `node tests/guides-test.js` (needs the app served; see the top of the file) if present, then open one pull

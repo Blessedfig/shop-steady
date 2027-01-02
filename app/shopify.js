@@ -99,34 +99,57 @@
   }
   A.shopAddress = shopAddress;
   function connectForm(shop){
-    const inp = h('input',{type:'text',value:(shop || '').replace(/\.myshopify\.com$/,''),placeholder:'Your shop\'s name in Shopify','aria-label':'Your shop\'s name in Shopify',autocomplete:'off'});
+    const inp = h('input',{type:'text',value:(shop || '').replace(/\.myshopify\.com$/,''),placeholder:'Paste the address here, or type the name','aria-label':'Your shop\'s name in Shopify',autocomplete:'off',autocapitalize:'none',spellcheck:'false'});
     const b = h('button',{class:'btn',type:'button'},'Connect Shopify');
     b.onclick = () => busy(b, 'Opening Shopify…', async () => { const sh = shopAddress(inp.value);
-      if (!sh) throw new Error(inp.value.trim() ? 'That looks like your shop\'s own web address. Shopify needs the name from its admin link instead: sign in at admin.shopify.com and copy the word after /store/ in the address bar.' : 'Type your shop\'s name in Shopify first.');
+      if (!sh) throw new Error(inp.value.trim() ? OWN_ADDRESS : 'Put in your shop\'s name from Shopify first. Step 1 shows where it is.');
       const r = await call('shopify-auth',{action:'start', shop:sh}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
-    return h('div',null, h('p',{class:'small muted'},'Type your shop\'s name in Shopify. It\'s the word after /store/ when you\'re signed in at admin.shopify.com (you can also paste that whole link). Shopify asks you to approve; then you come back here.'),
-      h('p',null, h('a',{href:'https://admin.shopify.com',target:'_blank',rel:'noopener'},'Open Shopify to see the name')), h('div',{class:'row'}, inp, b), whereToFind(), guideLink());
+    // Dec 28 (Christian, on the live app): "It's not clear where to find that info." So the form itself shows where the
+    // name is, for a computer and for a phone, and says back what it understood before anyone taps Connect.
+    const said = h('p',{class:'small shopsaid', role:'status'});
+    const check = () => { const sh = shopAddress(inp.value), typed = inp.value.trim();
+      said.className = 'small shopsaid' + (sh ? ' ok' : typed ? ' no' : '');
+      said.replaceChildren(...(sh ? ['✓ Your shop\'s name is ', h('b',null, sh.replace('.myshopify.com','')), '. Now tap Connect Shopify.'] : typed ? [OWN_ADDRESS] : [])); };
+    inp.addEventListener('input', check); check();
+    return h('div',{class:'shopform'},
+      h('h3',null,'1. Find your shop\'s name in Shopify'), whereIsName(),
+      h('h3',null,'2. Put it here'), h('div',{class:'row'}, inp, b), said,
+      h('p',{class:'small muted'},'Shopify asks you to approve. Then you come back here.'),
+      whereToFind(), guideLink());
   }
-  // "Where to find this info": the store address, and (one time) the app keys Supabase needs before Connect works.
+  const OWN_ADDRESS = 'That is not the name Shopify needs. Your shop\'s own web address won\'t work here. Use the word after /store/ shown in step 1.';
+  // Two ways to see the name, each with a picture. The one that fits the device in your hand comes first and open.
+  function whereIsName(){
+    const mark = t => h('mark',null, t);
+    const bar = h('div',{class:'shopbar', role:'img', 'aria-label':'Picture of a browser address bar: admin.shopify.com/store/your-shop-name. The last part is marked as the name you need.'},
+      h('span',{class:'shopbar-url'}, 'admin.shopify.com/store/', mark('your-shop-name')), h('span',{class:'shopbar-tip'}, 'The yellow part is your shop\'s name.'));
+    const list = h('div',{class:'shopbar', role:'img', 'aria-label':'Picture of the Domains screen in the Shopify app: one address ends in .myshopify.com. The part before the dot is marked as the name you need.'},
+      h('span',{class:'shopbar-head'}, 'Domains'), h('span',{class:'shopbar-url'}, mark('your-shop-name'), '.myshopify.com'), h('span',{class:'shopbar-tip'}, 'The yellow part is your shop\'s name.'));
+    const computer = open => h('details',{class:'shopway', open}, h('summary',null, h('b',null,'On a computer')),
+      h('p',{class:'small'},'Open Shopify and sign in. Look at the address at the very top of the window. Copy the whole address, or just the yellow part.'),
+      bar, h('p',null, h('a',{class:'btn quiet sm', href:'https://admin.shopify.com', target:'_blank', rel:'noopener'},'Open my Shopify ↗')));
+    const phone = open => h('details',{class:'shopway', open}, h('summary',null, h('b',null,'On a phone or tablet')),
+      h('p',{class:'small'},'Open the Shopify app (not the register app). Tap the menu, then Settings, then Domains. Look for the address that ends in .myshopify.com.'),
+      list);
+    const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    return h('div',null, touch ? [phone(true), computer(false)] : [computer(true), phone(false)]);
+  }
+  // When Connect fails: the one-time app keys Supabase needs, and the sign-in check that ran out.
   function whereToFind(){
     const fn = ((window.DESK_CONFIG || {}).supabaseUrl || 'https://YOUR-PROJECT.supabase.co').replace(/\/$/,'') + '/functions/v1/shopify-auth';
     const ol = items => h('ol',{class:'small'}, items.map(x => h('li',null,x)));
-    return h('details',{class:'card',style:'margin-top:.75rem'}, h('summary',null, h('b',null,'Where to find this info')),
-      h('h3',null,'Your shop\'s name in Shopify'),
-      ol(['Sign in to Shopify at admin.shopify.com.',
-          'Look at the address bar: it reads admin.shopify.com/store/ and then your shop\'s name (for example admin.shopify.com/store/blessed-fig).',
-          'Type that name in the box above, or paste the whole link.',
-          'It never changes, even if your shop has its own web address. (Shopify also calls it the .myshopify.com address, under Settings > Domains.)']),
+    return h('details',{class:'card',style:'margin-top:.75rem'}, h('summary',null, h('b',null,'Connect didn\'t work?')),
       // anchor 24 (a08): the one-time keys and server steps sit in the "For whoever set up the app" fold
       (A.devFold || (x => h('div',null,x)))(h('div',null,
       h('h3',null,'If Connect says "Shopify keys are not saved"'),
       h('p',{class:'small muted'},'One-time setup: Downtown Stube talks to your store through a private Shopify app that only your store uses.'),
-      ol(['Go to dev.shopify.com/dashboard (same Shopify login). Under Apps, open Downtown Stube, or click Create app and name it that.',
-          h('span',null,'Open Versions, then the Active version. application_url and redirect_urls must both be: ', h('code',{style:'word-break:break-all'},fn), ' If not, click Create version, fix them and release it.'),
-          'On the app\'s Overview (Credentials box), copy the Client ID and the Client secret.',
+      ol(['In Shopify on a computer, go to Settings > Apps and click Develop apps (then Build apps in Dev Dashboard if it asks). Open Downtown Stube, or click Create app and name it that.',
+          h('span',null,'Open Versions, then the Active version. "Allowed redirection URL(s)" must include: ', h('code',{style:'word-break:break-all'},fn), ' On a new app, put the same address in App URL. If not right, click Create version, fix it and click Release.'),
+          'Open the app\'s Settings. Under Credentials, copy the Client ID and the Client secret.',
+          'New app only: a new version also needs the list of Scopes (the step by step guide linked below this box has it to copy). Then in Settings > Access requests, next to Protected customer data access, click Manage, pick the customer data the app uses and click Request access. Shopify says yes right away.',
           'In Supabase, go to Edge Functions > Secrets. Add SHOPIFY_CLIENT_ID (the Client ID) and SHOPIFY_CLIENT_SECRET (the Client secret), then Save.',
-          'Optional, for a very large store: in the Dev Dashboard, open the app\'s Settings and click Enable bulk queries. Products then load faster; without it the app loads them page by page.',
-          'Come back here, type the address and tap Connect Shopify. Shopify shows Install app (with a "hasn\'t been reviewed" note, normal for your own app). Tap Install.']),
+          'Optional, for a very large store: in the Dev Dashboard, open the app\'s Settings > Access requests and click Enable bulk queries. Products then load faster; without it the app loads them page by page.',
+          'Come back here and tap Connect Shopify. Shopify shows Install app. Tap it.']),
       h('h3',null,'If it comes back "took too long or was started twice"'),
       h('p',{class:'small muted'},'The server could not save the sign-in check, usually because the latest database update hasn\'t run. ', h('a',{href:'#/golive'},'Open Finish setup'),', then tap Connect again.'),
       h('p',{class:'small muted'},'Never paste the Secret into the app, an email or a chat. It only goes in Supabase Secrets.')), 'Shopify keys, one time'));

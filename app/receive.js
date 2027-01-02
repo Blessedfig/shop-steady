@@ -1144,9 +1144,28 @@
       need: 'The invoice, ISBNs, quantities. Keep photos in case they ask.',
       keep: 'Keep the books and the box until the claim is settled. Extra or unordered books need no claim: you may donate or destroy them.',
       unsure:
-        "PRH order confirmations (Dec 2026) say claims are due within 30 days of receipt; PRH's earlier retail terms said 10. The app reminds you at 10 to be safe.",
+        'PRH order confirmations (Dec 2026) say claims are due within 30 days of receipt; its posted retail terms (2020) say 10. The app reminds you at 10 to be safe.',
       url: 'https://selfservice-help.penguinrandomhouse.biz/invoices-credits-and-claims/',
       checked: '2026-12-04',
+    },
+    {
+      id: 'lunar',
+      match: /\blunar\b/i,
+      name: 'Lunar Distribution',
+      days: 1,
+      where: 'Lunar',
+      how: [
+        "Do this the day the box comes: Lunar's window is 24 hours from delivery.",
+        'Sign in at www.lunardistribution.com and open Shortage, Damage and Overage Reports.',
+        'List each damaged, missing or extra item and how many.',
+        'Stuck? Email service@lunardistribution.com, Mon to Fri 8 to 5 Eastern.',
+      ],
+      wants: { replace: 'Ask for replacement copies in the report.', refund: 'Ask for a credit in the report.' },
+      need: 'The invoice, the item names and quantities. Take photos in case they ask.',
+      keep: 'Keep the items and the box until the claim is settled.',
+      unsure: 'The report form is behind the sign-in, so its exact boxes were not checked.',
+      url: 'https://www.lunardistribution.com/home/faq',
+      checked: '2027-01-01',
     },
     {
       id: 'amazon',
@@ -1181,7 +1200,7 @@
     need: 'Order or invoice number, ISBNs, quantities, photos.',
     keep: 'Keep the books and the box until the claim is settled.',
     unsure:
-      "Every vendor has its own window. Five days is the safe rule for freight damage; publishers often allow more, but don't count on it.",
+      'Every vendor has its own window. Report it the same day if you can. Five days is the usual rule for freight damage, but some vendors give you less.',
     checked: '2026-12-04',
   };
   const baseRule = ven => CLAIM_RULES.find(r => r.match.test(ven || '')) || FALLBACK;

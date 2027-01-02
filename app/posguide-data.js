@@ -104,7 +104,7 @@
         {id:'go', see:'The cart with items and a Checkout button', spot:['cart','checkout'], do:'Count the items in the cart against the pile on the counter, then tap Checkout.',
           why:'A miscount is the most common checkout mistake, and it\'s caught here for free.', stuck:['Wrong item in the cart? Use the "Take something off the sale" guide.']},
         {id:'pay', see:'Payment choices: card, cash, other', spot:['pay','card'], do:'Card: tap Card (or Tap to Pay) and have them tap, insert or swipe on the reader. Cash: tap Cash and use the next step.',
-          why:'Picking the real payment type keeps the cash drawer count right at closing.', stuck:['Reader not responding? Settings › Hardware › Card readers, reconnect. Run "Ready to open?" tomorrow before opening.', 'Card declined twice? Store rule: you may key it in, take cash, or hold the item.']},
+          why:'Picking the real payment type keeps the cash drawer count right at closing.', stuck:['Reader not responding? Tap the connection icon at the top, pick the card reader, then Reconnect. Run "Ready to open?" tomorrow before opening.', 'Card declined twice? Store rule: you may key it in, take cash, or hold the item.']},
         {id:'cash', see:'Cash amounts', spot:['pay','cash'], do:'Tap the amount they handed you (or type it). Count the change back from the screen, bill on top of the drawer until change is counted.',
           why:'Keeping their bill out until the change is counted settles any "I gave you a fifty" right away.', stuck:['Not enough change? Ask if they have smaller or a card, then try to make it work.']},
         {id:'receipt', see:'Receipt choices and Done', spot:['receipt','done'], do:'Offer a receipt (print, email or text), then tap Done for the next customer.',

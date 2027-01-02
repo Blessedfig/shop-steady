@@ -197,12 +197,12 @@
 
   // ---------- accounts (owner) ----------
   const HOW = {
-    facebook:{id:'Facebook Page ID', idHelp:'Your Page › About › Page transparency, or Meta Business Suite › Settings.', token:'Page access token',
-      help:'In Meta for Developers, make an app (type Business), add your Page, and create a long-lived Page access token with pages_manage_posts and pages_read_engagement. Paste it here once.'},
-    instagram:{id:'Instagram business account ID', idHelp:'Your Instagram must be a business or creator account linked to the Facebook Page. Graph API Explorer: me/accounts?fields=instagram_business_account.', token:'Access token (the same long-lived Page token works)',
-      help:'The token needs instagram_basic and instagram_content_publish. Instagram needs a photo on every post.'},
+    facebook:{id:'Facebook Page ID', idHelp:'On a computer: switch into your Page, click its name under the cover photo, then Transparency and privacy policy.', token:'Page access token',
+      help:'In Meta for Developers, make an app with the use case "Manage everything on your Page", create a long-lived Page access token with pages_show_list, pages_manage_posts and pages_read_engagement, and publish the app so customers can see the posts. Paste the token here once. Every step is in the How-to guide.'},
+    instagram:{id:'Instagram business account ID', idHelp:'Your Instagram must be a business or creator account linked to the Facebook Page. Graph API Explorer: your Page ID, then ?fields=instagram_business_account.', token:'Access token (the same long-lived Page token works)',
+      help:'The token needs instagram_basic, instagram_content_publish, pages_show_list and pages_read_engagement. Instagram needs a photo on every post.'},
     pinterest:{id:'Board ID', idHelp:'From the Pinterest API: GET /v5/boards lists your boards with their IDs.', token:'Pinterest access token',
-      help:'In developers.pinterest.com, make an app on your business account and get an access token with boards:read and pins:write.'}
+      help:'In developers.pinterest.com, make an app on your business account and get an access token with boards:read, boards:write, pins:read and pins:write. It lasts 30 days, so paste a new one each month.'}
   };
   // Paused for now (Dec 4 review): one-tap posting needs each network's developer app review, so it waits behind "Advanced".
   // Draft, owner OK, then Share or Copy is the everyday way.
