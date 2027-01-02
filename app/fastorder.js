@@ -436,7 +436,7 @@
         const ch = LO.vendorOf(o.vendors.name), list = +o.list_price || l.list, r = AVAIL[o.availability], cost = +o.unit_cost || (+o.discount > 0 && list ? r2(list * (1 - o.discount)) : 0);
         if (!ch) return;
         if (cost > 0 && o.vendors.status === 'Active') (l.known = l.known || {})[ch] = cost;
-        if (r) (l.stock = l.stock || {})[ch] = { r, on: window.SSApp && SSApp.dayOf ? SSApp.dayOf(o.checked_at) : String(o.checked_at || '').slice(0, 10), n: +o.qty_available || 0, by: '' };
+        if (r) (l.stock = l.stock || {})[ch] = { r, on: WB.localDay(o.checked_at), n: +o.qty_available || 0, by: '' };
       });
       l.coming = coming.filter(x => x.item_key === l.isbn).reduce((a, x) => a + Math.max(0, (+x.qty || 0) - (+x.qty_received || 0)), 0);
     });

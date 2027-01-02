@@ -1264,6 +1264,7 @@
   }
 
   const api = {
+    localDay,
     DESK_KINDS,
     DESK_QUICK,
     DESK_KEEP_DAYS,
