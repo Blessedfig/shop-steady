@@ -305,6 +305,12 @@ const flat = s =>
   r = flat(r.replace(/<[^>]+>/g, ' '));
   has(r, /Payroll \$1,426\.30/, '13. the print has the payroll');
   ok(!/Pay \(with employer taxes\) \$0\.00/.test(r), '13. and no $0.00 pay line');
+  t = await s.go('#/books');
+  await s.shot('6-books');
+  // usual item costs on 6,955.02 (46.6% kept) are 3,713.98, more than the 2,300 bought: profit is not "too low"
+  ok(!/show low\.|low until you add shelf/.test(t) && /so profit may show high/.test(t), '6. Tax year does not call it low');
+  t = await s.go('#/money');
+  ok(!/likely too low|probably too LOW/.test(t), '6. nor does Money');
   await s.done();
 
   // ---------- 9: two shifts, one clock-in ----------

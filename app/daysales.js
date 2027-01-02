@@ -2377,7 +2377,7 @@
                     A.fmtDate(nx.date).replace(/, \d{4}$/, '') +
                     ' payment, ' +
                     whole(nx.amount) +
-                    ', is figured from the whole year'
+                    (nx.early ? ', is this tax on your profit so far' : ', is figured from the whole year')
                   : '') +
                 ')'
               : '') +

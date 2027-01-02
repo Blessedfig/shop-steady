@@ -1677,7 +1677,8 @@
     // Wave 7 (zv308 F1): stock bought under a tenth of sales means the supplier costs are missing, so profit is far
     // too HIGH, not low: no tax bill until they are in.
     const low = cogsLow(c),
-      noShelf = !low && c.cogsSrc === 'purchases' && c.purchases > 0;
+      noShelf = !low && c.cogsSrc === 'purchases' && c.purchases > 0,
+      under = noShelf && stockUnder(c) > 0;
     const needJan = noShelf && c.end && !c.beg,
       box1 = needJan ? 'beg' : 'end';
     const shelfNote = low
@@ -1711,7 +1712,9 @@
               'span',
               { class: 'small', style: 'display:block' },
               stockSay(c.cogsSrc) +
-                ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
+                (under
+                  ? ' Until then the stock you bought counts as the cost, and it is less than a typical store would have sold on these sales, so profit may show high.'
+                  : ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.'),
             ),
           )
         : null;
@@ -1759,7 +1762,9 @@
             low
               ? 'Estimated profit (too high until you add stock bought)'
               : noShelf
-                ? 'Estimated profit (low until you add shelf value)'
+                ? under
+                  ? 'Estimated profit (until you add shelf value)'
+                  : 'Estimated profit (low until you add shelf value)'
                 : 'Estimated profit',
             noShelf || low ? '' : c.profit >= 0 ? 'good' : 'warnc',
           ),
@@ -1777,7 +1782,9 @@
             : stat(
                 low ? "Can't tell yet" : money(paidY >= 1 ? Math.max(0, set - paidY) : set),
                 // w34 (a02): a payment recorded brings it down ("Paid $3,000 · Still to pay $21,110.80")
-                (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
+                (noShelf && !under
+                  ? 'Set aside for tax (likely low until you add shelf value)'
+                  : 'Set aside for tax (about)') +
                   (paidY >= 1 && !low ? ': Paid ' + money(paidY) + ' · Still to pay' : '') +
                   // w14 (a05): Money's set-aside adds sales tax and takes off payments; this is the income tax part
                   // Anchor 12 (a05): the time span, like Money's sum and the weekly share
@@ -5099,7 +5106,7 @@
       noSales,
       unsure,
       // Anchor 9 (a05): Tax year's "likely low until you add shelf value", for Money's set-aside too (same test)
-      noShelf: !unsure && c.cogsSrc === 'purchases' && c.purchases > 0,
+      noShelf: !unsure && c.cogsSrc === 'purchases' && c.purchases > 0 && !stockUnder(c),
       // all of it may still be on the shelf: no profit at all, or the store's first year (its opening stock)
       allStock: !unsure && allStock,
       // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
