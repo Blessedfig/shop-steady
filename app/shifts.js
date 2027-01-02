@@ -2194,9 +2194,9 @@
     const me = mePerson(); ids = ids || await pinIds(); if (!me || !ids || ids.includes(me.id)) return true;
     document.querySelectorAll('.mgrpin').forEach(x => x.remove());
     const f = h('div',{class:'card soft mgrpin ownpin'}, h('h2',null,'First, set your own PIN'),
-      h('p',null,'From then on this device asks for a PIN, and you don\'t have one yet. Without it you could not get back in here.'));
+      h('p',null,'After this, the device asks for a PIN, and you don\'t have one yet. Without it you could not get back in here.'));
     if (canPin(me)) f.append(pinBox(me, 'PIN set for ', () => { f.remove(); then(); })); else f.append(h('p',{class:'small'},'Ask the owner to set your PIN on Team.'));
-    f.append(h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => f.remove()},'Cancel')));
+    f.addEventListener('click', e => { if (e.target.matches('.btn.quiet')) f.remove(); }); // Cancel in the PIN box closes the whole step
     el.after(f); const i = f.querySelector('input'); if (i) i.focus(); return false; }
   // true, false, or null when it can't be checked (offline).
   const hasPin = (p, pins) => onServer() ? (pins ? pins.includes(p.id) : null) : !!p.pinHash;

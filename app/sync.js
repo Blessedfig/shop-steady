@@ -632,11 +632,13 @@
     c.scrollIntoView({block:'nearest'}); return c;
   }
   // Round 4 (omar): Team still said "Owner" after a login was changed to manager here. The same person's card follows: the
-  // one with this email, else the one card with this name at the old level.
-  function teamLevel(m, to){ const st = A.state(), pay = (st.pay && st.pay.people) || {}, em = String(m.email).toLowerCase();
-    Object.values((st.shifts && st.shifts.team) || {}).forEach(L => { const on = (L || []).filter(p => !p.left), mail = p => String((pay[p.id] || {}).email || '').toLowerCase(),
-      by = on.filter(p => mail(p) === em), nm = on.filter(p => !mail(p) && m.name && p.tier === m.role && A.samePerson(p.n, m.name)), p = by[0] || (nm.length === 1 ? nm[0] : null);
-      if (p && p.tier !== to){ p.tier = to; delete p.role; } }); A.save(); }
+  // one with this email, else the one with this name at the old level; for an owner (often no email on the card), else the
+  // one owner card that is nobody else's. Which login it was is kept with pay, so changing it back finds the card again.
+  function teamLevel(m, to, all){ const st = A.state(), pay = (st.pay = st.pay || {}).people = (st.pay.people || {}), em = String(m.email).toLowerCase(), others = (all || []).filter(x => x.email !== m.email);
+    const mail = p => { const e = pay[p.id] || {}; return String(e.email || e.loginOf || '').toLowerCase(); }, one = L => (L.length === 1 ? L[0] : null);
+    Object.values((st.shifts && st.shifts.team) || {}).forEach(L => { const on = (L || []).filter(p => !p.left), free = on.filter(p => !mail(p) && p.tier === m.role);
+      const p = on.find(x => mail(x) === em) || one(free.filter(x => m.name && A.samePerson(x.n, m.name))) || (m.role === 'owner' ? one(free.filter(x => !others.some(o => o.name && A.samePerson(x.n, o.name)))) : null);
+      if (p && p.tier !== to){ p.tier = to; delete p.role; if (!mail(p)) (pay[p.id] = pay[p.id] || {}).loginOf = em; } }); A.save(); }
   // A removed login: mark the person it was linked to on Team, so their leaving checklist ticks "Turn off their login".
   function loginOff(email){ try { const st = A.state(), pay = (st.pay && st.pay.people) || {}, em = String(email).toLowerCase(), d = A.isoDay(new Date());
     Object.values((st.shifts && st.shifts.team) || {}).forEach(L => (L || []).forEach(p => { const e = pay[p.id] || {};
@@ -726,7 +728,7 @@
             if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1){ sel.value = m.role; return toast('The store always needs an owner. Make someone else the owner first.'); }
             if (m.role === 'owner' && !confirm(levelSay(m, to))){ sel.value = m.role; return toast('Nothing changed.'); }
             const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:to, p_name:m.name}); if (!error) ownLog({href:'#/logins', login:m.email, was:m.role, now:to, t:(m.name || m.email)+'\'s sign-in: '+(NAMES()[m.role] || m.role)+' → '+(NAMES()[to] || to)});
-            if (!error) teamLevel(m, to);
+            if (!error) teamLevel(m, to, data);
             toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
