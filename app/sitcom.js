@@ -87,7 +87,7 @@
     const ep = D.SCENES[key], r = ep && ep.roscoe; if (!r || off()) return null;
     const side = (cls, x) => h('div',{class:'sc-shop '+cls}, h('b',null, x.t), h('p',{class:'small'}, h('span',{class:'sc-k'},'Gains: '), x.gain), h('p',{class:'small'}, h('span',{class:'sc-k'},'Costs: '), x.cost));
     return h('div',{class:'card sc-twoshops'},
-      h('div',{class:'sc-twoshops-h'}, h('span',{class:'bas-face bas-face-roscoe','aria-hidden':'true'}, '⚖️'), h('div',null, h('span',{class:'small muted'},'Roscoe\'s two shops'), h('h2',null, r.q))),
+      h('div',{class:'sc-twoshops-h'}, h('span',{class:'bas-face bas-face-roscoe','aria-hidden':'true'}, '⚖️'), h('div',null, h('span',{class:'small muted'},'Roscoe\'s two shops (made-up character, not legal advice)'), h('h2',null, r.q))),
       h('div',{class:'sc-shops'}, side('cut', r.cut), side('keep', r.keep)),
       r.speech ? h('blockquote',{class:'sc-speech'}, h('p',null, '“'+r.speech+'”'), h('cite',{class:'small'}, '— Roscoe Pell, attorney at law')) : null);
   };
