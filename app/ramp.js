@@ -673,7 +673,7 @@
   function recap(){
     const p = myPlan(); if (!p) return null; const st = status(p); p.recap = p.recap || {};
     const today = isoDay(new Date());
-    const i = st.days.findIndex((x, k) => !x.left.length && !p.recap[k] && x.ts.some(t => (p.done[t.id] || '').slice(0,10) === today) );
+    const i = st.days.findIndex((x, k) => !x.left.length && !p.recap[k] && x.ts.some(t => A.dayOf(p.done[t.id]) === today) );
     if (i < 0) return null; const x = st.days[i], nx = st.days[i+1];
     return h('section',{class:'card recap','aria-label':st.tr.unit+' '+(i+1)+' done'},
       h('h2',null,'🎉 '+st.tr.unit+' '+(i+1)+' done: '+x.d.t),

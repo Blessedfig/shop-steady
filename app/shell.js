@@ -46,6 +46,9 @@
   };
   const pad = n => String(n).padStart(2,'0');
   const isoDay = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  // The store day something happened on. Times are saved in UTC, so their first ten letters are tomorrow's date from 6 PM
+  // Central on: an evening drawer count was filed under the next day. A plain day ("2027-01-02") stays as it is.
+  const dayOf = t => { const s = String(t || ''), d = s.length > 10 ? new Date(s) : NaN; return isNaN(d) ? s.slice(0, 10) : isoDay(d); };
   function addDays(s, n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return isoDay(d); }
   // Dec 31 (r04): n months on, kept on day `day` (default: s's own day) or the month's last day when it is shorter.
   // Jan 31 -> Feb 28 -> Mar 31, never Jan 31 -> Mar 3 (setMonth rolls over and skips February).
@@ -1331,7 +1334,7 @@
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, dayOf, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
@@ -1434,7 +1437,7 @@
     return h('form',{class:'msg storeway',onsubmit:e => { e.preventDefault(); const c = i.value.trim().toLowerCase(); if (c) location.assign('store.html?store='+encodeURIComponent(c)); else i.focus(); }},
       h('label',{class:'f'}, h('b',null,'Were you given a store code?'), h('span',{class:'small'},'Type it first, once on each device. It is in your invitation.'), i), h('button',{class:'btn ghost sm',type:'submit'},'Open my store')); };
   if (gs && unsure()) gs.before(codeWay());
-  const notHere = () => T && T.other ? ' This page signs you in to the store with code '+T.code+'.' : unsure() ? ' If your store gave you a store code, type it in the box below first.' : '';
+  const notHere = () => T && T.other ? ' This page signs you in to the store with code '+T.code+'.' : unsure() ? ' Store code missing? It\'s in your invitation email: type it in the box below first.' : '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
     e.preventDefault(); gate(''); how = 'password';

@@ -150,7 +150,8 @@
   }
 
   function start(L) {
-    G = { L: L.id, i: 0, ev: L.ev.map(k => EVENTS[k]()), pts: 0, max: L.ev.length * 10, smiles: 60, money: 0, calls: 0, log: [], done: false, answered: false };
+    G = { L: L.id, i: 0, ev: L.ev.filter(k => k !== 'taxexempt' || !(A.noSalesTax && A.noSalesTax())).map(k => EVENTS[k]()), pts: 0, max: 0, smiles: 60, money: 0, calls: 0, log: [], done: false, answered: false };
+    G.max = G.ev.length * 10;
   }
 
   function play(v, L) {

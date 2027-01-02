@@ -316,7 +316,7 @@
       });
       if (!FIELDS.some(([k]) => n[k])) return toast('Write at least one thing, or skip it today');
       if (priv && d.get('to') === 'owner') {
-        const x = Object.assign({}, n, { kind: 'owner', text: textOf(n), when: n.at.slice(0, 10) });
+        const x = Object.assign({}, n, { kind: 'owner', text: textOf(n), when: A.dayOf(n.at) });
         delete x.seen;
         SN().unshift(x);
         A.save();
@@ -453,7 +453,7 @@
   A.ownerNote = t => {
     if (!canPrivate() || !String(t || '').trim()) return false;
     const n = { id: A.uid(), site: S().site, at: new Date().toISOString(), by: who(), log: String(t).slice(0, 400) };
-    SN().unshift(Object.assign(n, { kind: 'owner', text: textOf(n), when: n.at.slice(0, 10) }));
+    SN().unshift(Object.assign(n, { kind: 'owner', text: textOf(n), when: A.dayOf(n.at) }));
     A.save();
     return true;
   };

@@ -40,7 +40,7 @@
           id,
           name: r.receipt || '',
           at: r.at,
-          day: String(r.day || r.at).slice(0, 10),
+          day: A.dayOf(r.day || r.at),
           who: r.customer || '',
           total: r.only_custom ? +r.total || 0 : 0,
           lines: [],

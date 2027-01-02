@@ -113,7 +113,7 @@
     const out = [];
     (((S().people || {}).customers || {})[S().site] || []).forEach(c =>
       (c.orders || []).forEach(o => {
-        if (o.by && String(o.at).slice(0, 10) === today() && A.samePerson(o.by, n))
+        if (o.by && A.dayOf(o.at) === today() && A.samePerson(o.by, n))
           out.push({ t: 'Order taken: ' + o.item, amt: +o.price || 0 });
       }),
     );

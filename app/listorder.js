@@ -1112,7 +1112,7 @@
                 l.checks[id] = {
                   r: res || 'yes',
                   from: 'feed',
-                  on: o.checked_at ? String(o.checked_at).slice(0, 10) : '',
+                  on: o.checked_at ? A.dayOf(o.checked_at) : '',
                   cost: o.cost != null ? +o.cost : null,
                 };
             }

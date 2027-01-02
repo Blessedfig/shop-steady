@@ -26,7 +26,9 @@ async function el(ref){ const pg = page(); if (/^\d+$/.test(ref)){ const h = awa
 async function shot(name){ const f = path.join(OUT, String(++shots).padStart(3, '0') + '-' + (name || 'step').replace(/[^\w-]+/g, '-').slice(0, 40) + '.png'); await page().screenshot({path:f}); return f; }
 async function goto(u){ await page().goto(u).catch(e => { if (!/ERR_ABORTED|interrupted/.test(e.message)) throw e; }); await page().waitForTimeout(2500); return look(false); }
 
-async function run(cmd, a){ errs = [];
+// Playwright puts a page's clock back to the last time it was set whenever the page loads again: "visit" and "reload" sent
+// the store back to the morning, and a sale rung after a drawer count was stamped before it. Set it again before each step.
+async function run(cmd, a){ errs = []; if (cmd !== 'days') for (const d of Object.values(devs)) await d.ctx.clock.setSystemTime(Date.now()).catch(() => {});
   switch (cmd){
     case 'look': return look(false); case 'lookall': return look(true);
     case 'tap': { const h = await el(a[0]), mail = await h.evaluate(x => (x.closest('a[href^="mailto:"]') || {}).href || ''); if (mail) return 'Your email program opens a new message: ' + decodeURIComponent(mail);

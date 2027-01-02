@@ -203,7 +203,7 @@
       out.err = cur.err;
     }
     const months = cur.months || [],
-      now = new Date().toISOString().slice(0, 7),
+      now = A.isoDay(new Date()).slice(0, 7),
       done = months.filter(m => m.k <= now);
     const synced = done.filter(m => m.synced != null && m.typed == null).length,
       typed = done.filter(m => m.typed != null).length,

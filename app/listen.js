@@ -936,7 +936,7 @@
 
   function listen(text, opts) {
     const o = opts || {},
-      today = o.today || new Date().toISOString().slice(0, 10),
+      today = o.today || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10),
       books = o.kind !== 'any',
       pack = PACKS[o.kind] || PACKS.book,
       ss = sentences(text),
@@ -1708,7 +1708,10 @@
       // these never come as a plain list
       talk = o.spoken || r.change || r.shelf || sentences(text).length > 4 || String(text).split(/\s+/).length > 60;
     if (talk) return r;
-    const p = FO.parse(text, o.today || new Date().toISOString().slice(0, 10));
+    const p = FO.parse(
+      text,
+      o.today || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10),
+    );
     if (!p.books.length) return r;
     return Object.assign(r, {
       items: p.books.map(b => ({

@@ -1932,7 +1932,7 @@
       team = ((sh.team || {})[site] || []).filter(p => !/\(sample\)/.test(p.n || ''));
     const worked = {};
     ((sh.punches || {})[site] || []).forEach(p => {
-      const d = (p.in || '').slice(0, 10);
+      const d = A.dayOf(p.in);
       if (!inR(d) || !p.out || (window.SSShifts && SSShifts.minutesOf && !SSShifts.minutesOf(p))) return; // fixw38: 0 h ("Not a real shift")
       worked[p.who] =
         (worked[p.who] || 0) +

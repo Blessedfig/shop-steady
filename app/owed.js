@@ -584,6 +584,7 @@
   // Need a decision? > Tax-exempt customer (away.js): the Shopify steps and the one button to tell the owner
   const SHOP_CHECKED = 'Jan 1, 2027';
   A.taxExemptBox = () => {
+    if (A.noSalesTax && A.noSalesTax()) return ''; // no sales tax in this state: nothing to take off
     const mgr = isMgr(),
       owner = S().tier === 'owner',
       label = mgr ? 'Note to the owner' : 'I need the owner';

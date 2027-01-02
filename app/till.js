@@ -675,7 +675,12 @@
         'Typed it wrong? Recount' +
           (Date.now() < +inWindow(o) ? ' (until ' + A.fmtTime(inWindow(o).toISOString()) + ')' : ''),
       ),
-      h('label', { class: 'f' }, 'What the drawer really holds ($)', box),
+      h(
+        'label',
+        { class: 'f' },
+        o.firstIn ? 'Starting cash, without any sales ($)' : 'What the drawer really held at the count ($)',
+        box,
+      ),
       h('p', { class: 'small muted' }, 'The first number stays on the record, and a manager sees both.'),
       h(
         'button',
@@ -683,9 +688,10 @@
           class: 'btn sm',
           type: 'button',
           onclick: e => {
-            const v = r2(+box.value),
+            const typed = r2(+box.value),
+              v = r2(typed - (o.firstIn ? 0 : +o.inRung || 0)), // the cash rung up before the count is on its own
               was = counted(o);
-            if (!box.value || !(v >= 0)) return box.focus();
+            if (!box.value || !(typed >= 0)) return box.focus();
             if (Math.abs(v - was) < 0.005) return toast('That is the same number.');
             withPin(
               e.currentTarget,
@@ -741,7 +747,8 @@
     '.';
   function startWrong(o) {
     if (o.noCountIn) return null;
-    if (o.inSays)
+    const now = canSet(); // the owner or a manager decides here; there is nobody else to wait for
+    if (o.inSays && !now)
       return h(
         'p',
         { class: 'small startsaid' },
@@ -755,9 +762,19 @@
     return h(
       'details',
       { class: 'small startwrong' },
-      h('summary', null, 'Was the starting count typed wrong? Say so here'),
-      h('label', { class: 'f' }, 'What was really in the drawer at the start ($)', box),
-      h('p', { class: 'small muted' }, 'The number you typed stays. A manager sees both and can put it right.'),
+      h(
+        'summary',
+        null,
+        now ? 'Was the starting count typed wrong? Fix it here' : 'Was the starting count typed wrong? Say so here',
+      ),
+      h('label', { class: 'f' }, 'Starting cash, without any sales ($)', box),
+      h(
+        'p',
+        { class: 'small muted' },
+        now
+          ? 'It changes now. The first number stays on the record.'
+          : 'The number you typed stays. A manager sees both and can put it right.',
+      ),
       h(
         'button',
         {
@@ -766,24 +783,73 @@
           onclick: () => {
             const v = r2(+box.value);
             if (!box.value || !(v >= 0)) return box.focus();
+            if (now) return startIs(o, v);
             o.inSays = { amt: v, at: new Date().toISOString(), by: actor().n };
             A.save();
             toast('Saved with this drawer. A manager sees both numbers.');
             A.route();
           },
         },
-        'Save it for the manager',
+        now ? 'Save' : 'Save it for the manager',
       ),
     );
+  }
+  // The owner or a manager says what the drawer started with: it counts from now on, and both numbers are kept.
+  function startIs(o, v) {
+    if (Math.abs(v - counted(o)) < 0.005) return toast('That is the same number.');
+    addFix(o, 'in', r2(v + (+o.inHeld || 0)), 'the starting count was wrong');
+    o.firstOk = new Date().toISOString();
+    A.save();
+    toast('Saved: this drawer started with ' + money(v) + '.');
+    A.route();
+  }
+  const rungSay = o => money(o.inRung) + ' of it is cash rung up here before the count, so it counts as sales.';
+  // Cash rung up in this app before a count-in, since the last count-out today (or this morning). It is in the drawer
+  // when it is counted, so it is taken off the starting cash, and the count-out asks for the cash from that same moment:
+  // each sale counts once, however close to the count-in it was rung up.
+  function rungBefore(prev) {
+    if (!ringsHere() || !A.registerCash || (prev && lateSum(prev) > 0)) return { amt: 0 }; // a late sale has its envelope
+    const from = prev && prev.closeAt > dayStart() ? prev.closeAt : dayStart(),
+      c = A.registerCash(from);
+    return { amt: c ? r2(c.sales - c.refunds) : 0, from };
   }
   // The first count ever becomes the store's starting cash, so it is asked back once: $350 typed for $150 stayed for good.
   function firstAsk(o) {
     if (!o.firstIn || o.firstOk) return null;
+    const fl = floatOf(T()),
+      ok = () => {
+        o.firstOk = new Date().toISOString();
+        A.save();
+        A.route();
+      };
+    // The starting cash was typed in Drawer settings since: that answers the question, except for today's drawer.
+    if (canSet() && Math.abs(fl - counted(o)) > 0.004)
+      return h(
+        'div',
+        { class: 'msg firstfloat', role: 'status' },
+        h('p', null, h('b', null, 'Your starting cash is now ' + money(fl) + '. ')),
+        h(
+          'p',
+          { class: 'small' },
+          'Today was counted in at ' + money(counted(o)) + '. Which one did today start with?',
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { class: 'btn sm', type: 'button', onclick: () => startIs(o, fl) }, money(fl)),
+          h('button', { class: 'btn ghost sm', type: 'button', onclick: ok }, money(counted(o))),
+        ),
+      );
     return h(
       'div',
       { class: 'msg firstfloat', role: 'status' },
       h('p', null, h('b', null, 'Saved as your starting cash: ' + money(counted(o)) + '. Right?')),
-      h('p', { class: 'small' }, 'The drawer starts each day with this much.'),
+      h(
+        'p',
+        { class: 'small' },
+        o.inRung > 0 && !o.recount ? 'You counted ' + money(r2(counted(o) + o.inRung)) + '. ' + rungSay(o) + ' ' : '',
+        'The drawer starts each day with this much.',
+      ),
       h(
         'div',
         { class: 'row' },
@@ -792,11 +858,7 @@
           {
             class: 'btn sm',
             type: 'button',
-            onclick: () => {
-              o.firstOk = new Date().toISOString();
-              A.save();
-              A.route();
-            },
+            onclick: ok,
           },
           "Yes, that's right",
         ),
@@ -843,7 +905,7 @@
       (atStart && parts.length === 1
         ? 'This is the same as when your shift started. '
         : parts.length
-          ? 'It ' + parts.join(', and ') + '. '
+          ? (atStart ? 'It ' : '') + parts.join(', and ') + '. '
           : '') +
       (atStart && x.inNote ? 'Your note is with the owner. ' : 'It is on the drawer record the owner sees. ') +
       'The next person counts in ' +
@@ -942,7 +1004,7 @@
       if (!draft) return;
       const d = {};
       f.querySelectorAll('input[name]').forEach(i => i.value !== '' && (d[i.name] = i.value));
-      (extra || []).forEach(i => i.value !== '' && (d['x:' + i.name] = i.value));
+      (extra || []).forEach(i => i.value !== '' && i.value !== i.defaultValue && (d['x:' + i.name] = i.value));
       try {
         if (Object.keys(d).length) localStorage.setItem(draft, JSON.stringify(Object.assign(d, { _by: draftWho() })));
         else localStorage.removeItem(draft); // council r91: an empty draft is nothing to pick up
@@ -1570,15 +1632,19 @@
             ? h(
                 'p',
                 { class: 'small muted' },
-                'One count of every bill and coin. The app takes off the ' +
-                  money(floatOf(st)) +
-                  ' float itself, and the owner sees it marked as a closing count.',
+                // round 4: $150 is only a stand-in until someone counts or types the float
+                (asking(st) && !floatCount(st)
+                  ? 'One count of every bill and coin. '
+                  : 'One count of every bill and coin. The app takes off the ' +
+                    money(floatOf(st)) +
+                    ' float itself. ') + 'The owner sees it marked as a closing count.',
               )
             : null,
         );
       const held = st.held || [],
         heldSum = r2(held.reduce((a, e) => a + (+e.amt || 0), 0)),
-        firstCount = asking(st) && !(prev && prev.left != null);
+        firstCount = asking(st) && !(prev && prev.left != null),
+        rung0 = rungBefore(prev);
       const card = h(
         'div',
         { class: 'card grid' },
@@ -1612,6 +1678,19 @@
                   ? '.'
                   : ': it should be ' +
                     money(r2((prev && prev.left != null ? prev.left : floatOf(st)) - heldSum)) +
+                    '.'),
+            )
+          : null,
+        rung0.amt > 0
+          ? h(
+              'p',
+              { class: 'msg rungin' },
+              money(rung0.amt) +
+                ' in cash was already rung up here. Leave it in the drawer and count it too' +
+                (firstCount
+                  ? ': the app takes it off your starting cash.'
+                  : '. With it, the drawer should hold ' +
+                    money(r2((prev && prev.left != null ? prev.left : floatOf(st)) - heldSum + rung0.amt)) +
                     '.'),
             )
           : null,
@@ -1715,7 +1794,11 @@
                 else card.append(pause);
                 return;
               }
-              const want = firstCount ? tot : r2((prev && prev.left != null ? prev.left : floatOf(st)) - heldSum); // fixp6: less what was held
+              const rung = rungBefore(prev);
+              if (firstCount && rung.amt > tot) Object.assign(rung, { amt: 0, from: '' }); // that cash is not in this count
+              const want = firstCount
+                ? tot
+                : r2((prev && prev.left != null ? prev.left : floatOf(st)) - heldSum + rung.amt); // fixp6: less what was held
               // A slip of the finger shouldn't go down as "short" on day one (bot playtest round 2): check once first.
               // Round 38 (zv183, council r79): off by exactly last night's late cash sale: say so, in one line.
               const late = prev ? lateSum(prev) : 0;
@@ -1755,9 +1838,11 @@
                 site: S().site,
                 who: me.n,
                 inAt: new Date().toISOString(),
-                inTotal: r2(tot + heldSum), // fixp6 (p16): the held paid-outs go on its list, so it started before them
+                inTotal: r2(tot + heldSum - rung.amt), // fixp6 (p16): the held paid-outs go on its list, so it started before them
                 inCount: c,
-                inWant: r2(want + heldSum),
+                inWant: r2(want + heldSum - rung.amt),
+                ...(rung.from ? { cashFrom: rung.from } : {}),
+                ...(rung.amt ? { inRung: rung.amt } : {}),
                 events: held.map(e => Object.assign({}, e)),
                 ...(heldSum ? { inHeld: heldSum } : {}),
                 ...(firstCount ? { firstIn: true } : {}),
@@ -1790,7 +1875,9 @@
                       " what should be there. It's on the drawer record the owner sees" +
                       (inNote.value.trim() ? ', with your note.' : '.')
                     : (firstCount
-                        ? 'Drawer started. ' + money(tot) + ' is now your starting cash. Is that right? Check it below.'
+                        ? 'Drawer started. ' +
+                          money(r2(tot - rung.amt)) +
+                          ' is now your starting cash. Is that right? Check it below.'
                         : 'Drawer started. It matches.') + (heldSum ? ' ' + held.map(heldSay).join(' ') : ''),
               );
               A.route();
@@ -1813,7 +1900,7 @@
           return r2(t);
         };
         // a new starting float is a new answer: the old "it should be" goes
-        const wantNow = r2((prev && prev.left != null ? prev.left : floatOf(st)) - heldSum);
+        const wantNow = r2((prev && prev.left != null ? prev.left : floatOf(st)) - heldSum + rung0.amt);
         if (
           f &&
           inOffState &&
@@ -1883,6 +1970,9 @@
                 ? money(r2(o.inTotal - o.inHeld)) + ' + ' + money(o.inHeld) + ' paid out before the count = '
                 : '') +
               money(o.inTotal) +
+              (o.inRung > 0 && !o.recount && !o.fixes && (!o.firstIn || o.firstOk)
+                ? ', plus ' + money(o.inRung) + ' rung up here before the count'
+                : '') +
               (Math.abs(o.inTotal - o.inWant) > 0.004
                 ? ' (' +
                   money(Math.abs(o.inTotal - o.inWant)) +
@@ -2061,7 +2151,9 @@
       // Dec 27 anchor 14 (a10): one wording for the cash sales, from the same start time the expected cash uses
       const fromT = cashFrom >= dayStart() ? A.clockAt(cashFrom) : A.fmtTime(cashFrom),
         salesWord = !o.closingIn
-          ? 'Cash sales for your shift, since ' + fromT + ' ($), sales tax included'
+          ? cashFrom === dayStart()
+            ? 'Cash sales so far today ($), sales tax included'
+            : 'Cash sales for your shift, since ' + fromT + ' ($), sales tax included'
           : cashFrom === dayStart()
             ? 'Cash sales for the whole day ($), sales tax included'
             : 'Cash sales since ' + fromT + ' ($), sales tax included';
@@ -2113,8 +2205,10 @@
       if (own) {
         // Sales rung up in this app (register.js, "No register") fill both boxes in by themselves.
         const c = A.registerCash(cashFrom);
-        if (sales.value.trim() === '') sales.value = c.sales.toFixed(2);
-        if (refunds.value.trim() === '' || amt(refunds) === 0) refunds.value = c.refunds.toFixed(2);
+        // As the box's own starting value: only a number the person typed is kept in the draft or across a redraw.
+        // ("$0.00" from the morning stayed in the box at closing, and every cash sale of the day read as over.)
+        if (sales.value.trim() === '') sales.defaultValue = c.sales.toFixed(2);
+        if (refunds.value.trim() === '' || amt(refunds) === 0) refunds.defaultValue = c.refunds.toFixed(2);
         posCash = c.sales;
         fromPos.textContent = 'Filled from the sales rung up in this app. Check them, then count.';
       } else if (!A.demo && A.sb && regKind === 'shopify')
@@ -2540,7 +2634,7 @@
                 null,
                 x.who +
                   ' · ' +
-                  A.fmtDate(x.at.slice(0, 10)) +
+                  A.fmtDate(A.dayOf(x.at)) +
                   ' ' +
                   A.fmtTime(x.at) +
                   (x.uncounted ? ' · in the safe, not counted: count it out here ' : ' '),
@@ -2813,8 +2907,8 @@
     if (own) {
       const c = A.registerCash(from.at);
       posCash = c.sales;
-      sales.value = c.sales.toFixed(2);
-      if (c.refunds) refunds.value = c.refunds.toFixed(2);
+      sales.defaultValue = c.sales.toFixed(2);
+      if (c.refunds) refunds.defaultValue = c.refunds.toFixed(2);
       say.textContent = 'Filled from the sales rung up in this app ' + since + '.';
     } else if (!A.demo && A.sb && regKind === 'shopify') {
       say.textContent = 'Asking the register for its cash…';
@@ -2953,7 +3047,7 @@
             'p',
             { class: 'msg warn' },
             'The last close was ' +
-              A.fmtDate(prev.closeAt.slice(0, 10)) +
+              A.fmtDate(A.dayOf(prev.closeAt)) +
               ', so this counts today’s sales only. Cash left from a day nobody closed will show as over: say so in the note.',
           )
         : null,
@@ -3152,7 +3246,7 @@
           { class: 'small muted' },
           lastCount
             ? 'From the count on ' +
-                A.fmtDate(lastCount.at.slice(0, 10)) +
+                A.fmtDate(A.dayOf(lastCount.at)) +
                 ' (' +
                 money(lastCount.amt) +
                 ' by ' +
@@ -3468,7 +3562,7 @@
           '✓ ' +
             me.n +
             ' passed on ' +
-            A.fmtDate(S().till.trained[me.n].slice(0, 10)) +
+            A.fmtDate(A.dayOf(S().till.trained[me.n])) +
             '. You can read it again any time.',
         ),
       );
@@ -3610,9 +3704,9 @@
                     ? 'marked trained by ' +
                       String(vo[n].by).replace(/ \(sample\)$/, '') +
                       ' ' +
-                      A.fmtDate(vo[n].at.slice(0, 10))
+                      A.fmtDate(A.dayOf(vo[n].at))
                     : tr[n]
-                      ? 'passed ' + A.fmtDate(tr[n].slice(0, 10))
+                      ? 'passed ' + A.fmtDate(A.dayOf(tr[n]))
                       : trained(n)
                         ? 'passed'
                         : 'not yet'),
@@ -3973,6 +4067,7 @@
       if (x.firstIn || T().floatFrom === x.id) x.inWant = now;
       T(); // the store's starting cash follows the count it came from
     } else x.outTotal = now;
+    if (!x.closeAt) return A.save(); // still open: the count-out works out over or short
     x.expected = expected(x);
     x.diff = r2(x.outTotal - x.expected);
     // a count-in put right later doesn't move the cash: what was left in the drawer and what went to the safe stay
@@ -4364,13 +4459,13 @@
       n = list.length + lateList.length;
     // fixw38 (anchor 26, a05): the week first, in one line: days counted, days not counted, net over or short
     const wk7 = A.addDays(A.isoDay(new Date()), -7),
-      wkShown = shown.filter(x => x.closeAt.slice(0, 10) >= wk7),
+      wkShown = shown.filter(x => A.dayOf(x.closeAt) >= wk7),
       wkLate = knownLate.filter(f => f.d >= wk7),
       wkNet = wkShown.reduce((a, x) => a + x.diff, 0) + wkLate.reduce((a, f) => a + f.diff, 0),
       wkDays = new Set(
         list
-          .filter(x => x.closeAt.slice(0, 10) >= wk7)
-          .map(x => x.closeAt.slice(0, 10))
+          .filter(x => A.dayOf(x.closeAt) >= wk7)
+          .map(x => A.dayOf(x.closeAt))
           .concat(lateList.filter(f => f.d >= wk7).map(f => f.d)),
       ).size,
       wkMiss = who ? 0 : missedCounts().length,
@@ -4470,7 +4565,7 @@
         }
       };
       items.forEach(x => {
-        const d = x.closeAt.slice(0, 10);
+        const d = A.dayOf(x.closeAt);
         lateUpTo(d);
         dayHead(d);
         box.append(shiftItem(x));
@@ -4560,7 +4655,7 @@
         fixForm(x),
       );
     };
-    const recent = x => x.closeAt.slice(0, 10) >= wk,
+    const recent = x => A.dayOf(x.closeAt) >= wk,
       first = boxOf(
         list.filter(recent),
         lateList.filter(f => f.d >= wk),
@@ -5302,7 +5397,7 @@
             'Drawer still open: ' +
             (o.leftOpen
               ? n + ' clocked out at ' + A.fmtTime(o.leftOpen.at)
-              : 'counted in by ' + n + ' on ' + A.fmtDate(o.inAt.slice(0, 10))) +
+              : 'counted in by ' + n + ' on ' + A.fmtDate(A.dayOf(o.inAt))) +
             ' without counting it out',
           href: '#/till',
           area: 'home',

@@ -483,7 +483,7 @@
     const ids = (o.data || []).map(x => x.order_id); if (!ids.length){ k.bought = []; k.boughtAt = new Date().toISOString(); A.save(); return 'none'; }
     const l = await A.sb.from('shopify_order_lines').select('order_id,title,qty,at').in('order_id', ids).gt('qty', 0).order('at',{ascending:false}).limit(120);
     if (l.error) throw l.error;
-    k.bought = (l.data || []).slice(0, 60).map(x => ({t:x.title, at:String(x.at).slice(0, 10), q:x.qty}));
+    k.bought = (l.data || []).slice(0, 60).map(x => ({t:x.title, at:A.dayOf(x.at), q:x.qty}));
     k.boughtAt = new Date().toISOString(); k.orders = ids.length; A.save(); return 'ok';
   }
 
@@ -502,7 +502,7 @@
         || (last10(r.phone).length === 10 && list.find(x => last10(x.phone) === last10(r.phone) && !(peek(x.id).shopId && peek(x.id).shopId !== r.id) && (!nm || !x.n || norm(x.n).split(' ')[0] === norm(nm).split(' ')[0]))) // a family can share a phone
         || (nm && nameCount[norm(nm)] === 1 && list.find(x => norm(x.n) === norm(nm) && !peek(x.id).shopId)) || null;
       if (!c){ if (!(+r.orders > 0) && !(r.tags||[]).length) return; // skip empty sign-ups; they come in once they buy
-        c = {id:uid(), n:nm || r.email, email:r.email || '', phone:r.phone || '', bday:'', likes:'', consent:false, notes:'', orders:[], since:String(r.created_at||'').slice(0, 10) || today(), from:'shopify'}; list.push(c); added++; }
+        c = {id:uid(), n:nm || r.email, email:r.email || '', phone:r.phone || '', bday:'', likes:'', consent:false, notes:'', orders:[], since:A.dayOf(r.created_at||'') || today(), from:'shopify'}; list.push(c); added++; }
       else if (!peek(c.id).shopId) linked++;
       const k = card(c.id); k.shopId = r.id; k.spent = +r.spent || 0; k.nOrders = +r.orders || 0;
       if (!c.email && r.email) c.email = r.email; if (!c.phone && r.phone) c.phone = r.phone;
@@ -614,7 +614,7 @@
     if (onShop || (k.bought && k.bought.length)) v.append(bCard); // another register: nothing fills this in
     // notes
     v.append(h('div',{class:'card'}, h('h2',null,'Notes'), noteBox(c),
-      h('div',{class:'list'}, k.notes.map(n => h('div',{class:'item'}, h('span',null,n.t), h('span',{class:'small muted'}, A.fmtDate(String(n.at).slice(0, 10))+(n.by ? ' · '+n.by : ''), ' ',
+      h('div',{class:'list'}, k.notes.map(n => h('div',{class:'item'}, h('span',null,n.t), h('span',{class:'small muted'}, A.fmtDate(A.dayOf(n.at))+(n.by ? ' · '+n.by : ''), ' ',
         h('button',{class:'linkbtn small',type:'button',onclick:()=>{ k.notes = k.notes.filter(x => x !== n); A.save(); A.route(); }},'Remove'))))),
       h('p',{class:'small muted'},'Only you and your store manager see these. Keep health and other personal details out.')));
     // edit
@@ -732,7 +732,7 @@
       h('ol',{class:'small'}, h('li',null,'In Google Sheets: File, then Download, then Comma-separated values (.csv). Or select everything and copy.'),
         !shopHere() ? null : h('li',null,'Shopify customers too: Customers, then Export, then CSV for Excel.'), h('li',null,'Pick the file or paste below, check what was found, then tap Bring them in.')),
       ta, file, h('button',{class:'btn ghost sm',type:'button',onclick:read},'Read it'), out,
-      last ? h('p',{class:'small muted'}, 'Last import: '+A.fmtDate(last.at.slice(0, 10))+' from '+last.from+', '+last.added+' new, '+last.merged+' updated.') : null,
+      last ? h('p',{class:'small muted'}, 'Last import: '+A.fmtDate(A.dayOf(last.at))+' from '+last.from+', '+last.added+' new, '+last.merged+' updated.') : null,
       h('p',{class:'small muted'}, 'Goes only into '+A.site().name+'. Run it again any time: people already here get the new notes added, not doubled.'));
   }
 
@@ -776,7 +776,7 @@
     const list = custs(), recent = list.filter(c => (peek(c.id).notes||[]).length || (c.orders||[]).length).slice(-6).reverse();
     if (recent.length) v.append(h('div',{class:'card'}, h('h2',null,'Regulars'), h('div',{class:'list'}, recent.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,(peek(c.id).vip ? '⭐ ' : '')+c.n), h('span',{class:'small muted'}, summary(c)))))));
     v.append(h('p',{class:'small muted'}, list.length+' customers. Only you and your store manager see this screen.'+(A.custmemShared === false && A.sb ? ' Notes stay on this device until secure.sql has run again in Supabase (it adds customer memory to the private areas).' : '')));
-    if (A.sb && shopHere()){ const st = h('p',{class:'small muted'}, M().shopAt && !list.some(c => peek(c.id).shopId) ? 'No Shopify customers have come in yet.' : M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(M().shopAt.slice(0, 10))+'.' : 'Shopify customers not brought in yet.');
+    if (A.sb && shopHere()){ const st = h('p',{class:'small muted'}, M().shopAt && !list.some(c => peek(c.id).shopId) ? 'No Shopify customers have come in yet.' : M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(A.dayOf(M().shopAt))+'.' : 'Shopify customers not brought in yet.');
       const go = async btn => { if (btn) btn.disabled = true; try { const r = await pullShopify(); st.textContent = 'From Shopify: '+r.added+' new, '+r.linked+' matched to people already here.'; if (r.added || r.linked) setTimeout(() => A.route(), 1200); }
         catch(err){ st.textContent = /shopify_customers|schema cache|does not exist/.test(err.message||'') ? 'Shopify customers aren\'t set up yet: run supabase/customers.sql, then connect Shopify again.' : 'Couldn\'t read Shopify customers: '+err.message; } if (btn) btn.disabled = false; };
       v.append(h('div',{class:'card'}, h('h2',null,'Shopify customers'), h('p',{class:'small'},'Customers you attach at checkout in Shopify POS come in here with what they bought. Brought in once a day when you open this screen.'),

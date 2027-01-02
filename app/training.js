@@ -206,7 +206,7 @@
       v.append(head('Training', c.t, 'The owner hasn\'t written this one for the store yet.'));
       v.append(h('div',{class:'card'}, h('p',null,'Until they do, read the store rules instead: returns, holds and discounts are there, with what you can do on your own.'),
         h('ol',{class:'small'}, h('li',null,'Open Store rules and read Returns, Holds and Discounts.'), h('li',null,'Come back and tap "I read the store rules". That counts for this job.')),
-        p ? h('div',{class:'msg'},'✓ '+me.n+' read the store rules on '+A.fmtDate(String(p).slice(0,10))+'.') : null,
+        p ? h('div',{class:'msg'},'✓ '+me.n+' read the store rules on '+A.fmtDate(A.dayOf(p))+'.') : null,
         h('div',{class:'row'}, h('a',{class:'btn ghost',href:'#/rules'},'Store rules'),
           p ? null : h('button',{class:'btn',type:'button',onclick:() => { TR().done[c.id] = TR().done[c.id] || {}; TR().done[c.id][me.n] = new Date().toISOString();
             const fb = TR().fallback = TR().fallback || {}; (fb[c.id] = fb[c.id] || {})[me.n] = true;
@@ -216,7 +216,7 @@
     if (c.link){ location.hash = c.link; return; }
     const me = actor(), p = passed(c, me.n);
     v.append(head('Training', c.t, (c.quiz||[]).length ? 'Read it through, then answer '+c.quiz.length+' question'+(c.quiz.length > 1 ? 's' : '')+'.' : 'Read it through, then tap I\'ve read it.'));
-    if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(String(p).slice(0,10))+'. You can read it again any time.'));
+    if (p) v.append(h('div',{class:'msg'}, '✓ '+me.n+' finished this on '+A.fmtDate(A.dayOf(p))+'. You can read it again any time.'));
     v.append(h('div',{class:'card'}, h('ol',{class:'grid'}, (c.lessons||[]).map(([t,b,why,store,go]) => h('li',null, h('b',null,t), h('p',{class:'small'},b), goLink(go, t), whyBox(c, t, why, store))))));
     // The research and owners' stories come AFTER the quick check (rounds 4-6: every bot scrolled past German banks
     // and Bain figures to reach the quiz). Still one tap away for anyone who wants the why.

@@ -15,6 +15,12 @@
 (function () {
   'use strict';
   const LO = typeof module !== 'undefined' && module.exports ? require('./listorder.js') : window.SSListOrder;
+  // the store's own day, not the first ten letters of a saved UTC time (an evening one is tomorrow's date)
+  const localDay = t => {
+    const s = String(t || ''),
+      d = typeof t === 'number' || s.length > 10 ? new Date(t) : NaN;
+    return isNaN(d) ? s.slice(0, 10) : new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  };
 
   // ---------- reading what they asked for ----------
   // Works on typed asks ("tale of two rivers by lasko") and on text copied out of a search-result screenshot
@@ -388,7 +394,7 @@
       out.usedOk = true;
     else if (cut(/\b(?:has to be|must be|only|wants? it)\s+new\b/i)) out.newOnly = true;
     // when
-    const d0 = new Date((today || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
+    const d0 = new Date((today || localDay(Date.now())) + 'T12:00:00');
     const iso = d => d.toISOString().slice(0, 10);
     const ahead = (mo, day) => {
       const d = new Date(d0);
@@ -907,7 +913,7 @@
       out.push({
         k: 'tell',
         level: 'amber',
-        t: 'Here since ' + String(x.arrivedAt).slice(0, 10) + ': tell' + (x.name ? ' ' + x.name : ' them') + '.',
+        t: 'Here since ' + localDay(x.arrivedAt) + ': tell' + (x.name ? ' ' + x.name : ' them') + '.',
       });
     if (st === 'told' && since(x.toldAt) > (+s.pickupDays || 14) * DAY)
       out.push({
@@ -1171,9 +1177,9 @@
       .map(a => Object.assign({}, a, { who: who(a), mins: Math.max(0, Math.floor((now - Date.parse(a.at)) / 60000)) }))
       .map(a => Object.assign(a, { late: a.mins >= DESK_LATE_MIN }))
       .sort((x, y) => String(x.at).localeCompare(String(y.at)));
-    const day = new Date(now).toISOString().slice(0, 10);
+    const day = localDay(now);
     const done = list
-      .filter(a => a.status === 'answered' && String(a.answeredAt || '').slice(0, 10) === day)
+      .filter(a => a.status === 'answered' && localDay(a.answeredAt) === day)
       .map(a => Object.assign({}, a, { who: who(a) }))
       .reverse();
     return { open, done, late: open.filter(a => a.late).length };
@@ -1258,6 +1264,7 @@
   }
 
   const api = {
+    localDay,
     DESK_KINDS,
     DESK_QUICK,
     DESK_KEEP_DAYS,

@@ -161,7 +161,7 @@
     if (/^\d{4}-\d{2}$/.test(s)) return s + '-01';
     if (/^\d{4}$/.test(s)) return s + '-01-01';
     const t = Date.parse(s);
-    return isNaN(t) ? '' : new Date(t).toISOString().slice(0, 10);
+    return isNaN(t) ? '' : new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   };
 
   // What to show for the ask. today: 'YYYY-MM-DD'.

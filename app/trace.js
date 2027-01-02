@@ -128,9 +128,7 @@
           date: g.date || '',
           state,
           shippedOn: last ? last.date || '' : '',
-          arrivedOn: here.length
-            ? here[0].deliveredOn || String((done && (done.arrivedAt || done.doneAt)) || '').slice(0, 10)
-            : '',
+          arrivedOn: here.length ? here[0].deliveredOn || day(done && (done.arrivedAt || done.doneAt)) : '',
           checkedIn: !!(done && done.status === 'done'),
           eta:
             (last && last.eta) ||
@@ -150,7 +148,13 @@
   }
 
   // ---------- what each customer is waiting for ----------
-  const day = x => String(x || '').slice(0, 10);
+  // the store's own day, not the first ten letters of a saved UTC time (an evening one is tomorrow's date)
+  const local = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const day = x => {
+    const s = String(x || ''),
+      d = s.length > 10 ? new Date(s) : NaN;
+    return isNaN(d) ? s.slice(0, 10) : local(d);
+  };
   function fromPeople(customers) {
     return (customers || []).flatMap(c =>
       (c.orders || []).map(o => {
@@ -210,8 +214,7 @@
   function closeWant(x, status, why) {
     x.status = status;
     const paid = wantPaid(x);
-    if (paid > 0 && !x.owe)
-      x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
+    if (paid > 0 && !x.owe) x.owe = { amt: paid, why: why || 'the order was stopped', at: local(new Date()) };
   }
   function fromWants(wants) {
     return (wants || []).map(x => ({
@@ -312,7 +315,7 @@
 
   // Everything, joined. data: {customers, wants, lists, groups, receiving, today}
   function gather(data) {
-    const today = data.today || new Date().toISOString().slice(0, 10);
+    const today = data.today || local(new Date());
     const rows = boxLines(data.groups, data.receiving, today);
     const special = fromPeople(data.customers),
       came = fromWants(data.wants).filter(w => ['here', 'told', 'done'].includes(w.stage)),
