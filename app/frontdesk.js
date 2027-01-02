@@ -74,7 +74,7 @@
             o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
             o.note ? h('div',{class:'small muted'}, 'Staff note: '+o.note) : null,
             h('div',{class:'row'}, A.orderRing && A.orderRing(c, o, draw),
-              !TOLD(o) ? named(big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet'), ': '+o.item+', for '+c.n) : null,
+              !TOLD(o) ? named(big(o.make ? 'It\'s ready, told them' : 'It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet'), ': '+o.item+', for '+c.n) : null,
               named(big('Picked up', () => { o.status = 'Picked up'; (o.when = o.when || {})['Picked up'] = isoDay(new Date()); o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null, c, o};
                 toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }), ': '+o.item+', for '+c.n))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
       }) : t && !reqs.length && !done ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
@@ -85,7 +85,7 @@
         h('p',{class:'small muted'}, 'Someone picking up for a friend? ', h('a',{href:'#/away/pickupother'},'What to check ›')));
     };
     q.addEventListener('input', draw); draw();
-    v.append(h('div',{class:'card'}, q, out), h('p',{class:'small muted'},'Picked up only marks it here. Then ring up the sale on the register: ', h('a',{href:'#/ringup'},'how to ring up a sale ›')));
+    v.append(h('div',{class:'card'}, q, out), h('p',{class:'small muted'}, ...(A.registerKind && A.registerKind() === 'none' && A.viewOn('sell') ? ['Money still due? Tap Ring up first, then Picked up.'] : ['Picked up only marks it here. Then ring up the sale on the register: ', h('a',{href:'#/ringup'},'how to ring up a sale ›')])));
     setTimeout(() => q.focus(), 50);
   }
 

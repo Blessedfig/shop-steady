@@ -285,10 +285,10 @@
     if (open > 0) return {k:'all', amt:r2(price - rung), open, lines:whole(rung)};
     return paid < price ? {k:paid ? 'rest' : 'all', amt:r2(price - paid), open:0, lines:whole(paid)} : null;
   }
-  function ringOrder(c, o){
-    const d = orderDue(o); if (!d) return;
-    done = null; cart = cart || blank(); cart.orders = (cart.orders || []).filter(x => x.id !== o.id); cart.lines = cart.lines.filter(l => l.oid !== o.id);
-    cart.lines.push(...d.lines); cart.orders.push({cust:c.id, id:o.id, k:d.k, amt:d.amt}); location.hash = '#/sell';
+  function ringOrder(c, L){
+    done = null; cart = cart || blank(); const ids = L.map(x => x.o.id);
+    cart.orders = (cart.orders || []).filter(x => !ids.includes(x.id)); cart.lines = cart.lines.filter(l => !l.oid || !ids.includes(l.oid));
+    L.forEach(({o, d}) => { cart.lines.push(...d.lines); cart.orders.push({cust:c.id, id:o.id, k:d.k, amt:d.amt}); }); location.hash = '#/sell';
   }
   const custOf = id => ((((S().people || {}).customers || {})[S().site]) || []).find(c => c.id === id), orderOf = x => ((custOf(x.cust) || {}).orders || []).find(o => o.id === x.id);
   function orderPaid(s, refs){ (refs || []).forEach(x => { const o = orderOf(x); if (!o) return;
@@ -296,10 +296,13 @@
   function orderUnpaid(s){ (s.orders || []).forEach(x => { const o = orderOf(x), e = o && (o.rung || []).find(y => y.no === s.no); if (!e) return;
     o.rung = o.rung.filter(y => y !== e); o.paid = e.k !== 'dep' && e.was < r2(o.price) ? e.was : o.rungOk ? Math.max(0, r2(o.paid - e.amt)) : sumRung(o); }); }
   // The button an order carries on Where is it? and Customer pickup. Nothing where another register rings sales up.
-  A.orderRing = (c, o, again) => { const d = orderDue(o); if (!d) return null;
-    const t = totals(d.lines, rate() || 0).total, say = d.k === 'dep' ? 'Ring up the ' + money(t) + ' deposit' : d.k === 'rest' ? 'Ring up the rest: ' + money(t) : 'Ring up ' + money(t);
-    return h('span',{class:'row orderring'}, h('button',{class:'btn sm', type:'button', onclick:() => ringOrder(c, o)}, '🧾 ' + say, h('span',{class:'sr'}, ', ' + (o.item || 'order') + ', for ' + c.n)),
-      d.open ? h('button',{class:'linkbtn small', type:'button', onclick:() => { o.rungOk = {at:new Date().toISOString(), by:who()}; A.save(); (again || A.route)(); A.undoToast(money(d.open) + ' marked as rung up before.', () => { delete o.rungOk; A.save(); (again || A.route)(); }); }}, 'Already rung up') : null); };
+  // os: one order, or the items taken together (each keeps its own price and share of the deposit).
+  A.orderRing = (c, os, again) => { const L = [].concat(os).map(o => ({o, d:orderDue(o)})).filter(x => x.d); if (!L.length) return null;
+    const all = k => L.every(x => x.d.k === k), t = money(totals(L.flatMap(x => x.d.lines), rate() || 0).total), what = L.length > 1 ? L.length + ' items' : L[0].o.item || 'order', open = r2(L.reduce((n, x) => n + x.d.open, 0));
+    const say = all('dep') ? 'Ring up the ' + t + ' deposit' : all('rest') ? 'Ring up the rest: ' + t : 'Ring up ' + t, draw = again || A.route;
+    return h('span',{class:'row orderring'}, h('button',{class:'btn sm', type:'button', onclick:() => ringOrder(c, L)}, '🧾 ' + say, L.length > 1 ? ' (' + what + ')' : '', h('span',{class:'sr'}, ', ' + what + ', for ' + c.n)),
+      open ? h('button',{class:'linkbtn small', type:'button', onclick:() => { const M = L.filter(x => x.d.open).map(x => x.o); M.forEach(o => { o.rungOk = {at:new Date().toISOString(), by:who()}; }); A.save(); draw();
+        A.undoToast(money(open) + ' marked as rung up before.', () => { M.forEach(o => { delete o.rungOk; }); A.save(); draw(); }); }}, 'Already rung up') : null); };
 
   function addItem(it){
     cart = cart || blank();
