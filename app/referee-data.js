@@ -57,6 +57,11 @@
       'You know when to stay, when to leave, and who to tell.',
       'A building left unlocked or unsafe overnight costs far more than a late text.',
       'Not a discipline rule.'],
+    // Jan 2027: water had one word on the card above. Wet and electric: ready.gov/floods
+    ['water', 'Safety', 'Water leaking, flooding, or a toilet or sink overflowing: 1. Keep people away from it. Wet floors are slippery. Water near outlets, cords or the power box, or a ceiling that sags? Don\'t step in it or touch anything electric: get everyone out and call 911. 2. Turn the water off if you can reach it safely. Toilet: the small valve on the wall behind it. Sink: the valve under it. A burst pipe, or it won\'t stop: the main shutoff. Turn it right (clockwise) to close. 3. Block the room: close the door, or put a chair and a sign in front. 4. Call or text the owner now. 5. Take photos before you clean up. The insurance company will want them. 6. Only if the floor is safe: put down towels, and move books and boxes away. Wet books: blot with paper towels, don\'t rub. Toilet water is dirty: wear gloves, and wash your hands.',
+      'You know what to do in the first minute, and nobody expects you to be a plumber.',
+      'The valve turned fast is the difference between a mop and a ruined floor.',
+      'Not a discipline rule.'],
     // Round 7 (Dec 11): a lost child, a shoplifter, a dead register, a check, a pickup for a friend, a box of used books
     // and a website return had no answer where a new person looked. Starter rules; the owner edits them under Store rules.
     ['lostchild', 'Safety', 'A parent can\'t find their child: act right away, calmly. Ask the child\'s name, age and what they are wearing. Watch the door (or have someone stand there) so no child leaves without their grown-up. Call the child\'s name through the store and check the kids\' section, restrooms and back room. Not found in 5 minutes, or anything feels wrong: call 911. Then text the owner.',
@@ -288,7 +293,8 @@
     ['whereorder', '📦', '"Where\'s my order?"', 'rule', 'whereorder', ''],
     ['bathroom', '🚻', 'A customer asks to use the restroom', 'rule', 'bathroom', ''],
     ['agecontent', '📕', 'A request that feels off (age, content)', 'rule', 'agecontent', ''],
-    ['building', '🔔', 'Alarm, lock, power or water problem', 'rule', 'building', ''],
+    ['building', '🔔', 'Alarm, lock or power problem', 'rule', 'building', ''],
+    ['water', '🚰', 'Water leak, flood, or a toilet overflowing', 'rule', 'water', ''],
     ['lockout', '🔑', 'I can\'t get in', 'rule', 'lockout', ''],
     ['lostchild', '🧒', 'A parent can\'t find their child', 'rule', 'lostchild', ''],
     ['theft', '🕵️', 'I think someone is stealing', 'rule', 'theft', ''],
