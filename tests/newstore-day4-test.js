@@ -77,7 +77,12 @@ const inZone = (tz, list) =>
   db.rpc = { my_name: (a, me) => (me.email === 'eli@t.local' ? 'Eli Ray' : 'Pam Cole') };
   const x = await open(db),
     { p } = x;
-  await x.ctx.clock.install({ time: Date.now() });
+  // Playwright 1.49.1 notes the hour of this call and the page takes it off its own (real) clock: note the real hour
+  const made = global.Date,
+    time = made.now();
+  global.Date = Real;
+  await x.ctx.clock.install({ time });
+  global.Date = made;
   const text = async () => (await p.locator('main').innerText()).replace(/\s+/g, ' ');
   const go = async h => {
     await p.evaluate(h => {

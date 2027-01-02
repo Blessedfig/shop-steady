@@ -290,8 +290,10 @@ const SETTINGS = ['allow', 'float', 'cap', 'mode'];
     SSApp.save(true);
   }, today);
   t = await go('#/home');
-  await p.waitForTimeout(600);
-  t = await text();
+  for (let i = 0; i < 40 && !/in sales today/.test(t); i++) {
+    await p.waitForTimeout(250); // the figure comes after the screen, late on a busy machine
+    t = await text();
+  }
   ok(/\$86\.50 rung up in this app/.test(t) && !/Typed in on Today's sales/.test(t), 'F. Today says it was rung up here, to the cent');
   ok(/no longer kept one by one/.test(await go('#/receipts')), 'F. a day whose receipts are gone says so');
   await p.evaluate(d => {
