@@ -15,7 +15,7 @@ const fx = n => fs.readFileSync(path.join(FX, n), 'utf8');
 // ---------- A: without a browser ----------
 const state = { site: 's1', tier: 'owner', upkeep: { s1: { units: ['Unit C', 'Unit B', 'Unit A'] } } };
 const iso = d => d.toISOString().slice(0, 10);
-const A = { state: () => state, isoDay: iso, addDays: (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); },
+const A = { state: () => state, isoDay: iso, dayOf: x => (x ? iso(new Date(x)) : ''), addDays: (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); },
   uid: (() => { let i = 0; return () => 'id' + (++i); })(), me: () => 'Tester', save: () => {}, route: () => {}, h: () => ({}), head: () => ({}), toast: () => {}, fmtDate: d => d,
   register: () => {}, D: { BUSINESS_TYPES: {} }, demo: true, homeHooks: [], ownerHooks: [], VIEWS: {}, viewOn: () => true, site: () => ({ name: 'Test' }) };
 const ctx = { window: { SSApp: A }, document: { addEventListener: () => {} }, Promise, decodeURIComponent, console, Date, Set, Object, Array, String, Math, JSON, RegExp, Number, isFinite, Infinity, encodeURIComponent };

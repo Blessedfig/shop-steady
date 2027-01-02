@@ -206,6 +206,8 @@
     Object.assign(SSWhy.screens, {
       yearsofar: ['The same months, a year apart, show whether the store is growing. One good week does not.', 'decisions'],
     });
+  const B = window.SSBasicsData;
+  if (B) B.learnAt = Object.assign(B.learnAt || {}, { yearsofar: ['records', 'pivot'] });
   if (A.addScreenTips)
     A.addScreenTips({ yearsofar: 'Read the top line first. It counts only the months that are over in both years.' });
 })();

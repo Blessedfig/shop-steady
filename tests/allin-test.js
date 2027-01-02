@@ -34,6 +34,7 @@ const iso = d => d.toISOString().slice(0, 10);
 const A = {
   state: () => state,
   isoDay: iso,
+  dayOf: x => (x ? iso(new Date(x)) : ''),
   addDays: (d, n) => {
     const x = new Date(d + 'T12:00:00');
     x.setDate(x.getDate() + n);
