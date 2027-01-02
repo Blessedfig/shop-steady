@@ -87,6 +87,11 @@ const inZone = (tz, list) =>
     await p.waitForTimeout(900);
     return text();
   };
+  // a busy test machine draws the page late: ask for the screen again until the part we need is there
+  const until = async (h, sel) => {
+    for (let i = 0; i < 15 && !(await p.$(sel)); i++) await go(h);
+    await unfold();
+  };
   const unfold = () => p.evaluate(() => document.querySelectorAll('main details').forEach(d => (d.open = true)));
   const fresh = async (who, o) => {
     db.docs = Object.assign({}, docs(o), (o || {}).more);
@@ -100,8 +105,7 @@ const inZone = (tz, list) =>
   };
   const session = n => p.evaluate(n => JSON.parse(JSON.stringify(SSApp.state().till.sites.main.sessions[n])), n || 0);
   const count = async c => {
-    await go('#/till');
-    await unfold();
+    await until('#/till', 'main form[data-boxes^="Start"]');
     for (const k in c) await p.fill('main form[data-boxes^="Start"] input[name="' + k + '"]', String(c[k]));
     await p.click('main button:text-matches("Start my drawer|and start")');
     await p.waitForTimeout(500);
@@ -204,8 +208,7 @@ const inZone = (tz, list) =>
 
   // a clerk still waits for the manager
   await fresh('eli@t.local', { till: { float: 100, sessions: [{ ...evening, closeAt: undefined, outTotal: undefined, inAt: ago(30) }] } });
-  await go('#/till');
-  await unfold();
+  await until('#/till', 'main .startwrong');
   await p.fill('main .startwrong input', '90');
   await p.click('main .startwrong button');
   await p.waitForTimeout(400);
