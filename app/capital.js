@@ -904,7 +904,7 @@
     const cnt = h('span', {class:'small muted'}, ' · ' + done() + ' of ' + D().plan.length + ' filled');
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '8. A short business plan'), cnt),
       h('p', {class:'small'}, 'Nine short answers. Lenders read the first and the last most closely. The numbers come into the package from your books by themselves.'),
-      ...D().plan.map(p => { const t = h('textarea', {rows:'3', placeholder:p.eg, 'aria-label':p.t}, m.plan[p.id] || ''); t.addEventListener('change', () => { m.plan[p.id] = t.value; A.save(); cnt.textContent = ' · ' + done() + ' of ' + D().plan.length + ' filled'; });
+      ...D().plan.map(p => { const t = h('textarea', {rows:'3', placeholder:p.eg, 'aria-label':p.t}, m.plan[p.id] || ''), keep = A.noteSaver(t, () => m.plan[p.id], v => { m.plan[p.id] = v; }); t.addEventListener('change', () => { keep(); A.save(); cnt.textContent = ' · ' + done() + ' of ' + D().plan.length + ' filled'; });
         return h('label', {class:'f'}, h('b', null, p.t), h('span', {class:'small muted'}, p.q), t); }),
       h('p', {class:'small muted'}, 'Example text shows in each box until you type. ', chips(['brinckmann2010'])));
     v.append(d);
@@ -921,7 +921,7 @@
   const owedSaid = () => { const s = S(); s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
     const d = (s.duties[s.site] = s.duties[s.site] || {}); return (d.lpOwed = d.lpOwed || {}); };
   const owedBtn = (k, redraw) => h('button', {class:'btn sm ghost', type:'button', onclick:() => { owedSaid()[k] = true; A.save(); redraw(); }}, 'No, still owed');
-  function retDue(y){ let d = (+y + 1) + '-04-15'; while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1); return d; }
+  function retDue(y){ return A.bizDay((+y + 1) + '-04-15'); }
   function fileAsk(x, redraw){
     const amt = h('input', {type:'number', step:'0.01', min:'0', class:'lr-in', placeholder:'0', 'aria-label':'Paid with the ' + x.y + ' return ($)'});
     const say = v => { filedAll()[x.y] = v; A.save(); redraw(); };

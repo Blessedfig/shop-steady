@@ -41,7 +41,7 @@
     if (!/airbnb/i.test(from + ' ' + t.slice(0, 600))) return [];
     const code = (/CONFIRMATION CODE\s+([A-Z0-9]{8,12})\b/i.exec(t) || /reservations\/details\/([A-Z0-9]{8,12})\b/.exec(t) || [])[1];
     if (!code) return [];
-    const sent = meta.at ? String(meta.at).slice(0, 10) : today();
+    const sent = meta.at ? A.dayOf(meta.at) : today();
     if (/cancel/i.test(subj) && !/confirmed/i.test(subj)) return [{src:'airbnb', kind:'stay', code, cancelled:sent}];
     if (!/reservation confirmed|new booking confirmed/i.test(subj + ' ' + t.slice(0, 2000))) return [];
     const yearOf = (mon, d) => { const s = new Date(sent+'T12:00:00'); let x = new Date(s.getFullYear(), MON[mon.slice(0,3).toLowerCase()], +d, 12);
@@ -158,12 +158,12 @@
       if (ev.length) add({kind:'info', due:ev[0].date, from:'Events', href:ev.length === 1 ? '#/events/'+ev[0].id : '#/events', t:'Events this week: '+ev.length,
         sub:ev.slice(0, 4).map(x => x.title+', '+A.fmtDate(x.date).replace(/, \d{4}$/, '')).join(' · ')+(ev.length > 4 ? ' and more' : '')}); }
     // Wave 1 (zv259): questions from I need the owner said "All clear" here; each one waiting counts (knowhow.js)
-    if (A.askedOpen) A.askedOpen().forEach(a => add({kind:/^TODAY: /.test(a.q) ? 'problem' : 'do', due:/^TODAY: /.test(a.q) ? '' : t0, from:'Asked of you', href:'#/asked',
-      t:'“'+String(a.q).replace(/^TODAY: /, '').slice(0, 90)+'”', sub:(a.by || 'Someone').replace(' (sample)', '')+' asked '+A.fmtTime(a.at)+'. Reply or mark it done.'}));
+    if (A.askedOpen) A.askedOpen().forEach(a => add({kind:/^TODAY: /.test(a.q) ? 'problem' : 'do', due:a.hurt ? '0' : /^TODAY: /.test(a.q) ? '' : t0, from:'Asked of you', href:'#/asked',
+      t:'“'+String(a.q).replace(/^TODAY: /, '').slice(0, a.hurt ? 200 : 90)+'”', sub:(a.by || 'Someone').replace(' (sample)', '')+' asked '+A.fmtTime(a.at)+'. Reply or mark it done.'}));
     // the owner's duties and to-dos: missed, today and this week (duties.js)
     if (window.SSDuties) try { SSDuties.forGlance().forEach(add); } catch(e){ console.error(e); }
     // everything else on Today's "When you have a minute" list
-    if (window.SSAreas && SSAreas.needsList) SSAreas.needsList().filter(x => !/^#\/(allin|bills|stays)\b/.test(x.href || ''))
+    if (window.SSAreas && SSAreas.needsList) SSAreas.needsList().filter(x => !x.duty && !/^#\/(allin|bills|stays)\b/.test(x.href || ''))
       .forEach(x => add({kind:'do', due:'', from:((SSAreas.AREAS || []).find(a => a.id === x.area) || {}).t || '', href:x.href, t:x.t}));
     return out;
   }
@@ -196,7 +196,8 @@
     const mw = window.SSMailWatch ? SSMailWatch.status : null, live = !A.demo && !!A.sb;
     const ago = s => { if (!s) return ''; const m = Math.round((Date.now() - new Date(s)) / 60000); return m < 2 ? 'just now' : m < 60 ? m+' min ago' : A.fmtTime ? 'at '+A.fmtTime(s) : ''; };
     const mail = !live ? ['Sample store', 'On a real store, read every 30 minutes'] : !mw || mw.error === 'setup' ? ['Waiting on setup', 'Finish setup turns on the inbox reader', '#/golive']
-      : mw.error ? ['Stopped', mw.error, '#/mailwatch'] : ['On', mw.at ? 'Last read '+ago(mw.at) : 'Reads when the app opens', '#/mailwatch'];
+      : mw.error ? ['Stopped', mw.error, '#/mailwatch']
+      : mw.any === false ? ['Nothing yet', 'No vendor email has reached the app. It reads them once a mailbox is connected', '#/mailwatch'] : ['On', mw.at ? 'Last read '+ago(mw.at) : 'Reads when the app opens', '#/mailwatch'];
     const accts = (((S().cashflow || {})[S().site] || {}).accounts || []).filter(a => a.due).length;
     return [
       ['Vendor emails: ship notices, cancellations, declined cards', ...mail],
@@ -273,9 +274,10 @@
   function inboxLine(){
     if (S().tier !== 'owner') return null;
     const hb = (S().handbook || {})[S().site] || {}, parts = [
-      ['Asked of you', A.askedOpen ? A.askedOpen().length : 0, '#/asked'],
+      ['Customer orders to OK', ((S().wants || {}).list || []).filter(w => w.site === S().site && w.status === 'request').length, '#/wantbook'],
+      ['Asked of you', A.askedCount ? A.askedCount() : A.askedOpen ? A.askedOpen().length : 0, '#/asked'],
       ['Waiting for your OK', A.viewOn('okay') && A.okayWaiting ? A.okayWaiting() : 0, '#/okay'],
-      ['Need a decision?', A.viewOn('away') ? (hb.awayLog || []).filter(x => !x.seen).length : 0, '#/away'],
+      ['Need a decision?', A.viewOn('away') ? (A.awayWaiting ? A.awayWaiting() : (hb.awayLog || []).filter(x => !x.seen).length) : 0, '#/away'],
       ['Money this week', A.viewOn('moneyweek') ? mwNew() : 0, '#/moneyweek', ' new'],
       // fixp15 (p34): customers late paying (Owed to us)
       ['Late invoices', A.viewOn('owed') && A.owedLate ? A.owedLate().length : 0, '#/owed']].filter(p => p[1] > 0)

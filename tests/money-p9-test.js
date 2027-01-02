@@ -247,8 +247,9 @@ const done = () => {
       SSApp.save(true);
     });
     await go('#/home', 'owner');
-    const t2 = flat(await page.locator('main .glinbox').innerText());
-    ok(t2 === 'Nothing waiting on you.', 'H. with nothing waiting: one quiet line (' + t2 + ')');
+    const t2 = (await page.locator('main .glinbox').count()) ? flat(await page.locator('main .glinbox').innerText()) : (await page.locator('main .card.needs').count()) ? 'none' : 'nothing at all';
+    // the quiet line never sits over a "Needs you" list (Jan 2027): then only the list shows
+    ok(t2 === 'none' || t2 === 'Nothing waiting on you.', 'H. with nothing waiting: one quiet line, or only the Needs you list (' + t2 + ')');
     await page.evaluate(() => { SSApp.okayWaiting = SSApp.okWas; });
     await shot('money-p9-today');
   });

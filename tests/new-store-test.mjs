@@ -62,6 +62,7 @@ try {
   ok(!new RegExp(HOME).test(psql(A, "select string_agg(prosrc, ' ') from pg_proc where pronamespace = 'public'::regnamespace")), 'B. the home store\'s address is nowhere in a new store');
   ok(psql(A, 'select store_name from rewards_program') === "Maple's Books", 'B. the rewards app carries the store\'s own name');
   ok(conf[REFS[0]].disable_signup === true && /\?store=maple-42$/.test(conf[REFS[0]].site_url) && secrets[REFS[0]].some(x => x.name === 'ANTHROPIC_API_KEY'), 'B. invitation only, and sign-in emails open the right store');
+  const inv = conf[REFS[0]]; ok(/Maple's Books/.test(inv.mailer_subjects_invite) && /Maple's Books/.test(inv.mailer_templates_invite_content) && /works once/.test(inv.mailer_templates_invite_content) && /Email me a sign-in code/.test(inv.mailer_templates_invite_content) && /<b>maple-42<\/b>/.test(inv.mailer_templates_invite_content), 'B. the invitation names the store, its code, and the way in once the link is used');
   const pubFiles = fs.readdirSync(OUT).map(f => fs.readFileSync(path.join(OUT, f), 'utf8')).join('');
   ok(fs.readdirSync(OUT).length === 6 && !/maple's|ann@|sb_secret|made-up|cedar cafe/i.test(pubFiles), 'B. the public files hold no name, email or secret');
   const n = calls.length; r = await run('new-store.mjs', [...one, '--apply']); ok(r.code === 1 && calls.length === n, 'B. the same code can\'t be set up twice');

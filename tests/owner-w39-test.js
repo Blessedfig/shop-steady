@@ -142,6 +142,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     await go('#/start', 'owner', 1500);
     const od = page.locator('main input[aria-label="Day the store opened"]');
     if (await od.count()) {
+      await page.locator('main .qs label.checkrow:has-text("Open now") input').check();
       await od.fill('2025-04-01');
       await od.dispatchEvent('change');
       await page.waitForTimeout(200);
@@ -173,11 +174,11 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
       SSApp.quickStartLeft = q;
       Object.assign(st, was);
       if (was.pos === undefined) delete st.pos;
-      return x && { go: x.go, alt: x.alt, altBtn: x.altBtn };
+      return x && { t: x.t, choices: (x.choices || []).map(c => c[0] + ' ' + c[1]) };
     });
     ok(
-      r && r.go === 'Connect Shopify' && r.alt && r.alt[0] === 'I use another register or paper' && r.alt[1] === '#/start' && r.altBtn,
-      '2. "I use another register or paper" (a button) beside Connect Shopify: ' + JSON.stringify(r),
+      r && r.t === 'Which register do you use?' && r.choices.join('|') === 'Shopify #/shopify|Another register or paper #/start|None yet #/start',
+      '2. Which register: three equal choices: ' + JSON.stringify(r),
     );
     const js = fs.readFileSync(path.join(ROOT, 'app/june.js'), 'utf8');
     ok(/x\.altBtn \? 'btn ghost nextalt'/.test(js), '2. drawn as a button the same size');

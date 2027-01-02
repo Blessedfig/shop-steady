@@ -163,11 +163,11 @@
     const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); at.append(b); b.querySelector('input').focus(); }}, label || 'Set a PIN for '+bareN(p.n).split(' ')[0]);
   // fixw36 (anchor 24, a09): Sam was put on the schedule with no PIN and no login, and nothing said he couldn't clock in.
   // One line with the PIN box right there: after a shift is saved, and on People and Team for anyone on this week's schedule.
-  const noClockOne = p => { if (!p || p.tier === 'owner' || p.left || pinNow(p) !== false || (payOf(p).email && phoneAllowed())) return null;
-    const row = h('div',{class:'msg warn small noclockline','data-pid':p.id}, bareN(p.n).split(' ')[0]+' can\'t clock in yet (no PIN'+(payOf(p).email ? '' : ', no login')+'). ');
+  const noClockOne = p => { if (!p || p.tier === 'owner' || p.left || pinNow(p) !== false || (hasLogin(p) && phoneAllowed())) return null;
+    const row = h('div',{class:'msg warn small noclockline','data-pid':p.id}, bareN(p.n).split(' ')[0]+' can\'t clock in yet (no PIN'+(hasLogin(p) ? '' : ', no login')+'). ');
     row.append(canPin(p) ? pinOffer(p, row, 'Set a PIN now') : h('span',{class:'muted'},'Ask the owner to set a PIN.')); return row; };
   // fixw38 (anchor 26, a09): next week too (a shift planned for next week said nothing), and on Schedule for the week shown
-  const noClockSay = names => { const L = [...new Set(names)].map(n => person(n)).filter(p => p && p.tier !== 'owner' && !p.left && pinNow(p) === false && !(payOf(p).email && phoneAllowed()));
+  const noClockSay = names => { const L = [...new Set(names)].map(n => person(n)).filter(p => p && p.tier !== 'owner' && !p.left && pinNow(p) === false && !(hasLogin(p) && phoneAllowed()));
     return L.length ? ' '+L.map(p => bareN(p.n).split(' ')[0]).join(', ')+' can\'t clock in yet (no PIN). Set a PIN under Planned hours on Schedule.' : ''; };
   function noClockWeek(wk, skip){ const box = h('div',{class:'noclockwk'}), from = wk && wk > today() ? wk : today(), end = addDays(wk || weekStart(today()), wk ? 7 : 14);
     const fill = () => { if (box.querySelector('.pinbox')) return; const names = [...new Set(sched().filter(s => s.who && s.who !== skip && s.date >= from && s.date < end).map(s => s.who))];
@@ -256,7 +256,11 @@
   // fixw32 (a04): someone who gets tips ("Gets tips" on Change pay) may be paid a tipped wage: federal $2.13, Wisconsin
   // $2.33 (DWD), if wage + tips reach $7.25 an hour. Other states: we don't have their figure, so "check".
   function payOk(rate, nm, start, tipped){
-    if (!(rate > 0) || rate >= MINW) return {};
+    if (!(rate > 0)) return {};
+    if (rate >= MINW){ // at or over the federal minimum: under the store's own state's, where we have read it (facts.js)
+      const m = A.stateMinWage ? A.stateMinWage('', start > today() ? start : today()) : null;
+      if (tipped || !m || !(m.r > rate)) return {};
+      return confirm(money(rate)+'/h is below '+m.label+'\'s minimum wage of '+money(m.r)+'. '+(A.minWageNote() ? A.minWageNote()+' ' : '')+'Some teens, new hires or people who get tips may be paid less: check with '+A.laborOffice().name+'. '+'Save it anyway?') ? {} : null; }
     const wi = A.taxState && A.taxState().wi, until = addDays(start || today(), 90);
     // Wisconsin: $2.13 only as the tipped opportunity wage (under 20, first 90 days), else $2.33
     if (tipped && rate >= 2.13) return confirm('Tipped wage: '+money(rate)+'/h is allowed '+(!wi ? 'federally (at least $2.13/h)' : rate >= 2.33 ? 'in Wisconsin (at least $2.33/h)'
@@ -282,15 +286,24 @@
   const punches = () => (X().punches[S().site] = X().punches[S().site] || []);
   // Opening and closing lists are store routines (facts.js, table store_routines) once supabase/facts.sql has run:
   // the same rows the training database, the handbook and June read. Before that, the list saved here.
-  const baseLists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
-    return X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail; };
+  // theo 033: one opening job taught as a how-to used to become the whole list (Opening 0/1, Closing 0/0). While the saved
+  // opening and closing jobs are only taught how-tos (they carry steps; a list line doesn't), the starter list stays and they join it.
+  const startLists = () => X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail;
+  const taughtOnly = () => { if (!A.facts || !A.facts.routines) return false; const L = A.facts.routines({all:true}).filter(r => r.when === 'open' || r.when === 'close');
+    return L.length > 0 && L.every(r => (r.steps || []).length); };
+  const baseLists = () => { if (taughtOnly()){ const L = startLists(), mix = p => { const b = (L[p] || []).slice(), low = b.map(t => t.toLowerCase()); return b.concat((A.facts.checklist(p) || []).filter(t => !low.includes(String(t).toLowerCase()))); }; return {open:mix('open'), close:mix('close')}; }
+    const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
+    return startLists(); };
   // w31 (a06): a store with no register sending sales in gets "Type today's register total" last on the closing list
   // (managers and the owner, who can type sales). It ticks itself when today's sales are saved. Never saved into the
   // store's own list (the editor reads baseLists), and added last so no other step's tick moves.
   const REG_STEP = 'Type today\'s register total on Today\'s sales', REG_RE = /register total/i;
-  const regStep = () => isMgr() && !!(A.daySales && A.daySales.noSync && A.daySales.noSync());
+  const regStep = () => isMgr() && !(A.books && A.books.notOpenYet && A.books.notOpenYet()) && !!(A.daySales && A.daySales.noSync && A.daySales.noSync());
   const lists = () => { const L = baseLists(); if (!regStep() || (L.close || []).some(t => REG_RE.test(t) || /\b(type|enter)\b.*\bsales\b/i.test(t))) return L;
     return {open:L.open || [], close:(L.close || []).concat([REG_STEP])}; };
+  // The register step is the owner's and managers' own, so it is never in the counts: staff saw 7 steps and the owner 8.
+  const ownStep = t => t === REG_STEP && !(baseLists().close || []).includes(t);
+  const lowHere = () => onServer() && !!A.lowLogin && A.lowLogin();
   const person = n => team().find(p => p.n === n);
   // Round 56 (zv258, council r119 item 9): someone who left stays on the list (their punches and pay are history),
   // greyed and marked "Left <date>", but out of every list of people working now.
@@ -304,7 +317,16 @@
   // The signed-in person's own name on the team list (linked on the Team screen), else the sample person for this level.
   // Wave 6 (zv293): on a shared device, the person tapped in on "Who's working?" (their name and PIN).
   const activeP = () => { if (!sharedDevice()) return null; const k = A.whoNow(); return k ? team().find(x => x.id === k.id) || person(k.n) || null : null; };
-  const meName = () => { const a = activeP(); if (a) return a.n; if (A.myRole && sharedDevice()) return A.me(); /* nobody tapped in: not the login's name */ const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
+  const meName = () => { const a = activeP(); if (a) return a.n; if (A.myRole && sharedDevice()) return A.me(); /* nobody tapped in: not the login's name */ const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : loginName(); };
+  // A real login nobody linked on Team (the store tablet's own one, or a new person's) was taken for the first person of its
+  // level, so the tablet signed Jo's opening steps as Sam. It is the team name that matches the login's name, or the login's name.
+  const loginName = () => { if (!onServer() || !A.myRole || exampleShift()) return whoAmI();
+    const same = active().filter(p => A.samePerson(p.n, A.me())), own = A.myRole === 'owner' ? active().filter(p => p.tier === 'owner') : [];
+    return same.length === 1 ? same[0].n : own.length === 1 ? own[0].n : A.me(); };
+  // The login made for the store tablet (Store mode's steps say a name like "Store tablet"), not one of a person on Team.
+  A.tabletLogin = () => onServer() && A.loginRole === 'staff' && !(A.myPay && A.myPay.id)
+    && /tablet|front ?desk|counter|kiosk/i.test(/@/.test(A.myName || '@') ? String(A.myEmail || '').split('@')[0] : A.myName)
+    && !(S().shifts && S().shifts.v === 1 && active().some(p => A.samePerson(p.n, A.myName)));
   // Wave 4 (zv286): previewing a lower level ("View as") shows a sample person's shift: say it's an example, not yours.
   const exampleShift = () => !!(A.previewFrom && A.previewFrom() && !(A.myRole && A.myPay && team().some(p => p.id === A.myPay.id)));
   const shiftLabel = () => exampleShift() ? 'Example: a '+String(A.tierName(S().tier)).toLowerCase()+' person\'s shift: ' : null;
@@ -322,9 +344,20 @@
   const stamp = via => Object.assign({via, by:(!A.demo && A.myEmail) || null}, via === 'phone' ? {dev:devKind()} : {});
   // Doing the real thing ticks its checklist step (bot playtest round 2, Dec 10: clocked in and counted in, but the
   // opening list still showed both undone). Only a step that isn't ticked yet; the person keeps the credit.
+  // The closing list's "Clock out" is the closer's. Jo leaving at midday (or while Sam was still on) ticked it under Jo's name.
+  // It ticks for the last one out, in the closing part of the day or once someone began the closing list by hand.
+  // Jan 2027: on a fresh list at 2 PM Jo left before Sam came on, and Sam's list said "Clock out" was done by Jo. With posted
+  // hours it is the last hour before closing (or after); and the tick comes off as soon as anyone is on the clock again.
+  const closeSoon = () => { const h0 = A.handbook && A.handbook.todayHours && A.handbook.todayHours(), n = new Date();
+    return h0 && h0.close > h0.open ? n.getHours()*60 + n.getMinutes() >= h0.close - 60 : partNow() === 'close'; };
+  const outTickOff = () => { const done = X().checks[S().site+':'+today()]; if (!done || !punches().some(p => !p.out && !notOff(p) && !staleOpen(p))) return false;
+    const ks = Object.keys(done).filter(k => k.startsWith('close') && done[k] && done[k].auto && /\bclock out\b/i.test(done[k].t || '')); ks.forEach(k => { delete done[k]; }); return ks.length > 0; };
+  const closerOut = done => !punches().some(p => !p.out && !notOff(p) && !staleOpen(p))
+    && (closeSoon() || !(lists().open || []).length || Object.keys(done).some(k => k.startsWith('close') && done[k] && !done[k].auto));
   function autoTick(part, re, who, more){ // more: kept on the tick ({fix:true}: a time fix sent, anchor 10)
     try { const key = S().site+':'+today(), steps = lists()[part] || [], i = steps.findIndex(t => re.test(t));
       if (i < 0) return; const done = X().checks[key] = X().checks[key] || {};
+      if (part === 'close' && !more && /\bclock out\b/i.test(steps[i]) && !closerOut(done)) return;
       if (!tickId(done, part, i)) done[freeId(done, part, i)] = Object.assign({t:steps[i], by:who, at:new Date().toISOString(), photo:null, auto:true}, more); } catch(e){ console.error(e); }
   }
   A.autoTick = autoTick;
@@ -335,6 +368,7 @@
     // Wave 2 (zv267): clocking in at 8:46 PM ticked the Opening list. Clock-in credits it only in the opening part of the
     // day (before 2 PM, as the checklist shows it) or when the store has no closing list. (A closing count: till.js.)
     if (partNow() === 'open' || !(lists().close || []).length) autoTick('open', /\bclock in\b/i, per.n);
+    outTickOff();
     if (A.offline) A.offline.label('Clock-in'); A.save(); return '';
   }
   // Wave 3 (zv274, council r121 #2): with your drawer still counted in, Clock out asks first (DRAWER) instead of
@@ -391,6 +425,9 @@
   // w29 (a11): the time box was hard to fill on the tablet, and Send with no time did nothing anyone saw. Two plain lists
   // (hour, minutes) or "I don't remember", and an empty Send says so in the card. The server turns down a new clock-in while
   // an old one is open, so the stop time still comes first.
+  // A forgotten clock-out whose stop time went for an OK: the clock-in closes at its own start (0 h until the OK), so the
+  // next clock-in can start. Today's card and a manager's own fix on Timesheets both do this (theo: the week was locked).
+  const shutOpen = (p, via) => { p.out = p.in; p.outVia = via; if (!A.demo && A.myEmail) p.outBy = A.myEmail; };
   const hrOpt = hh => (hh % 12 || 12)+' '+(hh < 12 ? 'AM' : 'PM');
   function stopAsk(per, open, via){
     const d = dayOf(open.in), dl = new Date(d+'T12:00:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}), day = d === today() ? 'today' : 'on '+dl;
@@ -406,7 +443,7 @@
     const err = h('p',{class:'msg err stoperr',role:'alert',hidden:true},'Pick the time you left first: the hour, then the minutes. Or tap I don\'t remember.');
     const close = q => { if (!A.ownerAsk || !A.ownerAsk(q)) return;
       delete stopPicked[open.id];
-      open.out = open.in; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); A.route();
+      shutOpen(open, via); A.save(); A.route();
       clearTimeout(stopToastT); stopToastT = setTimeout(() => toast('Sent to the owner. Now tap Clock in to start today.', {item:'stopsent'}), 1200); };
     const send = () => { if (!hr.value){ err.hidden = false; hr.focus(); return; }
       const hh = Number(hr.value), mm = Number(mi.value || 0), at = new Date(d+'T12:00:00'); at.setHours(hh, mm, 0, 0);
@@ -434,9 +471,13 @@
   A.clockQuiet = id => !!pendIn[id] || !!(inRefused && inRefused.pu === id); // sync.js leaves the message to the card
   async function inSaved(per, pu){ // 'ok' | 'local' (not sent yet) | 'held' (waits for an OK) | 'lost'
     try { await A.sync.flush(); } catch(e){}
+    if (pu.out) return 'ok'; // clocked out again already: a Front desk login no longer gets that finished time back
     if (punches().some(x => x.id === pu.id)) return !A.sync.onServer || A.sync.onServer('shifts', pu.id) ? 'ok' : 'local';
     const held = okList().some(o => o.pu === pu.id && !o.done), done = X().checks[S().site+':'+dayOf(pu.in)] || {};
-    Object.keys(done).forEach(k => { const t = done[k]; if (t && /\bclock in\b/i.test(t.t || '') && A.samePerson(t.by, per.n) && t.at >= addSec(pu.in, -5)) delete done[k]; });
+    Object.keys(done).forEach(k => { const t = done[k]; if (t && /\bclock in\b/i.test(t.t || '') && A.samePerson(t.by, per.n) && t.at >= addSec(pu.in, -5)){ delete done[k];
+      // someone else did clock in this morning: the step stays done, under the first one's name
+      const p1 = punches().filter(p => dayOf(p.in) === dayOf(pu.in) && new Date(p.in).getHours() < 14).sort((a, b) => a.in.localeCompare(b.in))[0];
+      if (p1) done[k] = {t:t.t, by:whoOf(S().site, p1), at:p1.in, photo:null, auto:true}; } });
     inRefused = {pid:per.id, pu:pu.id, n:per.n, at:Date.now(), when:clockT(pu.in), inAt:pu.in, held}; A.save();
     if (!held) skewMin().then(m => { if (m == null || !inRefused || inRefused.pu !== pu.id) return; inRefused.off = m; if (document.querySelector('.inrefused')) A.route(); });
     return held ? 'held' : 'lost';
@@ -455,7 +496,7 @@
   const refusedBox = per => { const r = refusedFor(per); if (!r || startSent(per)) return null; const mgr = MGR.includes(per.tier) || per.tier === 'lead';
     if (r.held) return h('div',{class:'msg err inrefused',role:'alert'}, h('b',null,'Your clock-in at '+r.when+' was NOT saved. '),
       'This device\'s clock looked off, so the time waits for '+(mgr ? 'the owner' : 'the owner or a manager')+' to OK it. You are not clocked in right now.');
-    const dev = sharedDevice() ? 'tablet' : 'phone', off = r.off && Math.abs(r.off) >= 2 ? r.off : 0, mn = Math.abs(off);
+    const dev = sharedDevice() || A.tabletLogin() || devKind() === 'tablet' ? 'tablet' : 'phone', off = r.off && Math.abs(r.off) >= 2 ? r.off : 0, mn = Math.abs(off);
     const start = off ? clockT(new Date(Date.parse(r.inAt) - off * 6e4).toISOString()) : r.when;
     const send = () => { const q = 'TIME FIX: The app did not save my clock-in on '+dayLbl()+' (the '+dev+' showed '+r.when+(off ? ', about '+mn+' minutes '+(off > 0 ? 'ahead' : 'behind') : '')+'). I started at '+start+'. Please add my start time.';
       // Dec 27 anchor 10 (a12): the opening list's Clock in step ticks as "time fix sent", like Clock out after Send my stop time
@@ -507,7 +548,7 @@
     return 'Break started. Tap End break when you are back.';
   }
   // fixp15 (p32 #7): the rules were a wall of text over the On break card; they fold under it now.
-  const brkRules = () => h('details',{class:'small brkrules'}, h('summary',null,'Break rules ›'), h('p',null,'30 minutes or more is unpaid only if you do no work (in Wisconsin, you must also be free to leave the store); shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.'));
+  const brkRules = () => h('details',{class:'small brkrules'}, h('summary',null,'Break rules ›'), h('p',null,'30 minutes or more is unpaid only if you do no work'+(A.taxState && A.taxState().wi ? ' (in Wisconsin, you must also be free to leave the store)' : '')+'; shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.'));
   // fixp15 (p32 #1): the database never drops a running break (secure.sql breaks_keep), so Undo ends it at its own start:
   // 0 minutes, marked undo, never shown or counted. "Taken off" only once the save is back.
   const brkSeen = p => (p.breaks||[]).filter(b => !b.undo);
@@ -547,7 +588,7 @@
   A.sharedClockLine = () => sharedDevice() && A.VIEWS.clock && A.viewOn('kiosk') ? h('p',{class:'small sharedfix'}, fixBtn()) : null;
   // Wave 5 (zv291 #1): "Waiting for the owner" stayed after the time was fixed. A time fix counts as answered once
   // one of this person's punches was fixed or added (by someone else) after the ask was sent.
-  const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(String(a.at || '').slice(0, 10), -7)
+  const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(A.dayOf(a.at), -7)
     && ((pu.edits || []).some(e => e.at > a.at) || (pu.added && pu.added.at > a.at)));
   // Dec 27 anchor 12 (a12): "Your time was fixed" showed for a note about someone else's clock-in. Now it shows only
   // when someone else changed this person's time in the last week, after they last saw it, and says what and who.
@@ -651,7 +692,7 @@
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
     const waitFix = fixesWaiting(per), self = MGR.includes(per.tier);
     // Council r60: plain about the hours, the answer shows once the owner acts, and no second fix by accident.
-    const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
+    const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && A.dayOf(a.at || a.doneAt) === today());
     // fixw33 (anchor 21, a12): read out (role status) like a new message on every Home visit and device. Only just after
     // sending is it news; after that it is a plain line on the clock card.
     if (waitFix.length) card.append(h('p',{class:'timefixwait',role:Date.now() - Date.parse(waitFix[0].at || 0) < 15000 ? 'status' : 'note'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.', self ? ' The owner OKs a manager\'s own time.' : null));
@@ -660,7 +701,7 @@
     else if (doneFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Answered'), ' Your time fix was answered. ', h('a',{href:'#/knowhow'},'See the answer ›')));
     const exMgr = isMgr() && A.expertOn && A.expertOn(); // p2 (p07): Expert managers fix their own time on Timesheets; no clerk nudges here
     if (!waitFix.length && !exMgr) card.append(h('p',{class:'small'}, fixBtn()));
-    if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
+    if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when your work starts. Unlocking and opening up count as work, so clock in first.'));
     else card.append(h('details',{class:'small teach'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
     // Wave 2 (zv270, council r120 #16): a clerk turned PINs on with nobody holding one, and then no one could clock in or
     // turn it off. Only a manager or the owner turns it on, and only once someone has a PIN.
@@ -672,7 +713,10 @@
       const n = all.filter(p => ids.includes(p.id)).length;
       if (!n) return A.undoToast('Nobody has a PIN yet, so nobody could clock in here. First set PINs on the Team screen: tap a name, then type a PIN for them.', () => { location.hash = '#/team'; }, 15000, 'Open Team');
       if (!await mgrPinStep(at, () => at.click())) return;
-      if (!confirm(n+' of '+all.length+' people have a PIN. Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use.')) return;
+      // Round 4 (omar): a manager with no PIN of their own turned this on and could not get back in
+      if (!await ownPinStep(at, ids, () => at.click())) return;
+      const none = all.filter(p => !ids.includes(p.id)).map(p => bareN(p.n));
+      if (!confirm(n+' of '+all.length+' people have a PIN.'+(none.length ? ' No PIN yet: '+none.join(', ')+'. They can\'t clock in on this device until they have one.' : '')+' Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use. For a tablet that stays at the store, use Store mode instead.')) return;
       setShared(true); A.route();
       // Round 30 (zv154): one tap with no way back took Clock out away from a volunteer. Undo right here, and a real off switch on Sign-in safety.
       A.undoToast('This device now asks for a PIN to clock in or out, and signs out after 12 hours without use. Your own phone or computer? Undo now (15 seconds, on this page). Later, a manager or the owner turns it off (Sign-in safety).', () => { setShared(false); A.route(); }, 15000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
@@ -705,7 +749,8 @@
     if (em && !EMAIL.test(em)) return 'That email does not look right';
     if (em && linkedTo(em)) return em+' is already on the team';
     const ok = payOk(+rate || 0, np.n, ''); if (!ok) return 'Change the pay, then add them again';
-    const r = await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
+    // mabel: a helper's PIN can wait (Team says "No PIN yet"); the owner's own can't
+    const r = !String(pin || '') && np.tier !== 'owner' ? 'ok' : await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
     np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()};
     team().push(np); setRate(np, +rate || 0, ok); if (em) setPay(np, 'email', em); A.save();
     // Dec 27 (a03): Quick start says what was saved ("Added Jenna, $15.00/h"), read back from the pay list
@@ -824,6 +869,11 @@
   // Wave 9 (zv330 #2): "16 or 17" is kept as an age band (p.band). The app has no rules for that age yet, in any state,
   // so it only says to check the state's rules (TEENNOTE) and checks nothing.
   const TEENNOTE = () => (A.teenRule ? A.teenRule().t : 'Check your state\'s rules for 16 and 17 year olds (hours, late nights, breaks).')+' The schedule does not check them.';
+  // ozzie: 10 AM to 11:30 PM for a 17-year-old was saved with no word. A nudge over 8 hours, past 10 PM or before 6 AM (our
+  // own rule of thumb, said as no law): the state's rules are one tap away.
+  const teenLong = s => { const p = s.who && person(s.who); if (!p || p.tier === 'owner' || !(p.band === '16-17' || p.under16) || !s.start || !s.end) return null;
+    const m = shiftMin(s), en = toMin(s.end), late = en > 22*60, early = toMin(s.start) < 6*60; if (m <= 8*60 && !late && !early) return null;
+    return h('p',{class:'small msg warn teenlong'}, h('b',null, bareN(p.n)+' is '+(p.under16 ? 'under 16' : '16 or 17')+'. '), 'This shift is '+hrs(m)+' hours'+(late ? ', until '+tShort(s.end) : early ? ', from '+tShort(s.start) : '')+'. Is that allowed where you are? Check ', A.teenLink ? A.teenLink() : 'your state\'s rules.'); };
   const toMin = t => { const [a,b] = String(t||'0:0').split(':').map(Number); return a*60 + (b||0); };
   function laborDay(y){ const d = new Date(y, 8, 1); while (d.getDay() !== 1) d.setDate(d.getDate()+1); return isoDay(d); }
   const schoolDay = d => { const x = new Date(d+'T12:00:00'), m = x.getMonth(), w = x.getDay(); return w >= 1 && w <= 5 && (m >= 8 || m <= 4); };
@@ -923,9 +973,12 @@
     A.save(); return '';
   }
   const nameTaken = n => { const low = s => String(s || '').replace(' (sample)','').trim().toLowerCase(); return team().some(p => !/ \(sample\)$/.test(p.n) && low(p.n) === low(n)) || ((X().split || {})[S().site] || []).some(s => low(s.n) === low(n)); };
+  // ns4 (grace): $971.13 over two weeks here, $971.14 on the pay run: half a cent fell either way by how it was added up
+  // (by week or by day). Half a cent always rounds up, so every screen has one figure.
+  const toCent = v => Math.round(v * 100 + 1e-6) / 100;
   function payFor(rate, minutes){
     const reg = Math.min(minutes, OT_WEEK*60), ot = Math.max(0, minutes - OT_WEEK*60);
-    return {reg, ot, pay:+(rate*reg/60 + rate*1.5*ot/60).toFixed(2)};
+    return {reg, ot, pay:toCent(rate*reg/60 + rate*1.5*ot/60)};
   }
   // Dec 28 (a09): a raise repriced every past week. Hours are priced at the rate in force on the day worked (A.rateOn).
   // dayMins(site, wk): worked minutes by person key, then by day. payDays(p, days, wk): one workweek's pay; with one rate
@@ -958,7 +1011,7 @@
     Object.keys(days || {}).sort().forEach(d => { if (days[d].m > 0) (by[days[d].wk] = by[days[d].wk] || []).push(d); });
     const weeks = Object.keys(by).sort().map(wk => { const ds = by[wk], m = ds.reduce((a, d) => a + days[d].m, 0), ot = ds.reduce((a, d) => a + days[d].ot, 0),
       straight = ds.reduce((a, d) => a + days[d].m*at(d)/60, 0), rates = [...new Set(ds.map(at))];
-      return {wk, from:ds[0], to:ds[ds.length - 1], reg:m - ot, ot, rate:at(ds[ds.length - 1]), rates, pay:+(straight + (m ? straight/m*0.5*ot : 0)).toFixed(2)}; });
+      return {wk, from:ds[0], to:ds[ds.length - 1], reg:m - ot, ot, rate:at(ds[ds.length - 1]), rates, pay:toCent(straight + (m ? straight/m*0.5*ot : 0))}; });
     const sum = k => weeks.reduce((a, w) => a + w[k], 0);
     return {reg:sum('reg'), ot:sum('ot'), pay:+sum('pay').toFixed(2), rates:[...new Set([].concat(...weeks.map(w => w.rates)))], weeks};
   }
@@ -967,7 +1020,7 @@
     const at = d => +A.rateOn(p, d) || 0, rates = [...new Set(ds.map(at))], last = wk ? (addDays(wk, 6) < today() ? addDays(wk, 6) : today()) : today();
     if (rates.length < 2){ const r = rates.length ? rates[0] : at(last); return Object.assign(payFor(r, m), {rate:r, rates:[r]}); }
     const x = payFor(0, m), straight = ds.reduce((a, d) => a + days[d]*at(d)/60, 0);
-    return Object.assign(x, {pay:+(straight + straight/m*0.5*x.ot).toFixed(2), rate:at(ds[ds.length - 1]), rates});
+    return Object.assign(x, {pay:toCent(straight + straight/m*0.5*x.ot), rate:at(ds[ds.length - 1]), rates});
   }
   const rateSay = x => (x.rates || [x.rate]).map(r => money(r)).join(' and ')+'/h';
 
@@ -1327,7 +1380,9 @@
   const textDays = t => [...Array(70)].map((_, i) => addDays(today(), i - 7)).filter(d => new RegExp(tellDay(d)+'(?!\\d)').test(t));
   // w28 (a09): "Sent to Sam" when Sam has no login to read it. Only someone with a login counts as sent; for anyone
   // else the words are there to copy. The note still shows on the store tablet when they tap their PIN (myTells).
-  const reaches = p => !!(p && payOf(p).email);
+  // an email whose login still waits for the owner's OK reaches nobody (round 4, kit)
+  const hasLogin = p => !!(p && payOf(p).email) && !loginState(p);
+  const reaches = p => hasLogin(p);
   // fixw37 (anchor 25, a09): Sam has a phone number in his HR file but no login: "Text Sam" opens a text with the words.
   // Managers and the owner only (HR files are theirs), never on a store tablet nobody tapped in on.
   const smsTo = (p, text, tap) => { if (!p || !bossHere() || reaches(p) || (A.sharedTablet && A.sharedTablet() && !A.whoNow())) return null;
@@ -1420,18 +1475,28 @@
     return Object.keys(by).map(n => { const p = person(n); if (!p || p.tier === 'owner' || A.samePerson(p.n, meName()) || shared(S().site, n)) return null;
       return {p, dates:by[n].map(x => x.date), text:tellText(['Your shifts for the week of '+fmtDay(wk)+': '+by[n].map(x => { const was = x.coverFor || (x.out && x.out.who); return DOW[new Date(x.date+'T12:00:00').getDay()]+' '+tLong(x.start)+' to '+tLong(x.end)+(was ? ' (covering for '+bareN(was)+')' : ''); }).join(', ')+'.'])}; }).filter(Boolean); };
   // w33 (a09): the words are shown before the tap (the first person's note; each gets their own shifts)
-  const wkPrev = (wk, tag) => { const L = wkNotes(wk); return L.length ? tellPrev(L[0].p.n, tellShow(L[0].text), tag) : null; };
+  // priya: "nobody was told" after the owner tapped Tell Tam and it was on Tam's phone. Who still has a shift that week no
+  // note told them about (the day and its times are in a note they were sent).
+  const wkLeft = wk => { const has = (p, x) => tells().some(m => m.pid === p.id && (m.days || []).includes(x.date) && m.text.includes(tLong(x.start)+' to '+tLong(x.end)));
+    return !tellWks()[wk] ? [] : wkNotes(wk).filter(({p}) => sched().some(x => x.who === p.n && x.date >= today() && x.date >= wk && x.date < addDays(wk, 7) && !has(p, x))); };
+  const wkSay = wk => { const L = wkLeft(wk); return L.length === wkNotes(wk).length ? 'nobody was told' : 'not told yet: '+L.map(x => bareN(x.p.n)).join(', '); };
+  const wkBtn = wk => { const L = wkLeft(wk); return L.length === wkNotes(wk).length ? 'Tell everyone their new shifts' : 'Tell '+L.map(x => bareN(x.p.n)).join(' and ')+' their new shifts'; };
+  const wkPrev = (wk, tag) => { const L = wkLeft(wk).length ? wkLeft(wk) : wkNotes(wk); return L.length ? tellPrev(L[0].p.n, tellShow(L[0].text), tag) : null; };
   function tellWeek(wk){ const days = [...Array(7)].map((_, i) => addDays(wk, i));
-    const sent = [], nol = [];
-    wkNotes(wk).forEach(({p, text, dates}) => {
+    const sent = [], nol = [], wt = [];
+    (wkLeft(wk).length ? wkLeft(wk) : wkNotes(wk)).forEach(({p, text, dates}) => {
       // w27 (a04): "Sent to Marisol" when Marisol has no login to read it. Only someone with a login counts as sent.
       const wn = tellPost(p.n, text, dates);
-      if (wn){ wn.wk = wk; (payOf(p).email ? sent : nol).push(bareN(p.n)); }
+      if (wn){ wn.wk = wk; (reaches(p) ? sent : nol).push(bareN(p.n)); if (!reaches(p)){ wn.untold = true; if (loginState(p) === 'wait') wt.push(bareN(p.n)); } }
       tellQ.forEach(q => { if (q.who === p.n) q.lines = q.lines.filter(l => !(/^You work /.test(l) && days.some(d => l.includes(tellDay(d))))); }); });
+    // Round 2 (dev): the card also listed a shift outside this week ("You work Sat Jan 2"); it stayed behind as "Not told yet" next to "Sent to Gwen".
+    tellQ.forEach(q => { const more = q.lines.filter(l => /^You work /.test(l)); if (!more.length || !person(q.who)) return;
+      const n = tellPost(q.who, tellText(more), textDays(more.join(' '))), nm = bareN(q.who); q.lines = q.lines.filter(l => !more.includes(l));
+      if (n && !reaches(person(q.who))) n.untold = true; const L = reaches(person(q.who)) ? sent : nol; if (!L.includes(nm)) L.push(nm); });
     tellQ = tellQ.filter(q => q.lines.length); delete tellWks()[wk]; A.save();
     const and = L => L.length > 1 ? L.slice(0, -1).join(', ')+' and '+L[L.length - 1] : L[0];
     const msg = (sent.length ? 'Sent to '+and(sent)+'. Each sees their shifts at the top of Today until they tap Got it.' : nol.length ? '' : 'Nobody else has shifts left this week.')
-      +(nol.length ? (sent.length ? ' ' : '')+and(nol)+(nol.length > 1 ? ' have' : ' has')+' no login yet: print or text the schedule, or link their logins.' : '');
+      +(nol.length ? (sent.length ? ' ' : '')+and(nol)+(nol.length > 1 ? ' have' : ' has')+' no login yet: '+(wt.length === nol.length ? 'waiting for '+(S().tier === 'owner' ? 'your' : possess(ownerNm()))+' OK. Print or text the schedule until then.' : 'print or text the schedule, or link their logins.') : '');
     A.route(); if (nol.length) A.undoToast(msg, () => { location.hash = A.myRole === 'owner' || (!A.myRole && S().tier === 'owner') ? '#/logins' : '#/team'; }, 15000, 'Link their logins ›'); else toast(msg); }
   // w30 (a09): "Tell everyone" sat at the top of a long phone page. While anyone is not told, a bar stays at the bottom
   // of the screen, just above the tabs. It is the last thing on the page (room under it), so it never hides a button for good.
@@ -1450,24 +1515,26 @@
       const on = new Set([...seen].filter(b => b.isConnected).map(b => b.dataset.who)), all = tellQ.length > 0 && tellQ.every(q => on.has(q.who));
       bar.classList.toggle('tellbar-off', all); bar.setAttribute('aria-hidden', all ? 'true' : 'false'); });
     setTimeout(() => document.querySelectorAll('main .shifttell[data-who]').forEach(b => io.observe(b)), 0); };
-  const tellBar = wk => { const wkOn = !!tellWks()[wk], who = tellQ.map(q => bareN(q.who).split(' ')[0]); if (!wkOn && (!who.length || tellQ.every(waitCover))) return null;
+  const tellBar = wk => { const wkOn = wkLeft(wk).length > 0, who = tellQ.map(q => bareN(q.who).split(' ')[0]); if (!wkOn && (!who.length || tellQ.every(waitCover))) return null;
     const bar = tellBar0(wk, wkOn, who); if (!wkOn) barWatch(bar); return bar; };
   const tellBar0 = (wk, wkOn, who) => {
-    return h('div',{class:'tellbar',role:'region','aria-label':'Not told yet'}, h('span',{class:'small'}, wkOn ? 'New shifts: nobody was told yet.' : 'Not told yet: '+who.join(', ')+'.'),
+    return h('div',{class:'tellbar',role:'region','aria-label':'Not told yet'}, h('span',{class:'small'}, wkOn ? 'New shifts: '+wkSay(wk)+(/^nobody/.test(wkSay(wk)) ? ' yet.' : '.') : 'Not told yet: '+who.join(', ')+'.'),
       // w33 (a09): the words before the tap. Three or more would cover the page: the button opens the card with each one.
       wkOn ? wkPrev(wk) : who.length < 3 ? tellQ.map(q => tellPrev(q.who, tellSay(q))) : null,
       !wkOn && who.length > 2 ? h('button',{class:'btn sm tellbarbtn',type:'button',onclick:() => { const c = document.querySelector('main .tellcard'); if (c){ c.scrollIntoView({block:'start'}); const i = c.querySelector('input'); if (i) i.focus({preventScroll:true}); } }},'See their messages')
-        : h('button',{class:'btn sm tellbarbtn',type:'button',onclick:() => wkOn ? tellWeek(wk) : tellAll()}, wkOn ? 'Tell everyone their new shifts' : who.length > 1 ? 'Tell them' : 'Tell '+who[0])); };
+        : h('button',{class:'btn sm tellbarbtn',type:'button',onclick:() => wkOn ? tellWeek(wk) : tellAll()}, wkOn ? wkBtn(wk) : who.length > 1 ? 'Tell them' : 'Tell '+who[0])); };
   // w30 (a09): a Tell button stays on each changed shift until that person is told (a Give to no longer hides it)
   const tellBtns = s => [...new Set([s.who, s.out && s.out.who, s.coverFor].filter(Boolean))].map(n => tellQ.find(q => q.who === n && q.lines.some(l => l.includes(tellDay(s.date))))).filter(Boolean)
     .map(q => h('span',{class:'small'}, h('q',{class:'muted tellq'}, tellSay(q)), ' ', tellNoLog(q, true), h('button',{class:'linkbtn small shifttell',type:'button','data-who':q.who,onclick:() => tellSend(q)}, 'Tell '+bareN(q.who).split(' ')[0]+' ›')));
-  const tellWkCard = wk => !tellWks()[wk] ? null : h('div',{class:'card soft tellwk'}, h('p',null, h('b',null,'New shifts this week. '), 'Staff see them now, but nobody was told.'), wkPrev(wk),
-    h('button',{class:'btn sm tellall',type:'button',onclick:() => tellWeek(wk)},'Tell everyone their new shifts'));
+  const tellWkCard = wk => !wkLeft(wk).length ? null : h('div',{class:'card soft tellwk'}, h('p',null, h('b',null,'New shifts this week. '), 'Staff see them now, but '+wkSay(wk)+'.'), wkPrev(wk),
+    h('button',{class:'btn sm tellall',type:'button',onclick:() => tellWeek(wk)}, wkBtn(wk)));
   // the person's own notes: the one tapped in on a shared device, else this login's person
   const myTells = () => { if (!S().shifts || S().shifts.v !== 1) return []; const per = activeP() || (sharedDevice() ? null : mePerson());
     return per ? tells().filter(n => !n.seen && n.pid === per.id) : []; };
   function myTellCard(){ const l = myTells(); if (!l.length) return null;
-    return h('div',{class:'card handoff tellmine',role:'note'}, h('h2',null,'📅 Schedule change'),
+    // a first schedule is not a change: shifts they never had a note about before
+    const firstTime = n => isWkNote(n) ? !tells().some(m => m !== n && m.pid === n.pid && m.wk === n.wk && m.wk && m.at < n.at) : /^Schedule change: you work /.test(n.text);
+    return h('div',{class:'card handoff tellmine',role:'note'}, h('h2',null, l.every(n => /^When did you leave on /.test(n.text)) ? '🕐 A question about your hours' : l.every(n => /^(When did you leave on |Fixed: your clock-out)/.test(n.text)) ? '🕐 About your hours' : l.every(firstTime) ? '📅 Your schedule' : '📅 Schedule change'),
       l.slice(0, 3).map(n => h('div',{class:'tellnote'}, h('p',null, tellNote(n)), h('p',{class:'small muted'}, A.fmtTime(n.at)),
         h('button',{class:'btn sm',type:'button',onclick:() => { n.seen = new Date().toISOString(); A.save(); A.route(); }},'Got it'))));
   }
@@ -1692,6 +1759,7 @@
             h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, isMgr() && notTold(s) ? h('span',{class:'chip amber nottold'},'Not told yet') : null, isMgr() ? tellBtns(s) : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
             // Dec 27 (a08): who was out and who covered stays on the day
             s.who && (s.out || s.coverFor) ? h('span',{class:'small outnote'}, (s.out ? outText(s.out) : s.coverFor.replace(' (sample)','')+' out sick')+', covered by '+s.who.replace(' (sample)','')) : null,
+            isMgr() ? teenLong(s) : null,
             isMgr() && !s.who ? givePick(s) : null, isMgr() && s.who && s.id === gaveId ? noClockLate(person(s.who)) : null,
             isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button','aria-label':removeLabel(s)+' '+tShort(s.start)+' to '+tShort(s.end),onclick:()=>{ X().sched[S().site] = sched().filter(x => x.id !== s.id); coverKeep(s); const what = 'shift '+(s.who ? 'for '+s.who.replace(' (sample)','')+' ' : '')+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date); schedLog('Removed the '+what, 'rm', s.id); const tl = s.who && 'You no longer work '+tellSpan(s)+'.'; if (tl) tellOffer(s.who, tl, s.date); A.save(); A.route();
               // Dec 27 (a09): removing was silent. Say so, with Undo, like other saves.
@@ -1752,6 +1820,7 @@
       const ncSaid = savedNote ? savedWho : null; // fixw38: said by the form, so not again under Planned hours
       const justSaved = !!savedNote; // fixp3 (p07): after Save shift the form (and its Saved line) stays in view
       if (savedNote){ f.querySelector('.dupwarn').append(h('p',{class:'msg small savednote',role:'status'}, h('b',null, savedNote), lastShift.start ? ' Tick the days for the next one.' : ' Tick the days and type the times for the next one.'));
+        { const t = savedWho && lastShift.was && teenLong(Object.assign({}, lastShift.was, {who:savedWho})); if (t) f.querySelector('.dupwarn').append(t); }
         if (savedWho) f.querySelector('.dupwarn').append(noClockLate(person(savedWho))); savedNote = ''; savedWho = null; } // fixw38: waits for the PIN list
       // Wave 8 (zv322 #1): a redraw (a sync, or after a refused shift) put Day and Who back, and the next add went on the
       // wrong day as an open shift. Remember what is picked as it changes, so a redraw keeps it.
@@ -1860,7 +1929,9 @@
     const L = em && (logins || []).find(m => String(m.email).toLowerCase() === em);
     if (p.tier !== 'owner' && ((L && L.role === 'owner') || (em && A.myRole === 'owner' && em === String(A.myEmail || '').toLowerCase()))) return toast('That is the owner\'s login. Pick '+p.n.replace(' (sample)','')+'\'s own login.');
     const other = em && linkedTo(em); if (other && other !== p) return toast(em+' is already linked to '+other.n);
-    setPay(p, 'email', em || null); if (em && !p.left) delete p.loginOff; A.save();
+    setPay(p, 'email', em || null); if (em && !p.left) delete p.loginOff;
+    if (em && !L && logins && onServer() && S().tier === 'manager'){ askLogin(p, em); A.save(); toast('We asked '+ownerNm()+' to OK the login. The invite goes to '+em+' when they do.'); return A.route(); }
+    A.save();
     toast(em ? p.n.split(' ')[0]+' is linked. They clock in with one tap on their phone after they sign in.' : 'Login unlinked'); A.route();
   }
   // Wave 4 (zv264, zv286): the invite email failed or got lost, and Team had no way to send it again. The app can't see
@@ -1872,17 +1943,21 @@
     if (p.left || usedLogin(em) || punches().some(q => mine(q, p) && (q.via === 'phone' || q.outVia === 'phone'))) return null;
     const nm = p.n.replace(' (sample)',''), send = onServer() && A.myRole === 'owner' && A.sendInvite;
     return h('div',{class:'inviteagain'},
-      h('p',{class:'small muted'},'No clock-in from their phone yet, so they may not have signed in. Stuck? '+(send ? 'Send the invite again, or copy' : 'Copy')+' a message to text them.'),
+      h('p',{class:'small muted'},'No clock-in from their phone yet. Signed in already? Then there is nothing to do. Can\'t get in? '+(send ? 'Send the invite again, or copy' : 'Copy')+' a message to text them.'),
       h('div',{class:'row'},
         send ? h('button',{class:'btn quiet sm',type:'button',onclick:async e => { const b = e.currentTarget; b.disabled = true;
           const r = await A.sendInvite(em); b.disabled = false;
-          if (r && r.ok) toast(r.existed ? nm+' already has a login and can sign in now.' : 'Invite sent again to '+em+'.');
+          if (r && r.ok) toast(r.existed ? nm+' already has a login, so no email went out. Tap Copy invite message and text it: it says how to get in with an emailed code.' : 'Invite sent again to '+em+'.', {went:true});
           else if (A.showInviteTrouble) A.showInviteTrouble(em, nm); }},'Send invite again') : null,
         A.inviteText ? h('button',{class:'btn quiet sm',type:'button',onclick:e => A.copy(A.inviteText(em, nm), e.currentTarget)},'Copy invite message') : null));
   }
   // One line per person: linked or not, with the likely login one tap away when the names match.
   function loginLine(p, logins){
     const em = payOf(p).email;
+    const st = loginState(p), ow = ownerNm();
+    if (st) return h('div',{class:'small loginline'}, h('span',{class:'chip '+(st === 'wait' ? 'amber' : 'grey')+' loginwait'}, st === 'wait' ? S().tier === 'owner' ? 'Login waits for your OK' : 'Waiting for '+ow+' to OK the login' : 'No login yet'), ' ', em, ' ',
+      st === 'wait' && S().tier === 'owner' ? h('a',{href:'#/asked'},'Answer it ›') : h('button',{class:'linkbtn small',type:'button',onclick:()=>pickLogin(p, logins)},'Change'),
+      h('p',{class:'small muted'}, st === 'wait' ? 'Until then they clock in with their PIN on the store tablet. They can\'t sign in on their phone yet.' : 'They clock in with their PIN on the store tablet.'));
     if (em) return h('div',{class:'small loginline'}, h('span',{class:'chip calm'},'📱 Clocks in on own phone'), ' ', em, ' ',
       h('button',{class:'linkbtn small',type:'button',onclick:()=>pickLogin(p, logins)},'Change'), inviteAgain(p, em));
 // Wave 3 (zv272): the login was removed under Team logins but the person is still on the team.
@@ -1915,12 +1990,12 @@
   }
   // How people clock in at this store: one card, top of Team.
   function clockSetup(logins){
-    const ppl = active().filter(p => p.tier !== 'owner'), linked = ppl.filter(p => payOf(p).email).length, on = phoneAllowed();
+    const ppl = active().filter(p => p.tier !== 'owner'), linked = ppl.filter(hasLogin).length, waitN = ppl.filter(p => loginState(p) === 'wait').length, on = phoneAllowed();
     const c = h('section',{class:'card clocksetup','aria-label':'How people clock in'}, h('h2',null,'How people clock in'),
       h('div',{class:'grid g2'},
         h('div',null, h('b',null,'📱 Their own phone'), h('p',{class:'small'}, on ? 'One tap on Today, no PIN. For anyone whose login is linked below.' : 'Off: everyone uses the store tablet.')),
         h('div',null, h('b',null,'🔢 The store tablet'), h('p',{class:'small'},'Their PIN, always. Works for everyone, signed in or not.'))),
-      h('p',{class:'small'}, ppl.length ? linked+' of '+ppl.length+' people linked to a login.' : 'Add your team below.'),
+      h('p',{class:'small'}, ppl.length ? linked+' of '+ppl.length+' people linked to a login.'+(waitN ? ' '+waitN+' waiting for '+(S().tier === 'owner' ? 'your' : possess(ownerNm()))+' OK.' : '') : 'Add your team below.'),
       h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(on),onclick:()=>{ opts().phone = !on; A.save(); toast(on ? 'Phone clock-in is off: people use the store tablet' : 'Phone clock-in is on'); A.route(); }}, on ? 'Phone clock-in: on' : 'Phone clock-in: off')));
     if (helpNew()) c.append(h('p',{class:'small muted'},'Why both: phones mean nobody waits in line at the tablet or forgets their PIN, and each punch is tied to one login. The tablet covers anyone without a phone. Timesheets show which way each time came in.'));
     if (onServer() && logins === null) c.append(h('p',{class:'small muted'},'Could not load the login list right now. You can still type an email.'));
@@ -2003,8 +2078,14 @@
   if (window.SSAreas) SSAreas.needs.push(() => S().tier !== 'owner' ? [] : active().filter(p => oppLeft(p) && oppLeft(p) <= addDays(today(), 7))
     .map(p => ({t:'Opportunity wage ends '+fmtDay(oppLeft(p))+' for '+p.n.replace(' (sample)','')+': pay at least $7.25 from then', href:'#/team', area:'people'})));
   // w30 (a08): an owner line while Opening alone is empty (staff opening alone see only "Not filled in yet")
-  if (window.SSAreas) SSAreas.needs.push(() => S().tier !== 'owner' || !active().some(p => p.tier !== 'owner') || OPEN_F.some(([k]) => (((S().shifts || {}).openNote || {})[S().site] || {})[k]) ? []
-    : [{t:'Opening alone isn\'t filled in yet: how staff get in and who they call', href:'#/checklists', area:'people'}]);
+  // A manager saw that as "Do this next" until they made a first-days plan, which took its place (theo): then it is listed here.
+  if (window.SSAreas) SSAreas.needs.push(() => !(S().tier === 'owner' || (S().tier === 'manager' && A.rampOn && A.rampOn())) || !active().some(p => p.tier !== 'owner') || OPEN_MUST.some(([k]) => (((S().shifts || {}).openNote || {})[S().site] || {})[k]) ? []
+    : [{t:'Opening alone isn\'t filled in yet: how staff get in and who they call', href:'#/checklists/open', area:'people'}]);
+  // nina: nothing told the owner that nobody was on tomorrow. Only for a store that plans shifts (one in the last 7 days), on
+  // a day it is open by its posted hours.
+  if (window.SSAreas) SSAreas.needs.push(() => { if (S().tier !== 'owner' || !A.viewOn('schedule') || !(A.handbook && A.handbook.todayHours)) return [];
+    const d = addDays(today(), 1), L = sched().filter(s => s.who); if (!active().some(p => p.tier !== 'owner') || !openDays([d]).length || !A.handbook.todayHours(new Date(d+'T12:00:00'))) return [];
+    return L.some(s => s.date === d) || !L.some(s => s.date >= addDays(d, -8) && s.date < d) ? [] : [{t:'Nobody is on the schedule for tomorrow, '+DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d), href:'#/schedule', area:'people'}]; });
   // Anchor 18 (a12): a new clerk on the schedule this week who hasn't done the cash training. The owner hears before the shift.
   if (window.SSAreas) SSAreas.needs.push(() => { if (S().tier !== 'owner' || !A.drawerOn()) return [];
     const tr = (S().till || {}).trained || {}, done = n => Object.keys(tr).some(k => tr[k] && A.samePerson(k, n)), end = addDays(today(), 7);
@@ -2020,7 +2101,8 @@
     const which = fut.length ? '\n'+fut.sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start)).slice(0,6).map(s => '· '+shiftText(s)).join('\n')+(fut.length > 6 ? '\n· and '+(fut.length-6)+' more' : '') : '';
     const ask = now ? nm+' left the store?\n\n'+(last === 'now' ? 'This ends their login, phone clock-in and PIN right now' : 'Their last day was '+fmtDay(end)+'. This ends their login, phone clock-in and PIN now')+(shifts ? ', and '+shifts+(fut.length > 1 ? ' become' : ' becomes')+' uncovered:'+which : '.')+'\nTheir past hours and pay are kept.'
       : nm+' works through '+fmtDay(end)+'?\n\nTheir login, phone clock-in and PIN keep working through that day and end after it.'+(shifts ? ' '+shifts.replace(/^./, c => c.toUpperCase())+' after it '+(fut.length > 1 ? 'become' : 'becomes')+' uncovered now:'+which : '')+'\nTheir past hours and pay are kept. You can undo this on Team.';
-    if (!confirm(ask)) return;
+    if (!confirm((p.tier === 'owner' ? nm+' is an owner. They lose everything here, the owner\'s screens too. If you own the store together, talk first.\n\n' : '')+ask)) return;
+    if (p.tier === 'owner' && A.ownLog) A.ownLog({href:'#/team', t:'Marked '+nm+', an owner, as leaving'});
     fut.forEach(s => { s.gone = s.who; s.who = null; });
     let still = '';
     if (now){ still = await cutOff(p, logins); p.left = end; p.leftBy = A.me(); }
@@ -2109,11 +2191,21 @@
     el.after(f); (nm || inp).focus();
     return false;
   }
+  // Your own PIN first, before this device starts asking for one: else the person holding it is locked out of it. True when
+  // you have one (or are not on Team, where nothing can be set); otherwise it shows the step after el.
+  async function ownPinStep(el, ids, then){
+    const me = mePerson(); ids = ids || await pinIds(); if (!me || !ids || ids.includes(me.id)) return true;
+    document.querySelectorAll('.mgrpin').forEach(x => x.remove());
+    const f = h('div',{class:'card soft mgrpin ownpin'}, h('h2',null,'First, set your own PIN'),
+      h('p',null,'After this, the device asks for a PIN, and you don\'t have one yet. Without it you could not get back in here.'));
+    if (canPin(me)) f.append(pinBox(me, 'PIN set for ', () => { f.remove(); then(); })); else f.append(h('p',{class:'small'},'Ask the owner to set your PIN on Team.'));
+    f.addEventListener('click', e => { if (e.target.matches('.btn.quiet')) f.remove(); }); // Cancel in the PIN box closes the whole step
+    el.after(f); const i = f.querySelector('input'); if (i) i.focus(); return false; }
   // true, false, or null when it can't be checked (offline).
   const hasPin = (p, pins) => onServer() ? (pins ? pins.includes(p.id) : null) : !!p.pinHash;
   // w30 (a06): people with no PIN and no linked login can't clock in on the tablet. Listed before store mode goes on,
   // each with Set a PIN there; the owner gets a Needs you line. A PIN only: never a password on the tablet.
-  const noClock = pins => active().filter(p => p.tier !== 'owner' && hasPin(p, pins) === false && !(payOf(p).email && phoneAllowed()));
+  const noClock = pins => active().filter(p => p.tier !== 'owner' && hasPin(p, pins) === false && !(hasLogin(p) && phoneAllowed()));
   function noClockBox(){ const box = h('div',{class:'noclockbox'});
     pinIds().then(pins => { const L = pins ? noClock(pins) : []; if (!L.length) return;
       box.replaceChildren(h('div',{class:'msg warn noclock'}, h('b',null, L.length === 1 ? bareN(L[0].n)+' can\'t clock in on the tablet: no PIN.' : L.length+' people can\'t clock in on the tablet: no PIN.'),
@@ -2169,7 +2261,7 @@
       const big = old && n > 2*old ? money(n)+'/h is '+(Math.round(n/old*10)/10)+'x '+possess(nm)+' '+money(old)+'.'
         : old && n > 0 && n >= MINW && n < old/2 ? money(n)+'/h is less than half of '+possess(nm)+' '+money(old)+'.' : n > 75 ? money(n)+'/h is over $75 an hour.' : '';
       if (big && !confirm(big+' Save anyway?')) return no('Not saved. Change the pay, then tap Save pay.');
-      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '', tip.checked);
+      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? A.dayOf(p.added.at) : '', tip.checked);
       if (!ok) return no('Not saved. Change the pay, then tap Save pay.');
       const was = JSON.parse(JSON.stringify(payOf(p)));
       setRate(p, n, ok, from);
@@ -2198,6 +2290,15 @@
         o.x.undone = {by:(A.me && A.me()) || 'owner', at:new Date().toISOString()}; A.save(); A.route(); toast('Pay put back for '+o.p.n.replace(' (sample)','')+': '+money(rateOf(o.p))+'/h.'); }},'Undo') : null))));
   }
   if (window.SSAreas) SSAreas.needs.push(() => payTold().map(o => ({t:toldSay(o), href:'#/team', area:'people'})));
+  // Jan 2027: people already paid below the state's minimum (typed before the app knew the state, or kept after its
+  // question). One line, read-only. Not on the shared tablet, where each rate waits for a tap. Tipped pay has its own rule.
+  function lowPayLine(){ if (sharedDevice()) return null; const m = A.stateMinWage && A.stateMinWage(), min = Math.max(MINW, (m && m.r) || 0), st = m && m.r > MINW;
+    const L = active().filter(p => p.tier !== 'owner' && !payOf(p).tipped && !oppLeft(p) && rateOf(p) > 0 && rateOf(p) < min); if (!L.length) return null;
+    return h('p',{class:'msg warn lowpay'}, h('b',null, 'Below '+(st ? m.label+'\'s' : 'the federal')+' minimum wage of '+money(min)+': '), L.map(p => bareN(p.n)+' ('+money(rateOf(p))+')').join(', ')+'. ',
+      st ? (A.minWageNote() ? A.minWageNote()+' ' : '')+'Some teens, new hires or people who get tips may be paid less: check with '+A.laborOffice().name+'. ' : '', 'Tap Change pay under their name.'); }
+  // the cash quiz stops people who already know the drawer on their first day; only the owner can say so (till.js)
+  const trainedLine = () => { if (S().tier !== 'owner' || !A.drawerOn() || !A.tillTrainBadge || !A.VIEWS.cashtrain) return null;
+    return active().some(p => p.tier !== 'owner' && A.tillTrainBadge(p.n, p.tier)) ? h('p',{class:'small trainedline'}, 'Someone already knows how to count a cash drawer? ', h('a',{href:'#/cashtrain'}, 'Mark them as trained ›'), ' Otherwise they take a 5-minute quiz first.') : null; };
   const addDraft = {}; // Add someone, typed and not yet added (wave 8)
   // Dec 27 (a03): a redraw (a sync landing) emptied the PIN, so Add to team said "The PIN needs 4 to 6 digits". The PIN
   // waits in memory only (never saved) like the rest. All of it belongs to the person who typed it: it clears on the
@@ -2207,21 +2308,21 @@
   document.addEventListener('ss-lock', addDrop);
   // fixp15 (p33 #1): "Hired" on a candidate fills in Add someone (name, pay, first day, email), in memory only like a
   // typed draft; the PIN is always typed here. addJump: scroll to the form once.
-  let addJump = false;
+  let addJump = false, jumpSay = '';
   A.teamPrefill = o => { addDrop(); addFor = (A.me && A.me()) || S().tier; addJump = true;
-    ['n','rate','start','em'].forEach(k => { if (o && o[k] != null && o[k] !== '') addDraft[k] = String(o[k]); }); };
-  // fixp15 (p33 #8): owner only: a month of this person's scheduled hours with employer taxes and workers' comp, from
-  // the same true-cost math as the hiring sliders (Ripple). Weekly hours: the average of the weeks with their shifts,
+    jumpSay = o && o.from === 'logins' ? 'From Team logins: give them a PIN, then tap Add to team.' : '';
+    ['n','rate','start','em','tier'].forEach(k => { if (o && o[k] != null && o[k] !== '') addDraft[k] = String(o[k]); }); };
+  // fixp15 (p33 #8): owner only: a month of this person's scheduled hours with employer taxes (Ripple's pay for a year).
+  // Weekly hours: the average of the weeks with their shifts,
   // last week to three weeks ahead.
-  function monthCost(p){ const R = window.Ripple, rate = A.rateOn ? A.rateOn(p) : 0; if (!R || !R.employerCost || !(rate > 0)) return null;
+  function monthCost(p){ const R = window.Ripple, rate = A.rateOn ? A.rateOn(p) : 0; if (!R || !R.payYear || !(rate > 0)) return null;
     const w0 = weekStart(today()), wk = {};
     sched().filter(x => x.who && A.samePerson(x.who, p.n) && x.start && x.end && x.date >= addDays(w0, -7) && x.date < addDays(w0, 28)).forEach(x => {
       const mm = t => { const [a, b] = String(t).split(':'); return +a * 60 + (+b || 0); }, m = mm(x.end) - mm(x.start), k = weekStart(x.date); wk[k] = (wk[k] || 0) + (m > 0 ? m : m + 1440) / 60; });
     const ws = Object.values(wk); if (!ws.length) return null;
-    const hrs = ws.reduce((a, b) => a + b, 0) / ws.length, s = R.forState(Object.assign({}, R.DEFAULTS, S().ripple || {}));
-    if (s.suta == null) s.suta = R.RATES.suta * 100; // a state we have no rate for: the usual new-employer rate
-    const y = R.payYear(rate, hrs, 52), c = R.employerCost(0, y.year, s);
-    return {hrs, month:c.total / 12}; }
+    const hrs = ws.reduce((a, b) => a + b, 0) / ws.length, y = R.payYear(rate, hrs, 52);
+    // ns4 (sky): the same employer tax share as Timesheets, Weekly and Money ($477 here was 12.3% next to their 8.25%)
+    return {hrs, month:A.withTax(y.year / 12)}; }
   const costLine = p => { if (S().tier !== 'owner' || sharedDevice() || p.tier === 'owner') return null; let c = null; try { c = monthCost(p); } catch(e){}
     return c ? h('p',{class:'small muted teamcost'}, 'About '+money(Math.round(c.month)).replace(/\.00$/, '')+' a month with employer taxes ('+A.fmtHrs(c.hrs*60)+' a week scheduled)') : null; };
   window.addEventListener('hashchange', () => { if (!/^#\/team\b/.test(location.hash)) addPin = ''; }); // the PIN: only while on Team
@@ -2254,10 +2355,11 @@
       let weak = team().filter(p => p.pinWeak).map(p => p.id);
       if (onServer()) try { const r = await A.sb.rpc('pins_weak', {p_site:S().site}); weak = r.error ? [] : r.data || []; } catch(e){}
       if (onServer()) try { const r = await A.sb.rpc('list_members'); logins = r.error ? null : r.data || []; } catch(e){}
-      v.append(clockSetup(logins), noClockWeek());
+      loginsSeen(logins); A.add(v, loginToldCard(), A.hireTopAsk()); v.append(clockSetup(logins), noClockWeek());
       const told = payToldCard(); if (told) v.append(told);
+      { const bl = A.bringLink && !active().some(p => p.tier !== 'owner') && A.bringLink('Is your team in another system?', 'Bring in the file'); if (bl) v.append(bl); }
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
-      v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
+      v.append(h('div',{class:'card'}, h('h2',null,'Team'), lowPayLine(), trainedLine(), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
         h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, roleOf(p)+(rateOf(p) && !sharedDevice() ? ' · '+money(rateOf(p))+'/h' : '')),
         // Wave 8 (zv322 #6): on the shared tablet each rate waits for a tap, like "Show my pay".
         rateOf(p) && sharedDevice() ? h('details',{class:'teampay small'}, h('summary',null,'Show pay'), money(rateOf(p))+'/h'+(payNext(p) ? ' · '+payNext(p) : '')) : null,
@@ -2268,7 +2370,7 @@
         p.leaving ? goneShifts(p) : null,
         p.band === '16-17' && p.tier !== 'owner' ? h('p',{class:'small teenband'}, h('span',{class:'chip calm'},'Age 16 or 17'), ' '+TEENNOTE(), A.teenLink ? [' ', A.teenLink()] : null) : null,
         p.start && p.start > today() ? h('span',{class:'chip calm'},'First day '+fmtDay(p.start)) : null,
-        p.tier !== 'owner' ? loginLine(p, logins) : null,
+        p.tier !== 'owner' ? loginLine(p, logins) : null, recapOneLink(p),
         // Wave 3 (zv271): Set a PIN used a browser pop-up, and the list never said who has one. Same PIN box as Add someone.
         h('div',{class:'row'},
           hasPin(p, pins) === false ? h('span',{class:'chip amber nopin'},'No PIN yet') : hasPin(p, pins) ? h('span',{class:'chip calm pinset'},'PIN set ✓') : null,
@@ -2307,6 +2409,7 @@
       // Wave 7: a manager sees who waits for the owner's OK.
       const waits = teamAsks().filter(o => o.kind === 'add' && !o.done);
       if (waits.length && S().tier !== 'owner') v.append(h('div',{class:'card soft teamwait'}, h('b',null,'Waiting for the owner\'s OK'),
+        h('p',{class:'small'}, 'Not on the team yet, so no clock-in or shifts. Ask '+ownerNm()+' to open Asked of you in the app and tap "OK it". One tap, and they are on.'),
         h('ul',{class:'list'}, waits.map(o => h('li',null, o.t)))));
       // Wave 8 (zv319 #5, zv315 #8): a redraw (a row's PIN or Under 16, or the slow invite after Add) emptied what was
       // typed here, all but the box in use. It stays until that person is added (the PIN is never kept).
@@ -2322,10 +2425,13 @@
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16',onchange:e => { if (e.target.checked && f.elements.a1617.checked){ f.elements.a1617.checked = false; f.elements.a1617.dispatchEvent(new Event('change')); } }})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check '+(A.teenRule ? A.teenRule().nm : 'your state')+'\'s rules for that age)', A.teenLink ? h('span',{class:'small',style:'display:block'}, A.teenLink()) : null),
         h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'text',name:'rate',inputmode:'decimal'}))),
+        S().tier === 'owner' && A.taxState && !A.taxState().picked ? h('p',{class:'small muted askstate'}, 'The minimum wage depends on your state. ', h('a',{href:'#/bizinfo'}, 'Tell us your state ›')) : null,
         h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
-        h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
+        h('label',{class:'f'}, S().tier !== 'owner' && onServer() ? 'Their email (optional). '+ownerNm().replace(/^the/, 'The')+' OKs their login first; then the app emails them an invite. Until then they clock in with their PIN on the store tablet.' : 'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
-        h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true,value:addPin,oninput:e => { addPin = e.target.value; }})),
+        h('label',{class:'f'},'Their phone (optional; managers and the owner see it, to call or text about a shift)', kept(h('input',{type:'tel',name:'ph',maxlength:'40',autocomplete:'off'}))),
+        h('label',{class:'f'},'PIN (needed: 4 to 6 digits they pick)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true,value:addPin,oninput:e => { addPin = e.target.value; }})),
+        S().tier !== 'owner' ? h('p',{class:'small muted hiresay'}, (topRate() ? 'Pay up to '+money(topRate())+'/h: they join right away. Higher pay' : hireTop() == null && !staffPaid().length ? 'No staff pay is set yet, so anyone with pay' : 'Anyone with pay')+', or a new manager, waits for '+ownerNm()+' to OK it.') : null,
         ferr, h('button',{class:'btn',type:'submit'},'Add to team'));
       // Wave 7 (zv305 #6): a bad email stopped Add to team with no word. Say which box is wrong.
       // w33 (a01): said once, above Add to team (a toast and "Not saved" too made it three times)
@@ -2355,21 +2461,24 @@
         np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}; // wave 7: for the Changes list
         // Wave 7 (zv305 #2): a manager added a copy of themselves at $40/h. A new manager, or pay above the top staff
         // rate, waits for the owner's OK; the owner hears about anyone a manager adds.
+        const ph = String(d.get('ph') || '').trim();
         const nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start);
         if (!ok) return bad('Change the pay, then tap Add to team.');
         const what = nm+' as '+roleOf(np)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
-          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em, opp:ok.opp});
-          A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
+          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', Object.assign({kind:'add', np, rate, em, opp:ok.opp}, ph ? {ph} : {}));
+          A.save(); done(); A.route(); const top = topRate(), ow = ownerNm();
+          return toast(nm+' is not on the team yet. '+ow.charAt(0).toUpperCase()+ow.slice(1)+' has to OK it first: '+(MGR.includes(np.tier) ? 'a new manager always needs that' : top ? money(rate)+'/h is more than the '+money(top)+'/h you can offer without asking' : hireTop() == null && !staffPaid().length ? 'no staff pay is set yet' : 'that goes for anyone with pay')+'. We sent it. They tap "OK it" under Asked of you.'); }
         team().push(np);
-        setRate(np, rate, ok); if (em) setPay(np, 'email', em); addPin = '';
-        if (S().tier !== 'owner') teamNote(what+' was added to the team.');
+        setRate(np, rate, ok); if (em) setPay(np, 'email', em); addPin = ''; setPhone(np, ph);
+        const askIt = S().tier !== 'owner' && em && onServer() && !(logins || []).some(m => String(m.email).toLowerCase() === em);
+        if (askIt) askLogin(np, em, true); else if (S().tier !== 'owner') teamNote(what+' was added to the team.');
         A.save();
-        let L; try { L = await loginFor(np, em, logins); } catch(e2){ L = {msg:' Their login was not made ('+((e2 && e2.message) || e2)+'). Try again under Team logins.'}; }
+        let L; try { L = askIt ? {msg:' We asked '+ownerNm()+' to OK the login. The invite goes out when they do. Until then '+nm+' clocks in with their PIN on the store tablet.'} : await loginFor(np, em, logins); } catch(e2){ L = {msg:' Their login was not made ('+((e2 && e2.message) || e2)+'). Try again under Team logins.'}; }
         done(); A.route(); toast('Added '+nm+(rateOf(np) ? ', '+money(rateOf(np))+'/h' : '')+'.'+L.msg);
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
-      if (addJump){ addJump = false; f.querySelector('h2').after(h('p',{class:'msg small fromhire'}, 'From hiring: check the boxes, give them a PIN, then tap Add to team.')); setTimeout(() => { f.scrollIntoView({block:'start'}); f.elements.pin.focus({preventScroll:true}); }, 60); }
+      if (addJump){ addJump = false; f.querySelector('h2').after(h('p',{class:'msg small fromhire'}, jumpSay || 'From hiring: check the boxes, give them a PIN, then tap Add to team.')); setTimeout(() => { f.scrollIntoView({block:'start'}); f.elements.pin.focus({preventScroll:true}); }, 60); }
       v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
         h('p',{class:'small muted'},'After 5 wrong PINs for one name, that name waits 15 minutes, longer each time after. Everyone else can still tap in. After 5 typed with no name picked, PINs with no name wait a few minutes; names still work. After 15 in all, the whole tablet waits. '+(onServer() ? 'PINs are checked by the server and nobody can read them, not even you.' : 'In this test version, the count is kept in this browser.')),
         h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (!onServer()){ delete X().pinMiss; A.save(); return toast('Unlocked'); }
@@ -2464,13 +2573,13 @@
   let tickQ = Promise.resolve(); // ticks tapped fast run in order, one at a time
   // Round 56 (zv261, council r119 #13): a step that names a screen opens it (first one this person can open).
   const STEP_GO = [[/cash drawer|count the (cash )?drawer/i, ['till']], [/special.order|\bholds?\b|pickup/i, ['pickup']], [/\bmessages\b|\bnotes from the last shift/i, ['handoff']],
-    [/online orders/i, ['pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']]];
+    [/online orders/i, ['pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']], [/\bclock (in|out)\b/i, ['clock']]];
   const stepLinks = task => { const vs = [];
-    STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
+    STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k) && !(k === 'clock' && /^#\/(clock|kiosk)/.test(location.hash))); if (v && !vs.includes(v)) vs.push(v); });
     // Dec 27 anchor 11 (a12): "Check messages" is for reading the last shift's note, not writing one
     return vs.map(v => v === 'handoff' ? h('a',{class:'small cl-go',href:'#/handoff/read',onclick:e => e.stopPropagation()},' Notes from the last shift ›')
       // w28 (a10, a12): the closing drawer step opens the count-out, unfolded
-      : h('a',{class:'small cl-go',href:'#/'+v+(v === 'till' && /\bout\b/i.test(task) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
+      : h('a',{class:'small cl-go',href:'#/'+(v === 'clock' && kioskOn() ? 'kiosk' : v)+(v === 'till' && /\bout\b/i.test(task) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device (kept for the tab, so a reload doesn't ask again)
   const askOnce = key => { let was = clockAsked[key]; try { was = was || sessionStorage.getItem('ss-clockasked:'+key) === '1'; sessionStorage.setItem('ss-clockasked:'+key, '1'); } catch(e){} clockAsked[key] = true; return !was; };
   const onClockAs = who => punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), who));
@@ -2486,19 +2595,21 @@
     return Object.keys(done).find(k => k !== part+i && k.startsWith(part) && done[k] && done[k].t === L[i] && !(L[+k.slice(part.length)] === L[i])) || ''; }
   const freeId = (done, part, i) => { let n = i; while (done[part+n]) n += 1000; return part+n; }; // its place, or a free one when an older step's tick sits there
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
-    return {done:L.filter((t,i) => !stepOff(t) && tickId(done, part, i)).length, total:L.filter(t => !stepOff(t)).length}; }
+    return {done:L.filter((t,i) => !stepOff(t) && !ownStep(t) && tickId(done, part, i)).length, total:L.filter(t => !stepOff(t) && !ownStep(t)).length}; }
   // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
   // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept here: it goes in Door codes (doors.js).
   // Not every store has an alarm, so the fields say "if any".
   const OPEN_F = [['key','How you get in: which door, key or door code (where the key is, or who has it)'],['panel','Alarm: where the panel is and how many seconds you have, or "No alarm"'],
     ['code','How you get any code (never the code itself here: it goes in Door codes)'],['text','Who to text if something is wrong, and their number'],
+    ['water','Where the water shuts off (the main valve), if a pipe breaks or a toilet runs over'],
     ['solo','If you can\'t get in (or an alarm goes off)']];
+  const OPEN_MUST = OPEN_F.filter(([k]) => k !== 'water'); // the water line alone does not get anyone in
   // Wave 10 (zv336 #4): on the store tablet with nobody tapped in, a customer at the counter could read the owner's and
   // managers' cell numbers. They show once someone taps their name and PIN.
   const pinHide = () => !!(A.sharedTablet && A.sharedTablet() && !A.whoNow());
   A.pinHideNote = () => h('p',{class:'small muted pinhid'}, 'Who to text: their numbers show after you tap your name and PIN. ', h('a',{href:'#/kiosk'},'Tap in ›'));
   function openingAlone(){
-    const all = X().openNote = X().openNote || {}, n = all[S().site] || {}, has = OPEN_F.some(([k]) => n[k]), hid = pinHide() && !!n.text;
+    const all = X().openNote = X().openNote || {}, n = all[S().site] || {}, has = OPEN_MUST.some(([k]) => n[k]), hid = pinHide() && !!n.text;
     // w30 (a08): not filled in, staff read the box's prompts as if they were answers. The summary says so even folded,
     // with the owner's emergency number when the owner gave one for staff (I'm away), never to a tablet nobody tapped in on.
     const own0 = S().tier === 'owner', ph = !pinHide() && ((((S().handbook || {})[S().site] || {}).away || {}).phone || '').trim();
@@ -2552,6 +2663,8 @@
     A.knowAsk(q, {auto:true, stillPid:p.id}); if (A.pushOut) A.pushOut('ownerq', 'A question for the owner', q.slice(0, 120), '#/teach'); };
   function stillOn(who){
     let L = punches().filter(p => !p.out && p.in && !A.samePerson(whoOf(S().site, p), who));
+    // Round 4 (omar): "Did Kit leave?" in the middle of Kit's shift. Someone planned to work later today is asked about after that.
+    { const d = new Date(), m = d.getHours()*60 + d.getMinutes(); L = L.filter(p => staleOpen(p) || !sched().some(s => s.date === today() && s.who && A.samePerson(s.who, whoOf(S().site, p)) && (tmin(s.end) > m || tmin(s.end) <= tmin(s.start)))); }
     if (!L.length) return null;
     const nm = p => whoOf(S().site, p).replace(' (sample)','');
     // fixp14 (p32): front desk and leads no longer see even the no-name line ("noise on a hard day"); the owner is still
@@ -2697,18 +2810,26 @@
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:send},'Send my stop time'),
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { stopDraft = null; const b = row.nextElementSibling; if (b && b.classList.contains('cl-clockbox')) b.remove(); }},'Cancel'))); }
   let clIds = 0;
+  // Jan 2027: "until tomorrow" on a night before a closed day. The next day the posted hours say open, else "we're next open".
+  const nextOpenSay = () => { const T = A.handbook && A.handbook.todayHours; if (T) for (let i = 1; i < 8; i++){ const d = addDays(today(), i), o = T(new Date(d+'T12:00:00'));
+      if (o && o.close > o.open && !(A.storeShut && A.storeShut(d))) return i === 1 ? 'tomorrow' : new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'long'}); }
+    return 'we\'re next open'; };
   function checklistCard(who, noStill){ // noStill: the clock card above already says who is still on the clock
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
     if (regStep() && A.daySales.typed(d, addDays(d, 1), S().site).length) autoTick('close', REG_RE, who);
     // pass 3 (p05): a clock-in kept on the device and turned down later (clock looked off) kept its "Clock in" tick. The
     // tick follows the real punch: no clock-in today for that person, no tick (a time fix sent keeps it, marked fix).
-    Object.keys(done).forEach(k => { const t = done[k]; if (t && t.auto && !t.fix && /\bclock in\b/i.test(t.t || '') && !punches().some(p => dayOf(p.in) === d && (A.samePerson ? A.samePerson(p.who, t.by) : p.who === t.by))){ delete done[k]; A.save(); } });
+    // Jan 2027: a Front desk login (the store tablet's too) is not sent other people's finished hours, so Jo's "Clock in" came
+    // off when Jo went home (6/7, then 5/7). There only the login's own tick is checked.
+    const hidden = t => lowHere() && !(mePerson() && A.samePerson(mePerson().n, t.by));
+    if (outTickOff()) A.save();
+    Object.keys(done).forEach(k => { const t = done[k]; if (t && t.auto && !t.fix && !hidden(t) && /\bclock in\b/i.test(t.t || '') && !punches().some(p => dayOf(p.in) === d && (A.samePerson ? A.samePerson(p.who, t.by) : p.who === t.by))){ delete done[k]; A.save(); } });
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
     const card = h('div',{class:'card'}, h('h2',null,'Today\'s checklist'));
     const needPhoto = !!(person(who) || {}).photoProof; // on only for someone with a documented performance issue
     card.append(h('div',{class:'seg',role:'group','aria-label':'Which checklist'}, Object.keys(PARTS).map(k => { const c = checkCount(k);
       return h('button',{type:'button','data-part':k,'aria-pressed':String(k === part),class:k === part ? 'on' : null,onclick:()=>{ partPick = k; clJumpAt = 0; A.route(); }}, PARTS[k]+' '+c.done+'/'+c.total); })));
-    const c = checkCount(part), doneText = c => c.total && c.done === c.total ? 'All '+c.total+' done. Thank you!' : c.done+' of '+c.total+' done';
+    const c = checkCount(part), doneText = c => c.total && c.done === c.total ? 'All '+c.total+' done. '+(part === 'close' && steps.some((t, i) => ownStep(t) && !tickId(X().checks[key] || {}, part, i)) ? 'One more for you: today\'s sales.' : 'Thank you!') : c.done+' of '+c.total+' done'+(steps.some((t, i) => ownStep(t) && tickId(X().checks[key] || {}, part, i)) ? ', and your own step (sales typed) ✓' : '');
     card.append(h('div',{class:'cl-progress'}, h('b',null, doneText(c)),
       part === 'close' && A.VIEWS.handoff && A.viewOn('handoff') ? h('a',{class:'btn ghost sm',href:'#/handoff'},'🔁 Note for the next shift') : null,
       h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+(c.total ? Math.round(100*c.done/c.total) : 0)+'%'}))));
@@ -2826,7 +2947,7 @@
       // The last-customer step carries the closing time and the words to say (round 5: a nervous closer had neither).
       const lastCust = /^last customer/i.test(task) ? (() => { const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours();
         const at = hr && hr.close != null ? ' Closes at '+tShort(String(Math.floor(hr.close/60)).padStart(2,'0')+':'+String(hr.close%60).padStart(2,'0'))+'.' : '';
-        return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until tomorrow."'); })() : null;
+        return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until '+nextOpenSay()+'."'); })() : null;
       const trainB = !x && DRAWER_STEP.test(task) && !bossHere() && A.tillTrainBadge ? A.tillTrainBadge(who, (person(who) || {}).tier, part === 'close') : null; // anchor 12 (a10); fixw36: "Before close" on the closing list
       if (trainB) trainB.addEventListener('click', e => e.stopPropagation());
       // fixp2 (p06): the tick box is named by its step only, not by the links and notes after it
@@ -2900,8 +3021,11 @@
         : h('button',{class:'btn quiet sm',type:'button','aria-label':'Done: '+t,onclick:done},'Done');
       if (own.tagName === 'A') own.setAttribute('aria-label', own.textContent.replace(' ›', '')+': '+t); // fixw36 (a12): each button names its step
       r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button','aria-label':'Leave for the owner: '+t,onclick:left},'Leave for the owner'))); return r; };
-    const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'Tap Done or Leave for the owner, then clock out.'),
-      ...L.map(row), h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { const w = held.where; stepsHeld = null; box.remove(); after(w); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => { stepsHeld = null; box.remove(); }},'Not yet')));
+    const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, // Jan 2027: Sam tapped Clock out, this box opened lower down, and Sam went home still clocked in. That comes first now.
+      h('p',{class:'big stillin'}, h('b',null, 'You are still clocked in.')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { const w = held.where; stepsHeld = null; box.remove(); after(w); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => { stepsHeld = null; box.remove(); }},'Not yet')),
+      h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'You can tap Done or Leave for the owner first.'),
+      ...L.map(row));
     const held = stepsHeld = {per, box, where, at:Date.now()};
     where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30);
   }
@@ -2971,7 +3095,7 @@
     h('li',null, A.loginRole === 'owner' ? 'Add a login under Team logins: a name like "Store tablet", level '+A.tierName('staff')+', and an email you can open that nobody else signs in with. (With Gmail, you can put +tablet before the @ in your own address.)'
       : 'Ask the owner to add a login under Team logins: a name like "Store tablet", level '+A.tierName('staff')+', and an email you can open.'),
     h('li',null,'On this tablet, sign out, then sign in with that email and the code it gets.'),
-    h('li',null,'Open Store mode again. Everyone taps in with their PIN, the same as now.'));
+    h('li',null,'Store mode opens there by itself. Tap "Make this the store tablet". When you see "Who\'s working?", it is done: everyone taps in with their PIN.'));
   function ownLoginStep(v){
     const lvl = A.tierName(A.loginRole), useMine = h('button',{class:'linkbtn useownlogin',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); };
       if (await mgrPinStep(at.closest('.row'), go)) go(); }},'Use my login on this tablet anyway');
@@ -2988,7 +3112,7 @@
       const how = card.querySelector('ol'), better = how && how.previousElementSibling;
       if (better) better.replaceWith(h('p',{class:'deskhave'}, h('b',null,'You already made its login: '), (m.name ? m.name+' ('+m.email+')' : m.email)+'. Now sign in with it on this tablet.'));
       if (how) how.replaceWith(h('ol',{class:'small'}, h('li',null,'On this tablet, sign out, then sign in with '+m.email+' and the code it gets.'),
-        h('li',null,'Open Store mode again. Everyone taps in with their PIN, the same as now.')));
+        h('li',null,'Store mode opens there by itself. Tap "Make this the store tablet". When you see "Who\'s working?", it is done: everyone taps in with their PIN.')));
       mk.remove(); out.className = 'btn'; out.textContent = 'Sign me out here'; });
   }
   // One time, for one tap-in: the owner has seen it, and the device remembers.
@@ -3018,9 +3142,10 @@
           h('p',null,'On this device, everyone taps in with their PIN to clock in, see the checklist and jot down what a customer wants.'),
           h('p',null,'Money, pay and team screens lock behind a manager\'s PIN here, so it is safe to leave out on the counter. Your own phone doesn\'t need this: you clock in from Today.'),
           h('div',{class:'row'},
-            h('button',{class:'btn',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); };
-              if (await mgrPinStep(at.closest('.row'), go)) go(); }},'Make this the store tablet'),
-            h('a',{class:'btn ghost',href:'#/home'},'Not this device')), noClockBox()));
+            h('button',{class:'btn',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); if (A.tabletLogin()) toast('All set: this is the store tablet now. Everyone taps their name, then their PIN.'); };
+              if (await mgrPinStep(at.closest('.row'), go) && await ownPinStep(at.closest('.row'), null, go)) go(); }},'Make this the store tablet'),
+            A.tabletLogin() ? null : h('a',{class:'btn ghost',href:'#/home'},'Not this device')),
+          A.tabletLogin() ? h('p',{class:'small muted'},'You are signed in with the store tablet\'s own login. Not the store tablet? Tap Sign out in the menu, then sign in as yourself.') : null, noClockBox()));
       return;
     }
     if (!once && !markedShared()) setKiosk(true);
@@ -3126,7 +3251,9 @@
         // some: someone (Front desk) has a PIN, so the "not set up yet" box with its own button isn't shown
         const noMgrPin = some => { exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
           if (some && loginMgr()) exits.prepend(ownPinBtn()); };
+        // lib/idle.js: locked here, on a login of the lowest level, the tablet stays signed in overnight (7 days, not 12 hours)
         if (onServer()) pinIds().then(ids => { // null: can't tell, so no way out without a PIN
+          if (ids && window.SSIdle && SSIdle.storeLocked) SSIdle.storeLocked(A.sb, !S().kioskWho && team().some(p => !p.left && MGR.includes(p.tier) && ids.includes(p.id)));
           if (ids && !team().some(p => MGR.includes(p.tier) && ids.includes(p.id))) noMgrPin(team().some(p => !p.left && ids.includes(p.id)));
         }).catch(() => {});
         else if (!team().some(p => MGR.includes(p.tier) && p.pinHash)) noMgrPin(team().some(p => !p.left && p.pinHash));
@@ -3276,8 +3403,9 @@
     const one = (k, a, b, at) => !a ? k+' added: '+t(b, at)+' (was missing)' : !b ? k+' taken off (was '+t(a, at)+')' : k+' changed: '+t(a, b)+' → '+t(b, a);
     // fixw38 (anchor 26, a06): "Not a real shift" and "Counted again", each with who, when and why
     const nr = (p.notRealLog || []).map(x => (x.on ? 'Not a real shift (not in pay)' : 'Counted in pay again')+', by '+String(x.by || '?').replace(/ \(sample\)$/,'')+', '+A.fmtDate(x.at).replace(/, \d{4}$/,'')+(x.why ? ': '+x.why : ''));
-    return ad.concat(nr, E.map((e, i) => { const was = e.was || {}, now = i + 1 < E.length ? (E[i+1].was || {}) : {in:p.in, out:p.out}, ch = [];
-      if (was.in !== now.in) ch.push(one('Clock-in', was.in, now.in, now.out || was.out));
+    // a clock-out at its own start was never a real one (shutOpen): "added", not "changed: 9:50 AM to 6:05 PM" (hal)
+    return ad.concat(nr, E.map((e, i) => { const was0 = e.was || {}, was = was0.out && was0.out === was0.in ? {in:was0.in, out:null} : was0, now = i + 1 < E.length ? (E[i+1].was || {}) : {in:p.in, out:p.out}, ch = [];
+      if (was.in !== now.in && !(was.in && now.in && was.in.slice(0, 16) === now.in.slice(0, 16))) ch.push(one('Clock-in', was.in, now.in, now.out || was.out));
       if (was.out !== now.out) ch.push(one('Clock-out', was.out, now.out, now.in || was.in));
       return (ch.join('; ') || 'No time change')+', by '+String(e.by || '?').replace(/ \(sample\)$/,'')+', '+A.fmtDate(e.at).replace(/, \d{4}$/,'')+(e.why ? ': '+e.why : ''); }));
   }
@@ -3336,26 +3464,114 @@
     if (A.pushOut && !quiet) A.pushOut('ownerq', 'Team change', t.slice(0, 120), '#/asked');
     return o;
   }
-  const topRate = () => Math.max(0, ...active().filter(p => !MGR.includes(p.tier)).map(rateOf));
+  // Round 4 (omar): the owner's own number wins, also when it is lower than what someone is paid now ("saved 16", and the
+  // line still said $18). With no number yet: the highest staff pay, but not pay the owner OK'd for one person only (okOnce).
+  const staffPaid = () => active().filter(p => !MGR.includes(p.tier) && rateOf(p) > 0);
+  const topRate = () => { const set = hireTop(); return set != null ? set : Math.max(0, ...staffPaid().filter(p => !payOf(p).okOnce).map(rateOf)); };
+  // New store (theo): with no staff pay yet, every clerk a manager added waited for the owner. The owner says once the most
+  // a manager can start someone at. Kept in pay.setLog, which the server lets only the owner change. null: not asked yet.
+  function hireTop(){ const L = PAY().setLog, e = (Array.isArray(L) ? L : []).filter(x => x && x.hireSite === S().site).pop(); return e ? +e.hireTop || 0 : null; }
+  function setHireTop(n){ if (S().tier !== 'owner') return; A.ownLog({href:'#/team', hireSite:S().site, hireTop:n,
+    t:n ? 'Managers can add staff at up to '+money(n)+'/h without asking' : 'Managers ask the owner before adding staff with pay'}); }
+  // The owner's question, on Team and in Quick start, once someone is a manager and no staff pay is set. null: nothing to ask.
+  let hireEdit = false;
+  A.hireTopAsk = () => { if (S().tier !== 'owner' || !S().shifts || S().shifts.v !== 1) return null;
+    const m = active().filter(p => p.tier === 'manager').map(p => bareN(p.n)), was = hireTop(); if (!m.length) return null;
+    const who = m.length === 1 ? m[0] : 'a manager';
+    if (was != null && !hireEdit) return h('p',{class:'small hiretopset'}, was ? (m.length === 1 ? who : 'A manager')+' can add staff at up to '+money(was)+'/h without asking you. ' : (m.length === 1 ? who : 'A manager')+' asks you before adding staff with pay. ',
+      h('button',{class:'linkbtn small',type:'button',onclick:() => { hireEdit = true; A.route(); }},'Change'));
+    if (was == null && topRate() > 0 && !hireEdit) return h('p',{class:'small hiretopset'}, (m.length === 1 ? who : 'A manager')+' can add staff at up to '+money(topRate())+'/h without asking you (the most you pay staff now). ',
+      h('button',{class:'linkbtn small',type:'button',onclick:() => { hireEdit = true; A.route(); }},'Change'));
+    const i = h('input',{type:'text',name:'hiretop',inputmode:'decimal',placeholder:'15.00',value:was || ''}), err = h('p',{class:'msg err small',role:'alert',hidden:true});
+    const save = n => { setHireTop(n); hireEdit = false; A.save(); A.route(); toast(n ? 'Saved. '+(m.length === 1 ? who : 'A manager')+' can add staff at up to '+money(n)+'/h. Higher pay, or another manager, comes to you first.' : 'Saved. You OK each new person with pay.'); };
+    return h('form',{class:'card soft hiretop',onsubmit:e => { e.preventDefault(); const n = A.amt(i.value); if (!(n > 0)){ err.textContent = 'Type an hourly pay, like 15.00, or tap Ask me each time.'; err.hidden = false; return i.focus(); } save(n); }},
+      h('h2',null,'How much can '+who+' pay a new person?'), h('p',{class:'small'},'Up to this pay, '+who+' can add staff without you. Above it, or for a new manager, you OK it first.'),
+      h('label',{class:'f'},'Most an hour, in $', i), err, h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save'), h('button',{class:'btn ghost sm',type:'button',onclick:() => save(0)},'Ask me each time'))); };
+  // kept on their HR file (managers and the owner), where Text and Call already read it
+  const setPhone = (p, ph) => { if (!ph) return; const s = S(); s.hr = s.hr || {}; s.hr.people = s.hr.people || {}; (s.hr.people[p.id] = s.hr.people[p.id] || {}).phone = ph; };
+  const ownerNm = () => { const o = active().filter(p => p.tier === 'owner'); return o.length === 1 ? bareN(o[0].n) : 'the owner'; };
   async function teamDecide(o, yes){
     if (S().tier !== 'owner') return toast('Only the owner OKs this.');
+    if (o.kind === 'login') return loginDecide(o, yes);
     if (o.kind === 'add' && yes && !team().some(p => p.id === o.np.id)){
       // The name may have been taken while this waited: two people under one name mix up hours and pay.
       if (nameTaken(o.np.n)) return toast('There is already a '+o.np.n+' on the team. Turn this down and ask for a last initial, so their hours and pay stay apart.');
-      team().push(o.np); setRate(o.np, o.rate || 0, o); if (o.em) setPay(o.np, 'email', o.em); }
+      const over1 = !MGR.includes(o.np.tier) && o.rate > topRate(); // this OK is for this person: it moves no limit
+      team().push(o.np); setRate(o.np, o.rate || 0, o); if (over1) setPay(o.np, 'okOnce', true); if (o.em) setPay(o.np, 'email', o.em); setPhone(o.np, o.ph); }
     Object.assign(o, {done:o.kind === 'note' ? 'seen' : yes ? 'ok' : 'no', doneAt:new Date().toISOString()});
     A.save(); A.route();
     if (o.kind === 'note') return toast('Marked seen.');
     const nm = o.np.n.replace(' (sample)','');
     if (!yes) return toast('Turned down. '+nm+' is not on the team.');
     const L = o.em ? await loginFor(o.np, o.em, null) : {msg:''}; toast('OK\'d. '+nm+' is on the team now.'+L.msg);
+    if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name);
   }
+  // Round 4 (omar, kit): a manager typed Kit's email, the app said the login was made, and Kit could not get in: only the
+  // owner makes logins. Now the owner gets one row, "Send the invite?", and everyone reads the login as waiting until then.
+  // {kind:'login', pid, em}; the level comes from Team when the owner reads it, never from the ask.
+  const loginAsks = p => p ? teamAsks().filter(o => o.kind === 'login' && o.pid === p.id && o.em === String(payOf(p).email || '').toLowerCase()) : [];
+  // 'wait': the owner has not answered; 'no': they said not now; '': nothing stands in the way
+  const loginState = p => { const o = loginAsks(p)[0]; return !o ? '' : !o.done ? 'wait' : o.done === 'no' ? 'no' : ''; };
+  const askLogin = (p, em, added) => { teamAsks().forEach(o => { if (o.kind === 'login' && o.pid === p.id && !o.done) Object.assign(o, {done:'old', told:true}); });
+    teamNote(bareN((A.me && A.me()) || 'A manager')+(added ? ' added ' : ' asks for a login for ')+bareN(p.n)+(added && rateOf(p) ? ' at '+money(rateOf(p))+'/h' : '')+'. Send the invite?', {kind:'login', pid:p.id, em}); };
+  // What the owner read is what is made: if the level or the email changed since this row was drawn, it is shown again first.
+  const loginRow = o => { const p = active().find(x => x.id === o.pid); if (!p || p.tier === 'owner') return null; const nm = bareN(p.n), lvl = p.tier, em = o.em;
+    return h('li',{class:'okrow teamok loginask'}, h('span',{class:'small muted'}, bareN(o.by)+' · '+A.fmtTime(o.at)),
+      h('p',null, o.t), h('p',{class:'small'}, 'It makes '+possess(nm)+' login as '+A.tierName(p.tier)+' and emails the invite to '+o.em+'.'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:e => { const pn = active().find(x => x.id === o.pid), on = teamAsks().find(x => x.id === o.id) || o;
+          if (!pn || pn.tier !== lvl || on.em !== em){ A.route(); return toast('This changed since you opened it. Read it again, then tap.'); }
+          e.currentTarget.disabled = true; teamDecide(on, true); }},'Send the invite'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, false)},'Not now'))); };
+  async function loginDecide(o, yes){
+    const p = active().find(x => x.id === o.pid), end = d => { Object.assign(o, {done:d, doneAt:new Date().toISOString()}); A.save(); A.route(); };
+    if (!yes || !p){ end('no'); return toast(p ? 'OK, no login for '+bareN(p.n)+' now. You can add it later under Team logins.' : 'That person is not on the team any more.'); }
+    const r = onServer() ? await A.makeLogin({email:o.em, role:p.tier, name:p.n}) : {ok:true};
+    if (!r.ok && r.step === 'login'){ A.route(); return toast('The login was not made: '+r.error); }
+    if (!r.ok) o.trouble = true;
+    end('ok'); const nm = bareN(p.n);
+    if (A.pushOut) A.pushOut('team', 'Team change', 'The login for '+nm+' is ready', '#/team');
+    if (!r.ok && A.showInviteTrouble) return A.showInviteTrouble(o.em, nm);
+    toast(r.existed ? nm+' already has a login, so no email went out. They open the store\'s link and type their email.' : 'Done. The invite went to '+o.em+'.', {went:!r.existed});
+  }
+  // A login the owner made another way (Team logins) closes its ask.
+  const loginsSeen = logins => { let n = 0; (logins || []).forEach(m => teamAsks().forEach(o => { if (o.kind === 'login' && o.em === String(m.email).toLowerCase() && (!o.done || o.done === 'no')){ Object.assign(o, {done:'ok', doneAt:new Date().toISOString()}); n++; } })); if (n) A.save(); };
+  // What the owner answered, for the manager who asked: a line on Today and a card on Team until they tap Got it.
+  const loginTold = () => S().tier === 'manager' && S().shifts && S().shifts.v === 1 ? teamAsks().filter(o => /^(add|login)$/.test(o.kind) && /^(ok|no)$/.test(o.done) && !o.told && o.doneAt > new Date(Date.now() - 7*864e5).toISOString() && A.samePerson(o.by || '', meName() || (A.me && A.me()) || '')) : [];
+  const toldAns = o => { const p = o.kind === 'login' ? team().find(x => x.id === o.pid) : o.np, nm = bareN(p ? p.n : 'They'), ow = ownerNm(), Ow = ow.charAt(0).toUpperCase()+ow.slice(1);
+    return o.kind === 'add' ? Ow+(o.done === 'ok' ? ' OK\'d '+nm+': they are on the team now' : ' turned down adding '+nm+'. They are not on the team')
+      : o.done === 'no' ? Ow+' said not now to a login for '+nm+'. They clock in with their PIN on the store tablet'
+      : o.trouble ? possess(nm)+' login is made, but the invite email did not go out. Copy the invite message on Team and text it'
+      : possess(nm)+' login is ready. The invite went to '+o.em; };
+  if (window.SSAreas) SSAreas.needs.push(() => loginTold().map(o => ({t:toldAns(o), href:'#/team', area:'people'})));
+  function loginToldCard(){ const L = loginTold(); return L.length ? h('div',{class:'card loginready'}, h('h2',null,'The owner answered'), h('ul',null, L.map(o => h('li',null, toldAns(o)+'. ',
+    h('button',{class:'btn quiet sm',type:'button',onclick:() => { o.told = true; A.save(); A.route(); }},'Got it'))))) : null; }
+  // A start with no stop, for someone still working: a clock-in from that time, or the running one moved back to it. The
+  // owner had no way to OK it: Timesheets asked for a stop time. '' = done, else why not.
+  function startFor(per, at, why){
+    const by = (A.me && A.me()) || S().tier, now = new Date().toISOString(), nm = per.n.replace(' (sample)',''), open = openPunch(per);
+    if (at > now) return 'That start time has not come yet.';
+    const clash = punches().find(pu => mine(pu, per) && pu !== open && !notOff(pu) && pu.out && pu.out > at);
+    if (clash) return nm+' already has a clock-in then ('+A.fmtTime(clash.in)+'). Use Fix times on it on Timesheets.';
+    if (open){ (open.edits = open.edits || []).push({at:now, by, was:{in:open.in, out:open.out}, why}); open.in = at; }
+    else punches().push({id:uid(), pid:per.id, who:per.n, in:at, out:null, brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by, at:now, why}});
+    if (A.timeFixDone) A.timeFixDone(per.n, 'Your start today is '+clockT(at)+'. You are clocked in.');
+    A.save(); toast(nm+' is clocked in since '+clockT(at)+'. They clock out as usual.'); return ''; }
+  // For Asked of you (knowhow.js): "I started at 9:40 AM" today, with no stop time, from someone else: one tap OKs it.
+  A.startOK = a => { const m = /\bI started at (\d{1,2}:\d\d [AP]M)\b/.exec(a.q || ''), t = m && tmins(m[1]);
+    if (!m || a.noPin || /\bstopped at\b|TIME FIX: This is /.test(a.q) || !isMgr() || !S().shifts || S().shifts.v !== 1 || fixDayOf(a) !== today()) return null;
+    const ps = active().filter(p => A.samePerson(p.n, a.by)), per = ps.length === 1 ? ps[0] : null; if (!per || selfPunch({pid:per.id, who:per.n})) return null;
+    const d = new Date(today()+'T00:00:00'); d.setHours(Math.floor(t / 60), t % 60); const at = d.toISOString(), open = openPunch(per);
+    if (d > new Date() || open && (staleOpen(open) || open.in <= at) || punches().some(pu => pu !== open && mine(pu, per) && pu.out && pu.out > at)) return null;
+    return h('div',{class:'row startok'}, h('button',{class:'btn sm',type:'button',onclick:() => { const e = startFor(per, at, 'Asked by '+bareN(per.n)+', OK by '+bareN((A.me && A.me()) || S().tier)); if (e) return toast(e); if (!a.done){ Object.assign(a, {reply:'OK\'d: you started at '+m[1]+'.', repliedBy:A.me(), repliedAt:new Date().toISOString(), done:'reply'}); A.save(); } A.route(); }}, 'OK: '+bareN(per.n).split(' ')[0]+' started at '+m[1]),
+      h('span',{class:'small muted'},'Still working? They clock out as usual.')); };
   const teamRow = o => h('li',{class:'okrow teamok'}, h('span',{class:'small muted'}, String(o.by || '').replace(/ \(sample\)$/, '')+' · '+A.fmtTime(o.at)),
-    h('p',null, o.t),
-    o.kind === 'add' ? h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => teamDecide(o, true)},'OK it'), h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, false)},'Turn down'))
+    h('p',null, o.t), o.kind === 'add' && o.em ? h('p',{class:'small'}, 'OK it also makes their login and emails the invite to '+o.em+'.') : null,
+    o.kind === 'add' ? h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => teamDecide(o, true)},'OK it'),
+        !MGR.includes(o.np.tier) && o.rate > topRate() ? h('button',{class:'btn ghost sm okhire',type:'button',onclick:() => { if (S().tier === 'owner') setHireTop(o.rate); teamDecide(o, true); }},'Yes, and anyone up to '+money(o.rate)+'/h from now on') : null,
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, false)},'Turn down'))
       : h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, true)},'Seen'), h('a',{class:'small',href:'#/team'},'Team ›')));
   // For Asked of you (knowhow.js): the owner's team changes to OK or see.
-  A.teamOKRows = () => S().tier === 'owner' && S().shifts && S().shifts.v === 1 ? teamAsks().filter(o => !o.done).map(teamRow) : [];
+  A.teamOKRows = () => S().tier === 'owner' && S().shifts && S().shifts.v === 1 ? teamAsks().filter(o => !o.done).map(o => o.kind === 'login' ? loginRow(o) : teamRow(o)).filter(Boolean) : [];
   // Wave 5 (zv291 #2, council r123 #4): someone worked and never tapped in. The owner or a manager adds the punch
   // (who, day, in, out, why); it is marked as added, with who added it and why, and counts like any other.
   function addMissed(pickId, pickDay){
@@ -3365,11 +3581,11 @@
     // Wave 6 (zv296): Who starts empty, so nobody adds hours to the wrong person (or themselves) by default.
     const who = h('select',{name:'who','aria-label':'Who',required:true}, h('option',{value:'',selected:!pickId},'Pick who'), ppl.map(p => h('option',{value:p.id,selected:p.id === pickId || null}, shared(S().site, p.n) ? tellApart(p) : p.n)));
     const day = h('input',{type:'date',name:'date',required:true,max:today(),value:pickDay || today(),'aria-label':'Day'});
-    const tin = h('input',{type:'time',name:'in',required:true,'aria-label':'Started'}), tout = h('input',{type:'time',name:'out',required:!me,'aria-label':'Stopped'});
+    const tin = h('input',{type:'time',name:'in',required:true,'aria-label':'Started'}), tout = h('input',{type:'time',name:'out',required:!me && S().tier !== 'owner','aria-label':'Stopped'});
     const why = h('input',{type:'text',name:'why',required:true,maxlength:'160',placeholder:'Forgot to clock in; worked 9 to 1','aria-label':'Why'});
     const f = h('form',{class:'grid g2 addmissed'},
       h('label',{class:'f'},'Who', who), h('label',{class:'f'},'Day', day),
-      h('label',{class:'f'},'Started', tin), h('label',{class:'f'}, me ? 'Stopped (still working? leave it empty for your own start today)' : 'Stopped', tout),
+      h('label',{class:'f'},'Started', tin), h('label',{class:'f'}, me ? 'Stopped (still working? leave it empty for your own start today)' : 'Stopped (still working? leave it empty)', tout),
       h('label',{class:'f'},'Why (kept with the record)', why),
       h('button',{class:'btn sm',type:'submit'},'Add the clock-in'));
     f.addEventListener('submit', e => { e.preventDefault();
@@ -3378,11 +3594,13 @@
       if (day.value > today()) return toast('Only a day that has passed, or today.');
       // Anchor 9 (a08): a manager whose own clock-in was turned down logs a start alone (today, still working). It waits
       // for the owner's OK like any of their own times. Everyone else needs a stop time.
-      const startOnly = !tout.value && me && per.id === me.id;
+      const startOnly = !tout.value && (me ? per.id === me.id : S().tier === 'owner' && day.value === today());
       if (startOnly){ if (day.value !== today()) return toast('Only today\'s start can go without a stop time. Pick when you stopped.');
         if (isNaN(ni) || ni > new Date()) return toast('Pick the time you started. It can\'t be later than now.');
-        if (punches().some(pu => mine(pu, per) && !pu.out && !staleOpen(pu))) return toast('You are already clocked in. Clock out as usual.');
+        if (punches().some(pu => mine(pu, per) && !pu.out && !staleOpen(pu))) return toast(me && per.id === me.id ? 'You are already clocked in. Clock out as usual.' : per.n.replace(' (sample)','')+' is already clocked in. Use Fix times on that clock-in instead.');
         if (!why.value.trim()) return toast('Say why. It is kept with the record.');
+        // Someone else still working (the clock-in did not save): their shift starts now, and they clock out as usual
+        if (!(me && per.id === me.id)){ const t = startFor(per, ni.toISOString(), why.value.trim()); if (t) return toast(t); tsFocus = '[data-pu]'; return A.route(); }
         okList().push({id:uid(), kind:'add', pid:per.id, who:per.n, in:ni.toISOString(), out:null, why:why.value.trim(), by:(A.me && A.me()) || S().tier, at:new Date().toISOString()});
         tsFocus = '.okcard'; A.save(); toast('Sent to the owner: you started at '+clockT(ni.toISOString())+', no stop time yet. It waits for the owner\'s OK.'); A.route(); return; }
       if (!tout.value) return toast('Pick the stop time.');
@@ -3417,6 +3635,8 @@
     const wkShifts = sched().filter(s => s.who && s.date >= wk && s.date < addDays(wk, 7)), ended = s => s.date < today() || (s.date === today() && tmin(s.end) > tmin(s.start) && tmin(s.end) <= nowMin);
     const none = team().filter(p => p.tier !== 'owner' && !over(p) && !hoursOf(byWho, p) && !punches().some(pu => mine(pu, p) && dayOf(pu.in) >= wk && dayOf(pu.in) < addDays(wk, 7)))
       .map(p => ({p, sh:wkShifts.filter(s => s.who === p.n && ended(s))})).filter(x => wkShifts.length ? x.sh.length : addDays(wk, 3) <= today());
+    // Round 2 (dev): hours brought in from the old system for that week are said on their own line, not as "0 h"
+    const oldH = A.bringHours && A.bringHours(wk, addDays(wk, 6)); if (oldH) for (let i = none.length - 1; i >= 0; i--) if (oldH.who.some(w => A.samePerson(w.n, none[i].p.n))) none.splice(i, 1);
     if (!none.length) return null;
     // a page can draw twice as it opens: the first 3 seconds of a visit still count as the first showing
     const key = wk+'|'+none.map(x => x.p.id).join(), again = noClockSeen.k === key && Date.now() - noClockSeen.at > 3000; if (noClockSeen.k !== key) noClockSeen = {k:key, at:Date.now()};
@@ -3476,7 +3696,7 @@
     const from = addDays(today(), -21);
     return punches().filter(p => p.in && dayOf(p.in) >= from).map(p => {
       if (!p.out) return staleOpen(p) ? {p, f:'No clock-out'+(p.asked ? (p.asked.copied ? ' (question copied)' : ' (asked them)') : '')} : null;
-      if (missedOut(p) && !okFor(p)) return {p, f:'No clock-out (stop time sent to you)'};
+      if (missedOut(p) && !okFor(p)) return {p, f:selfPunch(p) ? 'No clock-out (your stop time waits for the owner\'s OK)' : 'No clock-out (stop time sent to you)'};
       // fixw37 (a09 PAYING-BLOCKER): a fix that made a 20 h shift was never flagged (fixed already). Over 12 h stays here
       // until the owner (or, for a manager, a manager) says the hours are right.
       if (minutesOf(p) > 12*60 && !okFor(p) && !longOkOf(p) && !keptLong(p)) return {p, f:'Long: '+hrs(minutesOf(p))+' h', long:true};
@@ -3514,7 +3734,7 @@
 
   // ---------- timesheets (managers): hours, overtime, pay estimate, payroll CSV ----------
   function timesheets(v){
-    v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week (some states, like California, also owe overtime after 8 hours in a day: check yours before you pay), and a pay estimate before taxes.'));
+    v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week ('+A.dayOvertimeSay()+'), and a pay estimate before taxes.'));
     v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
     if (!isMgr()){ v.append(A.needLevel('manager','Timesheets')); return; }
     if (A.backupNote) A.backupNote(v, 'the hours (download the timesheet each pay period)');
@@ -3550,7 +3770,7 @@
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,-7); A.route(); }},'‹ Last week'),
         h('b',null,(thisWk ? 'This week, ' : 'Week of ')+A.fmtDate(wk)),
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,7); A.route(); }},'Next week ›'),
-        thisWk ? null : h('button',{class:'linkbtn',type:'button',onclick:()=>{ tsWk = cur; A.route(); }},'Back to this week')), lastDflt ? h('p',{class:'small muted lastdflt'}, lastDflt) : '', checkTop(checks, wk) || '', payPeriodLink() || '', noClockLine(wk, byWho) || '');
+        thisWk ? null : h('button',{class:'linkbtn',type:'button',onclick:()=>{ tsWk = cur; A.route(); }},'Back to this week')), lastDflt ? h('p',{class:'small muted lastdflt'}, lastDflt) : '', checkTop(checks, wk) || '', payPeriodLink() || '', (A.bringHours && A.bringHours(wk, addDays(wk, 6)) || {}).el || '', noClockLine(wk, byWho) || '');
       const rows = weekPay(wk, byWho);
       const outs = awayIn(wk);
       const tb = h('tbody');
@@ -3561,10 +3781,10 @@
         h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Timesheet'},
           h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Person'),h('th',null,'Regular'),h('th',null,'Overtime'),h('th',null,'Rate'),h('th',null,'Pay before taxes'))), tb)),
         h('p',null, h('b',null,'Total: '+money(total)), A.expertOn && A.expertOn() // p2 (p07): Expert keeps the figure, the why goes behind "?"
-          ? [h('span',{class:'small muted'},' With employer taxes: about '+money(total*(1+A.PAYROLL_TAX))+'. '), h('span',{class:'small muted teach'}, A.payTaxSay()+' '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')]
-          : h('span',{class:'small muted'},' '+A.payTaxSay()+' With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')), A.missedNote(wk, addDays(wk, 6)), hrsOkBox(wk, addDays(wk, 6)),
+          ? [h('span',{class:'small muted'},' With employer taxes: about '+money(A.withTax(total))+'. '), h('span',{class:'small muted teach'}, A.payTaxSay()+' '+A.payTax(A.withTax(total))+'. Money and the weekly summary count labor that way.')]
+          : h('span',{class:'small muted'},' '+A.payTaxSay()+' With them, this week costs about '+money(A.withTax(total))+': '+A.payTax(A.withTax(total))+'. Money and the weekly summary count labor that way.')), A.missedNote(wk, addDays(wk, 6)), hrsOkBox(wk, addDays(wk, 6)),
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('payroll-'+wk+'.csv','text/csv',
-          toCsv([['Week starting','Name','Regular hours','Overtime hours','Paid sick or time off hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, hrs(r.x.reg), hrs(r.x.ot), hrs(r.off*60), r.rates.map(x => x.toFixed(2)).join(' / '), r.x.pay.toFixed(2)])]))},'Download this week (.csv)'))));
+          toCsv([['Week starting','Name','Regular hours','Overtime hours','Paid sick or time off hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, ...[r.x.reg, r.x.ot, r.off*60].map(m => Math.round(m / 0.6) / 100), r.rates.map(x => x.toFixed(2)).join(' / '), r.x.pay.toFixed(2)])]))},'Download this week (.csv)'))));
       top.append(awayCard(wk));
       const recent = punches().filter(p => dayOf(p.in) >= wk && dayOf(p.in) < addDays(wk,7)).sort((a,b) => b.in.localeCompare(a.in));
       // Punches that look wrong (zv259): no clock-out, much longer than the scheduled shift, or a past shift never clocked in.
@@ -3595,7 +3815,12 @@
         const outs = (same.length ? same : past).map(x => q15(new Date(x.out))).filter(Boolean).sort();
         return outs.length ? outs[Math.floor(outs.length / 2)] : null; };
       // w23 (a08): no clock-out and no good guess: ask them. A Tell note "When did you leave on Sat Dec 26?"; the record shows Asked.
-      const askLeft = p => { const own = team().find(t => mine(p, t)); if (!own || own.tier === 'owner' || selfPunch(p) || !missedOut(p)) return null; const nm = bareN(own.n).split(' ')[0];
+      // The stop time they sent from Today's card (stopAsk). hal: the answer was in, and this box still said "once they answer".
+      const saidOut = p => { const a = ((S().knowhow || {}).asks || []).find(a => a && a.site === S().site && !a.done && A.samePerson(a.by, whoOf(S().site, p)) && /TIME FIX: I did not clock out on /.test(a.q || '') && fixDayOf(a) === dayOf(p.in));
+        const m = a && / and stopped at (\d{1,2}:\d\d [AP]M)/.exec(a.q), t = m && tmins(m[1]); if (t == null) return null;
+        const d = new Date(dayOf(p.in)+'T00:00:00'); d.setHours(Math.floor(t / 60), t % 60); if (d <= new Date(p.in)) d.setDate(d.getDate() + 1); return {at:d.toISOString()}; };
+      const askLeft = p => { const own = team().find(t => mine(p, t)); if (!own || own.tier === 'owner' || selfPunch(p) || !missedOut(p)) return null; const nm = bareN(own.n).split(' ')[0], sd = saidOut(p);
+        if (sd) return h('p',{class:'small saidout'}, h('span',{class:'chip calm'},'Answered'), ' '+nm+' says they stopped at '+clockT(sd.at)+'. It is filled in above: check it, then tap Save the fix.');
         if (p.asked) return h('p',{class:'small askedleft'}, h('span',{class:'chip amber'}, p.asked.copied ? 'Copied' : 'Asked'), p.asked.copied ? ' You copied the question for '+nm+' ('+A.fmtTime(p.asked.at)+'). Text it to them, then fix the time here once they answer. ' : ' '+nm+' was asked when they left ('+A.fmtTime(p.asked.at)+'). Fix the time here once they answer. ', pinSlot(own, 'offer'));
         const day = tellDay(dayOf(p.in)), txt = 'When did you leave on '+day+'? You have no clock-out that day. Tell me the time so I can fix it. From '+bareN(meName() || A.me())+'.';
         // Anchor 22 (a06): "Sam was asked" when Sam has no login to read it. No login: the words to copy first, never "asked".
@@ -3621,9 +3846,9 @@
         try { const per = PP.periodOf(d), pd = PP.payday(per); return ' This lands in the '+PP.span(per)+' pay run ('+(pd < today() ? 'payday was ' : 'payday ')+fmtDay(pd)+').'; } catch(e){ return ''; } };
       const fixForm = p => { const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Clocked in', h('input',{type:'datetime-local',name:'in',required:true,value:local(p.in)})),
-          h('label',{class:'f'},'Clocked out', h('input',{type:'datetime-local',name:'out',value:local(p.out)})),
+          h('label',{class:'f'},'Clocked out', h('input',{type:'datetime-local',name:'out',value:missedOut(p) ? local((saidOut(p) || {}).at) : local(p.out)})),
           schedEnd(p), askLeft(p),
-          h('label',{class:'f'},'Why (kept with the record)', h('input',{type:'text',name:'why',required:true,'data-need':'Type why first. It\'s kept with the record.',maxlength:'160',placeholder:'Forgot to clock out; left at 6 PM'})),
+          h('label',{class:'f'},'Why (kept with the record)', h('input',{type:'text',name:'why',required:true,'data-need':'Type why first. It\'s kept with the record.',maxlength:'160',value:missedOut(p) && saidOut(p) ? 'Forgot to clock out; they said '+clockT(saidOut(p).at) : '',placeholder:'Forgot to clock out; left at 6 PM'})),
           h('button',{class:'btn sm',type:'submit'},'Save the fix'));
         f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), ni = new Date(String(d.get('in'))), no = d.get('out') ? new Date(String(d.get('out'))) : null;
           if (isNaN(ni) || (no && (isNaN(no) || no <= ni))) return toast('The clock-out has to be after the clock-in.');
@@ -3635,7 +3860,8 @@
           const said = !!f._long; f._long = false;
           tsFocus = '[data-pu="'+p.id+'"]';
           if (selfPunch(p)){ okList().push({id:uid(), kind:'fix', pu:p.id, pid:(meNow() || {}).id, who:whoOf(S().site, p), in:ni.toISOString(), out:no ? no.toISOString() : null, why:String(d.get('why')).trim(), by:(A.me && A.me()) || S().tier, at:new Date().toISOString()});
-            A.save(); toast('Sent to the owner. Your hours stay as they are until the owner OKs it.'); A.route(); return; }
+            const shut = no && staleOpen(p); if (shut) shutOpen(p, 'phone');
+            A.save(); toast(shut ? 'Sent to the owner: you stopped at '+clockT(no.toISOString())+'. Those hours count once the owner OKs it. You can clock in and add other days now.' : 'Sent to the owner. Your hours stay as they are until the owner OKs it.'); A.route(); return; }
           (p.edits = p.edits || []).push({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:{in:p.in, out:p.out}, why:String(d.get('why')).trim()});
           p.in = ni.toISOString(); const oldOut = p.out; p.out = no ? no.toISOString() : null; const b = onBreak(p) || (oldOut && (p.breaks||[]).find(x => x.e === oldOut && !p.brkOk)); if (b && p.out) b.e = p.out; if (A.timeFixDone) A.timeFixDone(whoOf(S().site, p), 'Fixed on Timesheets.');
           if (said) longOk(p);
@@ -3682,6 +3908,7 @@
       const wk7 = new Date(Date.now() - 7*864e5).toISOString(), oks = okList().filter(o => !o.done || o.doneAt > wk7);
       if (oks.length) top.append(h('div',{class:'card okcard'}, h('h2',null,(oks.some(o => o.late) ? 'Waiting for an OK (' : 'Waiting for the owner\'s OK (')+okWaiting().length+')'),
         h('p',{class:'small muted'},'These count in pay only after an OK. A manager\'s own time needs the owner. A late or doubled time from someone\'s device can be OK\'d by the owner or a manager: ask them first if it looks off.'), h('ul',{class:'asklist'}, oks.map(okRow))));
+      { const bl = A.bringLink && !punches().length && A.bringLink('Hours in another system?', 'Bring them in as a record'); if (bl) top.append(bl); }
       const recRow = p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), notOff(p) ? null : flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p), gone(p)),
         ...fixText(p).map(t => h('span',{class:'small fixline'}, t)), fixForm(p));
       // Anchor 11 (a09): a long week was a long scroll on a phone. The newest 5, and any that need a look, stay open.
@@ -3750,11 +3977,45 @@
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
   // Teach your store (knowhow.js): add a taught job to the checklist in one tap; each step links to its how-to.
   // With the store facts layer (facts.js), the checklist is its open/close routines; otherwise the list kept here.
-  const curList = part => (A.facts && A.facts.checklist && A.facts.checklist(part)) || lists()[part] || [];
+  const curList = part => baseLists()[part] || [];
   A.checklistHas = (part, t) => curList(part).some(x => x.toLowerCase() === String(t).toLowerCase());
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
+    // the first line added beside taught how-tos: the other list's starter steps are saved with it
+    if (taughtOnly()){ const other = part === 'open' ? 'close' : 'open', keep = curList(other); return A.facts.setChecklist(other, keep).then(() => A.facts.setChecklist(part, next)); }
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = baseLists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
+  // For How it went (handoff.js): from day d to day e, who worked and how long, the opening and closing steps nobody ticked on
+  // a day someone worked (the same steps the list counts), and what was reported. No pay in it.
+  A.recapStaff = (d, e) => { if (!isMgr() || !ready2()) return {days:[], hours:[], missed:[], reports:[]};
+    const pu = punches().filter(p => p.in && dayOf(p.in) >= d && dayOf(p.in) <= e && !notOff(p)), by = new Map(), days = [...new Set(pu.map(p => dayOf(p.in)))].sort(), missed = [];
+    pu.forEach(p => { const n = bareN(whoOf(S().site, p)); by.set(n, (by.get(n) || 0) + minutesOf(p)); });
+    days.forEach(x => { const done = X().checks[S().site+':'+x] || {}; ['open', 'close'].forEach(part => { if (x === today() && part === 'close') return;
+      const L = lists()[part] || [], all = L.map((t, i) => [t, i]).filter(([t]) => !stepOff(t) && !ownStep(t)), left = all.filter(([, i]) => !tickId(done, part, i)).map(([t]) => t);
+      if (left.length) missed.push({d:x, part, done:all.length - left.length, total:all.length, left}); }); });
+    // Round 4 (omar): the page said it shows what was missed and left out a clock-out nobody made and a shift nobody clocked in for
+    const gaps = pu.filter(p => missedOut(p)).map(p => ({d:dayOf(p.in), n:bareN(whoOf(S().site, p)), at:p.in}));
+    const noIn = sched().filter(s => s.who && s.date >= d && s.date <= e && s.date < today() && (person(s.who) || {}).tier !== 'owner' && !awayOf(person(s.who)).some(r => r.date === s.date) && !punches().some(p => p.in && dayOf(p.in) === s.date && A.samePerson(whoOf(S().site, p), s.who)))
+      .map(s => ({d:s.date, n:bareN(s.who), s:spanSay(s)})).sort((a, b) => a.d.localeCompare(b.d));
+    return {days, gaps, noIn, hours:[...by].map(([n, min]) => ({n, min})), missed, reports:(X().reports || []).filter(r => r.site === S().site && r.at && dayOf(r.at) >= d && dayOf(r.at) <= e)}; };
+  // One person's days for "How did Sky do?" (handoff.js): clock in and out beside the plan, and the list steps they ticked and
+  // the ones left. No pay, and nothing the managers' own screens don't show. null: not someone on this team, or an owner.
+  A.recapOne = (id, d, e) => { if (!isMgr() || !ready2()) return null; const p = team().find(x => x.id === id); if (!p || p.tier === 'owner') return null;
+    const pu = punches().filter(q => q.in && mine(q, p) && !notOff(q) && dayOf(q.in) >= d && dayOf(q.in) <= e).sort((a, b) => a.in.localeCompare(b.in)), days = [...new Set(pu.map(q => dayOf(q.in)))],
+      plan = x => sched().filter(s => s.date === x && s.who && A.samePerson(s.who, p.n)).map(spanSay).join(' and ');
+    const clock = pu.map(q => { const x = dayOf(q.in), on = !q.out && !staleOpen(q), no = missedOut(q); return {d:x, t:clockT(q.in)+(on ? ', still clocked in' : no ? ', no clock-out written yet' : ' to '+clockT(q.out)+' ('+A.fmtHrs(minutesOf(q))+')')+(plan(x) ? '. Planned '+plan(x) : '')+(q.added ? '. Added afterward' : (q.edits || []).length ? '. Time fixed afterward' : '')}; });
+    sched().filter(s => s.who && A.samePerson(s.who, p.n) && s.date >= d && s.date <= e && s.date < today() && !days.includes(s.date) && !awayOf(p).some(r => r.date === s.date)).forEach(s => clock.push({d:s.date, t:'planned '+spanSay(s)+', no clock-in'}));
+    const steps = days.flatMap(x => { const done = X().checks[S().site+':'+x] || {}, others = punches().some(q => q.in && dayOf(q.in) === x && !notOff(q) && !mine(q, p));
+      return ['open', 'close'].map(part => { if (x === today() && part === 'close' && pu.some(q => !q.out)) return null;
+        const all = (lists()[part] || []).map((t, i) => [t, i]).filter(([t]) => !stepOff(t) && !ownStep(t)), tk = all.map(([t, i]) => [t, done[tickId(done, part, i)]]), by = tk.filter(([, k]) => k && A.samePerson(k.by || '', p.n)).map(([t]) => t), left = tk.filter(([, k]) => !k).map(([t]) => t);
+        return !all.length || (!by.length && others) ? null : {d:x, part, by, left, total:all.length, others}; }).filter(Boolean); });
+    return {id, n:bareN(p.n), days, clock:clock.sort((a, b) => a.d.localeCompare(b.d)), steps, mins:pu.reduce((a, q) => a + minutesOf(q), 0)}; };
+  // The owner's Today, the day after (or once everyone has clocked out): a link to each person's page, for a manager too.
+  A.recapPeople = () => { if (!isMgr() || !ready2() || !A.VIEWS.recap) return null; const on = punches().some(q => !q.out && !staleOpen(q)), worked = x => active().filter(p => p.tier !== 'owner' && !(mePerson() && mePerson().id === p.id) && punches().some(q => q.in && !notOff(q) && mine(q, p) && dayOf(q.in) === x));
+    const t = today(), d = !on && worked(t).length ? t : addDays(t, -1), L = worked(d); if (!L.length) return null;
+    return h('p',{class:'small recappeople'}, d === t ? 'Today, on one page: ' : 'Yesterday, on one page: ', L.map((p, i) => [i ? ' · ' : '', h('a',{href:'#/recap/'+d+'.'+d+'.'+p.id}, 'How did '+bareN(p.n)+' do? ›')])); };
+  // On their card on Team: the last day they worked, in the last two weeks.
+  const recapOneLink = p => { if (!A.VIEWS.recap || p.tier === 'owner') return null; const d = punches().filter(q => q.in && !notOff(q) && mine(q, p)).map(q => dayOf(q.in)).sort().pop();
+    return d && d >= addDays(today(), -14) ? h('p',{class:'small recapone'}, h('a',{href:'#/recap/'+d+'.'+d+'.'+p.id}, 'How did '+bareN(p.n)+' do on '+tellDay(d)+'? ›')) : null; };
   // Dec 26 anchor 3 (a10): someone already clocked out today (and not back in): the time they left, else ''.
   const outAtToday = name => { const L = punches().filter(p => dayOf(p.in) === today() && A.samePerson(whoOf(S().site, p), name));
     if (!L.length || L.some(p => !p.out)) return ''; return clockT(L.map(p => p.out).sort().slice(-1)[0]); };
@@ -3805,12 +4066,12 @@
     asks.filter(a => !a.done && inR(a.at) && /A customer wants a refund or return:/.test(a.q || '') && !(A.awayAsked && A.awayAsked(a.id))).forEach(a => { const m = /refund or return: (\$[\d,.]+) asked/.exec(a.q);
       out.push('Refund waiting for the owner\'s OK'+(m ? ': '+m[1] : '')); });
     return [...new Set(out)]; };
-  window.SSShifts = {todayPlan:() => ready2() ? sched().filter(s => s.date === today() && s.who).sort((a, b) => a.start.localeCompare(b.start)).map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)) : [], meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, startSentSay:name => { const p = team().find(q => A.samePerson(q.n, name)) || (myClockOn() && name === A.me() ? mePerson() : null), st = startSent(p); return st ? 'Your start time ('+st+') is with the owner. Your hours are safe.' : ''; }, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, awayOf, dayMins, rangeMins, rangePay, missedOut, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, notOff, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {todayPlan:() => ready2() ? sched().filter(s => s.date === today() && s.who).sort((a, b) => a.start.localeCompare(b.start)).map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)) : [], meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_MUST.some(([k]) => n[k]); }, ensure, startSentSay:name => { const p = team().find(q => A.samePerson(q.n, name)) || (myClockOn() && name === A.me() ? mePerson() : null), st = startSent(p); return st ? 'Your start time ('+st+') is with the owner. Your hours are safe.' : ''; }, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, awayOf, dayMins, rangeMins, rangePay, missedOut, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, notOff, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean), // who is on the clock now
     workingNow:() => active().filter(p => /^(in|sent)$/.test(workState(p))), workState}; // w31: on the clock, or start sent (upkeep.js closing list)
   window.SSShifts.stepOff = stepOff;
   // fixw41 (security read v428): no PIN and no login that works, so they can't see Today (duties.js: a duty given to them)
-  window.SSShifts.noWayIn = p => !!p && pinNow(p) === false && !(payOf(p).email && phoneAllowed());
+  window.SSShifts.noWayIn = p => !!p && pinNow(p) === false && !(hasLogin(p) && phoneAllowed());
   // Dec 27 anchor 16 (a10): is this team member (by id) on the clock now (shell.js: leaving My hours and pay locks if not)
   window.SSShifts.inNow = id => { const p = team().find(x => x.id === id), o = p && openPunch(p); return !!(o && !staleOpen(o)); };
   // fixw33 (anchor 21, a10): working now (on the clock, or a start time sent to the owner). shell.js: not working = 30 s lock
@@ -3856,7 +4117,7 @@
   // Wave 7 (zv307 #5, zv312 #6): clocked in with no shift, Home said "No shift for you today". Now it says where you
   // stand: "Clocked in since 12:02", and after clocking out "You worked 5:45 to 5:49 today ✓". On the store tablet,
   // the person tapped in.
-  A.badges._today = () => { if (!ready2()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
+  A.badges._today = () => { if (!ready2() || A.tabletLogin() && !A.whoNow()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
     const per = activeP() || mePerson() || person(me), o = per && openPunch(per);
     const done = per && !o ? punches().filter(pu => mine(pu, per) && pu.out && dayOf(pu.in) === today()).sort((a, b) => a.in.localeCompare(b.in)) : [];
     const clk = exampleShift() ? '' : o ? (staleOpen(o) ? 'Your clock-out is missing (since '+sinceText(o)+')' : 'Clocked in since '+sinceText(o)) : done.length ? 'You worked '+done.map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ')+' today ✓' : per && sentSay(per) ? sentSay(per)+'.' : '';
@@ -3915,7 +4176,7 @@
       // fixw38 (anchor 26, a08): with shifts later this week (no clock-ins button) it says "today", not "yet"
       : (fc => [sched().some(s => s.date >= weekStart(today()) && s.date < addDays(weekStart(today()), 7)) ? 'Nobody scheduled today. ' : 'Nobody scheduled yet. ', also, (fc && lastWkLine()) || probLine() || (also ? null : usualLine(today(), 'span')), ' ', fc, ' '])(fromClock(weekStart(today()), true)), h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : nextWkLine(),
       // anchor 17 (a06): "Nobody on the schedule today. Schedule › Staff see these now." read as one thought. Own line.
-      tellWks()[weekStart(today())] ? h('span',{class:'tellwkline'}, h('br'), 'New shifts this week: staff see them, but nobody was told. ', wkPrev(weekStart(today()), 'span'), ' ', h('button',{class:'linkbtn tellalllink',type:'button',onclick:() => tellWeek(weekStart(today()))},'Tell everyone ›')) : null); };
+      wkLeft(weekStart(today())).length ? h('span',{class:'tellwkline'}, h('br'), 'New shifts this week: staff see them, but '+wkSay(weekStart(today()))+'. ', wkPrev(weekStart(today()), 'span'), ' ', h('button',{class:'linkbtn tellalllink',type:'button',onclick:() => tellWeek(weekStart(today()))}, /^nobody/.test(wkSay(weekStart(today()))) ? 'Tell everyone ›' : 'Tell them ›')) : null); };
   // Wave 7 (zv309 #1): "when do I work, my hours" in Ask got the store's hours. The person's own shifts and hours.
   A.myShiftsText = () => { if (!ready2()) return null;
     if (sharedDevice() && !activeP()) return 'Your shifts and hours open with your PIN on this tablet. Tap My hours and pay, then your PIN.';

@@ -152,7 +152,7 @@
           ? 'Counted at the front desk by ' +
             String(x.desk.by || '').replace(' (sample)', '') +
             // fixp2 (p07): a manager reading it is the one who finishes it
-            (can(LEAD) ? ', ready to finish' : ', a manager finishes it')
+            (can(LEAD) ? ', ready to finish' : ', ' + A.whoTexts() + ' finishes it')
           : STATUS[x.status];
     return st + ' · ' + what;
   };
@@ -582,7 +582,9 @@
       if (p) readFile(p.file);
     };
     // fixp12 (p26): every check-in ends on a Done step: who these books are for
-    if (x.status === 'done') v.append(...doneBits(x));
+    if (x.status === 'done') v.append(...doneBits(x), ...[ownLine(x)].filter(Boolean));
+    // the clerk counted it: the owner's note says "open it to see who", so who shows now, not only after Check in shipment
+    else if (x.desk && can(MGR) && A.custArrivalCard) v.append(A.custArrivalCard(x.lines, x.id) || '');
     // fixp12 (p26): typed by hand with the number of an order placed in the app: fill in what was ordered
     const ord =
       x.status !== 'done' && !x.lines.some(l => l.qty) && window.SSAllIn && SSAllIn.orderFor
@@ -657,6 +659,8 @@
     // check in by scanning
     const cat = await (A.countCatalog ? A.countCatalog().catch(() => null) : null);
     const titleOf = code => {
+      const mine = ownItem({ code }); // the app's own list knows its own codes (priya 053)
+      if (mine) return mine.t;
       if (!cat) return '';
       const k = cat.codes[code];
       return k && cat.items[k] ? cat.items[k].t : '';
@@ -849,6 +853,7 @@
             reclaim(x);
             box.dataset.fixed = '1';
             if (k === 'got' || k === 'bad') track(ln, k, was, v, cf);
+            ownSync(x);
           }
           A.save();
           paint();
@@ -899,7 +904,7 @@
                     : h('i', null, 'No title or code yet')),
               ),
               !named && l.code && (x.status !== 'done' || can(MGR)) ? titleIn(x, l) : null,
-              h('div', { class: 'small muted' }, [named ? l.code : '', l.a].filter(Boolean).join(' · ')),
+              h('div', { class: 'small muted' }, [named ? realCode(l) : '', l.a].filter(Boolean).join(' · ')),
               chk,
               l.quote ? h('div', { class: 'small muted' }, '“' + l.quote + '”') : null,
             ),
@@ -1013,10 +1018,10 @@
             'p',
             { class: 'small muted' },
             'Short or damaged items: ' +
-              ruleFor(x.ven).name +
-              ' gives you ' +
-              ruleFor(x.ven).days +
-              " days from delivery to report them, so the app sets a claim date. Keep the box and take photos. Damaged stock you can't get credit for can be logged under Tax records as a write-off.",
+              (ruleFor(x.ven).name === 'the vendor'
+                ? 'many vendors want to know within about ' + ruleFor(x.ven).days + ' days of delivery. Check yours.'
+                : ruleFor(x.ven).name + ' gives you ' + ruleFor(x.ven).days + ' days from delivery to report them.') +
+              " The app sets a claim date. Keep the box and take photos. Damaged stock you can't get credit for can be logged under Tax records as a write-off.",
           ),
           h('a', { class: 'btn ghost sm', href: '#/damage/' + x.id }, 'Report damage now'),
           h(
@@ -1041,7 +1046,9 @@
                   'Checked in' +
                     (n
                       ? '. ' +
-                        (can(MGR) ? n + ' for customers: see the top.' : heldSay(n) + ': a manager will text them.')
+                        (can(MGR)
+                          ? n + ' for customers: see the top.'
+                          : heldSay(n) + ': ' + A.whoTexts() + ' will text them.')
                       : ''),
                 );
                 A.route();
@@ -1188,7 +1195,19 @@
   A.claimRule = baseRule;
   // allin.js may wrap A.claimRule so the vendor's own claim window (vendors.claim_days) wins; always read through it.
   const ruleFor = ven => (A.claimRule || baseRule)(ven);
-  const deliveredOn = x => (x.arrivedAt || x.doneAt || x.at || isoDay(new Date())).slice(0, 10);
+  // no rule on file and no days typed for this vendor: the five days are ours, so they are never said as the vendor's
+  const noTerms = ven =>
+    ruleFor(ven).id === 'other' &&
+    !(
+      (A.vendorClaims || {})[
+        String(ven || '')
+          .trim()
+          .toLowerCase()
+      ] || {}
+    ).days;
+  // priya 058: a box checked in at 9:31 PM had the next day's date (doneAt is a UTC time): read it as the store's day.
+  const dayIn = t => (/T/.test(t) ? isoDay(new Date(t)) : String(t).slice(0, 10));
+  const deliveredOn = x => dayIn(x.arrivedAt || x.doneAt || x.at || isoDay(new Date()));
   const claimDue = x => A.addDays(deliveredOn(x), ruleFor(x.ven).days);
   const daysLeft = day =>
     Math.round((new Date(day + 'T12:00:00') - new Date(isoDay(new Date()) + 'T12:00:00')) / 864e5);
@@ -1206,6 +1225,7 @@
   };
   function claimCard(x) {
     const p = problems(x),
+      guess = noTerms(x.ven), // nobody typed this vendor's terms: a safe day, not their rule
       left = Math.round((new Date(x.claimBy + 'T12:00:00') - new Date(isoDay(new Date()) + 'T12:00:00')) / 864e5);
     const card = h(
       'div',
@@ -1227,7 +1247,7 @@
             'p',
             { class: 'small muted' },
             'Sent ' +
-              A.fmtDate(x.claimed.at.slice(0, 10)) +
+              A.fmtDate(A.dayOf(x.claimed.at)) +
               ' by ' +
               x.claimed.by +
               (x.claimed.note ? ' · ' + x.claimed.note : ''),
@@ -1239,8 +1259,14 @@
               'span',
               { class: 'chip ' + (left < 0 ? 'red' : left <= 2 ? 'amber' : '') },
               left < 0
-                ? 'Claim date passed ' + A.fmtDate(x.claimBy)
-                : 'Claim by ' + A.fmtDate(x.claimBy) + ' (' + left + ' day' + (left === 1 ? '' : 's') + ' left)',
+                ? (guess ? 'The day to aim for passed: ' : 'Claim date passed ') + A.fmtDate(x.claimBy)
+                : (guess ? 'Aim to tell them by ' : 'Claim by ') +
+                    A.fmtDate(x.claimBy) +
+                    ' (' +
+                    left +
+                    ' day' +
+                    (left === 1 ? '' : 's') +
+                    ' left)',
             ),
           ),
     );
@@ -1284,9 +1310,7 @@
         ),
       );
     if (x.settled && x.claimed)
-      card.append(
-        h('p', { class: 'small muted' }, OUTCOME[x.settled.k] + ' · ' + A.fmtDate(x.settled.at.slice(0, 10))),
-      );
+      card.append(h('p', { class: 'small muted' }, OUTCOME[x.settled.k] + ' · ' + A.fmtDate(A.dayOf(x.settled.at))));
     if (!x.claimed && can(LEAD)) {
       const f = h(
         'form',
@@ -1363,6 +1387,7 @@
         to: to == null ? null : to,
       };
       shipFix.claim(x, e, claimFrom);
+      ownSync(x);
       (x.fixLog = Array.isArray(x.fixLog) ? x.fixLog : []).push(e);
       return e;
     },
@@ -1452,10 +1477,10 @@
           n +
           ' of the books checked in' +
           (x.ven ? ' from ' + x.ven : '') +
-          ' are held for customers (series holds). A manager: put them on the hold shelf and text them. Open the shipment under Receiving to see who.',
+          ' are held for customers (series holds). Put them on the hold shelf and text them. Open the shipment under Receiving to see who.',
         false,
         false,
-        { fyi: true, quiet: true },
+        { fyi: true, quiet: true, ship: x.id },
       );
     }
     return n;
@@ -1463,8 +1488,9 @@
   function doneBits(x) {
     const c = x.lines.reduce((a, l) => a + Math.max(0, (l.got || 0) - (l.bad || 0)), 0),
       mgr = can(MGR),
-      card = mgr && A.custArrivalCard ? A.custArrivalCard(x.lines) : null,
+      card = mgr && A.custArrivalCard ? A.custArrivalCard(x.lines, x.id) : null,
       n = !mgr && A.custHeldIn ? A.custHeldIn(x.lines) : 0,
+      told = A.custToldIn ? A.custToldIn(x.lines) : '',
       today = x.doneAt && isoDay(new Date(x.doneAt)) === isoDay(new Date());
     return [
       h(
@@ -1476,22 +1502,168 @@
               'p',
               { class: 'msg small cihold', role: 'status' },
               heldSay(n) +
-                ': a manager will text them. Set ' +
-                (n === 1 ? 'it' : 'them') +
-                ' aside for the hold shelf.',
+                '. Put ' +
+                (n === 1 ? 'it in a pile of its own: ' : 'them in a pile of their own: ') +
+                A.whoTexts() +
+                ' will text them.',
             )
-          : !card && today
-            ? h('p', { class: 'small muted' }, 'No series hold or "tell me when it\'s in" matches these.')
-            : null,
+          : told
+            ? h('p', { class: 'msg small citold' }, told)
+            : !card && today
+              ? h('p', { class: 'small muted' }, 'No series hold or "tell me when it\'s in" matches these.')
+              : null,
       ),
       card,
     ].filter(Boolean);
   }
+  // Round 3 (priya 053, 054): "9 good copies checked in" and Inventory still said 0. A store with no Shopify keeps its
+  // counts here (the list Ring up a sale reads), so the good items go on it once, when the box is checked in. l.inStock is
+  // what this line already added: a Received or Damaged fixed later (or taken back with Undo) moves the count by the
+  // difference, never twice. With Shopify nothing happens here: counts live there.
+  const ownCounts = () => !!(A.usesShopify && !A.usesShopify()) || !!(A.ownStock && A.ownStock());
+  const goodOf = l => Math.max(0, (l.got || 0) - (l.bad || 0));
+  // an order typed by name keeps a made-up key (t:pine hollow candle) as its code: for the app, never for people
+  const realCode = l => (/^t:/i.test(l.code || '') ? '' : norm(l.code));
+  function ownItem(l) {
+    if (!ownCounts()) return null;
+    const inv = (S().inv || {})[S().site] || [],
+      c = realCode(l),
+      low = t =>
+        String(t || '')
+          .trim()
+          .toLowerCase(),
+      t = low(l.t);
+    return (
+      (c && inv.find(i => [i.sku, i.isbn, i.barcode].some(k => k && norm(k) === c))) ||
+      (t && inv.find(i => low(i.t) === t)) ||
+      null
+    );
+  }
+  // Round 4 (lena 025, 030): "22 good copies checked in", then "Not in Inventory, so not counted", and nowhere to type
+  // the count. What came in is now added to Inventory with its name, cost and good count, and the register finds it.
+  function ownAdd(x, l, i) {
+    const t = String(l.t || realCode(l)).trim();
+    if (!t) return null;
+    const s = S(),
+      inv = ((s.inv = s.inv || {})[s.site] = s.inv[s.site] || []),
+      c = realCode(l),
+      it = {
+        sku: c || 'P' + (Date.now() + i).toString(36).toUpperCase(),
+        t: t.slice(0, 120),
+        a: l.a || '',
+        cat: '',
+        have: 0,
+        min: 0,
+        sold30: 0,
+        cost: l.cost == null ? null : l.cost,
+        price: +l.price > 0 ? +l.price : null,
+        vendor: x.ven && x.ven !== 'Box with no order yet' ? x.ven : '',
+        lead: 0,
+        src: 'stock',
+        at: isoDay(new Date()),
+        ship: x.id,
+      };
+    if (/^97[89]\d{10}$/.test(c)) it.isbn = c;
+    inv.push(it);
+    return it;
+  }
+  // l.notIn: a line from before Round 4 that matched nothing and was left out. Its item may have been added by hand with
+  // its count typed, so it only goes in when someone taps Add on the shipment.
+  function ownSync(x) {
+    if (!x.ownStock || x.status !== 'done') return;
+    x.lines.forEach((l, i) => {
+      const move = goodOf(l) - (l.inStock || 0);
+      if (l.notIn || !move) return;
+      const it = ownItem(l) || (move > 0 ? ownAdd(x, l, i) : null);
+      if (!it) return;
+      const was = +it.have || 0;
+      it.have = Math.max(0, was + move);
+      if ((it.cost == null || it.cost === '') && l.cost != null) it.cost = l.cost;
+      if (A.stockLog) A.stockLog(it, was, l.inStock == null ? 'Delivery checked in' : 'Delivery corrected');
+      l.inStock = goodOf(l);
+      l.stocked = isoDay(new Date());
+    });
+  }
+  // A clerk's screen never gets what things cost, so an item made by their check-in has none. The next manager or owner
+  // who opens Inventory fills it in from the shipment.
+  A.stockCosts = () => {
+    if (!can(MGR) || !ownCounts()) return;
+    const made = ((S().inv || {})[S().site] || []).filter(i => i.ship && (i.cost == null || i.cost === ''));
+    let n = 0;
+    made.forEach(i => {
+      const x = R().find(y => y.id === i.ship),
+        l = x && x.lines.find(y => y.inStock && y.cost != null && ownItem(y) === i);
+      if (!l) return;
+      i.cost = l.cost;
+      n++;
+    });
+    if (n) A.save();
+  };
+  A.ownCounts = ownCounts;
+  function ownLine(x) {
+    if (!x.ownStock) return null;
+    const n = x.lines.reduce((a, l) => a + (l.inStock || 0), 0),
+      not = x.lines.filter(l => goodOf(l) > 0 && !l.inStock),
+      fresh = ((S().inv || {})[S().site] || []).filter(i => i.ship === x.id && !(+i.price > 0)),
+      names = L => L.map(i => i.t).join(', ');
+    return h(
+      'div',
+      { class: 'card ownadded' },
+      n
+        ? h(
+            'p',
+            null,
+            h('b', null, '✓ ' + n + ' added to your Inventory count. '),
+            'If you fix Received or Damaged below, the count follows.',
+          )
+        : null,
+      fresh.length && can(MGR)
+        ? h(
+            'p',
+            null,
+            'No selling price yet: ' +
+              names(fresh) +
+              '. Set ' +
+              (fresh.length === 1 ? 'it' : 'them') +
+              ' in Inventory.',
+          )
+        : null,
+      not.length
+        ? h(
+            'p',
+            null,
+            'Not counted in Inventory: ' +
+              not.map(l => (l.t || l.code || 'an item') + ' ×' + goodOf(l)).join(', ') +
+              '. ',
+            not.every(l => l.t || l.code)
+              ? h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => {
+                      not.forEach(l => delete l.notIn);
+                      ownSync(x);
+                      A.save();
+                      A.route();
+                      toast('Added to Inventory');
+                    },
+                  },
+                  'Add to the count',
+                )
+              : 'Type a name on the line first.',
+          )
+        : null,
+      h('a', { class: 'small', href: '#/inventory' }, 'See Inventory ›'),
+    );
+  }
   function finish(x, toExp) {
+    if (ownCounts()) x.ownStock = true;
     x.lines = x.lines.filter(l => l.got || l.qty || l.bad || l.cost > 0); // fixp3 (p07): 0-copy lines not on the order go
     x.status = 'done';
     x.doneAt = new Date().toISOString();
     x.doneBy = A.me();
+    ownSync(x);
     {
       const p = problems(x);
       if (p.short || p.bad || p.extra) x.claimBy = claimDue(x);
@@ -1702,6 +1874,7 @@
     crushed: 'crushed or bent',
     wet: 'wet or water damaged',
     torn: 'torn or ripped',
+    broken: 'broken',
     wrong: 'the wrong item',
     missing: 'missing from the box',
   };
@@ -1762,8 +1935,7 @@
                   'Arrived ' +
                     A.fmtDate(deliveredOn(x)) +
                     ' · ' +
-                    ruleFor(x.ven).name +
-                    ' window: report by ' +
+                    (noTerms(x.ven) ? 'aim to report by ' : ruleFor(x.ven).name + ' window: report by ') +
                     A.fmtDate(due) +
                     (left < 0 ? ' (passed)' : ' (' + left + ' day' + (left === 1 ? '' : 's') + ' left)'),
                 ),
@@ -1804,6 +1976,10 @@
         ),
       ),
     );
+    {
+      const b = brokeCard();
+      if (b) v.append(b);
+    }
     const em = h('textarea', {
       rows: '3',
       'aria-label': 'Order or delivery email',
@@ -1874,7 +2050,7 @@
                         c.n +
                         ' × ' +
                         nameOf(c.t, c.code) +
-                        (c.sent ? ' · sent ' + A.fmtDate(c.sent.at.slice(0, 10)) : ' · not sent yet'),
+                        (c.sent ? ' · sent ' + A.fmtDate(A.dayOf(c.sent.at)) : ' · not sent yet'),
                     )
                     .join(' · '),
                 ),
@@ -1884,6 +2060,72 @@
         ),
       );
     v.append(ruleCard(null));
+  }
+  // Round 3 (priya 046, 059): "3 broke, take them off the count" needed a shipment and a claim. Broke here, nobody to
+  // claim from: the item and how many, and the app's own count goes down. With Shopify the count lives there, so no card.
+  function brokeCard() {
+    const inv = ((S().inv || {})[S().site] || []).filter(i => +i.have > 0);
+    if (!ownCounts() || !inv.length) return null;
+    const t = h('input', {
+        type: 'text',
+        list: 'brokeItems',
+        maxlength: '120',
+        autocomplete: 'off',
+        'aria-label': 'What broke',
+      }),
+      n = h('input', {
+        type: 'number',
+        min: '1',
+        max: '999',
+        value: '1',
+        inputmode: 'numeric',
+        style: 'width:5em',
+        'aria-label': 'How many broke',
+      });
+    const f = h(
+      'form',
+      { class: 'card grid broke' },
+      h('h2', null, 'Broke here? Take it off the count'),
+      h('p', { class: 'small muted' }, 'For something that broke or spoiled in the store. No claim is started.'),
+      h('div', { class: 'row' }, h('label', { class: 'f' }, 'What', t), h('label', { class: 'f' }, 'How many', n)),
+      h(
+        'datalist',
+        { id: 'brokeItems' },
+        inv.slice(0, 500).map(i => h('option', { value: i.t })),
+      ),
+      h('button', { class: 'btn sm', type: 'submit' }, 'Take it off the count'),
+      can(MGR) && A.VIEWS.taxlog && A.viewOn('taxlog')
+        ? h(
+            'p',
+            { class: 'small muted' },
+            'For your taxes, ',
+            h('a', { href: '#/taxlog' }, 'note the loss under Tax records ›'),
+          )
+        : null,
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const it = ownItem({ t: t.value, code: t.value }),
+        k = Math.round(+n.value) || 0;
+      if (!it) return toast('Pick the item from the list as you type.');
+      if (!(k > 0)) return toast('Type how many broke.');
+      if (k > (+it.have || 0))
+        return toast('Inventory says you have ' + (+it.have || 0) + '. Type that many or fewer.');
+      const sku = it.sku,
+        find = () => ((S().inv || {})[S().site] || []).find(y => y === it || (sku && y.sku === sku)) || it;
+      it.have -= k;
+      (it.lost = it.lost || []).push({ at: isoDay(new Date()), n: k, by: A.me() });
+      A.save();
+      A.route();
+      A.undoToast(k + ' × ' + it.t + ' off the count. ' + it.have + ' left.', () => {
+        const y = find();
+        y.have = (+y.have || 0) + k;
+        (y.lost || []).pop();
+        A.save();
+        A.route();
+      });
+    });
+    return f;
   }
   function ruleCard(x) {
     const r = ruleFor(x && x.ven);
@@ -2148,10 +2390,10 @@
             style: 'white-space:normal;line-height:1.3',
           },
           left < 0
-            ? r.name + "'s window closed " + A.fmtDate(due) + '. Ask anyway: they can grant an extension.'
-            : 'Report to ' +
-                r.name +
-                ' by ' +
+            ? (noTerms(x.ven) ? 'The day to aim for was ' : r.name + "'s window closed ") +
+                A.fmtDate(due) +
+                '. Ask anyway: they can grant an extension.'
+            : (noTerms(x.ven) ? 'Aim to tell the vendor by ' : 'Report to ' + r.name + ' by ') +
                 A.fmtDate(due) +
                 ' (' +
                 left +
@@ -2214,7 +2456,10 @@
     const whyIn = h(
       'select',
       { name: 'why' },
-      Object.keys(WHY).map(k => h('option', { value: k }, WHY[k][0].toUpperCase() + WHY[k].slice(1))),
+      // things that aren't books mostly break (priya 046)
+      (!A.words || A.words().isBook ? Object.keys(WHY) : [...new Set(['broken', ...Object.keys(WHY)])]).map(k =>
+        h('option', { value: k }, WHY[k][0].toUpperCase() + WHY[k].slice(1)),
+      ),
     );
     const follow = () => {
       const l = lines.find(y => y.id === pick.value);
@@ -2282,6 +2527,7 @@
       };
       if (!c.t) return toast('Pick the item or type its title');
       if (l && c.why !== 'missing') l.bad = Math.max(l.bad || 0, c.n);
+      ownSync(x);
       x.claims.push(c);
       if (!x.claimBy) x.claimBy = due;
       A.save();
@@ -2375,7 +2621,7 @@
           ' · wants ' +
           (c.want === 'refund' ? 'money back' : 'new copies') +
           ' · started ' +
-          A.fmtDate(c.at.slice(0, 10)) +
+          A.fmtDate(A.dayOf(c.at)) +
           ' by ' +
           c.by,
       ),
@@ -2394,7 +2640,7 @@
     const card = h(
       'div',
       { class: 'card grid sentclaim' },
-      h('h2', null, 'Claim sent ' + A.fmtDate(s0.at.slice(0, 10)) + (s0.note ? ' · ' + s0.note : '')),
+      h('h2', null, 'Claim sent ' + A.fmtDate(A.dayOf(s0.at)) + (s0.note ? ' · ' + s0.note : '')),
       h(
         'p',
         { class: 'small' },
@@ -2441,7 +2687,7 @@
               ? h(
                   'span',
                   { class: 'chip ' + (c.outcome.k === 'denied' ? 'amber' : 'calm') },
-                  OUTCOME[c.outcome.k] + ' · ' + A.fmtDate(c.outcome.at.slice(0, 10)),
+                  OUTCOME[c.outcome.k] + ' · ' + A.fmtDate(A.dayOf(c.outcome.at)),
                 )
               : cs.length > 1
                 ? h(

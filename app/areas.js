@@ -99,14 +99,14 @@
   function wins(){
     const since = A.addDays(isoDay(new Date()), -7), out = [];
     const cust = ((S().people || {}).customers || {})[site()] || [];
-    const picked = cust.reduce((n, c) => n + (c.orders || []).filter(o => o.status === 'Picked up' && String(o.pickedAt || '').slice(0,10) >= since).length, 0);
+    const picked = cust.reduce((n, c) => n + (c.orders || []).filter(o => o.status === 'Picked up' && A.dayOf(o.pickedAt) >= since).length, 0);
     if (picked) out.push(picked+' special order'+(picked > 1 ? 's' : '')+' picked up this week');
-    const shipped = (S().receiving || []).filter(x => x.site === site() && x.status === 'done' && String(x.doneAt || '').slice(0,10) >= since).length;
+    const shipped = (S().receiving || []).filter(x => x.site === site() && x.status === 'done' && A.dayOf(x.doneAt) >= since).length;
     if (shipped) out.push(shipped+' deliver'+(shipped > 1 ? 'ies' : 'y')+' checked in');
     return out;
   }
   HEAD.home = () => { const w = wins();
-    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once '+(shopReg() ? 'Shopify sales come in or you type them.' : 'you type or ring them up.') : 'Here\'s the one next step. Everything else can wait a minute.'}; };
+    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? A.books && A.books.notOpenYet && A.books.notOpenYet() ? 'Here\'s what needs you today.' : 'Here\'s what needs you today. Yesterday\'s sales show here once '+(shopReg() ? 'Shopify sales come in or you type them.' : 'you type or ring them up.') : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   // fixp12 (p28 #1): owner draws are not spending (cash you took out), for the owner too
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth()) && x.cat !== 'Owner draw or personal'), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
@@ -126,7 +126,9 @@
     // Anchor 9 (a05, a09): on Sunday "0 hours this week" hid last week's real hours
     const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+last+' hours. This week so far: 0 h'+os+'.' : hrs+' hours worked this week so far'+os+'.';
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
-    if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
+    // ozzie: "0 people on the team yet" right after "You're on the team"
+    const own = ((x.team && x.team[site()]) || []).filter(p => p.tier === 'owner' && !p.left).length;
+    if (!people) return {n:String(own), label:!own ? 'people on the team yet' : isOwner() && own === 1 ? 'person on the team: you' : own === 1 ? 'person on the team: the owner' : 'owners on the team, nobody else yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     const offs = A.askedOpen ? A.askedOpen().filter(a => a.off).length : 0; // anchor 11 (a09): time off asks, one tap away
     // w24 (a06): "0 on the clock" while Timesheets showed Sam still clocked in since yesterday: say so, with the fix one tap away
     const SH = window.SSShifts, old = !on && isMgr() && SH && SH.staleOpen ? ((x.punches && x.punches[site()]) || []).filter(p => !p.out && SH.staleOpen(p)) : [];
@@ -138,12 +140,12 @@
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', link, sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : note, act2:offs ? note : null}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
     // fixp2 (b04): after a delivery "0 items in the app yet" read as if the check-in was lost. Counts live in Shopify.
-    const day = isoDay(new Date()), on = (t, d) => !!t && (d ? isoDay(new Date(t)) : String(t).slice(0,10)) === day;
+    const day = isoDay(new Date()), on = (t, d) => !!t && (d ? isoDay(new Date(t)) : A.dayOf(t)) === day;
     const inToday = (S().receiving || []).filter(x => x.site === site() && (on(x.doneAt, 1) || on(x.desk && x.desk.at, 1) || on(x.arrivedAt))).reduce((a, x) => a + (x.lines || []).reduce((b, l) => b + (l.got || 0), 0), 0);
     if (!inv().length && inToday && shopReg()) return {n:String(inToday), label:(A.words && A.words().isBook ? (inToday === 1 ? 'book' : 'books') : (inToday === 1 ? 'item' : 'items'))+' checked in today', sub:'Counts live in Shopify, not in the app.', act:{t:'See deliveries', href:A.RANK[S().tier] >= A.RANK.lead ? '#/receiving' : '#/checkin'}};
     if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
       : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
-    return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'}; };
+    return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'+(A.noCostSay && A.noCostSay(inv()) ? ' '+A.noCostSay(inv()) : '')}; };
   HEAD.grow = () => { const ds = (S().decisions || []).filter(x => x.site === site()), open = ds.filter(x => x.status !== 'decided' && x.status !== 'done').length;
     const asked = ((S().voice && S().voice.cust) || []).filter(x => x.site === site() && x.kind === 'asked' && x.at >= addDays(isoDay(new Date()), -30)).length;
     return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+' for things we don\'t carry in the last 30 days.',
@@ -153,7 +155,8 @@
     return {n:done+' of '+ids.length, label:'lessons done', teach:'Each one is 30 seconds on top, and as deep as you want below.'}; }; // fixp3: Expert tucks it
   // w18 (a03): the sales tax rate is one line here too, with a link to the box next to the state (Business details)
   HEAD.settings = () => { const r = A.storeTax ? A.storeTax() : null;
-    return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
+    const none = A.noSalesTax && A.noSalesTax();
+    return {n:A.site().name, label:'', sub:A.btype().name + (none ? '. No sales tax in ' + A.taxState().label + '.' : '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.'), act:none ? null : VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
 
   // ---------- things that need you (Today) ----------
   const needs = [];
@@ -264,7 +267,7 @@
     // Wave 7 (zv306 #1, zv314 #3): the owner's "From your team" line and, back after 2+ days, "Changes while you were away"
     // fixp8 (p19): the owner's inbox counts in one line (glance.js A.inboxLine); fixp9: From your team folded into it
     const tops = () => { if (isOwner()){ add(A.inboxLine && A.inboxLine()); add(A.changesLine && A.changesLine()); }
-      if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); // Dec 27 (a09): a schedule change told in the app
+      if (A.roleNote) add(A.roleNote()); if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); if (A.recapPeople) add(A.recapPeople()); // Dec 27 (a09): a schedule change told in the app
       if (isOwner() && A.drawerTop && (drawerUp = A.drawerTop())) add(drawerUp); }; // w28 (a05): 2+ worked days with no drawer count (till.js)
     let drawerUp = null;
     add(seeAs()); // fixp1: the demo's first card (in place of Connect Shopify)
@@ -273,10 +276,13 @@
     const osFirst = isOwner() && A.books && A.books.notOpenYet && A.books.notOpenYet() && A.openShopCard ? A.openShopCard(true) : null;
     add(osFirst);
     tops();
+    if (!osFirst) add(A.sellBtn && A.sellBtn()); // round 4 (lena 047): this app is the register, and it was under Money > More (register.js)
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
     // fixp5 (p11): not open yet: the opening path is the one "Start here"; app setup waits as a quiet link
-    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(osFirst ? h('p',{class:'small'}, 'Setting up the app itself (register, helper): ', h('a',{href:'#/start'},'Quick start ›')) : card()); add(askLine()); add(A.workingLine && A.workingLine()); add(A.goalCard && A.goalCard()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); if (!osFirst) add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
+    // "Nothing waiting on you" never sits over a card or a list that does need the owner
+    const noQuiet = () => { const q = v.querySelector('.glnone'); if (q) q.remove(); };
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) noQuiet(); if (!A.demo) add(osFirst ? h('p',{class:'small'}, 'Setting up the app itself (register, helper): ', h('a',{href:'#/start'},'Quick start ›')) : card()); add(askLine()); add(A.workingLine && A.workingLine()); add(A.goalCard && A.goalCard()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); if (!osFirst) add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
     // w33 (a08): a manager saw the ask box on the first load, then not: notes and questions that arrive with the sync
     // (and the clock card) pushed it below the fold. For a manager it sits right under those, with
     // Need a decision? (refund and discount limits) next to it.
@@ -303,6 +309,7 @@
     // A day marked closed (A.storeShut) never gets it (ramp.js).
     const noShifts = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).sched || {})[site()] || []).some(x => x.date === d && x.who); };
     if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && nobodyIn() && (/^Close/.test(nx.t) || (/^Open/.test(nx.t) && noShifts())) ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    if (openingTime(nx)) list.sort((x, y) => (y.t === nx.t) - (x.t === nx.t));
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
@@ -317,6 +324,7 @@
       say(); d.addEventListener('toggle', () => { say(); try { sessionStorage.setItem(NEEDS_OPEN, d.open ? '1' : '0'); } catch(e){} }); return d; };
     const shortList = () => [h('ul',{class:'needlist'}, list.slice(0, SHOW).map(li)), list.length > SHOW ? moreList() : null];
     const ul = () => h('ul',{class:'needlist'}, list.map(li));
+    if (list.length) noQuiet();
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
     add(A.pwLine && A.pwLine()); // the password ask, as a line, never a pop-up over Today
@@ -440,7 +448,7 @@
       if (id === 'people' && isOwner() && A.viewOn('away') && !(A.awayNow && A.awayNow())) v.append(h('p',{class:'small goinglink'}, 'Going away? ', h('a',{href:'#/away/going'},'Pick who\'s in charge ›'))); // fixw40 (r06)
       if (id === 'people' && A.awayPin){ const p = A.awayPin(); if (p) v.append(p); } // fixw40 (r06): away now: the card, with Change or end it
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
-      v.append(tiles(id));
+      v.append(id === 'stock' && stockEmpty() ? stockTiles() : tiles(id));
       // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked
       if (id === 'stock' && isMgr() && A.viewOn('expenses')){ const g = v.querySelector('.areagroups .tiles');
         if (g) g.append(h('a',{class:'tile buystock',href:'#/expenses',onclick:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({cat:'Inventory purchases', from:'stock'})); } catch(e){} }},
@@ -475,5 +483,33 @@
     v.append(h('a',{class:'crumb',href:from ? cameFrom.hash : '#/'+a.id}, '← '+a.t));
   }
 
-  const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
+  // Around opening time (2 hours before to 90 minutes after, on a day with open hours saved) "Open the store" is the
+  // first line of Needs you, even with no shifts typed and nobody clocked in yet: that is when it is needed.
+  const openingTime = nx => { if (!nx || nx.kind !== 'list' || !/^Open/.test(nx.t)) return false;
+    const hrs = A.handbook && A.handbook.todayHours(), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return !!hrs && m >= hrs.open - 120 && m < hrs.open + 90; };
+  // A manager arriving for work: Clock in, then who is working, come right after the greeting (they were below the fold on
+  // a phone). "Asked of you" with nothing in it is one quiet line lower down, not a card that counts zero.
+  function arriving(v){
+    if (!isMgr()) return;
+    // a store still being set up has no team to hear from: "From your team: nothing new" sat above the card that needs the owner
+    const news = v.querySelector(':scope > .teamline'); if (news && isOwner() && A.quickStartLeft && A.quickStartLeft() && !news.querySelector('a')) news.remove();
+    const head = v.querySelector(':scope > .head'), clock = v.querySelector(':scope > .myclock'), working = v.querySelector(':scope > .workingline');
+    const cs = A.clockState ? A.clockState() : null, up = !isOwner() && !!head && !!clock && !!cs && !cs.in;
+    if (up){ head.after(clock); if (working) clock.after(working); }
+    const none = v.querySelector(':scope > .askedempty'); if (!none || none.querySelector('.ownfixline')) return;
+    const line = h('p',{class:'small muted askedempty'}, 'Questions from your team come to ', h('a',{href:'#/asked'},'Asked of you ›'));
+    none.remove(); const at = up ? null : working || v.querySelector(':scope > .askline'); if (at) at.after(line);
+    else { const next = v.querySelector(':scope > .needs, :scope > .areagroup, :scope > .areadoors, :scope > details'); if (next) next.before(line); else v.append(line); }
+  }
+  // Stock with nothing in it yet (owner, no Shopify, no items, no deliveries): the few tools that get stock in, then the rest folded.
+  const STOCK_START = ['firststock', 'vendors', 'orders', 'receiving', 'inventory', 'count'];
+  const stockEmpty = () => { if (A.demo || !isOwner() || inv().length || (S().receiving || []).some(x => x.site === site())) return false;
+    try { return localStorage.getItem('stube-shopify-connected') !== S().site; } catch(e){ return false; } };
+  function stockTiles(){
+    const have = Object.values(screens('stock')).flat(), top = STOCK_START.filter(k => have.includes(k)); if (top.length < 3) return tiles('stock');
+    return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Start here'}, h('h2',null,'Start here'), tileGrid(top)),
+      h('details',{class:'areamore'}, h('summary',null,'All stock tools ('+have.length+')'), tiles('stock')));
+  }
+
+  const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today:v => { today(v); arriving(v); }, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
 })();

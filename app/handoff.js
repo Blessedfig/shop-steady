@@ -121,7 +121,7 @@
       ? '✓ Seen by ' + by.map(x => x + ' (' + A.fmtTime(n.seen[x]) + ')').join(', ')
       : A.offline && A.offline.notSent('handoff', n.id) // pass 3 (p05)
         ? 'Not sent yet: saved on ' + A.offline.where() + '. It goes to the next shift when the signal is back.'
-        : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
+        : 'Nobody has tapped Got it yet. It stays at the top of their Today until they do.';
   }
   function ownerCard(x) {
     return h(
@@ -316,7 +316,7 @@
       });
       if (!FIELDS.some(([k]) => n[k])) return toast('Write at least one thing, or skip it today');
       if (priv && d.get('to') === 'owner') {
-        const x = Object.assign({}, n, { kind: 'owner', text: textOf(n), when: n.at.slice(0, 10) });
+        const x = Object.assign({}, n, { kind: 'owner', text: textOf(n), when: A.dayOf(n.at) });
         delete x.seen;
         SN().unshift(x);
         A.save();
@@ -453,16 +453,324 @@
   A.ownerNote = t => {
     if (!canPrivate() || !String(t || '').trim()) return false;
     const n = { id: A.uid(), site: S().site, at: new Date().toISOString(), by: who(), log: String(t).slice(0, 400) };
-    SN().unshift(Object.assign(n, { kind: 'owner', text: textOf(n), when: n.at.slice(0, 10) }));
+    SN().unshift(Object.assign(n, { kind: 'owner', text: textOf(n), when: A.dayOf(n.at) }));
     A.save();
     return true;
   };
+  // ---------- How it went (#/recap/<from>.<to>, managers and the owner; round 3, theo) ----------
+  // An owner who was away got a note with shifts and clock fixes and no sales; "how did her day go" took four screens.
+  // One page for a day, a week or a trip, from what the app already keeps: sales, left over, the drawer, refunds and
+  // credits, hours, steps not ticked, what broke. To read, copy or print. Left over only where Weekly shows it.
+  const day = d => A.fmtDate(d).replace(/, \d{4}$/, '');
+  const span = (a, b) => (a === b ? day(a) : day(a) + ' to ' + day(b));
+  const short = t =>
+    String(t)
+      .split(/ \(|: /)[0]
+      .slice(0, 70);
+  const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
+  const drawerSay = x =>
+    Math.abs(x.diff) < 0.005 ? 'matched' : A.money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short');
+  // One person's page, "How did Sky do?" (round 4, sky): what they did first, then what was left. Facts only, no grade.
+  const recapOne = (id, from, to) => {
+    const r = A.recapOne ? A.recapOne(id, from, to) : null;
+    if (!r) return null;
+    const S0 = S(),
+      site = S0.site,
+      is = by => by && A.samePerson(String(by), r.n),
+      inR = at => at && A.isoDay(new Date(at)) >= from && A.isoDay(new Date(at)) <= to,
+      on = at => day(A.isoDay(new Date(at))) + ': ',
+      cut = t => {
+        const s = String(t || '').replace(/^TODAY: /, '');
+        return s.length > 160 ? s.slice(0, 157) + '…' : s;
+      },
+      out = [],
+      add = (t, l, none) => out.push({ t, l: l.length ? l : [none] });
+    add(
+      'Clock',
+      r.clock.map(x => day(x.d) + ': ' + x.t),
+      'No clock-in on these days',
+    );
+    const part = x => day(x.d) + ', ' + (x.part === 'open' ? 'opening' : 'closing');
+    add(
+      'List steps ' + r.n + ' did',
+      r.steps
+        .filter(x => x.by.length)
+        .map(x => part(x) + ', ' + x.by.length + ' of ' + x.total + ': ' + x.by.map(short).join('; ')),
+      'None ticked under this name',
+    );
+    const left = r.steps.filter(x => x.left.length);
+    if (left.length)
+      add(
+        'Steps nobody ticked',
+        left.map(
+          x => part(x) + ': ' + x.left.map(short).join('; ') + (x.others ? ' (others worked that day too)' : ''),
+        ),
+      );
+    if (A.drawerOn && A.drawerOn()) {
+      const ss = ((((S0.till || {}).sites || {})[site] || {}).sessions || []).filter(x => inR(x.inAt || x.closeAt)),
+        l = [];
+      ss.forEach(x => {
+        if (x.inAt && is(x.who) && x.inTotal != null) l.push(on(x.inAt) + 'counted in, ' + A.money(x.inTotal));
+        if (x.closeAt && x.diff != null && is(x.closedBy || x.who))
+          l.push(on(x.closeAt) + 'counted out, ' + drawerSay(x));
+      });
+      const today = A.isoDay(new Date()),
+        shut = new Set(ss.filter(x => x.closeAt).map(x => A.isoDay(new Date(x.closeAt))));
+      r.days.filter(d => d < today && !shut.has(d)).forEach(d => l.push(day(d) + ': nobody counted the drawer out'));
+      add('Cash drawer', l, 'Not counted by ' + r.n + ' on these days');
+    }
+    const told = (
+      ((S0.knowhow || {}).asks || []).filter(a => a.site === site && !a.back && is(a.by) && inR(a.at)) || []
+    )
+      .map(a => ({ at: a.at, t: '“' + cut(a.q) + '”' + (a.done ? '' : ' (waiting for an answer)') }))
+      .concat(
+        (((S0.shifts || {}).reports || []).filter(x => x.site === site && is(x.by) && inR(x.at)) || []).map(x => ({
+          at: x.at,
+          t:
+            cut(x.task) +
+            (x.note ? ' (' + cut(x.note) + ')' : '') +
+            (x.status === 'open' ? ', still open' : ', handled'),
+        })),
+        L()
+          .filter(n => n.site === site && is(n.by) && inR(n.at))
+          .map(n => ({ at: n.at, t: 'Note for the next shift: ' + cut(textOf(n)) })),
+      )
+      .sort((a, b) => a.at.localeCompare(b.at));
+    add(
+      'What ' + r.n + ' told you',
+      told.map(x => on(x.at) + x.t),
+      'Nothing written down',
+    );
+    const cust = (((S0.people || {}).customers || {})[site] || []).flatMap(c =>
+        (c.orders || [])
+          .filter(o => is(o.by) && inR(o.at))
+          .map(o => ({ at: o.at, t: (o.item || 'An order') + ' for ' + c.n })),
+      ),
+      wants = ((S0.wants || {}).list || [])
+        .filter(x => x.site === site && is(x.by) && inR(x.at))
+        .map(x => ({ at: x.at, t: cut(x.title || x.text || 'A request') + (x.name ? ' for ' + x.name : '') }));
+    add(
+      'What customers asked ' + r.n + ' for',
+      cust
+        .concat(wants)
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .map(x => on(x.at) + x.t),
+      'No requests written down',
+    );
+    return { n: r.n, parts: out };
+  };
+  // [{t: heading, l: [lines]}]; a part with nothing to say says so, so an empty one never reads as "not looked at"
+  A.recapParts = async (from, to) => {
+    const D = A.daySales,
+      m = A.money,
+      next = A.addDays(to, 1),
+      out = [],
+      add = (t, l, none) => out.push({ t, l: l.length ? l : [none] });
+    if (D) {
+      const shop = await D.shopDays(from, next),
+        ty = D.typed(from, next, S().site, shop.days),
+        total = ty.reduce((a, x) => a + x.net, 0) + (+shop.net || 0),
+        n = new Set([...ty.map(x => x.d), ...shop.days]).size,
+        have = new Set([...ty.map(x => x.d), ...shop.days]),
+        gap = (A.recapStaff ? A.recapStaff(from, to).days : []).filter(d => !have.has(d)),
+        l = [];
+      if (n) l.push(m(total) + ' before sales tax, ' + n + ' day' + (n === 1 ? '' : 's') + ' with sales');
+      if (n > 1) ty.forEach(x => l.push(day(x.d) + ': ' + m(x.net)));
+      if (gap.length) l.push('No sales in the app yet for ' + gap.map(day).join(', ') + ', and someone worked');
+      add('Sales', l, 'No sales in the app for these days');
+    }
+    // Weekly's own number for the week, so the two never differ; not under one day
+    if (from !== to && A.weekLeftAt && A.VIEWS.week && A.viewOn('week')) {
+      const l = [];
+      for (let w = A.weekOf(from); w <= to; w = A.addDays(w, 7)) {
+        const e = A.addDays(w, 6);
+        const v = await A.weekLeftAt(w).catch(() => null);
+        if (v != null)
+          l.push(
+            'Week of ' +
+              day(w) +
+              (e >= A.isoDay(new Date()) ? ' so far' : '') +
+              ': ' +
+              (v < 0 ? '−' : '') +
+              m(Math.abs(v)),
+          );
+      }
+      if (l.length) add('Left over after costs (Weekly summary)', l);
+    }
+    const inR = at => at && A.isoDay(new Date(at)) >= from && A.isoDay(new Date(at)) <= to;
+    if (A.drawerOn && A.drawerOn()) {
+      const ss = ((((S().till || {}).sites || {})[S().site] || {}).sessions || []).filter(
+        x => x.closeAt && inR(x.closeAt) && x.diff != null,
+      );
+      // a day someone worked and nobody counted the drawer is said too (round 4, omar); today may still be counted
+      const counted = new Set(ss.map(x => A.isoDay(new Date(x.closeAt)))),
+        today = A.isoDay(new Date()),
+        not = (A.recapStaff ? A.recapStaff(from, to).days : []).filter(d => d < today && !counted.has(d));
+      add(
+        'Cash drawer',
+        ss
+          .map(x => ({ d: A.isoDay(new Date(x.closeAt)), t: drawerSay(x) }))
+          .concat(not.map(d => ({ d, t: 'not counted out' })))
+          .sort((a, b) => a.d.localeCompare(b.d))
+          .map(x => day(x.d) + ': ' + x.t),
+        'Not counted out on these days',
+      );
+    }
+    const dec = A.awayDecided ? A.awayDecided(from) : [],
+      late = A.awayDecided ? A.awayDecided(next).length : 0; // oldest first, so the later ones are the tail
+    add('Refunds, credits and discounts', dec.slice(0, dec.length - late), 'None written down');
+    if (A.recapStaff) {
+      const r = A.recapStaff(from, to);
+      add(
+        'Who worked',
+        r.hours.map(x => x.n + ': ' + A.fmtHrs(x.min)),
+        'Nobody clocked in',
+      );
+      const gaps = r.gaps
+        .map(
+          x => day(x.d) + ': ' + x.n + ' clocked in at ' + A.clockAt(x.at) + ' and never clocked out (0 h until fixed)',
+        )
+        .concat(r.noIn.map(x => day(x.d) + ': ' + x.n + ' was planned ' + x.s + ' and did not clock in'));
+      if (gaps.length) add('Clock times to fix (Timesheets)', gaps);
+      if (r.days.length)
+        add(
+          'Opening and closing steps not ticked',
+          r.missed.map(
+            x =>
+              day(x.d) +
+              ', ' +
+              (x.part === 'open' ? 'opening' : 'closing') +
+              (x.done
+                ? ' ' + x.done + ' of ' + x.total + ' ticked. Left: ' + x.left.map(short).join('; ')
+                : ': none of ' + x.total + ' ticked'),
+          ),
+          'All ticked',
+        );
+      const hurt = ((S().knowhow || {}).asks || []).filter(a => a.hurt && a.site === S().site && !a.back && inR(a.at));
+      if (hurt.length)
+        out.unshift({
+          t: 'Safety',
+          l: hurt.map(
+            a =>
+              day(A.isoDay(new Date(a.at))) + ': ' + String(a.q).replace(/^TODAY: (Safety: )?/, '') + ' (' + a.by + ')',
+          ),
+        });
+      add(
+        'Broken or not done',
+        r.reports.map(
+          x => day(A.isoDay(new Date(x.at))) + ': ' + x.task + (x.status === 'open' ? ' (still open)' : ' (handled)'),
+        ),
+        'Nothing reported',
+      );
+    }
+    return out;
+  };
+  const recapText = (from, to, parts, n) =>
+    (n ? n + "'s work, " : 'How it went, ') +
+    span(from, to) +
+    '\n' +
+    parts.map(p => '\n' + p.t + '\n' + p.l.map(x => '- ' + x).join('\n')).join('\n');
+  function recap(v) {
+    const today = A.isoDay(new Date()),
+      q = String(A.param() || '').match(/^(\d{4}-\d\d-\d\d)(?:\.(\d{4}-\d\d-\d\d))?(?:\.([\w-]+))?$/) || [],
+      pid = q[3] || '',
+      left = A.ownerAwayFrom ? A.ownerAwayFrom() : '',
+      from = q[1] && q[1] <= today ? q[1] : today,
+      to = q[1] ? (q[2] && q[2] >= from && q[2] <= today ? q[2] : q[2] ? today : from) : today;
+    v.append(
+      head(
+        'Today',
+        'How it went',
+        'One day or many on one page: sales, the drawer, refunds, who worked and what was missed.',
+      ),
+    );
+    if (!isMgr()) return v.append(A.needLevel('manager', 'How it went'));
+    const go = (a, b) => '#/recap/' + a + '.' + b + (pid ? '.' + pid : ''),
+      link = (t, a, b) => h('a', { class: 'btn sm' + (a === from && b === to ? '' : ' ghost'), href: go(a, b) }, t),
+      f = h('input', { type: 'date', value: from, max: today, 'aria-label': 'From' }),
+      u = h('input', { type: 'date', value: to, max: today, 'aria-label': 'To' }),
+      jump = () => f.value && u.value && (location.hash = go(f.value, u.value < f.value ? f.value : u.value));
+    f.onchange = u.onchange = jump;
+    v.append(
+      h(
+        'div',
+        { class: 'card noprint' },
+        h(
+          'div',
+          { class: 'row' },
+          link('Today', today, today),
+          link('Yesterday', A.addDays(today, -1), A.addDays(today, -1)),
+          link('Last 7 days', A.addDays(today, -6), today),
+          left && left < today ? link('Since ' + day(left), left, today) : null,
+        ),
+        h('div', { class: 'row' }, h('label', { class: 'f' }, 'From', f), h('label', { class: 'f' }, 'To', u)),
+      ),
+    );
+    const box = h('div', { class: 'card recap' }, h('p', { class: 'muted', role: 'status' }, 'Adding it up…'));
+    v.append(box);
+    const SH = window.SSShifts;
+    Promise.resolve(SH && SH.ensure ? SH.ensure() : null)
+      .catch(() => null)
+      .then(async () => {
+        const one = pid ? recapOne(pid, from, to) : null;
+        return one || { parts: await A.recapParts(from, to) };
+      })
+      .then(
+        ({ parts, n }) =>
+          box.replaceChildren(
+            h('h2', null, (n ? 'How did ' + n + ' do? ' : A.site().name + ', ') + span(from, to)),
+            n
+              ? h(
+                  'p',
+                  { class: 'small' },
+                  'What the app has written down, not a grade. There may be a good reason for anything left open: ask ' +
+                    n +
+                    ' first.',
+                )
+              : '',
+            ...parts.map(p =>
+              h(
+                'section',
+                null,
+                h('h3', null, p.t),
+                h(
+                  'ul',
+                  { class: 'small' },
+                  p.l.map(x => h('li', null, x)),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { class: 'row noprint' },
+              h(
+                'button',
+                {
+                  class: 'btn sm',
+                  type: 'button',
+                  onclick: e => A.copy(recapText(from, to, parts, n), e.currentTarget),
+                },
+                'Copy it',
+              ),
+              h('button', { class: 'btn ghost sm', type: 'button', onclick: () => window.print() }, 'Print'),
+            ),
+            h('p', { class: 'small muted' }, 'Steps are checked against the list as it is now.'),
+            n
+              ? h('p', { class: 'small noprint' }, h('a', { href: '#/recap/' + from + '.' + to }, 'The whole store ›'))
+              : '',
+          ),
+        e => box.replaceChildren(h('p', null, 'Could not add it up: ' + (A.plain ? A.plain(e.message) : e.message))),
+      );
+  }
   A.register({
     id: 'handoff',
     name: 'Note for the next shift',
     what: 'At closing, pass on unfinished work, customer promises, deliveries coming and anything odd; the next shift sees it first thing on Today.',
     tiers: ['staff', 'lead', 'manager', 'owner'],
-    views: { handoff: { t: 'Note for next shift', ic: '🔁', render: view, area: 'home', group: 'Run the shift' } },
+    views: {
+      handoff: { t: 'Note for next shift', ic: '🔁', render: view, area: 'home', group: 'Run the shift' },
+      recap: { t: 'How it went', ic: '🗓️', render: recap, hidden: true, min: 'manager', area: 'home' },
+    },
   });
   Object.values(A.D.BUSINESS_TYPES).forEach(t => {
     if (t.modules && !t.modules.includes('handoff')) t.modules.push('handoff');

@@ -65,7 +65,7 @@
         (x.contact || x.email || x.phone) ? h('p',{class:'small'}, 'Contact: '+[x.contact,x.email,x.phone].filter(Boolean).join(' · ')) : null,
         x.notes ? h('p',{class:'small'}, x.notes) : null, A.guideFor ? A.guideFor(x.name) : null);
       if (canEdit()){
-        const vn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, x.notes);
+        const vn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, x.notes), keepNote = A.noteSaver(vn, () => x.notes, t => { x.notes = t; });
         const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Status', h('select',{name:'status'}, STATUS.map(s => h('option',{selected:s===x.status},s)))),
           // fixp13 (p30): these two could only be typed when adding a vendor
@@ -79,7 +79,7 @@
           h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'local',checked:!!x.local}), 'Local or regional supplier (counts in the community impact report)'),
           h('label',{class:'f'},'Notes', vn), A.polishButton ? A.polishButton(vn, {kind:'vendor', about:x.name}) : null,
           h('button',{class:'btn sm',type:'submit'},'Save'));
-        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['status','covers','how','contact','email','phone','min','notes'].forEach(k => x[k] = String(d.get(k)||'').trim()); x.lead = +d.get('lead')||0; x.local = !!d.get('local'); A.save(); toast('Saved'); A.route(); });
+        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['status','covers','how','contact','email','phone','min'].forEach(k => x[k] = String(d.get(k)||'').trim()); keepNote(); x.lead = +d.get('lead')||0; x.local = !!d.get('local'); A.save(); toast('Saved'); A.route(); });
         card.append(h('details',null, h('summary',null,'Edit'), f));
       }
       v.append(card);
@@ -117,6 +117,7 @@
     if (A.guide) v.append(A.guide('orderin', 'How ordering a book in works'));
     if (A.VIEWS.neworder && A.viewOn('neworder')) v.append(h('p',null, h('a',{class:'btn',href:'#/neworder'},'+ Take a customer order'), ' ', h('a',{class:'btn ghost',href:'#/trace'},'Every order and its next step')));
     if (A.VIEWS.listorder && A.viewOn('listorder')) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/listorder'},'🎁 A whole list? Order a customer\'s list')));
+    { const bl = A.bringLink && A.bringLink('Customers in another system or a spreadsheet?', 'Bring in the file', true); if (bl) v.append(bl); }
     const list = customers();
     // a scan (scanner anywhere on this screen, or the camera) fills in the item; cost comes from the last delivery if there was one
     const soCam = h('div',{class:'camwrap'});
@@ -125,7 +126,7 @@
       toast(r.title ? 'Item filled in: '+r.title : 'Code filled in. Add the title.'); it.focus(); }
     // special order quote
     const qf = h('form',{class:'card grid'}, h('h2',null,'Special order'),
-      h('label',{class:'f'},'Customer', h('select',{name:'c'}, list.map(c => h('option',{value:c.id},c.n)))),
+      h('label',{class:'f'},'Customer', h('select',{name:'c',required:true}, h('option',{value:''},'Pick a customer'), list.map(c => h('option',{value:c.id},c.n)))),
       h('label',{class:'f'},'Item (title, ISBN or product)', h('input',{type:'text',name:'item',required:true,maxlength:'120'})),
       h('div',{class:'row'}, A.scanner.camButton(code => soScan(code), soCam, {once:true, camText:'📷 Scan the book'}), h('span',{class:'small muted'},'or scan it with the barcode scanner')), soCam,
       findRow(() => qf.querySelector('[name=item]').value),
@@ -141,7 +142,7 @@
     qf.addEventListener('input', () => { const d = new FormData(qf), cost = +d.get('cost'); if (!(cost > 0)) return;
       const q = quote(cost, +d.get('ship')||0); out().textContent = 'Charge '+money(q.price)+' · margin '+Math.round(q.m*100)+'% · you make '+money(q.profit)+' · '+depositTip(q.price, !!d.get('noret')); });
     qf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(qf), c = list.find(x => x.id === d.get('c')), q = quote(+d.get('cost'), +d.get('ship')||0);
-      if (!c) return toast('Add the customer first (bottom of this page)');
+      if (!c) return toast(list.length ? 'Pick the customer first' : 'Add the customer first (bottom of this page)');
       c.orders.push({id:uid(), at:isoDay(new Date()), item:String(d.get('item')).trim(), ven:d.get('ven'), cost:+d.get('cost'), ship:+d.get('ship')||0, price:q.price, status:'To order',
         noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); A.save(); toast('Special order saved for '+c.n); A.route(); });
     v.append(waitingCard(list), qf);
@@ -153,7 +154,7 @@
         c.likes ? h('p',{class:'small'},'Likes: '+c.likes) : null, c.notes && isMgr() ? h('p',{class:'small muted'}, c.notes) : null, A.custLink ? A.custLink(c) : null,
         c.orders.length ? h('div',{class:'list'}, c.orders.map(o => orderItem(c, o))) : null);
       if (canEdit()){
-        const cn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, c.notes);
+        const cn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, c.notes), keepNote = A.noteSaver(cn, () => c.notes, t => { c.notes = t; });
         const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',value:c.email,maxlength:'80'})),
           h('label',{class:'f'},'Phone', h('input',{type:'tel',name:'phone',value:c.phone,maxlength:'30'})),
@@ -164,7 +165,7 @@
           h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'consent',checked:c.consent}), 'They said yes to offers and news by email'),
           h('p',{class:'small muted'},'Texts with offers need their written OK first (federal TCPA), so keep offers to email unless they signed up for texts, and honor a "stop" within 10 business days. Order-ready messages are separate.'),
           h('button',{class:'btn sm',type:'submit'},'Save'));
-        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['email','phone','bday','likes'].concat(d.has('notes') ? ['notes'] : []).forEach(k => c[k] = String(d.get(k)||'').trim());
+        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['email','phone','bday','likes'].forEach(k => c[k] = String(d.get(k)||'').trim()); if (d.has('notes')) keepNote();
           const was = !!c.consent; c.consent = !!d.get('consent'); c.updates = !!d.get('updates');
           if (was !== c.consent){ c.consentAt = isoDay(new Date()); (c.consentLog = c.consentLog || []).push({id:uid(), at:new Date().toISOString(), yes:c.consent, by:A.me()}); }
           A.save(); toast('Saved'); A.route(); });
@@ -212,7 +213,7 @@
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
     return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
-      (due > 0 ? 'The balance is '+money(due)+(A.salesTax() === 0 ? '. ' : ' plus tax. ') : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
+      (due > 0 ? 'The balance is '+SSCustomerOrder.left([o])+'. ' : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
   }
   function contactRow(c, o){
     const t = pickupText(c, o), mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your order is in')+'&body='+encodeURIComponent(t) : null,
@@ -240,10 +241,10 @@
       else if (o.owe && !o.owe.doneAt && s2 !== 'Not coming' && s2 !== 'Back to stock') delete o.owe;
       (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route(); };
     return h('div',{class:'item'}, h('b',null,o.item),
-      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
+      h('span',{class:'small muted'}, (o.hold && !o.ven ? '' : o.ven+' · ')+(o.hold && !(+o.price > 0) ? 'price not set yet' : money(o.price))+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+SSCustomerOrder.left([o])+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
       flag,
-      h('div',{class:'row'}, STEPS.map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, s2))),
-      OPEN.includes(st) ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',
+      h('div',{class:'row'}, STEPS.filter(s2 => !(o.make && s2 === 'Ordered')).map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, o.make ? ({'To order':'Making','Arrived':'Ready'})[s2] || s2 : s2))),
+      OPEN.includes(st) && !o.make ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',
         onchange:e=>{ o.orderRef = e.target.value.trim(); A.save(); toast('Saved'); }})) : null,
       HOLD.includes(st) ? contactRow(c, o) : null);
   }
@@ -252,7 +253,7 @@
     const open = list.reduce((n,c) => n + c.orders.filter(o => OPEN.includes(statusOf(o))).length, 0);
     return h('div',{class:'card'}, h('h2',null,'Waiting for pickup'),
       rows.length ? h('div',{class:'list'}, rows.map(({c,o,w}) => h('div',{class:'item'}, h('b',null, o.item+' · '+c.n),
-        h('span',{class:'small muted'}, statusOf(o)+' · '+w+' day'+(w===1?'':'s')+' since it arrived'+((o.contacts||[]).length ? ' · last contact '+A.fmtDate(o.contacts[o.contacts.length-1].at.slice(0,10)) : ' · not contacted yet')),
+        h('span',{class:'small muted'}, statusOf(o)+' · '+w+' day'+(w===1?'':'s')+' since it arrived'+((o.contacts||[]).length ? ' · last contact '+A.fmtDate(A.dayOf(o.contacts[o.contacts.length-1].at)) : ' · not contacted yet')),
         w >= HOLD_DAYS ? h('span',{class:'chip red'},'Hold time is up') : w >= 7 ? h('span',{class:'chip amber'},'Remind this week') : null)))
         : h('p',{class:'muted'},'Nothing waiting on the hold shelf.'),
       h('p',{class:'small muted'}, open+' more on order. Holds last '+HOLD_DAYS+' days. Remind customers weekly, and log each try so the next person knows.'));

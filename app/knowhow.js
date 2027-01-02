@@ -125,6 +125,7 @@
   const cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/,'')+'…' : s; };
   const RULE = /\b(is|are|isn'?t|aren'?t)\b(?! (you|we|they)\b)/i;
   const notOf = s => /\b(is|are) not\b/i.test(s) ? s.replace(/\b(is|are) not\b/i, '$1') : /\bisn'?t\b/i.test(s) ? s.replace(/\bisn'?t\b/i, 'is') : /\baren'?t\b/i.test(s) ? s.replace(/\baren'?t\b/i, 'are') : s.replace(/\b(is|are)\b/i, '$1 not');
+  const SPOT = /\b(behind|under|underneath|next to|beside|above|on top of|inside) (?:the |our |a )((?:[a-z]+ )?(?:rack|shelf|shelves|desk|sink|stairs|cabinet|closet|door|counter|register|table|panel|box|drawer|fridge|window|wall|bench|safe|sign|curtain|mat))\b/i;
   function quiz(x){
     const others = ready().filter(y => y.id !== x.id), qs = [];
     const add = (q, right, wrong) => { wrong = [...new Set(wrong.filter(w => w && w !== right))].slice(0, 2); if (wrong.length < 1) return;
@@ -138,7 +139,12 @@
     else if (st.length === 2) add('What comes after "'+cut(st[0], 60)+'"?', cut(st[1], 90), others.flatMap(y => y.steps || []).map(s => cut(s, 90)).slice(0, 4));
     // where: the place's name when it has one (the exact words are on the lesson), never a look-alike as a wrong answer
     const pz = x.where && x.where.zone && places().find(p => p.id === x.where.zone), wp = pz ? pz.name : (x.where && x.where.text) || '';
-    if (wp) add('Where does this happen?', wp, mix(places().map(p => p.name).filter(n => n !== wp && !wp.toLowerCase().includes(n.toLowerCase()) && !n.toLowerCase().includes(wp.toLowerCase())), x.id));
+    // Jan 2027: the alarm how-to said "behind the coat rack", the place box held "Front door" (the first place named in the
+    // talk), and the check called Front door right. Steps that name another spot: the words on the lesson, or no question.
+    const spot = SPOT.exec(st.join(' ')), known = spot && wp.toLowerCase().includes(spot[2].toLowerCase()), text = (x.where && x.where.text) || '';
+    const at = !spot || known ? wp : text && text.toLowerCase().includes(spot[2].toLowerCase()) ? text : '';
+    if (at && at !== wp) add('Where exactly is it?', at, mix(places().map(p => p.name).filter(n => !at.toLowerCase().includes(n.toLowerCase())), x.id));
+    else if (at) add('Where does this happen?', wp, mix(places().map(p => p.name).filter(n => n !== wp && !wp.toLowerCase().includes(n.toLowerCase()) && !n.toLowerCase().includes(wp.toLowerCase())), x.id));
     if (x.why) add('Why do we do it this way?', cut(x.why, 120), mix(others.filter(y => y.why).map(y => cut(y.why, 120)), x.id));
     if (x.check && qs.length < 3) add('How do you know it\'s done right?', cut(x.check, 100), mix(others.filter(y => y.check).map(y => cut(y.check, 100)), x.id));
     return qs.slice(0, 3);
@@ -404,9 +410,9 @@
       f.append(pick, txt, h('div',{class:'row'}, cam, x.photo ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { x.photo = ''; A.save(); A.route(); }},'Remove photo') : null), ph, nav(null, true));
       f.addEventListener('submit', e => { e.preventDefault(); x.where = {zone, text:txt.value.trim()}; delete zoneHeld[x.id]; x.upd = now(); A.save(); toFacts(x); go(3); });
     } else {
-      const box = h('textarea',{rows:'4','aria-label':q}, x[key] || '');
+      const box = h('textarea',{rows:'4','aria-label':q}, x[key] || ''), keep = A.noteSaver(box, () => x[key], t => { x[key] = t; });
       f.append(box, h('div',{class:'row'}, mic(box)), nav(null, true));
-      f.addEventListener('submit', e => { e.preventDefault(); x[key] = box.value.trim(); x.upd = now(); A.save(); toFacts(x); go(step + 1); });
+      f.addEventListener('submit', e => { e.preventDefault(); keep(); x.upd = now(); A.save(); toFacts(x); go(step + 1); });
     }
     v.append(f);
   }
@@ -506,6 +512,7 @@
   // Round 40 (zv192, zv191, zv181; council r83): the Ask box and I need the owner both land here, so the same question
   // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).
   const sameQ = x => String(x || '').replace(/^TODAY: /, '').replace(/[?.!\s]+$/, '').trim().toLowerCase();
+  A.knowSeen = fits => { KH().asks.filter(a => a.site === site() && a.fyi && !a.done && fits(a)).forEach(a => Object.assign(a, {done:'seen', repliedBy:me(), repliedAt:now()})); }; // what the note asked for is done (custmem.js)
   A.knowAsk = (q, more) => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
     if (fixJoin(String(q), more)){ A.save(); return 'joined'; }
     const a = Object.assign({id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()}, more || {}); // more: {off:day, pid} for a day off (shifts.js)
@@ -553,28 +560,41 @@
   const pinOutLine = a => { const m = /^(?:TODAY: )?TIME FIX: This is (.+?)\. /.exec(a.q || ''), SH = window.SSShifts;
     const at = m && (a.noPin || /I have no PIN/.test(a.q)) && SH && SH.pinOutOn ? SH.pinOutOn(m[1], a.at) : '';
     return at ? h('p',{class:'small pinout'}, h('b',null, m[1].replace(/ \(sample\)$/, '').split(' ')[0]+' clocked out with PIN at '+new Date(at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+'.'), ' Check before you add this time.') : null; };
+  // Round 3: an answer was signed with the sign-in email when nobody had typed a name. An email is never shown as a name:
+  // the person on the team list with it, else what the store calls the owner, else who they are.
+  A.sayWho = (n, rank) => { const s = String(n || '').replace(/ \(sample\)$/, '').trim(); if (!/@/.test(s)) return s || 'Someone';
+    const p = (((S().shifts || {}).team || {})[site()] || []).find(x => String(x.email || '').toLowerCase() === s.toLowerCase()); if (p && p.n && !/@/.test(p.n)) return p.n.replace(/ \(sample\)$/, '');
+    if (rank && rank < 4) return rank === 3 ? 'A manager' : 'Someone';
+    const w = (((S().handbook || {})[site()] || {}).away || {}).who || ''; return w && !/@/.test(w) ? w : rank === 4 || S().tier !== 'owner' ? 'The owner' : 'Someone'; };
+  // The count in the card's title, for the one line at the top of the owner's Today: they said 2 and 5.
+  A.askedCount = () => (isMgr() ? openAsks().length + [A.okRows, A.drawerOKRows, A.teamOKRows].reduce((t, f) => t + (f ? f().length : 0), 0) : 0);
   function askRow(a){
     const box = h('textarea',{rows:'2',maxlength:'600','aria-label':'Your reply to '+(a.by || 'them'),placeholder:'e.g. Yes, up to 20% off a bent cover. Write it on the receipt.'});
     const form = h('form',{class:'grid askreply',hidden:true,onsubmit:e => { e.preventDefault(); const t = box.value.trim(); if (!t) return box.focus();
       Object.assign(a, {reply:t.slice(0, 600), repliedBy:me(), repliedAt:now(), done:'reply'}, a.off ? {offNo:true} : {}); A.save(); toast('Sent. '+(a.by || 'They').replace(' (sample)','')+' sees your reply under My questions on I need the owner.'); A.route(); }},
       box, h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Send reply'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { form.hidden = true; }},'Cancel')));
+    // Round 3: "$67.84 asked, over the $50 limit" could only be answered in words, or "Done", which answers nothing
+    const yn = A.awayYesNo ? A.awayYesNo(a) : null, say = t => { Object.assign(a, {reply:t, repliedBy:me(), repliedAt:now(), done:'reply'}); yn.seen(); A.save(); A.route();
+      A.undoToast('Sent: "'+t+'"', () => { ['reply', 'repliedBy', 'repliedAt', 'done', 'ansRank'].forEach(k => delete a[k]); A.save(); A.route(); }, 15000, 'Undo'); };
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
-      h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
+      h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+A.sayWho(a.by, 1)+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
       A.askCust && A.askCust(a.id) ? h('p',{class:'small askcust'}, A.askCust(a.id)) : null, // fixp12 (p21): who it is for (custmem)
       // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
       a.noPin || /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
       pinOutLine(a), // Dec 27 (a10)
+      A.startOK ? A.startOK(a) : null,
       /^(?:TODAY: )?TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
       // Dec 27 (a09): a day off asked in the app: Approve keeps it as a day off on Schedule (shifts.js), Decline says so
       // Anchor 11 (a09): Approve and Decline show the message first, with an optional line (shifts.js offPanel)
       a.off && A.offPanel ? A.offPanel(a) : null,
       // Dec 27 (a09): a manager's FYI needs no answer: Seen, not Reply
       a.fyi ? h('div',{class:'row'}, h('button',{class:'btn sm fyiseen',type:'button',onclick:() => { Object.assign(a, {done:'seen', repliedBy:me(), repliedAt:now()}); A.save(); A.route(); }},'Seen')) :
-      h('div',{class:'row'}, a.off ? null : h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
+      h('div',{class:'row'}, yn ? [h('button',{class:'btn sm askyes',type:'button',onclick:() => say(yn.yes)},'Yes'), h('button',{class:'btn ghost sm askno',type:'button',onclick:() => say(yn.no)},'No')] : null,
+        a.off ? null : h('button',{class:'btn sm'+(yn ? ' ghost' : ''),type:'button',onclick:() => { form.hidden = false; box.focus(); }}, yn ? 'Reply in words' : 'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
           A.undoToast('Marked done.', () => { delete a.done; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }, 15000, 'Undo'); }},'Done'),
-        A.viewOn('teach') && !a.off ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
+        A.viewOn('teach') && !a.off && !a.hurt ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
       form);
   }
   // fixw35 (anchor 23, a11): an ask taken back today (Undo on Need a decision?) stays in the list struck through, with no
@@ -584,15 +604,16 @@
       h('s',null, '“'+a.q.replace(/^TODAY: /,'')+'”'), ' ', h('span',{class:'chip grey'},'Taken back: nothing to do')))) : null; };
   function askedCard(all){
     const l = openAsks(), oks = [A.okRows, A.drawerOKRows, A.teamOKRows].flatMap(f => (f ? f() : [])); if (!l.length && !oks.length && !all) return null;
-    l.sort((x, y) => urgentQ(y) - urgentQ(x));
-    const shown = all ? l : l.slice(0, 3);
+    l.sort((x, y) => !!y.hurt - !!x.hurt || urgentQ(y) - urgentQ(x)); // someone hurt comes before everything
+    const hurt = l.filter(a => a.hurt), calm = l.filter(a => !a.hurt), shown = all ? calm : calm.slice(0, Math.max(0, 3 - hurt.length)); // someone hurt: above the rest of the card
     return h('section',{class:'card askedcard','aria-label':'Asked of you'},
       h('h2',null, '✋ Asked of you ('+(l.length + oks.length)+')'),
       // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
+      hurt.length ? h('ul',{class:'asklist askhurt'}, hurt.map(askRow)) : null,
       oks.length ? [h('p',{class:'small'}, h('b',null,'A clock time, a drawer or a team change, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
       l.length ? h('p',{class:'small muted teach'}, 'Staff questions, time fixes and time-off asks. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions and time-off asks show here and at the top of Today.'),
       h('ul',{class:'asklist'}, shown.map(askRow)), backRows(), ownFixLine(),
-      !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
+      !all && l.length > shown.length + hurt.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
   // Wave 2 (zv265): with nothing waiting the card was gone, and a manager could not find where staff questions land.
   // Wave 6 (zv302 #2, council r124 B12): the empty line was folded under More on Today, so "nothing waiting" looked the
@@ -610,7 +631,7 @@
     const past = KH().asks.filter(a => a.site === site() && a.done).slice(0, 15);
     if (past.length) v.append(h('section',{class:'card','aria-label':'Answered'}, h('h2',null,'Answered lately'),
       h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h(a.back ? 's' : 'span',null, a.q.replace(/^TODAY: /,'')),
-        h('span',{class:'small'}, a.back ? ' · Taken back: nothing to do' : a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'seen' ? ' · Seen' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
+        h('span',{class:'small'}, a.back ? ' · Taken back: nothing to do' : a.done === 'reply' ? ' · '+(a.repliedBy ? A.sayWho(a.repliedBy, a.ansRank) : 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'seen' ? ' · Seen' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
   }
 
   // Owner's Today: one training question (staff questions are on Asked of you, above).

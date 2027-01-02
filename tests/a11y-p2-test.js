@@ -129,7 +129,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // b04: the late count says the float is in it
   const till = fs.readFileSync(path.join(ROOT, 'app/till.js'), 'utf8');
-  ok(/'aria-describedby': 'ccfloat-' \+ d/.test(till) && /'All the cash, including the ' \+ money\(T\(\)\.float \|\| 0\) \+ ' float\.'/.test(till), 'b04. late count: "All the cash, including the $X float." under Cash counted, read with the box');
+  ok(/'aria-describedby': 'ccfloat-' \+ d/.test(till) && /'All the cash, including the ' \+ money\(floatOf\(T\(\)\)\) \+ ' float\.'/.test(till), 'b04. late count: "All the cash, including the $X float." under Cash counted, read with the box');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

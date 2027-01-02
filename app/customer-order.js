@@ -126,7 +126,7 @@
         'We owe you ' + usd(owe.amt) + '. I can give it back right now.',
         'Give it back on the register, then tap Refund given.',
       );
-    if (it.stage === 'done' || it.stage === 'closed' || it.hold) return v;
+    if (it.stage === 'done' || it.stage === 'closed' || it.hold || (it.make && it.stage === 'asked')) return v;
     if (paid && NAMELESS.test(String(it.who || '').trim()))
       return red(
         'noname',
@@ -293,6 +293,21 @@
       ' in.'
     );
   }
+  // Round 3 (priya 026): one balance everywhere, with the tax in it, so the text, the customer's card and the pickup screen
+  // say the same. A basket at $60.00 with 8% tax is $64.80; $32.40 paid leaves $32.40. Cents in, cents out.
+  function dueCents(orders, taxPct) {
+    return orders.reduce((a, o) => {
+      const p = cents(o.price),
+        got = cents(o.paid);
+      if (p <= got) return a; // paid in full; the tax went on with it
+      return a + Math.max(0, Math.round(p * (1 + (+taxPct || 0) / 100)) - got);
+    }, 0);
+  }
+  // no rate set yet: say "plus tax" and never a made-up total
+  const left = orders => {
+    const pct = W.SSApp && W.SSApp.salesTax ? W.SSApp.salesTax() : null;
+    return usd(dueCents(orders, pct) / 100) + (pct == null ? ' plus tax' : pct ? ' with tax' : '');
+  };
   function hereText(store, c, here, coming) {
     const due = here.reduce((a, o) => a + Math.max(0, cents(o.price) - cents(o.paid)), 0);
     return (
@@ -305,7 +320,7 @@
       (here.length > 1 ? ' are' : ' is') +
       ' in and waiting for you at the counter. ' +
       (due
-        ? 'The balance is ' + usd(due / 100) + ' plus tax. '
+        ? 'The balance is ' + left(here) + '. '
         : here.every(o => cents(o.paid) && cents(o.price))
           ? 'Already paid for. '
           : '') +
@@ -382,6 +397,8 @@
     spread,
     swapPlan,
     swapAsk,
+    dueCents,
+    left,
     findOrders,
     keepPromise,
     receiptText,
@@ -472,7 +489,18 @@
           'sm',
         ),
       );
-    if (it.stage === 'asked') {
+    const made = on => () =>
+      change([o], on ? 'Saved: you make it here. Nothing to order.' : 'Saved: to order from a vendor.', x => {
+        if (on) x.make = true;
+        else delete x.make;
+      });
+    // priya 027: a gift basket the shop puts together was a thing to order, with AbeBooks and eBay beside it
+    if (it.stage === 'asked' && o.make)
+      row.push(
+        btn('It’s ready', () => change([o], 'Ready. Tell them next.', x => setStatus(x, 'Arrived')), 'sm'),
+        btn('We’re ordering it instead', made(false)),
+      );
+    else if (it.stage === 'asked') {
       const pay = payLink(o.basket);
       if (pay)
         row.push(
@@ -504,6 +532,7 @@
         );
       row.push(btn('I ordered it', () => open(orderedForm(o, mates)), pay ? '' : 'sm'));
       row.push(btn(o.basket ? 'Change the basket' : 'It’s in a basket', () => open(basketForm(o, mates))));
+      if (!o.basket) row.push(btn('We make it or set it aside here', made(true)));
     }
     if (it.stage === 'ordered') {
       if (!o.orderRef && !o.phoned) row.push(btn('Add the order number', () => open(orderedForm(o, mates)), 'sm'));
@@ -544,6 +573,15 @@
       row.push(btn('Wrong one: swap it', () => open(swapForm(c, [o])), 'quiet sm'));
     if (it.stage === 'asked' || it.stage === 'ordered')
       row.push(btn('Can’t get it', () => open(cantForm(o)), 'quiet sm'));
+    // round 4 (lena 058): the register in this app, with the right amount, for a store that has no other
+    const ring =
+      it.stage !== 'done' &&
+      A.orderRing &&
+      A.orderRing(
+        c,
+        mates.filter(x => !isOver(x)),
+      );
+    if (ring) row.unshift(ring);
     return row.length ? h('div', { class: 'grid' }, h('div', { class: 'row' }, row), box) : null;
   }
 
@@ -1243,6 +1281,7 @@
       needBy: x.needBy || '',
       usedOk: !!x.usedOk,
       sale: x.sale || '',
+      ...(x.make ? { make: true } : {}),
     }));
     if (m.owed) orders[0].owe = { amt: m.owed, why: m.why, at: today() };
     c.orders = (c.orders || []).concat(orders);
@@ -1302,12 +1341,15 @@
             'p',
             null,
             h('b', null, 'Next: '),
-            'order ' + (orders.length > 1 ? 'them' : 'it') + '. ',
+            (orders[0].make
+              ? 'get ' + (orders.length > 1 ? 'them' : 'it') + ' ready'
+              : 'order ' + (orders.length > 1 ? 'them' : 'it')) + '. ',
             h('a', { href: '#/trace' }, 'Go to the list'),
           ),
+          (A.orderRing && A.orderRing(c, orders)) || '',
         ),
       );
-      if (W.SSSellers) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
+      if (W.SSSellers && !orders[0].make) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
     }
     if (A.salesTax() == null)
       v.append(
@@ -1440,6 +1482,12 @@
       ),
       h('label', { class: 'f' }, 'Needed by', h('input', { type: 'date', name: 'need', min: today() })),
       h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', name: 'norush' }), 'No rush'),
+      h(
+        'label',
+        { class: 'checkrow' },
+        h('input', { type: 'checkbox', name: 'make' }),
+        'We make it or set it aside here. Nothing to order.',
+      ),
       A.words().isBook
         ? h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', name: 'used' }), 'Used copies are OK')
         : null,
@@ -1511,6 +1559,15 @@
           ...[
             ring,
             k === 'part' ? h('label', { class: 'f' }, 'Deposit $', dep) : null,
+            k === 'part'
+              ? h(
+                  'p',
+                  { class: 'small depositsay' },
+                  A.registerKind && A.registerKind() === 'none'
+                    ? "Save the order, then tap Ring up the deposit. It counts in today's sales once it is rung up."
+                    : "Ring it up too. It counts in today's sales, and cash in the drawer, only once it is rung up. Writing it here doesn't add it.",
+                )
+              : null,
             k === 'full' ? h('label', { class: 'f' }, 'Total the register charged $', charged) : null,
             k ? h('label', { class: 'f' }, 'Receipt number (if you have it)', sale) : null,
             note,
@@ -1611,6 +1668,7 @@
         at: paidBy ? paidBy.day : today(),
         needBy: val('need'),
         usedOk: !!val('used'),
+        make: !!val('make'),
         why: val('staffnote'),
       });
       A.route();

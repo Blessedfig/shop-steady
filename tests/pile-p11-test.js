@@ -4,7 +4,7 @@
 //   A. PAYING-BLOCKER: a book handed back with a general reason leaves the pile (the reason goes on it); the next seller
 //      starts with only their own books; unticked books go back unless "Keep in the pile"; the owner's form ticks none
 //   B. "They took all of it back" saves a $0 visit in one tap, with "Take this back" on the message
-//   C. "Take this back" on the clerk's own rows from today; a paid visit says "Ask a manager to fix it"
+//   C. "Take this back" on the clerk's own rows from today; a paid visit says "Ask the owner to fix it"
 //   D. the wants-cash words (cash back on the day after the trade-in week, take them home) and "Wants cash: they took them back"
 //   E. the "Record the visit" heading only opens; the save button keeps its name with a second line
 //   F. the pile's step headings have no numbers that skip; G. a tap on the greyed Cash says why
@@ -209,11 +209,11 @@ const ok = (c, m) => {
     await visitBox().getByRole('button', { name: /^Save the visit/ }).click();
     await page.waitForTimeout(400);
     const last = await page.locator('#toasttray .toast').last().innerText();
-    ok(!/Take this back/.test(last) && /Ask a manager to fix it/.test(last), 'C. a store credit save has no Take this back: ask a manager');
+    ok(!/Take this back/.test(last) && /Ask the owner to fix it/.test(last), 'C. a store credit save has no Take this back: ask the owner');
     await go('#/usedin/visits', 'staff');
     const rows = page.locator('.ub-visits .item');
     ok((await rows.count()) === 2, 'C. the clerk sees both visits');
-    ok(/Paid\. A mistake\? Ask a manager to fix it\./.test(await rows.filter({ hasText: 'store credit' }).innerText()), 'C. the paid one says ask a manager');
+    ok(/Paid\. A mistake\? Ask the owner to fix it\./.test(await rows.filter({ hasText: 'store credit' }).innerText()), 'C. the paid one says ask the owner');
     await shot('pile-p11-3-rows');
     await rows.filter({ hasText: 'donation' }).getByRole('button', { name: 'Take this back' }).click();
     await page.waitForTimeout(400);

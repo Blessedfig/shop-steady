@@ -219,6 +219,7 @@
   }
   // fixp15 (p33 #1): "Hired" on a candidate makes the plan with the name and first day already filled in
   A.rampAdd = add;
+  A.rampOn = () => { const p = myPlan(); return !!(p && !status(p).finished); };
   A.rampPlanOf = who => plans().find(p => !p.closed && A.samePerson(p.who, who)) || null;
   function tick(p, id, on){ if (on) p.done[id] = new Date().toISOString(); else delete p.done[id]; A.save(); }
   // Opened a screen that a "visit" task points to: that task is done.
@@ -237,11 +238,13 @@
     if (!hb) return []; hb.rhythmDone = hb.rhythmDone || {}; const today = isoDay(new Date());
     // fixw40 (r06): an owner duty given to someone (Owner duties > Give to) is that person's job only
     return hb.rhythm.filter(r => (r.day === d || r.day === 'daily') && hb.rhythmDone[r.id] !== today && (!r.who || A.samePerson(r.who, A.me()))); }
+  // theo: "Day 1 of 4" on the fifth day read as a stuck clock. Behind the calendar it is that day's list, not today's number.
+  const dayAt = (p, st) => st.tr.unit === 'Day' && p.track !== 'week' && st.cal > st.cur + 1 ? 'Day '+(st.cur+1)+'\'s list' : st.tr.unit+' '+(st.cur+1)+' of '+st.days.length;
   function nextUp(){
     // 1. Your plan's next job.
     const p = myPlan();
     if (p){ const st = status(p); if (!st.finished){ const x = st.days[st.cur], t = x.left[0];
-      return {kind:'plan', kicker:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length+' · '+x.d.t, t:t.t, why:t.why, href:t.href || '#/ramp', min:t.min, task:t, plan:p,
+      return {kind:'plan', kicker:dayAt(p, st)+' · '+x.d.t, t:t.t, why:t.why, href:t.href || '#/ramp', min:t.min, task:t, plan:p,
         progress:{done:st.done, all:st.all}}; } }
     // 1a. A new owner: quick start first (5 minutes), then the hand-over. One "Start here", never two.
     const qs = A.quickStartLeft && A.quickStartLeft();
@@ -260,9 +263,13 @@
           && !(A.books && A.books.notOpenYet && A.books.notOpenYet()); // fixw42 (b03): not open yet: Quick start leads
       if (!shop && shopOn) return {kind:'start', kicker:'Start here', t:'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.',
         href:'#/start', go:qs.step > 0 ? 'Go on' : 'Start', alt:unlikely ? null : ['Use Shopify? Connect it', '#/shopify']};
+      // Round 2 (carla, dev): a store on Square, or with no register, met "Connect Shopify" first. Ask which one; no choice leads.
+      if (shop && !pos && A.registerPicked && !A.registerPicked() && A.registerSay) return {kind:'start', kicker:'Start here', t:'Which register do you use?', why:'What rings up your sales. You can change it later.', href:'#/start', go:'Start',
+        choices:[['Shopify', '#/shopify', () => A.registerSay('shopify')], ['Another register or paper', '#/start', () => A.registerSay('other')], ['None yet', '#/start', () => A.registerSay('none')]]};
       return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',
         why:shop ? 'Your sales and stock come in by themselves, so the app knows your store from day one. About 5 minutes.' : 'Five short steps, about 5 minutes: your store, you, a helper and your register.',
-        href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['I use another register or paper', '#/start'] : null, altBtn:shop}; }
+        href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['I use another register or paper', '#/start'] : null, altBtn:shop,
+        altDo:shop && A.registerLater ? () => A.registerLater(true) : null, later:shop && A.registerLater ? () => { A.registerLater(false); A.route(); } : null}; }
     // 1b. A store nobody has written down yet: the hand-over is the first thing to do (owner and managers).
     if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover') && !(A.storeRunning && A.storeRunning()))
       return {kind:'start', kicker:'Start here', t:'Set the store up so anyone can run it', why:'About 20 minutes. For taking over a store, opening a new one, or someone new joining.', href:'#/handover'};
@@ -281,7 +288,7 @@
     // 3b. Nobody can open alone until the owner writes where the key is and how the alarm works (round 5: every bot
     // stalled at the door). Managers and the owner see this until it's filled in.
     if (isMgr() && window.SSShifts && SSShifts.openNoteMissing && A.viewOn('checklists')){ try { if (SSShifts.openNoteMissing())
-      return {kind:'gap', kicker:'Before anyone opens alone', t:'Fill in the Opening alone card', why:'Where the key is, the alarm panel and how many seconds, how staff get the code, who to text. Two minutes, and nobody stands at a locked door.', href:'#/checklists'}; } catch(e){} }
+      return {kind:'gap', kicker:'Before anyone opens alone', t:'Fill in the Opening alone card', why:'Where the key is, the alarm panel and how many seconds, how staff get the code, who to text. Two minutes, and nobody stands at a locked door.', href:'#/checklists/open'}; } catch(e){} }
     // 4. Today's part of the weekly rhythm.
     const r = rhythmToday(); if (r.length) return {kind:'rhythm', kicker:'Today\'s job', t:r[0].t, href:r[0].href || '', rhythm:r[0], more:r.length - 1};
     return {kind:'clear', kicker:'All caught up', t:'Nothing waiting right now.', why:'Help a customer, face a shelf, or read how this store runs.', href:'#/handbook'};
@@ -473,10 +480,15 @@
   const whoLocal = () => { try { return JSON.parse(localStorage.getItem(WHOKEY) || '{}') || {}; } catch(e){ return {}; } };
   const myMode = () => { const all = (S().ramp || {}).modes || {}, k = whoKeys().find(x => x && all[x] && all[x].m); if (k) return all[k].m;
     const lo = whoLocal(), j = whoKeys().find(x => x && lo[x]); return j ? lo[j] : null; };
+  // Jan 2027: the owner picked Show me around, then tapped their PIN on their own laptop (the drawer, the clock), and the
+  // menu said "Not chosen yet": a tap reads under other keys. On a device of one's own the sign-in's pick still counts.
+  const loginMode = () => { if (!A.whoNow() || (A.clockShared && A.clockShared())) return null; const all = (S().ramp || {}).modes || {}, lo = whoLocal(),
+      k = [A.myPay && A.myPay.id ? 'p' + A.myPay.id : '', A.myEmail ? fp(String(A.myEmail).trim().toLowerCase()) : ''].find(x => x && ((all[x] && all[x].m) || lo[x]));
+    return k ? (all[k] && all[k].m) || lo[k] : devMode(); };
   const shared = () => !!(A.clockShared && A.clockShared()) || !!A.whoNow();
   const localMode = () => shared() ? null : devMode();
-  const chosen = () => !!(myMode() || myPlan() || localMode());
-  function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }
+  const chosen = () => !!(myMode() || myPlan() || localMode() || loginMode());
+  function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || loginMode() || (p ? 'new' : 'expert'); }
   function setMode(m){ const p = myPlan(); if (p) p.mode = m; const at = new Date().toISOString(); whoKeys().forEach(k => { if (k) modes()[k] = {m, at}; }); A.save();
     try { const lo = whoLocal(); whoKeys().forEach(k => { if (k) lo[k] = m; }); localStorage.setItem(WHOKEY, JSON.stringify(lo)); } catch(e){}
     if (!shared()) try { localStorage.setItem(MODEKEY, m); } catch(e){} A.route(); }
@@ -661,7 +673,7 @@
   function recap(){
     const p = myPlan(); if (!p) return null; const st = status(p); p.recap = p.recap || {};
     const today = isoDay(new Date());
-    const i = st.days.findIndex((x, k) => !x.left.length && !p.recap[k] && x.ts.some(t => (p.done[t.id] || '').slice(0,10) === today) );
+    const i = st.days.findIndex((x, k) => !x.left.length && !p.recap[k] && x.ts.some(t => A.dayOf(p.done[t.id]) === today) );
     if (i < 0) return null; const x = st.days[i], nx = st.days[i+1];
     return h('section',{class:'card recap','aria-label':st.tr.unit+' '+(i+1)+' done'},
       h('h2',null,'🎉 '+st.tr.unit+' '+(i+1)+' done: '+x.d.t),
@@ -671,7 +683,7 @@
   }
 
   // Front desk tile badge: how far along their plan is.
-  A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
+  A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:dayAt(p, st), hot:true}; };
 
   // p2 (p07): Expert's own changes (tucked help, Pin to Today, keys) only once the person picked it, never for "not chosen yet"
   A.expertOn = () => chosen() && mode() === 'expert';

@@ -667,6 +667,315 @@
     r.cancelled.forEach(x => mark(x.g, x.g.ships.length ? 'done' : 'cancelled'));
     return Object.values(stat).sort((a, b) => String(b.g.date).localeCompare(String(a.g.date)));
   }
+  // Round 3 (ozzie): comics come as issues, manga as volumes. Said on the series' own row (Series on the shelf).
+  const unitOf = r => (r && r.unit === 'issue' ? 'issue' : 'vol');
+  // The highest one already out, as far as the store knows: what is typed for the shelf, or the one before the next due.
+  const topOf = r =>
+    Math.max(0, ...Object.keys((r && r.shelf) || {}).map(Number), r && r.next && +r.next.vol > 0 ? +r.next.vol - 1 : 0);
+
+  // ---------- start an order by hand ----------
+  // Round 3 (priya 016, 018): a store with no books had no way to start a supplier order: Orders sent it to Title search.
+  // Who from, what, how many, cost each. It lands in the order log (no prices there: everyone signed in reads that list)
+  // and waits in Receiving, which keeps costs to managers and the owner (read_docs leaves them out for everyone else).
+  let orderDraft = null; // what is typed so far: a redraw (a sync landing) keeps it
+  const itemCode = it => it.isbn || it.barcode || it.sku || '';
+  const stockNamed = t => {
+    const k = norm(t),
+      c = codeOf(t).toUpperCase();
+    return (
+      ((S().inv || {})[site()] || []).find(
+        it => norm(it.t) === k || [it.isbn, it.barcode, it.sku].some(y => y && codeOf(y).toUpperCase() === c),
+      ) || null
+    );
+  };
+  function nextRef() {
+    const n = (S().arrivals || [])
+      .filter(x => x.site === site())
+      .map(x => +(/^OUR-(\d+)$/.exec(x.po || '') || [])[1] || 0);
+    return 'OUR-' + (Math.max(100, ...n) + 1);
+  }
+  // {ven, ref, eta, lines:[{t, qty, cost}]} -> the order's number, or '' when nothing was saved
+  function placeOrder(o) {
+    const X = window.SSAllIn;
+    if (!X) return '';
+    const lines = o.lines.map(l => {
+      const it = stockNamed(l.t),
+        bare = codeOf(l.t);
+      return {
+        code:
+          (it && codeOf(itemCode(it))) ||
+          (/^\d{9}[\dX]$|^\d{12,13}$/i.test(bare) ? bare : 't:' + norm(l.t).slice(0, 80)),
+        t: it ? it.t : l.t,
+        qty: l.qty,
+        cost: l.cost == null ? null : l.cost,
+      };
+    });
+    const id = uid(),
+      po = o.ref || nextRef();
+    const n = X.addNotices(
+      [
+        {
+          id,
+          kind: 'order',
+          ven: o.ven,
+          order: '',
+          po,
+          ref: '',
+          date: today(),
+          eta: o.eta || '',
+          lines: lines.map(({ code, t, qty }) => ({ code, t, qty })),
+        },
+      ],
+      'started here',
+    );
+    if (!n) return '';
+    const note = (S().arrivals || []).find(x => x.id === id),
+      shipId = X.startCheckIn(note, lines, true),
+      ship = (S().receiving || []).find(x => x.id === shipId);
+    if (ship) {
+      ship.eta = o.eta || '';
+      ship.lines.forEach((l, i) => (l.cost = lines[i].cost));
+    }
+    A.save();
+    return { po, id: ship && ship.id };
+  }
+  function startCard() {
+    if (!can() || !window.SSAllIn) return null;
+    const mgr = RANK[S().tier] >= 3,
+      blank = () => ({ t: '', qty: '', cost: '' }),
+      d = (orderDraft =
+        orderDraft && orderDraft.site === site()
+          ? orderDraft
+          : { site: site(), ven: '', ref: '', eta: '', lines: [blank()], open: false });
+    const inv = (S().inv || {})[site()] || [],
+      vens = [
+        ...new Set(
+          [
+            ...((S().people && S().people.vendors && S().people.vendors[site()]) || []).map(x => x.name),
+            ...inv.map(x => x.vendor),
+            ...(S().arrivals || []).filter(x => x.site === site()).map(x => x.ven),
+          ].filter(Boolean),
+        ),
+      ].sort();
+    const put = (o, k, more) => Object.assign({ value: o[k], oninput: e => (o[k] = e.target.value) }, more);
+    const rows = h('div', { class: 'grid' }),
+      sum = h('p', { class: 'small muted', role: 'status' });
+    const total = () => {
+      const L = d.lines.filter(l => l.t.trim() && +l.qty > 0),
+        no = L.filter(l => l.cost === '').length,
+        t = L.reduce((a, l) => a + +l.qty * (+l.cost || 0), 0);
+      sum.textContent =
+        mgr && L.length
+          ? 'Total ' +
+            A.money(t) +
+            (no ? ', without ' + no + (no === 1 ? ' line' : ' lines') + ' with no cost typed' : '') +
+            '. Shipping is extra.'
+          : '';
+    };
+    const draw = () => {
+      rows.replaceChildren(
+        ...d.lines.map((l, i) =>
+          h(
+            'div',
+            { class: 'row', oninput: total },
+            h(
+              'label',
+              { class: 'f' },
+              'Item',
+              h(
+                'input',
+                put(l, 't', {
+                  type: 'text',
+                  list: 'soItems',
+                  maxlength: '120',
+                  onchange: e => {
+                    const it = stockNamed(e.target.value);
+                    // only the cost box: drawing the row again took the cursor out of How many
+                    const box = e.target.closest('.row').querySelector('[name=cost]');
+                    if (box && it && it.cost != null && l.cost === '') {
+                      l.cost = box.value = String(it.cost);
+                      total();
+                    }
+                  },
+                }),
+              ),
+            ),
+            h(
+              'label',
+              { class: 'f' },
+              'How many',
+              h(
+                'input',
+                put(l, 'qty', {
+                  type: 'number',
+                  min: '1',
+                  max: '9999',
+                  step: '1',
+                  inputmode: 'numeric',
+                  style: 'width:5.5em',
+                }),
+              ),
+            ),
+            mgr
+              ? h(
+                  'label',
+                  { class: 'f' },
+                  'Cost each ($)',
+                  h(
+                    'input',
+                    put(l, 'cost', {
+                      name: 'cost',
+                      type: 'number',
+                      min: '0',
+                      step: '0.01',
+                      inputmode: 'decimal',
+                      style: 'width:6.5em',
+                    }),
+                  ),
+                )
+              : null,
+            d.lines.length > 1
+              ? h(
+                  'button',
+                  {
+                    class: 'btn quiet sm',
+                    type: 'button',
+                    'aria-label': 'Take out line ' + (i + 1),
+                    onclick: () => (d.lines.splice(i, 1), draw()),
+                  },
+                  'Take out',
+                )
+              : null,
+          ),
+        ),
+      );
+      total();
+    };
+    draw();
+    const f = h(
+      'form',
+      { class: 'grid' },
+      h(
+        'label',
+        { class: 'f' },
+        'Who are you buying from?',
+        h('input', put(d, 'ven', { type: 'text', name: 'ven', list: 'soVens', maxlength: '80', required: true })),
+      ),
+      h(
+        'datalist',
+        { id: 'soVens' },
+        vens.map(x => h('option', { value: x })),
+      ),
+      h(
+        'datalist',
+        { id: 'soItems' },
+        inv.slice(0, 500).map(x => h('option', { value: x.t })),
+      ),
+      rows,
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          { class: 'btn quiet sm', type: 'button', onclick: () => (d.lines.push(blank()), draw()) },
+          '+ Another item',
+        ),
+      ),
+      sum,
+      h(
+        'details',
+        { class: 'small' },
+        h('summary', null, 'Their order number, expected day (optional)'),
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'label',
+            { class: 'f' },
+            'Their order number',
+            h('input', put(d, 'ref', { type: 'text', maxlength: '40' })),
+          ),
+          h('label', { class: 'f' }, 'Expected by', h('input', put(d, 'eta', { type: 'date' }))),
+        ),
+      ),
+      h('button', { class: 'btn', type: 'submit' }, 'Save the order'),
+      h(
+        'p',
+        { class: 'small muted' },
+        'This keeps track of it. It does not send anything: place the order with them on their site, by email or by phone.',
+      ),
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const lines = d.lines
+        .map(l => ({
+          t: l.t.trim(),
+          qty: Math.round(+l.qty) || 0,
+          cost: mgr && l.cost !== '' && +l.cost >= 0 ? +l.cost : null,
+        }))
+        .filter(l => l.t || l.qty);
+      if (!d.ven.trim()) return toast('Type who you are buying from.');
+      if (!lines.length || lines.some(l => !l.t)) return toast('Type what you are ordering.');
+      if (lines.some(l => !(l.qty > 0))) return toast('Type how many of each.');
+      const r = placeOrder({ ven: d.ven.trim(), ref: d.ref.trim(), eta: d.eta, lines });
+      if (!r) return toast('That order is already saved.');
+      orderDraft = null;
+      toast('Order ' + r.po + ' saved. When the box comes, check it in on Receiving.');
+      A.route();
+    });
+    const box = h(
+      'details',
+      { class: 'card startorder', open: d.open || null },
+      h('summary', null, h('b', null, 'Start an order')),
+      f,
+    );
+    box.addEventListener('toggle', () => (d.open = box.open));
+    return box;
+  }
+  // The newest open orders, on Orders too (the order log has all of them).
+  function openCard() {
+    if (!can()) return null;
+    const L = logRows().filter(
+      x => x.g.orders.some(o => o.how === 'started here') && !['done', 'cancelled'].includes(x.s),
+    );
+    if (!L.length) return null;
+    const ship = g =>
+      (S().receiving || []).find(x => x.site === site() && x.fromArrival === g.orders[0].id && x.status !== 'done');
+    return h(
+      'div',
+      { class: 'card openorders' },
+      h('h2', null, 'Ordered, not in yet'),
+      h(
+        'div',
+        { class: 'list' },
+        L.slice(0, 6).map(x => {
+          const s = ship(x.g),
+            ls = x.g.orders.flatMap(o => o.lines || []);
+          return h(
+            'div',
+            { class: 'item' },
+            h('b', null, x.g.ven + (x.g.po || x.g.order ? ' · ' + (x.g.po || x.g.order) : '')),
+            h(
+              'span',
+              { class: 'small muted' },
+              A.fmtDate(x.g.date) +
+                ' · ' +
+                ls
+                  .slice(0, 4)
+                  .map(l => (l.t || l.code) + ' ×' + l.qty)
+                  .join(' · ') +
+                (ls.length > 4 ? '…' : ''),
+            ),
+            s ? h('a', { class: 'btn ghost sm', href: '#/shipment/' + s.id }, 'The box is here: check it in') : null,
+          );
+        }),
+      ),
+      A.viewOn('orderlog')
+        ? h('p', { class: 'small' }, h('a', { href: '#/orderlog' }, 'All orders: Order log ›'))
+        : null,
+    );
+  }
+
   function logView(v) {
     v.append(
       head(
@@ -679,8 +988,10 @@
       v.append(h('div', { class: 'card' }, 'A shift lead, manager or owner sees the order log.'));
       return;
     }
-    const b = partialBanner(true);
+    const b = partialBanner(true),
+      so = startCard();
     if (b) v.append(b);
+    if (so) v.append(so);
     const rows = logRows(),
       find = h('input', {
         type: 'search',
@@ -854,6 +1165,11 @@
       orderlog: "Every order from every vendor. Open Faire orders whose full list isn't known are at the top.",
     });
   window.SSKeep = {
+    unitOf,
+    topOf,
+    startCard,
+    openCard,
+    placeOrder,
     guard,
     guardBox,
     partialBanner,

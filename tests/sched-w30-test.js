@@ -90,7 +90,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(told.includes('Alex (sample)') && told.includes('Sam (sample)'), '2. the bar sends both notes: ' + told.join(', '));
     ok(await page.locator('main .tellbar').count() === 0 && await dayCard('2027-01-02').locator('button.shifttell').count() === 0, '2. once told, the bar and the Tell buttons go');
     // a week of new shifts: the bar offers "Tell everyone their new shifts"
-    await set(() => { const s = SSApp.state(); s.shifts.tellWk = { [s.site]: { '2026-12-27': { at: new Date().toISOString() } } }; SSApp.save(true); });
+    // (nobody told yet: once each shift is in a note they were sent, there is nothing left to tell)
+    await set(() => { const s = SSApp.state(); s.shifts.tell = {}; s.shifts.tellWk = { [s.site]: { '2026-12-27': { at: new Date().toISOString() } } }; SSApp.save(true); });
     await go('#/schedule');
     ok(/Tell everyone their new shifts/.test(await page.locator('main .tellbar').innerText()), '2. new week shifts: the bar has "Tell everyone their new shifts"');
   });

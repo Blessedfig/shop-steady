@@ -56,11 +56,11 @@ const flat = t => String(t || '').replace(/\s+/g, ' ').trim();
   // ---------- 2. tucked help (manager Today) ----------
   await level('new', 'manager'); await go('#/home', 'manager');
   let t = await main();
-  ok(/Staff questions, time fixes and time-off asks show here/.test(t) && await page.locator('main .teachq').count() === 0 && await page.locator('main .tilepin').count() === 0, '2. Show me around: help lines show, no tucked "?" and no Pin');
+  ok(/says what you can OK/.test(t) && await page.locator('main .teachq').count() === 0 && await page.locator('main .tilepin').count() === 0, '2. Show me around: help lines show, no tucked "?" and no Pin');
   ok(await page.locator('main .areadoors a[href="#/learn"]').count() === 1, '2. Show me around: the Learn door is on Today');
   await level('expert', 'manager'); await go('#/home', 'manager');
   t = await main();
-  ok(!/Staff questions, time fixes and time-off asks show here/.test(t) && await page.locator('main .askedempty a[href="#/asked"]').isVisible(), '2. Expert: "Staff questions… show here" is tucked away, Open Asked of you stays');
+  ok(!/says what you can OK/.test(t) && await page.locator('main .askedempty a[href="#/asked"]').isVisible(), '2. Expert: "says what you can OK" is tucked away, Open Asked of you stays');
   const hq = page.locator('main .headline .teachq');
   if (await hq.count()) {
     ok(!/Sales without the tax/.test(flat(await page.locator('main .headline').innerText())) && /\$[\d,]+/.test(flat(await page.locator('main .headline').innerText())), '2. Expert: the sales number stays, "Sales without the tax" is behind "?"');

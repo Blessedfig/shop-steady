@@ -77,15 +77,15 @@
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
     return d[a.length][b.length] <= max ? 1 : 0;
   }
-  const W = {name:10, aka:9, contact:8, notify:6, order:6, owes:6, likes:5, wants:5, tag:5, bought:4, trait:4, note:3};
-  const LABEL = {owes:'Not paid', tag:'Group', name:'Name', aka:'Also called', contact:'Contact', notify:'Notify me', order:'Special order', likes:'Likes', wants:'Asked for', bought:'Bought', trait:'Trait', note:'Note'};
+  const W = {hold:6, name:10, aka:9, contact:8, notify:6, order:6, owes:6, likes:5, wants:5, tag:5, bought:4, trait:4, note:3};
+  const LABEL = {hold:'Series hold', owes:'Not paid', tag:'Group', name:'Name', aka:'Also called', contact:'Contact', notify:'Notify me', order:'Special order', likes:'Likes', wants:'Asked for', bought:'Bought', trait:'Trait', note:'Note'};
   function fields(c){
     const k = peek(c.id), wants = ((S().wants || {}).list || []).filter(x => x.site === site() && (x.cust === c.id || (x.name && norm(x.name) === norm(c.n))));
     const out = [['name', c.n], ...(k.aka||[]).map(a => ['aka', a]), ['contact', [c.email, c.phone].filter(Boolean).join(' ')],
       ...String(c.likes||'').split(/[,;]/).map(x => ['likes', x.trim()]), ...(k.likes||[]).map(x => ['likes', x.t]),
       ...(k.traits||[]).map(t => ['trait', (TRAITS[t] || {}).t || t]), ...(k.notes||[]).map(x => ['note', x.t]), c.notes ? ['note', c.notes] : null,
       ...(k.watch||[]).filter(x => x.status !== 'done').map(x => ['notify', x.t]), ...(c.orders||[]).map(o => ['order', o.item]),
-      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...((k.prof||{}).collects||[]).map(x => ['likes', x.s]), ...((k.prof||{}).gifts||[]).map(x => ['note', 'buys for '+x.who]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
+      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...((k.prof||{}).collects||[]).map(x => ['likes', x.s]), ...holdsOf(c.id).map(x => ['hold', x.series]), ...((k.prof||{}).gifts||[]).map(x => ['note', 'buys for '+x.who]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
     return out.filter(f => f && f[1]).map(([f, t]) => ({f, t:String(t), w:norm(t).split(' ').filter(Boolean)}));
   }
   function search(q){
@@ -115,12 +115,15 @@
     const likes = String(c.likes||'').split(/[,;]/).map(x => x.trim()).filter(Boolean).concat((k.likes||[]).map(x => x.t));
     if (likes.length) bits.push('Likes '+likes.slice(0, 3).join(', '));
     const held = (c.orders||[]).filter(o => HOLD.includes(o.status)).length, open = (c.orders||[]).filter(o => OPEN.includes(o.status)).length;
+    const pl = holdsOf(c.id); if (pl.length) bits.push('pull list: '+pl.slice(0, 3).map(x => x.series).join(', ')+(pl.length > 3 ? ' and more' : '')); // ozzie: "Nothing to remember yet" over an active hold
     if (held) bits.push(held+' waiting for pickup'); if (open) bits.push(open+' on order');
     const w = (k.watch||[]).filter(x => x.status === 'waiting').length; if (w) bits.push(w+' notify-me');
     const ow = (k.owes||[]).filter(x => x.status === 'open').length, ck = (k.owes||[]).filter(x => x.status === 'check').length;
     if (!counter()){ if (ow) bits.push('not paid: '+ow); if (ck) bits.push('old unpaid to check: '+ck); }
     if (k.pref) bits.push(PREF[k.pref] || k.pref);
     (k.traits||[]).slice(0, 2).forEach(t => bits.push(((TRAITS[t]||{}).t || t).toLowerCase()));
+    // only a note on the card: that note, not "Nothing to remember yet" right above it
+    const note = !bits.length && ((k.notes||[])[0] || {}).t; if (note) bits.push(note.length > 80 ? note.slice(0, 80)+'…' : note);
     return bits.join(' · ');
   }
 
@@ -184,7 +187,37 @@
   function holdStop(x){ x.off = today(); (x.log = x.log || []).push({s:'off', at:today(), by:A.me()}); mirror(); A.save(); }
   // "has" moves up when they are told a volume is in; the profile's "Collects (has 1-12)" follows when it is a plain number or range
   // fixp12 (p26): It's in / Picked up on a watch item moves the hold on too (s: 'in' | 'picked'), without a Told date
-  function holdTold(x, v, s){
+  // Round 4 (sky 039): Ana was told her comic was in, and Customer pickup had nothing under "Ana". A hold that came in
+  // becomes a customer order like any other, so whoever is at the counter can find it, see the price, and mark it picked up.
+  // Only that one item is shared; what they collect stays in here.
+  function holdOrder(x, v, st, m){
+    const c = byId(x.cust); if (!c) return; c.orders = c.orders || [];
+    let o = c.orders.find(y => y.hold === x.id && y.vol === v);
+    if (!o){ if (st === 'Picked up') return;
+      const t = (m && m.t) || x.series+' '+v, it = ((S().inv || {})[site()] || []).find(y => norm(y.t) === norm(t));
+      o = {id:uid(), item:t, ven:'', cost:0, ship:0, price:+(m && m.l && m.l.price) || +(it && it.price) || 0, paid:0, status:'', at:today(), when:{}, contacts:[], orderRef:'', hold:x.id, vol:v}; c.orders.push(o); }
+    const RANKS = ['', 'Arrived', 'Customer told', 'Picked up']; if (RANKS.indexOf(st) <= RANKS.indexOf(o.status)) return;
+    o.status = st; (o.when = o.when || {})[st] = today(); if (st === 'Customer told'){ o.toldAt = new Date().toISOString(); o.toldBy = A.me(); }
+  }
+  // told or handed over from Customer pickup: the hold in here moves on too
+  function holdsCatchUp(){
+    let n = 0; custs().forEach(c => (c.orders || []).forEach(o => { if (!o.hold || !['Customer told', 'Arrived, customer told', 'Picked up'].includes(o.status)) return;
+      const x = holds().find(y => y.id === o.hold); if (!x || x.off || (+x.has || 0) >= o.vol) return; const st = o.status === 'Picked up' ? 'picked' : 'told';
+      // the same book typed under "Tell them when it's in" is done too, so it isn't asked about twice
+      (((M().cards[c.id] || {}).watch) || []).forEach(w => { if (['waiting', 'in', 'told'].includes(w.status) && w.status !== st && covers(w.t, o.item)) watchStep(w, st); });
+      holdTold(x, o.vol, st); n++; }));
+    if (n) A.save();
+  }
+  // "Told Ana and Bo, Jan 2": who in this box already knows. The same names the counter sees on Customer pickup.
+  function toldIn(lines){
+    const K = KS(), L = []; (lines || []).forEach(l => { const t = titleOf(l), v = K && t ? K.volOf(t) : null; if (!t) return;
+      custs().forEach(c => (c.orders || []).forEach(o => { if (!o.hold || !['Customer told', 'Arrived, customer told', 'Picked up'].includes(o.status)) return;
+        if (norm(o.item) === norm(t) || (v != null && o.vol === v && K.seriesMatch(o.item, t))) L.push({n:first(c.n), on:(o.when || {})['Customer told'] || today()}); })); });
+    if (!L.length) return ''; const ns = [...new Set(L.map(x => x.n))], on = L.map(x => x.on).sort().pop();
+    return 'Told '+(ns.length < 2 ? ns[0] : ns.slice(0, -1).join(', ')+' and '+ns[ns.length - 1])+', '+A.fmtDate(on)+'.';
+  }
+  function holdTold(x, v, s, m){
+    holdOrder(x, v, s === 'in' ? 'Arrived' : s === 'picked' ? 'Picked up' : 'Customer told', m);
     if (!s || s === 'told'){ x.told = x.told || {}; x.told[v] = today(); }
     x.has = Math.max(+x.has || 0, v); (x.log = x.log || []).push({s:s || 'told', v, at:today(), by:A.me()});
     const p = (peek(x.cust).prof || {}), e = (p.collects || []).find(y => norm(y.s) === norm(x.series) || (KS() && KS().seriesMatch(y.s, x.series)));
@@ -212,10 +245,11 @@
   function holdFor(c, w){ const K = KS(), v = K ? K.volOf(w.t) : null; if (v == null) return null;
     const x = holdsOf(c.id).find(y => v > (+y.has || 0) && K.seriesMatch(y.series, w.t)); return x ? {x, v} : null; }
   function arrivals(lines){
+    holdsCatchUp();
     const K = KS(), out = [], seen = new Set(), push = o => { const k = o.kind+'|'+o.x.id+'|'+o.v; if (!seen.has(k)){ seen.add(k); out.push(o); } };
     (lines || []).filter(l => (l.got || 0) > Math.min(l.bad || 0, l.got || 0)).forEach(l => {
       const t = titleOf(l), v = K && t ? K.volOf(t) : null;
-      if (v != null) holds().forEach(x => { if (x.off || v <= (+x.has || 0) || (x.told || {})[v] || !K.seriesMatch(x.series, t)) return; const c = byId(x.cust); if (c) push({c, kind:'hold', x, v, t}); });
+      if (v != null) holds().forEach(x => { if (x.off || v <= (+x.has || 0) || (x.told || {})[v] || !K.seriesMatch(x.series, t)) return; const c = byId(x.cust); if (c) push({c, kind:'hold', x, v, t, l}); });
       custs().forEach(c => (peek(c.id).watch || []).forEach(w => { if ((w.status === 'waiting' || w.status === 'in') && watchHit(w.t, t, l.code)) push({c, kind:'watch', x:w, v, t:t || w.t}); }));
     });
     return out;
@@ -230,8 +264,8 @@
     return n;
   }
   // the told step for a match (a hold moves up, a watch item records it)
-  const toldFor = m => () => { if (m.kind === 'hold') holdTold(m.x, m.v); else { m.x.status = 'told'; m.x.told = today(); m.x.toldBy = A.me(); logStep(m.x, 'told'); } };
-  function arrivalCard(lines){
+  const toldFor = m => () => { if (m.kind === 'hold') holdTold(m.x, m.v, '', m); else { m.x.status = 'told'; m.x.told = today(); m.x.toldBy = A.me(); logStep(m.x, 'told'); } };
+  function arrivalCard(lines, ship){
     if (!isMgr()) return null;
     const L = arrivals(lines); if (!L.length) return null;
     const who = [...new Set(L.map(m => m.c.id))], nm = who.length === 1 ? L[0].c.n : who.length+' customers';
@@ -239,12 +273,12 @@
       // one text per customer, naming every book of theirs in this box
       h('div',{class:'list'}, who.map(id => { const M = L.filter(m => m.c.id === id), c = M[0].c;
         return h('div',{class:'item'}, h('b',null, c.n), M.map(m => h('span',{class:'small',style:'display:block'}, m.t+(m.kind === 'hold' ? ' (series hold)' : ' (asked to hear)'))),
-          tellRow(c, M[0].x, M.map(m => m.t).join(' and '), () => M.forEach(m => toldFor(m)()), M.length > 1), h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Their card ›')); })),
+          tellRow(c, M[0].x, M.map(m => m.t).join(' and '), () => { M.forEach(m => toldFor(m)()); if (ship && A.knowSeen && !arrivals(lines).length) A.knowSeen(a => a.ship === ship); }, M.length > 1), h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Their card ›')); })),
       h('p',{class:'small muted'},'You send it from the store\'s phone. Told them marks it, with the date.'));
   }
   // Done checking in (a manager or the owner): watch items that came in are marked In
   function arrivedIn(lines, from){ if (!isMgr()) return 0; const L = arrivals(lines);
-    L.forEach(m => { if (m.kind === 'watch' && m.x.status === 'waiting'){ watchStep(m.x, 'in'); if (from) m.x.log[m.x.log.length - 1].from = from; } });
+    L.forEach(m => { if (m.kind === 'watch' && m.x.status === 'waiting'){ watchStep(m.x, 'in'); if (from) m.x.log[m.x.log.length - 1].from = from; } if (m.kind === 'hold') holdOrder(m.x, m.v, 'Arrived', m); });
     if (L.length) A.save(); return L.length; }
 
   // ---------- reading profile + keeping in touch (Christian, Dec 24 2026: "we should do it to a degree") ----------
@@ -356,16 +390,31 @@
   function holdLine(c, p){
     const on = holdsOf(c.id), K = KS(), heldFor = s => on.find(x => norm(x.series) === norm(s) || (K && K.seriesMatch(x.series, s) && K.seriesMatch(s, x.series)));
     return h('div',{class:'row custholds'}, p.collects.map(x => { const hd = heldFor(x.s);
-        return hd ? h('span',{class:'chip calm'}, '✓ Holding every new '+hd.series+' · next vol '+((+hd.has || 0) + 1))
-          : h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const y = holdAdd(c.id, x.s, hasOf(x.have)); if (!y) return toast('Not saved');
-            toast('Holding every new '+y.series+' for '+first(c.n)+', from vol '+((+y.has || 0) + 1)+'. It shows on Series on the shelf.'); A.route(); }}, 'Hold every new volume of '+x.s); }),
+        return hd ? h('span',{class:'chip calm'}, '✓ Holding every new '+hd.series+' · next '+unitWord(hd)+' '+((+hd.has || 0) + 1))
+          : h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const y = holdAdd(c.id, x.s, clean(x.have) ? hasOf(x.have) : outOf(x.s)); if (!y) return toast('Not saved');
+            toast('Holding every new '+y.series+' for '+first(c.n)+', from '+unitWord(y)+' '+((+y.has || 0) + 1)+'. It shows on Series on the shelf.'); A.route(); }}, 'Hold every new volume of '+x.s); }),
       A.viewOn && A.viewOn('series') ? h('a',{class:'linkbtn small',href:'#/series'},'Series on the shelf ›') : null);
+  }
+  // Round 3 (ozzie): "a pull list" was three cards down and behind "They said yes". One short form near the top: the
+  // series, the last one they have (empty = start with the next one out).
+  const keepOf = x => (S().keep || []).find(y => y.id === x.keepId), unitWord = x => KS() && KS().unitOf ? KS().unitOf(keepOf(x)) : 'vol';
+  const outOf = series => { const r = keepRow(series); return r && KS() && KS().topOf ? KS().topOf(r) : 0; };
+  function pullCard(c){
+    if (!A.viewOn || !A.viewOn('series')) return '';
+    const L = holdsOf(c.id), sIn = h('input',{type:'text',maxlength:'80',list:'pullSeries','aria-label':'Series to hold',placeholder:'Series, e.g. Saga'}), nIn = h('input',{type:'number',min:'0',max:'999',style:'width:6em','aria-label':'The last one they have'});
+    const go = () => { const t = clean(sIn.value); if (!t) return sIn.focus(); const out = outOf(t);
+      if (nIn.value === '' && !out){ nIn.focus(); return toast('Type the number of the last one they have. 0 means start at number 1.'); }
+      const y = holdAdd(c.id, t, nIn.value === '' ? out : Math.max(0, parseInt(nIn.value, 10) || 0)); if (!y) return toast('Not saved');
+      toast('Holding every new '+y.series+' for '+first(c.n)+', from '+unitWord(y)+' '+((+y.has || 0) + 1)+'.'); A.route(); };
+    return h('div',{class:'card pullcard'}, h('h2',null,'Pull list: hold every new one'), L.length ? h('p',null, L.map(x => x.series+' (next: '+((+x.has || 0) + 1)+')').join(' · ')) : h('p',{class:'small muted'},'A series they want every new volume or issue of.'),
+      h('div',{class:'quickjot'}, sIn, h('label',{class:'small'}, 'Last one they have ', nIn), h('button',{class:'btn sm',type:'button',onclick:go},'Hold it')),
+      h('datalist',{id:'pullSeries'}, (S().keep || []).filter(x => x.site === site()).map(x => h('option',{value:x.series}))));
   }
   // the holds on a customer card, under "Tell them when it's in"
   function holdList(c){
     const L = holdsOf(c.id); if (!L.length) return null;
     return h('div',{class:'list custholdlist'}, L.map(x => { const last = Object.keys(x.told || {}).map(Number).sort((a, b) => b - a)[0];
-      return h('div',{class:'item'}, h('b',null, x.series+': every new volume'), h('span',{class:'small muted'}, ' · has '+(+x.has || 0)+', next vol '+((+x.has || 0) + 1)+(last != null ? ' · told about vol '+last+' '+A.fmtDate(x.told[last]) : '')+' · since '+A.fmtDate(x.at)),
+      return h('div',{class:'item'}, h('b',null, x.series+': every new '+(unitWord(x) === 'issue' ? 'issue' : 'volume')), h('span',{class:'small muted'}, ' · has '+(+x.has || 0)+', next '+unitWord(x)+' '+((+x.has || 0) + 1)+(last != null ? ' · told about '+unitWord(x)+' '+last+' '+A.fmtDate(x.told[last]) : '')+' · since '+A.fmtDate(x.at)),
         h('button',{class:'linkbtn small',type:'button',onclick:()=>{ holdStop(x); A.route(); A.undoToast ? A.undoToast('Stopped holding '+x.series+' for '+first(c.n)+'.', () => { delete x.off; x.log.push({s:'on', at:today(), by:A.me()}); mirror(); A.save(); A.route(); }) : toast('Stopped'); }},'Stop holding')); }));
   }
   // one row of "Tell them when it's in": its steps, and the dated record
@@ -434,7 +483,7 @@
     const ids = (o.data || []).map(x => x.order_id); if (!ids.length){ k.bought = []; k.boughtAt = new Date().toISOString(); A.save(); return 'none'; }
     const l = await A.sb.from('shopify_order_lines').select('order_id,title,qty,at').in('order_id', ids).gt('qty', 0).order('at',{ascending:false}).limit(120);
     if (l.error) throw l.error;
-    k.bought = (l.data || []).slice(0, 60).map(x => ({t:x.title, at:String(x.at).slice(0, 10), q:x.qty}));
+    k.bought = (l.data || []).slice(0, 60).map(x => ({t:x.title, at:A.dayOf(x.at), q:x.qty}));
     k.boughtAt = new Date().toISOString(); k.orders = ids.length; A.save(); return 'ok';
   }
 
@@ -453,7 +502,7 @@
         || (last10(r.phone).length === 10 && list.find(x => last10(x.phone) === last10(r.phone) && !(peek(x.id).shopId && peek(x.id).shopId !== r.id) && (!nm || !x.n || norm(x.n).split(' ')[0] === norm(nm).split(' ')[0]))) // a family can share a phone
         || (nm && nameCount[norm(nm)] === 1 && list.find(x => norm(x.n) === norm(nm) && !peek(x.id).shopId)) || null;
       if (!c){ if (!(+r.orders > 0) && !(r.tags||[]).length) return; // skip empty sign-ups; they come in once they buy
-        c = {id:uid(), n:nm || r.email, email:r.email || '', phone:r.phone || '', bday:'', likes:'', consent:false, notes:'', orders:[], since:String(r.created_at||'').slice(0, 10) || today(), from:'shopify'}; list.push(c); added++; }
+        c = {id:uid(), n:nm || r.email, email:r.email || '', phone:r.phone || '', bday:'', likes:'', consent:false, notes:'', orders:[], since:A.dayOf(r.created_at||'') || today(), from:'shopify'}; list.push(c); added++; }
       else if (!peek(c.id).shopId) linked++;
       const k = card(c.id); k.shopId = r.id; k.spent = +r.spent || 0; k.nOrders = +r.orders || 0;
       if (!c.email && r.email) c.email = r.email; if (!c.phone && r.phone) c.phone = r.phone;
@@ -461,6 +510,9 @@
     });
     M().shopAt = new Date().toISOString(); A.save(); return {added, linked};
   }
+  // Round 2 (ruth): a store on another register was told about "Shopify customers" it never had. A store that picked another
+  // register sees none of it, unless Shopify customers already came in.
+  const shopHere = () => !A.usesShopify || A.usesShopify() || custs().some(c => peek(c.id).shopId);
   async function pullShopify(){
     if (!A.sb) return null; const rows = [];
     for (let from = 0; from < 20000; from += 1000){
@@ -479,7 +531,7 @@
     if (!isMgr()){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'Customer memory is for the store manager and the owner. Special orders and pickups are under ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
     const c = byId(A.param());
     if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here anymore. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
-    migrate(c); const k = card(c.id);
+    migrate(c); const k = card(c.id); holdsCatchUp();
     v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
     v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')), (A.owedCustLine && A.owedCustLine(c.n)) || ''); // fixp15 (p34): invoices
     // traits: one tap each
@@ -499,6 +551,7 @@
       k.traits.length ? h('p',{class:'small muted'}, k.traits.map(id => (TRAITS[id] || {}).tip).filter(Boolean).join(' ')) : null,
       // the owner's "talkers" lesson, once it is in the app (body-language lessons branch)
       A.VIEWS.lesson && window.SSBasicsData && JSON.stringify(window.SSBasicsData).includes('"talkers"') && k.traits.some(t => t === 'talker' || t === 'gives') ? h('a',{class:'linkbtn small',href:'#/lesson/talkers'},'Why: talkers and people who give back') : null));
+    v.append(pullCard(c));
     // waiting for them
     const orders = c.orders || [], live = orders.filter(o => OPEN.concat(HOLD).includes(o.status));
     const ordCard = h('div',{class:'card'}, h('h2',null,'Special and finder orders'));
@@ -545,22 +598,23 @@
       h('div',{class:'quickjot'}, lIn, h('button',{class:'btn sm',type:'button',onclick:addL},'Add'))));
     v.append(profileCard(c, k));
     // bought
-    const pushLabel = !k.shopId ? 'Add them to Shopify' : k.tags.length ? 'Send their groups to Shopify as tags' : '';
+    const onShop = shopHere() || !!k.shopId;
+    const pushLabel = !onShop ? '' : !k.shopId ? 'Add them to Shopify' : k.tags.length ? 'Send their groups to Shopify as tags' : '';
     const bCard = h('div',{class:'card'}, h('h2',null,'What they bought'),
       k.shopId ? h('p',{class:'small'}, 'In Shopify: '+(k.nOrders || 0)+' order'+(k.nOrders === 1 ? '' : 's')+(k.spent ? ', $'+(+k.spent).toFixed(2)+' spent' : '')+'.') : null,
       A.sb && pushLabel ? h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true;
         try { await pushShopify(c, k); toast(k.tags.length ? 'Sent to Shopify, with their groups as tags' : 'Added to Shopify'); A.route(); } catch(err){ toast('Shopify: '+err.message); e.target.disabled = false; } }}, pushLabel)) : null,
-      !k.shopId ? h('p',{class:'small muted'},'In Shopify, POS can attach them at checkout, and their purchases fill in here by themselves. Only their name, email, phone and groups go to Shopify, never your notes.') : null);
+      onShop && !k.shopId ? h('p',{class:'small muted'},'In Shopify, POS can attach them at checkout, and their purchases fill in here by themselves. Only their name, email, phone and groups go to Shopify, never your notes.') : null);
     const bList = () => k.bought && k.bought.length ? h('p',{class:'small'}, k.bought.slice(0, 30).map(x => x.t+(x.q > 1 ? ' ×'+x.q : '')+' ('+A.fmtDate(x.at)+')').join(' · '))
       : h('p',{class:'muted small'}, k.boughtAt ? 'No Shopify sales with "'+(k.shop || c.n)+'" attached yet.' : 'Not looked up yet.');
     const bBox = h('div',null, bList());
     bCard.append(bBox, h('div',{class:'row'},
       A.sb ? h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; try { await loadBought(c); bBox.replaceChildren(bList()); } catch(err){ toast('Couldn\'t read Shopify sales: '+(err.message||err)); } e.target.disabled = false; }},'Look up in Shopify') : null),
       h('p',{class:'small muted'}, 'Shows Shopify POS sales where the customer was added at checkout, under the name "'+(k.shop || c.n)+'". Different name in Shopify? Change it under Edit below.'+(A.sb ? '' : ' Shopify sales show here once you\'re signed in with Shopify connected.')));
-    v.append(bCard);
+    if (onShop || (k.bought && k.bought.length)) v.append(bCard); // another register: nothing fills this in
     // notes
     v.append(h('div',{class:'card'}, h('h2',null,'Notes'), noteBox(c),
-      h('div',{class:'list'}, k.notes.map(n => h('div',{class:'item'}, h('span',null,n.t), h('span',{class:'small muted'}, A.fmtDate(String(n.at).slice(0, 10))+(n.by ? ' · '+n.by : ''), ' ',
+      h('div',{class:'list'}, k.notes.map(n => h('div',{class:'item'}, h('span',null,n.t), h('span',{class:'small muted'}, A.fmtDate(A.dayOf(n.at))+(n.by ? ' · '+n.by : ''), ' ',
         h('button',{class:'linkbtn small',type:'button',onclick:()=>{ k.notes = k.notes.filter(x => x !== n); A.save(); A.route(); }},'Remove'))))),
       h('p',{class:'small muted'},'Only you and your store manager see these. Keep health and other personal details out.')));
     // edit
@@ -569,7 +623,7 @@
       h('label',{class:'f'},'Also called (nicknames, how you remember them; commas between)', h('input',{type:'text',name:'aka',value:k.aka.join(', '),maxlength:'160'})),
       h('label',{class:'f'},'Phone', h('input',{type:'tel',name:'phone',value:c.phone||'',maxlength:'30'})),
       h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',value:c.email||'',maxlength:'80'})),
-      h('label',{class:'f'},'Name in Shopify (if different)', h('input',{type:'text',name:'shop',value:k.shop||'',maxlength:'60'})),
+      h('label',{class:'f',hidden:!onShop && !k.shop}, 'Name in Shopify (if different)', h('input',{type:'text',name:'shop',value:k.shop||'',maxlength:'60'})),
       h('button',{class:'btn sm',type:'submit'},'Save'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), aka = String(d.get('aka')||'').split(',').map(x => x.trim()).filter(Boolean);
       if (aka.some(sensitive)){ toast(SENS_MSG); return; }
@@ -676,9 +730,9 @@
     const last = M().imports[M().imports.length - 1];
     return h('details',{class:'card'}, h('summary',null,'Bring in your old customer sheet'),
       h('ol',{class:'small'}, h('li',null,'In Google Sheets: File, then Download, then Comma-separated values (.csv). Or select everything and copy.'),
-        h('li',null,'Shopify customers too: Customers, then Export, then CSV for Excel.'), h('li',null,'Pick the file or paste below, check what was found, then tap Bring them in.')),
+        !shopHere() ? null : h('li',null,'Shopify customers too: Customers, then Export, then CSV for Excel.'), h('li',null,'Pick the file or paste below, check what was found, then tap Bring them in.')),
       ta, file, h('button',{class:'btn ghost sm',type:'button',onclick:read},'Read it'), out,
-      last ? h('p',{class:'small muted'}, 'Last import: '+A.fmtDate(last.at.slice(0, 10))+' from '+last.from+', '+last.added+' new, '+last.merged+' updated.') : null,
+      last ? h('p',{class:'small muted'}, 'Last import: '+A.fmtDate(A.dayOf(last.at))+' from '+last.from+', '+last.added+' new, '+last.merged+' updated.') : null,
       h('p',{class:'small muted'}, 'Goes only into '+A.site().name+'. Run it again any time: people already here get the new notes added, not doubled.'));
   }
 
@@ -690,6 +744,7 @@
       h('p',null,'Only the manager and owner can see these cards. Payment notes never show on the shared counter tablet. A customer who asks can see what we keep about them, and we take it off if they want. A reading profile (what they collect and own) starts only after they say OK, and news or offers only go to people who said yes to those, from a person, never automatically.')));
     if (!isMgr()){ v.append(h('div',{class:'card'}, 'Customer memory is for the store manager and the owner, so customers\' notes stay private. To find a special order, use ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
     const sb = searchBox(); v.append(h('div',{class:'card'}, sb.el));
+    { const bl = A.bringLink && !M().imports.length && A.bringLink('Customers in another system or a spreadsheet?', 'Bring in the file', true); if (bl) v.append(bl); }
     { const q = (location.hash.split('?')[1] || ''); if (q){ sb.inp.value = decodeURIComponent(q); sb.show(); } }
     setTimeout(() => sb.inp.focus(), 0);
     const owed = custs().flatMap(c => (peek(c.id).owes||[]).filter(x => !DONE.includes(x.status)).map(x => ({c, x})));
@@ -721,7 +776,7 @@
     const list = custs(), recent = list.filter(c => (peek(c.id).notes||[]).length || (c.orders||[]).length).slice(-6).reverse();
     if (recent.length) v.append(h('div',{class:'card'}, h('h2',null,'Regulars'), h('div',{class:'list'}, recent.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,(peek(c.id).vip ? '⭐ ' : '')+c.n), h('span',{class:'small muted'}, summary(c)))))));
     v.append(h('p',{class:'small muted'}, list.length+' customers. Only you and your store manager see this screen.'+(A.custmemShared === false && A.sb ? ' Notes stay on this device until secure.sql has run again in Supabase (it adds customer memory to the private areas).' : '')));
-    if (A.sb){ const st = h('p',{class:'small muted'}, M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(M().shopAt.slice(0, 10))+'.' : 'Shopify customers not brought in yet.');
+    if (A.sb && shopHere()){ const st = h('p',{class:'small muted'}, M().shopAt && !list.some(c => peek(c.id).shopId) ? 'No Shopify customers have come in yet.' : M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(A.dayOf(M().shopAt))+'.' : 'Shopify customers not brought in yet.');
       const go = async btn => { if (btn) btn.disabled = true; try { const r = await pullShopify(); st.textContent = 'From Shopify: '+r.added+' new, '+r.linked+' matched to people already here.'; if (r.added || r.linked) setTimeout(() => A.route(), 1200); }
         catch(err){ st.textContent = /shopify_customers|schema cache|does not exist/.test(err.message||'') ? 'Shopify customers aren\'t set up yet: run supabase/customers.sql, then connect Shopify again.' : 'Couldn\'t read Shopify customers: '+err.message; } if (btn) btn.disabled = false; };
       v.append(h('div',{class:'card'}, h('h2',null,'Shopify customers'), h('p',{class:'small'},'Customers you attach at checkout in Shopify POS come in here with what they bought. Brought in once a day when you open this screen.'),
@@ -783,8 +838,8 @@
   A.custWatchMatch = title => isMgr() ? watchMatch(title) : [];
   A.custTellRow = tellRow;
   // fixp11 (p26): series holds and arrivals (names only for a manager or the owner; heldIn is a count from Keep in stock)
-  A.custArrivalCard = arrivalCard; A.custArrivedIn = arrivedIn; A.custHeldIn = heldIn;
-  A.custHolds = {holds:() => isMgr() ? holds() : [], add:holdAdd, stop:holdStop, due:holdsDue, told:holdTold, mirror, byId};
+  A.custArrivalCard = arrivalCard; A.custArrivedIn = arrivedIn; A.custHeldIn = heldIn; A.custToldIn = toldIn;
+  A.custHolds = {holds:() => { if (!isMgr()) return []; holdsCatchUp(); return holds(); }, add:holdAdd, stop:holdStop, due:holdsDue, told:holdTold, mirror, byId};
   A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
   window.SSCustMem = {profileAdd, profOk, profText, forget, checkins, checkText, mailList, vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
 

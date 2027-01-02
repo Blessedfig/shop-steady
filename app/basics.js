@@ -21,13 +21,15 @@
   const L = D.lessons;
   // State layer (wave 12, a03/a04): a lesson's Wisconsin-only lines sit in l.wi and show only for a Wisconsin store;
   // any other store keeps the plain lines. Redone when the store's state changes (facts.js fires ss-facts).
-  const plainOf = {}, inWI = () => !!(A.taxState && A.taxState().wi);
+  const plainOf = {}, stWas = {}, inWI = () => !!(A.taxState && A.taxState().wi);
   const stateLayer = () => { const wi = inWI();
     for (const k in L){ const l = L[k]; if (!l || !l.wi) continue;
+      Object.assign(l, stWas[k] || {}); delete stWas[k]; // what the last state's own lines replaced
       if (!plainOf[k]) plainOf[k] = Object.fromEntries(Object.keys(l.wi).map(f => [f, l[f]]));
       Object.assign(l, wi ? l.wi : plainOf[k]);
       // w18 (a03): l.st(ts, help) fills the plain lines with the store's own state (name, rate, due day) where the app knows them
-      if (!wi && l.st && A.taxState) { const ts = A.taxState(); Object.assign(l, l.st(ts, A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {})); } } };
+      if (!wi && l.st && A.taxState) { const ts = A.taxState(); const own = l.st(ts, A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {});
+        stWas[k] = Object.fromEntries(Object.keys(own).map(f => [f, l[f]])); Object.assign(l, own); } } };
   stateLayer(); document.addEventListener('ss-facts', stateLayer);
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const myRank = () => RANK[S().tier] || 1;
@@ -153,8 +155,10 @@
     const img = new Image(); img.onload = () => { badge.textContent = ''; badge.style.cssText = 'background-image:url("'+m.art+'");background-size:'+(Z*100)+'% auto;background-position:'
       +Math.max(0, Math.min(100, (Z*u - .5)/(Z - 1)*100)).toFixed(1)+'% '+Math.max(0, Math.min(100, (Z*2/3*v - .5)/(Z*2/3 - 1)*100)).toFixed(1)+'%'; };
     img.src = m.art; return badge; }
+  // Jan 2027: "The lawyer who knows the lines" read as a real lawyer. Said wherever the character speaks.
+  A.mentorNote = id => id === 'roscoe' ? ' (made-up character, not legal advice)' : '';
   function mentorSays(l){ const x = l.mentor, m = x && M[x.lead]; if (!m) return null;
-    const line = (id, t, small) => h('div',{class:'bas-say'+(small ? ' add' : '')}, face(id), h('div',null, h('b',{class:'small'}, M[id].name+' · '+M[id].role), h('p',null, '“'+t+'”')));
+    const line = (id, t, small) => h('div',{class:'bas-say'+(small ? ' add' : '')}, face(id), h('div',null, h('b',{class:'small'}, M[id].name+' · '+M[id].role+A.mentorNote(id)), h('p',null, '“'+t+'”')));
     return h('div',{class:'bas-mentors'}, line(x.lead, x.say), x.add && M[x.add.id] ? line(x.add.id, x.add.say, true) : null); }
 
   // ---------- one lesson ----------
@@ -225,7 +229,7 @@
   function regionLine(v, id){
     const R = window.SSRegion; if (!R) return;
     const tuned = Object.keys(R.REGIONS).filter(k => ((R.REGIONS[k].lessons || {})[id]));
-    if (!tuned.length) return;
+    if (!tuned.length || R.current() === 'neutral' && !inWI()) return; // the tuned stories are the first store's region
     const cur = R.current(), other = cur === 'neutral' ? tuned[0] : 'neutral';
     const lab = cur === 'neutral' ? 'Plain version' : 'Tuned for ' + R.REGIONS[cur].name.replace(/^[^:]*:\s*/, '');
     v.append(h('p',{class:'small muted bas-region'}, lab + ' · ',
@@ -302,7 +306,7 @@
   const LEVELS = ['urgent','soon','later'];
   const levelOf = (c, a) => typeof c.level === 'function' ? c.level(a) : c.level || 'later';
   const answerOf = (c, a) => a[c.id] != null ? a[c.id] : c.auto ? c.auto() : null;
-  const active = a => CHECKS.filter(c => !c.if || c.if(a));
+  const active = a => CHECKS.filter(c => (!c.if || c.if(a)) && !(['permit', 'salestax'].includes(c.id) && A.noSalesTax && A.noSalesTax())); // no sales tax in this state: nothing to ask
   function status(c, a){ const x = answerOf(c, a); if (x == null) return 'ask'; return c.gap.includes(String(x)) ? 'gap' : 'ok'; }
   A.checkupGaps = () => { const a = ANS();
     return active(a).filter(c => c.gap.length && status(c, a) === 'gap').map(c => ({id:c.id, t:c.t, why:c.why, href:'#/lesson/'+c.lesson, level:levelOf(c, a)}))
@@ -348,7 +352,7 @@
     const cast = artImg('cast', 'Walt, Sam and June'); if (cast) v.append(cast);
     // The mentors, one friendly line each: experts most towns don't have walking around, on your side.
     const ms = Object.entries(M).filter(([, m]) => m.bio);
-    if (ms.length) v.append(h('div',{class:'card bas-cast'}, h('h2',null,'Who\'s helping you'), h('ul',{class:'small'}, ms.map(([id, m]) => h('li',null, h('b',null, m.name), ' · '+m.role+'. '+m.bio)))));
+    if (ms.length) v.append(h('div',{class:'card bas-cast'}, h('h2',null,'Who\'s helping you'), h('p',{class:'small muted'},'Made-up characters. They tell the lessons.'), h('ul',{class:'small'}, ms.map(([id, m]) => h('li',null, h('b',null, m.name), ' · '+m.role+A.mentorNote(id)+'. '+m.bio)))));
     if (myRank() >= RANK.manager){
       const a = ANS(), list = active(a), asked = list.filter(c => status(c, a) !== 'ask').length, gaps = A.checkupGaps();
       v.append(h('a',{class:'card bas-checkcard', href:'#/checkup'}, h('span',{class:'bas-now-ic','aria-hidden':'true'},'🩺'),

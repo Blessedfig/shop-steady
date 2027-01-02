@@ -11,7 +11,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const src = fs
   .readFileSync(path.join(here, '../supabase/functions/shopify-sync/index.ts'), 'utf8')
   .replace(/^import \{ createClient \} from "npm:[^"]+";/m, 'const createClient = (globalThis as any).__createClient;')
-  .replace(/^import \{ WB \} from "[^"]+";/m, 'const WB = { paidFromSales: () => 0 };');
+  .replace(/^import \{ WB \} from "[^"]+";/m, 'const WB = { paidFromSales: () => 0 };')
+  .replace('"../_shared/shopify-token.ts"', JSON.stringify(pathToFileURL(path.join(here, '../supabase/functions/_shared/shopify-token.ts')).href));
 assert.ok(!/["']npm:/.test(src), 'a new npm: import in the function needs a stand-in in this test');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'spage-')), 'fn.ts');
 fs.writeFileSync(tmp, src);

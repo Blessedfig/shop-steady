@@ -90,7 +90,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const e = await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog.find(x => x.sit === 'refund' && x.amt === 25.32); });
   ok(e && e.sent && e.hasPh && (await page.evaluate(id => { const S = SSApp.state(); return ((((S.custmem || {})[S.site] || {}).gcc || {})[id] || {}).ph || ''; }, e && e.id)) === '715-555-0199' && e.askId, 'the saved decision (not the old copy) has the send, the phone and the owner question');
   const ask = await page.evaluate(id => (SSApp.knowAsksAbout(a => a.id === id)[0] || {}).q || '', e && e.askId);
-  ok(/^TODAY: A customer wants a refund or return: \$25\.32 asked, over the \$25\.00 limit\. Not given yet\./.test(ask) && /Customer phone on file\./.test(ask) && !/555/.test(ask), 'the owner gets it as needed today, with the phone (fixp12: the number in the private area, not the words)');
+  ok(/^TODAY: A customer wants a refund or return: \$25\.32 asked, over the \$25\.00 limit\. The store rule gives: full refund in cash\. Not given yet\./.test(ask) && /Customer phone on file\./.test(ask) && !/555/.test(ask), 'the owner gets it as needed today, with the phone (fixp12: the number in the private area, not the words)');
   ok(/32¢ over/.test(await pin()) && !/Next:/.test(await pin()) && await page.locator('main .awayres .sentok').count() === 0, 'one status line: the line says over, only the box above says sent: ' + (await pin()));
   await shot('staff-w15-sent');
   await go('staff', '#/away');

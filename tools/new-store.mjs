@@ -29,6 +29,8 @@ const had = stores().find(s => s.code === code || (args.ref && s.ref === args.re
 if (had) stop('Already set up: ' + had.code + '. To bring it up to date, use tools/update-stores.mjs.');
 
 const APP = (process.env.APP_BASE || 'https://blessedfig.github.io/shop-steady/app/').replace(/\/?$/, '/'), LINK = APP + '?store=' + code;
+// The name goes into the invitation email: no line breaks, no {{ }} (the mail template's own marks), and safe inside its HTML.
+const NAME = String(name).replace(/[{}\r\n]+/g, ' ').trim(), esc = t => t.replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'})[c]);
 const FILES = ['setup', 'sync', 'private-areas', 'staff-safety', 'ask', 'morning-run', 'go-live-everything'];
 const smtp = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'], mail = smtp.every(k => process.env[k]);
 const extra = Object.keys(process.env).filter(k => /^STORE_SECRET_[A-Z0-9_]+$/.test(k)).map(k => ({name:k.slice(13), value:process.env[k]}));
@@ -77,8 +79,8 @@ commit;`);
 
   const code6 = '<p>Your sign-in code is <b>{{ .Token }}</b></p><p>Or <a href="{{ .ConfirmationURL }}">tap here to sign in</a>.</p><p>Didn\'t ask for this? You can ignore it.</p>';
   await sb.patch(ref, '/config/auth', {site_url:LINK, uri_allow_list:APP + '**', disable_signup:true, external_email_enabled:true, mailer_otp_length:6,
-    mailer_subjects_magic_link:'Your Downtown Stube sign-in code', mailer_templates_magic_link_content:code6, mailer_subjects_invite:'You\'re invited to Downtown Stube',
-    mailer_templates_invite_content:`<p>You've been added to your store on Downtown Stube.</p><p><a href="{{ .ConfirmationURL }}">Open your store</a></p><p>Store code, for other devices: <b>${code}</b></p>`,
+    mailer_subjects_magic_link:'Your Downtown Stube sign-in code', mailer_templates_magic_link_content:code6, mailer_subjects_invite:`You're invited to ${NAME} on Downtown Stube`,
+    mailer_templates_invite_content:`<p>{{ if .Data.invited_by }}{{ .Data.invited_by }} added you to{{ else }}You've been added to{{ end }} <b>${esc(NAME)}</b> on Downtown Stube, the app the store runs on.</p><p><a href="{{ .ConfirmationURL }}">Open ${esc(NAME)}</a></p><p>That button works once, for a short time. After that, or on another device, open <a href="${LINK}">${LINK}</a>, type this email address and tap "Email me a sign-in code".</p><p>Your store code, if the app asks for it: <b>${code}</b></p><p>Not expecting this? You can ignore it.</p>`,
     ...(mail ? {smtp_host:process.env.SMTP_HOST, smtp_port:process.env.SMTP_PORT, smtp_user:process.env.SMTP_USER, smtp_pass:process.env.SMTP_PASS, smtp_admin_email:process.env.SMTP_FROM, smtp_sender_name:'Downtown Stube'} : {})});
   await sb.post(ref, '/secrets', [{name:'APP_URL', value:LINK}, {name:'ALLOWED_ORIGIN', value:new URL(APP).origin}, ...extra]);
   console.log('  ok sign-in rules and settings');

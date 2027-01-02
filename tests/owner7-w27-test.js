@@ -163,8 +163,8 @@ const ok = (c, m) => {
     // Weekly: the month link is this month's income tax only
     await go('#/week/2026-12-20', 'owner', 4000);
     const ml = flat(await page.locator('main .monthlink a').innerText().catch(() => ''));
-    // opened before this month: most of it should be set aside already
-    await page.evaluate(() => { SSApp.state().tax.opened = '2026-06-01'; SSApp.save(true); });
+    // opened before this month, with sales in November: most of it should be set aside already (ns4: only with such sales)
+    await page.evaluate(() => { const S = SSApp.state(); S.tax.opened = '2026-06-01'; S.cashflow[S.site].days['2026-11-20'] = { total: 1072.5, tax: 72.5, cash: 400, card: 672.5 }; SSApp.save(true); });
     await money();
     const s2 = flat(await page.locator('main .head .headline .headsend').innerText().catch(() => ''));
     ok(/Most of it should already be set aside from earlier months\./.test(s2), '1. open since June: "' + s2 + '"');
@@ -271,7 +271,7 @@ const ok = (c, m) => {
     });
     await money();
     const q = flat(await page.locator('main .openmonth').innerText().catch(() => ''));
-    ok(/^Did you open this month\? Yes, on Dec 10 No, earlier/.test(q), '6. asked once: "' + q + '"');
+    ok(/^Did you open or take over this store this month\? Yes, on Dec 10 No, earlier/.test(q), '6. asked once: "' + q + '"');
     await page.locator('main .openmonth button:has-text("No, earlier")').click();
     ok(await page.locator('main .openmonth input[type=date]').isVisible(), '6. No, earlier: pick the day');
     await page.locator('main .openmonth button:has-text("Yes, on Dec 10")').click();

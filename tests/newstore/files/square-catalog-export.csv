@@ -1,0 +1,70 @@
+Token,Item Name,Variation Name,SKU,GTIN,Description,Categories,Price,Default Unit Cost,Current Quantity Lantern,Stock Alert Count Lantern,Tax - Sales Tax (5.5%)
+TK0000,The Hobbit,Regular,,9780547928227,J.R.R. Tolkien,New books,14.99,8.20,1,1,Y
+TK0001,Dune,Regular,,9780441013593,Frank Herbert,New books,18.00,9.90,2,1,Y
+TK0002,James,Regular,,9780385550369,Percival Everett,New books,28.00,15.10,0,1,Y
+TK0003,Where the Wild Things Are,Regular,,9780060254926,Maurice Sendak,New books,21.99,11.50,5,1,Y
+TK0004,Goodnight Moon,Regular,,9780694003617,Margaret Wise Brown,New books,9.99,5.00,3,1,Y
+TK0005,The Women,Regular,,9781250178633,Kristin Hannah,New books,30.00,16.20,3,1,Y
+TK0006,Braiding Sweetgrass,Regular,,9781571313560,Robin Wall Kimmerer,New books,22.00,12.10,1,1,Y
+TK0007,A Sand County Almanac,Regular,,9780195007770,Aldo Leopold,New books,17.95,9.70,0,1,Y
+TU0000,Used paperback mystery #1,Used - Good,U1000,,,Used books,3,,1,,Y
+TU0001,Used paperback sci-fi #2,Used - Good,U1001,,,Used books,5,,1,,Y
+TU0002,Used paperback mystery #3,Used - Good,U1002,,,Used books,4,,1,,Y
+TU0003,Used paperback history #4,Used - Good,U1003,,,Used books,5,,1,,Y
+TU0004,Used paperback western #5,Used - Good,U1004,,,Used books,4,,1,,Y
+TU0005,Used paperback mystery #6,Used - Good,U1005,,,Used books,5,,1,,Y
+TU0006,Used paperback romance #7,Used - Good,U1006,,,Used books,3,,1,,Y
+TU0007,Used paperback western #8,Used - Good,U1007,,,Used books,5,,1,,Y
+TU0008,Used paperback romance #9,Used - Good,U1008,,,Used books,4,,1,,Y
+TU0009,Used paperback western #10,Used - Good,U1009,,,Used books,5,,1,,Y
+TU0010,Used paperback western #11,Used - Good,U1010,,,Used books,3,,1,,Y
+TU0011,Used paperback history #12,Used - Good,U1011,,,Used books,5,,1,,Y
+TU0012,Used paperback sci-fi #13,Used - Good,U1012,,,Used books,4,,1,,Y
+TU0013,Used paperback romance #14,Used - Good,U1013,,,Used books,4,,1,,Y
+TU0014,Used paperback sci-fi #15,Used - Good,U1014,,,Used books,5,,1,,Y
+TU0015,Used paperback mystery #16,Used - Good,U1015,,,Used books,5,,1,,Y
+TU0016,Used paperback mystery #17,Used - Good,U1016,,,Used books,5,,1,,Y
+TU0017,Used paperback history #18,Used - Good,U1017,,,Used books,5,,1,,Y
+TU0018,Used paperback history #19,Used - Good,U1018,,,Used books,4,,1,,Y
+TU0019,Used paperback sci-fi #20,Used - Good,U1019,,,Used books,6.5,,1,,Y
+TU0020,Used paperback history #21,Used - Good,U1020,,,Used books,5,,1,,Y
+TU0021,Used paperback sci-fi #22,Used - Good,U1021,,,Used books,6.5,,1,,Y
+TU0022,Used paperback romance #23,Used - Good,U1022,,,Used books,4,,1,,Y
+TU0023,Used paperback western #24,Used - Good,U1023,,,Used books,5,,1,,Y
+TU0024,Used paperback mystery #25,Used - Good,U1024,,,Used books,3,,1,,Y
+TU0025,Used paperback mystery #26,Used - Good,U1025,,,Used books,6.5,,1,,Y
+TU0026,Used paperback western #27,Used - Good,U1026,,,Used books,6.5,,1,,Y
+TU0027,Used paperback western #28,Used - Good,U1027,,,Used books,4,,1,,Y
+TU0028,Used paperback romance #29,Used - Good,U1028,,,Used books,3,,1,,Y
+TU0029,Used paperback sci-fi #30,Used - Good,U1029,,,Used books,4,,1,,Y
+TU0030,Used paperback sci-fi #31,Used - Good,U1030,,,Used books,5,,1,,Y
+TU0031,Used paperback romance #32,Used - Good,U1031,,,Used books,5,,1,,Y
+TU0032,Used paperback sci-fi #33,Used - Good,U1032,,,Used books,5,,1,,Y
+TU0033,Used paperback history #34,Used - Good,U1033,,,Used books,4,,1,,Y
+TU0034,Used paperback western #35,Used - Good,U1034,,,Used books,3,,1,,Y
+TU0035,Used paperback mystery #36,Used - Good,U1035,,,Used books,4,,1,,Y
+TU0036,Used paperback western #37,Used - Good,U1036,,,Used books,4,,1,,Y
+TU0037,Used paperback mystery #38,Used - Good,U1037,,,Used books,5,,1,,Y
+TU0038,Used paperback romance #39,Used - Good,U1038,,,Used books,5,,1,,Y
+TU0039,Used paperback sci-fi #40,Used - Good,U1039,,,Used books,3,,1,,Y
+TU0040,Used paperback mystery #41,Used - Good,U1040,,,Used books,5,,1,,Y
+TU0041,Used paperback mystery #42,Used - Good,U1041,,,Used books,5,,1,,Y
+TU0042,Used paperback western #43,Used - Good,U1042,,,Used books,3,,1,,Y
+TU0043,Used paperback western #44,Used - Good,U1043,,,Used books,5,,1,,Y
+TU0044,Used paperback western #45,Used - Good,U1044,,,Used books,4,,1,,Y
+TU0045,Used paperback sci-fi #46,Used - Good,U1045,,,Used books,3,,1,,Y
+TU0046,Used paperback western #47,Used - Good,U1046,,,Used books,4,,1,,Y
+TU0047,Used paperback sci-fi #48,Used - Good,U1047,,,Used books,5,,1,,Y
+TU0048,Used paperback romance #49,Used - Good,U1048,,,Used books,5,,1,,Y
+TU0049,Used paperback sci-fi #50,Used - Good,U1049,,,Used books,4,,1,,Y
+TU0050,Used paperback western #51,Used - Good,U1050,,,Used books,3,,1,,Y
+TU0051,Used paperback western #52,Used - Good,U1051,,,Used books,3,,1,,Y
+TU0052,Used paperback sci-fi #53,Used - Good,U1052,,,Used books,4,,1,,Y
+TU0053,Used paperback western #54,Used - Good,U1053,,,Used books,5,,1,,Y
+TU0054,Used paperback western #55,Used - Good,U1054,,,Used books,3,,1,,Y
+TU0055,Used paperback sci-fi #56,Used - Good,U1055,,,Used books,4,,1,,Y
+TU0056,Used paperback sci-fi #57,Used - Good,U1056,,,Used books,4,,1,,Y
+TU0057,Used paperback mystery #58,Used - Good,U1057,,,Used books,3,,1,,Y
+TU0058,Used paperback mystery #59,Used - Good,U1058,,,Used books,3,,1,,Y
+TU0059,Used paperback romance #60,Used - Good,U1059,,,Used books,4,,1,,Y
+TB1,Lantern tote bag,Natural,TOTE-N,,,Gifts,24.00,11.50,,,Y

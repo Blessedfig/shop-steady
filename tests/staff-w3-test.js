@@ -130,7 +130,7 @@ const ok = (c, m) => {
   await page.locator('main form button', { hasText: /^Ask$/ }).click();
   await page.waitForTimeout(500);
   let t = await page.locator('.asklist').innerText();
-  ok(/From your guides and rules:/.test(t) && !/hasn't switched the assistant on/.test(t), 'a how-to is answered from the guides: ' + t.slice(-200).replace(/\s+/g, ' '));
+  ok(/Open Cash drawer\. Count in when the day starts and count out when it ends/.test(t) && !/hasn't switched the assistant on/.test(t), 'a how-to is answered from the guides: ' + t.slice(-200).replace(/\s+/g, ' '));
   await box.fill('Is the zebra quokka marmalade plorfy?');
   await page.locator('main form button', { hasText: /^Ask$/ }).click();
   await page.waitForTimeout(500);

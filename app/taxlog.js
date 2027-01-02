@@ -52,6 +52,21 @@
   const worth = (trips, y) => (A.mileValue ? A.mileValue(trips) : trips.reduce((a, x) => a + x.mi, 0) * rateOf(y));
   // 72.5 cents shows as "72.5¢", not a rounded "$0.73" (an accountant checks the rate against the IRS notice).
   const rateTxt = r => +(r * 100).toFixed(1) + '¢';
+  // Jan 1 2027 (round 3): these miles are the first store's own (and the sample's). Another store starts with no buttons
+  // and saves its own places; the three it was given before are left out unless one of its trips went there.
+  const FIRST_PLACES = () => [
+    { n: 'Post office', mi: 2 },
+    { n: 'Bank', mi: 2 },
+    { n: 'Office supply store', mi: 6 },
+  ];
+  const otherStore = () => !!(window.STUBE && window.STUBE.other);
+  const placesShown = () =>
+    T().places.filter(
+      p =>
+        !otherStore() ||
+        !FIRST_PLACES().some(x => x.n === p.n && x.mi === p.mi) ||
+        (S().trips || []).some(x => x.to === p.n),
+    );
   function T() {
     const s = S();
     s.tax = s.tax || {
@@ -81,12 +96,7 @@
         t[k] = [];
       });
     ['trips', 'writeoffs', 'exp'].forEach(k => (s[k] = s[k] || []));
-    if (!t.places.length)
-      t.places = [
-        { n: 'Post office', mi: 2 },
-        { n: 'Bank', mi: 2 },
-        { n: 'Office supply store', mi: 6 },
-      ];
+    if (!t.places.length && !otherStore()) t.places = FIRST_PLACES();
     return t;
   }
   const here = list => list.filter(x => x.site === S().site);
@@ -292,7 +302,7 @@
         h(
           'div',
           { class: 'row' },
-          t.places.map(p =>
+          placesShown().map(p =>
             h(
               'button',
               {
@@ -876,9 +886,15 @@
         h(
           'p',
           { class: 'small muted' },
-          'The standard rate usually changes each January, and sometimes mid-year: in 2026 it is 72.5¢ through June 30 and 76¢ from July 1. Each trip here uses the rate for its date. Type a rate below only if you want your own for all of ' +
+          'The standard rate usually changes each January, and sometimes mid-year: in 2026 it is 72.5¢ through June 30 and 76¢ from July 1; 2027 is 76.5¢. Each trip here uses the rate for its date. Type a rate below only if you want your own for all of ' +
             y +
-            ". If you deduct mileage this way, you usually can't also deduct gas and repairs for that vehicle.",
+            ". If you deduct mileage this way, you usually can't also deduct gas and repairs for that vehicle. Source: ",
+          h(
+            'a',
+            { href: 'https://www.irs.gov/pub/irs-drop/n-27-02.pdf', target: '_blank', rel: 'noopener' },
+            'IRS Notice 2027-02',
+          ),
+          '.',
         ),
         isMgr()
           ? h(
@@ -995,7 +1011,9 @@
             '.'
           : c.cogsSrc === 'shopify'
             ? "From Shopify's item costs. Jan 1 stock " + inv(c.beg) + ' · Dec 31 stock ' + inv(c.end) + '.'
-            : 'Stock bought, until both stock values are in: Jan 1 ' + inv(c.beg) + ' · Dec 31 ' + inv(c.end) + '.',
+            : c.cogsSrc === 'unsold'
+              ? 'Not open yet: stock you bought counts when it sells.'
+              : 'Stock bought, until both stock values are in: Jan 1 ' + inv(c.beg) + ' · Dec 31 ' + inv(c.end) + '.',
       row = (t, v, b) =>
         h('tr', null, h('td', null, b ? h('b', null, t) : t), h('td', null, b ? h('b', null, money(v)) : money(v)));
     const go = e => {
@@ -1504,7 +1522,8 @@
       rows.push({
         k: 'st',
         // December not due yet is listed, not "to do"
-        ok: ps.length ? !left.some(p => p.due < isoDay(new Date())) : null,
+        // and never ticked as done while a period with tax in it is not marked paid
+        ok: !ps.length ? null : left.some(p => p.due < isoDay(new Date())) ? false : left.length ? null : true,
         t: ps.length
           ? 'Sales tax: ' + paid.length + ' of ' + ps.length + ' periods marked paid'
           : 'Sales tax: no periods in the app for ' + ys,
@@ -1717,6 +1736,8 @@
       if (c && A.books.yearFiles) {
         const yf = A.books.yearFiles(c);
         for (const k of ['summary', 'detail', 'assets', 'je']) await yf[k]();
+        const dy = await A.books.dailyCsv([c]);
+        if (dy) grab('daily-sales-' + y + '.csv', dy);
       }
       if (A.payroll && A.payroll.yearRuns && A.payroll.yearRuns(y))
         grab('payroll-' + y + '.csv', A.payroll.yearFile(y));

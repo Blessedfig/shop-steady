@@ -1,7 +1,7 @@
 // Round 56 (Dec 24, bot wave 1: zv261 new hire, zv259 manager, zv262 retiree; council r119 items 3, 12, 13, 15):
 //   1. two fast ticks in a row on the checklist both land (the second tap used to hit a screen being redrawn),
 //      ticks run in order, and a save this device can't keep says so on the row
-//   2. after clock-in the clock card says "Next: count your drawer in ($150)", with the cash training first when
+//   2. after clock-in the clock card says "Next: count your drawer in", with the cash training first when
 //      it isn't done; the training gate has an opening shortcut that leads only to the opening list and the owner;
 //      managers aren't asked to take the training
 //   3. steps that name a screen link to it; lead and owner upkeep jobs are "not yours" on a new hire's checklist
@@ -84,12 +84,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const inErr = await page.evaluate(() => SSApp.clockInNow());
   await go('#/home');
   let nx = await page.locator('main .myclock .tillnext').innerText().catch(() => '');
-  ok(!inErr && /Next: take the cash training .*then count your drawer in \(\$150/.test(nx), 'clocked in, not trained: "Next: take the cash training…, then count your drawer in ($150)": ' + (inErr || nx));
+  ok(!inErr && /Next: take the cash training .*then count your drawer in/.test(nx), 'clocked in, not trained: "Next: take the cash training…, then count your drawer in": ' + (inErr || nx));
   ok(await page.locator('main .myclock .tillnext a').getAttribute('href') === '#/cashtrain', 'it opens the cash training');
   await shot('staffflow-next');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained[SSApp.me()] = new Date().toISOString(); SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(300);
   nx = await page.locator('main .myclock .tillnext').innerText().catch(() => '');
-  ok(/Next: count your drawer in \(\$150/.test(nx) && await page.locator('main .myclock .tillnext a').getAttribute('href') === '#/till', 'trained: "Next: count your drawer in ($150)" opens Cash drawer');
+  ok(/Next: count your drawer in/.test(nx) && await page.locator('main .myclock .tillnext a').getAttribute('href') === '#/till', 'trained: "Next: count your drawer in" opens Cash drawer');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained = {}; SSApp.save(true); });
   await go('#/till');
   let t = await txt();

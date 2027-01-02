@@ -26,7 +26,7 @@
   // ======================= Set it up right =======================
   structure: {ch:'setup', ic:'🏛️', t:'Your business structure (LLC, S-corp)', min:4, who:'manager',
     now:'Your structure decides who pays if something goes wrong, and how you are taxed.',
-    tip:'New here? Your "business type" box is a big decision in disguise: it decides whether your house is safe if the store is sued.',
+    tip:'New here? Your business structure (sole owner, LLC and so on) decides how you are taxed and keeps store matters apart from your own. Five calm minutes now saves questions later.',
     short:['Most small shops are a sole proprietorship (you and the business are the same) or an LLC (a separate legal "person" that owns the store). An LLC protects your personal things from the business\'s debts and lawsuits, but only if you treat it as separate.',
       'For taxes, a one-owner LLC is taxed just like a sole proprietor (Schedule C on your own return). An S-corp is a tax choice an LLC can make later, once profit is steady, to save some self-employment tax.'],
     steps:['Write down what you are today: sole proprietor, single-member LLC, multi-member LLC or corporation. It is on your state filing and your EIN letter.',
@@ -67,7 +67,7 @@
       numbers:[['Wisconsin seller\'s permit','$20 for two years, then $10 renewals'],['Serving food or drinks','Separate state or local food license']],
       links:[['Seller\'s permit guide','#/guide/permit'],['Store calendar','#/calendar']],
       sources:['https://www.revenue.wi.gov/Pages/FAQS/pcs-btr.aspx','https://www.sba.gov/business-guide/launch-your-business/apply-licenses-permits'],
-      unsure:['City of Antigo licensing rules are not listed here: ask the city clerk. Food rules depend on what you serve.']},
+      unsure:['Your city\'s own licensing rules are not listed here: ask the city clerk. Food rules depend on what you serve.']},
     sources:['https://www.sba.gov/business-guide/launch-your-business/apply-licenses-permits'],
     unsure:['Your city\'s licensing rules are not listed here: ask the city clerk. Food rules depend on what you serve.']},
 
@@ -91,11 +91,21 @@
     calc:'ripple:price', links:[['Tax records','#/taxlog']],
     sources:[],
     unsure:['The app does not have your state\'s filing rules. Check them on your state\'s tax site.'],
-    st:(ts, x) => { const st = ts.picked ? ts.label : 'your state', day = x.due === 'last' ? 'the last day' : x.due ? 'the ' + x.due + ({1:'st', 2:'nd', 3:'rd'}[x.due % 10] && !/^1\d$/.test(x.due) ? {1:'st', 2:'nd', 3:'rd'}[x.due % 10] : 'th') : '';
-      return {short:['When you ring up a taxable sale, you collect sales tax for ' + st + ' (and often your city or county). You keep it in trust and send it in with a return every month, quarter or year: ' + (ts.picked ? st + '\'s' : 'your state\'s') + ' tax department tells you which.',
+    st:(ts, x) => { const A = window.SSApp;
+      // Jan 1 2027 (round 3): Oregon was told to collect it and given five filing steps. Checked that day: see NO_SALES, facts.js
+      if (A && A.noSalesTax && A.noSalesTax()) { const say = A.noSalesTaxSay(), nm = ts.label;
+        return {now:say, tip:say, roles:null, calc:null,
+          short:[say, 'The price on the tag is what the customer pays. If a vendor asks for a sales tax or resale number, tell them your state has no sales tax and ask what they take instead.'],
+          steps:['Nothing to do here. Keep sales tax at 0 on your register.'],
+          proof:['Receipts and invoices, as for anything else you buy'], numbers:[['State sales tax', 'None'], ['Returns to file', 'None for sales tax']],
+          pro:'If you ship to customers in other states: an accountant. Some states want tax on what you send there once you sell enough.',
+          deep:[{t:'Selling to other states', p:['Having no sales tax in ' + nm + ' doesn\'t cover orders you ship elsewhere. Small sellers are usually under the limits, but check before you sell online in a big way.']}],
+          links:[['Tax records','#/taxlog']], sources:[x.dueUrl || x.site].filter(Boolean), unsure:[]}; }
+      const st = ts.picked ? ts.label : 'your state', day = x.due === 'last' ? 'the last day' : x.due ? 'the ' + x.due + ({1:'st', 2:'nd', 3:'rd'}[x.due % 10] && !/^1\d$/.test(x.due) ? {1:'st', 2:'nd', 3:'rd'}[x.due % 10] : 'th') : '';
+      return {short:['When you ring up a taxable sale, you collect sales tax for ' + st + (x.noLocal ? '' : ' (and often your city or county)') + '. You keep it in trust and send it in with a return every month, quarter or year: ' + (ts.picked ? st + '\'s' : 'your state\'s') + ' tax department tells you which.',
           (day ? 'In ' + st + ', most returns are due by ' + day + ' of the month after the period ends.' : 'Your state sets the due dates.') + ' A return is due even in a period with no sales. If your register collects the tax for you, you still have to file and pay.'],
         numbers:[[ts.picked ? st + ' state rate' : 'State rate', x.base == null ? 'Check your state tax department\'s site' : x.base ? x.base + '%' : 'No state sales tax'],
-          ['Local tax','Your city or county may add to it'], ['Due', day ? day.replace(/^the /, 'The ') + ' of the month after the period' : 'Set by your state']],
+          ['Local tax', x.noLocal ? 'None: no city or county adds to it' : 'Your city or county may add to it'], ['Due', day ? day.replace(/^the /, 'The ') + ' of the month after the period' : 'Set by your state']],
         sources:[x.dueUrl || x.site].filter(Boolean)}; },
     wi:{short:['When you ring up a taxable sale, you collect sales tax for Wisconsin and your county. You keep it in trust and send it in with a return (Form ST-12, online) every month, quarter or year: the Department of Revenue tells you which.',
         'In Wisconsin, returns are due by the last day of the month after the period ends (the 20th if the state has made you an "early monthly" filer), even if you owe nothing. Other states use other dates; Texas monthly returns are due the 20th. Shopify collects the tax at the register; you still have to file and pay.'],
@@ -106,7 +116,7 @@
         {t:'Give vendors a resale certificate so you don\'t pay tax on stock you resell.', href:'#/guide/s211'}],
       calc:'ripple:price', links:[['Resale certificate guide','#/guide/s211'],['Tax records','#/taxlog']],
       proof:['Every filed return and payment confirmation','Shopify sales tax reports for each period','Resale and exemption certificates you collected from tax-exempt customers'],
-      numbers:[['Wisconsin state rate','5%'],['Most Wisconsin counties add (Langlade does)','0.5%. Milwaukee County adds 0.9%, and the city of Milwaukee adds 2% more'],['Due','Last day of the month after the period'],['Annual return due','January 31'],['Late interest','1.5% a month (1% during an extension)']],
+      numbers:[['Wisconsin state rate','5%'],['Most Wisconsin counties add','0.5%. Milwaukee County adds 0.9%, and the city of Milwaukee adds 2% more'],['Due','Last day of the month after the period'],['Annual return due','January 31'],['Late interest','1.5% a month (1% during an extension)']],
       pro:'If you sell online to other states, or you are behind on returns: an accountant, or call the Department of Revenue at (608) 266-2776. Coming forward on your own goes better than waiting.',
       deep:[{t:'Use tax: the one people miss', p:['If you buy something the store uses itself (a printer, bags, cleaning supplies) from a seller that charged no Wisconsin tax, you owe use tax on it. It goes on the same return.']},
         {t:'Tax-exempt customers', p:['Schools, churches and nonprofits may hand you an exemption certificate. Keep a copy for every one; without it, an auditor can make you pay the tax you didn\'t collect.']}],

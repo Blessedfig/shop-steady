@@ -44,9 +44,22 @@
     return HOL[y] = new Set([ymd(y,1,1), nth(y,1,1,3), nth(y,2,1,3), ymd(y,4,16), lastWd(y,5,1), ymd(y,6,19), ymd(y,7,4), nth(y,9,1,1), nth(y,10,1,2), ymd(y,11,11), nth(y,11,4,4), ymd(y,12,25)]
       .map(observed)); // Apr 16: DC Emancipation Day, which moves the IRS's April 15 when it lands next to a weekend
   }
-  function bizDay(iso){ let d = iso; for (let i = 0; i < 10; i++){ const w = wdOf(d); if (w !== 0 && w !== 6 && !holidays(+d.slice(0,4)).has(d)) return d; d = addDays(d, 1); } return d; }
+  function bizDay(iso){ let d = iso; for (let i = 0; i < 10; i++){ const w = wdOf(d); if (w !== 0 && w !== 6 && !isHol(d)) return d; d = addDays(d, 1); } return d; }
+  // Jan 1 on a Saturday is kept on Dec 31 of the year before, so the next year's list is read too
+  const isHol = iso => holidays(+iso.slice(0,4)).has(iso) || holidays(+iso.slice(0,4) + 1).has(iso);
+  // One rule for every screen's due dates (Jan 17, 2028 is Martin Luther King Day, and Money and Tax year still said it was
+  // the day a payment is due). state: a state's own date: DC's Emancipation Day is the IRS's alone, and not every state
+  // keeps Columbus Day or Juneteenth, so those don't move it (the earlier day is the safe one to show).
+  A.bizDay = (iso, state) => { if (!state) return bizDay(iso); let d = iso;
+    const feds = x => { const y = +x.slice(0,4); return isHol(x) && x.slice(5) !== '12-31' && ![ymd(y,4,16), ymd(y,6,19)].map(observed).concat(nth(y,10,1,2)).includes(x); };
+    for (let i = 0; i < 10; i++){ const w = wdOf(d); if (w !== 0 && w !== 6 && !feds(d)) return d; d = addDays(d, 1); } return d; };
 
   // ---------- what applies ----------
+  // ns4 (grace): not answered yet, this list said quarterly (past due Jan 20) while Money guessed monthly (due Feb 22). One
+  // guess for every screen: the owner's pick, else Money's (daysales.js stFreqUse), else quarterly
+  const salesFreq = () => { const a = ST().a.salesTax; if (a && a !== 'unsure') return a;
+    try { return (A.daySales && A.daySales.stFreqUse && A.daySales.stFreqUse()) || 'quarter'; } catch(e){ return 'quarter'; } };
+  const FREQ_SAY = {month:'monthly', quarter:'quarterly', half:'twice-a-year', year:'once-a-year'};
   // Wave 11 (zv341 #2): "Anyone on payroll?" is guessed from the team list: people (not owners) with a pay rate
   const paidStaff = () => { const pp = ((S().pay || {}).people) || {};
     return (((S().shifts || {}).team || {})[S().site] || []).filter(p => p.tier !== 'owner' && !p.left && +((pp[p.id] || {}).rate != null ? pp[p.id].rate : p.rate) > 0).length; };
@@ -63,7 +76,8 @@
     const c = {sells:yes('sells', type === 'services' ? 'no' : 'yes'), cash:yes('cash', 'yes'), rentals:yes('rentals', rentalsGuess),
       staff:yes('staff', g.hire === 'yes' || pay.anchor || paidStaff() ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
       llc:entity === 'llc', owner:entity !== 'corp' && entity !== 'ccorp', scorp:entity === 'corp', multi:entity === 'llc' && a.owners === 'more', llcQ:month ? Math.ceil(month / 3) : 0,
-      salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!!(A.taxState && A.taxState().wi), entityGuess:!given};
+      salesTax:a.salesTax || 'unsure', salesFreq:salesFreq(), shopifyFiles:a.shopifyFiles || 'unsure', wi:!!(A.taxState && A.taxState().wi), entityGuess:!given,
+      noTax:!!(A.noSalesTax && A.noSalesTax())}; // a state with no sales tax: no returns, no questions about them
     // the state's own day only where read on its site (facts.js); else none until the owner picks it
     c.salesDay = a.salesDay || (A.salesDueDay && !(a.salesTax === 'half' && !(A.salesDueHalf && A.salesDueHalf())) ? A.salesDueDay() : ''); // anchor 15: twice a year only where checked
     c.building = yes('building', c.rentals ? 'yes' : 'no') || c.rentals;
@@ -73,6 +87,9 @@
     steps:String(m.steps || '').split('\n').map(x => x.trim()).filter(Boolean), why:m.why || '', auto:'Your own duty: the app reminds you.', next:''}, m,
     m.every === 'week' ? {due:{wd:+(m.wd != null ? m.wd : 1)}} : m.every === 'month' ? {due:{md:+(m.md || 1)}} : {})));
   const duties = () => { const c = ctx(), d = ST(); return all().filter(x => (!d.off[x.id] || giveBad(x.id)) && x.show(c)); }; // fixw41: a given duty nobody gets is back
+  // A store that files sales tax every month read "every quarter" over it: the heading follows the answer
+  const everyOf = x => { const s = /^salestax/.test(x.id) ? salesFreq() : ''; return ['month','year'].includes(s) ? s : x.every; };
+  const everySay = x => /^salestax/.test(x.id) && salesFreq() === 'half' ? 'twice a year' : (DD.EVERY[everyOf(x)] || '').toLowerCase();
   const lead = x => x.lead || {day:0, week:6, month:10, quarter:30, year:45, years:60}[x.every] || 14;
 
   // the due dates of duty x between from and to (inclusive), oldest first
@@ -85,14 +102,14 @@
         const last = new Date(y, m, 0).getDate(), t = ymd(y, m, md === 'last' ? last : Math.min(+md || 1, last)); if (t >= from && t <= to) out.push(t); }
       return out; }
     if (x.ownDate || x.every === 'years' || x.custom && x.every === 'year'){ const t = d.dates[x.id]; if (t && t <= to) out.push(t); return out; } // one at a time: ticking it rolls the date on
-    if (x.dates){ for (let y = +from.slice(0,4) - 1; y <= +to.slice(0,4) + 1; y++) (x.dates(y, c) || []).forEach(t => { const b = bizDay(t); if (b >= from && b <= to) out.push(b); }); }
+    if (x.dates){ for (let y = +from.slice(0,4) - 1; y <= +to.slice(0,4) + 1; y++) (x.dates(y, c) || []).forEach(t => { const b = /^salestax|^estwi$/.test(x.id) ? A.bizDay(t, true) : bizDay(t); if (b >= from && b <= to) out.push(b); }); }
     return out.sort();
   }
 
   // ---------- can the app tell it happened? ----------
   const DETECT = {
     glance:(due) => (ST().seen.glance || []).includes(due) ? 'You opened Everything at a glance' : '',
-    deposit:(due) => { const sf = ((S().safe || {})[S().site] || {}).log || []; const x = sf.find(e => e.k === 'deposit' && String(e.at || '').slice(0,10) === due);
+    deposit:(due) => { const sf = ((S().safe || {})[S().site] || {}).log || []; const x = sf.find(e => e.k === 'deposit' && A.dayOf(e.at) === due);
       return x ? 'Bank deposit logged on the Safe log' : ''; },
     receipts:(due) => { const n = (S().exp || []).filter(e => (!e.site || e.site === S().site) && e.cat !== 'Owner draw' && e.date >= addDays(due, -6) && e.date <= addDays(due, 6)).length;
       return n ? n+' expense'+(n > 1 ? 's' : '')+' logged that week' : ''; },
@@ -150,9 +167,9 @@
     const d = ST(), c = ctx(), out = [];
     duties().forEach(x => { if ((x.ownDate || x.every === 'years') && !d.dates[x.id]) out.push({x, t:x.t, need:'date'}); });
     if (c.llc && c.wi !== false && !c.llcQ && !d.off.llc) out.push({t:'Which month was the LLC formed? (for the annual report date)', need:'answer', q:'llcMonth'});
-    if (c.sells && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses quarterly dates, which is a guess. You may owe a return every month, so check your state sales tax account.', need:'answer', q:'salesTax',
+    if (c.sells && !c.noTax && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses '+FREQ_SAY[c.salesFreq]+' dates, which is a guess.'+(c.salesFreq === 'month' ? ' Check your state sales tax account.' : ' You may owe a return every month, so check your state sales tax account.'), need:'answer', q:'salesTax',
       help:c.wi ? 'It\'s on your My Tax Account home page, or the letter that came with your seller\'s permit.' : 'It\'s in your state sales tax account, or the letter that came with your permit.'});
-    if (c.sells && !c.salesDay && !d.off.salestaxother) out.push({t:'What day is your sales tax due? Confirm it with your state: it sets the day.', need:'answer', q:'salesDay',
+    if (c.sells && !c.noTax && !c.salesDay && !d.off.salestaxother) out.push({t:'What day is your sales tax due? Confirm it with your state: it sets the day.', need:'answer', q:'salesDay',
       help:'Look it up in your state sales tax account.'});
     if (c.entityGuess) out.push({t:'How is the business set up (LLC, just you, S-corp)? Until you say, LLC and corporation dates are left out.', need:'answer', q:'entity'});
     return out;
@@ -182,13 +199,13 @@
     const x = r.x, done = r.st.st !== 'open', many = r.dues && r.dues.length > 1;
     const acts = [];
     if (!done){
-      acts.push(h('button',{class:'btn sm',type:'button',onclick:() => { (r.dues || [r.due]).forEach(d => mark(x, d)); toast(many ? 'All '+r.dues.length+' marked done' : 'Done. It comes back '+(DD.EVERY[x.every] || '').toLowerCase()+'.'); A.route(); }}, many ? 'Did them all' : 'Done'));
+      acts.push(h('button',{class:'btn sm',type:'button',onclick:() => { (r.dues || [r.due]).forEach(d => mark(x, d)); toast(many ? 'All '+r.dues.length+' marked done' : 'Done. It comes back '+everySay(x)+'.'); A.route(); }}, many ? 'Did them all' : 'Done'));
       if (many && x.every !== 'day') acts.push(h('button',{class:'btn ghost sm',type:'button',onclick:() => { mark(x, r.dues[0]); toast('The oldest is done; '+(r.dues.length - 1)+' still waiting.'); A.route(); }},'Did the oldest'));
       if (r.kind === 'missed') acts.push(h('button',{class:'btn quiet sm',type:'button',onclick:() => { (r.dues || [r.due]).forEach(d => mark(x, d, true)); toast('Skipped. It stays in the record as skipped.'); A.route(); }}, many ? 'Skip these' : 'Skip this one'));
     } else if (r.st.by !== 'app') acts.push(h('button',{class:'btn quiet sm',type:'button',onclick:() => { unmark(x, r.due); A.route(); }},'Undo'));
     const g = go(x); if (g && !done) acts.push(g);
     return h('li',{class:'dtrow'+(r.kind === 'missed' ? ' late' : '')+(done ? ' did' : '')},
-      h('div',{class:'dttext'}, h('span',{class:'glfrom'}, areaOf(x.area)[1]+' '+areaOf(x.area)[2]+' · '+(DD.EVERY[x.every] || '').toLowerCase()),
+      h('div',{class:'dttext'}, h('span',{class:'glfrom'}, areaOf(x.area)[1]+' '+areaOf(x.area)[2]+' · '+everySay(x)),
         h('b',null, (done ? '✓ ' : '')+x.t),
         h('span',{class:'small muted'}, many ? (x.every === 'day' ? 'Missed '+r.dues.length+' days: '+r.dues.map(d => WD[wdOf(d)].slice(0,3)).join(', ') : 'Missed '+r.dues.length+' times: '+r.dues.map(d => A.fmtDate(d)).join(' · ')) : 'Due '+when(r.due)),
         done ? h('span',{class:'small dtok'}, r.st.by === 'app' ? '🤖 '+r.st.note : r.st.st === 'skipped' ? 'Skipped' : 'Done') : null,
@@ -268,12 +285,12 @@
     const counts = {auto:0, half:0, hand:0}; duties().forEach(x => counts[x.level]++);
     v.append(h('div',{class:'card dtlevels'}, Object.entries(DD.LEVEL).map(([k, [t, why]]) => h('p',{class:'small'}, lvChip({level:k}), ' '+counts[k]+' · '+why))));
     Object.entries(DD.EVERY).forEach(([ev, label]) => {
-      const xs = all().filter(x => x.every === ev && x.show(c)); if (!xs.length) return;
+      const xs = all().filter(x => everyOf(x) === ev && x.show(c)); if (!xs.length) return;
       v.append(h('section',{class:'card glsec','aria-label':label}, h('h2',null, label),
         h('div',{class:'dtcat'}, xs.map(x => dutyCard(x, d)))));
     });
     const hidden = all().filter(x => !x.show(c));
-    if (hidden.length) v.append(h('p',{class:'small muted'}, 'Not shown, from Your answers: '+hidden.map(x => x.t).join(' · ')+'.'));
+    if (hidden.length) v.append(h('p',{class:'small muted'}, 'Not shown, from Your answers: '+hidden.filter(x => A.taxState().wi || !/Wisconsin/.test(x.t)).map(x => x.t).join(' · ')+'.'));
     v.append(addOwn());
   }
   // fixw40 (r06): "Give to <person>" hands a daily or weekly duty over. It becomes that person's job on Today on its
@@ -344,10 +361,10 @@
     return h('details',{class:'dtduty'+(off ? ' off' : '')},
       h('summary',null, h('span',null, areaOf(x.area)[1]+' ', h('b',null, x.t), gv ? h('span',{class:'small muted dtgiven'},' (given to '+gv.who+(gs.why ? ': needs you' : '')+')') : off ? h('span',{class:'small muted'},' (not mine)') : next ? h('span',{class:'small muted'},' · next '+when(next)) : null), lvChip(x)),
       gs && gs.why ? giveFix(x, d, gs) : null,
-      x.why ? h('p',null, h('b',null,'Why: '), x.why) : null,
+      x.why ? h('p',null, h('b',null,'Why: '), A.stateSay(x.why)) : null,
       h('p',{class:'small'}, h('b',null,'What the app does: '), x.auto || ''),
       x.next ? h('p',{class:'small'}, h('b',null,'Automate it: '), x.next) : null,
-      (x.steps || []).length ? h('div',null, h('b',{class:'small'}, x.level === 'auto' ? 'If you ever do it by hand:' : 'By hand, for now:'), h('ol',{class:'small'}, x.steps.map(s => h('li',null,s)))) : null,
+      (x.steps || []).length ? h('div',null, h('b',{class:'small'}, x.level === 'auto' ? 'If you ever do it by hand:' : 'By hand, for now:'), h('ol',{class:'small'}, x.steps.map(s => h('li',null,A.stateSay(s))))) : null,
       h('div',{class:'row dtacts'}, dayPick, go(x),
         gs && gs.why ? null : gv ? h('button',{class:'btn quiet sm',type:'button',onclick:() => takeBack(x, d)}, 'Take it back from '+gv.who)
           : h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (off) delete d.off[x.id]; else d.off[x.id] = true; A.save(); A.route(); }}, off ? 'Turn back on' : 'Not mine'),
@@ -390,7 +407,7 @@
     const a = ST().a, c = ctx();
     v.append(h('p',{class:'small muted'}, 'These decide which duties show and their dates. The app guesses from your other screens until you answer.'));
     DD.QUESTIONS.forEach(([k, q, opts]) => {
-      if (k === 'llcMonth' && (!c.llc || c.wi === false)) return; if (k === 'owners' && !c.llc) return; if ((k === 'salesTax' || k === 'salesDay' || k === 'shopifyFiles') && !c.sells) return;
+      if (k === 'llcMonth' && (!c.llc || c.wi === false)) return; if (k === 'owners' && !c.llc) return; if ((k === 'salesTax' || k === 'salesDay' || k === 'shopifyFiles') && (!c.sells || c.noTax)) return;
       // Wave 10 (zv334 #5): an answer the owner never gave shows as a guess to confirm, not as their answer
       const guess = a[k] == null;
       const cur = a[k] != null ? a[k] : k === 'sells' ? (c.sells ? 'yes' : 'no') : k === 'rentals' ? (c.rentals ? 'yes' : 'no') : k === 'staff' ? (c.staff ? 'yes' : 'no') : k === 'building' ? (c.building ? 'yes' : 'no') : k === 'food' ? (c.food ? 'yes' : 'no') : k === 'cash' ? (c.cash ? 'yes' : 'no') : k === 'entity' ? (c.llc ? 'llc' : c.owner ? 'sole' : 'corp') : k === 'owners' ? 'one' : k === 'salesDay' ? c.salesDay : k === 'salesTax' ? c.salesTax : k === 'shopifyFiles' ? c.shopifyFiles : '';
@@ -434,6 +451,24 @@
   function saw(what){ const d = ST(), t = today(), l = d.seen[what] = d.seen[what] || []; if (l.includes(t)) return; l.push(t); d.seen[what] = l.slice(-14); A.save(); }
 
   // fixw41: Needs you (owner): a given duty that no longer reaches anyone
+  // Jan 1 2027 (round 3): on Feb 1, Today left out Form 941, Form 940 and the W-2s due that day, the sales tax return a week
+  // late and January's 1040-ES, all listed here. Filings with a date set by law, due today or up to 30 days late, get one
+  // line each way, with a date badge. One that Money or Payroll already puts on Today isn't said twice.
+  const FILINGS = ['estfed','estwi','salestax','salestaxother','f941','necs','w2','f940','return','f1065','f1120s','llc','trh','food'];
+  const SHORT = {estfed:'federal estimated tax (1040-ES)', estwi:'Wisconsin estimated tax (1-ES)', salestax:'sales tax return', salestaxother:'sales tax return', f941:'Form 941 and the state unemployment report',
+    necs:'1099-NEC forms, if you paid anyone that much', w2:'W-2s', f940:'Form 940', return:'income tax return', f1065:'Form 1065', f1120s:'Form 1120-S', llc:'LLC annual report', trh:'rooming house license', food:'food license'};
+  function filingNeeds(){
+    if (!isOwner() || !A.viewOn('duties')) return [];
+    const t0 = today(), said = [A.salesTaxNeeds, A.books && A.books.taxNeeds, A.payroll && A.payroll.taxNeeds].flatMap(f => { try { return f ? f() : []; } catch(e){ return []; } }).filter(x => x && x.dueOn && x.dueOn <= t0);
+    const has = (re, due) => said.some(x => re.test(x.t) && (!due || x.dueOn === due));
+    const dup = r => /^salestax/.test(r.x.id) ? has(/sales tax/i) : r.x.id === 'estfed' || r.x.id === 'estwi' ? has(/^(estimated|income) tax|^pay about/i) : r.x.id === 'f941' ? has(/Form 941/, r.due) : r.x.id === 'f940' ? has(/Form 940/, r.due) : false;
+    const rows = agenda().filter(r => FILINGS.includes(r.x.id) && r.st.st === 'open' && r.due <= t0 && r.due >= addDays(t0, -30) && !dup(r));
+    // which sales the return is for: "for December" (Money's own line is for the months since)
+    const forMonth = r => /^salestax/.test(r.x.id) && salesFreq() === 'month' ? ' for '+new Date(addDays(r.due.slice(0,8)+'01', -1)+'T12:00:00').toLocaleString('en-US', {month:'long'}) : '';
+    const one = (l, pre, day) => !l.length ? [] : [{t:pre+l.map(r => SHORT[r.x.id]+forMonth(r)+(day ? ' ('+A.fmtDate(r.due).replace(/, \d{4}$/, '')+')' : '')).join(', ')+'. Did it, or your payroll service did? Tick it ›', href:'#/duties', area:'home', hiddenOk:true, duty:true, dueOn:l[0].due}];
+    return one(rows.filter(r => r.due < t0), 'Past due, not ticked: ', true).concat(one(rows.filter(r => r.due === t0), 'Due today: ', false));
+  }
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(filingNeeds);
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isOwner() || !A.viewOn('duties')) return [];
     return givenBad().map(o => ({t:giveSay(o.st, o.x.t), href:'#/duties', hiddenOk:true, area:'home'})); });
   A.register({id:'duties', name:'Owner duties', what:'Owner only. The standing checklist of everything the owner keeps doing (daily to yearly: deposits, receipts, bills, estimated and sales tax, licenses, rentals), with missed ones stacked until done, what ticks itself, what it would take to automate each, and the owner\'s own to-dos.', tiers:['owner'],

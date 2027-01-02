@@ -115,7 +115,8 @@
         box.replaceChildren(h('h2',null,'Stay signed in on this device'),
           h('label',{class:'row'}, tick, h('span',null,'Keep me signed in here until I sign out')),
           h('p',{class:'small muted'}, sh
-            ? 'This is a shared device (store mode, or marked shared), so it signs out after 12 hours without use and the time clock asks for a PIN.'
+            ? I.week && I.week() ? 'This tablet is in Store mode with a '+A.tierName('staff')+' login, so it stays on the PIN pad and signs out after 7 days without use.'
+              : 'This is a shared device (store mode, or marked shared), so it signs out after 12 hours without use and the time clock asks for a PIN. A tablet locked in Store mode with its own '+A.tierName('staff')+' login gets 7 days.'
             : on ? 'On: your own phone or computer stays signed in, even after you close the app. Turn it off on a device other people use.'
                  : 'Off: this device signs out after 12 hours without use.'),
           helpNew() ? h('p',{class:'small muted'},'On iPhone, the app on your home screen keeps its own sign-in, separate from Safari: sign in once inside it. Two-step sign-in still asks for a code when you sign in fresh.') : '');
@@ -220,7 +221,10 @@
   const lastCopy = () => { const l = A.lastDownload ? A.lastDownload() : {at:A.state().lastExport, here:true}, t = l && l.at;
     return t && (new Date(t) >= monday() || Date.now() - new Date(t) < 2 * 864e5) ? t : null; };
   const elsewhere = t => { const l = A.lastDownload ? A.lastDownload() : null; return l && !l.here ? 'Your copy from '+stamp(t)+' was downloaded on another device.' : ''; };
-  const NOTSET = 'The app can\'t back up by itself yet.', WEEKLY = 'Download a copy weekly; we\'ll remind you on Mondays.';
+  // A store made with tools/new-store.mjs has its database copied daily and kept 7 days (docs/STORES.md); uploads are not in it.
+  const COPIED = !!(window.STUBE && window.STUBE.other);
+  const NOTSET = COPIED ? 'Your store\'s records are copied every day, and each copy is kept for 7 days. Photos and files are not included.'
+    : 'The app can\'t back up by itself yet.', WEEKLY = 'Download a copy weekly; we\'ll remind you on Mondays.';
   // Dec 27 (a05): the two buttons on Backups make the same file; say so under this one
   const sameFile = () => h('p',{class:'small muted'},'"Download a copy now" is the full backup: one .zip with every record and upload, the same file as "Download everything".');
   const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For whoever set up your app'), ...kids);
@@ -242,7 +246,7 @@
       // Anchor 6 (a05): plain words for the owner; "not running yet" read as broken even after a download
       const off = (lead) => { const t = lastCopy();
         return [t ? h('div',{class:'card soft'}, h('p',null, elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you on Mondays.'))
-          : h('div',{class:'card warn',role:'alert'}, h('p',null, lead+' '+WEEKLY),
+          : h('div',COPIED ? {class:'card soft'} : {class:'card warn',role:'alert'}, h('p',null, lead+' '+WEEKLY),
             h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))), A.downloadCard ? sameFile() : null)]; };
       bkInfo = error || !data ? {none:true} : data;
       if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off(NOTSET)); return; }
@@ -396,7 +400,7 @@
     const a = acts(s).filter(x => fits(x, r) && !(x.auto && !same) && !(rows || []).some(o => closer(x, o, r, rows))).sort((x, y) => gap(x.at, r.at) - gap(y.at, r.at))[0];
     return a ? (a.own || a.auto ? a : Object.assign({act:true}, a)) : null; };
   const plainN = n => String(n || 'someone').replace(/ \(sample\)$/, '');
-  const dayN = iso => A.fmtDate(String(iso).slice(0, 10)).replace(/, \d{4}$/, '');
+  const dayN = iso => A.fmtDate(A.dayOf(iso)).replace(/, \d{4}$/, '');
   // what was done, with its time: years marked filed, time clock fixes ("Fixed Sam's clock-out Dec 26")
   function acts(s){ const out = [];
     Object.values(s.duties || {}).forEach(d => Object.entries((d && d.filed) || {}).forEach(([y, f]) => f && f.at && out.push({ref:'duties', at:f.at, t:f.settled ? 'Marked '+y+' filed and settled' : 'Answered whether '+y+' is filed'})));
@@ -522,11 +526,16 @@
   // w37 (a01): no bold card on the first screen; "can't back up by itself" sits by the link, "Download a copy weekly ›"
   const copyLine = () => { const t = lastCopy();
     return h('p',{class:'small muted early backupline'}, t ? (elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.')+' ' : NOTSET+' ', h('a',{href:'#/backups'}, t ? 'Backups ›' : 'Download a copy weekly ›')); };
+  // A brand-new store has nothing to lose yet, so the line waits for the first record: a sale, an expense, a customer,
+  // stock, or a person besides the owner.
+  const anyRecords = () => { const s = A.state(), some = x => !!x && Object.keys(x).length > 0, here = x => some((x || {})[s.site]), sh = s.shifts || {};
+    return some(s.exp) || some(s.sales) || here(s.inv) || here((s.people || {}).customers) || here(sh.punches) || here(sh.sched) || some(((s.cashflow || {})[s.site] || {}).days)
+      || here(s.receiving) || ((sh.team || {})[s.site] || []).some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n)); };
   A.backupLine = v => {
-    if (A.demo || !A.sb || A.myRole !== 'owner') return;
+    if (A.demo || !A.sb || A.myRole !== 'owner' || !anyRecords()) return;
     const slot = h('div'); v.append(slot);
     backupsOk().then(ok => { if (ok !== false) return;
-      if (lastCopy() || !nagNow()) return slot.replaceWith(copyLine());
+      if (COPIED || lastCopy() || !nagNow()) return slot.replaceWith(copyLine());
       const card = h('div',{class:'row early backuprow',role:'status'}, copyLine(), dlBtn(() => card.isConnected && card.replaceWith(copyLine())));
       slot.replaceWith(card); });
   };

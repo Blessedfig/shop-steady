@@ -9,7 +9,7 @@
   const A = window.SSApp; if (!A) return;
   const {h} = A;
   const S = () => A.state();
-  const DB_VERSION = '2026-12-27'; // keep equal to supabase/setup-status.sql
+  const DB_VERSION = '2027-01-01'; // keep equal to supabase/setup-status.sql
   const GH = 'https://github.com/blessedfig/shop-steady';
   const cfg = window.DESK_CONFIG || {};
   const REF = (/https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg.supabaseUrl || '') || [])[1] || 'your-project-ref';
@@ -87,10 +87,11 @@
   }
   function shopKeysBody(){
     return h('div',null, h('p',{class:'small'},'Your store\'s own private Shopify app. The keys go in Supabase only, never in the app or a chat.'),
-      ol([h('span',null,'Open the Shopify Dev Dashboard (same Shopify login), open Downtown Stube under Apps, or Create app with that name. ', ext('https://dev.shopify.com/dashboard','Open Dev Dashboard')),
-          h('span',null,'Under Versions, the App URL and Redirect URL must both be ', h('code',{style:'word-break:break-all'}, (cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),' ', copyBtn((cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),'.'),
-          'On the app\'s Overview, copy the Client ID and the Client secret.',
-          h('span',null,'In Supabase secrets, add ', h('code',null,'SHOPIFY_CLIENT_ID'),' and ', h('code',null,'SHOPIFY_CLIENT_SECRET'),', then Save. ', ext(A.SUPA.secrets(),'Open Supabase secrets'))]));
+      ol([h('span',null,'Open the Shopify Dev Dashboard (same Shopify login), tap Create app and name it Downtown Stube (made one already? Open it under Apps). ', ext('https://dev.shopify.com/dashboard','Open Dev Dashboard')),
+          h('span',null,'In the app\'s version settings, set the App URL and the Redirect URL to ', h('code',{style:'word-break:break-all'}, (cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),' ', copyBtn((cfg.supabaseUrl || '').replace(/\/$/,'')+'/functions/v1/shopify-auth'),'.'),
+          'Release the version. Open the app\'s Settings and copy the Client ID and the Secret.',
+          h('span',null,'In Supabase secrets, add ', h('code',null,'SHOPIFY_CLIENT_ID'),' and ', h('code',null,'SHOPIFY_CLIENT_SECRET'),', then Save. ', ext(A.SUPA.secrets(),'Open Supabase secrets')),
+          'Back in the Dev Dashboard: Distribution, then Custom distribution. Enter your .myshopify.com address and open the install link.']));
   }
   function aiBody(){
     return h('div',null, h('p',{class:'small'},'One key turns on every helper that reads or writes for you. It is billed by use; the app caps each person per day.'),
@@ -125,7 +126,7 @@
       box.append(h('div',{class:'card'+(n ? '' : ' ok')},
         h('h2',null, n ? n+' step'+(n > 1 ? 's' : '')+' left for you' : 'All set for you.'),
         !n && techLeft ? h('p',{class:'small'},'Whoever set up your app still has '+techLeft+' step'+(techLeft > 1 ? 's' : '')+' (below). The store works without them.') : null,
-        ours() ? h('p',{class:'small'}, 'The database, updates and AI are already set up for you. You need no account for any of them.') : null,
+        ours() ? h('p',{class:'small oursay'}, (st.fn && st.fn.keys && allSet(st.fn.keys.ai) ? 'The database, updates and AI are already set up for you.' : 'The database and updates are already set up for you.'+(st.fn && st.fn.keys ? ' The AI isn\'t on yet. That part is ours, and every screen works by hand until then.' : ''))+' You need no account for any of them.') : null,
         // w30 (a01): one plain line on where records live (sync.js saves them on the server; the server keeps no backups)
         live() ? h('p',{class:'small gosafe'}, 'Your store\'s records are saved on '+(ours() ? 'our' : 'your store\'s')+' server, so every signed-in phone sees them. ', h('a',{href:'#/backups'},'Download a copy'),' is an extra copy for you.') : null,
         st.db && st.db.applied_at ? h('p',{class:'small muted'},'Database last updated '+A.fmtTime(st.db.applied_at)+'.') : null,

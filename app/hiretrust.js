@@ -38,6 +38,21 @@
     /Wisconsin/.test(t) && A.taxState && !A.taxState().wi
       ? 'Your state sets when it is required; many states need it from the first employee. Price depends on payroll and job type.'
       : t;
+  // Jan 2027: the Wisconsin record check and its test, only for a Wisconsin store. The same careful questions elsewhere,
+  // without calling them the state's rule.
+  const inWi = () => !A.taxState || A.taxState().wi;
+  // The check step is written for Wisconsin. Another state's store gets its own words, never Wisconsin's rule.
+  const ownState = t =>
+    inWi()
+      ? t
+      : t
+          .replace('Wisconsin DOJ record check (state only)', 'your state’s own record check (state only)')
+          .replace('the Wisconsin test below', 'the questions below');
+  const moreSay = s =>
+    s.id !== 'check' || inWi()
+      ? s.more
+      : 'States and some cities have their own rules on what you may ask and when. Some bar any question about convictions until after a job offer. Ask your state’s labor office before you ask or run anything. Federal (FCRA, when a screening company runs it): the notice must be its own page, not part of the application. You also certify to the company that you will follow the law. No blanket "no record" rule: weigh each record and each job on its own.';
+  const testSay = () => (inWi() ? 'the Wisconsin test' : 'four questions to weigh it');
   const qsFor = () =>
     D.QUESTIONS.filter(q => q[0] !== 'home' || inHome()).map(q =>
       svc() || !/clean a kitchen/.test(q[1])
@@ -99,7 +114,11 @@
       h(
         'div',
         null,
-        h('b', { class: 'small' }, D.CAST[s.who].name + ' · ' + D.CAST[s.who].role),
+        h(
+          'b',
+          { class: 'small' },
+          D.CAST[s.who].name + ' · ' + D.CAST[s.who].role + (A.mentorNote ? A.mentorNote(s.who) : ''),
+        ),
         h('p', null, '“' + s.say + '”'),
       ),
     );
@@ -392,11 +411,13 @@
         h(
           'div',
           { class: 'row' },
-          h(
-            'a',
-            { class: 'btn quiet sm', href: D.SRC.worcs.u, target: '_blank', rel: 'noopener' },
-            'Wisconsin record check (WORCS)',
-          ),
+          inWi()
+            ? h(
+                'a',
+                { class: 'btn quiet sm', href: D.SRC.worcs.u, target: '_blank', rel: 'noopener' },
+                'Wisconsin record check (WORCS)',
+              )
+            : null,
           h(
             'button',
             { class: 'btn quiet sm', type: 'button', onclick: printNotice },
@@ -416,9 +437,12 @@
         h(
           'p',
           { class: 'small muted' },
-          "The printed notice must stay on its own page with nothing else added: federal law says so. It is a template for learning, so check it against your screening company's form or with a lawyer first. Using a screening company? Many give you their own notice and letters; use theirs if they do. The state check through WORCS is not run by a screening company, but the Wisconsin rules below still apply.",
+          "The printed notice must stay on its own page with nothing else added: federal law says so. It is a template for learning, so check it against your screening company's form or with a lawyer first. Using a screening company? Many give you their own notice and letters; use theirs if they do. " +
+            (inWi()
+              ? 'The state check through WORCS is not run by a screening company, but the Wisconsin rules below still apply.'
+              : 'States also limit how you may use a record: check with your state’s labor office before you say no because of one.'),
         ),
-        h('h3', null, 'The Wisconsin test, if something comes up'),
+        h('h3', null, 'If something comes up: ' + testSay()),
         h(
           'ol',
           { class: 'small' },
@@ -564,7 +588,9 @@
         'Two references from people who supervised them.',
         'Background check: ' +
           (inHome() ? 'for every in-home job' : 'when the job handles money or keys') +
-          '. Stand-alone notice and permission first; the Wisconsin test if anything comes up; "before we decide" letter, a fair wait, then the final notice.',
+          '. Stand-alone notice and permission first; ' +
+          testSay() +
+          ' if anything comes up; "before we decide" letter, a fair wait, then the final notice.',
         "Never ask about arrests that didn't lead to a conviction.",
       ]
         .concat(
@@ -740,6 +766,7 @@
       'div',
       null,
       s.steps.map((t, i) => {
+        t = ownState(t);
         const k = s.id + ':' + i,
           auto = !T().ticks[k] && autoOn(k);
         return h(
@@ -764,7 +791,7 @@
     const explain = [
       says(s),
       h('p', null, h('b', null, 'Why it helps you: '), s.why),
-      s.more ? h('p', { class: 'small' }, s.more) : null,
+      moreSay(s) ? h('p', { class: 'small' }, moreSay(s)) : null,
       sources(s.src),
       A.researchBox && window.SSEvidence && window.SSEvidence.links['hire:' + s.id]
         ? A.researchBox('hire:' + s.id)
@@ -1161,7 +1188,7 @@
             },
             [
               ['', 'Not decided'],
-              ['worcs', 'Wisconsin DOJ record check (WORCS)'],
+              ['worcs', inWi() ? 'Wisconsin DOJ record check (WORCS)' : 'State record check'],
               ['cra', 'Screening company'],
               ['none', 'Skipping it (write down why below)'],
             ].map(([k, l]) => h('option', { value: k, selected: (ck.type || '') === k }, l)),
@@ -1175,7 +1202,7 @@
             )
           : null,
         ck.type ? date('report', 'Report received') : null,
-        h('h3', null, 'If something came up: the Wisconsin test'),
+        h('h3', null, 'If something came up: ' + testSay()),
         (svc() ? D.WEIGH : D.WEIGH_RETAIL).map(([k, q]) => area(c.weigh, k, q)),
         ck.type === 'cra'
           ? date(

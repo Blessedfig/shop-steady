@@ -188,7 +188,7 @@ const ok = (c, m) => {
   });
   await go('#/payroll/per.2026-12-01');
   t = await text();
-  ok(/Paid to staff on/.test(t) && /Taxes deposited on \(can be later\)/.test(t), 'After payday: "Paid to staff on" and "Taxes deposited on (can be later)"');
+  ok(/Paid to staff on/.test(t) && /(Federal deposit sent on|Taxes deposited on) \(can be later\)/.test(t), 'After payday: "Paid to staff on" and the deposit day (can be later)');
   ok(/federal deposit is due by Jan 15, 2027/.test(t), 'and when the federal deposit is due');
   await page.fill('main form.paidform input[name=on]', '2026-12-15');
   await page.fill('main form.paidform input[name=taxOn]', '2027-01-15');

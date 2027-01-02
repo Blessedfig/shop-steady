@@ -106,7 +106,7 @@
         'Counted income '+$$(hh.magi)+' for '+hh.n+(hh.n === 1 ? ' person' : ' people')+' = '+pct(hh.p/100, 0)+' of the poverty line. '+who(hh)+'.'+(hh.bench ? ' Full price '+mo(hh.bench)+', help '+mo(hh.help)+'.' : ''), hh.cliff ? 'bad' : hh.help > 0 || !hh.bench ? 'good' : 'cost', d);
       const chain = [step('🧮','Income that counts', $$(r.you), 'Profit '+$$(v.you)+' minus half your self-employment tax ('+$$(halfSE(v.you))+')'+(v.retire ? ' minus '+$$(v.retire)+' retirement savings' : '')+'. Marketplace uses the whole year; BadgerCare looks at your monthly income now.', 'tax', 0),
         line(M, r.two ? 'Married: one household' : 'Your household', 1)];
-      chain.unshift(step('📍','Whose rules', 'Wisconsin', 'This uses Wisconsin rules. In most other states, adults can get Medicaid up to 138% of the poverty line, and limits for kids and pregnancy differ.', 'tax'));
+      chain.unshift(step('📍','Whose rules', 'Wisconsin\'s, as an example', 'This uses Wisconsin rules. In most other states, adults can get Medicaid up to 138% of the poverty line, and limits for kids and pregnancy differ.', 'tax'));
       if (r.single){ chain.push(line(r.single[0], 'Not married: your household', 2), line(r.single[1], 'Not married: your partner\'s household', 3)); }
       chain.push(M.cliff
         ? step('⛰️','Over the cliff', '+'+$$(M.magi - M.line), 'Married, you are '+$$(M.magi - M.line)+' over 400% of the poverty line ('+$$(M.line)+' for '+M.n+'), so there is no help at all. Getting under it (more retirement savings, timing a big purchase) would bring back about '+$$(Math.max(0, (M.bench - share(400)*M.line/12)*12))+' a year of help.', 'bad', 4)

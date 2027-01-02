@@ -30,7 +30,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
     // A fresh owner's one "Start here" is quick start first (step 1 of 2); these scenarios begin after it.
     // fixp1: the demo leads with "See it as" instead; a brand-new real store (demo off for this look) still gets Connect Shopify
-    if (!page.fresh0){ await page.evaluate(() => { window.SSApp.demo = false; window.SSApp.route(); }); const t0 = await page.locator('main').innerText(); await page.evaluate(() => { window.SSApp.demo = true; }); page.qsFirst = /Start here/i.test(t0) && /Connect Shopify/.test(t0) && /I use another register or paper/.test(t0) && (t0.match(/Start here/gi) || []).length === 1 && !/Needs you|When you have a minute|Every day/.test(t0); }
+    if (!page.fresh0){ await page.evaluate(() => { window.SSApp.demo = false; window.SSApp.route(); }); const t0 = await page.locator('main').innerText(); await page.evaluate(() => { window.SSApp.demo = true; }); page.qsFirst = /Start here/i.test(t0) && /Which register do you use\?/.test(t0) && /Another register or paper/.test(t0) && (t0.match(/Start here/gi) || []).length === 1 && !/Needs you|When you have a minute|Every day/.test(t0); }
     await page.evaluate(() => { const S = window.SSApp.state(); S.setup[S.site] = S.setup[S.site] || {}; S.setup[S.site].quick = {step:5, done:true}; window.SSApp.save(true); window.SSApp.route(); });
     await page.waitForTimeout(150);
     return page;
@@ -43,7 +43,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- A. Manager quit: the consultant's setup ----------
   let page = await mk({ width: 1280, height: 900 });
-  ok(page.qsFirst, 'A0: a brand-new store sees one thing: Start here, Connect Shopify (or set up without it), nothing else (Dec 9)');
+  ok(page.qsFirst, 'A0: a brand-new store sees one thing: Start here, which register, nothing else (Dec 9)');
   let t = await txt(page);
   ok(/Start here/i.test(t) && /Set the store up so anyone can run it/.test(t), 'A: Today leads with one "Start here" step on a store nobody wrote down');
   await shot(page, 'a0-today-start-here');

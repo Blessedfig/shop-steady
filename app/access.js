@@ -817,12 +817,15 @@
     [
       'successorDoc',
       "The operating agreement says who takes over if I die or can't work",
-      'A single-member LLC with no successor named can leave the store with nobody allowed to sign. A Wisconsin business lawyer can add a clause; ask for it by name.',
+      'A single-member LLC with no successor named can leave the store with nobody allowed to sign. A business lawyer in your state can add a clause; ask for it by name.',
     ],
     [
       'willDigital',
       'My will or power of attorney lets someone into my online accounts',
-      'Wisconsin law lets you give your executor or agent access to your digital accounts in a will or power of attorney (Wis. Stat. 711.04). Without it, companies may refuse.',
+      () =>
+        A.taxState && A.taxState().wi
+          ? 'Wisconsin law lets you give your executor or agent access to your digital accounts in a will or power of attorney (Wis. Stat. 711.04). Without it, companies may refuse.'
+          : 'Ask your lawyer how your state lets you give your executor or agent access to your online accounts, in a will or power of attorney. Without it, companies may refuse.',
     ],
     [
       'legacy',
@@ -893,7 +896,9 @@
             }),
             t,
           ),
-          why ? h('p', { class: 'small muted', style: 'margin:0 0 .4rem 2rem' }, why) : null,
+          why
+            ? h('p', { class: 'small muted', style: 'margin:0 0 .4rem 2rem' }, typeof why === 'function' ? why() : why)
+            : null,
         ),
       ),
     );

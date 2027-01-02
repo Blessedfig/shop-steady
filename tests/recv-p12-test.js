@@ -156,7 +156,7 @@ const ok = (c, m) => {
     ok(/1 is held for a customer: a manager will text them/.test(tt), 'B. lead: the toast has the count (' + tt.slice(0, 120) + ')');
     await page.waitForTimeout(600);
     const t = await txt();
-    ok(/1 is held for a customer: a manager will text them\. Set it aside for the hold shelf/.test(t), 'B. lead: the Done step has the count');
+    ok(/1 is held for a customer\. Put it in a pile of its own: a manager will text them/.test(t), 'B. lead: the Done step has the count');
     ok(!/Jordan|Pike|555/.test(t + tt), 'B. lead: never a name');
     const x = await page.evaluate(() => SSApp.state().receiving.find(r => r.id === 'p12lead'));
     const after = await page.evaluate(() => JSON.stringify(SSApp.state().knowhow || {}));

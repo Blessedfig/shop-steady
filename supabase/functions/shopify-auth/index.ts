@@ -6,12 +6,16 @@
 //   GET  ?code&state&hmac&shop    Shopify's answer after the owner approves: we check the signature and the
 //                                 one-time state, swap the code for an access token, and store it in
 //                                 shopify_conn (no one can read that table from the web).
+// Apps made since December 1, 2026 must ask for access that ends (expiring=1): it lasts an hour and comes with a key
+// that renews it, kept beside it. ../_shared/shopify-token.ts renews it. Shopify gives these to older apps too.
+// https://shopify.dev/changelog/posts/expiring-offline-access-tokens-required-for-new-custom-apps-as-of-december-1-2026
 // The shop being connected waits inside the one-time state until Shopify hands over its token; until then the store that
 // is connected now stays as it is. Changing to a different shop only works when the owner started it in the app, and
 // a signed link older than 10 minutes is refused, so an old install link can't move the store somewhere else.
 // Secrets (Supabase > Edge Functions > Secrets, added by the owner): SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET.
 // "Verify JWT with legacy secret" must be OFF: Shopify's redirects carry no sign-in; this code checks everything.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { askShopify, tokenRow } from "../_shared/shopify-token.ts";
 
 const APP_URL = Deno.env.get("APP_URL") ?? "https://blessedfig.github.io/shop-steady/app/";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
@@ -144,19 +148,24 @@ Deno.serve(async req => {
 
   if (!pending || pending.shop !== shop || !sameText(pending.state, u.searchParams.get("state") ?? ""))
     return back("expired");
-  const r = await fetch(`https://${shop}/admin/oauth/access_token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ client_id: clientId, client_secret: secret, code }),
-  });
-  if (!r.ok) return back("token-failed");
-  const t = await r.json();
-  if (!t.access_token) return back("token-failed");
-  await admin
+  // A database one update behind has nowhere to keep the renewal key: ask the old way then (42703 = no such column).
+  const { error: old } = await admin.from("shopify_conn").select("refresh_token,relink_at").eq("id", 1).single();
+  if (old && old.code !== "42703") return back("not-saved");
+  const asked = Date.now();
+  // deno-lint-ignore no-explicit-any
+  let t: any = null;
+  try {
+    const r = await askShopify(shop, old ? { code } : { code, expiring: "1" });
+    if (r.ok) t = await r.json();
+  } catch {
+    /* no answer: said below */
+  }
+  if (!t?.access_token) return back("token-failed");
+  const { error } = await admin
     .from("shopify_conn")
     .update({
       shop,
-      access_token: t.access_token,
+      ...(old ? { access_token: t.access_token } : tokenRow(t, asked)),
       scope: t.scope ?? "",
       installed_at: new Date().toISOString(),
       oauth_state: null,
@@ -166,6 +175,7 @@ Deno.serve(async req => {
       bulk_id: null,
     })
     .eq("id", 1);
+  if (error) return back("not-saved");
   await admin
     .from("shopify_sync_log")
     .insert({ kind: "connect", ok: true, note: "Connected " + shop + " (" + (t.scope ?? "") + ")" });

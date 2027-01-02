@@ -11,8 +11,10 @@
   const {h, head} = A;
   const lessonOf = key => { const B = window.SSBasicsData; return key.indexOf('lesson:') === 0 && B ? B.lessons[key.slice(7)] : null; };
   // fixp5 (p11): Wisconsin's S-211 findings are not shown to a store in another state (its own form differs)
-  const notWI = b => !(A.taxState && !A.taxState().wi && b.agree && b.agree.some(f => /S-211/.test(f.claim + f.src))) ? b
-    : Object.assign({}, b, {agree:b.agree.filter(f => !/S-211/.test(f.claim + f.src))});
+  // round 3 (Jan 1 2027): nor are findings about Wisconsin's own law; a note is reworded the same way as the lessons (A.stateSay)
+  const WIONLY = f => /S-211|Wisconsin|\bWis\. /.test(f.claim + f.src);
+  const notWI = b => !A.taxState || A.taxState().wi || !b.agree ? b
+    : Object.assign({}, b, {agree:b.agree.filter(f => !WIONLY(f)), vs:(b.vs || []).filter(f => !WIONLY(f)), note:A.stateSay ? A.stateSay(b.note) : b.note});
   const back = key => { const l = lessonOf(key); return notWI(E.backing(key, l ? {ev:l.ev, ch:l.ch} : {})); };
   const chip = b => h('span',{class:'chip '+b.cls}, b.label);
   const gradeChip = f => h('span',{class:'chip '+(f.grade === 'solid' || f.grade === 'some' ? 'calm' : 'grey')+' small'}, E.grade[f.grade] || f.grade);

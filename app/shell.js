@@ -46,6 +46,9 @@
   };
   const pad = n => String(n).padStart(2,'0');
   const isoDay = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  // The store day something happened on. Times are saved in UTC, so their first ten letters are tomorrow's date from 6 PM
+  // Central on: an evening drawer count was filed under the next day. A plain day ("2027-01-02") stays as it is.
+  const dayOf = t => { const s = String(t || ''), d = s.length > 10 ? new Date(s) : NaN; return isNaN(d) ? s.slice(0, 10) : isoDay(d); };
   function addDays(s, n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return isoDay(d); }
   // Dec 31 (r04): n months on, kept on day `day` (default: s's own day) or the month's last day when it is shorter.
   // Jan 31 -> Feb 28 -> Mar 31, never Jan 31 -> Mar 3 (setMonth rolls over and skips February).
@@ -123,15 +126,16 @@
   function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
     const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); itemOf(t, o);
-    t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); if (o && o.first) t.dataset.keep = '1'; tray(t); notSaved(text, o && o.ask); // fixw36 (a08): closes on a page change like an Undo
+    t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); if (o && o.first) t.dataset.keep = '1'; tray(t); if (!(o && o.went)) notSaved(text, o && o.ask); // fixw36 (a08): closes on a page change like an Undo
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   // fixw30 (anchor 18: a01, a07, a08): a Save that saved nothing was easy to miss in a passing message. A Save-type tap
   // that saved nothing and got a message says it by the button too: "Not saved: …" (gone on the next tap or typing).
   let saves = 0, saveTap = null, lastSave = 0;
-  const SAVEWORD = /^(Save|Add|Send|Next|I paid|Finish|Fix|Done|Use)/i, WENT = /^(Saved|Added|Sent|Logged|Done|Changed|Updated|Fixed|Marked|Recorded|Moved|Removed|Copied|Thanks|You're|Undone)|✓/i;
+  const SAVEWORD = /^(Save|Add|Send|Next|I paid|Finish|Fix|Done|Use)/i, WENT = /^(Saved|Added|Sent|Logged|Done|Changed|Updated|Fixed|Marked|Recorded|Moved|Removed|Copied|Thanks|You're|Undone)|^(Invite|Message|Email|Reply|Note|Request) (sent|saved|added)\b|✓/i;
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('main button, main input[type=submit]');
     if (!b || !(b.type === 'submit' || SAVEWORD.test((b.textContent || b.value || '').trim()))) return;
     document.querySelectorAll('main .notsaved').forEach(x => x.remove()); saveTap = {b, at:Date.now(), n:saves}; }, true);
+  // went: true: it did happen, in words the list above doesn't know ("Invite sent again to …" read "Not saved: Invite sent")
   // ask: a calm "one more step" (anchor 19, a12: a count within the limit asks for a recount), not a failure
   function notSaved(text, ask){ const t = saveTap; if (!t || Date.now() - t.at > 1500 || saves !== t.n || !t.b.isConnected || WENT.test(text)) return; saveTap = null;
     const host = t.b.parentNode && t.b.parentNode.classList.contains('row') ? t.b.parentNode : t.b;
@@ -213,7 +217,18 @@
     document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && (t.dataset.strict || Date.now() - +t.dataset.at > (t.dataset.keep ? 4000 : 1500))) t.remove(); }); });
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
-    try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
+    // A browser that refuses to copy used to say "Select the text and copy it" with no text on the screen: show the words.
+    const show = () => { document.querySelectorAll('.copybox').forEach(x => x.remove());
+      const t = h('textarea',{readonly:true,rows:'6','aria-label':'Words to copy'}), d = h('dialog',{class:'copybox card grid','aria-label':'Copy these words'}, h('h2',null,'Copy these words'),
+        h('p',{class:'small muted'},'This browser would not copy by itself. Press and hold the words (or Ctrl+C, Cmd+C), then paste them where you need them.'), t,
+        h('button',{class:'btn',type:'button',onclick:() => { d.close(); d.remove(); }},'Done'));
+      t.value = text; d.addEventListener('close', () => d.remove()); document.body.append(d);
+      if (d.showModal) d.showModal(); else d.setAttribute('open', ''); t.focus(); t.select(); };
+    // the older way still works in many browsers that refuse the new one
+    const older = () => { const at = document.activeElement, t = h('textarea',{readonly:true,'aria-hidden':'true',style:'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px'}); let ok = false;
+      t.value = text; (document.querySelector('dialog[open]') || document.body).append(t); t.focus({preventScroll:true}); t.select(); try { ok = document.execCommand('copy'); } catch(e){} t.remove();
+      if (at && at.focus) at.focus({preventScroll:true}); ok ? done() : show(); };
+    try { navigator.clipboard.writeText(text).then(done, older); } catch(e){ older(); }
   }
   function head(eyebrow, title, lede){ return h('div',{class:'head'}, h('span',{class:'eyebrow'},eyebrow), h('h1',null,title), lede ? h('p',{class:'muted'},lede) : null); }
 
@@ -543,8 +558,10 @@
     const team = A.teamToday ? A.teamToday() : null, teamUp = !!(team && A.teamFirst && A.teamFirst());
     const jot = () => { if (teamUp && !team.parentNode) add(team); return A.quickJot ? A.quickJot() : null; };
     const add = el => { if (el) v.append(el); };
+    if (!(cs && !cs.in && cs.shiftToday)) add(A.sellBtn && A.sellBtn()); // round 4: this app is the register, so it leads (register.js); a shift starts with Clock in
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
     add(A.homeClockOut ? A.homeClockOut() : null); // Dec 27 anchor 11 (a11): on the clock? Clock out at the top (shifts.js)
+    add(A.roleNote ? A.roleNote() : null); // no longer an owner (sync.js)
     add(A.handoffCard ? A.handoffCard() : null);
     add(A.tellCard ? A.tellCard() : null); // Dec 27 (a09): a schedule change the manager told them about (shifts.js)
     // Wave 3 (zv275, council r121): a new clerk's three first steps, short and dismissible, at the top (ramp.js)
@@ -859,7 +876,9 @@
     // Dec 27 (a10): Lock means locked. On the store tablet with nobody tapped in, Back opened Checklists and the drawer
     // with no name on them. Then only "Who's working?", the time clock, the customer note, I need the owner and the
     // "A manager opens this one" card show; anything else goes to "Who's working?".
-    if (kioskDev() && !whoNow() && !LOCKED_OPEN.includes(blocked || current) && !storeLocked(blocked || current)){ location.replace('#/kiosk'); return; }
+    // the store tablet's own login, before Store mode is on: it lands there (it said "Good morning, Store" with a shift)
+    const newTablet = !sharedTablet() && !!window.SSApp.tabletLogin && window.SSApp.tabletLogin();
+    if ((kioskDev() || newTablet) && !whoNow() && !LOCKED_OPEN.includes(blocked || current) && !storeLocked(blocked || current)){ location.replace('#/kiosk'); return; }
     renderNav(current); netbar(); kioskLink();
     const main = $('main');
     // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
@@ -908,7 +927,7 @@
     // w28 (a11): in store mode the person started on the "Hi, Sam" screen; ← Home goes back there, not to another Home
     const homeAt = sharedTablet() && whoNow() && VIEWS.kiosk && viewOn('kiosk') ? '#/kiosk' : '#/home';
     // fixw39 (anchor 27, a11): the locked PIN screen IS the tablet's home; "← Home" there went nowhere, so it has none
-    const lockedHome = current === 'kiosk' && sharedTablet() && !whoNow();
+    const lockedHome = current === 'kiosk' && (sharedTablet() || newTablet) && !whoNow();
     if (lockedHome) { /* no back link on the lock screen */ }
     else if (simple() && current !== 'home' && !(current === 'kiosk' && homeAt === '#/kiosk')) view.append(h('a',{class:'btn ghost sm backhome',href:homeAt},'← Home'));
     else if (window.SSAreas) window.SSAreas.crumb(view, current);
@@ -1315,7 +1334,7 @@
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, dayOf, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
@@ -1337,7 +1356,10 @@
       .sort((a, b) => String(a.payday).localeCompare(String(b.payday))).pop();
     if (u){ const g = u.rows.reduce((t, x) => t + (+x.gross || 0), 0); if (g > 0) k = A.payroll.employerCost(u.rows, y, u).total / g; }
     if (!r && !u && A.payroll && A.payroll.ytdTax) k = A.payroll.ytdTax(y) || 0; // fixp1 (p03): wages before the app saved
-    return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : null;
+    // no pay yet this year, in a state whose unemployment rate only the owner knows: the pay run's own rates (7.65%, 0.6%
+    // and the state rate once typed), so Timesheets and the first pay run agree. Wisconsin keeps the usual 11%.
+    if (!(k > 0) && S.payroll && A.payroll && A.payroll.suiNow && A.taxState && A.taxState().picked && !A.taxState().wi) k = 0.0765 + 0.006 + (A.payroll.suiNow().pct || 0) / 100;
+    return k > 0 && k < 0.25 ? Math.round(k * 1e6) / 1e6 : null; // rounded to a tenth of a percent, $131.93 of taxes read $131.22
   } catch(e){ return null; } };
   Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => runTax() || 0.11});
   // Dec 28 (a09): a pay rate has a start day, so a raise never reprices weeks already worked. pay.people[id].hist =
@@ -1352,7 +1374,11 @@
     return +r.rate || 0;
   };
   // Timesheets: "Employer taxes add about 8.9% on top (from your last pay run: ...)", or the usual 11% with why it varies
-  window.SSApp.payTaxSay = () => { const k = runTax();
+  // pay plus employer taxes, each to the cent: one rounding for Timesheets, Weekly and Money
+  window.SSApp.withTax = pay => (Math.round(pay * 100) + Math.round(pay * window.SSApp.PAYROLL_TAX * 100)) / 100;
+  window.SSApp.payTaxSay = () => { const k = runTax(), A = window.SSApp, y = isoDay(new Date()).slice(0, 4),
+      run = (((A.state().payroll || {}).runs) || []).some(r => r.site === A.state().site && String(r.payday || '').slice(0, 4) === y);
+    if (k && !run && !A.taxState().wi) return 'Employer taxes add about ' + Math.round(k * 1000) / 10 + '% on top (Social Security, Medicare and ' + (A.payroll.suiNow().pct == null ? "federal unemployment; your state's unemployment tax is not in it until you type its rate on Payroll" : 'unemployment') + ').';
     return 'Employer taxes add about ' + (k ? Math.round(k * 1000) / 10 + '% on top (from your last pay run: Social Security, Medicare, unemployment).'
       : '11% on top (Social Security, Medicare, unemployment; less once someone passes the yearly wage caps).'); };
   window.SSApp.payTax = cost => { const pay = Math.round(cost / (1 + window.SSApp.PAYROLL_TAX) * 100) / 100; return money(pay) + ' pay + about ' + money(Math.round((cost - pay) * 100) / 100) + ' employer taxes'; };
@@ -1378,11 +1404,23 @@
     return;
   }
   let user = null, how = '';
+  // An emailed link that was used already or ran out lands here with its reason in the address. It opened a plain sign-in
+  // screen with no word about it, so people tapped the same link again. Read before the sign-in part clears the address.
+  const deadLink = (() => { const q = new URLSearchParams(location.hash.replace(/^#\/?/, '')); if (!q.get('error_code') && !q.get('error_description')) return '';
+    try { history.replaceState(null, '', location.pathname+location.search); } catch(e){}
+    return 'That link was used already or ran out (each one works once, for a short time). You don\'t need a new invitation: '+(window.SSLink && SSLink.last && SSLink.last() ? 'check your email below' : 'type your email below')+' and tap "Email me a sign-in code".'; })();
   // The sign-in part did not download: say so. (It used to open as the demo, over this device's real copy.)
   if (!window.supabase){ gate('The app didn\'t finish loading. Check the internet and reload this page. Nothing on this device was lost.', true);
     document.querySelectorAll('#gate form, #gate .card.soft').forEach(x => { x.hidden = true; }); const fl = $('firstload'); if (fl) fl.remove(); return; }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
+  // An invite link works once: after "No", or on a second tap of a used one, a new sign-in email is one tap away.
+  const linkNo = window.SSLink && SSLink.saidNo ? SSLink.saidNo() : '', linkMail = linkNo || (deadLink && window.SSLink && SSLink.last ? SSLink.last() : '');
+  if (linkMail && !$('email').value) $('email').value = linkMail;
+  const noSay = linkNo ? 'Nobody was signed in. That link is used up now (each one works once). Want in as '+linkNo+'? Tap "Email me a sign-in code" and we send a new one.' : '';
+  if (linkNo) sb.auth.getSession().then(({data}) => { if (!data || !data.session) return;
+    setTimeout(() => undoToast('Nothing changed. That link for '+linkNo+' is used up now (each one works once).', async () => { const {error} = await sb.auth.signInWithOtp({email:linkNo, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
+      toast(error ? 'The email did not go out. Ask them to open the store\'s link, type '+linkNo+' and tap "Email me a sign-in code".' : 'Sent. '+linkNo+' has a new sign-in email. Open it on their own phone.'); }, 20000, 'Email them a new one'), 1500); }, () => {});
   // Name this device's own store, never the app's built-in first store (zv301, council r124 A9). Sign-out wipes the
   // store copy, so the last name the owner gave is kept on its own; no name known: no name shown.
   const gs = $('gateStore'), T = window.STUBE, NAMEKEY = 'shop-steady-store-name';
@@ -1392,16 +1430,24 @@
   const nm = known();
   const gEye = document.querySelector('#gate .eyebrow'); if (gEye && nm) gEye.textContent = nm; // fixw22: the store's own name once known
   if (gs && T) gs.append(nm ? 'This sign-in is for '+nm+'. ' : '', T.other ? 'Store code: '+T.code+'. ' : '', h('a',{href:'store.html'},'Not your store?'));
+  // The plain address (the website's Sign in) opens the first store: on a device that never picked one, staff of another
+  // store typed the right email and password and were only told it was wrong. Say where theirs opens, first and on a miss.
+  const unsure = () => !!T && !T.other && !known();
+  const codeWay = () => { const i = h('input',{type:'text',id:'gateCode',maxlength:'24',autocapitalize:'none',autocomplete:'off',spellcheck:'false','aria-label':'Store code'});
+    return h('form',{class:'msg storeway',onsubmit:e => { e.preventDefault(); const c = i.value.trim().toLowerCase(); if (c) location.assign('store.html?store='+encodeURIComponent(c)); else i.focus(); }},
+      h('label',{class:'f'}, h('b',null,'Were you given a store code?'), h('span',{class:'small'},'Type it first, once on each device. It is in your invitation.'), i), h('button',{class:'btn ghost sm',type:'submit'},'Open my store')); };
+  if (gs && unsure()) gs.before(codeWay());
+  const notHere = () => T && T.other ? ' This page signs you in to the store with code '+T.code+'.' : unsure() ? ' Store code missing? It\'s in your invitation email: type it in the box below first.' : '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
     e.preventDefault(); gate(''); how = 'password';
     const msg = window.SSPw ? await SSPw.signIn(sb, emailVal(), $('password').value) : 'Password sign-in is not available. Use the email code.';
-    if (msg){ gate(msg, true); $('password').value = ''; }
+    if (msg){ gate(msg + (/match|wrong|incorrect|password/i.test(msg) ? notHere() : ''), true); $('password').value = ''; }
   });
   $('sendBtn').addEventListener('click', async () => {
     const email = emailVal(); if (!email){ gate('Type your email above first.', true); return; }
     const {error} = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
-    if (error) return gate(/signups? not allowed|not found/i.test(error.message) ? 'That email is not set up yet. Ask the owner to add you.' : 'Could not send the email: '+error.message, true);
+    if (error) return gate(/signups? not allowed|not found/i.test(error.message) ? 'That email is not set up yet. Ask the owner to add you.' + notHere() : 'Could not send the email: '+error.message, true);
     if (window.SSLink) SSLink.asked(email); // their own link then signs them in with one tap (lib/linkask.js)
     gate('Check '+email+' for a sign-in email. Type the code below, or tap the link.'); $('codeForm').hidden = false; $('code').focus();
   });
@@ -1469,7 +1515,7 @@
       // Signed out: here, by the 12-hour limit, or from another phone ("Sign out other devices"). The copy comes off;
       // changes that were never sent are kept aside for the same person (sync.js wipe).
       let bye = false; try { bye = sessionStorage.getItem('ss-signed-out') === '1'; sessionStorage.removeItem('ss-signed-out'); } catch(e){}
-      user = null; renewing(false); gate(offMsg || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!offMsg);
+      user = null; renewing(false); gate(offMsg || deadLink || noSay || (bye ? 'You\'re signed out. Sign in again below when you need to.' : ''), !!(offMsg || deadLink));
       if (here && sy && sy.wipe){ if (window.SSApp.pushStop) await window.SSApp.pushStop(); try { await sy.wipe(); } catch(e){ console.error(e); } }
       return; }
     if (user && user.id === session.user.id){ if (sy && sy.failing && sy.failing()) sy.push(); return; } // pass 3 (p05): renewed: send what waited

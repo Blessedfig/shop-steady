@@ -33,7 +33,9 @@
       .filter(k => !LOCAL_ONLY.includes(k))
       .forEach(k => (out[k] = S()[k]));
     try {
-      const r = await window.SSTakeout.build({ sb: A.demo ? null : A.sb, state: out, by: A.me(), say, only });
+      // each day's sales as a plain spreadsheet (owner only, the same totals as Money)
+      const daily = !only && A.books && A.books.dailyAll ? await A.books.dailyAll().catch(() => null) : '';
+      const r = await window.SSTakeout.build({ sb: A.demo ? null : A.sb, state: out, by: A.me(), say, only, daily });
       const a = h('a', {
         href: URL.createObjectURL(r.blob),
         download: 'downtown-stube-data-' + A.isoDay(new Date()) + (only ? '-missing-part' : '') + '.zip',
@@ -232,17 +234,87 @@
     return !A.setupOf(id).named || (!A.demo && id !== D.SITES[0].id && !D.BUSINESS_TYPES[o.type]);
   };
   A.siteUnset = unset;
+  // A store made for someone (tools/new-store.mjs) has its name typed in already, kept with the rewards settings. The
+  // card offers it in the name box; the owner still taps Save.
+  let given = '';
+  let givenAsked = false;
+  const askGiven = () => {
+    if (givenAsked || !A.sb || A.demo || !(window.STUBE && window.STUBE.other)) return;
+    givenAsked = true;
+    A.sb
+      .from('rewards_program')
+      .select('store_name')
+      .eq('id', 1)
+      .then(
+        ({ data }) => {
+          given = String((data && data[0] && data[0].store_name) || '').slice(0, 60);
+          const box = document.querySelector('main .sitesetup .sitename');
+          if (box && !box.value && draftOf(D.SITES[0].id).bname == null) box.value = given;
+        },
+        () => {},
+      );
+  };
+  // Town and state for a first store, kept where Store facts keeps them. Sales tax, minimum wage and due dates follow the
+  // state; neither stops Save (Quick start asks for the state again when it is empty).
+  const placeBoxes = (site, dr) => {
+    if (!A.facts || !A.US_STATES) return null;
+    const was = k => A.facts.get(k, site) || '';
+    const town = h('input', {
+      type: 'text',
+      class: 'sitetown',
+      maxlength: '80',
+      autocomplete: 'address-level2',
+      value: dr.town != null ? dr.town : was('business.city'),
+    });
+    town.addEventListener('input', () => (dr.town = town.value));
+    const now = dr.state != null ? dr.state : was('business.state');
+    const state = h(
+      'select',
+      { class: 'sitestate', onchange: e => (dr.state = e.target.value) },
+      h('option', { value: '' }, 'Pick your state'),
+      Object.keys(A.US_STATES).map(k => h('option', { value: k, selected: k === now || null }, A.US_STATES[k])),
+    );
+    const save = async () => {
+      for (const [k, v] of [
+        ['business.city', town.value.trim()],
+        ['business.state', state.value],
+      ])
+        if (v && v !== was(k)) await A.facts.set(k, v, { site });
+    };
+    return {
+      save,
+      el: h(
+        'div',
+        null,
+        h(
+          'div',
+          { class: 'grid g2' },
+          h('label', { class: 'f' }, 'Town or city', town),
+          h('label', { class: 'f' }, 'State', state),
+        ),
+        h(
+          'p',
+          { class: 'small muted' },
+          'We use it for your tax rate, tax dates where we have them, and the minimum wage.',
+        ),
+      ),
+    };
+  };
   A.siteSetupBanner = v => {
     const here = A.site();
     if (S().tier !== 'owner' || !unset(here.id)) return;
     // Wave 8 (zv321): what is typed and picked here stays until Save, even when Today redraws
     const dr = draftOf(here.id);
+    const first = !A.demo && here.id === D.SITES[0].id; // the owner's first look at the app: a welcome, not a form
+    if (first) askGiven();
+    const place = first ? placeBoxes(here.id, dr) : null;
     const name = h('input', {
       type: 'text',
+      class: 'sitename',
       maxlength: '60',
-      value: dr.bname != null ? dr.bname : here.named ? here.name : '',
-      placeholder: 'For example: Main Street Gifts',
-      'aria-label': 'Name of this location',
+      value: dr.bname != null ? dr.bname : here.named ? here.name : first ? given : '',
+      placeholder: first ? 'For example: Main Street Market' : 'For example: Main Street Gifts',
+      'aria-label': first ? 'Your store’s name' : 'Name of this location',
     });
     name.addEventListener('input', () => (dr.bname = name.value));
     // Wave 10 (zv337): the same tiles as Quick start, every kind, with the picked one checked
@@ -258,17 +330,20 @@
       const n = name.value.trim();
       if (!n) {
         name.focus();
-        return toast('Type its name first.');
+        return toast(first ? 'Type your store’s name first.' : 'Type its name first.');
       }
       if (!D.BUSINESS_TYPES[kind.value]) {
         tiles.scrollIntoView({ block: 'center' });
         return toast('Pick what kind of business it is. Not on the list? Pick "Another kind of shop".');
       }
       setSiteType(here.id, kind.value, n);
+      if (place) place.save().catch(e => toast(A.plain(e.message || String(e))));
       S().setup[here.id].kindOnToday = true; // w15 (a03, a04): Quick start then shows the kind folded, not asked again
       A.save();
       delete dr.bname;
       delete dr.bkind;
+      delete dr.town;
+      delete dr.state;
       toast('Saved. ' + n + ' is set up as: ' + D.BUSINESS_TYPES[kind.value].name + '.');
       // Dec 27 (a04): this card goes away once saved; the redraw kept the old place, 2,000px down on an empty spot
       window.scrollTo(0, 0);
@@ -284,16 +359,19 @@
       h(
         'div',
         { class: 'card soft sitesetup', role: 'region', 'aria-label': 'Set up this location' },
-        h('h2', null, "This location isn't set up yet: name and kind"),
+        h('h2', null, first ? 'What’s your store called?' : "This location isn't set up yet: name and kind"),
         h(
           'p',
           { class: 'small' },
-          (kind.value
-            ? 'Right now it shows as "' + here.name + '", ' + D.BUSINESS_TYPES[here.type].name.toLowerCase() + '. '
-            : '') + 'The kind sets the words, the checklists and which tools show.',
+          first
+            ? 'A few quick answers and the app fits your store. You can change them any time.'
+            : (kind.value
+                ? 'Right now it shows as "' + here.name + '", ' + D.BUSINESS_TYPES[here.type].name.toLowerCase() + '. '
+                : '') + 'The kind sets the words, the checklists and which tools show.',
         ),
-        h('label', { class: 'f' }, 'Its name', name),
-        h('h3', null, 'What kind of business it is'),
+        h('label', { class: 'f' }, first ? 'Store name' : 'Its name', name),
+        place && place.el,
+        h('h3', null, first ? 'What do you sell or do?' : 'What kind of business it is'),
         tiles,
       ),
     );

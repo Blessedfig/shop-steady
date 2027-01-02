@@ -872,7 +872,7 @@
       open = t.filter(n => !n.done);
     if (!open.length) return '';
     return (
-      '\n## Screen notes from the store trial\n\n' +
+      '\n## Notes on confusing screens\n\n' +
       open
         .map(
           n =>
@@ -883,7 +883,7 @@
             ' · ' +
             (n.who || n.tier) +
             ' · ' +
-            String(n.at).slice(0, 10) +
+            A.dayOf(n.at) +
             (n.note ? '\n  ' + n.note : ''),
         )
         .join('\n') +
@@ -908,7 +908,7 @@
             ' view · ' +
             (n.by || n.role) +
             ' · ' +
-            n.at.slice(0, 10) +
+            A.dayOf(n.at) +
             (n.done ? ' · done' : '') +
             '\n  ' +
             n.note.replace(/\n/g, '\n  '),
@@ -966,7 +966,7 @@
         'p',
         { class: 'small muted' },
         'Notes about whole screens ("Something here confusing?") are on ',
-        h('a', { href: '#/trial' }, 'Store trial'),
+        h('a', { href: '#/trial' }, 'What people find confusing'),
         '. The export below includes both.',
       ),
     );
@@ -1019,7 +1019,7 @@
                 (KINDS.find(k => k[0] === n.kind) || ['', n.kind])[1] + ' · ',
                 h('a', { href: '#/' + n.where.replace(':', '/') }, n.title),
               ),
-              h('span', { class: 'small muted' }, A.fmtDate(n.at.slice(0, 10)) + (n.by ? ' · ' + n.by : '')),
+              h('span', { class: 'small muted' }, A.fmtDate(A.dayOf(n.at)) + (n.by ? ' · ' + n.by : '')),
             ),
             n.step
               ? h(

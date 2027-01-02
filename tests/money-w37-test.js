@@ -258,7 +258,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     await go('#/home', 'owner', 1500);
     await page.waitForFunction(() => /taken in today|in sales today/.test((document.querySelector('main .head') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
     const hd = await text('main .head');
-    ok(/taken in today \(\$1,000 yours after sales tax, before staff pay\)/.test(hd), '4. Today: "' + hd.slice(0, 120) + '"');
+    ok(/taken in today \(\$1,000 after sales tax, before stock and staff costs\)/.test(hd), '4. Today: "' + hd.slice(0, 120) + '"');
     await page.evaluate(() => {
       const S = SSApp.state();
       S.shifts.punches[S.site].push({ id: 'p4', pid: 'w37s', who: 'Sam', in: new Date(2026, 11, 30, 9).toISOString(), out: new Date(2026, 11, 30, 13).toISOString(), brk: 0, via: 'phone' });

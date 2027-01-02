@@ -130,7 +130,7 @@ const window = {};
         'We owe you ' + usd(owe.amt) + '. I can give it back right now.',
         'Give it back on the register, then tap Refund given.',
       );
-    if (it.stage === 'done' || it.stage === 'closed' || it.hold) return v;
+    if (it.stage === 'done' || it.stage === 'closed' || it.hold || (it.make && it.stage === 'asked')) return v;
     if (paid && NAMELESS.test(String(it.who || '').trim()))
       return red(
         'noname',
@@ -297,6 +297,21 @@ const window = {};
       ' in.'
     );
   }
+  // Round 3 (priya 026): one balance everywhere, with the tax in it, so the text, the customer's card and the pickup screen
+  // say the same. A basket at $60.00 with 8% tax is $64.80; $32.40 paid leaves $32.40. Cents in, cents out.
+  function dueCents(orders, taxPct) {
+    return orders.reduce((a, o) => {
+      const p = cents(o.price),
+        got = cents(o.paid);
+      if (p <= got) return a; // paid in full; the tax went on with it
+      return a + Math.max(0, Math.round(p * (1 + (+taxPct || 0) / 100)) - got);
+    }, 0);
+  }
+  // no rate set yet: say "plus tax" and never a made-up total
+  const left = orders => {
+    const pct = W.SSApp && W.SSApp.salesTax ? W.SSApp.salesTax() : null;
+    return usd(dueCents(orders, pct) / 100) + (pct == null ? ' plus tax' : pct ? ' with tax' : '');
+  };
   function hereText(store, c, here, coming) {
     const due = here.reduce((a, o) => a + Math.max(0, cents(o.price) - cents(o.paid)), 0);
     return (
@@ -309,7 +324,7 @@ const window = {};
       (here.length > 1 ? ' are' : ' is') +
       ' in and waiting for you at the counter. ' +
       (due
-        ? 'The balance is ' + usd(due / 100) + ' plus tax. '
+        ? 'The balance is ' + left(here) + '. '
         : here.every(o => cents(o.paid) && cents(o.price))
           ? 'Already paid for. '
           : '') +
@@ -386,6 +401,8 @@ const window = {};
     spread,
     swapPlan,
     swapAsk,
+    dueCents,
+    left,
     findOrders,
     keepPromise,
     receiptText,
@@ -476,7 +493,18 @@ const window = {};
           'sm',
         ),
       );
-    if (it.stage === 'asked') {
+    const made = on => () =>
+      change([o], on ? 'Saved: you make it here. Nothing to order.' : 'Saved: to order from a vendor.', x => {
+        if (on) x.make = true;
+        else delete x.make;
+      });
+    // priya 027: a gift basket the shop puts together was a thing to order, with AbeBooks and eBay beside it
+    if (it.stage === 'asked' && o.make)
+      row.push(
+        btn('It’s ready', () => change([o], 'Ready. Tell them next.', x => setStatus(x, 'Arrived')), 'sm'),
+        btn('We’re ordering it instead', made(false)),
+      );
+    else if (it.stage === 'asked') {
       const pay = payLink(o.basket);
       if (pay)
         row.push(
@@ -508,6 +536,7 @@ const window = {};
         );
       row.push(btn('I ordered it', () => open(orderedForm(o, mates)), pay ? '' : 'sm'));
       row.push(btn(o.basket ? 'Change the basket' : 'It’s in a basket', () => open(basketForm(o, mates))));
+      if (!o.basket) row.push(btn('We make it or set it aside here', made(true)));
     }
     if (it.stage === 'ordered') {
       if (!o.orderRef && !o.phoned) row.push(btn('Add the order number', () => open(orderedForm(o, mates)), 'sm'));
@@ -548,6 +577,15 @@ const window = {};
       row.push(btn('Wrong one: swap it', () => open(swapForm(c, [o])), 'quiet sm'));
     if (it.stage === 'asked' || it.stage === 'ordered')
       row.push(btn('Can’t get it', () => open(cantForm(o)), 'quiet sm'));
+    // round 4 (lena 058): the register in this app, with the right amount, for a store that has no other
+    const ring =
+      it.stage !== 'done' &&
+      A.orderRing &&
+      A.orderRing(
+        c,
+        mates.filter(x => !isOver(x)),
+      );
+    if (ring) row.unshift(ring);
     return row.length ? h('div', { class: 'grid' }, h('div', { class: 'row' }, row), box) : null;
   }
 
@@ -1247,6 +1285,7 @@ const window = {};
       needBy: x.needBy || '',
       usedOk: !!x.usedOk,
       sale: x.sale || '',
+      ...(x.make ? { make: true } : {}),
     }));
     if (m.owed) orders[0].owe = { amt: m.owed, why: m.why, at: today() };
     c.orders = (c.orders || []).concat(orders);
@@ -1306,12 +1345,15 @@ const window = {};
             'p',
             null,
             h('b', null, 'Next: '),
-            'order ' + (orders.length > 1 ? 'them' : 'it') + '. ',
+            (orders[0].make
+              ? 'get ' + (orders.length > 1 ? 'them' : 'it') + ' ready'
+              : 'order ' + (orders.length > 1 ? 'them' : 'it')) + '. ',
             h('a', { href: '#/trace' }, 'Go to the list'),
           ),
+          (A.orderRing && A.orderRing(c, orders)) || '',
         ),
       );
-      if (W.SSSellers) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
+      if (W.SSSellers && !orders[0].make) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
     }
     if (A.salesTax() == null)
       v.append(
@@ -1444,6 +1486,12 @@ const window = {};
       ),
       h('label', { class: 'f' }, 'Needed by', h('input', { type: 'date', name: 'need', min: today() })),
       h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', name: 'norush' }), 'No rush'),
+      h(
+        'label',
+        { class: 'checkrow' },
+        h('input', { type: 'checkbox', name: 'make' }),
+        'We make it or set it aside here. Nothing to order.',
+      ),
       A.words().isBook
         ? h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', name: 'used' }), 'Used copies are OK')
         : null,
@@ -1515,6 +1563,15 @@ const window = {};
           ...[
             ring,
             k === 'part' ? h('label', { class: 'f' }, 'Deposit $', dep) : null,
+            k === 'part'
+              ? h(
+                  'p',
+                  { class: 'small depositsay' },
+                  A.registerKind && A.registerKind() === 'none'
+                    ? "Save the order, then tap Ring up the deposit. It counts in today's sales once it is rung up."
+                    : "Ring it up too. It counts in today's sales, and cash in the drawer, only once it is rung up. Writing it here doesn't add it.",
+                )
+              : null,
             k === 'full' ? h('label', { class: 'f' }, 'Total the register charged $', charged) : null,
             k ? h('label', { class: 'f' }, 'Receipt number (if you have it)', sale) : null,
             note,
@@ -1615,6 +1672,7 @@ const window = {};
         at: paidBy ? paidBy.day : today(),
         needBy: val('need'),
         usedOk: !!val('used'),
+        make: !!val('make'),
         why: val('staffnote'),
       });
       A.route();
@@ -1682,7 +1740,8 @@ const window = {};
           id,
           name: r.receipt || '',
           at: r.at,
-          day: String(r.day || r.at).slice(0, 10),
+          // the morning alert runs this with no app around it
+          day: W.SSApp ? W.SSApp.dayOf(r.day || r.at) : String(r.day || r.at).slice(0, 10),
           who: r.customer || '',
           total: r.only_custom ? +r.total || 0 : 0,
           lines: [],
@@ -2099,9 +2158,7 @@ const window = {};
           date: g.date || '',
           state,
           shippedOn: last ? last.date || '' : '',
-          arrivedOn: here.length
-            ? here[0].deliveredOn || String((done && (done.arrivedAt || done.doneAt)) || '').slice(0, 10)
-            : '',
+          arrivedOn: here.length ? here[0].deliveredOn || day(done && (done.arrivedAt || done.doneAt)) : '',
           checkedIn: !!(done && done.status === 'done'),
           eta:
             (last && last.eta) ||
@@ -2121,7 +2178,13 @@ const window = {};
   }
 
   // ---------- what each customer is waiting for ----------
-  const day = x => String(x || '').slice(0, 10);
+  // the store's own day, not the first ten letters of a saved UTC time (an evening one is tomorrow's date)
+  const local = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const day = x => {
+    const s = String(x || ''),
+      d = s.length > 10 ? new Date(s) : NaN;
+    return isNaN(d) ? s.slice(0, 10) : local(d);
+  };
   function fromPeople(customers) {
     return (customers || []).flatMap(c =>
       (c.orders || []).map(o => {
@@ -2153,6 +2216,7 @@ const window = {};
           price: +o.price || 0,
           sale: o.sale || '',
           basket: o.basket || null,
+          make: !!o.make, // the shop makes it or sets it aside: nothing to order (round 3)
           group: o.grp || '',
           rec: o,
           c,
@@ -2180,8 +2244,7 @@ const window = {};
   function closeWant(x, status, why) {
     x.status = status;
     const paid = wantPaid(x);
-    if (paid > 0 && !x.owe)
-      x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
+    if (paid > 0 && !x.owe) x.owe = { amt: paid, why: why || 'the order was stopped', at: local(new Date()) };
   }
   function fromWants(wants) {
     return (wants || []).map(x => ({
@@ -2282,7 +2345,7 @@ const window = {};
 
   // Everything, joined. data: {customers, wants, lists, groups, receiving, today}
   function gather(data) {
-    const today = data.today || new Date().toISOString().slice(0, 10);
+    const today = data.today || local(new Date());
     const rows = boxLines(data.groups, data.receiving, today);
     const special = fromPeople(data.customers),
       came = fromWants(data.wants).filter(w => ['here', 'told', 'done'].includes(w.stage)),
@@ -2305,7 +2368,7 @@ const window = {};
     );
     const items = special.concat(lists, wants).filter(x => x.what);
     items.forEach(it => {
-      const l = link(it, rows);
+      const l = it.make ? { row: null, sure: false } : link(it, rows);
       it.row = l.row;
       it.sure = l.sure;
     });
@@ -2446,6 +2509,25 @@ const window = {};
             : "Add the vendor's order number so this can follow it.",
       );
     }
+    // priya 027: made or set aside here. Never "ordered", so never "nothing shows it was ordered".
+    if (it.make) {
+      const n = /^\d{4}-\d\d-\d\d$/.test(it.needBy || '') ? -gap(it.needBy) : null;
+      return v(
+        n == null || (n > 1 && n <= 3) ? 'amber' : n <= 1 ? 'red' : 'good',
+        'Making it here' +
+          (n == null
+            ? '. No day written down.'
+            : n < 0
+              ? '. It was due ' + nice(it.needBy) + '.'
+              : '. Due ' + (n === 0 ? 'today' : n === 1 ? 'tomorrow' : nice(it.needBy)) + '.'),
+        n != null && n < 0 ? CHECKING : 'We are getting it ready. We will tell you when it is.',
+        n == null
+          ? 'Ask them which day they need it.'
+          : n < 0
+            ? 'Call them, and tap It’s ready when it is.'
+            : 'Tap It’s ready when it is.',
+      );
+    }
     if (paid)
       return v(
         'red',
@@ -2467,13 +2549,18 @@ const window = {};
       moving = r && (r.state === 'shipped' || r.state === 'delivered');
     return [
       ['Asked', true, it.asked],
-      ['Paid', it.paid > 0, ''],
+      [it.paid > 0 && it.price > it.paid ? 'Deposit paid' : 'Paid', it.paid > 0, ''],
       ['Ordered', !it.hold && (at >= 1 || !!r), it.orderedOn || (r && r.date) || ''],
       ['Shipped', !it.hold && (at >= 2 || !!moving), (moving && r.shippedOn) || ''],
       ['Arrived', at >= 2 || !!(r && r.state === 'delivered'), it.hereOn || (r && r.arrivedOn) || ''],
       ['Told', at >= 3, it.toldOn],
       ['Picked up', at >= 4, it.doneOn],
-    ].filter(s => !(it.hold && (s[0] === 'Ordered' || s[0] === 'Shipped')));
+    ]
+      .filter(s => !(it.hold && (s[0] === 'Ordered' || s[0] === 'Shipped')))
+      .filter(s => !(it.make && s[0] === 'Shipped'))
+      .map(s =>
+        !it.make ? s : s[0] === 'Ordered' ? ['Making', at >= 2, ''] : s[0] === 'Arrived' ? ['Ready', s[1], s[2]] : s,
+      );
   }
   // One order of several books, at a glance: "did we order all four?" gets one line, then every book and where it is.
   function glance(xs) {
@@ -2496,6 +2583,7 @@ const window = {};
         return it.ref || it.phoned
           ? ['ordered', 'Ordered' + (it.due ? ', due ' + nice(it.due) : '')]
           : ['no', 'Marked as ordered, but no order number'];
+      if (it.make) return ['ordered', 'Making it here'];
       return [
         'no',
         it.basket ? (it.basket.mail ? 'Emailed, no order number yet' : 'In a basket, not paid for') : 'Not ordered',
@@ -3169,14 +3257,32 @@ const window = {};
   W.SSTrace.open = () => waiting(all());
   W.SSTrace.card = itemCard;
   A.closeWant = closeWant; // jot.js, wantbook.js: a request stopped with money on it
+  // not ready yet, and promised for today or tomorrow: "Denise, gift basket, due tomorrow"
+  const soonDue = (xs, t0, t1) =>
+    xs
+      .filter(
+        x => x.kind === 'special' && ['asked', 'ordered'].includes(x.stage) && (x.needBy === t0 || x.needBy === t1),
+      )
+      .sort((a, b) => a.needBy.localeCompare(b.needBy));
+  const dueSay = (x, t0) =>
+    (x.who || 'No name').trim() + ', ' + x.what + ', due ' + (x.needBy === t0 ? 'today' : 'tomorrow');
   W.SSTrace.trouble = trouble; // notify.js: an alert on this device
   if (W.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {
       if (!isMgr()) return [];
       const sales = W.SSSaleAsk ? W.SSSaleAsk.waiting().length : 0;
-      const n = trouble().filter(x => !elsewhere(x) && (x.kind === 'special' || x.row)).length;
+      const t0 = A.isoDay(new Date()),
+        t1 = new Date(Date.parse(t0) + DAY).toISOString().slice(0, 10),
+        soon = soonDue(waiting(all()), t0, t1),
+        named = new Set(soon.map(x => x.id));
+      const n = trouble().filter(x => !elsewhere(x) && !named.has(x.id) && (x.kind === 'special' || x.row)).length;
       const need = t => ({ t, href: '#/trace', area: 'stock' });
+      // priya 069: an order due tomorrow was "1 customer order in trouble", last on the list. Name them, first on Today.
       return [
+        ...soon.slice(0, 3).map(x => Object.assign(need(dueSay(x, t0)), { first: true, urgent: true })),
+        soon.length > 3
+          ? Object.assign(need(soon.length - 3 + ' more customer orders due by tomorrow'), { first: true })
+          : null,
         n
           ? need(
               n +

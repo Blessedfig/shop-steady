@@ -41,7 +41,7 @@
     const btn = h('button',{type:'button', class:'btn quiet sm', onclick:() => {
       const inp = h('input',{type:'text', placeholder:'What looks different? e.g. "Resale is now under Account"', 'aria-label':'What looks different'});
       const send = h('button',{type:'button', class:'btn sm', onclick:() => {
-        R().push({id:g.id, at:new Date().toISOString().slice(0,10), note:inp.value.trim(), by:A.me ? String(A.me() || '') : ''});
+        R().push({id:g.id, at:A.isoDay(new Date()), note:inp.value.trim(), by:A.me ? String(A.me() || '') : ''});
         A.save(true); A.toast('Thanks! The owner will see it, and the next monthly check fixes this guide.');
         form.replaceWith(h('span',{class:'small'},'✓ Noted. Thank you.')); }}, 'Send');
       const form = h('div',{class:'row'}, inp, send); btn.replaceWith(form); inp.focus(); }}, 'This looks different now');

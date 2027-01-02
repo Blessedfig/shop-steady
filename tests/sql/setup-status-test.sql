@@ -12,6 +12,17 @@ do $$ declare s jsonb := public.setup_status(); begin
   if not (s->'shopify'->'missing_scopes') ? 'write_discounts' then raise exception 'missing scopes not listed'; end if;
   if (s->'shopify'->'missing_scopes') ? 'read_customers' then raise exception 'granted scope listed as missing'; end if;
   if s::text ~ 'shpat_secret' then raise exception 'token leaked'; end if;
+  -- the Shopify screen: a link with no end date never asks to be connected again
+  s := public.shopify_status();
+  if (s->>'connected')::boolean is not true or (s->>'relink')::boolean is not false then raise exception 'an old link should read as connected: %', s; end if;
+end $$;
+reset role;
+update public.shopify_conn set refresh_token = 'shprt_secret', token_expires_at = now(), refresh_expires_at = now(), relink_at = now() where id = 1;
+set local role authenticated;
+do $$ declare s jsonb := public.shopify_status(); begin
+  if (s->>'relink')::boolean is not true then raise exception 'a refused renewal should ask to connect again'; end if;
+  if s::text ~ 'shp(at|rt)_secret' then raise exception 'token leaked'; end if;
+  begin perform refresh_token from public.shopify_conn; raise exception 'the owner read the renewal key'; exception when insufficient_privilege then null; end;
 end $$;
 select set_config('request.jwt.claims', '{"email":"desk@test.local","sub":"00000000-0000-0000-0000-000000000003"}', true);
 do $$ begin

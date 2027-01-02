@@ -48,13 +48,15 @@
     A.save(true);
     A.route();
   };
+  // The home store's county is not a guess to make for anyone else: another store starts from the whole country.
+  const otherStore = () => !!(window.STUBE && window.STUBE.other);
   const placeState = () => {
     const s = fact('business.state', null);
-    return s && CD.PLACES.states[s] ? s : 'WI';
+    return s && CD.PLACES.states[s] ? s : otherStore() ? 'US' : 'WI';
   };
   const placeCounty = st => {
     const k = fact('business.county', null);
-    return k && CD.PLACES.counties[st + '/' + k] ? st + '/' + k : st === 'WI' ? 'WI/Langlade' : '';
+    return k && CD.PLACES.counties[st + '/' + k] ? st + '/' + k : st === 'WI' && !otherStore() ? 'WI/Langlade' : '';
   };
   const ownerHours = () => fact('owner.hours_per_week', C().hours) || null;
   const M = CD.METRICS;
@@ -201,7 +203,7 @@
       out.err = cur.err;
     }
     const months = cur.months || [],
-      now = new Date().toISOString().slice(0, 7),
+      now = A.isoDay(new Date()).slice(0, 7),
       done = months.filter(m => m.k <= now);
     const synced = done.filter(m => m.synced != null && m.typed == null).length,
       typed = done.filter(m => m.typed != null).length,

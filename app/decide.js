@@ -366,6 +366,11 @@
         before: n('build', 'signs', 'ins', 'legal', 'other'),
         monthly: +o.mo || 0,
         pay: +o.pay || 0,
+        // the same rate Money and Tax year use (owner only: it comes from the owner's own tax answers)
+        rate:
+          A.books && A.books.isOwner && A.books.isOwner() && A.books.defaultRate
+            ? Math.round(A.books.defaultRate() * 100)
+            : x.nums.rate,
         margin: o.margin != null ? +o.margin : A.words && A.words().isBook ? 46.6 : 40,
       });
     }

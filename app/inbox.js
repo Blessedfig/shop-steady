@@ -246,7 +246,7 @@
   };
   const samePer = (a, b) => a === b || (A.samePerson ? A.samePerson(a, b) : first(a) === first(b));
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
-  const dayOf = t => A.fmtDate(String(t).slice(0, 10));
+  const dayOf = t => A.fmtDate(A.dayOf(t));
   const tm = t => A.clockAt(t);
   // Dec 27 (a09): "(was 12:02 PM)" read as a moved start when the clock-out was what was missing. Name the end that changed.
   // now: what this edit made (the next edit's "was", or the punch as it is).
@@ -386,7 +386,7 @@
     ((((s.handbook || {})[site] || {}).away || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/away', 'settings'));
     if (S().tier === 'owner') {
       (((s.payroll || {}).settings || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
-      ((s.pay || {}).setLog || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
+      ((s.pay || {}).setLog || []).forEach(e => add(e.at, e.by, e.t, e.href || '#/payrollsetup', 'settings'));
       // fixw41: Received or Damaged changed on a shipment after check-in (receive.js A.shipFix), owner only
       if (A.shipFix)
         (s.receiving || [])
@@ -501,16 +501,38 @@
       nIn = items().filter(i => !i.x.seen).length,
       toInbox = e => {
         const c = document.getElementById('inboxcard'),
-          d = c && c.closest('details');
+          up = [];
         if (!c) return;
         e.preventDefault();
-        if (d) d.open = true;
+        // every fold around it: Expert puts "More on Today" inside "More tools", so opening one showed nothing (Jan 2027)
+        for (let d = c.closest('details'); d; d = d.parentNode.closest('details')) up.push(d);
+        up.forEach(d => (d.open = true));
         c.scrollIntoView({ block: 'start' });
       };
     if (inOn && nIn)
       bits.push(h('a', { href: '#/home', class: 'inboxline', onclick: toInbox }, 'Inbox: ' + nIn + ' new'));
     return bits;
   };
+  // Round 3 (nina): a flood reported by the counter was only "Inbox: 1 new". A repair still open is in Needs you, by name.
+  A.afterAll(() => {
+    if (window.SSAreas && SSAreas.needs)
+      SSAreas.needs.push(() =>
+        !isMgr()
+          ? []
+          : ((S().shifts && S().shifts.reports) || [])
+              .filter(r => r.site === S().site && r.kind === 'repair' && r.status === 'open')
+              .slice(0, 3)
+              .map(r => ({
+                t:
+                  'Something broke: ' +
+                  String(r.task || '').replace(/^Repair: /, '') +
+                  (r.by ? ' (' + bare(r.by) + ', ' + when(r.at) + ')' : ''),
+                href: '#/checklists',
+                area: 'home',
+                first: true,
+              })),
+      );
+  });
   let days = 7;
   function view(v) {
     v.append(A.head('Today', 'Changes', 'Who changed what in the app, newest first. For the owner and managers.'));

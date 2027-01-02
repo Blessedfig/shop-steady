@@ -35,7 +35,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 1a. one day of sales: nothing owed yet ----------
   await go('#/home', 1800);
-  ok(/covers it|^Nothing owed yet: no profit so far this year\. Next estimated tax is due Jan 15, 2027\.$/.test(await needTax()), // w23 (a04): no profit, nothing paid says so
+  ok(/covers it|^No income tax shows yet, and that is likely too low: all the stock you bought counts as a cost until your Dec 31 stock count\. Next estimated tax is due Jan 15, 2027\.$/.test(await needTax()), // w23 (a04): no profit, nothing paid says so
      'Today with one day of sales: next payment Jan 15, paid covers it (' + await needTax() + ')');
 
   // ---------- 2. month boxes: quick edits all save ----------

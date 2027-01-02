@@ -110,7 +110,7 @@ const ok = (c, m) => {
     (await alex.locator('button:has-text("Copy invite message")').count()) === 1,
     'Team: "Copy invite message" on a linked person not on their phone yet',
   );
-  ok(/may not have signed in/.test(await alex.innerText()), 'and it says plainly the app cannot see if they signed in');
+  ok(/Signed in already\? Then there is nothing to do/.test(await alex.innerText()), 'and it never claims to know whether they signed in');
   if (OUT) await alex.screenshot({ path: path.join(OUT, 'w4-invite.png') });
   await page.evaluate(() => {
     const st = SSApp.state(),

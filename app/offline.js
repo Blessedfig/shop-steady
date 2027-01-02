@@ -55,7 +55,6 @@
     }
     note(t);
     if (kept) return t;
-    t = t.replace(/gets a ping now/, 'gets a ping once it sends');
     let m = /^Saved:\s*/.exec(t);
     if (m) return WORD() + ' ' + t.slice(m[0].length);
     m = /^((?:Clocked (?:in|out)|Logged|Walk-in added|Added)\b[^.!]*[.!])\s*/.exec(t); // fixp9 (p20): "Logged: Author night, 7 came." too
@@ -328,8 +327,8 @@
       : green > 0 && Date.now() - green < 30000
         ? '✓ Everything reached the store.'
         : '';
-    main.querySelectorAll('.offwait').forEach(x => {
-      if (!say) x.remove();
+    main.querySelectorAll('.offwait').forEach((x, i) => {
+      if (!say || (!wait && i)) x.remove();
       else if (x.textContent !== say) {
         x.textContent = say;
         x.className = 'small offwait ' + (wait ? 'warn' : 'ok');
@@ -339,7 +338,12 @@
     const spots = [...main.querySelectorAll('button')].filter(b => SPOT.test((b.textContent || '').trim()) && b.offsetParent !== null);
     main.querySelectorAll('.tillresult').forEach(c => spots.push(c.querySelector('h2') || c));
     main.querySelectorAll('.checkrow').forEach(r => /\bclock out\b/i.test(r.textContent) && r.offsetParent !== null && spots.push(r));
+    // one line a card, and the green one only once: three "Everything reached the store." hid the box that finishes a
+    // clock-out (Jan 2027)
+    const cardOf = b => b.closest('.card') || b,
+      has = b => (wait ? cardOf(b).querySelector('.offwait') : main.querySelector('.offwait'));
     spots.forEach(b => {
+      if (has(b)) return;
       const at = b.parentNode && b.parentNode.classList && b.parentNode.classList.contains('row') ? b.parentNode : b;
       if (at.nextElementSibling && at.nextElementSibling.classList.contains('offwait')) return;
       at.after(h('p', { class: 'small offwait ' + (wait ? 'warn' : 'ok'), role: 'status' }, say));

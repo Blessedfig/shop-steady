@@ -58,6 +58,20 @@
   // later be sent as if it were current and undo newer work.
   const saveVer = () => { if (A.storageFull && A.storageFull()) return; try { localStorage.setItem(VKEY, JSON.stringify(ver)); } catch(e){} };
 
+  // Two people wrote in the same box. was = the text both started from, now = the other person's, mine = this one's.
+  // Only one of them changed it: that one stands. Both did: both texts are kept, the other person's first.
+  function bothTexts(was, now, mine){
+    was = String(was || '').trim(); now = String(now || '').trim(); mine = String(mine || '').trim();
+    if (now === was || now === mine || !now || mine.includes(now)) return mine;
+    if (mine === was || !mine || now.includes(mine)) return now;
+    return now + (/\n/.test(now + mine) ? '\n' : ' · ') + mine; }
+  // For a note box that saves as it is left: get() is what is saved now, put(text) saves. A box drawn before someone else's
+  // save came in used to write its older text over theirs.
+  A.noteSaver = (el, get, put) => { let was = String(get() || '').trim();
+    return () => { const mine = el.value.trim(), v = bothTexts(was, get(), mine); put(v); was = v;
+      if (v !== mine){ el.value = v; if (v.includes(mine) && mine) toast('Someone else wrote in this note too. Both are kept.'); } return v; }; };
+  A.bothTexts = bothTexts;
+
   // three-way merge: base = last agreed copy, l = this device, r = server
   const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
   const idList = a => Array.isArray(a) && a.length > 0 && a.every(x => isObj(x) && x.id != null);
@@ -67,13 +81,15 @@
   // other device's new entries were dropped.)
   const recList = a => Array.isArray(a) && a.length > 0 && a.every(isObj);
   const keysOf = a => { const n = {}; return (Array.isArray(a) ? a : []).map(x => { if (x.id != null) return 'i:' + x.id; const s = 'j:' + plain(x); n[s] = (n[s] || 0) + 1; return s + '#' + n[s]; }); };
-  function merge(b, l, r){
+  // A note two people wrote in at the same time keeps both texts; any other box keeps this device's answer (below).
+  const noteKey = (k, up) => /^(notes?|ownerNotes|owedHow)$/.test(k) || /^(notes|plan)$/.test(up || '');
+  function merge(b, l, r, k, up){
     if (same(l, b)) return clone(r);
     if (same(r, b) || same(l, r)) return clone(l);
     // Two devices took in the same waiting record (a receipt a Lead handed in) and one of them answered it: the answer stays.
     if (b === undefined && isObj(l) && isObj(r) && l.status === 'pending' && ['ok', 'no'].includes(r.status)) return clone(r);
     if (isObj(l) && isObj(r)){ const out = {}, bb = isObj(b) ? b : {};
-      new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => { const v = merge(bb[k], l[k], r[k]); if (v !== undefined) out[k] = v; }); return out; }
+      new Set([...Object.keys(r), ...Object.keys(l)]).forEach(f => { const v = merge(bb[f], l[f], r[f], f, k); if (v !== undefined) out[f] = v; }); return out; }
     if ((recList(l) || Array.isArray(l) && !l.length) && (recList(r) || Array.isArray(r) && !r.length) && (l.length || r.length)){
       const by = a => { const m = new Map(), ks = keysOf(a); (Array.isArray(a) ? a : []).forEach((x, i) => isObj(x) && m.set(ks[i], x)); return m; };
       const bl = Array.isArray(b) && b.every(isObj) ? b : [];
@@ -81,6 +97,7 @@
       const add = id => { if (seen.has(id)) return; seen.add(id); const v = merge(B.get(id), L.get(id), R.get(id)); if (v !== undefined) out.push(v); };
       keysOf(r).forEach(add); keysOf(l).forEach(add);
       return out; }
+    if (typeof l === 'string' && typeof r === 'string' && k && noteKey(k, up)) return bothTexts(b, r, l);
     return clone(l === undefined ? r : l); // both changed the same thing: this device's edit wins
   }
 
@@ -327,7 +344,10 @@
   // roles
   function applyRole(){
     const S = A.state(), mine = RANK[A.myRole] || 1, own = A.loginRole || A.myRole;
-    if ((RANK[S.tier] || 1) > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
+    // Jan 2 2027: on a slow start the last files were in before the server had said who this is, and the owner's own
+    // level was wiped: Today read "You are viewing as Front desk". Not known yet: wait for init(). A wiped one comes back.
+    if (!own) return;
+    if (!RANK[S.tier] || RANK[S.tier] > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
     const ts = document.getElementById('tierSel'); if (!ts) return;
     [...ts.options].forEach(o => { if ((RANK[o.value] || 1) > mine) o.remove(); }); // anchor 10: not offered at all
   }
@@ -403,6 +423,7 @@
   // Who this person is and which areas their login may send. Asked once the connection works; if the app opened
   // offline (a reload with no wifi), it asks again before the first save goes out, so nothing waits for a reload.
   let ready = false;
+  let unsureView = false;
   const ROLEKEY = 'shop-steady-role'; // last level the database gave this device's person, for opening offline
   async function init(){
     let r; try { r = await sb.rpc('my_role'); } catch(e){ r = {error:e}; }
@@ -410,6 +431,7 @@
       // offline: keep the level the database gave this person last time on this device, else staff screens
       let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)){ last = x.role; if (x.id && !A.myPay) A.myPay = {id:x.id}; if (x.name && !A.myName) A.myName = x.name; } } catch(e){} // pass 2 (p05): who this login is (id and name only, never the pay), so Home keeps their clock card
       A.myRole = last || 'staff';
+      if (!last && A.state().tier !== 'staff') unsureView = true;
       if (!last) toast('Could not check your access level yet. Showing staff screens until it connects.');
       applyRole(); throw r.error;
     }
@@ -419,6 +441,10 @@
     let before = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)) before = x.role; } catch(e){}
     try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role})); } catch(e){}
     // nothing private stays on a staff phone (only when the database really says staff, not on a network error)
+    // moved up (an owner again): the screen stayed on the old level's view, with no way to tell
+    // (the same after a slow first check of the level, which shows staff screens until it is known)
+    if ((unsureView && A.state().tier === 'staff' || before && (RANK[role] || 1) > (RANK[before] || 1) && A.state().tier === before) && !A.state().tapId) A.state().tier = role;
+    unsureView = false;
     const S = A.state(), off = role === 'owner' ? [] : role === 'manager' ? OWNER_ONLY.slice() : PRIVATE.concat(OWNER_ONLY);
     // Moved to a lower level since last time: also what this level reads without costs or other people's hours (it loads
     // again, masked), unless a change of their own is still waiting in it; and the facts, sales and photos kept here.
@@ -574,7 +600,8 @@
   // Plain words, Try again, and a message the owner can text them. The Supabase pointer sits behind a small line.
   const appUrl = () => A.storeLink(); // with the store code, so a new phone opens this store
   const inviteText = (email, name) => 'Hi'+(name ? ' '+String(name).split(' ')[0] : '')+', I added you to our store app.\n'
-    +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
+    +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.'
+    +(window.STUBE && window.STUBE.other ? '\nIf it ever asks for a store code, it is '+window.STUBE.code+'.' : '');
   function inviteTrouble(email, name, retry, onDone){
     const card = h('section',{class:'card soft invitetrouble',role:'alert','aria-label':'Invite did not go out'},
       // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the "For whoever set up your app" fold.
@@ -584,7 +611,7 @@
       h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy the invite link'),
         h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
-          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
+          if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login, so no email went out. They open the store\'s link, type their email and tap "Email me a sign-in code".' : 'Invite sent to '+email, {went:true}); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')));
     return card;
   }
@@ -611,12 +638,47 @@
     if (main && !main.dataset.keepinvite){ main.dataset.keepinvite = '1'; new MutationObserver(putKept).observe(main, {childList:true}); }
     c.scrollIntoView({block:'nearest'}); return c;
   }
+  // Round 4 (omar): Team still said "Owner" after a login was changed to manager here. The same person's card follows: the
+  // one with this email, else the one with this name at the old level; for an owner (often no email on the card), else the
+  // one owner card that is nobody else's. Which login it was is kept with pay, so changing it back finds the card again.
+  function teamLevel(m, to, all){ const st = A.state(), pay = (st.pay = st.pay || {}).people = (st.pay.people || {}), em = String(m.email).toLowerCase(), others = (all || []).filter(x => x.email !== m.email);
+    const mail = p => { const e = pay[p.id] || {}; return String(e.email || e.loginOf || '').toLowerCase(); }, one = L => (L.length === 1 ? L[0] : null);
+    Object.values((st.shifts && st.shifts.team) || {}).forEach(L => { const on = (L || []).filter(p => !p.left), free = on.filter(p => !mail(p) && p.tier === m.role);
+      const p = on.find(x => mail(x) === em) || one(free.filter(x => m.name && A.samePerson(x.n, m.name))) || (m.role === 'owner' ? one(free.filter(x => !others.some(o => o.name && A.samePerson(x.n, o.name)))) : null);
+      if (p && p.tier !== to){ p.tier = to; delete p.role; if (!mail(p)) (pay[p.id] = pay[p.id] || {}).loginOf = em; } }); A.save(); }
   // A removed login: mark the person it was linked to on Team, so their leaving checklist ticks "Turn off their login".
   function loginOff(email){ try { const st = A.state(), pay = (st.pay && st.pay.people) || {}, em = String(email).toLowerCase(), d = A.isoDay(new Date());
     Object.values((st.shifts && st.shifts.team) || {}).forEach(L => (L || []).forEach(p => { const e = pay[p.id] || {};
       if (String(e.email || e.wasEmail || '').toLowerCase() === em){ p.loginOff = d;
         // Wave 3 (zv272): Team still said "Clocks in on own phone" after the login was removed here.
         if (String(e.email || '').toLowerCase() === em){ e.wasEmail = e.email; delete e.email; } } })); A.save(); } catch(e){} }
+  // Who became what, and who lost their login (ozzie, bea: one owner made the other a manager with one pick, no word to either).
+  // Kept in pay.setLog: only the owner can change it on the server, a manager can read it, and the owner's Changes shows it.
+  const ownLog = e => { const s = A.state(); s.pay = s.pay || {}; const L = Array.isArray(s.pay.setLog) ? s.pay.setLog : [], top = L.filter(x => x && x.hireSite), rest = L.filter(x => !(x && x.hireSite));
+    s.pay.setLog = top.concat(rest.slice(-40), [Object.assign({at:new Date().toISOString(), by:(A.me && A.me()) || A.myEmail || ''}, e)]).sort((a, b) => String(a.at).localeCompare(String(b.at))); A.save(); };
+  A.ownLog = ownLog;
+  const OWNLOSE = 'the owner\'s money screens, payroll setup, Team logins and the owner\'s settings';
+  const isMe = email => String(email || '').toLowerCase() === String(A.myEmail || '').toLowerCase();
+  const levelSay = (m, to) => { const n = m.name || m.email, T = NAMES()[to] || to;
+    return isMe(m.email) ? 'You are an owner. Change yourself to '+T+'?\n\nYou lose '+OWNLOSE+'. You can\'t change this back yourself: another owner has to.'
+      : n+' is an owner. Change them to '+T+'?\n\nThey lose '+OWNLOSE+', and can no longer make you or anyone else an owner.\n\n'+n+' sees a note about it on Today, and it is kept under Changes. If you own the store together, talk first.'; };
+  const removeSay = m => m.role === 'owner' ? (m.name || m.email)+' is an owner. Remove '+m.email+'?\n\nThey lose everything here: they can\'t sign in at all, so the app can\'t show them a note. Tell them yourself. It is kept under Changes. If you own the store together, talk first.'
+    : 'Remove '+m.email+'? They will not be able to sign in, and the tablet PIN on their Team card ends too, if the card has this email.';
+  // The other side: someone who was an owner sees it on Today until they tap Got it. This device remembers they were an
+  // owner; a manager's new device reads it from the record.
+  const WASOWN = () => 'stube-was-owner:'+((window.STUBE && window.STUBE.code) || '')+':'+String(A.myEmail || '').toLowerCase(), lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
+  A.roleNote = () => { if (A.demo || !A.myEmail || !A.myRole || (A.whoNow && A.whoNow())) return null; const k = WASOWN();
+    if (A.myRole === 'owner'){ if (lsGet(k) !== 'owner') lsSet(k, 'owner');
+      // made an owner again after losing it: say so, once (round 4, omar)
+      const mine = ((((A.state() || {}).pay || {}).setLog) || []).filter(x => x && x.login && isMe(x.login)), up = mine[mine.length - 1];
+      if (!up || up.now !== 'owner' || up.was === 'owner' || !mine.some(x => x.was === 'owner') || lsGet(k+':back') === up.at || Date.now() - Date.parse(up.at) > 14*864e5) return null;
+      return h('div',{class:'card soft rolenote',role:'note'}, h('h2',null,'You are an owner here again'), h('p',null, (up.by ? up.by+' changed it on '+day(up.at)+'.' : 'Another owner changed it.')+' You see everything again, and nothing was lost.'),
+        h('button',{class:'btn sm',type:'button',onclick:() => { lsSet(k+':back', up.at); A.route(); }},'Got it')); }
+    const e = ((((A.state() || {}).pay || {}).setLog) || []).filter(x => x && x.was === 'owner' && isMe(x.login) && x.now !== 'owner').pop(), seen = lsGet(k);
+    if (seen !== 'owner' && !(e && seen !== e.at)) return null;
+    return h('div',{class:'card soft rolenote',role:'note'}, h('h2',null,'You are now '+(NAMES()[A.myRole] || A.myRole)+' here, not an owner'),
+      h('p',null, (e && e.by ? e.by+' changed it on '+day(e.at)+'.' : 'Another owner changed it.')+' You no longer see '+OWNLOSE+'. If you didn\'t expect this, talk to '+(e && e.by ? 'them' : 'the other owner')+': only an owner can change it back.'),
+      h('button',{class:'btn sm',type:'button',onclick:() => { lsSet(k, e ? e.at : 'seen'); A.route(); }},'Got it')); };
   // fixw38 (a01): a Front desk login already made for the store tablet (named like "Store tablet"), for Store mode's
   // first step. Owner only (list_members checks); null when it can't tell.
   A.deskLogin = async () => { if (!sb) return null; try { const {data, error} = await sb.rpc('list_members'); if (error) return null;
@@ -625,7 +687,7 @@
   A.sendInvite = email => sb ? sendInvite(email) : Promise.resolve({error:'offline'});
   // Wave 7 (zv306 #2, zv305 #3): who added each login and when, its last clock-in from a phone, and a flag on a login
   // that matches nobody on Team (the owner's own login is not on Team, so it is never flagged).
-  const day = t => A.fmtDate(String(t).slice(0, 10)).replace(/, \d{4}$/, '');
+  const day = t => A.fmtDate(A.dayOf(t)).replace(/, \d{4}$/, '');
   function loginFacts(m){
     const S = A.state(), em = String(m.email || '').toLowerCase(), a = loginLog()[em];
     let last = ''; Object.values((S.shifts && S.shifts.punches) || {}).forEach(L => (L || []).forEach(q => {
@@ -634,7 +696,9 @@
     const onTeam = Object.values((S.pay && S.pay.people) || {}).some(e => [e.email, e.wasEmail].some(x => String(x || '').toLowerCase() === em));
     const me = em === String(A.myEmail || '').toLowerCase();
     return h('div',{class:'small loginfacts'},
-      m.role !== 'owner' && !onTeam ? h('p',null, h('span',{class:'chip amber nomatch'},'Not on Team'), ' This login matches nobody on Team. If nobody uses it, remove it. If someone does, link it to them on Team.') : null,
+      m.role === 'staff' && !onTeam && /tablet|front ?desk|counter|kiosk/i.test(m.name || '') ? h('p',{class:'muted tabletown'},'The store tablet\'s own login. Keep it while the tablet is in use.') :
+      m.role !== 'owner' && !onTeam ? h('p',null, h('span',{class:'chip amber nomatch'},'Not on Team'), ' This login matches nobody on Team. If nobody uses it, remove it. If someone does, link it to them on Team.') :
+      m.role === 'owner' && !onTeam && !me && A.viewOn('team') ? h('p',null, 'Not on Team yet, so they can\'t be put on the schedule or use the tablet. ', h('button',{class:'btn ghost sm addtoteam',type:'button',onclick:() => { A.teamPrefill({n:m.name, em:m.email, tier:m.role, from:'logins'}); location.hash = '#/team'; }},'Put them on Team')) : null,
       h('p',{class:'muted'}, (a ? 'Added by '+String(a.by).replace(' (sample)','')+' on '+day(a.at) : 'Added before the app kept track')+' · '+
         (me ? 'That is you, signed in now' : last ? 'Last clock-in from their phone: '+day(last) : 'No clock-in from their phone yet')));
   }
@@ -647,7 +711,7 @@
     const dr = A.loginDraft || {};
     if (dr.name) window.addEventListener('hashchange', function away(){ if (!/^#\/logins/.test(location.hash)){ A.loginDraft = null; window.removeEventListener('hashchange', away); } });
     const f = h('form',{class:'card grid'}, h('h2',null, dr.name ? 'A login for the store tablet' : 'Add someone'),
-      dr.name ? h('p',{class:'small tabletloginhelp'},'Use an email you can open that nobody else signs in with. After you tap Add: sign out on the tablet, sign in there with this email and the code it gets, then open Store mode.') : null,
+      dr.name ? h('p',{class:'small tabletloginhelp'},'Use an email you can open that nobody else signs in with. After you tap Add: sign out on the tablet, sign in there with this email and the code it gets. Store mode opens there: tap "Make this the store tablet". Keep the word "tablet" in the name.') : null,
       h('label',{class:'f'},'Name', h('input',{type:'text',name:'name',maxlength:'60',value:dr.name || null})),
       h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',required:true,maxlength:'120',autocomplete:'off'})),
       h('label',{class:'f'},'Level', h('select',{name:'role'}, Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k==='staff'},t)))),
@@ -660,22 +724,27 @@
       const r = await makeLogin({email, role:String(d.get('role')), name});
       if (r.step === 'login') return toast(r.error);
       A.route();
-      if (r.ok) toast(r.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited');
+      if (r.ok) toast(r.existed ? 'Added. They already have a login, so no email went out. They open the store\'s link, type their email and tap "Email me a sign-in code".' : 'Added and invited');
       else showInviteTrouble(email, name); });
     v.append(f, h('div',{class:'card'}, h('h2',null,'People with access'), list));
     sb.rpc('list_members').then(({data, error}) => {
       if (error) return list.replaceChildren(h('p',{class:'msg err'}, error.message));
       list.replaceChildren(...(data || []).map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
         loginFacts(m),
-        h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
+        h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const to = e.target.value, sel = e.target;
+            if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1){ sel.value = m.role; return toast('The store always needs an owner. Make someone else the owner first.'); }
+            if (m.role === 'owner' && !confirm(levelSay(m, to))){ sel.value = m.role; return toast('Nothing changed.'); }
+            const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:to, p_name:m.name}); if (!error) ownLog({href:'#/logins', login:m.email, was:m.role, now:to, t:(m.name || m.email)+'\'s sign-in: '+(NAMES()[m.role] || m.role)+' → '+(NAMES()[to] || to)});
+            if (!error) teamLevel(m, to, data);
+            toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
-            if (!confirm('Remove '+m.email+'? They will not be able to sign in, and the tablet PIN on their Team card ends too, if the card has this email.\n\nDoor and alarm codes don\'t change by themselves. If this person may know any, change those too, on Door codes.')) return;
+            if (!confirm(removeSay(m)+'\n\nDoor and alarm codes don\'t change by themselves. If this person may know any, change those too, on Door codes.')) return;
             // Wave 3 (zv272): the removal is saved on the server before "Removed" shows; until then the button says so.
             const b = e.currentTarget; b.disabled = true; b.textContent = 'Removing…';
             let error; try { ({error} = await sb.rpc('remove_member', {p_email:m.email})); } catch(x){ error = {message:'Could not reach the server. Check the internet and try again.'}; }
             if (error){ b.disabled = false; b.textContent = 'Remove'; return toast('Not removed: '+error.message); }
-            loginOff(m.email); A.route();
+            ownLog({href:'#/logins', login:m.email, was:m.role, now:'', t:'Removed the sign-in of '+(m.name ? m.name+' ('+m.email+')' : m.email)+', who was '+(NAMES()[m.role] || m.role)}); loginOff(m.email); A.route();
             A.undoToast('Removed: '+m.email+' can no longer sign in. Their tablet PIN ends too, if their Team card has this email. Did they leave the store? Mark it on Team (This person left), and change any door or alarm code they may know (Door codes).', () => { location.hash = '#/team'; }, 15000, 'Open Team'); }},'Remove')))));
     });
   }

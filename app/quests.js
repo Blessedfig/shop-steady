@@ -48,7 +48,7 @@
   // The hidden cost of a bonus: it's wages, so the store also pays its share of Social Security and Medicare and the
   // unemployment taxes. Same rates as payroll.js.
   function bonusCost(amt){ const R = (A.payroll && A.payroll.RATES) || {ss:0.062, med:0.0145, futa:0.006, suiNew:3.05};
-    const sui = ((S().payroll && S().payroll.settings && +S().payroll.settings.sui) || R.suiNew) / 100;
+    const sui = (A.payroll && A.payroll.suiNow ? A.payroll.suiNow().pct || 0 : R.suiNew) / 100; // another state's: 0 until typed
     return Math.round(amt * (1 + R.ss + R.med + R.futa + sui) * 100) / 100; }
 
   // Record a quest as done (social.js calls this when a post is sent for OK).

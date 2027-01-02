@@ -6,7 +6,7 @@
 //   3. After "Yes, all paid" every copy of the set-aside sum on Money says the same (no stale "if not: $30,568")
 //   4. Each set-aside says its span: Money's under its own heading ("For Q4 2026 (Oct–Dec) sales tax + 2026 income
 //      tax"), the weekly summary "this week's share" linking to Money's sum, Tax year "all of 2026"
-//   5. No profit and nothing paid: "Nothing owed yet: no profit so far this year." (and the next due day)
+//   5. No profit and nothing paid: no $0 that reads as settled: with stock bought and not counted, it says the tax is likely too low
 //   6. Only December typed for a store open all year: "Jan to Nov 2026 aren't typed yet, so this counts December only"
 //      with a link to type them, and the payment is a "partial estimate"
 //   7. Estimated tax the owner said was not paid leads Today's Needs you, with its amount
@@ -158,7 +158,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.evaluate(() => { const S = SSApp.state(); S.exp.push({ id: 'big-stock', site: 'main', date: '2026-12-02', cat: 'Inventory purchases', amt: 90000, payee: 'Book supplier' }); SSApp.save(true); });
   await go('#/money', 5000);
   const d5 = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { text: d.text, set: d.set, paid: d.paid }; });
-  ok(d5.set === 0 && !d5.paid && d5.text === 'Nothing owed yet: no profit so far this year. Next estimated tax is due Jan 15, 2027.', '5. "' + d5.text + '" (set ' + d5.set + ')');
+  ok(d5.set === 0 && !d5.paid && d5.text === 'No income tax shows yet, and that is likely too low: all the stock you bought counts as a cost until your Dec 31 stock count. Next estimated tax is due Jan 15, 2027.', '5. "' + d5.text + '" (set ' + d5.set + ')');
 
   // ---------- 7. overdue estimated tax leads Needs you ----------
   await store(true);

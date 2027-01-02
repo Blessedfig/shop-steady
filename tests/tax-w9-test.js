@@ -119,11 +119,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await dep.count() === 1 && /Minnesota's tax site/.test(await dep.innerText()) && /Jan 20, 2027/.test(sa4), 'Money: Minnesota\'s due day (Jan 20, 2027) with its own tax site as the source');
   ok(!/Texas, want it by the 20th/.test(sa4), 'no guessed due-date rule');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'tax-w9-money.png') });
-  // a state with a tax site but no checked day: "check Iowa's site, then pick the day on Owner duties"
-  await page.evaluate(() => SSApp.facts.set('business.state', 'IA'));
+  // a state with a tax site but no checked day: "check Kansas's site, then pick the day on Owner duties"
+  await page.evaluate(() => SSApp.facts.set('business.state', 'KS'));
   await go('#/money', 2800);
-  const ia = page.locator('.setaside a[href*="revenue.iowa.gov"]');
-  ok(await ia.count() === 1 && /Iowa's site/.test(await ia.innerText()), 'Money: no checked day: links to Iowa\'s own tax site');
+  const ia = page.locator('.setaside a[href*="ksrevenue.gov"]');
+  ok(await ia.count() === 1 && /Kansas's site/.test(await ia.innerText()), 'Money: no checked day: links to Kansas\'s own tax site');
   await page.locator('.setaside a:has-text("Pick the day on Owner duties")').click(); await page.waitForTimeout(1500);
   ok(/#\/duties\/answers/.test(await page.evaluate(() => location.hash)) && /What day of the next month is your sales tax due\?/.test(await txt()), 'the Owner duties link opens Your answers with the due-day question');
   await page.evaluate(() => SSApp.facts.set('business.state', 'AK'));

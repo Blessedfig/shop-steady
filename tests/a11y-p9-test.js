@@ -160,12 +160,12 @@ const done = () => {
     const q = page.locator('main input[type=search]').first();
     await q.fill('GC-9009');
     await page.locator('main .gclook button', { hasText: 'Find' }).click();
-    await page.waitForTimeout(300);
+    for (let i = 0; i < 40 && !/^Found/.test(await sr()); i++) await page.waitForTimeout(100); // a busy machine says it late
     ok((await sr()) === 'Found 1 card: GC-9009, $20.00.', 'E. Find is read out (' + (await sr()) + ')');
     ok((await page.locator('main .gcfound').getAttribute('aria-live')) === null, 'E. the list itself is not read out whole');
     await q.fill('NOPE-1');
     await page.locator('main .gclook button', { hasText: 'Find' }).click();
-    await page.waitForTimeout(300);
+    for (let i = 0; i < 40 && !/^Not/.test(await sr()); i++) await page.waitForTimeout(100);
     ok((await sr()) === 'Not found.', 'E. "Not found." is read out');
     // a manager's return made as store credit: Add their name › lands in the Name box
     await clearRet();

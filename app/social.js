@@ -278,7 +278,7 @@
       const list = posts().filter(p => p.status === 'posted' || p.status === 'declined').sort((a,b) => (b.postedAt || b.at).localeCompare(a.postedAt || a.at)).slice(0, 40);
       body.append(h('div',{class:'card'}, list.length ? h('div',{class:'list'}, list.map(p => postLine(p))) : h('p',{class:'muted'},'Nothing posted yet.')));
       // tidy: photos on posts that went out more than three weeks ago are dropped so the shared copy stays small
-      const old = addDays(isoDay(new Date()), -21); let n = 0; X().posts.forEach(p => { if (p.photo && (p.status === 'posted' || p.status === 'declined') && (p.postedAt || p.at).slice(0,10) < old){ p.photo = null; n++; } }); if (n) A.save();
+      const old = addDays(isoDay(new Date()), -21); let n = 0; X().posts.forEach(p => { if (p.photo && (p.status === 'posted' || p.status === 'declined') && A.dayOf(p.postedAt || p.at) < old){ p.photo = null; n++; } }); if (n) A.save();
     } else if (tab === 'accounts') accountsTab(body);
     else settingsTab(body);
   }

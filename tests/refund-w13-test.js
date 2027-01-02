@@ -63,7 +63,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let a = await ask('customer was rude to me what do i do');
   ok(/A customer is rude or yelling at me/.test(a) && !/complains a coworker/.test(a), '"customer was rude to me" gets the rude-to-me answer');
   ok(/1\. Stay calm/.test(a) && /don't have to take abuse/.test(a) && /I'll have the owner call you/.test(a) && /call 911/.test(a), 'it is numbered steps: stay calm, no abuse, owner call, 911 if unsafe');
-  ok(/owner hasn't written their own rule/.test(await page.evaluate(async q => { const t0 = SSApp.state().tier; SSApp.state().tier = 'owner'; const r = (await SSJune.answer(q)).t || ''; SSApp.state().tier = t0; return r; }, 'customer was rude to me what do i do')), 'it is marked a starter the owner confirms (owner; staff see no such line, fixp1)');
+  ok(/(owner hasn't written their|You have not written your) own rule/.test(await page.evaluate(async q => { const t0 = SSApp.state().tier; SSApp.state().tier = 'owner'; const r = (await SSJune.answer(q)).t || ''; SSApp.state().tier = t0; return r; }, 'customer was rude to me what do i do')), 'it is marked a starter the owner confirms (owner; staff see no such line, fixp1)');
   a = await ask('a customer yelled at me and called me names');
   ok(/A customer is rude or yelling at me/.test(a) && !/called in/.test(a), '"called me names" does not hit "someone called in"');
   ok(/complains a coworker was rude/.test(await ask('a customer complains my coworker was rude')), 'a complaint about a coworker still gets the coworker answer');

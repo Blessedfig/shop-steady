@@ -1097,16 +1097,16 @@
   // Round 41 (zv197, zv190; council r85): "Saved by you today (0)" after a refund decision and an owner question read as
   // lost work. Those count too, and are listed (they live on their own pages).
   const otherToday = () => {
-    const day = new Date().toISOString().slice(0, 10),
+    const day = A.isoDay(new Date()),
       me = A.me(),
       hb = (S().handbook || {})[S().site] || {},
-      L = (hb.awayLog || []).filter(x => x.by === me && String(x.at || '').slice(0, 10) === day),
+      L = (hb.awayLog || []).filter(x => x.by === me && A.dayOf(x.at) === day),
       // Dec 27 anchor 10 (a12): a note (a rude customer, a spill) is something that happened, not a decision.
       // A question asked there is already under asks.
       note = x => !x.amt && x.ok == null;
     return {
       // w28 (a12): a rough moment is sent as an ask too; it is counted once, as a thing that happened
-      asks: (A.knowMine ? A.knowMine() : []).filter(a => String(a.at || '').slice(0, 10) === day && !a.rough),
+      asks: (A.knowMine ? A.knowMine() : []).filter(a => A.dayOf(a.at) === day && !a.rough),
       decs: L.filter(x => !note(x)),
       happened: L.filter(x => note(x) && !x.asked),
     };

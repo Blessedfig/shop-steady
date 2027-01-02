@@ -138,7 +138,7 @@ delete global.window;
     t = await p.go('#/easysetup');
     await p.shot('easysetup-' + tag);
     ok(
-      /Two quick answers/.test(t) && /We already connected these/.test(t) && /Only you can do these/.test(t),
+      /Two quick answers/.test(t) && /What comes with the app/.test(t) && /Only you can do these/.test(t),
       tag + ' B. asks two things, shows what is connected and what is the owner’s',
     );
     ok(!/supabase|github|api key|secret/i.test(t), tag + ' B. no setup jargon');
@@ -148,7 +148,9 @@ delete global.window;
       tag + ' B. without a tax rate nothing is set',
     );
     await p.fill('main input[type=number]', '7.25');
-    await p.locator('.easyday', { hasText: 'Mon' }).click();
+    for (const d of ['Tue', 'Wed', 'Thu', 'Fri', 'Sat']) await p.locator('.easyday', { hasText: d }).click();
+    await p.fill('main input[aria-label="Opens"]', '10:00');
+    await p.fill('main input[aria-label="Closes"]', '18:00');
     t = await p.tap('Set it all up');
     const got = await p.evaluate(() => {
       const s = SSApp.state(),

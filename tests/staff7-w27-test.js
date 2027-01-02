@@ -117,7 +117,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await rc.evaluate(d => { d.open = true; });
     // the counter clocks out while the screen is still open
     await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.punches[S.site].find(x => x.id === 'w27me'); if (p) p.out = new Date(Date.now() - 30000).toISOString(); SSApp.save(true); });
-    await rc.locator('input').fill('248'); await rc.locator('button', { hasText: 'Save the recount' }).click(); await page.waitForTimeout(600);
+    // in one go: a late redraw on a busy machine folds the box again between two taps
+    await rc.evaluate(d => { const i = d.querySelector('input'); d.open = true; i.value = '248'; i.dispatchEvent(new Event('input', { bubbles: true })); [...d.querySelectorAll('button')].find(b => /Save the recount/.test(b.textContent)).click(); }); await page.waitForTimeout(600);
     const r = await page.evaluate(() => (SSApp.state().till.sites[SSApp.state().site].sessions.find(x => x.id === 'w27r') || {}).recountOut || null);
     ok(!!(r && r.afterOut), '4. a recount saved after the clock-out is marked (afterOut ' + (r && r.afterOut) + ')');
     await page.evaluate(() => { const s = SSApp.state().till.sites[SSApp.state().site].sessions.find(x => x.id === 'w27r'); delete s.recountOut; s.outTotal = 250; s.diff = 0; SSApp.save(true); });

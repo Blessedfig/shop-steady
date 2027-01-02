@@ -132,11 +132,14 @@
     ['paidHours', /^total (paid )?(hours|hrs)$|^paid hours$/],
     ['unpaidBreak', /^unpaid breaks?( hours)?$/],
     ['rate', /wage rate|hourly (rate|wage)|pay rate|^(wage|rate|hourly)$/],
+    ['wages', /^(est |estimated |total )?(wages|gross pay)$/],
     ['role', /^(role|roles|job|job title|title of job|position|department)$/],
     ['token', /^(token|reference handle|permalink|handle|item id|variant id)$/],
     ['variation', /^(variation name|variation|option value 1|option1 value)$/],
     ['optionValue', /^(option value [23]|option[23] value)$/],
     ['sku', /^(sku|variant sku)$/],
+    ['alertOn', /stock alert enabled|^alert enabled/],
+    ['alertAt', /stock alert|low stock|reorder (point|level|at)|^min(imum)?( stock| quantity| qty)?$|^par( level)?$/],
     ['barcode', /barcode|gtin|\bupc\b|\bisbn\b|\bean\b/],
     ['cost', /unit cost|cost per item|^cost$/],
     ['price', /^(price|variant price|retail price|sale price)$/],
@@ -144,6 +147,8 @@
     ['vendor', /vendor|supplier/],
     ['category', /^(category|categories|reporting category|type|product type|product category)$/],
     ['taxed', /^(taxable|variant taxable)$/],
+    ['author', /^(authors?|book author|written by)$/],
+    ['description', /^(item )?description$/],
     ['orderId', /^(transaction id|order id)$/],
     ['status', /^(financial status)$/],
     ['netSales', /^net sales$/],
@@ -155,7 +160,6 @@
     ['card', /^card$/],
     ['refunded', /^(refunded amount|refunds|returns)$/],
     ['groups', /^(groups?|tags?|segments?)$/],
-    ['notes', /^(memo|notes?|comments?)$/],
     ['points', /points (remaining|balance)/],
     ['hire', /hire date|start date|date hired/],
     ['date', /^(date|day|clock in date|start date|shift date|business date|sales date|created at|in date|work date)$/],
@@ -165,6 +169,8 @@
       'name',
       /^(name|full name|employee|employee name|team member|team member name|staff|staff name|customer|customer name|guest|guest name|who)$/,
     ],
+    // Last, so a heading with a closer meaning keeps it. "what they like", "Favorite authors", "Customer notes".
+    ['notes', /\b(memo|notes?|comments?|remarks?|likes?|interests?|preferences?|favou?rites?|genres?|reads)\b/],
   ];
   const PLAIN = {
     skip: 'Leave out',
@@ -185,6 +191,7 @@
     overtime: 'Overtime hours',
     doubleTime: 'Double-time hours',
     paidHours: 'Paid hours',
+    wages: 'Pay for those hours',
     unpaidBreak: 'Unpaid break',
     item: 'Item name',
     variation: 'Size or kind',
@@ -194,9 +201,12 @@
     price: 'Price',
     cost: 'What it costs you',
     quantity: 'How many you have',
+    alertAt: 'Reorder when this few are left',
     vendor: 'Vendor',
     category: 'Category',
     taxed: 'Taxed or not',
+    author: 'Author',
+    description: 'Description',
     netSales: 'Net sales',
     grossSales: 'Gross sales',
     total: 'Total',
@@ -212,6 +222,7 @@
   function meaning(heading) {
     const w = words(heading);
     if (!w) return 'skip';
+    if (/^\s*tax\s*[-\u2013]\s*\S/i.test(heading)) return 'taxed'; // Square: "Tax - Sales Tax (5.5%)", Y or N for each item
     const m = COLUMNS.find(([, re]) => re.test(w));
     return m ? m[0] : 'skip';
   }
@@ -287,6 +298,35 @@
     const ti = cols.indexOf('title');
     if (ti >= 0) cols[ti] = cols.includes('first') || cols.includes('name') ? 'role' : 'item';
     return { kind: kindOf(cols, body, file, today), heads: rows[at], cols, body, dropped: priv.map(i => rows[at][i]) };
+  }
+
+  // What each kind reads. A column of any other meaning, or a second column of the same one, is left out, and the screen
+  // says so. Times, hours and money totals have several columns for one thing; those count as read.
+  const CLOCKED =
+    'name first last role rate date clockIn clockOut outDate timeCard actual regular overtime doubleTime paidHours unpaidBreak wages';
+  const USES = {
+    team: 'name first last email role rate',
+    hours: CLOCKED,
+    shifts: CLOCKED,
+    items:
+      'item name token variation optionValue sku barcode price cost quantity alertOn alertAt vendor category taxed status author',
+    customers: 'name first last email phone groups notes points token',
+    sales: 'date orderId status netSales grossSales total tax tip cash card refunded',
+  };
+  const MANY = { hours: 1, shifts: 1, sales: 1 };
+  // The columns (by number) that hold something and will not come in.
+  function leftOut(src) {
+    const uses = (USES[src.kind] || '').split(' ');
+    return src.cols
+      .map((c, i) => i)
+      .filter(i => {
+        const c = src.cols[i];
+        if (c === 'never' || !src.body.some(r => r[i])) return false;
+        if (src.kind === 'items' && c === 'taxed') return false; // each tax has its own column
+        if (src.kind === 'items' && c === 'description' && !src.cols.includes('author') && bookNames(src)) return false;
+        if (!uses.includes(c)) return true;
+        return !MANY[src.kind] && !(src.kind === 'customers' && c === 'notes') && src.cols.indexOf(c) !== i;
+      });
   }
 
   // ---------- each kind, as plain records ----------
@@ -368,13 +408,44 @@
         h: h == null ? null : Math.round(h * 100) / 100,
         role: get(r, 'role'),
         rate: rateOf(get(r, 'rate')),
+        pay: numOf(get(r, 'wages')) || null,
       });
     });
     return { cards: out, bad };
   }
 
+  // Square has no author column, so bookstores type the author as the description. Taken only when it reads as a name on a
+  // book's own line; any other description is left out, and the screen says so.
+  const NOT_NAME =
+    /\b(print|paperback|hardcover|hardback|edition|book|books|new|used|signed|copy|series|volume|vol|set|large|small|size|color|gift|stock|sale|special|order)\b/i;
+  const nameLike = s =>
+    s.length <= 60 &&
+    !/\d/.test(s) &&
+    !NOT_NAME.test(s) &&
+    s
+      .split(/\s*(?:,|&|\band\b)\s*/)
+      .every(n =>
+        /^[\p{Lu}][\p{L}.'\u2019-]*( (de|da|du|van|von|der|le|la|el|[\p{Lu}][\p{L}.'\u2019-]*)){1,4}$/u.test(n),
+      );
+  const isBookCode = c =>
+    /^97[89]\d{10}$|^\d{9}[\dX]$/i.test(
+      String(c || '')
+        .replace(/^'/, '')
+        .replace(/[-\s]/g, ''),
+    );
+  // true when most of the descriptions on books are names
+  function bookNames(src) {
+    const get = picker(src.cols),
+      d = src.body.filter(r => get(r, 'description') && isBookCode(get(r, 'barcode')));
+    return d.length > 0 && d.filter(r => nameLike(get(r, 'description'))).length * 2 > d.length;
+  }
+  const USED = /\b(used|second ?hand|pre ?(owned|loved))\b/i;
+  // "Used books", "Used - Good" and "Second-hand" are used. "New and used books" says nothing about this copy.
+  const isUsed = (cat, kinds) => [cat, ...kinds].some(x => USED.test(words(x)) && !/\bnew\b/i.test(x));
   function items(src) {
     const get = picker(src.cols),
+      taxCols = src.cols.map((c, i) => (c === 'taxed' ? i : -1)).filter(i => i >= 0),
+      names = bookNames(src),
       out = [],
       seen = new Set();
     let bad = 0,
@@ -404,16 +475,40 @@
         sku,
         code: /^\d{8,14}$|^\d{9}X$/i.test(code) ? code : '',
         have: have == null ? 0 : Math.max(0, Math.round(have)),
+        blank: have == null, // no count in the file, which is not a count of 0
         below: have != null && have < 0,
+        min: /^(n|no|false)$/i.test(get(r, 'alertOn'))
+          ? 0
+          : Math.min(999, Math.max(0, Math.round(numOf(get(r, 'alertAt')) || 0))),
         price: price != null && price >= 0 ? price : null,
         cost: numOf(get(r, 'cost')),
         vendor: get(r, 'vendor').slice(0, 80),
         cat: get(r, 'category').slice(0, 80),
+        used: isUsed(get(r, 'category'), extra),
       };
-      if (/^(n|no|false)$/i.test(get(r, 'taxed'))) it.tax = false;
+      const taxes = taxCols.map(i => r[i]).filter(Boolean),
+        by =
+          get(r, 'author') ||
+          (names && isBookCode(code) && nameLike(get(r, 'description')) ? get(r, 'description') : '');
+      if (taxes.length && taxes.every(x => /^(n|no|false)$/i.test(x))) it.tax = false;
+      if (by) it.a = by.slice(0, 80);
       out.push(it);
     });
     return { items: out, bad, twice };
+  }
+  // The sales tax rate a file works on: the percent in an item file's tax heading, or sales tax over sales when nearly
+  // every day comes to the same rate (a store with untaxed items has no one rate to read). Null when it can't be told.
+  function taxRate(src) {
+    if (src.kind === 'items') {
+      const r = src.heads.filter((_, i) => src.cols[i] === 'taxed').map(x => /(\d+(?:\.\d+)?)\s*%/.exec(x));
+      return r.length === 1 && r[0] ? +r[0][1] : null;
+    }
+    const days = (src.kind === 'sales' ? sales(src).each : [])
+      .filter(x => x.net > 2000 && x.tax > 0)
+      .map(x => (x.tax / x.net) * 100);
+    if (days.length < 3) return null;
+    const mid = days.slice().sort((a, b) => a - b)[Math.floor(days.length / 2)];
+    return days.filter(x => Math.abs(x - mid) < 0.05).length >= days.length * 0.8 ? Math.round(mid * 100) / 100 : null;
   }
 
   // Customers and sales go to the screens that already bring those in, in the plain columns those screens read.
@@ -421,6 +516,10 @@
   const sheet = rows => rows.map(r => r.map(cell).join(',')).join('\n');
   function customers(src) {
     const get = picker(src.cols),
+      noteCols = src.cols.map((c, i) => (c === 'notes' ? i : -1)).filter(i => i >= 0),
+      // "history" under "what they like" keeps its heading; under "Notes" it needs none
+      noteOf = (r, i) =>
+        !r[i] || /^(memo|notes?|comments?)$/.test(words(src.heads[i])) ? r[i] || '' : src.heads[i] + ': ' + r[i],
       rows = [];
     let nameless = 0;
     src.body.forEach(r => {
@@ -432,10 +531,12 @@
         get(r, 'email'),
         get(r, 'phone'),
         get(r, 'groups'),
-        [get(r, 'notes'), pts ? 'Points at the old system: ' + pts : ''].filter(Boolean).join('. '),
+        ...noteCols.map(i => noteOf(r, i)),
+        pts ? 'Points at the old system: ' + pts : '',
       ]);
     });
-    return { count: rows.length, nameless, csv: sheet([['Name', 'Email', 'Phone', 'Groups', 'Notes'], ...rows]) };
+    const heads = ['Name', 'Email', 'Phone', 'Groups', ...noteCols.map(() => 'Notes'), 'Notes'];
+    return { count: rows.length, nameless, csv: sheet([heads, ...rows]) };
   }
 
   // A line per sale (Square transactions, Shopify orders) or per day, added up into days.
@@ -476,6 +577,7 @@
       money = has('cash') || has('card');
     return {
       days: list,
+      each: list.map(d => days[d]),
       minus: list.filter(d => days[d].net + days[d].tax < 0),
       bad,
       skipped,
@@ -505,6 +607,8 @@
 
   window.SSBringRead = {
     read,
+    leftOut,
+    taxRate,
     team,
     cards,
     items,

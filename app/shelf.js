@@ -1443,7 +1443,10 @@
         );
       } else {
         ch.forEach(x => {
-          if (x.it.inv) x.it.inv.have = x.qty;
+          if (x.it.inv) {
+            x.it.inv.have = x.qty;
+            delete x.it.inv.uncounted;
+          }
           x.it.have = x.qty;
           mark(x.it, true);
         });

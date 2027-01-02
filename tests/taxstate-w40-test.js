@@ -194,8 +194,9 @@ const flat = s =>
   ok(!/Wisconsin|WT-4|Workforce Development/.test(h5), '5. Minnesota: no Wisconsin forms or agencies');
   ok(/Minnesota's minimum wage is \$11\.41 \(\$11\.87 from Jan 1, 2027\)\. Your city may be higher\./.test(h5), "5. Minnesota's minimum wage, city note");
   ok(/your state's withholding form, if it has one\. Send your state's new-hire report .*Minnesota's tax department ↗/.test(h5), "5. the state's form and new-hire report, with its tax department link");
+  // Jan 1 2027: every state's figure is in the app now (US Department of Labor list); Nevada is $12.00
   const h5b = await hire('nevada');
-  ok(/The federal minimum wage is \$7\.25\. Many states and some cities are higher/.test(h5b) && !/Wisconsin/.test(h5b), '5. Nevada: federal minimum, check yours');
+  ok(/Nevada's minimum wage (is|goes to) \$12\.00/.test(h5b) && !/Wisconsin/.test(h5b), "5. Nevada's minimum wage");
   const h5c = await hire('wisconsin');
   ok(/WT-4/.test(h5c) && /Wisconsin's minimum wage is \$7\.25/.test(h5c), '5. Wisconsin keeps its WT-4 and $7.25');
   await shot('taxstate-w40-hire', 'main');

@@ -116,7 +116,7 @@
   const BASEMENT = {any:'Anyone may take customers to the basement and back rooms (timer on).', two:'Take customers down only when two people are working; alone, bring the book up.',
     none:'No customers downstairs: bring the book up.'};
   const WEAPONS = {none:['No weapons in the store','The sign is posted at every entrance.'], owner:['Owner\'s choice only','Staff and customers: no weapons while working here; the owner decides for themselves.'],
-    licensed:['Licensed carry allowed','Anyone with a Wisconsin carry license may carry, concealed. Staff tell the owner if they do.'], unset:['Not decided yet','']};
+    get licensed(){ return ['Licensed carry allowed',(A.taxState && !A.taxState().wi ? 'Anyone with a carry license that counts in your state may carry, where the law allows it.' : 'Anyone with a Wisconsin carry license may carry, concealed.')+' Staff tell the owner if they do.']; }, unset:['Not decided yet','']};
   const FIELDS = [['exits','Exits','Front door; back door to the alley'],['firstAid','First aid kit','Under the counter'],['extinguisher','Fire extinguishers','By the back door and at the basement stairs'],
     ['panic','Panic buttons or alarm','Under the counter; basement stairs'],['cameras','Cameras','Front door, counter, basement stairs (screen at the counter)'],
     ['cashLimit','Most cash in the drawer','$100; extra goes in the drop safe'],['checkin','Who staff text at open and close','The owner'],
@@ -179,7 +179,7 @@
       ...FIELDS.map(([k, t, ph]) => h('label',{class:'f'}, t, h('input',{type:'text', name:k, maxlength:'160', value:P[k] || '', placeholder:'e.g. ' + ph}))),
       h('label',{class:'f'}, 'Basement and back rooms', h('select',{name:'basement'}, h('option',{value:''}, 'Pick one'), Object.entries(BASEMENT).map(([k, t]) => h('option',{value:k, selected:P.basement === k}, t)))),
       h('fieldset',{class:'f'}, h('legend',null, 'Weapons policy' + (isOwner() ? '' : ' (the owner sets this)')),
-        h('p',{class:'small muted'}, 'Your choice. The app doesn\'t recommend one. ', h('a',{href:'#/lesson/protect'}, 'Options and Wisconsin law')),
+        h('p',{class:'small muted'}, 'Your choice. The app doesn\'t recommend one. ', h('a',{href:'#/lesson/protect'}, A.taxState && !A.taxState().wi ? 'Options and the law' : 'Options and Wisconsin law')),
         Object.entries(WEAPONS).map(([k, w]) => h('label',{class:'checkrow'}, h('input',{type:'radio', name:'weapons', value:k, checked:(P.weapons || 'unset') === k, disabled:!isOwner()}), w[0]))),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'adult', checked:!!P.adult}), 'We carry 18+ items'),
       h('label',{class:'f'}, 'Police security walk-through (date, optional)', h('input',{type:'date', name:'police', value:P.police || ''})),
@@ -195,7 +195,7 @@
 
   function signView(v){
     v.classList.add('signview');
-    v.append(head('This store', 'No-weapons sign', 'Wisconsin: at least 5 by 7 inches, in a prominent place near every entrance, where people will see it. Print one per entrance.'));
+    v.append(head('This store', 'No-weapons sign', A.taxState && !A.taxState().wi ? 'This sign is made to Wisconsin\'s size. Your state may want other words or a bigger sign, so look its rule up before you print.' : 'Wisconsin: at least 5 by 7 inches, in a prominent place near every entrance, where people will see it. Print one per entrance.'));
     v.append(h('div',{class:'signsheet'}, h('div',{class:'nosign'},
       h('div',{class:'nosign-ic', 'aria-hidden':'true'}, '🚫'),
       h('div',{class:'nosign-t'}, 'No weapons'),
@@ -206,7 +206,7 @@
   }
 
   // ---------- Incident and trespass log ----------
-  const KINDS = {minor:'Under 18 in the 18+ area', smoke:'Smoking or drugs inside', unruly:'Unruly or threatening', theft:'Theft or suspected theft',
+  const KINDS = {minor:'Under 18 in the 18+ area', smoke:'Smoking or drugs inside', unruly:'Unruly or threatening', hurt:'Someone was hurt', theft:'Theft or suspected theft',
     trespass:'Came back after being told not to', pushback:'Harassment, vandalism or threats against the store', other:'Something else'};
 
   function incView(v){
@@ -291,7 +291,7 @@
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (Array.isArray(t.modules) && !t.modules.includes('staysafe')) t.modules.push('staysafe'); });
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return [];
     const x = X(), out = [];
-    if (x.reports.length) out.push({t:x.reports.length + ' incident report' + (x.reports.length > 1 ? 's' : '') + ' from the team', href:'#/incidents', area:'home'});
+    if (x.reports.length) out.push({t:x.reports.length + ' incident report' + (x.reports.length > 1 ? 's' : '') + ' from the team'+(x.reports.some(r => r.kind === 'hurt') ? ': someone was hurt' : ''), href:'#/incidents', area:'home', first:true});
     if (isOwner() && !x.plan.reviewed) out.push({t:'Make your store safety plan (5 minutes)', href:'#/safetyplan/edit', area:'settings'});
     return out; });
   tick(); window.addEventListener('load', tick); window.addEventListener('hashchange', tick);

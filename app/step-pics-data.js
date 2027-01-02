@@ -1644,8 +1644,12 @@
     'wp-facebook':236, 'wp-fit':244, 'wp-google':284, 'wp-insta':262, 'wp-month':262, 'wp-next':262, 'year-sep.webp':550, 'year-stand.webp':326
   };
   // the pictures for one step of one lesson: those tied to its first words, plus any the step carries itself
+  // round 3 (Jan 1 2027): the filing pictures show last-day-of-the-month dates. A store whose state files on another day, or
+  // on a day the app doesn't know, doesn't see them; a state with no sales tax sees none of the sales tax pictures.
+  const notMine = (lesson, p) => { const A = window.SSApp; if (lesson !== 'salestax' || !A || !A.taxState || A.taxState().wi) return false;
+    return A.noSalesTax && A.noSalesTax() || /^tax-(often|dates)$/.test(p.src) && (A.stateTaxHelp ? A.stateTaxHelp(A.taxState().code) : {}).due !== 'last'; };
   const of = (lesson, step) => { const t = typeof step === 'string' ? step : step.t;
-    return [...(step.pics || []), ...(PICS[lesson] || []).filter(p => t.startsWith(p[0])).map(p => p[1])]; };
+    return [...(step.pics || []), ...(PICS[lesson] || []).filter(p => t.startsWith(p[0]) && !notMine(lesson, p[1])).map(p => p[1])]; };
   const box = p => ({width:/\.webp$/.test(p.src) ? 780 : 600, height:TALL[p.src]});
   window.SSStepPics = {PICS, of, box, file:p => 'art/steps/'+(/\.\w+$/.test(p.src) ? p.src : p.src+'.svg')};
 })();

@@ -51,6 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.getAttribute('main .qs .qstype[data-kind=diner]', 'aria-checked') === 'true', '1. after a redraw: the picked kind is still picked');
   await box().fill('8.25'); await redraw();
   ok(await box().inputValue() === '8.25', '1. after a redraw: the typed rate is still there');
+  await page.locator('main .qs label.checkrow:has-text("Open now") input').check();
   await page.locator('main .qs input[aria-label="Day the store opened"]').fill('2026-11-02');
   await shot('setup-w15-step1');
   await page.locator('main .qs .row .btn', { hasText: 'Next' }).click(); await page.waitForTimeout(300);

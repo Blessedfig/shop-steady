@@ -32,7 +32,7 @@
       .map(x => ({id:x.id, title:'Delivery checked in', body:x.ven+(x.ref ? ' '+x.ref : '')+' is ready for you to finish.', href:'#/receiving'}))},
     drawer: {who:MGR, items:() => { if (!A.drawerOn()) return []; const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
       const allow = st.allow == null ? 5 : st.allow;
-      const first = x => x.recountOut && x.recountOut.was != null ? x.recountOut.was - (x.recountOut.want != null ? x.recountOut.want : x.expected) : 0; // v396: a recount keeps a first count past the limit
+      const first = x => (A.drawerFirstOff && A.drawerFirstOff(x)) || 0; // v396: a recount keeps a first count past the limit
       const dd = x => Math.abs(x.diff) > allow || !(Math.abs(first(x)) > allow) ? x.diff : first(x), off = x => x.closeAt && Math.abs(dd(x)) > allow && !x.note;
       return st.sessions.filter(off).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(dd(x) > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(dd(x)))+(x.recountOut ? ' (then recounted)' : '')+'.', href:'#/till'})); }},
     orders: {who:LEAD, items:() => (window.SSTrace && SSTrace.trouble && A.viewOn('trace') ? SSTrace.trouble() : [])
@@ -85,8 +85,27 @@
   // ---------- alerts with the app closed (Web Push) ----------
   const PUSH_KINDS = [['orders','Each morning: customer orders in trouble (paid and not ordered, late, nobody told them)',LEAD],['pickup','A special order is on the hold shelf',LEAD],['reports','A checklist step reported not done',MGR],['team','A new team post',MGR],['ownerq','Someone needs the owner',MGR],['desk','A question from the counter (the Send to desk button)',MGR]];
   const pushOk = () => !A.demo && A.sb && 'serviceWorker' in navigator && 'PushManager' in window;
-  // Called where the thing happens. Fire and forget: an alert that can't go out never blocks the work.
-  A.pushOut = (kind, title, body, href, to) => { if (!A.demo && A.sb) A.sb.functions.invoke('push-send', {body:{action:'send', kind, title, body, href, to}}).catch(() => {}); };
+  // Called where the thing happens. Fire and forget: an alert that can't go out never blocks the work. The server answers
+  // how many phones it went to (a count, never whose), so the sender can be told when it reached none. null: not known.
+  A.pushOut = (kind, title, body, href, to) => { const p = !A.demo && A.sb ? A.sb.functions.invoke('push-send', {body:{action:'send', kind, title, body, href, to}})
+    .then(r => r && !r.error && r.data && typeof r.data.sent === 'number' ? r.data.sent : null, () => null) : Promise.resolve(null);
+    if (kind === 'ownerq') A.ownerPush = p; return p; };
+  // Round 3 (theo): "the owner gets a ping now" to an owner who never turned alerts on, so nobody was told. This says what
+  // really happened, with words ready to text. Used after a send that can't wait (frontdesk.js, away.js).
+  A.reachOwner = (q, at) => {
+    const aw = ((((S().handbook || {})[site()]) || {}).away) || {}, nm = aw.who && !/@/.test(aw.who) ? aw.who : 'the owner', Nm = nm.charAt(0).toUpperCase()+nm.slice(1);
+    const num = A.textOwnerSay ? A.textOwnerSay().replace(/^Who to text: /, '') : '', words = 'Question at the store, needed today: '+String(q || '').replace(/^TODAY: /, '').slice(0, 300)+' Please answer in the app under Asked of you, or text me back.';
+    const state = h('span',null, Nm+' sees it in the app. It reaches their phone only if they turned phone alerts on.');
+    if (A.ownerPush && at && Date.now() - at < 60000) A.ownerPush.then(n => { if (n === 0) state.textContent = 'No phone alert went out: '+nm+' has no alerts on, and sees it only when they open the app.';
+      else if (n > 0) state.textContent = 'A phone alert went out to the owner or a manager, whoever has alerts on.'; });
+    return h('div',{class:'card soft reachowner'}, h('p',{class:'small'}, h('b',null,'Can\'t wait? Text or call '+nm+' too. '), state), num ? h('p',{class:'small'}, h('b',null,'Who to text: '), num) : null,
+      h('p',{class:'small reachwords'}, '“'+words+'”'), h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(words, e.currentTarget)},'Copy this text'))); };
+  A.phoneAlertsOn = () => { const p = prefs(); return !!(p.push && p.push.length); };
+  // The owner hears about it in the app, once per device, until alerts are on or they say no here.
+  const askAlerts = () => { const p = prefs(), team = (((S().shifts || {}).team || {})[site()] || []).some(x => x.tier !== 'owner' && !x.left);
+    return S().tier === 'owner' && A.myRole === 'owner' && !A.demo && !!A.sb && team && !(p.push && p.push.length) && !p.no; };
+  A.afterAll(() => { if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => askAlerts() ? [{t:'Turn on phone alerts, so your team\'s questions reach you', href:'#/alerts', area:'home', hiddenOk:true}] : []); });
+
   const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
   const enc = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   async function pushSub(){ const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
@@ -126,7 +145,9 @@
     return h('div',{class:'card'}, h('h2',null, on ? 'Phone alerts are on, even with the app closed' : 'Phone alerts with the app closed'),
       h('p',{class:'small muted'}, 'For the few things that can\'t wait. Only you choose them, for this device only.'), ...boxes,
       h('div',{class:'row'}, on ? h('button',{class:'btn quiet',type:'button',onclick:pushOff},'Turn phone alerts off')
-        : h('button',{class:'btn',type:'button',disabled:!pushOk(),onclick:() => pushOn([...pick])},'🔔 Turn on phone alerts')),
+        : h('button',{class:'btn',type:'button',disabled:!pushOk(),onclick:() => pushOn([...pick])},'🔔 Turn on phone alerts'),
+        !on && askAlerts() ? h('button',{class:'btn quiet sm noalerts',type:'button',onclick:() => { put(KEY, Object.assign(prefs(), {no:true})); toast('OK. Today won\'t ask on this device again. Your team is told to text or call you.'); A.route(); }},'Not on this device') : null),
+      on || lv !== 'owner' ? null : h('p',{class:'small'}, 'Until this is on, a question from your team waits in the app until you open it. No email goes out.'),
       pushOk() ? null : h('p',{class:'small muted'}, A.demo ? 'Not in the demo: these need a signed-in login.' : 'This browser can\'t get alerts with the app closed. On iPhone or iPad, add the app to the Home Screen first (Share > Add to Home Screen).'));
   }
 

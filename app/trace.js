@@ -128,9 +128,7 @@
           date: g.date || '',
           state,
           shippedOn: last ? last.date || '' : '',
-          arrivedOn: here.length
-            ? here[0].deliveredOn || String((done && (done.arrivedAt || done.doneAt)) || '').slice(0, 10)
-            : '',
+          arrivedOn: here.length ? here[0].deliveredOn || day(done && (done.arrivedAt || done.doneAt)) : '',
           checkedIn: !!(done && done.status === 'done'),
           eta:
             (last && last.eta) ||
@@ -150,7 +148,13 @@
   }
 
   // ---------- what each customer is waiting for ----------
-  const day = x => String(x || '').slice(0, 10);
+  // the store's own day, not the first ten letters of a saved UTC time (an evening one is tomorrow's date)
+  const local = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const day = x => {
+    const s = String(x || ''),
+      d = s.length > 10 ? new Date(s) : NaN;
+    return isNaN(d) ? s.slice(0, 10) : local(d);
+  };
   function fromPeople(customers) {
     return (customers || []).flatMap(c =>
       (c.orders || []).map(o => {
@@ -182,6 +186,7 @@
           price: +o.price || 0,
           sale: o.sale || '',
           basket: o.basket || null,
+          make: !!o.make, // the shop makes it or sets it aside: nothing to order (round 3)
           group: o.grp || '',
           rec: o,
           c,
@@ -209,8 +214,7 @@
   function closeWant(x, status, why) {
     x.status = status;
     const paid = wantPaid(x);
-    if (paid > 0 && !x.owe)
-      x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
+    if (paid > 0 && !x.owe) x.owe = { amt: paid, why: why || 'the order was stopped', at: local(new Date()) };
   }
   function fromWants(wants) {
     return (wants || []).map(x => ({
@@ -311,7 +315,7 @@
 
   // Everything, joined. data: {customers, wants, lists, groups, receiving, today}
   function gather(data) {
-    const today = data.today || new Date().toISOString().slice(0, 10);
+    const today = data.today || local(new Date());
     const rows = boxLines(data.groups, data.receiving, today);
     const special = fromPeople(data.customers),
       came = fromWants(data.wants).filter(w => ['here', 'told', 'done'].includes(w.stage)),
@@ -334,7 +338,7 @@
     );
     const items = special.concat(lists, wants).filter(x => x.what);
     items.forEach(it => {
-      const l = link(it, rows);
+      const l = it.make ? { row: null, sure: false } : link(it, rows);
       it.row = l.row;
       it.sure = l.sure;
     });
@@ -475,6 +479,25 @@
             : "Add the vendor's order number so this can follow it.",
       );
     }
+    // priya 027: made or set aside here. Never "ordered", so never "nothing shows it was ordered".
+    if (it.make) {
+      const n = /^\d{4}-\d\d-\d\d$/.test(it.needBy || '') ? -gap(it.needBy) : null;
+      return v(
+        n == null || (n > 1 && n <= 3) ? 'amber' : n <= 1 ? 'red' : 'good',
+        'Making it here' +
+          (n == null
+            ? '. No day written down.'
+            : n < 0
+              ? '. It was due ' + nice(it.needBy) + '.'
+              : '. Due ' + (n === 0 ? 'today' : n === 1 ? 'tomorrow' : nice(it.needBy)) + '.'),
+        n != null && n < 0 ? CHECKING : 'We are getting it ready. We will tell you when it is.',
+        n == null
+          ? 'Ask them which day they need it.'
+          : n < 0
+            ? 'Call them, and tap It’s ready when it is.'
+            : 'Tap It’s ready when it is.',
+      );
+    }
     if (paid)
       return v(
         'red',
@@ -496,13 +519,18 @@
       moving = r && (r.state === 'shipped' || r.state === 'delivered');
     return [
       ['Asked', true, it.asked],
-      ['Paid', it.paid > 0, ''],
+      [it.paid > 0 && it.price > it.paid ? 'Deposit paid' : 'Paid', it.paid > 0, ''],
       ['Ordered', !it.hold && (at >= 1 || !!r), it.orderedOn || (r && r.date) || ''],
       ['Shipped', !it.hold && (at >= 2 || !!moving), (moving && r.shippedOn) || ''],
       ['Arrived', at >= 2 || !!(r && r.state === 'delivered'), it.hereOn || (r && r.arrivedOn) || ''],
       ['Told', at >= 3, it.toldOn],
       ['Picked up', at >= 4, it.doneOn],
-    ].filter(s => !(it.hold && (s[0] === 'Ordered' || s[0] === 'Shipped')));
+    ]
+      .filter(s => !(it.hold && (s[0] === 'Ordered' || s[0] === 'Shipped')))
+      .filter(s => !(it.make && s[0] === 'Shipped'))
+      .map(s =>
+        !it.make ? s : s[0] === 'Ordered' ? ['Making', at >= 2, ''] : s[0] === 'Arrived' ? ['Ready', s[1], s[2]] : s,
+      );
   }
   // One order of several books, at a glance: "did we order all four?" gets one line, then every book and where it is.
   function glance(xs) {
@@ -525,6 +553,7 @@
         return it.ref || it.phoned
           ? ['ordered', 'Ordered' + (it.due ? ', due ' + nice(it.due) : '')]
           : ['no', 'Marked as ordered, but no order number'];
+      if (it.make) return ['ordered', 'Making it here'];
       return [
         'no',
         it.basket ? (it.basket.mail ? 'Emailed, no order number yet' : 'In a basket, not paid for') : 'Not ordered',
@@ -1198,14 +1227,32 @@
   W.SSTrace.open = () => waiting(all());
   W.SSTrace.card = itemCard;
   A.closeWant = closeWant; // jot.js, wantbook.js: a request stopped with money on it
+  // not ready yet, and promised for today or tomorrow: "Denise, gift basket, due tomorrow"
+  const soonDue = (xs, t0, t1) =>
+    xs
+      .filter(
+        x => x.kind === 'special' && ['asked', 'ordered'].includes(x.stage) && (x.needBy === t0 || x.needBy === t1),
+      )
+      .sort((a, b) => a.needBy.localeCompare(b.needBy));
+  const dueSay = (x, t0) =>
+    (x.who || 'No name').trim() + ', ' + x.what + ', due ' + (x.needBy === t0 ? 'today' : 'tomorrow');
   W.SSTrace.trouble = trouble; // notify.js: an alert on this device
   if (W.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {
       if (!isMgr()) return [];
       const sales = W.SSSaleAsk ? W.SSSaleAsk.waiting().length : 0;
-      const n = trouble().filter(x => !elsewhere(x) && (x.kind === 'special' || x.row)).length;
+      const t0 = A.isoDay(new Date()),
+        t1 = new Date(Date.parse(t0) + DAY).toISOString().slice(0, 10),
+        soon = soonDue(waiting(all()), t0, t1),
+        named = new Set(soon.map(x => x.id));
+      const n = trouble().filter(x => !elsewhere(x) && !named.has(x.id) && (x.kind === 'special' || x.row)).length;
       const need = t => ({ t, href: '#/trace', area: 'stock' });
+      // priya 069: an order due tomorrow was "1 customer order in trouble", last on the list. Name them, first on Today.
       return [
+        ...soon.slice(0, 3).map(x => Object.assign(need(dueSay(x, t0)), { first: true, urgent: true })),
+        soon.length > 3
+          ? Object.assign(need(soon.length - 3 + ' more customer orders due by tomorrow'), { first: true })
+          : null,
         n
           ? need(
               n +

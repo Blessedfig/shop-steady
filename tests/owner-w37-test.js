@@ -162,7 +162,7 @@ const src = f => fs.readFileSync(path.join(ROOT, 'app', f), 'utf8');
       SSApp.quickStartLeft = q;
       return { a: a.t, c: c.t, alt: c.alt && c.alt[0] };
     });
-    ok(r.a === 'Connect Shopify', '5. a new store, register not said: "' + r.a + '"');
+    ok(r.a === 'Which register do you use?', '5. a new store, register not said: "' + r.a + '"');
     ok(r.c === 'Get your store running' && r.alt === 'Use Shopify? Connect it', '5. "nothing yet / another register": "' + r.c + '" (' + r.alt + ')');
   });
 

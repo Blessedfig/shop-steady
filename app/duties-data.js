@@ -37,6 +37,7 @@
     trh:{t:'DATCP: tourist rooming house licenses run to June 30', u:'https://datcp.wi.gov/Pages/Programs_Services/TouristRoomingHouses.aspx'},
     atcp72:{t:'ATCP 72.24: guest register with the guest\'s full name, phone, mailing address or email, stay dates and number of guests, kept 3 years', u:'https://docs.legis.wisconsin.gov/code/admin_code/atcp/055/72'},
     food:{t:'DATCP: retail food licenses run July 1 to June 30', u:'https://datcp.wi.gov/Pages/Programs_Services/RestaurantsCatering.aspx'},
+    nec27:{t:'IRS Publication 15 (2027): the 1099 line is $2,100 for 2027 payments', u:'https://www.irs.gov/publications/p15'},
     nec:{t:'IRS: Form 1099-NEC to the person and the IRS by January 31', u:'https://www.irs.gov/forms-pubs/about-form-1099-nec'},
     w2:{t:'IRS: W-2 to employees and SSA by January 31', u:'https://www.irs.gov/forms-pubs/about-form-w-2'},
     f941:{t:'IRS: Form 941 due the last day of the month after each quarter', u:'https://www.irs.gov/forms-pubs/about-form-941'},
@@ -64,7 +65,8 @@
   // Which day of the month after the period: 'last' (Wisconsin's usual rule) or a day number (Wisconsin early monthly filers
   // and Texas: the 20th). Each state sets its own, so outside Wisconsin there are no dates until the owner picks the day.
   const SALES = (y, c) => { const day = c.salesDay; if (!day) return [];
-    return (c.salesTax === 'year' ? [1] : c.salesTax === 'half' ? [1,7] : c.salesTax === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10])
+    const f = c.salesFreq || c.salesTax; // salesFreq: the guess every screen shares until the owner answers
+    return (f === 'year' ? [1] : f === 'half' ? [1,7] : f === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10])
       .map(m => y+'-'+String(m).padStart(2,'0')+'-'+String(day === 'last' ? new Date(y, m, 0).getDate() : Math.min(+day, new Date(y, m, 0).getDate())).padStart(2,'0')); };
 
   const DUTIES = [
@@ -89,7 +91,7 @@
       steps:['Open Bills and accounts.','Pay anything due this week that isn\'t on AutoPay.','Press "I paid this" so the forecast stays true.'], href:'#/bills'},
     {id:'orders', area:'store', every:'week', due:{wd:1}, t:'Order day: reorders and customers\' special orders', level:'half', show:c => c.sells,
       why:'One sitting a week means bigger orders, fewer shipping charges, and no customer\'s book forgotten.',
-      auto:'"To buy" builds one list per vendor from what sold, what\'s low and what customers asked for.', next:'Placing orders stays yours: vendors have no ordering API the app may use, and the app never buys.',
+      auto:'"To buy" builds one list per vendor from what sold, what\'s low and what customers asked for.', next:'Placing orders stays yours, on each vendor\'s own site. The app never buys.',
       steps:['Open the Running order list.','Go vendor by vendor; order on their site.','Mark each list ordered.'], href:'#/tobuy'},
     {id:'customers', area:'store', every:'week', due:{wd:2}, t:'Customers: call back, hold-shelf, special orders that are late', level:'half', show:c => c.sells,
       why:'A customer who hears from you before they have to ask comes back.',
@@ -131,11 +133,11 @@
       why:'Same as federal, for the state: Wisconsin wants estimates when you\'ll owe $500 or more.',
       auto:'Recording it on Owner pay ticks this.', next:'My Tax Account can schedule payments ahead: set all four once a year.',
       steps:['Log in to My Tax Account.','Pay Form 1-ES estimated tax.','Record it on Owner pay.'], href:'#/ownerpay', url:'https://tap.revenue.wi.gov/mta/', urlT:'WI DOR: My Tax Account', src:['wiEst']},
-    {id:'salestax', area:'taxes', every:'quarter', dates:SALES, t:'Sales tax return', level:'half', show:c => c.sells && c.wi !== false,
+    {id:'salestax', area:'taxes', every:'quarter', dates:SALES, t:'Sales tax return', level:'half', show:c => c.sells && !c.noTax && c.wi !== false,
       why:'File on time even with nothing to report: a missing return gets an estimated bill and a penalty.',
       auto:'Shopify\'s reports have the numbers. If Shopify already files your return, mark it under Your answers and this becomes "check it went in".', next:'Shopify no longer takes new stores for automated sales tax filing. Plan to file the return yourself or pay a filing service. If Shopify files for you now, check in Shopify which return is its last.',
       steps:['Shopify > Analytics > Taxes for the period.','Log in to My Tax Account; file the sales and use tax return.','Pay what you collected; save the confirmation.'], href:'#/books', url:'https://tap.revenue.wi.gov/mta/', urlT:'WI DOR: My Tax Account', src:['wiSales','wiAnnual','wiFreq']},
-    {id:'salestaxother', area:'taxes', every:'quarter', dates:SALES, t:'Sales tax return', level:'half', show:c => c.sells && c.wi === false,
+    {id:'salestaxother', area:'taxes', every:'quarter', dates:SALES, t:'Sales tax return', level:'half', show:c => c.sells && !c.noTax && c.wi === false,
       why:'Your state sets the due date. File on time even with nothing to report: many states want a return either way.',
       auto:'Your store\'s sales reports have the numbers. The dates here follow the due day under Your answers.', next:'Look your due day up in your state sales tax account and pick it under Your answers. A filing service can file for you.',
       steps:['Open your sales tax report for the period.','Log in to your state sales tax account and file the return.','Pay what you collected; save the confirmation.'], href:'#/books'},
@@ -148,7 +150,7 @@
     {id:'necs', area:'taxes', every:'year', dates:y => [y+'-01-31'], t:'1099-NEC forms to people you paid', level:'half', show:() => true,
       why:'Anyone not on payroll you paid enough by cash, check or bank transfer ($2,000 for 2026 payments, $2,100 for 2027, federal; Wisconsin $600; other states set their own) must get one. The IRS penalty for a late or missing form due in 2027 is $60 to $340 each.',
       auto:'Tax year lists who you paid and how much.', next:'IRS IRIS (free) e-files 1099s; the app can make the file. Not built yet.',
-      steps:['Tax year > people you paid.','Ask for a W-9 from each one over the limit.','Get your IRS IRIS access code (a TCC) well before January, then file there and send each person their copy.','Paid $2,000 or more in rent ($2,100 from 2027) straight to a landlord who isn\'t a corporation? That goes on Form 1099-MISC, not 1099-NEC. (Wisconsin\'s limit is $600.) Paid through a property manager? You usually don\'t file one.'], href:'#/books', src:['nec']},
+      steps:['Tax year > people you paid.','Ask for a W-9 from each one over the limit.','Get your IRS IRIS access code (a TCC) well before January, then file there and send each person their copy.','Paid $2,000 or more in rent ($2,100 from 2027) straight to a landlord who isn\'t a corporation? That goes on Form 1099-MISC, not 1099-NEC. (Wisconsin\'s limit is $600.) Paid through a property manager? You usually don\'t file one.'], href:'#/books', src:['nec','nec27']},
     {id:'w2', area:'people', every:'year', dates:y => [y+'-01-31'], t:'W-2s to employees', level:'half', show:c => c.staff,
       why:'Employees need them to file; the payroll service usually does it.', auto:'Payroll has the year\'s wages.', next:'A payroll service files W-2s by itself.',
       steps:['Confirm your payroll service sent W-2s.','Or file on SSA Business Services Online, and send your state its copy if it wants one. In Wisconsin, send W-2s to the Department of Revenue by the same date; you can enter them with the yearly WT-7 form in My Tax Account.'], href:'#/payroll', src:['w2']},

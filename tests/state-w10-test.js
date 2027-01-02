@@ -32,6 +32,7 @@ const ok = T.ok;
   await t.p.locator('input[aria-label="Sales tax rate (%), optional"]').fill('7.5');
   // round 24: a new store picks its kind before Next
   await t.p.locator('.qs .qstype[data-kind=bookstore]').click();
+  await t.p.locator('.qs .qsopen input[value=yes]').check(); // Jan 1: "Are you open yet?" is asked before Next
   await t.p.locator('.qs .row .btn:has-text("Next")').click(); await t.p.waitForTimeout(800);
   let r = await t.p.evaluate(() => ({ code: SSApp.taxState().code, rate: SSApp.storeTax() }));
   ok(r.code === 'OH' && r.rate === 7.5, '1. while the facts load: Ohio and 7.5% show at once (' + JSON.stringify(r) + ')');
@@ -40,7 +41,8 @@ const ok = T.ok;
   ok(facts.some(x => x.key === 'business.state' && x.val === 'OH'), '1. the state reaches the server once the facts are in');
   ok(r.code === 'OH' && r.rate === 7.5, '1. and stays Ohio, 7.5% (' + JSON.stringify(r) + ')');
   await t.p.evaluate(() => { location.hash = '#/x'; location.hash = '#/money'; }); await t.p.waitForTimeout(2800);
-  const m = await t.p.locator('main').innerText();
+  // (the welcome card's own list of every state is not a claim about this one)
+  const m = await t.p.evaluate(() => { document.querySelectorAll('main select.sitestate').forEach(x => x.remove()); return document.querySelector('main').innerText; });
   ok(!/Wisconsin|5\.5%/.test(m), '1. Money: no Wisconsin 5.5%');
   ok(await t.p.evaluate(() => SSApp.daySales.storeTaxPct(SSApp.state().site)) === 7.5, '1. Today\'s sales uses the 7.5% typed in Quick start');
   ok(!t.errs.length, '1. no page errors ' + t.errs.join(' | '));
@@ -79,10 +81,10 @@ const ok = T.ok;
   const sa = await page.locator('.setaside').innerText();
   ok(/Texas due /.test(sa) || /due [A-Z][a-z]{2} 20/.test(sa), '5. Texas: a due date (the 20th)');
   ok(await page.locator('.setaside a[href="https://comptroller.texas.gov/taxes/sales/"]').count() === 1 && /checked Dec 25, 2026/.test(sa), '5. with its source and the check date');
-  // Ohio's 23rd was added in wave 12 (owed-w12-test); Michigan stays unchecked
-  await page.evaluate(() => SSApp.facts.set('business.state', 'MI'));
+  // Ohio's 23rd was added in wave 12 (owed-w12-test); Kansas stays unchecked
+  await page.evaluate(() => SSApp.facts.set('business.state', 'KS'));
   await go('#/money', 2800);
-  ok(/Due day: check Michigan's site/.test(await page.locator('.setaside').innerText()), '5. Michigan (not checked): "check Michigan\'s site"');
+  ok(/Due day: check Kansas's site/.test(await page.locator('.setaside').innerText()), '5. Kansas (not checked): "check Kansas\'s site"');
   await page.evaluate(() => SSApp.facts.set('business.state', 'TX'));
 
   // 3. no Wisconsin for Texas

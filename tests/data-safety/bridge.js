@@ -2,13 +2,14 @@
 // Every request runs as the signed-in person (role authenticated + request.jwt.claims), so Row Level Security and
 // the app's SQL functions behave as they do live.
 const { Pool } = require(process.env.PG_MODULE || 'pg');
-const REF = 'rtgpxuiwcdfdpnepfnoy', SUPA = 'https://' + REF + '.supabase.co';
+const REF = process.env.BRIDGE_REF || 'rtgpxuiwcdfdpnepfnoy', SUPA = 'https://' + REF + '.supabase.co';
 const pool = new Pool({host:'127.0.0.1', port:54330, user:'postgres', database:process.env.PGDATABASE || 'postgres', max:8});
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const USERS = {'owner@test.local':'00000000-0000-0000-0000-00000000000a', 'mgr@test.local':'00000000-0000-0000-0000-00000000000b', 'staff@test.local':'00000000-0000-0000-0000-00000000000c'};
 const jwt = email => b64({alg:'HS256', typ:'JWT'}) + '.' + b64({sub:USERS[email], email, role:'authenticated', aal:'aal1', exp:Math.floor(Date.now()/1000) + 3600, aud:'authenticated', session_id:'s-'+email}) + '.sig';
 const session = email => ({access_token:jwt(email), token_type:'bearer', expires_in:3600, expires_at:Math.floor(Date.now()/1000) + 3600, refresh_token:'r|' + email,
   user:{id:USERS[email], email, aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:Object.assign({}, meta[email]), factors:[]}});
+const SERVICE = 'service-role'; // a server function calling with the store's secret key (tests/newstore)
 const meta = {}; // user_metadata per login (e.g. password_set), kept while this process runs
 const fnCache = {};
 async function fnInfo(name){
@@ -39,8 +40,8 @@ function cols(sel){ if (!sel || sel === '*' || /[()]/.test(sel)) return '*'; ret
 function orderOf(o){ if (!o) return ''; return ' order by ' + o.split(',').map(x => { const [c, d, n] = x.split('.'); return ident(c) + (d === 'desc' ? ' desc' : ' asc') + (n === 'nullslast' ? ' nulls last' : n === 'nullsfirst' ? ' nulls first' : ''); }).join(','); }
 async function asUser(email, fn){
   const c = await pool.connect();
-  try { await c.query('begin'); await c.query(email ? 'set local role authenticated' : 'set local role anon');
-    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(email ? {sub:USERS[email], email, role:'authenticated', aal:'aal1'} : {role:'anon'})]);
+  try { await c.query('begin'); await c.query(email === SERVICE ? 'set local role service_role' : email ? 'set local role authenticated' : 'set local role anon');
+    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(email === SERVICE ? {role:'service_role'} : email ? {sub:USERS[email], email, role:'authenticated', aal:'aal1'} : {role:'anon'})]);
     const r = await fn(c); await c.query('commit'); return r; }
   catch(e){ await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); }
 }
@@ -54,7 +55,7 @@ async function handle(route){
   if (state.offline) return route.abort('internetdisconnected');
   if (state.slow) await new Promise(r => setTimeout(r, state.slow));
   const auth = (req.headers()['authorization'] || '').replace(/^Bearer /, '');
-  let email = null; try { const pl = JSON.parse(Buffer.from(auth.split('.')[1], 'base64url').toString()); email = pl.email || null; } catch(e){}
+  let email = null; try { const pl = JSON.parse(Buffer.from(auth.split('.')[1], 'base64url').toString()); email = pl.email || (pl.role === 'service_role' ? SERVICE : null); } catch(e){}
   let body = null; try { body = req.postData() ? JSON.parse(req.postData()) : null; } catch(e){ body = null; }
   try {
     if (p.startsWith('/auth/v1/')){
@@ -147,4 +148,4 @@ async function signIn(page, email, hash = '#/home'){
   });
 }
 const q = (sql, v) => pool.query(sql, v);
-module.exports = {attach, newDevice, signIn, session, q, log, state, storage, pool, REF, SUPA};
+module.exports = {handle, USERS, meta, attach, newDevice, signIn, session, q, log, state, storage, pool, REF, SUPA};

@@ -25,6 +25,8 @@
   // These depend on the store, so they start unticked: a new owner says yes to each one on purpose.
   const YOUR_CALL = ['bathroom', 'giftwrap', 'check', 'job', 'coupon', 'cod', 'holds', 'returns', 'agecontent'];
   // Rules worded for one kind of store or one state are left out where they would be wrong.
+  // steps for a register with a screen and an online store: unticked for a store that has neither (ruth, a plain cash register)
+  const COMPUTER = ['registerdown', 'webreturn'];
   function ruleList(rules, have, skipped, o) {
     return rules
       .filter(r => !have.includes(r[0]) && !(skipped || {})[r[0]])
@@ -37,7 +39,8 @@
         you: r[3],
         store: r[4],
         broken: r[5],
-        on: !YOUR_CALL.includes(r[0]),
+        on: !YOUR_CALL.includes(r[0]) && !(o.till && COMPUTER.includes(r[0])),
+        on0: !(o.till && COMPUTER.includes(r[0])),
       }));
   }
   const weekOf = (days, from, to) => Object.fromEntries(DAYS.map(([d]) => [d, days.includes(d) ? [from, to] : null]));
@@ -92,7 +95,9 @@
       line: 'Opening and closing lists show at the right time, and the schedule knows your open days.',
       already: Object.values(fact('hours.week') || {}).some(Boolean), // w22: regular closed days alone are not hours
       ready: () =>
-        ask.days.length && ask.from < ask.to ? '' : 'Pick your open days, with closing time after opening.',
+        ask.days.length && ask.from && ask.to && ask.from < ask.to
+          ? ''
+          : 'Pick your open days and hours, with closing time after opening.',
       run: async () => {
         const w = weekOf(ask.days, ask.from, ask.to);
         if (A.facts && (A.demo || A.facts.ready())) await A.facts.set('hours.week', w);
@@ -118,7 +123,8 @@
         id: 'rules',
         t: picked.length + ' store rules, each with the reason',
         line: 'Late, sick, drawer counts, an upset customer, an injury, a dead register. Your team gets your answer, not a guess.',
-        already: !rules.length,
+        // only the ones stores differ on are left (they start unticked): not a "0 store rules" line to set up
+        already: rules.every(r => YOUR_CALL.includes(r.sid) || !r.on0),
         done: 'Your store rules are written.',
         ready: () => (picked.length ? '' : 'Tick at least one rule, or untick this line.'),
         run: async () => {
@@ -153,7 +159,8 @@
         },
       });
     }
-    const shut = own(own(own(S(), 'shifts'), 'closed'), site());
+    // read only: making an empty schedule here (an owner who skipped "You" has none yet) left Today blank
+    const shut = ((S().shifts || {}).closed || {})[site()] || {};
     const days = closedDays(isoDay(new Date())).filter(([d]) => !shut[d]);
     list.push({
       id: 'closed',
@@ -161,7 +168,9 @@
       line: days.map(([d, n]) => n + ' (' + A.fmtDate(d) + ')').join(', ') + '.',
       already: !days.length,
       run: async () => {
-        days.forEach(([d]) => (shut[d] = true));
+        if (W.SSShifts && W.SSShifts.ensure) await W.SSShifts.ensure();
+        const now = own(own(own(S(), 'shifts'), 'closed'), site());
+        days.forEach(([d]) => (now[d] = true));
         return { k: 'closed', days: days.map(x => x[0]) };
       },
     });
@@ -211,7 +220,7 @@
       },
       {
         t: 'Claude, up to your plan’s monthly amount',
-        line: 'It reads receipts, answers questions and drafts overnight. No key and no separate bill. If it runs out, every screen has a by-hand way.',
+        line: 'It reads receipts, answers questions and writes drafts for you. No key and no separate bill. If it runs out, every screen has a by-hand way.',
         ok: has('ai'),
       },
       books() && {
@@ -219,7 +228,15 @@
         line: 'Titles, covers and ISBNs come from Google Books and Open Library. No account needed.',
         ok: true,
       },
-      { t: 'Phone alerts', line: 'Each person turns them on with one tap on their own phone.', ok: true },
+      {
+        t: 'Phone alerts',
+        line: pushOn()
+          ? 'On for this device. Each person turns them on for their own phone.'
+          : 'Off on this device. Turn them on, or your team’s questions wait in the app until you open it.',
+        ok: pushOn(),
+        href: '#/alerts',
+        go: 'Turn on alerts',
+      },
       {
         t: 'Order copies by email',
         line: has('email_orders')
@@ -229,15 +246,17 @@
       },
     ].filter(Boolean);
   }
+  const pushOn = () => !!(A.phoneAlertsOn && A.phoneAlertsOn());
   const MARK = { true: ['✅', 'done'], false: ['🛠️', 'not on yet'], null: ['⏳', 'checking'] };
 
   // ---------- the screen ----------
+  const typedHours = {}; // {site: {days, from, to}}: days and hours picked and not yet saved, kept when a sync redraws
   function view(v) {
     v.append(
       head(
         'Owner · ' + A.site().name,
         'Set it up for me',
-        'Two quick answers, then one tap puts in the rules a working store runs on. You can change or undo any of it.',
+        'A quick answer or two, then one tap puts in the rules a working store runs on. You can change or undo any of it.',
       ),
     );
     if (!isOwner()) return v.append(A.needLevel('owner', 'Setting up the store'));
@@ -247,16 +266,14 @@
     const rules = R
       ? ruleList(R.RULES, have, hb.rulesSkip, {
           books: books(),
+          till: !!(A.registerPicked && A.registerPicked() && A.usesShopify && !A.usesShopify()),
           // wave 10 (zv331 #3): Wisconsin rules only for a store saved as in Wisconsin (no default state)
           state: A.taxState && A.taxState().wi ? 'WI' : '',
         })
       : [];
-    const ask = {
-      days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
-      from: '10:00',
-      to: '18:00',
-      tax: String(A.storeTax() ?? ''),
-    };
+    // hours are asked, never guessed: a cafe does not open at 10
+    const ask = (typedHours[site()] = typedHours[site()] || { days: [], from: '', to: '' });
+    ask.tax = String(A.storeTax() ?? '');
     const off = new Set();
     const main = h('div', { class: 'grid' });
     const ours = h('div', { class: 'card' });
@@ -335,7 +352,7 @@
       if (need('hours')) {
         const time = (k, label) => {
           const i = h('input', { type: 'time', value: ask[k], 'aria-label': label });
-          i.addEventListener('change', () => (ask[k] = i.value));
+          i.addEventListener('input', () => (ask[k] = i.value));
           return h('label', { class: 'f' }, label, i);
         };
         box.append(
@@ -383,7 +400,7 @@
           h(
             'p',
             { class: 'small muted' },
-            'State plus county or city. It is on an old receipt or your seller’s permit papers.',
+            'The whole rate: your state’s, plus a county or city part if you have one. It is on an old receipt or your seller’s permit papers.',
           ),
           // wave 9 (zv323): a starting point the owner confirms; it fills the box, nothing is saved yet
           // taxSuggest is null for a state with no sure rate; '' so append doesn't print "null"
@@ -473,8 +490,9 @@
           h('span', null, h('span', { class: 'muted' }, r.area + ': '), r.rule),
         );
       };
-      const yes = rules.filter(r => !YOUR_CALL.includes(r.sid)),
-        call = rules.filter(r => YOUR_CALL.includes(r.sid));
+      const mine = r => YOUR_CALL.includes(r.sid) || !r.on0,
+        yes = rules.filter(r => !mine(r)),
+        call = rules.filter(mine);
       return h(
         'details',
         { class: 'small' },
@@ -491,12 +509,22 @@
     function drawOurs(st) {
       const rows = supplied(st);
       ours.replaceChildren(
-        h('h2', null, otherStore() || A.demo ? 'We already connected these' : 'What the app runs on'),
+        h(
+          'h2',
+          null,
+          otherStore() || A.demo
+            ? rows.every(r => r.ok)
+              ? 'We already connected these'
+              : 'What comes with the app'
+            : 'What the app runs on',
+        ),
         h(
           'p',
           { class: 'small muted' },
           otherStore() || A.demo
-            ? 'They come with your plan. You need no account with any of them.'
+            ? rows.every(r => r.ok)
+              ? 'They come with your plan. You need no account with any of them.'
+              : 'The ones with ✅ work now. The rest are not on yet, and the store works without them.'
             : 'You run the home store, so its keys are yours: Finish setup has the steps. Other stores never see those steps.',
         ),
         h(
@@ -510,7 +538,13 @@
               h('span', { 'aria-hidden': 'true' }, ic + ' '),
               h('b', null, r.t),
               h('span', { class: 'sr' }, ' (' + word + ')'),
-              h('div', { class: 'small' }, r.line),
+              r.ok === false && !r.href ? h('b', { class: 'small noton' }, ' Not on yet.') : null,
+              h(
+                'div',
+                { class: 'small' },
+                r.line,
+                r.href && !r.ok ? [' ', h('a', { href: r.href }, r.go + ' ›')] : null,
+              ),
             );
           }),
         ),
@@ -527,6 +561,9 @@
   }
 
   function yours() {
+    // a team or a register the owner already gave is not asked for again
+    const hasTeam = A.teamNow && A.teamNow().some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n)),
+      hasRegister = A.registerPicked && A.registerPicked();
     const row = (t, line, href, act) =>
       h('li', null, h('b', null, t), h('div', { class: 'small' }, line), h('a', { class: 'btn ghost sm', href }, act));
     return h(
@@ -541,18 +578,22 @@
       h(
         'ul',
         { class: 'plainlist' },
-        row(
-          'Say what rings up your sales',
-          'Shopify asks you to approve once. With no register, ring up sales right here.',
-          '#/register',
-          'Pick it',
-        ),
-        row(
-          'Add your team',
-          'A name and a PIN each, so they can clock in on the store tablet.',
-          '#/team',
-          'Add people',
-        ),
+        hasRegister
+          ? null
+          : row(
+              'Say what rings up your sales',
+              'Shopify asks you to approve once. With no register, ring up sales right here.',
+              '#/register',
+              'Pick it',
+            ),
+        hasTeam
+          ? null
+          : row(
+              'Add your team',
+              'A name and a PIN each, so they can clock in on the store tablet.',
+              '#/team',
+              'Add people',
+            ),
         row(
           'Coming from another system?',
           'Drop in the file it gives you: team, shifts, hours, customers, items or sales.',
@@ -585,7 +626,6 @@
   });
   if (A.addScreenTips)
     A.addScreenTips({
-      easysetup:
-        'Answer the two questions, untick what you don’t want, then tap Set it all up. Undo is on the same screen.',
+      easysetup: 'Answer what it asks, untick what you don’t want, then tap Set it all up. Undo is on the same screen.',
     });
 })();

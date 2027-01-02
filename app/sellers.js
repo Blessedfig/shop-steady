@@ -376,7 +376,7 @@
             h(
               'span',
               { class: 'small muted' },
-              (o.cost != null
+              (o.cost != null && !LO.ownAccounts(doc().set)
                 ? 'Would be ' +
                   money(o.cost) +
                   (o.margin != null ? ', ' + Math.round(o.margin * 100) + '% margin' : '') +
@@ -386,7 +386,7 @@
                 o.why,
             ),
           ),
-          isMgr()
+          isMgr() && !o.wait
             ? btn('We have this account now', () => {
                 const c = doc().set.channels;
                 c[o.id] = Object.assign({}, c[o.id], { open: true, why: '' });

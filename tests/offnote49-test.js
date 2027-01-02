@@ -35,7 +35,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main button', { hasText: 'Save note' }).click(); await page.waitForTimeout(500);
   t = await page.locator('main .tillresult').innerText();
   ok(!/Please explain/.test(t) && /✓ Your note: Gave change/.test(t), 'after the note it shows the note and stops asking');
-  ok(/The owner's rule: .*off by more than \$5/.test(await page.locator('main .tillresult .drawrule').innerText()), 'the drawer rule itself is shown, not a link to the general list');
+  ok(/Starter rule: .*off by more than \$5/.test(await page.locator('main .tillresult .drawrule').innerText()), 'the drawer rule itself is shown, not a link to the general list');
   const ds = await page.evaluate(() => { const S = SSApp.state(); const st = S.till.sites[S.site]; const now = new Date().toISOString(); st.sessions = [{ id: 'o2', who: 'Tess', closeAt: now, diff: -6, staffNote: 'Gave change for a $20 as a $10 maybe' }];
     const p = { who: 'Tess', start: now.slice(0, 10), track: 'week' }; return SSApp.runWeek && SSApp.runWeek.drawerStats ? JSON.stringify(SSApp.runWeek.drawerStats(p)) : 'none'; });
   ok(/"told":1/.test(ds), 'a note written after Finish (staffNote) counts as explained: ' + ds);

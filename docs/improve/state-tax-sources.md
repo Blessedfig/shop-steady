@@ -74,6 +74,8 @@ The day is the day of the month after the filing period (monthly, quarterly or y
 | ME | 15th | https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates | "Returns are due no later than the 15th of the month" after the period |
 | MN | 20th (yearly: Feb 5) | https://www.revenue.state.mn.us/sales-tax-return-filing-due-dates | table of due dates: "December 2026 (monthly and quarterly)" due January 20, 2027; "Annual (calendar year 2026)" due February 5, 2027; "May 2026" due June 22, 2026 (a weekend moves it). Checked 2026-12-31 (fixw40, r01) |
 | IL | 20th | https://tax.illinois.gov/research/taxinformation/sales/rot.html | "A monthly return is due the 20th day of the month following the month"; "A quarterly return is due the 20th day of the month following the quarter"; "An annual return is due January 20th of the year following". Checked 2026-12-31 (fixw40, r03) |
+| IA | last day | https://www.legis.iowa.gov/docs/iac/chapter/12-13-2023.701.202.pdf (Iowa Administrative Code rule 701-202.1, the Department of Revenue's rule) | monthly: "on or before the last day of the month following the end of the month in which the tax was collected"; yearly: "on or before January 31 for the prior calendar year"; monthly when "$1,200 or more in sales or use tax per calendar year" is owed, else at least yearly. No quarterly filing in the rule. Checked 2027-01-01. The department's own page (revenue.iowa.gov, Filing Frequency & Return Due Dates) opened without its dates; re-check there |
+| MI | 20th (yearly: Feb 28) | https://www.michigan.gov/taxes/business-taxes/sales-use-tax | monthly "20th of the following month"; quarterly "20th of the month after the quarter ends"; yearly "February 28, the following calendar year". Checked 2027-01-01 |
 | OH | 23rd | https://codes.ohio.gov/oac/5703-9-13 (Ohio Administrative Code rule 5703-9-13, the Department of Taxation's rule; PDF dated May 5, 2022) | returns "must be filed on or before the twenty-third day of the month following the end of the reporting period"; quarterly and semiannual periods use the same day. Checked 2026-12-26 (tax.ohio.gov could not be reached from here; re-check there) |
 
 Dec 27 (anchor 16, a01): a playtest read "Jan 25" for Ohio's Jul–Dec 2026 return as wrong. The day is right: the 23rd (same source, rule 5703-9-13) is Saturday Jan 23, 2027, and the app moves a weekend due day to the Monday. Money now says so: "due Jan 25, 2027 (Jan 23 is a Saturday)". The source line is never printed without the state's name.
@@ -82,6 +84,16 @@ Dec 27 (anchor 15, a01): "Twice a year" (Jan–Jun, Jul–Dec) is a filing choic
 
 Dec 26 (w13, a04): Texas was already here; the store saw "confirm with your state" because it typed "Texas", not "TX". A state typed out in full now counts as its two letters (`taxState` in `app/facts.js`). TX re-checked 2026-12-26 on comptroller.texas.gov (same words).
 Not added on Dec 26: Michigan (https://www.michigan.gov/taxes/business-taxes/sales-use-tax says monthly and quarterly by the 20th, but yearly by Feb 28, which one day of the month can't show). Florida, Georgia, Illinois and Kentucky pages that were read give no due day.
+
+## States with no local sales tax (Jan 1 2027, `NO_LOCAL` in `app/facts.js`)
+
+CT, IN, KY, ME, MD, MA, MI, NJ, RI: Quick start says "No city or county adds to it". Every other state with a sales tax says many cities and counties add to it.
+- All nine: the Streamlined Sales Tax Governing Board's state table, https://www.streamlinedsalestax.org/state-tables : its "Has Local Jurisdiction Taxes" column lists 36 states with local taxes, and none of these nine.
+- MI: https://www.michigan.gov/taxes/business-taxes/sales-use-tax : "Michigan does not allow city or local units to impose sales tax."
+- CT: https://portal.ct.gov/drs/sales-tax/tax-information : "There are no additional sales taxes imposed by local jurisdictions in Connecticut."
+- KY: https://revenue.ky.gov/Business/Sales-Use-Tax/pages/default.aspx : "There are no local sales and use taxes in Kentucky."
+- No state sales tax at all: DE ("does not impose a state or local sales tax", in the table above), MT, NH, OR. AK has none, but many cities and boroughs do (same table).
+Some of these states tax a few things, like meals or hotel rooms, at their own rates. Checked 2027-01-01 with an automated fetcher (stored copies from that week).
 
 ## States with no state income tax (wave 10, `NO_INCOME` in `app/facts.js`)
 
@@ -112,3 +124,10 @@ Until the owner picks how often they file, the app guesses. It guesses **monthly
 Not added: Tennessee (https://revenue.support.tn.gov/hc/en-us/articles/360058589911 lists monthly, quarterly and annual due dates but no dollar lines) and Maine (www.maine.gov could not be reached from here). Checked 2026-12-28. Pages were read with an automated fetcher; some show a stored copy from earlier in December 2026.
 
 Dec 31 (fixw40, r01): a state with no day here now says "see your permit letter" on Weekly and on Money's table, never an end-of-month guess (Weekly said "due Feb 1" for a Minnesota store while Money said nothing).
+
+## Are services taxed? (Quick start, Jan 1 2027, `svcSay` in `app/start.js`)
+
+Quick start used to say "Usually no" and "Not sure? Pick No". It is each state's own rule, so now it says so and links the state's tax department. Only Texas was read:
+
+- Cleaning: https://comptroller.texas.gov/taxes/publications/94-111.php : "Tax is due on the charge to clean a home, office, warehouse, garage, restaurant, or any other building, or a swimming pool." A self-employed person doing traditional household services such as housekeeping is not taxed, if hired by the household and not through a third party such as a maid service.
+- The list of taxable services: https://comptroller.texas.gov/taxes/publications/96-259.php

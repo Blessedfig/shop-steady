@@ -770,7 +770,7 @@
         at: today(),
         by: A.me(),
         isbn,
-        title: x.title || r.series + ', Vol. ' + v,
+        title: x.title || r.series + (unit(r) === 'issue' ? ' #' : ', Vol. ') + v,
         qty: by[v],
         ch: LO.routeOf ? LO.routeOf(LO.groupOf(isbn, '').g, st).pick : LO.preferred(isbn, '', st), // fixp12 (p26): an open account
         src: 'Series hold',
@@ -783,14 +783,40 @@
     A.save();
     btn.disabled = true;
     btn.textContent = 'On the order list ✓';
-    A.undoToast(due.length + ' of ' + r.series + ' on the order list for holds. Nothing is bought yet.', () => {
-      LO.ui.Q().forEach(x => {
-        if (ids.includes(x.id) && !x.placed) x.gone = true;
-      });
-      due.forEach(o => delete o.x.listed[o.v]);
-      A.save();
-      A.route();
-    });
+    // Round 3 (ozzie 029, 030): the message named a list nobody could find
+    btn.after(h('a', { class: 'small', href: '#/tobuy' }, 'See the running order list ›'));
+    const t = A.undoToast(
+      due.length + ' of ' + r.series + ' on the order list for holds. Nothing is bought yet.',
+      () => {
+        LO.ui.Q().forEach(x => {
+          if (ids.includes(x.id) && !x.placed) x.gone = true;
+        });
+        due.forEach(o => delete o.x.listed[o.v]);
+        A.save();
+        A.route();
+      },
+    );
+    if (t) t.append(' ', h('a', { href: '#/tobuy' }, 'See the list ›'));
+  }
+  const unit = r => (K() && K().unitOf ? K().unitOf(r.keep) : 'vol');
+  // Round 3 (ozzie 030): what is waiting to be ordered for customers' holds, on Orders too. Titles and counts, no names.
+  function holdList() {
+    const LO = W.SSListOrder,
+      L = (LO && LO.ui ? LO.ui.Q() : []).filter(x => x.hold && !x.placed && !x.gone);
+    if (!L.length || !A.viewOn('tobuy')) return null;
+    return h(
+      'div',
+      { class: 'card holdorders' },
+      h('h2', null, "To order for customers' holds"),
+      h('p', { class: 'small muted' }, 'On the running order list. Nothing is bought yet.'),
+      h(
+        'ul',
+        { class: 'list' },
+        L.slice(0, 20).map(x => h('li', null, x.title + ' ×' + x.qty)),
+      ),
+      L.length > 20 ? h('p', { class: 'small muted' }, 'And ' + (L.length - 20) + ' more.') : null,
+      h('a', { class: 'btn ghost sm', href: '#/tobuy' }, 'Order them on the running order list ›'),
+    );
   }
   function holdCard(r) {
     const k = r.keep,
@@ -805,7 +831,9 @@
             .filter(x => !x.off && x.keepId === k.id)
         : [],
       top = r.vols.length ? r.vols[r.vols.length - 1].v : 0,
-      due = k ? CH().due(k.id, top) : [];
+      due = k ? CH().due(k.id, top) : [],
+      u = unit(r),
+      out = Math.max(top, K() && K().topOf ? K().topOf(k) : 0);
     const q = h('input', {
         type: 'search',
         autocomplete: 'off',
@@ -818,7 +846,8 @@
         min: '0',
         max: '300',
         style: 'width:5em',
-        'aria-label': 'They have up to vol',
+        placeholder: out ? String(out) : '',
+        'aria-label': 'They have up to ' + u,
       }),
       hits = h('div', { class: 'list' });
     const find = () => {
@@ -832,9 +861,12 @@
               class: 'btn ghost sm',
               type: 'button',
               onclick: () => {
-                const x = CH().add(c.id, r.series, parseInt(has.value, 10) || 0);
+                // blank: "every new one" starts at the next one out, not at number 1 (ozzie: the shelf was at 72)
+                const x = CH().add(c.id, r.series, has.value === '' ? out : parseInt(has.value, 10) || 0);
                 if (!x) return toast('Not saved');
-                toast('Holding every new ' + x.series + ' for ' + c.n + ', from vol ' + ((+x.has || 0) + 1) + '.');
+                toast(
+                  'Holding every new ' + x.series + ' for ' + c.n + ', from ' + u + ' ' + ((+x.has || 0) + 1) + '.',
+                );
                 A.route();
               },
             },
@@ -866,7 +898,14 @@
                   h(
                     'a',
                     { href: '#/regular/' + encodeURIComponent(x.cust) },
-                    (c ? c.n : 'A customer') + ' (has ' + (+x.has || 0) + ', next vol ' + ((+x.has || 0) + 1) + ')',
+                    (c ? c.n : 'A customer') +
+                      ' (has ' +
+                      (+x.has || 0) +
+                      ', next ' +
+                      u +
+                      ' ' +
+                      ((+x.has || 0) + 1) +
+                      ')',
                   ),
                 );
               }),
@@ -883,13 +922,22 @@
       h(
         'details',
         { class: 'small sr-holdadd' },
-        h('summary', null, 'Hold every new volume for a customer'),
-        h('div', { class: 'row' }, q, h('label', { class: 'small' }, 'They have up to vol ', has)),
+        h('summary', null, 'Hold every new ' + (u === 'issue' ? 'issue' : 'volume') + ' for a customer'),
+        h('div', { class: 'row' }, q, h('label', { class: 'small' }, 'They have up to ' + u + ' ', has)),
+        out
+          ? h(
+              'p',
+              { class: 'small muted' },
+              'Leave it empty to start with ' + u + ' ' + (out + 1) + ', the next one out.',
+            )
+          : null,
         hits,
         h(
           'p',
           { class: 'small muted' },
-          'Each new volume goes on the order list for them, and check-in tells you when it comes. Names stay with managers and the owner.',
+          'Each new ' +
+            (u === 'issue' ? 'issue' : 'volume') +
+            ' goes on the order list for them, and check-in tells you when it comes. Names stay with managers and the owner.',
         ),
       ),
     );
@@ -1061,6 +1109,7 @@
       'aria-label': 'Highest volume out',
     });
     const zero = h('input', { type: 'checkbox' });
+    const single = h('input', { type: 'checkbox' });
     const boxes = h('div', { class: 'row sr-boxes' });
     const soldBoxes = h('div', { class: 'row sr-boxes' });
     const sold = h(
@@ -1088,10 +1137,10 @@
             style: 'width:4em',
             value: had[v] != null ? had[v] : '',
             'data-vol': String(v),
-            'aria-label': 'Vol ' + v + ' ' + label,
+            'aria-label': (single.checked ? 'Issue ' : 'Vol ') + v + ' ' + label,
           });
         if (kept[v] != null) box.value = kept[v];
-        return h('label', { class: 'small' }, 'Vol ' + v + ' ', box);
+        return h('label', { class: 'small' }, (single.checked ? 'Issue ' : 'Vol ') + v + ' ', box);
       });
     const draw = () => {
       showName();
@@ -1108,6 +1157,7 @@
     pick.addEventListener('change', () => {
       const x = list.find(y => y.id === pick.value);
       zero.checked = !!(x && (x.zero || (x.shelf && x.shelf[0] != null)));
+      single.checked = !!(x && x.unit === 'issue');
       if (x && x.shelf) upto.value = Math.max(...Object.keys(x.shelf).map(Number));
       draw();
       if (pick.value === 'new') name.focus();
@@ -1119,6 +1169,7 @@
     });
     upto.addEventListener('input', draw);
     zero.addEventListener('change', draw);
+    single.addEventListener('change', draw);
     return h(
       'div',
       { class: 'card sr-type' },
@@ -1135,6 +1186,7 @@
         name,
         h('label', { class: 'small' }, 'Highest volume out ', upto),
         h('label', { class: 'small' }, zero, ' Has a vol 0'),
+        h('label', { class: 'small' }, single, ' Single issues (comics)'),
       ),
       boxes,
       sold,
@@ -1181,6 +1233,8 @@
               sd = askSold ? read(soldBoxes) : null;
             if (!Object.keys(sh).length) return toast('Type at least one volume');
             Object.assign(x, { shelf: sh, shelfAt: today(), shelfBy: A.me() });
+            if (single.checked) x.unit = 'issue';
+            else delete x.unit;
             if (sh[0] != null) x.zero = true;
             if (sd && Object.keys(sd).length) x.sold90 = sd;
             else if (sd) delete x.sold90;
@@ -1383,5 +1437,5 @@
         ],
       });
   }
-  W.SSSeries = { build, health, sortRows, load, paint };
+  W.SSSeries = { holdList, build, health, sortRows, load, paint };
 })();

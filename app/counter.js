@@ -23,7 +23,9 @@
   document.addEventListener('ss-lock', () => { if (openOn) setSeen(openOn.k); openOn = null; });
   addEventListener('pagehide', () => { if (openOn) setSeen(openOn.k); });
   const RANK = {staff:1, lead:2, manager:3, owner:4};
-  const forMe = l => (RANK[A.state().tier] || 1) >= (RANK[l.who] || 3) || !!(l.roles && l.roles[A.state().tier]);
+  // No Shopify lesson for a store that picked another register
+  const offRegister = l => l.id === 'shopifyconnect' && !!A.registerPicked && A.registerPicked() && !A.usesShopify();
+  const forMe = l => !offRegister(l) && (RANK[A.state().tier] || 1) >= (RANK[l.who] || 3) || !offRegister(l) && !!(l.roles && l.roles[A.state().tier]);
   // Wave 3 (zv275): a lesson written for managers can carry a tip for staff (tipStaff); staff see that one instead.
   // w24 (a01): a tip about one job (a fire, "profit is on paper") showed on screens it doesn't fit (Team logins, Today's
   // sales). A lesson with tipOn shows its tip only on those screens; elsewhere the strip names the lesson.

@@ -128,7 +128,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     return !!t && !!m && !t.hidden && !!(t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
   ok(
-    order && /^Sales tax to pay/.test(topT) && /Q3 2026 \$3,196\.95 Nov 2, 2026 (late|1 month late: file and pay now; penalties grow) Not paid I paid Q3 2026/.test(topT),
+    order && /^Sales tax to pay/.test(topT) && /Q3 2026 \$3,196\.95 Nov 2, 2026 (?:usual date, check your letter )?(late|1 month late: file and pay now; penalties grow) Not paid I paid Q3 2026/.test(topT),
     '1. Q3 2026 is the first card on Money, above the month: "' + topT + '"',
   );
   ok(/\+ 2 earlier periods not marked paid/.test(topT), '1. the earlier ones are one line under it (2025 is settled: fixw29)');
