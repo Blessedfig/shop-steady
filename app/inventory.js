@@ -32,7 +32,7 @@
   // Round 4 (lena 028, 030): the count can be put right by hand where the app keeps it (no Shopify), by a manager or the
   // owner. Each change keeps who, when, and why on the item (the newest 10).
   const WHYS = ['Counted again', 'Found more', 'Broken or damaged', 'Lost or stolen', 'Used or given away', 'Was typed wrong'];
-  const canSet = () => !A.demo && !!(A.ownCounts && A.ownCounts()) && ['manager', 'owner'].includes(S().tier);
+  const canSet = () => !!(A.ownCounts && A.ownCounts()) && ['manager', 'owner'].includes(S().tier);
   A.stockLog = (it, was, why) => { it.log = (it.log || []).concat({at:new Date().toISOString(), by:A.me ? A.me() : '', from:was, to:+it.have || 0, why}).slice(-10); };
   let setting = null; // the item whose count (or price) is open
   function setCard(it){

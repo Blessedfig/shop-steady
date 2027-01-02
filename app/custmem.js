@@ -77,15 +77,15 @@
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
     return d[a.length][b.length] <= max ? 1 : 0;
   }
-  const W = {name:10, aka:9, contact:8, notify:6, order:6, owes:6, likes:5, wants:5, tag:5, bought:4, trait:4, note:3};
-  const LABEL = {owes:'Not paid', tag:'Group', name:'Name', aka:'Also called', contact:'Contact', notify:'Notify me', order:'Special order', likes:'Likes', wants:'Asked for', bought:'Bought', trait:'Trait', note:'Note'};
+  const W = {hold:6, name:10, aka:9, contact:8, notify:6, order:6, owes:6, likes:5, wants:5, tag:5, bought:4, trait:4, note:3};
+  const LABEL = {hold:'Series hold', owes:'Not paid', tag:'Group', name:'Name', aka:'Also called', contact:'Contact', notify:'Notify me', order:'Special order', likes:'Likes', wants:'Asked for', bought:'Bought', trait:'Trait', note:'Note'};
   function fields(c){
     const k = peek(c.id), wants = ((S().wants || {}).list || []).filter(x => x.site === site() && (x.cust === c.id || (x.name && norm(x.name) === norm(c.n))));
     const out = [['name', c.n], ...(k.aka||[]).map(a => ['aka', a]), ['contact', [c.email, c.phone].filter(Boolean).join(' ')],
       ...String(c.likes||'').split(/[,;]/).map(x => ['likes', x.trim()]), ...(k.likes||[]).map(x => ['likes', x.t]),
       ...(k.traits||[]).map(t => ['trait', (TRAITS[t] || {}).t || t]), ...(k.notes||[]).map(x => ['note', x.t]), c.notes ? ['note', c.notes] : null,
       ...(k.watch||[]).filter(x => x.status !== 'done').map(x => ['notify', x.t]), ...(c.orders||[]).map(o => ['order', o.item]),
-      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...((k.prof||{}).collects||[]).map(x => ['likes', x.s]), ...holdsOf(c.id).map(x => ['likes', x.series]), ...((k.prof||{}).gifts||[]).map(x => ['note', 'buys for '+x.who]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
+      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...((k.prof||{}).collects||[]).map(x => ['likes', x.s]), ...holdsOf(c.id).map(x => ['hold', x.series]), ...((k.prof||{}).gifts||[]).map(x => ['note', 'buys for '+x.who]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
     return out.filter(f => f && f[1]).map(([f, t]) => ({f, t:String(t), w:norm(t).split(' ').filter(Boolean)}));
   }
   function search(q){

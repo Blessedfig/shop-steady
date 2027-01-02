@@ -26,8 +26,11 @@
   // fixp3 (p07): a manager or owner checking in a box is not at the front desk: the heading and slip line say so
   const bossTier = () => ['manager','owner'].includes(S().tier), deskWord = () => bossTier() ? 'Receiving' : 'Front desk';
   // Round 4 (sky 037): "a manager will text them" in a store with no manager. The owner then, by name when it is known.
-  A.whoTexts = () => { const T = A.teamNow ? A.teamNow() : []; if (T.some(p => p.tier === 'manager')) return 'a manager';
-    const o = (A.ownerNames ? A.ownerNames() : []).map(n => String(n).split(' ')[0]); return o.length === 1 ? o[0]+' (the owner)' : 'the owner'; };
+  A.whoTexts = cap => cap ? A.whoTexts().replace(/^./, c => c.toUpperCase()) : (() => { const T = A.teamNow ? A.teamNow() : []; if (T.some(p => p.tier === 'manager')) return 'a manager';
+    const o = (A.ownerNames ? A.ownerNames() : []).map(n => String(n).split(' ')[0]); return o.length === 1 ? o[0]+' (the owner)' : 'the owner'; })();
+  // came in, held for someone, and not told yet: how many, never who (the names are the managers', custmem.js)
+  const heldWaiting = () => { if (!A.custHeldIn) return 0; const from = A.addDays(isoDay(new Date()), -30); return ships().filter(x => (x.desk || x.status === 'done') && String(x.doneAt || x.arrivedAt || x.at || '').slice(0, 10) >= from).reduce((n, x) => n + A.custHeldIn(x.lines), 0); };
+  A.heldWaitSay = () => { const n = heldWaiting(); return n ? (n === 1 ? '1 series hold' : n+' series holds')+' came in and '+(n === 1 ? 'is' : 'are')+' not under a name yet: ask '+A.whoTexts()+' if one is theirs.' : ''; };
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : (A.scanner && A.scanner.typedTitle ? A.scanner.typedTitle(c) : ''); }; // fixp2: or a title typed on an earlier delivery
 
   // ---------- customer pickup ----------
@@ -69,14 +72,14 @@
       out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => OPEN.includes(o.status));
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
-          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : o.make ? 'Making it here' : 'Not ordered yet'),
+          orders.length ? h('div',{class:'list'}, orders.map(o => A.holdPrice ? A.holdPrice(o) : o).map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : o.make ? 'Making it here' : 'Not ordered yet'),
             o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
             o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
             o.note ? h('div',{class:'small muted'}, 'Staff note: '+o.note) : null,
             h('div',{class:'row'}, A.orderRing && A.orderRing(c, o, draw),
               !TOLD(o) ? named(big(o.make ? 'It\'s ready, told them' : 'It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet'), ': '+o.item+', for '+c.n) : null,
               named(big('Picked up', () => { o.status = 'Picked up'; (o.when = o.when || {})['Picked up'] = isoDay(new Date()); o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null, c, o};
-                toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }), ': '+o.item+', for '+c.n))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
+                toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }), ': '+o.item+', for '+c.n))))) : h('p',{class:'small muted'},'Nothing waiting for them. '+A.heldWaitSay()));
       }) : t && !reqs.length && !done ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
             h('li',null, A.words().isBook ? 'The book\'s title (type it here).' : 'What they ordered (type it here).'), h('li',null,'The hold shelf: orders sit there by last name with a slip. If you find it, hand it over and ring it up.')),
@@ -144,7 +147,7 @@
           lines:[], charges:[], by:A.me()});
         A.save(); toast('Started. Scan each item in the box.'); location.hash = '#/checkin/'+id; };
       v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length) || !!fromDraft.trim()}, h('summary',null, h('b',null,'A box nobody expected?')),
-        h('p',{class:'small teach'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
+        h('p',{class:'small teach'},'Check it in anyway. Write who it is from, then scan each item. ', A.whoTexts(true), ' matches it to an order later.'),
         h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), fromMsg, h('div',{class:'row'}, big('Start checking it in', surprise))));
       if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
         'Faire\'s emails name only the first 5 products. On faire.com open Orders, then View details on the order, select the whole page (Ctrl+A, or long-press and Select all on a phone), copy it, and paste it into the box on ',
@@ -163,7 +166,7 @@
         delete x.partial; A.save(); } }
     // fixp2 (p07): a lead, manager or owner is the one who finishes it: no "a manager finishes it", and Receiving one tap away
     const isLead = LEAD.includes(S().tier);
-    const ciHead = head(deskWord(), x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap Mark 1 damaged on its line.'+(isLead ? '' : ' A manager matches it to an order.') : 'Scan each item. If it is damaged, tap Mark 1 damaged on its line.');
+    const ciHead = head(deskWord(), x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap Mark 1 damaged on its line.'+(isLead ? '' : ' '+A.whoTexts(true)+' matches it to an order.') : 'Scan each item. If it is damaged, tap Mark 1 damaged on its line.');
     v.append(ciHead, isLead ? h('p',{class:'small cireceiving'}, h('a',{href:'#/shipment/'+x.id},'Open in Receiving (type counts and costs) ›')) : '');
     { const hp = ciHead.querySelector('p'); if (hp) hp.classList.add('teach'); } // p2: Expert opens it with the title's "?" (expert.js)
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
@@ -348,7 +351,7 @@
         A.ownerAsk('FYI: '+forCust+' of the books checked in'+(x.ven ? ' from '+x.ven : '')+' are held for customers (series holds). Put them on the hold shelf and text them. Open the delivery under Receiving to see who.', false, false, {fyi:true, quiet:true, ship:x.id}); }
       const heldSay = forCust ? (mgrNow ? forCust+' for customers: see below. ' : (forCust === 1 ? '1 is held for a customer' : forCust+' are held for customers')+': '+A.whoTexts()+' will text them. ') : '';
       toast(x.surprise ? 'Checked in '+c+' item'+(c === 1 ? '' : 's')+from+'. '+(bad ? bad+' damaged, set aside. ' : '')+heldSay+(bossTier() ? 'Keep the packing slip with the invoice.' : 'Set the packing slip aside for the owner.')
-        : 'Thanks! Checked in: '+cp(c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+heldSay+(isLead ? 'Finish it below.' : 'A manager will finish it.'));
+        : 'Thanks! Checked in: '+cp(c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+heldSay+(isLead ? 'Finish it below.' : A.whoTexts(true)+' will finish it.'));
       if (isLead){ draw(); return (holdSlot.firstChild ? holdSlot : doneBox).scrollIntoView({block:'nearest'}); }
       location.hash = '#/checkin'; }
     // fixp2 (p07): Done at box 2 of 6 said nothing. Boxes after this one, and this one if nothing in it is counted yet.

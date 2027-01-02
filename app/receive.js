@@ -152,7 +152,7 @@
           ? 'Counted at the front desk by ' +
             String(x.desk.by || '').replace(' (sample)', '') +
             // fixp2 (p07): a manager reading it is the one who finishes it
-            (can(LEAD) ? ', ready to finish' : ', a manager finishes it')
+            (can(LEAD) ? ', ready to finish' : ', ' + A.whoTexts() + ' finishes it')
           : STATUS[x.status];
     return st + ' · ' + what;
   };

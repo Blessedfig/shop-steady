@@ -276,10 +276,13 @@
   // A deposit is rung with no tax. The rest is the whole price with its tax, less the deposit, so $75 with $30 down is
   // $30 one day and $45 (plus the tax on $75) the other. o.rung = [{no, amt, k, was, at, by}]; o.rungOk: rung up before.
   const sumRung = o => r2((o.rung || []).reduce((t, x) => t + (+x.amt || 0), 0));
+  // the ordered thing on the stock list, once it came in: its price for a series hold, and the count the sale takes it off
+  const itemOf = o => { const t = String(o.item || '').trim().toLowerCase(), ib = (t.match(/97[89]\d{10}/) || [])[0]; return o.make ? null : inv().find(i => String(i.t || '').trim().toLowerCase() === t || (ib && i.isbn === ib)) || null; };
+  A.holdPrice = o => { if (o.hold && !(+o.price > 0)){ const i = itemOf(o); if (i && +i.price > 0) o.price = r2(i.price); } return o; };
   function orderDue(o){
     if (!o || kind() !== 'none' || !A.viewOn('sell') || ['Back to stock', 'Not coming'].includes(o.status)) return null;
-    const price = r2(o.price), paid = r2(o.paid), rung = sumRung(o), open = o.rungOk ? 0 : r2(paid - rung), name = String(o.item || 'Order').trim().slice(0, 90), line = (t, p, more) => Object.assign({code:'', t, qty:1, price:p, tax:false, cost:0, stock:false, oid:o.id}, more);
-    const whole = off => [line(name, price, {tax:true, cost:+o.cost > 0 ? +o.cost : null})].concat(off > 0 ? line('Deposit already paid', -off, {dep:true}) : []);
+    const it = itemOf(A.holdPrice(o)), price = r2(o.price), paid = r2(o.paid), rung = sumRung(o), open = o.rungOk ? 0 : r2(paid - rung), name = String(o.item || 'Order').trim().slice(0, 90), line = (t, p, more) => Object.assign({code:'', t, qty:1, price:p, tax:false, cost:0, stock:false, oid:o.id}, more);
+    const whole = off => [line(name, price, Object.assign({tax:!it || it.tax !== false, cost:+o.cost > 0 ? +o.cost : it && +it.cost > 0 ? +it.cost : null}, it && (it.isbn || it.sku) ? {code:it.isbn || it.sku, stock:true} : null))].concat(off > 0 ? line('Deposit already paid', -off, {dep:true}) : []);
     if (paid > 0 && open > 0 && !(price > 0 && paid >= price)) return {k:'dep', amt:open, open, lines:[line('Deposit: ' + name, open, {dep:true})]};
     if (!(price > 0)) return null;
     if (open > 0) return {k:'all', amt:r2(price - rung), open, lines:whole(rung)};

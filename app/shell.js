@@ -555,6 +555,7 @@
     const team = A.teamToday ? A.teamToday() : null, teamUp = !!(team && A.teamFirst && A.teamFirst());
     const jot = () => { if (teamUp && !team.parentNode) add(team); return A.quickJot ? A.quickJot() : null; };
     const add = el => { if (el) v.append(el); };
+    if (!(cs && !cs.in && cs.shiftToday)) add(A.sellBtn && A.sellBtn()); // round 4: this app is the register, so it leads (register.js); a shift starts with Clock in
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
     add(A.homeClockOut ? A.homeClockOut() : null); // Dec 27 anchor 11 (a11): on the clock? Clock out at the top (shifts.js)
     add(A.roleNote ? A.roleNote() : null); // no longer an owner (sync.js)

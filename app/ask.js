@@ -735,7 +735,9 @@
     );
     reqs.forEach(x => hits.push(x.name + ': ' + (x.title || x.text) + (x.hold ? ' (on hold)' : ' (not ordered yet)')));
     return {
-      t: hits.length ? hits.map(x => '• ' + x).join('\n') : 'Nothing is waiting for ' + mine[0].n + ' right now.',
+      t: hits.length
+        ? hits.map(x => '• ' + x).join('\n')
+        : 'Nothing is waiting for ' + mine[0].n + ' right now. ' + (A.heldWaitSay ? A.heldWaitSay() : ''),
       acts: link('📦 Customer pickup', '#/pickup'),
     };
   }
@@ -984,6 +986,7 @@
       };
     },
     support,
+    heldFor,
     whoFor,
     teens,
     s => (A.cashAmounts(s).length === 2 ? A.changeSay(s) : null),
