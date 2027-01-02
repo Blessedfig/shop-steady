@@ -1500,7 +1500,13 @@
     } catch (e) {
       yearSaved = {};
     }
-    if (s.booksYear && s.booksYearAt && s.booksYearAt.at === SESSION && (!s.booksYearAt.day || s.booksYearAt.day === A.isoDay(new Date()))) return;
+    if (
+      s.booksYear &&
+      s.booksYearAt &&
+      s.booksYearAt.at === SESSION &&
+      (!s.booksYearAt.day || s.booksYearAt.day === A.isoDay(new Date()))
+    )
+      return;
     // w30 (a02): nothing saved for this year yet: open on the latest year that has sales saved
     if (yearSaved[now] && !yearSaved[now].n) {
       const y = [now - 1, now - 2].find(x => yearSaved[x] && yearSaved[x].n);
@@ -2421,7 +2427,13 @@
       A.daySales && A.daySales.gapLine
         ? c.months
             .filter(m => m.sales != null)
-            .map(m => A.daySales.gapLine(m.k, /rent|mortgage/i, () => !!(m.costs && m.costs.rentTypedBy && m.costs.rentTypedBy.counts)))
+            .map(m =>
+              A.daySales.gapLine(
+                m.k,
+                /rent|mortgage/i,
+                () => !!(m.costs && m.costs.rentTypedBy && m.costs.rentTypedBy.counts),
+              ),
+            )
         : null,
       beforeTaxLine(typeSite),
       ask

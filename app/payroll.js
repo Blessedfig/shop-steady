@@ -273,7 +273,9 @@
         { class: 'small' },
         pv && !diy(pv)
           ? providerName(pv) + ' makes them. Check that each person got theirs, also the ones who left.'
-          : 'Each person paid in ' + y + ' gets one, also the ones who left. Make them free on the Social Security site (Business Services Online), which files them too. The wages below are box 1, 3 and 5 when nothing is taken out before tax.',
+          : 'Each person paid in ' +
+              y +
+              ' gets one, also the ones who left. Make them free on the Social Security site (Business Services Online), which files them too. The wages below are box 1, 3 and 5 when nothing is taken out before tax.',
       ),
       h(
         'ul',
@@ -298,7 +300,13 @@
               ' ' + x.name + ': ' + money(r2((by[x.id] || {}).gross + ((by[x.id] || {}).pre || 0))),
             ),
             sent[x.id] ? h('span', { class: 'chip calm' }, 'Sent ' + A.fmtDate(sent[x.id])) : null,
-            left(x.id) ? h('span', { class: 'small muted' }, ' left ' + A.fmtDate(left(x.id).left) + ': check their mailing address') : null,
+            left(x.id)
+              ? h(
+                  'span',
+                  { class: 'small muted' },
+                  ' left ' + A.fmtDate(left(x.id).left) + ': check their mailing address',
+                )
+              : null,
           ),
         ),
       ),
@@ -314,7 +322,14 @@
     return n
       ? [
           {
-            t: 'W-2s for ' + y + ': ' + n + (n === 1 ? ' person' : ' people') + ' still to send, by ' + A.fmtDate(due).replace(/, \d{4}$/, ''),
+            t:
+              'W-2s for ' +
+              y +
+              ': ' +
+              n +
+              (n === 1 ? ' person' : ' people') +
+              ' still to send, by ' +
+              A.fmtDate(due).replace(/, \d{4}$/, ''),
             href: '#/payrollpaid/w2.' + y,
             hiddenOk: true,
             area: 'people',
@@ -747,11 +762,18 @@
     const since = PS().at || '',
       paidOut = A.payPeriods.paidOut;
     let found = null;
-    for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 6; i++) {
+    // The year run: this stopped at the newest paid run, so a period skipped before it (Dec 1 to 15, with Dec 16 to 31
+    // paid) was on Today but Payroll opened on the newest period and said nothing. Past a paid run it keeps looking.
+    let past = false;
+    for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 14; i++) {
       if (per.start < PS().anchor) break;
       const pd = payday(per),
         run = P().runs.find(r => r.site === site() && r.start <= per.end && per.start <= r.end);
-      if ((run && run.status === 'paid') || (!run && outside(per))) break;
+      if ((run && run.status === 'paid') || (!run && outside(per)) || (past && !run && paidOut && paidOut(per, pd))) {
+        past = true;
+        per = periodOf(addDays(per.start, -1));
+        continue;
+      }
       // fixw37 (a07): a payday from before the schedule was saved never opens Payroll (‹ Earlier still reaches it)
       if (!run && pd < since) break;
       if (
@@ -787,7 +809,10 @@
       // w33 (a07): it reopened on the last period looked at, even after a reload or on another device. A period picked
       // in this visit stays; otherwise the oldest unpaid period whose payday passed, else the period to pay now.
       const pp = S().payPer,
-        per = pp && pp.start && (!pp.sess || pp.sess === SESS) && (!pp.on || pp.on === today()) ? pp : oldestDue() || A.payPeriods.duePeriod();
+        per =
+          pp && pp.start && (!pp.sess || pp.sess === SESS) && (!pp.on || pp.on === today())
+            ? pp
+            : oldestDue() || A.payPeriods.duePeriod();
       if (per !== pp) S().payPer = perPick(per); // stays put on this visit (Save, Mark as paid)
       if (br) v.append(bridgeCard(br, per));
       const pd = payday(per),
@@ -2428,12 +2453,14 @@
   // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
   function taxNeeds() {
     // the year run: Form 940, due the next January, sat on Today from June. Within 45 days is soon enough.
-    return taxDue().filter(e => !e.due || e.due <= addDays(today(), 45)).map(e => ({
-      t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt, e),
-      href: '#/payroll',
-      area: 'people',
-      first: !!e.due && e.due <= addDays(today(), 7), // fixw40 (r07): a tax due within 7 days leads Needs you
-    }));
+    return taxDue()
+      .filter(e => !e.due || e.due <= addDays(today(), 45))
+      .map(e => ({
+        t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt, e),
+        href: '#/payroll',
+        area: 'people',
+        first: !!e.due && e.due <= addDays(today(), 7), // fixw40 (r07): a tax due within 7 days leads Needs you
+      }));
   }
   // w31 (a07): "Payroll taxes: federal deposit $381.18 by Jan 15 (employer share $122.13 + withheld $259.05) · Form 941
   // ... by Feb 1." for Money's tax list and Tax summary. null when no pay run of yours has taxes still to send.
@@ -4081,8 +4108,7 @@
       const lastQ4 = nextBizDay(y + '-01-15'),
         withLast = y === +today().slice(0, 4) && today() <= addDays(lastQ4, 31),
         firstQ = withLast && today() <= lastQ4 ? 'last' : nextQ;
-      const dueOf = q =>
-          q === 'last' ? lastQ4 : nextBizDay((dueDates(y).find(x => x[0] === q) || [])[1] || today()),
+      const dueOf = q => (q === 'last' ? lastQ4 : nextBizDay((dueDates(y).find(x => x[0] === q) || [])[1] || today())),
         paidDef = q => (dueOf(q) < today() ? dueOf(q) : today()),
         paidOn = h('input', { type: 'date', name: 'd', value: paidDef(firstQ), required: true });
       paidOn.addEventListener('input', () => (paidOn.dataset.typed = '1'));
@@ -4148,8 +4174,19 @@
           (d.get('q') === 'Q4' &&
             paid <= y + '-03-31' &&
             confirm(
-              'Q4 of ' + y + ' is not due until ' + A.fmtDate(dueOf('Q4')) + '. A payment made ' + A.fmtDate(paid) +
-                ' is usually the last one for ' + (y - 1) + '. Save it for ' + (y - 1) + '? (Cancel keeps it on ' + y + ')',
+              'Q4 of ' +
+                y +
+                ' is not due until ' +
+                A.fmtDate(dueOf('Q4')) +
+                '. A payment made ' +
+                A.fmtDate(paid) +
+                ' is usually the last one for ' +
+                (y - 1) +
+                '. Save it for ' +
+                (y - 1) +
+                '? (Cancel keeps it on ' +
+                y +
+                ')',
             ));
         const r = {
           id: uid(),
@@ -4252,7 +4289,10 @@
       const due = payday(last),
         msg =
           (run && run.status === 'paid') || (!run && outside(last))
-            ? (overdue().length ? 'An earlier pay period has no pay run: see Today. ' : 'Last payroll is paid. ') + 'Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
+            ? (overdue().length ? 'An earlier pay period has no pay run: see Today. ' : 'Last payroll is paid. ') +
+              'Next payday ' +
+              A.fmtDate(payday(periodOf(today()))) +
+              '.'
             : !run && beforeSched(last)
               ? payBeforeSay() + ' Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
               : run
@@ -4432,8 +4472,7 @@
     // fixp12 (p28 #2): the Paid tab's year file and its paid runs, for Year-end for your accountant
     payWho: () => (S().payroll && picked() ? pvNow() : ''),
     PROVIDERS,
-    yearRuns: y =>
-      P().runs.filter(r => r.site === site() && runYear(r) === String(y) && r.status === 'paid').length,
+    yearRuns: y => P().runs.filter(r => r.site === site() && runYear(r) === String(y) && r.status === 'paid').length,
     yearFile: y =>
       yearCsv(
         y,

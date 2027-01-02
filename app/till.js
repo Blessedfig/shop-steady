@@ -259,7 +259,11 @@
     (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
   // the year run: a mark kept under another spelling of the name ("Kayla" for Kayla Reed) passed, then broke the page on its day
   const trainedOn = n =>
-    String(S().till.trained[n] || S().till.trained[Object.keys(S().till.trained).find(k => S().till.trained[k] && A.samePerson(k, n))] || '');
+    String(
+      S().till.trained[n] ||
+        S().till.trained[Object.keys(S().till.trained).find(k => S().till.trained[k] && A.samePerson(k, n))] ||
+        '',
+    );
   // left: a later shift started over because nobody finished this count (see leftOpen below)
   const isOpen = x => !x.closeAt && !x.left;
   const openSession = () => T().sessions.find(isOpen);
@@ -275,7 +279,11 @@
     A.route();
   }
   const leftBtn = (o, me) =>
-    h('button', { class: 'btn leftopen', type: 'button', onclick: () => leftOpen(o, me) }, 'Start today’s count instead');
+    h(
+      'button',
+      { class: 'btn leftopen', type: 'button', onclick: () => leftOpen(o, me) },
+      'Start today’s count instead',
+    );
   // Dec 27 anchor 12 (a12): "Cash sales on the register" with no word on where that number is. A short fold under the box.
   // Anchor 18 (a12): count-out had two folds of help. One "Where do I find this? ›" holds it all (more: extra lines).
   const whereCash = (regKind, more) =>
@@ -2887,7 +2895,11 @@
       waiting: Math.max(0, safeBalance(st, sf, drops).bal),
       unchecked: drops.filter(d => !sf.checked[d.id]).length,
       last: deposits.sort().slice(-1)[0] || '',
-      first: drops.map(d => d.at || '').filter(Boolean).sort()[0] || '', // the oldest envelope
+      first:
+        drops
+          .map(d => d.at || '')
+          .filter(Boolean)
+          .sort()[0] || '', // the oldest envelope
       float: st.float,
     };
   };
@@ -3258,11 +3270,7 @@
         h(
           'div',
           { class: 'msg' },
-          '✓ ' +
-            me.n +
-            ' passed on ' +
-            A.fmtDate(A.dayOf(trainedOn(me.n))) +
-            '. You can read it again any time.',
+          '✓ ' + me.n + ' passed on ' + A.fmtDate(A.dayOf(trainedOn(me.n))) + '. You can read it again any time.',
         ),
       );
     v.append(
@@ -4060,8 +4068,7 @@
         .sort(),
       who = A.param() && people.includes(A.param()) ? A.param() : '',
       // Dec 27 (a06): a person's counts are the shifts they worked and the counts they made (counted out, late count)
-      list = all
-        .filter(x => !who || oneName(x.who) === who || (x.closedBy && oneName(x.closedBy) === who)),
+      list = all.filter(x => !who || oneName(x.who) === who || (x.closedBy && oneName(x.closedBy) === who)),
       lateList = lates.filter(f => !who || dayOwners(f.d, f.by).includes(who) || oneName(f.by) === who);
     const pick = h(
       'select',
@@ -4307,11 +4314,14 @@
                   });
                   A.save();
                   A.route();
-                  A.undoToast(mineToClear.length + (mineToClear.length > 1 ? ' counts' : ' count') + ' marked reviewed.', () => {
-                    was.forEach(([x, n]) => (n == null ? delete x.note : (x.note = n)));
-                    A.save();
-                    A.route();
-                  });
+                  A.undoToast(
+                    mineToClear.length + (mineToClear.length > 1 ? ' counts' : ' count') + ' marked reviewed.',
+                    () => {
+                      was.forEach(([x, n]) => (n == null ? delete x.note : (x.note = n)));
+                      A.save();
+                      A.route();
+                    },
+                  );
                 },
               },
               mineToClear.length > 1 ? 'Mark these ' + mineToClear.length + ' reviewed' : 'Mark it reviewed',
@@ -5126,11 +5136,18 @@
         'div',
         { class: 'card' },
         h('h2', null, 'Cash drawer'),
-        h('p', null, o
+        h(
+          'p',
+          null,
+          o
             ? staleOpen(o)
-              ? o.who + ' started a count ' + A.fmtTime(o.inAt) + ' and never finished it. Finish it, or start today’s, on Cash drawer.'
+              ? o.who +
+                ' started a count ' +
+                A.fmtTime(o.inAt) +
+                ' and never finished it. Finish it, or start today’s, on Cash drawer.'
               : o.who + ' has the drawer since ' + A.fmtTime(o.inAt) + '.'
-            : 'No drawer open.'),
+            : 'No drawer open.',
+        ),
         reminders().map(d =>
           h(
             'p',

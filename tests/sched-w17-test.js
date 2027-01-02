@@ -19,6 +19,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
     const fl = path.join(ROOT, q); if (!fs.existsSync(fl)) return rt.fulfill({ status: 404, body: 'nf' });
     rt.fulfill({ status: 200, body: fs.readFileSync(fl), contentType: types[path.extname(fl)] || 'application/octet-stream' }); });
   const page = await c.newPage(); const errs = [];
+  await page.clock.install({ time: new Date('2027-01-06T10:00:00') }); // a Wednesday: on a Saturday tomorrow is in another week
   page.on('pageerror', x => errs.push(x.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errs.push(m.text()); });
   page.on('dialog', d => d.accept());
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');

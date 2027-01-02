@@ -362,7 +362,8 @@
     // fixw37 (a06): pay dated payday counts when payday is the period's last day (paid the 15th for the 1st to 15th)
     if (
       (S().exp || []).some(
-        x => x.site === site() &&
+        x =>
+          x.site === site() &&
           x.cat === 'Payroll' &&
           (x.date > per.end || x.date >= pd) &&
           x.date <= to &&
@@ -792,7 +793,8 @@
   function openLine(p, last) {
     const T = window.SSShifts,
       l = (A.clockChecks ? A.clockChecks() : []).filter(
-        x => /^No clock-out/.test(x.f) && T && T.whoKey && T.whoKey(site(), x.p) === T.keyOf(p) && T.dayOf(x.p.in) <= last,
+        x =>
+          /^No clock-out/.test(x.f) && T && T.whoKey && T.whoKey(site(), x.p) === T.keyOf(p) && T.dayOf(x.p.in) <= last,
       );
     if (!l.length) return null;
     return h(
@@ -801,10 +803,7 @@
       h('b', null, l.length + (l.length === 1 ? ' shift has' : ' shifts have') + ' no clock-out, so no pay yet: '),
       l
         .slice(0, 8)
-        .map((x, i) => [
-          i ? ', ' : '',
-          h('a', { href: '#/timesheets/fix.' + x.p.id }, short(T.dayOf(x.p.in))),
-        ]),
+        .map((x, i) => [i ? ', ' : '', h('a', { href: '#/timesheets/fix.' + x.p.id }, short(T.dayOf(x.p.in)))]),
       '. Fix each one first.',
     );
   }
@@ -840,7 +839,11 @@
     return h(
       'div',
       { class: 'msg warn small ppnoclock' },
-      h('b', null, l.length + (l.length === 1 ? ' scheduled shift has' : ' scheduled shifts have') + ' no clock-in, so no pay: '),
+      h(
+        'b',
+        null,
+        l.length + (l.length === 1 ? ' scheduled shift has' : ' scheduled shifts have') + ' no clock-in, so no pay: ',
+      ),
       l
         .slice(0, 6)
         .map(s => s.who.replace(/ \(sample\)$/, '') + ', ' + short(s.date))

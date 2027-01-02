@@ -331,7 +331,8 @@
     // The year run: a store that types its sales each evening read "the register took $0.00 in cash" with $22,201 counted
     const D = A.daySales,
       days = D && D.typed ? D.typed(from, addDays(today(), 1), S().site).filter(x => +x.cash > 0) : [];
-    if (days.length && !(A.usesShopify && A.usesShopify() && A.sb && (await D.shopOn().catch(() => false)))) return total(days.map(x => ({ amt: +x.cash || 0 })));
+    if (days.length && !(A.usesShopify && A.usesShopify() && A.sb && (await D.shopOn().catch(() => false))))
+      return total(days.map(x => ({ amt: +x.cash || 0 })));
     if (A.registerKind && A.registerKind() === 'none')
       return A.registerCash(from + 'T00:00:00', new Date().toISOString()).sales;
     if (A.demo || !A.sb || !A.usesShopify || !A.usesShopify()) return null;

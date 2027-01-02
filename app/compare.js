@@ -280,7 +280,8 @@
       'profit',
       prof$ == null ? null : !partYear ? prof$ : profYear,
       partYear ? 'est' : 'real',
-      'Tax year: sales minus cost of goods and every logged expense' + (partYear ? ', the finished months stretched to the year' : ''),
+      'Tax year: sales minus cost of goods and every logged expense' +
+        (partYear ? ', the finished months stretched to the year' : ''),
       ['Log expenses and import statements', '#/expenses'],
     );
     set(
@@ -291,9 +292,7 @@
     );
     // growth: same months this year vs last year
     const pm = prev.months || [];
-    const sameMonths = full.filter(
-      m => pm.find(p => p.k.slice(5) === m.k.slice(5) && p.sales != null),
-    );
+    const sameMonths = full.filter(m => pm.find(p => p.k.slice(5) === m.k.slice(5) && p.sales != null));
     const a = sameMonths.reduce((s, m) => s + m.sales, 0),
       b = sameMonths.reduce((s, m) => s + pm.find(p => p.k.slice(5) === m.k.slice(5)).sales, 0);
     set(
@@ -301,7 +300,11 @@
       b > 0 ? (a / b - 1) * 100 : null,
       sameMonths.length >= 12 ? 'real' : 'est',
       sameMonths.length
-        ? sameMonths.length + ' finished month' + (sameMonths.length === 1 ? '' : 's') + ' against the same in ' + (y - 1)
+        ? sameMonths.length +
+            ' finished month' +
+            (sameMonths.length === 1 ? '' : 's') +
+            ' against the same in ' +
+            (y - 1)
         : '',
       ["Type last year's monthly sales on Tax year (from your return or Shopify)", '#/books'],
     );
@@ -355,7 +358,8 @@
     set(
       'turns',
       avgInv && cur.cogs && (!partYear || fullN)
-        ? (partYear ? ((cur.cogs - (going ? going.cogs : 0)) / fullN) * 12 : cur.cogs) / avgInv : null,
+        ? (partYear ? ((cur.cogs - (going ? going.cogs : 0)) / fullN) * 12 : cur.cogs) / avgInv
+        : null,
       beg && cur.end && !partYear ? 'real' : 'est',
       avgInv
         ? 'Cost of goods over ' +
@@ -1549,7 +1553,9 @@
           ? 'Medium'
           : 'Low';
     const sureWhy = [
-      me.sample ? 'sample numbers' : (me.monthsIn || 0) + ((me.monthsIn || 0) === 1 ? ' month' : ' months') + ' of this year in the app',
+      me.sample
+        ? 'sample numbers'
+        : (me.monthsIn || 0) + ((me.monthsIn || 0) === 1 ? ' month' : ' months') + ' of this year in the app',
       me.growth != null ? 'a year to compare with' : 'no last year to compare with',
       realN + ' real numbers, ' + estN + ' estimated',
       'three-year guesses are always rough',

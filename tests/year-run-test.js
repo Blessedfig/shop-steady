@@ -98,6 +98,57 @@ const attempt = async (name, fn) => { try { await fn(); } catch (e) { ok(false, 
     ok(await page.evaluate(() => SSApp.books.usd(-3689.4) === '-$3,689' && SSApp.books.usd(12.5) === '$13'), 'an amount below zero reads -$3,689');
   });
 
+  // ---------- New Year, on a made-up January 18, 2028: a store whose Dec 1 to 15 pay run was never made ----------
+  const p2 = await ctx.newPage();
+  p2.on('pageerror', e => errs.push(e.message)); p2.on('dialog', d => d.accept());
+  await p2.clock.install({ time: new Date('2028-01-18T10:00:00') });
+  await p2.goto('https://shop.test/shop-steady/app/?demo#/home');
+  await p2.locator('main .view').first().waitFor();
+  await p2.waitForFunction(() => SSApp.allLoaded() && window.SSShifts && SSApp.payPeriods && SSApp.state().shifts && SSApp.state().shifts.v === 1, null, { timeout: 30000 });
+  const go2 = async (tier, hash) => { await p2.evaluate(([t, hh]) => { SSApp.state().tier = t; SSApp.myRole = t; location.hash = hh; SSApp.route(); }, [tier, hash]); await p2.waitForTimeout(700); };
+  const main2 = () => p2.locator('main').innerText();
+  await p2.evaluate(() => {
+    const A = SSApp, S = A.state(), s = S.site, row = (n, g) => ({ n, id: n.toLowerCase(), name: n, rate: 12, reg: g * 5, ot: 0, gross: g, weeks: [], wh: { fica: 0, fit: 0, sit: 0, other: 0 } });
+    S.shifts.team[s] = [{ n: 'Dana', id: 'dana', role: 'Owner', tier: 'owner', start: '2025-01-01' }, { n: 'Sam', id: 'sam', role: 'Clerk', tier: 'frontdesk', start: '2026-06-01', leaving: '2028-01-20' }];
+    S.pay = { people: { sam: { rate: 12, hist: [{ from: '', rate: 12 }] } }, period: { freq: 'semimonthly', anchor: '2027-11-01', lag: 0, ok: true } };
+    const run = (start, end, on, g) => ({ id: 'run-' + start, site: s, start, end, payday: end, status: 'paid', provider: 'self', rows: [row('Sam', g)], paid: { on, gross: g, tax: 20, fee: 0 } });
+    S.payroll = { runs: [run('2027-11-01', '2027-11-15', '2027-11-15', 300), run('2027-11-16', '2027-11-30', '2027-12-01', 310), run('2027-12-16', '2027-12-31', '2028-01-01', 320)], settings: { provider: 'self', picked: true, ownerMode: 'draws' } };
+    const P = (d, h) => ({ id: 'p' + d, who: 'Sam', pid: 'sam', in: new Date(d + 'T10:00:00').toISOString(), out: new Date(d + 'T' + h + ':00:00').toISOString() });
+    S.shifts.punches[s] = [P('2027-11-10', 15), P('2027-11-20', 15), P('2027-12-04', 15), P('2027-12-11', 15), P('2027-12-20', 15), P('2028-01-08', 15)];
+    A.save();
+  });
+  await attempt('New Year payroll', async () => {
+    await go2('owner', '#/payroll');
+    ok(/Dec 1[^\n]*Dec 15/.test(await main2()), 'a pay period skipped before later paid ones is asked about first');
+    const todo = await p2.evaluate(() => JSON.stringify(SSAreas.needs.flatMap(f => { try { return f() || []; } catch (e) { return []; } })));
+    ok(/no pay run saved for Dec 1/.test(todo), 'and it is on the list of what needs the owner');
+    await go2('owner', '#/payrollpaid/w2.2027');
+    const w = await main2();
+    ok(/W-2/.test(w) && /\$610\.00|\$610/.test(w) && !/\$930/.test(w), 'the W-2 list for 2027 has the wages paid in 2027, without the run paid Jan 1, 2028');
+  });
+  await attempt('time fixes close only their own day', async () => {
+    const r = await p2.evaluate(() => {
+      const A = SSApp, S = A.state(); A.timeFixDone('Nobody', ''); const KH = S.knowhow;
+      const a = { id: 'f1', site: S.site, by: 'Sam', at: '2028-01-09T00:00:00Z', q: "TIME FIX: Jan 8: I forgot to clock out" }, b = { id: 'f2', site: S.site, by: 'Sam', at: '2028-01-09T00:00:00Z', q: 'TIME FIX: Dec 20: I forgot to clock out' };
+      KH.asks.push(a, b); A.timeFixDone('Sam', 'Fixed', '2028-01-08'); return [!!a.done, !!b.done];
+    });
+    ok(r[0] && !r[1], 'fixing Jan 8 answers the note about Jan 8 and leaves the one about Dec 20');
+  });
+  await attempt('this year next to last year', async () => {
+    await p2.evaluate(() => { SSApp.setYearPick && SSApp.setYearPick('taxYear', 2027); });
+    await go2('owner', '#/yearsofar'); await p2.waitForTimeout(1500);
+    const t = await main2(); ok(/2028|2027/.test(t) && !/NaN|undefined|Infinity/.test(t), 'the year screen opens and has no broken numbers');
+    await go2('frontdesk', '#/yearsofar'); ok(!/\$\d/.test(await main2()), 'front desk never sees its dollars');
+  });
+  await attempt('a store that is never open on Sundays', async () => {
+    const r = await p2.evaluate(() => {
+      const A = SSApp, S = A.state(), s = S.site, days = ((S.cashflow = S.cashflow || {})[s] = S.cashflow[s] || {}).days = {};
+      for (let i = 1; i <= 50; i++) { const d = A.addDays('2028-01-18', -i); if (new Date(d + 'T12:00:00').getDay()) days[d] = { net: 300, tax: 15, total: 315 }; }
+      A.save(); return [A.usualShut('2028-01-23'), A.usualShut('2028-01-22')];
+    });
+    ok(r[0] === true && r[1] === false, 'eight weeks with no Sunday sale or shift: Sunday is a closed day, Saturday is not');
+  });
+
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');

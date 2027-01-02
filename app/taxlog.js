@@ -840,7 +840,10 @@
   // fixp4 (p09): the Year-end summary opens last year from Jan 1 to 15 when no year was picked (it opened an empty 2027)
   function yearOf(sum) {
     const n = new Date(),
-      y = +(A.yearPick('taxYear') || (sum && n.getMonth() === 0 && n.getDate() <= 15 ? n.getFullYear() - 1 : n.getFullYear()));
+      y = +(
+        A.yearPick('taxYear') ||
+        (sum && n.getMonth() === 0 && n.getDate() <= 15 ? n.getFullYear() - 1 : n.getFullYear())
+      );
     return y;
   }
   function mileage(v) {
@@ -1555,9 +1558,7 @@
           (short.length && !settled ? ' (' + short.join(', ') + ')' : ''),
         more: not.length
           ? 'Not recorded: ' +
-            orList(
-              not.map(q => 'Q' + q.q + ' (' + (q.date >= isoDay(new Date()) ? 'due ' : '') + mdy(q.date) + ')'),
-            ) +
+            orList(not.map(q => 'Q' + q.q + ' (' + (q.date >= isoDay(new Date()) ? 'due ' : '') + mdy(q.date) + ')')) +
             '.'
           : '',
         href: '#/ownerpay',

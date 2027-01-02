@@ -1228,7 +1228,10 @@
   const oldYear = d => {
     const y = +String(d || '').slice(0, 4),
       t = today();
-    return isOwner() && y > 2000 && y < +t.slice(0, 4) && (t >= y + 1 + '-02-01' || (A.books && A.books.filedYes && A.books.filedYes(y)))
+    return isOwner() &&
+      y > 2000 &&
+      y < +t.slice(0, 4) &&
+      (t >= y + 1 + '-02-01' || (A.books && A.books.filedYes && A.books.filedYes(y)))
       ? y
       : 0;
   };
@@ -4283,6 +4286,9 @@
                   p.name +
                   (owe > 0 ? '. ' + money(owe) + ' still owed.' : '.'),
               );
+              // The year run: the row went on saying "Not paid" for the second or two Money takes to add up again
+              const td = day.closest('td');
+              if (td) td.replaceChildren('✓ Paid ' + money(v) + ' on ' + A.fmtDate(day.value).replace(/, \d{4}$/, ''));
               redo();
             };
             // fixw36 (a07): less than collected saved with no word. Ask once: a discount the state lets you
@@ -7860,7 +7866,9 @@
             'p',
             { class: 'small muted' },
             'The last 40 days. ',
-            A.VIEWS.yearsofar && A.viewOn('yearsofar') ? h('a', { href: '#/yearsofar' }, 'Every month, next to last year ›') : 'Tax year has every month.',
+            A.VIEWS.yearsofar && A.viewOn('yearsofar')
+              ? h('a', { href: '#/yearsofar' }, 'Every month, next to last year ›')
+              : 'Tax year has every month.',
           )
         : null,
     );

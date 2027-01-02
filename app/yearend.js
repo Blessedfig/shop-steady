@@ -642,19 +642,19 @@
           // the tax to pay on Today. Payments recorded on Owner pay are the one record; the box is only for a store with none.
           estRecorded(y) > 0
             ? paidSaid(y)
-            :           h(
-            'label',
-            { class: 'f' },
-            'Estimated tax paid for ' + y + ' so far',
-            h('input', {
-              type: 'number',
-              name: 'paid',
-              step: '100',
-              min: '0',
-              value: String(P.paid || 0),
-              style: 'width:8rem',
-            }),
-          ),
+            : h(
+                'label',
+                { class: 'f' },
+                'Estimated tax paid for ' + y + ' so far',
+                h('input', {
+                  type: 'number',
+                  name: 'paid',
+                  step: '100',
+                  min: '0',
+                  value: String(P.paid || 0),
+                  style: 'width:8rem',
+                }),
+              ),
           h(
             'label',
             { class: 'f' },
@@ -765,7 +765,11 @@
           h(
             'div',
             { class: 'grid g3' },
-            stat(usd(c.profit), 'Profit so far' + (withSales ? ' (' + withSales + (withSales === 1 ? ' month of sales)' : ' months of sales)') : '')),
+            stat(
+              usd(c.profit),
+              'Profit so far' +
+                (withSales ? ' (' + withSales + (withSales === 1 ? ' month of sales)' : ' months of sales)') : ''),
+            ),
             stat(
               usd(profit),
               P.mode === 'pace'

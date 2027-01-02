@@ -107,7 +107,9 @@
   // The days from `from` to `to` in weeks (Sunday to Saturday) with nobody on the schedule yet
   function emptyDays(from, to) {
     const week = d => addDays(d, -new Date(d + 'T12:00:00').getDay()),
-      on = new Set((((S().shifts || {}).sched || {})[S().site] || []).filter(s => s.who && s.date).map(s => week(s.date)));
+      on = new Set(
+        (((S().shifts || {}).sched || {})[S().site] || []).filter(s => s.who && s.date).map(s => week(s.date)),
+      );
     let n = 0;
     for (let d = from; d <= to; d = addDays(d, 1)) if (!on.has(week(d))) n++;
     return n;
@@ -248,11 +250,12 @@
       add = (l, f) => l.reduce((a, x) => a + (+f(x) || 0), 0),
       D = A.daySales,
       days = Math.round((new Date(t + 'T12:00:00') - new Date(at + 'T12:00:00')) / 864e5),
-      inn = shopSales > 0 && A.shopHere(S().site)
-        ? ((shopSales || 0) / 7) * (days - 1)
-        : D
-          ? add(D.typed(addDays(at, 1), addDays(t, 1), S().site), x => (+x.total || 0) - (+x.refunds || 0))
-          : 0,
+      inn =
+        shopSales > 0 && A.shopHere(S().site)
+          ? ((shopSales || 0) / 7) * (days - 1)
+          : D
+            ? add(D.typed(addDays(at, 1), addDays(t, 1), S().site), x => (+x.total || 0) - (+x.refunds || 0))
+            : 0,
       spent = add(
         (S().exp || []).filter(x => x.site === S().site && !x.notStore && after(x.date)),
         x => x.amt,
@@ -336,13 +339,18 @@
   // (a one-time bill keeps its day).
   const nextOf = b => {
     let d = b.next;
-    for (let n = 0; d && d < today() && b.every !== 'once' && n < 600; n++) d = next(d, b.every, b.day || dayOf(b.next));
+    for (let n = 0; d && d < today() && b.every !== 'once' && n < 600; n++)
+      d = next(d, b.every, b.day || dayOf(b.next));
     if (d && b.every !== 'once' && paidBill(b, d)) d = next(d, b.every, b.day || dayOf(b.next));
     return d;
   };
   // The year run: a bill paid on its day (logged in Expenses) still read "next Mar 15" on Mar 15, and left the bank twice.
   // The same amount, for the same kind of cost, in the ten days up to its due day (or already after it) is that payment.
-  const words = t => String(t || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3);
+  const words = t =>
+    String(t || '')
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter(w => w.length > 3);
   const sameBill = (b, t, amt) =>
     (words(b.t).some(w => words(t).includes(w)) || (RENT_RE.test(b.t) && RENT_RE.test(t))) &&
     (amt == null || Math.abs((+b.amt || 0) - amt) <= Math.max(1, (+b.amt || 0) * 0.02));
@@ -408,7 +416,13 @@
       // The year run: sales tax past its day and payroll tax not sent yet were left out of "You can pay every bill"
       open
         .filter(p => p.due < t0 && p.due >= addDays(t0, -366) && ((p.tax && p.tax.amt) || 0) >= 1)
-        .forEach(p => (stDue[t0] = stDue[t0] || []).push({ t: 'Sales tax, ' + p.name + ' (was due ' + A.fmtDate(p.due) + ')', amt: p.tax.amt, st: 1 }));
+        .forEach(p =>
+          (stDue[t0] = stDue[t0] || []).push({
+            t: 'Sales tax, ' + p.name + ' (was due ' + A.fmtDate(p.due) + ')',
+            amt: p.tax.amt,
+            st: 1,
+          }),
+        );
       for (let p = DS.stPeriod(t0, f), n = 0; p.from < end && n < 20; p = DS.stPeriod(p.to, f), n++)
         if (!list.some(x => x.from === p.from)) list.push(p);
       list
@@ -441,7 +455,11 @@
         .forEach(e => {
           const d = e.due < t0 ? t0 : e.due,
             n = { fed: 'federal deposit', wt6: 'state withholding', uct: 'state unemployment', 940: 'Form 940' }[e.k];
-          (stDue[d] = stDue[d] || []).push({ t: 'Payroll tax: ' + (n || 'to send') + ' on pay already given', amt: e.amt, st: 1 });
+          (stDue[d] = stDue[d] || []).push({
+            t: 'Payroll tax: ' + (n || 'to send') + ' on pay already given',
+            amt: e.amt,
+            st: 1,
+          });
         });
     } catch (e) {} // no pay runs yet
     // w18 (a01): the next estimated income tax payment, and the one after it when it falls inside the 90 days
@@ -449,7 +467,13 @@
     // last year's income tax that the estimates did not cover leaves with the return (Apr 15)
     if (o.taxPast && o.taxPast.amt >= 1) {
       const d = o.taxPast.due < t0 ? t0 : o.taxPast.due;
-      if (d < end) est.push({ d, amt: o.taxPast.amt, tax: 1, t: 'Rest of ' + o.taxPast.y + ' income tax, with your return (estimate)' });
+      if (d < end)
+        est.push({
+          d,
+          amt: o.taxPast.amt,
+          tax: 1,
+          t: 'Rest of ' + o.taxPast.y + ' income tax, with your return (estimate)',
+        });
     }
     if (o.tax) {
       const amt = o.tax.amount > 0 ? o.tax.amount : o.tax.rough > 0 ? o.tax.rough : 0,
@@ -980,7 +1004,11 @@
               { class: 'msg cfold' },
               '⚠ This starts from a bank balance typed ' +
                 A.bankOld() +
-                ' days ago (' + whole(+C().bank || 0) + ' on ' + A.fmtDate(C().bankAt) + "). Type today's above before you trust it.",
+                ' days ago (' +
+                whole(+C().bank || 0) +
+                ' on ' +
+                A.fmtDate(C().bankAt) +
+                "). Type today's above before you trust it.",
             )
           : null,
         h(

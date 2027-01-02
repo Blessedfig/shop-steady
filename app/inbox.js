@@ -552,14 +552,14 @@
       n = l => (l || []).filter(Boolean).length,
       wants = n(((s.wants || {}).list || []).filter(x => x.site === site && x.at >= since && by(x.by))),
       orders = n(
-        [].concat(...(((A.peopleData ? A.peopleData() : {}).customers || {})[site] || []).map(c => c.orders || [])).filter(
-          x => String(x.at || '') >= day && by(x.by),
-        ),
+        []
+          .concat(...(((A.peopleData ? A.peopleData() : {}).customers || {})[site] || []).map(c => c.orders || []))
+          .filter(x => String(x.at || '') >= day && by(x.by)),
       ),
       counts = n(
-        ((((s.till || {})[site] || {}).sessions || [])).filter(x => x.closeAt && x.closeAt >= since && by(x.closedBy)),
+        (((s.till || {})[site] || {}).sessions || []).filter(x => x.closeAt && x.closeAt >= since && by(x.closedBy)),
       ),
-      typed = n(Object.entries((((s.cashflow || {})[site] || {}).days || {})).filter(([d, x]) => d >= day && by(x.by))),
+      typed = n(Object.entries(((s.cashflow || {})[site] || {}).days || {}).filter(([d, x]) => d >= day && by(x.by))),
       rows = [
         mins ? [A.fmtHrs(mins) + ' on the clock', '#/timesheets'] : null,
         typed ? [typed + (typed === 1 ? ' day' : ' days') + ' of sales typed', '#/sales'] : null,
@@ -572,9 +572,17 @@
       { class: 'workcard' },
       h('h3', null, 'What ' + who + ' did in that time'),
       rows.length
-        ? h('ul', { class: 'small' }, rows.map(r => h('li', null, h('a', { href: r[1] }, r[0] + ' ›'))))
+        ? h(
+            'ul',
+            { class: 'small' },
+            rows.map(r => h('li', null, h('a', { href: r[1] }, r[0] + ' ›'))),
+          )
         : h('p', { class: 'small' }, 'Nothing with their name on it.'),
-      h('p', { class: 'small muted' }, 'The list above is only for corrections: a time fixed, a pay rate or an expense changed. Everyday work is counted here.'),
+      h(
+        'p',
+        { class: 'small muted' },
+        'The list above is only for corrections: a time fixed, a pay rate or an expense changed. Everyday work is counted here.',
+      ),
     );
   }
   function view(v) {

@@ -1927,18 +1927,48 @@
               'li',
               null,
               h('b', null, 'People: '),
-              'put the ad up by ' + say(addDays(bf, -35)) + ' and hire by ' + say(addDays(bf, -14)) + ', so there are 2 weeks to train before Black Friday (' + say(bf) + '). ',
+              'put the ad up by ' +
+                say(addDays(bf, -35)) +
+                ' and hire by ' +
+                say(addDays(bf, -14)) +
+                ', so there are 2 weeks to train before Black Friday (' +
+                say(bf) +
+                '). ',
               A.viewOn('ripple') ? h('a', { href: '#/ripple/hire.seasonal' }, 'What the help costs ›') : null,
             ),
             h(
               'li',
               null,
               h('b', null, 'Stock: '),
-              'Nov 15 to Dec 31 of ' + y + ' sold ' + money(sold) + '. ' + (pct ? 'At your ' + pct + '% cost of stock, that took about ' + money(Math.round((sold * pct) / 100)) + ' of stock. ' : '') + 'Order it in October and early November. ',
+              'Nov 15 to Dec 31 of ' +
+                y +
+                ' sold ' +
+                money(sold) +
+                '. ' +
+                (pct
+                  ? 'At your ' +
+                    pct +
+                    '% cost of stock, that took about ' +
+                    money(Math.round((sold * pct) / 100)) +
+                    ' of stock. '
+                  : '') +
+                'Order it in October and early November. ',
               A.viewOn('buybudget') ? h('a', { href: '#/buybudget' }, 'Buying budget ›') : null,
             ),
-            h('li', null, h('b', null, 'Hours: '), 'set the longer hours and the days you close. ', h('a', { href: '#/handover/hours' }, 'Holiday hours ›')),
-            h('li', null, h('b', null, 'Shifts: '), 'the busiest weeks and days are below. ', A.viewOn('calendar') ? h('a', { href: '#/calendar' }, 'Calendar ›') : null),
+            h(
+              'li',
+              null,
+              h('b', null, 'Hours: '),
+              'set the longer hours and the days you close. ',
+              h('a', { href: '#/handover/hours' }, 'Holiday hours ›'),
+            ),
+            h(
+              'li',
+              null,
+              h('b', null, 'Shifts: '),
+              'the busiest weeks and days are below. ',
+              A.viewOn('calendar') ? h('a', { href: '#/calendar' }, 'Calendar ›') : null,
+            ),
           ),
         ),
       );
@@ -2255,7 +2285,14 @@
       if (!['manager', 'owner'].includes(S().tier) || md < '09-20' || md > '11-20' || !A.daySales) return [];
       const ly = +t.slice(0, 4) - 1;
       return A.daySales.typed(ly + '-12-01', ly + '-12-25', S().site).length > 5 || (A.shopHere && A.shopHere(S().site))
-        ? [{ t: 'Plan the holidays: hire-by date, stock and hours, from last year', href: '#/season', area: 'home', last: md < '10-01' || md > '11-10' }]
+        ? [
+            {
+              t: 'Plan the holidays: hire-by date, stock and hours, from last year',
+              href: '#/season',
+              area: 'home',
+              last: md < '10-01' || md > '11-10',
+            },
+          ]
         : [];
     });
   if (window.SSWhy)

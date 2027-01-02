@@ -2303,11 +2303,7 @@
   });
   const wantHit = (x, q) =>
     !q ||
-    [x.text, x.title, x.name, x.contact, x.by]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-      .includes(q.trim().toLowerCase());
+    [x.text, x.title, x.name, x.contact, x.by].filter(Boolean).join(' ').toLowerCase().includes(q.trim().toLowerCase());
   // the title inside a note: "Do you get The Hobbit? For Gus Meyer" and "the hobbit" are the same book
   const wantTitle = x =>
     String(x.title || x.text || '')
@@ -2330,14 +2326,20 @@
           .filter(g => g.n > 1)
           .sort((a, b) => b.n - a.n)
           .slice(0, 8),
-        find = h('input', { type: 'search', value: wantQ, placeholder: 'A title, a name…', 'aria-label': 'Find a note' }),
+        find = h('input', {
+          type: 'search',
+          value: wantQ,
+          placeholder: 'A title, a name…',
+          'aria-label': 'Find a note',
+        }),
         days = h(
           'select',
           { 'aria-label': 'How old' },
           [30, 60, 90].map(n => h('option', { value: n, selected: n === 60 || null }, n + ' days')),
         ),
         // money taken or a hold is never cleared in a batch
-        old = () => open.filter(x => wantHit(x, wantQ) && day(x) < ago(+days.value) && !(+x.paid > 0) && !x.hold && !x.owe),
+        old = () =>
+          open.filter(x => wantHit(x, wantQ) && day(x) < ago(+days.value) && !(+x.paid > 0) && !x.hold && !x.owe),
         clear = h('button', { class: 'btn ghost sm wantclear', type: 'button' }),
         say = () => {
           const n = old().length;
@@ -2358,15 +2360,18 @@
         l.forEach(x => Object.assign(x, { status: 'done', doneBy: A.me(), doneAt: at }));
         A.save();
         A.route();
-        A.undoToast(l.length + (l.length === 1 ? ' old note' : ' old notes') + ' marked done. They stay under Sorted.', () => {
-          l.forEach(x => {
-            x.status = 'new';
-            delete x.doneBy;
-            delete x.doneAt;
-          });
-          A.save();
-          A.route();
-        });
+        A.undoToast(
+          l.length + (l.length === 1 ? ' old note' : ' old notes') + ' marked done. They stay under Sorted.',
+          () => {
+            l.forEach(x => {
+              x.status = 'new';
+              delete x.doneBy;
+              delete x.doneAt;
+            });
+            A.save();
+            A.route();
+          },
+        );
       });
       say();
       const month = open.filter(x => day(x) >= ago(30)).length;
