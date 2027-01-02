@@ -1535,7 +1535,9 @@
         d = B.taxDueFor(cE, B.nextTaxDate(end)),
         qs = (d.quarters || []).filter(q => !q.before),
         rec = qs.filter(q => q.paid > 0 || q.noAmt),
+        // a payment not due yet is listed, not "to do"
         not = qs.filter(q => !(q.paid > 0 || q.noAmt)),
+        late = not.filter(q => q.date < isoDay(new Date())),
         // fixp13 (p28): a recorded payment that is short says so, as Owner pay does ("1 of 4 recorded (Q1 short $862)")
         short = (d.short || [])
           .filter(q => !q.before)
@@ -1543,7 +1545,7 @@
         settled = B.filedYes && B.filedYes(y);
       rows.push({
         k: 'est',
-        ok: settled ? true : qs.length ? !not.length && !short.length : null,
+        ok: settled ? true : qs.length ? !late.length && !short.length : null,
         t:
           'Estimated income tax: ' +
           rec.length +
@@ -1551,7 +1553,13 @@
           qs.length +
           ' payments recorded' +
           (short.length && !settled ? ' (' + short.join(', ') + ')' : ''),
-        more: not.length ? 'Not recorded: ' + orList(not.map(q => 'Q' + q.q + ' (' + mdy(q.date) + ')')) + '.' : '',
+        more: not.length
+          ? 'Not recorded: ' +
+            orList(
+              not.map(q => 'Q' + q.q + ' (' + (q.date >= isoDay(new Date()) ? 'due ' : '') + mdy(q.date) + ')'),
+            ) +
+            '.'
+          : '',
         href: '#/ownerpay',
         go: 'Owner pay ›',
       });
@@ -1573,9 +1581,11 @@
       reg = packSaved(y).reg;
     rows.push({
       k: 'gift',
-      ok: true,
+      ok: isoDay(new Date()) >= end ? true : null, // in March, Dec 31 is not known yet
       t:
-        'Gift cards and store credit owed on Dec 31: ' +
+        (isoDay(new Date()) >= end
+          ? 'Gift cards and store credit owed on Dec 31: '
+          : 'Gift cards and store credit owed so far (Dec 31 is what counts): ') +
         money(r2((g ? g.sum : 0) + (+reg || 0))) +
         (reg != null ? ' (with ' + money(+reg) + ' from your register)' : ''),
       more: "Counts cards sold or typed in this app, store credit, and gift cards sold on the register typed on Today's sales. Your register keeps its own cards? Type its Dec 31 balance on this page.",
@@ -1587,7 +1597,7 @@
     const dr = (S().exp || []).filter(x => x.cat === DRAW && x.site === site && String(x.date || '').startsWith(ys));
     rows.push({
       k: 'draws',
-      ok: true,
+      ok: dr.length ? true : null, // none logged is a question, not done
       t:
         'Owner draws: ' +
         money(r2(dr.reduce((a, x) => a + (+x.amt || 0), 0))) +
@@ -1595,7 +1605,9 @@
         dr.length +
         (dr.length === 1 ? ' draw' : ' draws') +
         ')',
-      more: 'Not a write-off. Your accountant needs the total.',
+      more: dr.length
+        ? 'Not a write-off. Your accountant needs the total.'
+        : 'None logged. Did you take money out of the store? Add each one in Expenses as "' + DRAW + '".',
       href: '#/ownerpay',
       go: 'Owner pay ›',
     });
@@ -1623,15 +1635,20 @@
       t: !pv
         ? 'Payroll: "Who pays your team?" not answered yet'
         : pv === 'self'
-          ? 'Payroll: you do it yourselves. W-2 and 941 figures are not built into the app yet'
+          ? 'Payroll: you do it yourselves. Wages for each W-2, and by quarter for the 941s, are on Paid pay runs'
           : 'Payroll: ' +
             ((P.PROVIDERS || {})[pv] || 'your payroll service') +
             ' files the W-2s and 941s. Get its year-end report',
       more:
-        pv === 'self'
+        'W-2s go to everyone who worked in ' +
+        y +
+        ', also the ones who left, by Jan 31, ' +
+        (+y + 1) +
+        '. Form 941 for October to December and Form 940 are due then too. ' +
+        (pv === 'self'
           ? 'Wages by person and each pay run are on Payroll > Paid, and in the zip when pay runs are saved.'
-          : '',
-      href: pv === 'self' ? '#/payrollpaid' : '#/payroll',
+          : ''),
+      href: pv === 'self' ? '#/payrollpaid/w2.' + y : '#/payroll',
       go: 'Payroll ›',
     });
     // expenses $75+ with no receipt photo
@@ -1762,7 +1779,10 @@
   }
   async function yearPack(v) {
     const now = new Date().getFullYear(),
-      y = +(A.yearPick('packYear') || yearOf(true));
+      // until the return is due, the year to finish is last year
+      y = +(
+        A.yearPick('packYear') || (isoDay(new Date()).slice(5) <= '04-15' ? new Date().getFullYear() - 1 : yearOf(true))
+      );
     v.append(
       head(
         'Tax records · ' + A.site().name,
@@ -1842,7 +1862,19 @@
             r.more ? h('span', { class: 'small', style: 'display:block' }, r.more) : null,
             r.reg ? regBox() : null,
             ' ',
-            h('a', { class: 'small', href: r.href }, r.go),
+            h(
+              'a',
+              {
+                class: 'small',
+                href: r.href,
+                // the screen opens on this list's year (the year run: 2026's list opened 2027's payroll taxes)
+                onclick: () => {
+                  ['taxYear', 'payYear'].forEach(k => A.setYearPick(k, y));
+                  if (r.href === '#/books') S().booksYear = y;
+                },
+              },
+              r.go,
+            ),
           ),
         ),
       ),

@@ -3806,6 +3806,7 @@
             const go = n => {
               addFix(x, field.value, n, why.value.trim().slice(0, 140));
               toast('Correction added. The first number stays on record, with your name.');
+              shutPart(amt); // or the redraw opens the next day's form in its place
               A.route();
             };
             if (!askOdd(e.target, amt, v, field.value === 'in' ? T().float : x.expected, go)) go(v);
@@ -3832,6 +3833,10 @@
       want = r2(start + cash);
     return { want, cash, start, diff: r2(amt - want) };
   }
+  const shutPart = el => {
+    const part = el.closest('details');
+    if (part) part.open = false;
+  };
   function lateItem(f, allow) {
     return h(
       'div',
@@ -3965,6 +3970,8 @@
               x.amt = n;
               A.save();
               toast('Correction added. The first number stays on record, with your name.');
+              shutPart(amt); // or the redraw opens the next day's form in its place
+              shutPart(amt);
               A.route();
             };
             if (!askOdd(e.target, amt, v, f.want, go)) go(v);

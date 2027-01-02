@@ -114,6 +114,7 @@
     'calendar.js',
     'plancost.js',
     'plancal.js',
+    'yearsofar.js',
     'quests.js',
     'social.js',
     'socialhub.js',

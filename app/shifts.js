@@ -908,6 +908,11 @@
     const n = [...new Set(L.map(p => possess(whoOf(S().site, p).replace(' (sample)',''))))]; return 'Not counted: '+n.join(', ').replace(/, ([^,]*)$/, ' and $1')+' missing clock-out'+(L.length > 1 ? 's' : '')+'.'; };
   // fixw37 (a05): who has a missed clock-out in those days, so pay lists don't also call them "no clock-ins"
   A.missedWho = (from, to) => missedIn(from, to).map(p => ({pid:p.pid || null, who:whoOf(S().site, p)}));
+  // scheduled shifts already over with no clock-in that day, for the page the pay file comes from (the year run: 16 hours
+  // of a clerk's Saturdays were flagged on Timesheets only, and Pay period looked finished). Never the owner.
+  A.noClockIn = (from, to) => { const now = new Date(), t = today(), nm = now.getHours()*60 + now.getMinutes();
+    return sched().filter(s => { const p = s.who && person(s.who); return p && p.tier !== 'owner' && s.date >= from && s.date <= to && (s.date < t || (s.date === t && tmin(s.end) < nm))
+      && !punches().some(q => dayOf(q.in) === s.date && whoOf(S().site, q) === s.who) && !((X().away || {})[S().site] || []).some(r => r.date === s.date && awayFor(r, p)); }).sort((a, b) => (a.date+a.start).localeCompare(b.date+b.start)); };
   A.missedNote = (from, to) => { const t = A.missedText(from, to); if (!t) return null; const p = missedIn(from, to)[0];
     return h('p',{class:'small missednote'}, t+' ', isMgr() ? h('button',{class:'linkbtn',type:'button',onclick:() => A.fixPunch(p.id)},'Fix it') : null); };
   // Every punch belongs to one person by their team id (pid), so a renamed person or two people with the same
@@ -1299,7 +1304,7 @@
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save note'), was ? h('button',{class:'linkbtn small',type:'button',onclick:() => { i.value = ''; save(); }},'Remove note') : null,
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { noteOn = null; A.route(); }},'Cancel'))); }
   // w22 (a06): the store's regular closed days (Store facts: "Regular closed days", or no hours on that day)
-  const regShut = d => !!(A.facts && A.facts.closedDay && A.facts.closedDay(d));
+  const regShut = d => !!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) || !!(A.usualShut && A.usualShut(d) && !sched().some(s => s.date === d));
   const openDays = days => days.filter(d => !isClosed(d) && !regShut(d));
   // w22 (a04): the one-tap close sat above Add a shift and got tapped by accident, so it asks first (with Undo after)
   // fixw42 (b04): the ask names the shifts that day, so a wrong tap shows what it touches
@@ -1316,6 +1321,11 @@
     // Dec 27 (a07, a09): "Nobody yet: Sun Dec 27, Fri Jan 1 (New Year's Day)." A holiday is named, so closing it is an easy pick.
     const say = none.filter((d, i) => i < 3 || hol(d)); // a holiday is always named, even past the first 3
     // w27 (a09): it read "Nobody yet: ." (the days, in bold, came apart from it). One bold piece, days and all.
+    // The year run: "All 6 open days covered" with nobody from 5 to 8 on two evenings. Open hours known: the last shift has
+    // to reach closing (half an hour short is fine).
+    const early = left.filter(d => !none.includes(d)).map(d => { const c = closeMin(d), e = Math.max(...sched().filter(s => s.date === d && s.who).map(s => tmin(s.end) <= tmin(s.start) ? 1440 : tmin(s.end)));
+      return c != null && e < c - 30 ? {d, t:pad(Math.floor(e/60))+':'+pad(e%60)} : null; }).filter(Boolean);
+    if (early.length && !none.length) return h('p',{class:'msg small covered coveredearly'}, h('b',null, 'Nobody until closing: '+early.slice(0, 3).map(x => nm(x.d)+' after '+tShort(x.t)).join(', ')+(early.length > 3 ? ' and '+(early.length - 3)+' more' : '')+'.'), shut.length ? ' Closed: '+shut.map(nm).join(', ')+'.' : '');
     return h('p',{class:'msg small covered'}, none.length ? h('b',null, 'Nobody yet: '+say.map(d => nm(d)+hol(d)).join(', ')+(none.length > say.length ? ' and '+(none.length-say.length)+' more' : '')+'.')
       : left.length === open.length ? 'All '+open.length+(open.length < 7 ? ' open' : '')+' days covered.' : 'Every day left this week is covered.',
       shut.length ? ' Closed: '+shut.map(nm).join(', ')+'.' : '');
@@ -2143,6 +2153,10 @@
       } else if (p.pinWas) p.pinHash = p.pinWas;
       else note += ' Give them a new PIN.';
     }
+    // gone a while: that is a rehire, with its papers (I-9 section checked again; a new-hire report after 60 days away)
+    const away = was && /^\d{4}-/.test(p.left) ? Math.round((new Date(today()+'T12:00:00') - new Date(p.left+'T12:00:00')) / 864e5) : 0;
+    if (away > 7){ (p.stints = p.stints || []).push({from:p.start || '', to:p.left}); p.start = today();
+      note += ' Check the pay rate, a new W-4 and the I-9 on file.'+(away >= 60 ? ' Away 60 days or more: report them to the state as a new hire again.' : ''); }
     sched().filter(s => !s.who && s.gone === p.n && s.date >= today()).forEach(s => { s.who = p.n; delete s.gone; });
     ['left','leftBy','leaving','leavingBy','loginOff','pinWas','accessList'].forEach(k => delete p[k]); if (payOf(p).endLogin) setPay(p, 'endLogin', null);
     if (window.SSAccess && SSAccess.leftUndo) SSAccess.leftUndo(nm);
@@ -2384,7 +2398,7 @@
           h('b',null,p.n), h('span',{class:'chip grey'},'Left '+A.fmtDate(p.left)),
           h('span',{class:'small muted'}, p.loginOff ? 'Login, phone clock-in and PIN are off. Past hours and pay are kept.' : 'Phone clock-in and PIN are off. Past hours and pay are kept.'),
           !p.loginOff && payOf(p).wasEmail ? h('p',{class:'small loginstillon'}, h('span',{class:'chip amber'},'Login still on'), payOf(p).endLogin ? (A.loginRole === 'owner' ? ' Not done yet: the app tries again every minute while it is open. ' : ' Not done yet: it ends the next time the owner opens the app. ') : ' ', h('a',{href:'#/logins'},'Remove '+payOf(p).wasEmail+' under Team logins')) : null,
-          h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/access/leave-'+leaveSlug(p.n)},'Leaving checklist'), h('button',{class:'btn quiet sm undoleft',type:'button',onclick:() => undoLeft(p)},'Undo: '+p.n.replace(' (sample)','')+' did not leave')))))) : null));
+          h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/access/leave-'+leaveSlug(p.n)},'Leaving checklist'), h('button',{class:'btn quiet sm undoleft',type:'button',onclick:() => undoLeft(p)},(p.left < addDays(today(), -7) ? 'Bring '+p.n.replace(' (sample)','')+' back' : 'Undo: '+p.n.replace(' (sample)','')+' did not leave'))))))) : null));
       const ferr = h('p',{class:'msg err small adderr',role:'alert',hidden:true});
       // Wave 7: a manager sees who waits for the owner's OK.
       const waits = teamAsks().filter(o => o.kind === 'add' && !o.done);
@@ -2423,6 +2437,10 @@
         if (word0.length) np.role = word0.join('|');
         // Shifts and hours are kept under the name: a second "Sam" got the first Sam's hours and pay (stress test, Dec 24).
         if (!np.n) return bad('Type their name.');
+        // The year run: bringing back Kayla (left in May) said "add a last initial", which splits their hours and pay.
+        const back = team().find(p => p.left && p.n.replace(' (sample)','').trim().toLowerCase() === np.n.toLowerCase());
+        if (back){ bad(np.n+' worked here until '+A.fmtDate(back.left)+'. The same person? Bring them back, and their old hours and pay stay together. ');
+          ferr.append(h('button',{class:'btn sm bringback',type:'button',onclick:() => undoLeft(back)},'Bring '+np.n+' back'), ' Someone else: add a last initial, like "'+np.n+' B".'); return; }
         if (nameTaken(np.n)) return bad('There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B", so their hours and pay stay apart.');
         if (d.get('u16') && np.tier !== 'owner') np.under16 = true;
         else if (d.get('a1617') && np.tier !== 'owner') np.band = '16-17';
@@ -3306,7 +3324,8 @@
   // Dec 28 (a09): each day at the rate in force that day (payDays); paid time off at its own day's rate
   const offPay = (wk, p) => awayIn(wk).filter(r => awayFor(r, p)).reduce((t,r) => t + (+r.hours || 0)*A.rateOn(p, r.date), 0);
   const weekPay = (wk, byWho) => { byWho = byWho || weekHours(S().site, wk); const dm = dayMins(S().site, wk);
-    return team().filter(p => p.tier !== 'owner').map(p => { const m = hoursOf(byWho, p), x = payDays(p, dm[keyOf(p)], wk), off = paidAway(wk, p);
+    // someone who left before this week has no row (they stayed on every week since at 0 h), unless hours show up
+    return team().filter(p => p.tier !== 'owner' && !(typeof p.left === 'string' && p.left < wk && !hoursOf(byWho, p))).map(p => { const m = hoursOf(byWho, p), x = payDays(p, dm[keyOf(p)], wk), off = paidAway(wk, p);
       return {p, m, off, rate:x.rate, rates:x.rates, x:Object.assign({}, x, {pay:x.pay + Math.round(offPay(wk, p)*100)/100})}; }); };
   // A manager's own paid time off waits for the owner (secure.sql keeps it as hoursAsk): not in pay until the owner says yes.
   const ownAway = p => { const me = S().tier === 'manager' && mePerson(); return !!(me && p && me.id === p.id); };
@@ -3406,7 +3425,7 @@
     if (op) return toast(String(o.who || '').replace(/ \(sample\)$/, '')+' already has a clock-in from '+A.fmtTime(op.in)+'. Turn this down instead.');
     if (yes && o.kind === 'add') punches().push({id:o.pu && !punches().some(x => x.id === o.pu) ? o.pu : uid(), pid:o.pid, who:o.who, in:o.in, out:o.out, brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by:o.by, at:o.at, why:o.why, ok:by}});
     Object.assign(o, {done:yes ? 'ok' : 'no', doneBy:by, doneAt:new Date().toISOString()});
-    if (yes && A.timeFixDone) A.timeFixDone(o.who, S().tier === 'owner' ? 'The owner OK\'d it.' : by+' OK\'d it.');
+    if (yes && A.timeFixDone) A.timeFixDone(o.who, S().tier === 'owner' ? 'The owner OK\'d it.' : by+' OK\'d it.', o.in ? dayOf(o.in) : '');
     A.save(); toast(yes ? 'OK\'d. It counts in '+nm+'\'s hours and pay now.' : 'Turned down. '+nm+' sees that on Timesheets. Their hours stay as they were.'); A.route();
   }
   // One row per ask; the owner gets OK and Turn down, everyone else sees it waiting.
@@ -3491,7 +3510,7 @@
       const nid = uid(); tsFocus = '[data-pu="'+nid+'"]';
       punches().push({id:nid, pid:per.id, who:per.n, in:at, out:to, brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by, at:new Date().toISOString(), why:why.value.trim()}});
       if (said) longOk(punches()[punches().length - 1]);
-      if (A.timeFixDone) A.timeFixDone(per.n, 'Added on Timesheets: '+dayName(day.value)+', '+clockT(at)+' to '+clockT(to)+'.');
+      if (A.timeFixDone) A.timeFixDone(per.n, 'Added on Timesheets: '+dayName(day.value)+', '+clockT(at)+' to '+clockT(to)+'.', day.value);
       const wk = tsWk || weekStart(today()); if (day.value < wk || day.value >= addDays(wk, 7)) tsWk = weekStart(day.value);
       A.save(); toast('Added: '+per.n.replace(' (sample)','')+', '+dayName(day.value)+', '+clockT(at)+' to '+clockT(to)+'. It counts in pay and shows as added.'); A.route(); });
     return h('details',{class:'card addmissedcard',open:pickId ? true : null}, h('summary',null, h('b',null,'Add a missed clock-in')),
@@ -3566,8 +3585,10 @@
     if (!f._longWatch){ f._longWatch = true; f.addEventListener('input', () => { f._long = false; const b = f.querySelector('.longask'); if (b) b.remove(); }); }
     return true; };
   function clockChecks(){
-    const from = addDays(today(), -21);
-    return punches().filter(p => p.in && dayOf(p.in) >= from).map(p => {
+    // The year run: a missed clock-out dropped off this list after 3 weeks and its hours were never paid. One with no
+    // clock-out stays a year; the softer checks (long, after closing) keep 3 weeks.
+    const from = addDays(today(), -21), far = addDays(today(), -366);
+    return punches().filter(p => p.in && (dayOf(p.in) >= from || (missedOut(p) && !okFor(p) && dayOf(p.in) >= far))).map(p => {
       if (!p.out) return staleOpen(p) ? {p, f:'No clock-out'+(p.asked ? (p.asked.copied ? ' (question copied)' : ' (asked them)') : '')} : null;
       if (missedOut(p) && !okFor(p)) return {p, f:'No clock-out (stop time sent to you)'};
       // fixw37 (a09 PAYING-BLOCKER): a fix that made a 20 h shift was never flagged (fixed already). Over 12 h stays here
@@ -3730,8 +3751,10 @@
           if (selfPunch(p)){ okList().push({id:uid(), kind:'fix', pu:p.id, pid:(meNow() || {}).id, who:whoOf(S().site, p), in:ni.toISOString(), out:no ? no.toISOString() : null, why:String(d.get('why')).trim(), by:(A.me && A.me()) || S().tier, at:new Date().toISOString()});
             A.save(); toast('Sent to the owner. Your hours stay as they are until the owner OKs it.'); A.route(); return; }
           (p.edits = p.edits || []).push({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:{in:p.in, out:p.out}, why:String(d.get('why')).trim()});
-          p.in = ni.toISOString(); const oldOut = p.out; p.out = no ? no.toISOString() : null; const b = onBreak(p) || (oldOut && (p.breaks||[]).find(x => x.e === oldOut && !p.brkOk)); if (b && p.out) b.e = p.out; if (A.timeFixDone) A.timeFixDone(whoOf(S().site, p), 'Fixed on Timesheets.');
+          p.in = ni.toISOString(); const oldOut = p.out; p.out = no ? no.toISOString() : null; const b = onBreak(p) || (oldOut && (p.breaks||[]).find(x => x.e === oldOut && !p.brkOk)); if (b && p.out) b.e = p.out; if (A.timeFixDone) A.timeFixDone(whoOf(S().site, p), 'Fixed on Timesheets.', dayOf(p.in));
           if (said) longOk(p);
+          // the redraw opens the same-named parts again: on the list one shorter, that was the NEXT person's fix form
+          const part = f.closest('details'); if (part) part.open = false;
           const closed = askClose(p); A.save(); toast('Saved. The original times are kept with the fix.'+(closed ? ' '+closed : '')+runSay(dayOf(p.in))); A.route(); });
         // Wave 6 (council r124 A2): a manager's fix to their own time waits for the owner's OK (it was refused in wave 5).
         if (brkOdd(p) && !selfPunch(p)){ const mins = h('input',{type:'number',min:'0',max:'600',step:'1',required:true,'aria-label':'Break minutes'});

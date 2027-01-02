@@ -1902,6 +1902,46 @@
           ),
         ),
       );
+    // The year run: in October nothing said when to hire or how much to buy, and this screen hid at the foot of the
+    // Calendar. The plan leads now, worked back from Black Friday: an ad up 5 weeks before, hired 2 weeks before.
+    const nextY = y + (today() > y + SEASON_TO ? 1 : today() < y + SEASON_FROM ? 0 : 1),
+      bf = addDays(fourthThu(nextY), 1),
+      say = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+      cash = A.cashNumbers ? A.cashNumbers() : null,
+      pct = cash && +cash.restockPct > 0 ? +cash.restockPct : 0,
+      sold = failed
+        ? 0
+        : Object.keys(now)
+            .filter(d => d >= from && d < to)
+            .reduce((a, d) => a + now[d], 0);
+    if (sold > 0 && bf > today())
+      v.append(
+        h(
+          'div',
+          { class: 'card seasonplan' },
+          h('h2', null, 'Plan the ' + nextY + ' holidays'),
+          h(
+            'ol',
+            { class: 'small' },
+            h(
+              'li',
+              null,
+              h('b', null, 'People: '),
+              'put the ad up by ' + say(addDays(bf, -35)) + ' and hire by ' + say(addDays(bf, -14)) + ', so there are 2 weeks to train before Black Friday (' + say(bf) + '). ',
+              A.viewOn('ripple') ? h('a', { href: '#/ripple/hire.seasonal' }, 'What the help costs ›') : null,
+            ),
+            h(
+              'li',
+              null,
+              h('b', null, 'Stock: '),
+              'Nov 15 to Dec 31 of ' + y + ' sold ' + money(sold) + '. ' + (pct ? 'At your ' + pct + '% cost of stock, that took about ' + money(Math.round((sold * pct) / 100)) + ' of stock. ' : '') + 'Order it in October and early November. ',
+              A.viewOn('buybudget') ? h('a', { href: '#/buybudget' }, 'Buying budget ›') : null,
+            ),
+            h('li', null, h('b', null, 'Hours: '), 'set the longer hours and the days you close. ', h('a', { href: '#/handover/hours' }, 'Holiday hours ›')),
+            h('li', null, h('b', null, 'Shifts: '), 'the busiest weeks and days are below. ', A.viewOn('calendar') ? h('a', { href: '#/calendar' }, 'Calendar ›') : null),
+          ),
+        ),
+      );
     const days = failed
         ? []
         : Object.keys(now)
@@ -2207,6 +2247,17 @@
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => {
     if (t.modules && !t.modules.includes('season')) t.modules.push('season');
   });
+  // Sep 20 to Nov 20: one quiet line on Today for the people who plan it, once there is a season to look back on
+  if (window.SSAreas && SSAreas.needs)
+    SSAreas.needs.push(() => {
+      const t = today(),
+        md = t.slice(5);
+      if (!['manager', 'owner'].includes(S().tier) || md < '09-20' || md > '11-20' || !A.daySales) return [];
+      const ly = +t.slice(0, 4) - 1;
+      return A.daySales.typed(ly + '-12-01', ly + '-12-25', S().site).length > 5 || (A.shopHere && A.shopHere(S().site))
+        ? [{ t: 'Plan the holidays: hire-by date, stock and hours, from last year', href: '#/season', area: 'home', last: md < '10-01' || md > '11-10' }]
+        : [];
+    });
   if (window.SSWhy)
     Object.assign(SSWhy.screens, {
       season: [

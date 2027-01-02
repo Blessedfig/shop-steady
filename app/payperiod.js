@@ -44,7 +44,7 @@
     if (s.pay.period && old) ['freq', 'anchor', 'lag'].forEach(k => delete old[k]);
     // The year run: pay settings are for managers, so a clerk's own hours said "no pay schedule in the app yet" all year.
     // When payday is, is no secret: the three plain facts are kept beside the schedule, where everyone's shifts are.
-    return s.pay.period || (s.shifts && s.shifts.payWhen) || { freq: 'biweekly', anchor: '', lag: 5 };
+    return s.pay.period || (!isMgr() && s.shifts && s.shifts.payWhen) || { freq: 'biweekly', anchor: '', lag: 5 };
   }
   function tellWhen() {
     const s = S(),
@@ -362,13 +362,22 @@
     // fixw37 (a06): pay dated payday counts when payday is the period's last day (paid the 15th for the 1st to 15th)
     if (
       (S().exp || []).some(
-        x => x.site === site() && x.cat === 'Payroll' && (x.date > per.end || x.date >= pd) && x.date <= to,
+        x => x.site === site() &&
+          x.cat === 'Payroll' &&
+          (x.date > per.end || x.date >= pd) &&
+          x.date <= to &&
+          !otherRun(x, per),
       )
     )
       return true;
     // Dec 27 (a07): pay typed in Expenses once a month counts for its month ("This covers", else the day's month)
     return outPay().some(x => (monthly || x.covers) && mos.includes(monthOf(x)));
   }
+  // an expense a pay run made names its days ("Payroll 2027-12-16 to 2027-12-31"): it never pays for other days
+  const otherRun = (x, per) => {
+    const m = /(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)/.exec(x.note || '');
+    return /^payroll:/.test(String(x.src || '')) && !!m && (m[1] > per.end || m[2] < per.start);
+  };
   // fixw37 (a06): a period marked "Paid outside the app" on Payroll (a payroll service or the bank paid it; no expense
   // is added, so pay typed in Expenses never counts twice). S().payroll.outside: [{site, start, end, on, by, at}]
   const outsideOf = per =>
@@ -700,6 +709,20 @@
       if (payday(per) < today()) break;
       if (per.start <= last) pers.unshift(per);
     }
+    // The year run: Sam's last day was Dec 31 and Dec 1 to 15 had no pay run yet (its payday was past), so final pay
+    // said $214 when $488 was owed. Every earlier period with their hours and no pay run is owed too.
+    const late = new Set();
+    if (isSet())
+      for (let per = periodOf(last), i = 0; i < 27; per = periodOf(addDays(per.start, -1)), i++) {
+        if (per.start < sched().anchor && i) break;
+        if (per.start > last || payday(per) >= today() || paidOut(per, payday(per))) continue;
+        const r = figure(per).rows.find(x => x.p === p);
+        if (r && r.pay > 0) {
+          late.add(per.start);
+          pers.unshift(per);
+        }
+      }
+    pers.sort((a, b) => a.start.localeCompare(b.start));
     const lines = pers.map(per => {
       const r = figure(per).rows.find(x => x.p === p) || { reg: 0, ot: 0, off: 0, pay: 0 };
       return { per, r };
@@ -730,6 +753,7 @@
                   (r.off ? ' + ' + A.fmtHrs(r.off * 60) + ' paid sick or off' : '') +
                   ', ' +
                   money(r.pay),
+                late.has(per.start) ? h('b', { class: 'finallate' }, ' · payday has passed, no pay run saved') : null,
               ),
             ),
           )
@@ -740,6 +764,7 @@
         h('b', null, 'Not paid yet: ' + A.fmtHrs(hTot) + ', about ' + money(tot)),
         h('span', { class: 'small muted' }, ' before taxes.'),
       ),
+      openLine(p, last),
       h(
         'ol',
         { class: 'small' },
@@ -760,6 +785,27 @@
             { class: 'small muted' },
             'Payroll is the owner’s screen. Give this to the owner, or to whoever runs payroll.',
           ),
+    );
+  }
+
+  // clock-ins of theirs with no clock-out count 0 hours: named before the last pay goes out
+  function openLine(p, last) {
+    const T = window.SSShifts,
+      l = (A.clockChecks ? A.clockChecks() : []).filter(
+        x => /^No clock-out/.test(x.f) && T && T.whoKey && T.whoKey(site(), x.p) === T.keyOf(p) && T.dayOf(x.p.in) <= last,
+      );
+    if (!l.length) return null;
+    return h(
+      'div',
+      { class: 'msg warn finalopen' },
+      h('b', null, l.length + (l.length === 1 ? ' shift has' : ' shifts have') + ' no clock-out, so no pay yet: '),
+      l
+        .slice(0, 8)
+        .map((x, i) => [
+          i ? ', ' : '',
+          h('a', { href: '#/timesheets/fix.' + x.p.id }, short(T.dayOf(x.p.in))),
+        ]),
+      '. Fix each one first.',
     );
   }
 
@@ -784,6 +830,25 @@
           )
         : h('p', { class: 'small muted' }, 'No clock-ins in these days.'),
       h('p', { class: 'small muted' }, 'The last 14 days, until the owner sets the pay schedule.'),
+    );
+  }
+
+  // shifts on the schedule with no clock-in: said on the page the pay file comes from, before "These hours look right"
+  function noClockLine(per) {
+    const l = A.noClockIn ? A.noClockIn(per.start, per.end) : [];
+    if (!l.length) return null;
+    return h(
+      'div',
+      { class: 'msg warn small ppnoclock' },
+      h('b', null, l.length + (l.length === 1 ? ' scheduled shift has' : ' scheduled shifts have') + ' no clock-in, so no pay: '),
+      l
+        .slice(0, 6)
+        .map(s => s.who.replace(/ \(sample\)$/, '') + ', ' + short(s.date))
+        .join('; ') +
+        (l.length > 6 ? '; and ' + (l.length - 6) + ' more' : '') +
+        '. If they worked, ',
+      h('a', { href: '#/timesheets/wk.' + l[0].date }, 'add the times on Timesheets'),
+      '. If not, nothing to do.',
     );
   }
 
@@ -1088,6 +1153,7 @@
             h('b', null, 'Period total: ' + money(f.total)),
             h('span', { class: 'small muted' }, ' before taxes.'),
           ),
+          noClockLine(per),
           // fixw37 (a06): OK the period's hours, stamped with name and time (staff see it on their hours)
           A.hoursOk && any && per.start <= today() ? A.hoursOk.box(per.start, per.end) : null,
           h(
@@ -1187,9 +1253,14 @@
           return false;
         }
       };
-      return payday(per) === today() && hasHours()
+      // paid already (the year run: paid two days before, and it still asked): nothing to check
+      const done = ((S().payroll || {}).runs || []).some(
+        r => r.site === site() && r.status === 'paid' && r.start === per.start,
+      );
+      return payday(per) === today() && !done && hasHours()
         ? [
             {
+              first: true,
               t: 'Payday today: check hours and pay for ' + short(per.start) + ' to ' + short(per.end),
               href: '#/payperiod',
               area: 'people',

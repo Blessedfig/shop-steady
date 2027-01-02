@@ -84,7 +84,9 @@
     const hot = p => (due || worked(p, hi)) && !offWk(p) && (hi < t || usual(p));
     // fixw37 (a05): someone with a missed clock-out is said once, on the "Not counted" line, not as no clock-ins too
     const mw = A.missedWho ? A.missedWho(lo, hi) : [], openP = p => mw.some(q => q.pid ? q.pid === p.id : same(q.who, p.n));
-    if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && !ids.has(p.id) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
+    // someone hired after that week has no hours in it: the year run asked for a new manager's hours in March, hired in August
+    const notYet = p => { const d = /^\d{4}-/.test(p.start || '') ? p.start : p.added && p.added.at ? isoDay(new Date(p.added.at)) : ''; return d > hi && !worked(p, hi); };
+    if (P) P.active().filter(p => p.tier !== 'owner' && !notYet(p) && !byWho[sh.keyOf(p)] && !ids.has(p.id) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
       const L = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi), m = L.filter(ended).reduce((a, s) => a + shiftMin(s), 0), all = L.reduce((a, s) => a + shiftMin(s), 0);
       // Dec 28 (a09): each shift at the rate in force on its day
       const byDay = list => list.reduce((o, s) => (o[s.date] = (o[s.date] || 0) + shiftMin(s), o), {}), dAll = byDay(L), dEnd = byDay(L.filter(ended));
@@ -213,8 +215,8 @@
   // The year run: no rent was logged for January, and its weeks still said "rent counted". The month of a week with no
   // rent in it, when rent is usually logged: named, with Add it (daysales.js gapLine). The month still going waits to the 10th.
   function rentGap(x){ const ks = [...new Set([x.wk, addDays(x.wk, 6)].map(d => d.slice(0, 7)))], t = isoDay(new Date());
-    return ks.filter(k => !x.rent.byMo[k]).map(k => { if (k < t.slice(0, 7)) return A.daySales && A.daySales.gapLine ? A.daySales.gapLine(k, /rent|mortgage/i) : null;
-      const p = addDays(k+'-01', -1).slice(0, 7), was = x.rent.byMo[p] || 0;
+    return ks.filter(k => !((x.rent || {}).byMo || {})[k]).map(k => { if (k < t.slice(0, 7)) return A.daySales && A.daySales.gapLine ? A.daySales.gapLine(k, /rent|mortgage/i) : null;
+      const p = addDays(k+'-01', -1).slice(0, 7), was = ((x.rent || {}).byMo || {})[p] || 0;
       return k === t.slice(0, 7) && was > 0 && +t.slice(8) >= 10 ? h('p',{class:'small muted rentwait'}, moName(k)+'\'s rent is not logged yet ('+money(was)+' in '+moName(p)+'), so it is not in this.') : null; }); }
   // noShop: Shopify isn't connected, so the sales rows say so instead of showing $0.00 (Christian, Dec 9 2026).
   function table(a, b, noShop){
@@ -696,6 +698,15 @@
   // Dec 27 (a01): whole dollars rounded, as Money rounds ($607.55 is $608 on both, not $607 here)
   const whole = v => money(Math.round(+v || 0)).replace(/\.00$/, '');
   // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).
+  // The year run: on the night of the biggest Saturday of the season Today led with yesterday and never said how today
+  // went. Typed already: today next to the same weekday of the last 4 weeks.
+  function todayVs(today){
+    const D = A.daySales; if (!D) return '';
+    const site = A.state().site, net = d => { const l = D.typed(d, addDays(d, 1), site); return l.length ? l.reduce((a, x) => a + x.net, 0) : null; };
+    const n = net(today), past = [7, 14, 21, 28].map(k => net(addDays(today, -k))).filter(x => x > 0); if (!(n > 0) || past.length < 2) return '';
+    const avg = past.reduce((a, x) => a + x, 0) / past.length, pct = Math.round((n - avg) / avg * 100), day = new Date(today+'T12:00:00').toLocaleDateString(undefined, {weekday:'long'});
+    return (Math.abs(pct) < 3 ? 'About a usual '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% on your last '+past.length+' '+day+'s')+' (about '+whole(avg)+'). ';
+  }
   async function yesterday(){
     const today = isoDay(new Date()), y = addDays(today, -1), s = await sales(y, today);
     const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello';
@@ -716,8 +727,8 @@
       vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+whole(wk.net)+')'; }
     // Anchor 9 (a05): the register tape has sales tax in it; this is the net figure the books use, so say so
     // p2 (p07): Expert tucks the how-to words behind a "?" (the numbers stay)
-    if (A.expertOn && A.expertOn()) return {n:whole(s.net), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+(sf && sf.typed ? sf.t+' ' : '')+g+'.', teach:'Sales without the tax.'+(sf && !sf.typed ? ' '+sf.t : '')};
-    return {n:whole(s.net), label:'in sales yesterday', sub:'Sales without the tax. '+(vs ? vs+'. ' : '')+(sf ? sf.t+' ' : '')+g+'.'};
+    if (A.expertOn && A.expertOn()) return {n:whole(s.net), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+(sf && sf.typed ? sf.t+' '+todayVs(today) : '')+g+'.', teach:'Sales without the tax.'+(sf && !sf.typed ? ' '+sf.t : '')};
+    return {n:whole(s.net), label:'in sales yesterday', sub:'Sales without the tax. '+(vs ? vs+'. ' : '')+(sf ? sf.t+' '+(sf.typed ? todayVs(today) : '') : '')+g+'.'};
   }
   // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.
   // A week that came out ahead leads with what was left over; a short week leads with sales and says the shortfall plainly.

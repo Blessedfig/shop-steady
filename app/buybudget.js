@@ -220,7 +220,11 @@
   function committedNow() {
     const placed = (U() ? U().Q() : []).filter(x => x.placed && String(x.on || '').slice(0, 7) === month() && +x.cost > 0).reduce((a, x) => a + +x.cost * (+x.qty || 1), 0);
     const typed = (B().committed || []).filter(c => String(c.on || '').slice(0, 7) === month());
-    return { placed: r2(placed), typed, total: r2(placed + typed.reduce((a, c) => a + (+c.amt || 0), 0)), payNow: r2(typed.filter(c => c.pay === 'now').reduce((a, c) => a + (+c.amt || 0), 0)) };
+    // The year run: $7,410 of stock was in Expenses this month and this said "$0 spent". An order listed here and then
+    // paid in Expenses is one purchase: the larger of the two counts, plus what is still on terms.
+    const bought = stockBought(month() + '-01', A.addDays(today(), 1)).amt,
+      here = placed + typed.filter(c => c.pay !== 'terms').reduce((a, c) => a + (+c.amt || 0), 0), terms = typed.filter(c => c.pay === 'terms').reduce((a, c) => a + (+c.amt || 0), 0);
+    return { placed: r2(placed), typed, bought, total: r2(Math.max(here, bought) + terms), payNow: r2(typed.filter(c => c.pay === 'now').reduce((a, c) => a + (+c.amt || 0), 0)) };
   }
   const rules = () => { const r = (((S().bookmix || {}).sites || {})[site()] || {}).reinvest || {}; return { book: (r.book != null ? +r.book : 50) / 100, game: (r.game != null ? +r.game : 40) / 100 }; };
   const isbnOf = b => (/^97[89]\d{10}$/.test(String(b || '').replace(/-/g, '')) ? String(b).replace(/-/g, '') : '');
@@ -278,12 +282,15 @@
   // stock bought, typed in Expenses (Inventory purchases), from `from` up to (not including) `to`: {amt, n}
   const STOCK_CATS = ['Inventory purchases', 'Food and ingredients'];
   function stockBought(from, to) {
-    const ex = (S().exp || []).filter(x => x.site === site() && !x.notStore && STOCK_CATS.includes(x.cat) && x.date >= from && x.date < to);
+    const ex = (S().exp || []).filter(x => x.site === site() && !x.notStore && !/\(sample\)/.test(x.note || '') && STOCK_CATS.includes(x.cat) && x.date >= from && x.date < to);
     return { amt: r2(ex.reduce((a, x) => a + (+x.amt || 0), 0)), n: ex.length };
   }
   // fixp16 (p36 #1, #5): the owner's or manager's saved "Spring buying budget: $X", kept in the cash forecast's area
   // (cashflow.<location>.spring: managers and the owner only, as the forecast is). {amt, at, by, on}
   const spring = () => { const c = ((S().cashflow || {})[site()]) || {}; return c.spring && +c.spring.amt > 0 ? c.spring : null; };
+  // one big buy a season: July to December it is for the holidays (in October the button still said "spring")
+  const buyName = () => (today().slice(5, 7) >= '07' ? 'holiday' : 'spring'), cap = t => t[0].toUpperCase() + t.slice(1);
+  A.bigBuyName = buyName;
   function saveSpring(amt, on) { const c = CF(); c.spring = { amt: Math.round(+amt), at: today(), by: A.me(), on: on || '' }; A.save(); }
   // fixp16 (p36 #3): the running order list in dollars, per vendor: each line's cost, or list price x the vendor's
   // discount when the list price is known. Reads the list; changes nothing.
@@ -490,25 +497,25 @@
     // ---------- fixp16 (p36 #1, #3, #5, #6): the spring buying budget and the order against it ----------
     function drawSpring(p) {
       const sp = spring(), ot = orderTotals();
-      const amt = h('input', { type: 'number', min: '0', step: '100', value: sp ? String(sp.amt) : '', placeholder: 'e.g. 6000', style: 'width:8em', 'aria-label': 'Spring buying budget, dollars' });
+      const amt = h('input', { type: 'number', min: '0', step: '100', value: sp ? String(sp.amt) : '', placeholder: 'e.g. 6000', style: 'width:8em', 'aria-label': cap(buyName()) + ' buying budget, dollars' });
       const saveB = h('button', { class: 'btn sm', type: 'button', onclick: () => {
         if (!(+amt.value > 0)) return toast('Type the amount first');
-        saveSpring(+amt.value); toast('Spring buying budget saved: ' + whole(+amt.value) + ' ✓'); draw(); } }, sp ? 'Save the change' : 'Save as my spring budget');
+        saveSpring(+amt.value); toast(cap(buyName()) + ' buying budget saved: ' + whole(+amt.value) + ' ✓'); draw(); } }, sp ? 'Save the change' : 'Save as my ' + buyName() + ' budget');
       const left = sp && ot ? r2(sp.amt - ot.total) : null;
-      put(springBox, h('h2', null, sp ? 'Spring buying budget: ' + whole(sp.amt) : 'Spring buying budget'),
+      put(springBox, h('h2', null, sp ? cap(buyName()) + ' buying budget: ' + whole(sp.amt) : cap(buyName()) + ' buying budget'),
         sp ? h('p', { class: 'small muted' }, 'Saved ' + A.fmtDate(sp.at) + (sp.by ? ' by ' + sp.by : '') + '. A one-time amount. The running order list counts against this budget, not against this month\'s money above.')
           : h('p', { class: 'small' }, 'For one big buy (spring, the holidays). Check the amount first: on ', h('a', { href: '#/cashflow', onclick: () => { A.cfBuyPre = +amt.value || null; } }, 'Can I pay my bills?'),
             ', type it as a one-time purchase and see your lowest cash point. Then save it here.'),
         ot && ot.lines ? [h('p', { class: 'bbspring-sum' }, h('b', null, 'On the running order list: ' + whole(ot.total) + (sp ? ' of ' + whole(sp.amt) : '')),
             left == null ? '' : left < 0 ? ' · ' + whole(-left) + ' over' : ' · ' + whole(left) + ' left',
-            sp ? '' : h('span', { class: 'small muted' }, ' (counted in this month\'s new-book money above until you save a spring budget)')),
+            sp ? '' : h('span', { class: 'small muted' }, ' (counted in this month\'s new-book money above until you save a ' + buyName() + ' budget)')),
           h('ul', { class: 'small' }, ot.groups.map(g => h('li', null, g.t + ': ' + money(g.cost) + (g.unpriced ? ' (+ ' + g.unpriced + ' not priced yet)' : '') + (g.open ? '' : ' · waiting: ' + g.why)))),
           ot.unpriced ? h('p', { class: 'small guard-line' }, '⚠ ' + ot.unpriced + ' line' + (ot.unpriced === 1 ? ' has' : 's have') + ' no cost yet, so the real total is higher.') : null,
           ot.viaList ? h('p', { class: 'small muted' }, ot.viaList + ' priced from the list price and the vendor\'s discount.') : null]
           : h('p', { class: 'small muted' }, 'Nothing on the running order list yet.'),
         h('div', { class: 'row' }, h('label', { class: 'small' }, 'Amount $ ', amt), saveB,
           sp ? h('button', { class: 'linkbtn small', type: 'button', onclick: () => { const c = CF(), was = c.spring; delete c.spring; A.save(); draw();
-            if (A.undoToast) A.undoToast('Spring budget cleared.', () => { CF().spring = was; A.save(); A.route(); }); } }, 'Clear it') : null),
+            if (A.undoToast) A.undoToast(cap(buyName()) + ' budget cleared.', () => { CF().spring = was; A.save(); A.route(); }); } }, 'Clear it') : null),
         h('p', { class: 'small' }, h('a', { href: '#/tobuy' }, 'Open the running order list ›'), sp ? [' · ', h('a', { href: '#/cashflow', onclick: () => { A.cfBuyPre = sp.amt; } }, 'See it on Can I pay my bills? ›')] : null,
           canRemind() ? [' · ', h('button', { class: 'linkbtn small', type: 'button', onclick: () => remindIn(60, 'Check how the spring order is selling: mark down or return what sat') }, 'Remind me in 60 days')] : null));
     }
@@ -524,6 +531,7 @@
           h('p', { class: 'small' }, 'No balances yet. Type each card, Faire and loan balance on ', h('a', { href: '#/bills' }, 'Bills and accounts'), ' and the debt-free date shows here.'),
         h('p', { class: 'small muted' }, 'Faire invoices already show in the cash forecast on their due dates. Extra paydown here is on top of what\'s due.'),
         h('h3', null, 'Spent or promised on stock this month: ' + whole(c.total)),
+        c.bought ? h('p', { class: 'small bbbought' }, whole(c.bought) + ' of stock is in ', h('a', { href: '#/expenses/m.' + month() }, 'Expenses'), ' this month.' + (c.placed || c.typed.length ? ' An order below that is also in Expenses counts once.' : '')) : null,
         c.placed ? h('p', { class: 'small' }, whole(c.placed) + ' placed from the running order list this month.') : null,
         c.typed.length ? h('ul', { class: 'small' }, c.typed.map(x => h('li', null, x.t + ': ' + whole(+x.amt) + ' (' + (x.pay === 'now' ? 'paid now' : 'on terms') + ', ' + A.fmtDate(x.on) + ') ',
           h('button', { class: 'linkbtn small', type: 'button', onclick: () => { set.committed = set.committed.filter(y => y.id !== x.id); A.save(); draw(); } }, 'Remove')))) : null,

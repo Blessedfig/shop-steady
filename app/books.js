@@ -4625,6 +4625,11 @@
     const t = isoDay(new Date()),
       m = (c.months || []).find(x => x.k === t.slice(0, 7));
     if (!m || m.sales == null || (!m.days && m.synced == null) || A.addDays(t, 1).slice(8) === '01') return null;
+    const { cogs, profit } = monthProfit(c, m);
+    return { k: m.k, n: m.n, sales: m.sales, cogs, profit };
+  }
+  // one month's share of the year's profit: sales less its item costs, its expenses and its pay (estimate)
+  function monthProfit(c, m) {
     const cogs =
         c.cogsSrc === 'purchases'
           ? (m.invBuy || 0) + (m.stockExtra || 0)
@@ -4632,7 +4637,7 @@
             ? (c.cogs * m.sales) / c.salesTotal
             : 0,
       costs = COSTS.reduce((a, [key]) => a + ((m.costs && m.costs[key] && m.costs[key].counts) || 0), 0);
-    return { k: m.k, n: m.n, sales: m.sales, cogs, profit: m.sales - cogs - (m.other || 0) - costs - (m.pay || 0) };
+    return { cogs, profit: (m.sales || 0) - cogs - (m.other || 0) - costs - (m.pay || 0) };
   }
   function planProfit(c) {
     const P = Object.assign({ mode: 'pace', profitTyped: '' }, c.Y.plan || {}),
@@ -5163,6 +5168,26 @@
     if (!a || Date.now() - a.t > 60000 || (list.length && list[0].y !== a.y)) return null;
     estAgain = null;
     return a;
+  };
+  // The year run: on the day September's payment was due, "I paid it" offered only April's and June's. The one due around
+  // now (30 days either way) leads the list while it is short.
+  const withDue = (d, list) => {
+    const t = isoDay(new Date()),
+      now = (d.quarters || [])
+        .concat(d.q && d.date ? [d] : [])
+        .find(
+          x =>
+            x.q &&
+            x.date &&
+            !x.before &&
+            x.date >= A.addDays(t, -30) &&
+            x.date <= A.addDays(t, 30) &&
+            (x.suggest == null || (x.paid || 0) < x.suggest),
+        ),
+      l = list || [];
+    if (d.pastYear || !now) return l;
+    const own = l.find(x => x.q === now.q && x.y === now.y);
+    return [own || Object.assign({ y: d.y }, now)].concat(l.filter(x => x !== own));
   };
   function iPaidIt(list, label) {
     const box = h('span', { class: 'ipaid' });
@@ -5792,7 +5817,7 @@
             { class: 'small taxmissed', style: 'display:block' },
             d.pastYear ? fileFirst(d.y) : '',
             missedSay(d.missed || [], d.pastYear ? [] : d.short),
-            iPaidIt(d.missed && d.missed.length ? d.missed : d.short),
+            iPaidIt(withDue(d, d.missed && d.missed.length ? d.missed : d.short)),
           )
         : null,
       d.pastYear && !d.settled ? settleLine(d) : null,
@@ -6344,6 +6369,7 @@
     taxHeadFor,
     planProfit,
     monthGoing,
+    monthProfit,
     shareOf,
     taxPaid,
     taxDates,

@@ -140,7 +140,7 @@ const ok = (c, m) => {
   // ---------- B. Keys and access ----------
   await go('#/access/leave-sam');
   let t = await text();
-  ok(/Sam · Leaving .+ · started/.test(t) && !/Sam · Left/.test(t), 'Keys and access says "Leaving <date>", not "Left"');
+  ok(/Sam · Leaving .+( · list)? started/.test(t) && !/Sam · Left/.test(t), 'Keys and access says "Leaving <date>", not "Left"');
   ok(/turns off on its own after their last day/.test(t), 'their login step happens on its own after the last day');
   // a manager leaving: asked what they have first
   await go('#/team');

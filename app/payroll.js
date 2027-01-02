@@ -249,8 +249,85 @@
     return { weeks, rows, open, unclear };
   }
 
+  // W-2s (the year run): due Jan 31 to everyone paid in the year, also the ones who left, and nothing in the app said so.
+  // One line a person with the wages of their pay runs, and a tick when it is sent: payroll.w2[site:y][id] = day.
+  const w2Of = y => ((P().w2 = P().w2 || {})[site() + ':' + y] = P().w2[site() + ':' + y] || {});
+  const w2Who = y => {
+    const by = {};
+    P()
+      .runs.filter(r => r.site === site() && r.status === 'paid' && runYear(r) === String(y))
+      .forEach(r => r.rows.forEach(x => (by[x.id] = by[x.id] || { id: x.id, name: x.name })));
+    return Object.values(by);
+  };
+  function w2Card(y, by) {
+    const t = today(),
+      who = w2Who(y);
+    if (!who.length || t < y + '-12-01') return null;
+    const sent = w2Of(y),
+      pv = picked() ? pvNow() : '',
+      left = id => (((S().shifts || {}).team || {})[site()] || []).find(p => p.id === id && p.left);
+    return card(
+      'W-2s for ' + y + ': due ' + A.fmtDate(nextBizDay(y + 1 + '-01-31')),
+      h(
+        'p',
+        { class: 'small' },
+        pv && !diy(pv)
+          ? providerName(pv) + ' makes them. Check that each person got theirs, also the ones who left.'
+          : 'Each person paid in ' + y + ' gets one, also the ones who left. Make them free on the Social Security site (Business Services Online), which files them too. The wages below are box 1, 3 and 5 when nothing is taken out before tax.',
+      ),
+      h(
+        'ul',
+        { class: 'w2list' },
+        who.map(x =>
+          h(
+            'li',
+            null,
+            h(
+              'label',
+              null,
+              h('input', {
+                type: 'checkbox',
+                checked: !!sent[x.id] || null,
+                onchange: e => {
+                  if (e.target.checked) w2Of(y)[x.id] = today();
+                  else delete w2Of(y)[x.id];
+                  A.save();
+                  A.route();
+                },
+              }),
+              ' ' + x.name + ': ' + money(r2((by[x.id] || {}).gross + ((by[x.id] || {}).pre || 0))),
+            ),
+            sent[x.id] ? h('span', { class: 'chip calm' }, 'Sent ' + A.fmtDate(sent[x.id])) : null,
+            left(x.id) ? h('span', { class: 'small muted' }, ' left ' + A.fmtDate(left(x.id).left) + ': check their mailing address') : null,
+          ),
+        ),
+      ),
+    );
+  }
+  function w2Need() {
+    if (!isOwner() || !S().payroll) return [];
+    const t = today(),
+      y = +t.slice(0, 4) - 1;
+    if (t.slice(5) > '02-15') return [];
+    const due = nextBizDay(y + 1 + '-01-31'),
+      n = w2Who(y).filter(x => !((P().w2 || {})[site() + ':' + y] || {})[x.id]).length;
+    return n
+      ? [
+          {
+            t: 'W-2s for ' + y + ': ' + n + (n === 1 ? ' person' : ' people') + ' still to send, by ' + A.fmtDate(due).replace(/, \d{4}$/, ''),
+            href: '#/payrollpaid/w2.' + y,
+            hiddenOk: true,
+            area: 'people',
+            first: t >= addDays(due, -14),
+          },
+        ]
+      : [];
+  }
   // a07: the day a run's pay left the bank (Mark as paid); older runs: the payday they were for
   const paidOn = r => (r.paid && r.paid.on) || r.payday;
+  // The year run: December's run, paid Jan 1, was in last year's wages, in last year's Q1, and on this year's 941. Wages
+  // belong to the year and quarter they were paid in, on every screen (an unpaid run: its payday's).
+  const runYear = r => String(paidOn(r)).slice(0, 4);
   // fixw39 (anchor 27, a07): a run paid after its payday says so, plainly (no payday-rule guide to link yet)
   const lateLine = r => {
     const n = Math.round((Date.parse(paidOn(r) + 'T12:00:00') - Date.parse(r.payday + 'T12:00:00')) / 864e5);
@@ -298,7 +375,7 @@
     if ((P().ytdSet || {})[site() + ':' + y]) return true;
     if (outsidePay(y) > 0) return false;
     const first = P()
-      .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
+      .runs.filter(r => r.site === site() && runYear(r) === String(y))
       .sort((a, b) => a.start.localeCompare(b.start))[0];
     return !!first && first.start <= y + '-01-15';
   };
@@ -317,7 +394,7 @@
           (r.payday < run.payday || (r.payday === run.payday && r.start < run.start))
         : r.status === 'paid';
     P()
-      .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(year) && earlier(r))
+      .runs.filter(r => r.site === site() && runYear(r) === String(year) && earlier(r))
       .forEach(r =>
         r.rows.forEach(x => {
           by[x.id] = (by[x.id] || 0) + x.gross;
@@ -2170,7 +2247,7 @@
       if (before(id, y)) ((by[id] = before(id, y)), (pre += before(id, y)));
     });
     P()
-      .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
+      .runs.filter(r => r.site === site() && runYear(r) === String(y))
       .forEach(r => r.rows.forEach(x => (by[x.id] = (by[x.id] || 0) + x.gross)));
     const amt = Object.values(by).reduce((a, g) => a + Math.min(g, RATES.futaBase) * RATES.futa, 0);
     return { amt: r2(amt), pre: r2(pre), out: ytdKnown(y) ? 0 : outsidePay(y) };
@@ -2350,7 +2427,8 @@
   // Dec 27 (a07): doing payroll yourself, Today's Needs you lists the coming tax dates from the saved pay runs:
   // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
   function taxNeeds() {
-    return taxDue().map(e => ({
+    // the year run: Form 940, due the next January, sat on Today from June. Within 45 days is soon enough.
+    return taxDue().filter(e => !e.due || e.due <= addDays(today(), 45)).map(e => ({
       t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt, e),
       href: '#/payroll',
       area: 'people',
@@ -2711,9 +2789,16 @@
     );
     if (ownerOnly(v)) return;
     if (A.backupNote) A.backupNote(v, 'your paid pay runs');
+    const w2m = /^w2\.(\d{4})$/.exec((A.param && A.param()) || '');
+    if (w2m) {
+      A.setYearPick('payYear', +w2m[1]);
+      try {
+        history.replaceState(null, '', '#/payrollpaid');
+      } catch (e) {}
+    }
     const y = A.yearPick('payYear') || new Date().getFullYear(),
       runs = P()
-        .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
+        .runs.filter(r => r.site === site() && runYear(r) === String(y))
         .sort((a, b) => b.payday.localeCompare(a.payday));
     v.append(
       h(
@@ -2769,7 +2854,8 @@
                       ' · ' +
                       r.rows.length +
                       ' people · ' +
-                      money(r.paid ? r.paid.gross : r.rows.reduce((a, x) => a + x.gross, 0)),
+                      money(r.paid ? r.paid.gross : r.rows.reduce((a, x) => a + x.gross, 0)) +
+                      (r.paid && paidOn(r) !== r.payday ? ' · paid ' + A.fmtDate(paidOn(r)) : ''),
                   ),
                   h(
                     'span',
@@ -2826,6 +2912,8 @@
         e.gross = r2(e.gross + r.paid.gross);
         e.tax = r2(e.tax + r.paid.tax);
       });
+    const w2 = w2Card(y, by);
+    if (w2) v.append(w2);
     v.append(
       card(
         known ? 'Wages so far this year' : 'Wages so far this year (pay runs in this app only)',
@@ -3842,7 +3930,7 @@
       const se = sal ? 0 : r2(Math.min(profit * 0.9235, ssBaseFor(+ys)) * 0.124 + profit * 0.9235 * 0.029);
       const salYtd = r2(
         p.runs
-          .filter(r => r.status === 'paid' && r.site === site() && r.payday.slice(0, 4) === ys)
+          .filter(r => r.status === 'paid' && r.site === site() && runYear(r) === ys)
           .reduce((a, r) => a + r.rows.filter(x => x.salaried).reduce((b, x) => b + x.gross, 0), 0),
       );
       // still to cover: the same "paid" as the tax headline (recorded here or typed on Year-end plan, plus withheld)
@@ -4164,7 +4252,7 @@
       const due = payday(last),
         msg =
           (run && run.status === 'paid') || (!run && outside(last))
-            ? 'Last payroll is paid. Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
+            ? (overdue().length ? 'An earlier pay period has no pay run: see Today. ' : 'Last payroll is paid. ') + 'Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
             : !run && beforeSched(last)
               ? payBeforeSay() + ' Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
               : run
@@ -4183,9 +4271,18 @@
   function overdue() {
     if (!isOwner() || !A.payPeriods || !PS().anchor || !S().shifts) return [];
     const out = [];
-    for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 3; i++) {
+    // The year run: Dec 1 to 15 was never paid, and once the next run was saved nothing said so again ("Last payroll is
+    // paid"). Every period of the last 6 months with hours and no pay run stays here until it is answered.
+    for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 14; i++) {
       const pd = payday(per);
-      if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end) || outside(per)) break;
+      if (
+        P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end) ||
+        outside(per) ||
+        (i > 2 && A.payPeriods.paidOut(per, pd))
+      ) {
+        per = periodOf(addDays(per.start, -1));
+        continue;
+      }
       // Dec 27 (a07): a period that starts before the schedule's first day never existed (paid on the old schedule)
       if (per.start < PS().anchor) break;
       // fixw37 (a06): a payday from before the schedule was saved is never an alarm (it said "Pay your team" for pay
@@ -4294,7 +4391,7 @@
   }
   // workers' comp is a standing question, not today's work: it goes after the day's lines (payday, drawer) (w32 suite)
   if (window.SSAreas && SSAreas.needs) {
-    SSAreas.needs.unshift(bridgeNeed, overdue, payNext, payDue, taxNeeds);
+    SSAreas.needs.unshift(bridgeNeed, overdue, payNext, payDue, w2Need, taxNeeds);
     SSAreas.needs.push(wcNeed);
   }
   const ownerWeekly = () => {
@@ -4336,12 +4433,12 @@
     payWho: () => (S().payroll && picked() ? pvNow() : ''),
     PROVIDERS,
     yearRuns: y =>
-      P().runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y) && r.status === 'paid').length,
+      P().runs.filter(r => r.site === site() && runYear(r) === String(y) && r.status === 'paid').length,
     yearFile: y =>
       yearCsv(
         y,
         P()
-          .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
+          .runs.filter(r => r.site === site() && runYear(r) === String(y))
           .sort((a, b) => b.payday.localeCompare(a.payday)),
         staff().concat(salaryMode() ? owners() : []),
       ),

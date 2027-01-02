@@ -15,7 +15,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 const state = { site: 's1', tier: 'owner' };
 const iso = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); };
-const A = { state: () => state, isoDay: iso, addDays, uid: (() => { let i = 0; return () => 'id' + (++i); })(), me: () => 'Owner', save: () => {}, route: () => {},
+const A = { state: () => state, isoDay: iso, dayOf: x => (x ? iso(new Date(x)) : ""), addDays, uid: (() => { let i = 0; return () => 'id' + (++i); })(), me: () => 'Owner', save: () => {}, route: () => {},
   h: () => ({}), head: () => ({}), toast: () => {}, fmtDate: d => d, money: n => '$' + n, register: () => {}, D: { BUSINESS_TYPES: {} }, demo: true, VIEWS: {}, viewOn: () => true,
   site: () => ({ name: 'Test', type: 'bookstore' }),
   // wave 10: no state is assumed; this part tests a Wisconsin store (facts.js gives Wisconsin's last-day due date)

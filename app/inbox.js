@@ -533,12 +533,61 @@
     return bits;
   };
   let days = 7;
+  const bareNm = n => String(n || '').replace(/ \(sample\)$/, '');
+  // The year run: "what did Priya do since she started" said "0 changes on record" about three weeks of work. This list is
+  // only corrections, so one person's view also counts what they did, each with the screen that shows it.
+  function workCard(who, since) {
+    const s = S(),
+      site = s.site,
+      by = n => n && samePer(n, who),
+      day = A.isoDay(new Date(since)),
+      SH = window.SSShifts,
+      p = (((s.shifts || {}).team || {})[site] || []).find(x => samePer(bareNm(x.n), who)),
+      mins =
+        p && SH && SH.minutesOf && SH.keyOf
+          ? (((s.shifts || {}).punches || {})[site] || [])
+              .filter(q => q.in >= since && q.out && SH.whoKey(site, q) === SH.keyOf(p))
+              .reduce((t, q) => t + SH.minutesOf(q), 0)
+          : 0,
+      n = l => (l || []).filter(Boolean).length,
+      wants = n(((s.wants || {}).list || []).filter(x => x.site === site && x.at >= since && by(x.by))),
+      orders = n(
+        [].concat(...(((A.peopleData ? A.peopleData() : {}).customers || {})[site] || []).map(c => c.orders || [])).filter(
+          x => String(x.at || '') >= day && by(x.by),
+        ),
+      ),
+      counts = n(
+        ((((s.till || {})[site] || {}).sessions || [])).filter(x => x.closeAt && x.closeAt >= since && by(x.closedBy)),
+      ),
+      typed = n(Object.entries((((s.cashflow || {})[site] || {}).days || {})).filter(([d, x]) => d >= day && by(x.by))),
+      rows = [
+        mins ? [A.fmtHrs(mins) + ' on the clock', '#/timesheets'] : null,
+        typed ? [typed + (typed === 1 ? ' day' : ' days') + ' of sales typed', '#/sales'] : null,
+        counts ? [counts + ' drawer ' + (counts === 1 ? 'count' : 'counts'), '#/drawerlog'] : null,
+        wants ? [wants + ' customer ' + (wants === 1 ? 'request' : 'requests') + ' written down', '#/wants'] : null,
+        orders ? [orders + ' customer ' + (orders === 1 ? 'order' : 'orders') + ' taken', '#/orders'] : null,
+      ].filter(x => x && A.viewOn(x[1].slice(2)));
+    return h(
+      'div',
+      { class: 'workcard' },
+      h('h3', null, 'What ' + who + ' did in that time'),
+      rows.length
+        ? h('ul', { class: 'small' }, rows.map(r => h('li', null, h('a', { href: r[1] }, r[0] + ' ›'))))
+        : h('p', { class: 'small' }, 'Nothing with their name on it.'),
+      h('p', { class: 'small muted' }, 'The list above is only for corrections: a time fixed, a pay rate or an expense changed. Everyday work is counted here.'),
+    );
+  }
   function view(v) {
     v.append(A.head('Today', 'Changes', 'Who changed what in the app, newest first. For the owner and managers.'));
     if (!isMgr()) return v.append(A.needLevel('manager', 'Changes'));
     loadServer();
     const all = allChanges(),
-      people = all.reduce((L, c) => (L.some(p => samePer(p, c.by)) ? L : L.concat(c.by)), []).sort(),
+      // everyone on the team is in the list, also someone who has changed nothing yet (the year run: a new manager)
+      people = all
+        .map(c => c.by)
+        .concat((((S().shifts || {}).team || {})[S().site] || []).filter(p => !p.left).map(p => bareNm(p.n)))
+        .reduce((L, n) => (!n || L.some(p => samePer(p, n)) ? L : L.concat(n)), [])
+        .sort(),
       who = A.param() ? decodeURIComponent(A.param()) : '',
       from = S().tier === 'owner' ? A.awayFrom() : null,
       since = new Date(Date.now() - days * 864e5).toISOString(),
@@ -601,8 +650,9 @@
           : h(
               'p',
               { class: 'muted' },
-              (who ? who + ' made no changes' : 'No changes') + ' in the last ' + days + ' days.',
+              (who ? who + ' changed nothing already on record' : 'No changes') + ' in the last ' + days + ' days.',
             ),
+        who ? workCard(who, since) : null,
         h(
           'p',
           { class: 'small muted' },

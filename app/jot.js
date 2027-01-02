@@ -2291,6 +2291,132 @@
   }
 
   let sortedAt = 0;
+  // The year run: 177 notes by December, each with its six controls, on one page 67,000 pixels tall with no search. The
+  // list now shows 15 at a time, finds a word, counts what is asked for again and again, and clears old ones together.
+  let wantQ = '',
+    wantN = 15;
+  window.addEventListener('hashchange', () => {
+    if (!/^#\/wants/.test(location.hash)) {
+      wantQ = '';
+      wantN = 15;
+    }
+  });
+  const wantHit = (x, q) =>
+    !q ||
+    [x.text, x.title, x.name, x.contact, x.by]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(q.trim().toLowerCase());
+  // the title inside a note: "Do you get The Hobbit? For Gus Meyer" and "the hobbit" are the same book
+  const wantTitle = x =>
+    String(x.title || x.text || '')
+      .replace(/^\s*(do you (get|have|carry|sell)|have you got|looking for|asked (for|about)|wants?)\s+/i, '')
+      .replace(/[?.!]\s*(for|from)\s.*$/i, '')
+      .replace(/\s+for [A-Z][\w'’-]+( [A-Z][\w'’-]+)?\s*$/, '')
+      .replace(/[?.!,\s]+$/, '')
+      .trim();
+  function wantTools(v, open, draw) {
+    const day = x => isoDay(new Date(x.at)),
+      ago = n => A.addDays(isoDay(new Date()), -n);
+    if (open.length > 8) {
+      const by = {};
+      open.forEach(x => {
+        const t = wantTitle(x),
+          k = t.toLowerCase();
+        if (k.length > 2 && k.length < 70) (by[k] = by[k] || { t, n: 0 }).n++;
+      });
+      const top = Object.values(by)
+          .filter(g => g.n > 1)
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 8),
+        find = h('input', { type: 'search', value: wantQ, placeholder: 'A title, a name…', 'aria-label': 'Find a note' }),
+        days = h(
+          'select',
+          { 'aria-label': 'How old' },
+          [30, 60, 90].map(n => h('option', { value: n, selected: n === 60 || null }, n + ' days')),
+        ),
+        // money taken or a hold is never cleared in a batch
+        old = () => open.filter(x => wantHit(x, wantQ) && day(x) < ago(+days.value) && !(+x.paid > 0) && !x.hold && !x.owe),
+        clear = h('button', { class: 'btn ghost sm wantclear', type: 'button' }),
+        say = () => {
+          const n = old().length;
+          clear.textContent = n ? 'Mark ' + n + (wantQ.trim() ? ' of these' : '') + ' done' : 'None that old';
+          clear.disabled = !n;
+        };
+      find.addEventListener('input', () => {
+        wantQ = find.value;
+        wantN = 15;
+        say();
+        draw();
+      });
+      days.addEventListener('change', say);
+      clear.addEventListener('click', () => {
+        const l = old(),
+          at = isoDay(new Date());
+        if (!l.length) return;
+        l.forEach(x => Object.assign(x, { status: 'done', doneBy: A.me(), doneAt: at }));
+        A.save();
+        A.route();
+        A.undoToast(l.length + (l.length === 1 ? ' old note' : ' old notes') + ' marked done. They stay under Sorted.', () => {
+          l.forEach(x => {
+            x.status = 'new';
+            delete x.doneBy;
+            delete x.doneAt;
+          });
+          A.save();
+          A.route();
+        });
+      });
+      say();
+      const month = open.filter(x => day(x) >= ago(30)).length;
+      v.append(
+        h(
+          'div',
+          { class: 'card wanttools' },
+          h('h2', null, open.length + ' notes to sort'),
+          h('p', { class: 'small' }, month + ' from the last 30 days, ' + (open.length - month) + ' older.'),
+          h('label', { class: 'f' }, 'Find', find),
+          top.length
+            ? h(
+                'div',
+                { class: 'small wanttop' },
+                h('b', null, 'Asked for more than once: '),
+                h(
+                  'div',
+                  { class: 'row' },
+                  top.map(g =>
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet sm',
+                        type: 'button',
+                        onclick: () => {
+                          find.value = wantQ = g.t;
+                          wantN = 15;
+                          say();
+                          draw();
+                        },
+                      },
+                      g.t + ' (' + g.n + ')',
+                    ),
+                  ),
+                ),
+              )
+            : null,
+          h(
+            'div',
+            { class: 'row small' },
+            h('span', null, 'Too old to call about? Older than '),
+            days,
+            clear,
+            h('span', { class: 'muted' }, 'Notes with a deposit or a hold stay.'),
+          ),
+        ),
+      );
+    }
+    draw();
+  }
   function wants(v) {
     v.append(
       head(
@@ -2320,7 +2446,8 @@
     const vens = ((people() && people().vendors[S().site]) || [])
       .filter(y => y.status !== 'Not using')
       .map(y => y.name);
-    open.forEach(x => {
+    const list = h('div', { class: 'wantlist' });
+    const wantCard = x => {
       const title = h('input', {
         type: 'text',
         maxlength: '160',
@@ -2397,7 +2524,7 @@
           },
           t,
         );
-      v.append(
+      list.append(
         h(
           'div',
           { class: 'card' },
@@ -2580,7 +2707,29 @@
           ),
         ),
       );
+    };
+    wantTools(v, open, () => {
+      const l = open.filter(x => wantHit(x, wantQ));
+      list.replaceChildren();
+      l.slice(0, wantN).forEach(wantCard);
+      if (l.length > wantN)
+        list.append(
+          h(
+            'button',
+            {
+              class: 'btn ghost wantmore',
+              type: 'button',
+              onclick: () => {
+                wantN += 15;
+                A.route();
+              },
+            },
+            'Show 15 more (' + (l.length - wantN) + ' left)',
+          ),
+        );
+      if (open.length && !l.length) list.append(h('p', { class: 'muted' }, 'No note here matches "' + wantQ + '".'));
     });
+    v.append(list);
     const past = here()
       .filter(x => x.status !== 'new')
       .slice(0, 30);
@@ -2599,7 +2748,7 @@
         h(
           'details',
           { class: 'card' },
-          h('summary', null, 'Sorted (' + past.length + ')'),
+          h('summary', null, 'Sorted' + (past.length < 30 ? ' (' + past.length + ')' : ' (the last 30)')),
           h(
             'div',
             { class: 'list' },

@@ -22,8 +22,11 @@
 
   function teamPay() {
     const pay = (S().pay && S().pay.people) || {},
-      rates = Object.values(pay)
-        .map(x => +x.rate)
+      // people who left keep their pay record: not in the head count or the average
+      left = new Set((((S().shifts || {}).team || {})[S().site] || []).filter(x => x.left || x.tier === 'owner').map(x => x.id)),
+      rates = Object.entries(pay)
+        .filter(([id]) => !left.has(id))
+        .map(([, x]) => +x.rate)
         .filter(x => x > 0);
     return rates.length ? { rate: rates.reduce((a, b) => a + b, 0) / rates.length, people: rates.length } : {};
   }

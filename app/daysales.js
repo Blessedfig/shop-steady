@@ -1274,7 +1274,29 @@
   // Dec 27 (a06): the store's regular closed days (Store facts, facts.js) count too, even with no open hours typed
   // fixw37 (a07 PAYING-BLOCKER): a regular closed day someone clocked in on is not closed until that day is answered
   // ("Closed that day", or "Closed: no sales"). "Closed every Sunday" hid Sun Dec 27, when Sam worked 5 hours.
-  const shutDay = d => isShut(d) || (!!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) && !workedOn(d));
+  const shutDay = d =>
+    isShut(d) || ((!!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) || usualShut(d)) && !workedOn(d));
+  // The year run: a store that has never sold on a Sunday was asked about 4 Sundays at every month's close, and its
+  // schedule said "Nobody yet: Sun". A weekday with no sales and no clock-in in the 8 weeks before, while at least 20
+  // other days had sales, is a day the store is usually closed.
+  const usualMemo = {};
+  const usualShut = d => {
+    const t = today(),
+      to = d < t ? d : t,
+      wd = new Date(d + 'T12:00:00').getDay(),
+      k = S().site + '|' + to + '|' + wd;
+    if (usualMemo[k] == null) {
+      const days = new Set(typed(addDays(to, -56), to, S().site).map(x => x.d)),
+        same = x => new Date(x + 'T12:00:00').getDay() === wd;
+      let worked = false;
+      for (let i = 1; i <= 56; i++) if (same(addDays(to, -i)) && workedOn(addDays(to, -i))) worked = true;
+      const v = days.size >= 20 && !worked && ![...days].some(same);
+      usualMemo[k] = v;
+      setTimeout(() => delete usualMemo[k], 3000);
+    }
+    return usualMemo[k];
+  };
+  A.usualShut = usualShut;
   let wkCache = null;
   function workedOn(d) {
     const pu = ((S().shifts || {}).punches || {})[S().site] || [];
@@ -1525,7 +1547,7 @@
         x.cat + (amt(x.cat) >= 1 ? ' (' + money(amt(x.cat)) + ' in ' + monthName(p1) + ')' : '') + ' ',
         h('a', { href: '#/expenses', onclick: add(x.cat) }, 'Add it'),
         ' or ',
-        h('button', { class: 'linkbtn small', type: 'button', onclick: skip(x.cat) }, 'Not this month'),
+        h('button', { class: 'linkbtn small', type: 'button', onclick: skip(x.cat) }, 'None that month'),
       ]),
       '. Until then the month looks better than it was.',
     );
@@ -2607,6 +2629,14 @@
         '|' +
         Date.now().toString().slice(0, -3);
     if (!lim) return { f: 'quarter', q: 0, lim: null };
+    // the year run: two quarters in a row paid, and the third was asked for month by month. How they paid says it best.
+    const own = stPaid()
+        .filter(x => x.from && x.to && !x.before && x.to > addDays(t, -400))
+        .sort((a, b) => b.to.localeCompare(a.to))
+        .slice(0, 2),
+      len = own.length === 2 && moLen(own[0]) === moLen(own[1]) ? moLen(own[0]) : 0,
+      hist = len === 3 ? 'quarter' : len === 6 ? 'half' : '';
+    if (hist && freqOk(hist)) return { f: hist, q: 0, lim: null, hist: true };
     const kept = ((S().duties || {})[S().site] || {}).stGuess;
     if (kept && kept.lim === lim.name && FREQ.some(x => x[0] === kept.f) && freqOk(kept.f))
       return { f: kept.f, q: +kept.q || 0, lim };
@@ -4869,9 +4899,11 @@
           ' has you file monthly from ' +
           whole(g.lim.q) +
           ' a quarter.'
-      : g.f === 'half'
+      : g.f === 'half' && g.lim
         ? 'We guessed twice a year: ' + g.lim.name + ' allows it under ' + whole(g.lim.q / 3) + ' sales tax a month.'
-        : 'We guessed quarterly.';
+        : g.hist
+          ? 'You paid the last two by the quarter, so this counts by the quarter.'
+          : 'We guessed quarterly.';
   }
   function monthlyHint() {
     const g = freqGuessOf();
@@ -7823,7 +7855,14 @@
           ),
         ),
       ),
-      all.length > 40 ? h('p', { class: 'small muted' }, 'The last 40 days. Tax year has every month.') : null,
+      all.length > 40
+        ? h(
+            'p',
+            { class: 'small muted' },
+            'The last 40 days. ',
+            A.VIEWS.yearsofar && A.viewOn('yearsofar') ? h('a', { href: '#/yearsofar' }, 'Every month, next to last year ›') : 'Tax year has every month.',
+          )
+        : null,
     );
   }
 

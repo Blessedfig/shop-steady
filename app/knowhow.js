@@ -537,8 +537,15 @@
   A.askedOpen = () => (isMgr() ? openAsks() : []);
   // Wave 5 (zv291 #1): once a person's time is fixed or added on Timesheets, their waiting time fix is answered, so
   // "Waiting for the owner" goes away and the owner doesn't fix it twice. name: the person on the team list.
-  A.timeFixDone = (name, note) => { const nm = String(name || ''), bare = nm.replace(/ \(sample\)$/, '');
-    KH().asks.filter(a => a.site === site() && !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.by !== me() && (a.by === nm || a.by === bare))
+  // The year run: a login named "Sam Otto" never matched the team's "Sam", and a coworker's note about Sam's shift stayed
+  // too, so 13 answered notes topped Today. day ('2027-12-29'): only notes about that day (or naming none) are answered.
+  A.timeFixDone = (name, note, day) => { const first = x => String(x || '').replace(/ \(sample\)$/, '').trim().split(' ')[0].toLowerCase(), nm = String(name || ''), bare = nm.replace(/ \(sample\)$/, '');
+    const alone = (A.teamNow ? A.teamNow() : []).filter(p => first(p.n) === first(nm)).length < 2;
+    const lbl = day ? new Date(day+'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'}) : '';
+    const about = a => { const m = /^(?:TODAY: )?TIME FIX: (?:This is (.+?)\. |(.+?)(?:'s clock-in from| is still clocked in at closing))/.exec(a.q || ''), w = m ? m[1] || m[2] : a.by;
+      return w === nm || w === bare || (alone && first(w) === first(nm)); };
+    const thatDay = a => { const d = (String(a.q).match(/\b[A-Z][a-z]{2} \d{1,2}\b/g) || []); return !lbl || !d.length || d.includes(lbl); };
+    KH().asks.filter(a => a.site === site() && !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.by !== me() && about(a) && thatDay(a))
       .forEach(a => Object.assign(a, {reply:note, repliedBy:me(), repliedAt:now(), done:'reply'})); };
   // A manager's own time fix: it waits for the owner or another manager (never their own OK). Said on their Asked of you.
   const ownFixes = () => KH().asks.filter(a => a.site === site() && !a.done && !a.test && a.by === me() && /^(?:TODAY: )?TIME FIX:/.test(a.q || ''));

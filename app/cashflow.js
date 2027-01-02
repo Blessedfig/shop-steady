@@ -238,8 +238,59 @@
       });
     return out;
   }
+  // What moved since the day the bank balance was typed. The year run: recording $3,280 of sales tax took the bill off the
+  // forecast and left the balance alone, so paying a tax made the store look $3,280 richer.
+  function sinceBank(c) {
+    const at = c.bankAt,
+      t = today();
+    if (c.bank == null || !at || at >= t) return null;
+    const after = d => d > at && d <= t,
+      add = (l, f) => l.reduce((a, x) => a + (+f(x) || 0), 0),
+      D = A.daySales,
+      days = Math.round((new Date(t + 'T12:00:00') - new Date(at + 'T12:00:00')) / 864e5),
+      inn = shopSales > 0 && A.shopHere(S().site)
+        ? ((shopSales || 0) / 7) * (days - 1)
+        : D
+          ? add(D.typed(addDays(at, 1), addDays(t, 1), S().site), x => (+x.total || 0) - (+x.refunds || 0))
+          : 0,
+      spent = add(
+        (S().exp || []).filter(x => x.site === S().site && !x.notStore && after(x.date)),
+        x => x.amt,
+      ),
+      tax =
+        add(
+          (((S().duties || {})[S().site] || {}).stPaid || []).filter(x => x.d && after(x.d)),
+          x => x.amt,
+        ) +
+        add(
+          ((S().payroll || {}).est || []).filter(x => x.date && after(x.date)),
+          x => x.amt,
+        );
+    if (inn < 0.5 && spent < 0.5 && tax < 0.5) return null;
+    return { at, inn, spent, tax, bank: Math.round((+c.bank + inn - spent - tax) * 100) / 100 };
+  }
+  function sinceLine(c) {
+    const s = sinceBank(c);
+    if (!s) return null;
+    return h(
+      'span',
+      { class: 'cfsince', style: 'display:block' },
+      'Since then: ' +
+        [
+          s.inn >= 0.5 && whole(s.inn) + ' of sales in',
+          s.spent >= 0.5 && whole(s.spent) + ' in Expenses out',
+          s.tax >= 0.5 && whole(s.tax) + ' of tax paid',
+        ]
+          .filter(Boolean)
+          .join(', ') +
+        '. The forecast starts from about ',
+      h('b', null, whole(s.bank)),
+      '.',
+    );
+  }
   const settings = () => {
     const c = C(),
+      since = sinceBank(c),
       shopWk = A.shopHere(S().site) ? shopSales : 0, // two places: Shopify's sales count at the first
       typedWk = !shopWk && A.daySales ? A.daySales.weekly() : 0, // a usual week from the days typed on Today's sales
       typedPay = c.payroll != null && c.payroll !== '',
@@ -250,7 +301,8 @@
       clock,
       tax: taxNext && taxNext.d && taxNext.d.date ? taxNext.d : null,
       taxPast: (taxNext && taxNext.past) || null,
-      bank: +c.bank || 0,
+      bank: since ? since.bank : +c.bank || 0,
+      since,
       sales: c.sales != null && c.sales !== '' ? +c.sales : shopWk || typedWk || (A.demo ? 3200 : 0),
       salesFrom:
         c.sales != null && c.sales !== '' ? 'you' : shopWk ? 'shopify' : typedWk ? 'typed' : A.demo ? 'sample' : 'none',
@@ -556,14 +608,19 @@
       ? ", based only on what you've entered (" + l.slice(0, 4).join(', ') + (l.length > 4 ? ', …' : '') + ')'
       : '';
   }
+  const buyNm = () => (A.bigBuyName ? A.bigBuyName() : 'spring');
   // ... and how long the bank balance lasts when more goes out than comes in (no what-if purchase in it):
   // "At about $1,850 a month going out, your $12,000 lasts about 6 months."
   function runway(o, f) {
     if (!(o.bank > 0)) return null;
-    const outs = f.events.filter(e => !e.buy).reduce((a, e) => a + e.amt, 0) + f.restock,
+    // The year run: $12,001 of late taxes, paid once, was spread as a monthly loss ("$3,005 a month more going out
+    // than coming in", while every week of the chart went up). Late amounts are said apart.
+    const once = e => /\(was due /.test(e.t) || /^Rest of \d{4} income tax/.test(e.t),
+      late = f.events.filter(e => !e.buy && once(e)).reduce((a, e) => a + e.amt, 0),
+      outs = f.events.filter(e => !e.buy && !once(e)).reduce((a, e) => a + e.amt, 0) + f.restock,
       net = ((outs - f.inn) / 91) * 30.4;
     if (net < 1) return null;
-    const n = o.bank / net,
+    const n = Math.max(0, o.bank - late) / net,
       say =
         n >= 24
           ? 'more than 2 years'
@@ -581,7 +638,8 @@
         whole(o.bank) +
         ' lasts ' +
         say +
-        '.',
+        '.' +
+        (late >= 1 ? ' Not counting ' + whole(late) + ' of late taxes, paid once.' : ''),
     );
   }
 
@@ -828,6 +886,7 @@
             'p',
             { class: 'small muted' },
             'Last updated ' + A.fmtDate(c.bankAt) + '. Update it once a week for the best forecast.',
+            sinceLine(c),
           )
         : h(
             'p',
@@ -921,7 +980,7 @@
               { class: 'msg cfold' },
               '⚠ This starts from a bank balance typed ' +
                 A.bankOld() +
-                ' days ago (' + whole(o.bank) + ' on ' + A.fmtDate(C().bankAt) + "). Type today's above before you trust it.",
+                ' days ago (' + whole(+C().bank || 0) + ' on ' + A.fmtDate(C().bankAt) + "). Type today's above before you trust it.",
             )
           : null,
         h(
@@ -1116,7 +1175,7 @@
                 sayBuy();
               },
             },
-            'Save this as my spring budget',
+            'Save this as my ' + buyNm() + ' budget',
           )
         : null;
     sayBuy();
@@ -1139,7 +1198,7 @@
           'p',
           { class: 'small muted' },
           spBtn
-            ? 'Moving these saves nothing. Save this as my spring budget keeps the amount for Buying budget.'
+            ? 'Moving these saves nothing. Save this as my ' + buyNm() + ' budget keeps the amount for Buying budget.'
             : "These don't save anything. Move them and watch the lowest point.",
         ),
       ),

@@ -1132,7 +1132,8 @@
           const n = (L.steps || stepsFor(L.who)).filter(
             s => !(L.done || {})[s.id] && !(s.id === 'app' && autoApp(L.who)),
           ).length;
-          const until = leavingOn(L.who);
+          const until = leavingOn(L.who),
+            old = !until && !!L.started && L.started < A.addDays(A.isoDay(new Date()), -30);
           if (n)
             out.push({
               t:
@@ -1145,7 +1146,7 @@
                 ' to do',
               href: '#/access/leave-' + slug(L.who),
               area: 'settings',
-              first: true, // wave 4 (zv286): a leaver's access steps lead Needs you until done
+              first: !old, // wave 4 (zv286): a leaver's access steps lead Needs you until done (the year run: for 30 days)
             });
         });
       if (isOwner()) {

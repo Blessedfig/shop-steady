@@ -364,10 +364,10 @@
     if (S().tier !== 'owner'){ v.append(A.needLevel('owner', 'Money this week')); return; }
     // fixp10 (p24): "Whole month" for last month too (closing the month), so the list reaches back to its 1st
     const t0 = today(), w0 = wkStart(t0), lw = addDays(w0, -7), m1 = addDays(t0.slice(0, 8)+'01', -1).slice(0, 8)+'01', m0 = t0.slice(0, 8)+'01',
-      all = moves(m1 < lw ? m1 : lw), r = revd(), mName = new Date(m1+'T12:00:00').toLocaleString('en-US', {month:'long'});
+      all = moves(m1), r = revd(), mName = new Date(m1+'T12:00:00').toLocaleString('en-US', {month:'long'});
     // opens on last week while it still has rows to look over and this week has none (the Monday review)
     if (!mwSt.wk) mwSt.wk = !all.some(x => x.day >= w0 && !r[x.id]) && all.some(x => x.day < w0 && !r[x.id]) ? 'last' : 'this';
-    const inWk = x => mwSt.wk === 'month' ? x.day >= m1 && x.day < m0 : mwSt.wk === 'last' ? x.day >= lw && x.day < w0 : x.day >= w0;
+    const inWk = x => mwSt.wk === 'now' ? x.day >= m0 : mwSt.wk === 'month' ? x.day >= m1 && x.day < m0 : mwSt.wk === 'last' ? x.day >= lw && x.day < w0 : x.day >= w0;
     const people = all.reduce((L, x) => L.some(p => same(p, x.who)) ? L : L.concat(x.who), []).sort();
     if (mwSt.who && !people.some(p => same(p, mwSt.who))) mwSt.who = '';
     // fixp9 (p19): the owner's own rows (expenses, cards) can be hidden with one tick
@@ -376,6 +376,7 @@
     const wkSel = h('select',{'aria-label':'Which week', onchange:e => { mwSt.wk = e.target.value; A.route(); }},
       h('option',{value:'this', selected:mwSt.wk === 'this' || null}, 'This week (from '+A.fmtDate(w0).replace(/, \d{4}$/, '')+')'),
       h('option',{value:'last', selected:mwSt.wk === 'last' || null}, 'Last week ('+A.fmtDate(lw).replace(/, \d{4}$/, '')+' to '+A.fmtDate(addDays(w0, -1)).replace(/, \d{4}$/, '')+')'),
+      h('option',{value:'now', selected:mwSt.wk === 'now' || null}, 'This month so far: '+new Date(m0+'T12:00:00').toLocaleString('en-US', {month:'long'})),
       h('option',{value:'month', selected:mwSt.wk === 'month' || null}, 'Whole month: '+mName));
     const whoSel = h('select',{'aria-label':'Who', onchange:e => { mwSt.who = e.target.value; A.route(); }}, h('option',{value:''}, 'Everyone'), people.map(p => h('option',{value:p, selected:(mwSt.who && same(p, mwSt.who)) || null}, p)));
     // fixp12 (p28 #8): "to look over" counts as Everything at a glance does (not reviewed, not your own), plus the other week's

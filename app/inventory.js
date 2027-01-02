@@ -426,7 +426,7 @@
     const hm = /^#\/expenses\/m\.(\d{4}-\d\d)/.exec(location.hash || ''), sk = S().site + location.hash;
     if (!look || look.k !== sk) look = {k:sk, m:hm ? hm[1] : '', q:'', miss:/^#\/expenses\/noreceipt/.test(location.hash || ''), y:(/noreceipt\.(\d{4})/.exec(location.hash || '') || [])[1] || '', n:60};
     const months = [...new Set(mine.map(x => String(x.date).slice(0, 7)))], moT = k => new Date(k+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'});
-    const list = h('div',{class:'list'}), sum = h('p',{class:'small muted explook','aria-live':'polite'}), more = h('button',{class:'btn ghost sm',type:'button',onclick:() => { look.n += 60; fillList(); }},'Show 60 more');
+    const list = h('div',{class:'list'}), sum = h('p',{class:'small muted expsum','aria-live':'polite'}), more = h('button',{class:'btn ghost sm',type:'button',onclick:() => { look.n += 60; fillList(); }},'Show 60 more');
     const noRcpt = x => !x.receipt && !noRcptOk(x) && !x.credit;
     const fillList = () => { const w = look.q.toLowerCase().trim().split(/\s+/).filter(Boolean), on = look.m || look.q.trim() || look.miss,
         got = mine.filter(x => (!look.m || String(x.date).startsWith(look.m)) && (!look.miss || (noRcpt(x) && (!look.y || (String(x.date).startsWith(look.y) && +x.amt >= 75))))

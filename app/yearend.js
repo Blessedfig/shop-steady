@@ -494,6 +494,48 @@
       );
     P.amt = P.amt || {};
     P.back = P.back || {};
+    // what Owner pay has recorded for the year (estimated payments), and how it reads here
+    const estRecorded = yr =>
+      Math.round(
+        ((A.state().payroll || {}).est || []).filter(x => x.y === yr).reduce((t, x) => t + (+x.amt || 0), 0) * 100,
+      ) / 100;
+    const paidSaid = yr =>
+      h(
+        'div',
+        { class: 'f estrecorded' },
+        'Estimated tax paid for ' + yr + ' so far',
+        h(
+          'p',
+          null,
+          h('b', null, usd(estRecorded(yr))),
+          ' recorded. ',
+          h(
+            'a',
+            { href: '#/ownerpay', onclick: () => A.setYearPick && A.setYearPick('payYear', yr) },
+            'Add or fix a payment ›',
+          ),
+        ),
+        +P.paid > estRecorded(yr)
+          ? h(
+              'p',
+              { class: 'small warnc' },
+              'Before, ' + usd(+P.paid) + ' was typed here, and the app uses the larger one. ',
+              h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: () => {
+                    P.paid = 0;
+                    save();
+                    A.route();
+                  },
+                },
+                'Use the recorded payments',
+              ),
+            )
+          : null,
+      );
     const save = () => {
       const Y = Object.assign({}, c.Y, { plan: P });
       delete Y.linked;
@@ -596,7 +638,11 @@
               style: 'width:8rem',
             }),
           ),
-          h(
+          // The year run: this box said 0 beside "Already paid $2,700", and a number typed in it as a what-if lowered
+          // the tax to pay on Today. Payments recorded on Owner pay are the one record; the box is only for a store with none.
+          estRecorded(y) > 0
+            ? paidSaid(y)
+            :           h(
             'label',
             { class: 'f' },
             'Estimated tax paid for ' + y + ' so far',
@@ -1520,7 +1566,7 @@
         const base = taxFor(y, profit, P.filing, Object.assign({}, ext, { health: 0 })),
           after = taxFor(y, p2, P.filing, x),
           saved = base.total - after.total;
-        const paid = (+P.paid || 0) + (+P.withheld || 0);
+        const paid = Math.max(+P.paid || 0, estRecorded(y)) + (+P.withheld || 0);
         sum.replaceChildren(
           h(
             'div',

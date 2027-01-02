@@ -175,8 +175,9 @@
     return {t:'🧮 A shelf that looks thin is worth checking, calmly:\n1. '+(cnt ? 'Count the section on Stock count and tell your manager the number.' : 'Tell your manager which shelf and what looks short.')+'\n2. Don\'t guess who: books get sold, moved and miscounted too.\nSeeing someone take something right now? Stay safe and tell the person in charge.',
       acts:acts.concat(A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Note to the owner', Object.assign(() => A.needOwnerDraft('A shelf looks thin. Can we count it and check what sold?'), {href:'#/needowner'})]] : [])};
   }
+  const YEARQ = q => /\b(sales|store|shop|business|we|i|money|growth|grow\w*|doing|did)\b/.test(q) && (/\bthis year\b.*\b(last|previous) year\b|\b(last|previous) year\b.*\bthis year\b|\byear over year\b|\bbetter than last year\b|\b(up|down|ahead|behind) (on|from|of) last year\b/.test(q) || (/\b(sales|doing|done|going)\b/.test(q) && /\b(this year|year so far|so far this year|all year|year to date)\b/.test(q))) && !/\b(tax\w*|order\w*|books? sold|best|worst|event\w*|return\w*|donat\w*|profit)\b/.test(q);
   // fixp17 (p40 #1): "what were my busiest days last November and December" goes to Last holiday season (plancal.js)
-  const SEASON = q => (/\b(busiest|slowest|busy|rush|crazy|peak)\b/.test(q) && /\b(nov\w*|dec\w*|holidays?|christmas|season|black friday|thanksgiving|small business saturday)\b/.test(q)) || /\b(last|past) (holiday|christmas) season\b|\bholiday season (sales|staff\w*|busy|last year)\b/.test(q);
+  const SEASON = q => (/\b(busiest|slowest|busy|rush|crazy|peak)\b/.test(q) && /\b(nov\w*|dec\w*|holidays?|christmas|season|black friday|thanksgiving|small business saturday)\b/.test(q)) || /\b(last|past) (holiday|christmas) season\b|\bholiday (season )?plan\w*\b|\bplan\w* (for )?the (holidays?|christmas)( season| rush)?\b|\bsold (last|in) nov\w* and dec|\bhire\w* (\w+ )?for (the )?(holidays?|christmas)\b|\bholiday season (sales|staff\w*|busy|last year)\b/.test(q);
   // fixp16 (p36 #7): best and worst sellers, by section: honest about where that comes from
   const SELLERS = /\b(best|worst|top|bottom|slowest|fastest)[- ]?(sell\w*|sections?|categor\w*|departments?|genres?)\b|\bsold (the )?(most|least|best|worst)\b|\b(books?|stock|titles?) that (sat|didn'?t sell|don'?t sell|won'?t sell)\b|\bsales by (section|category|genre)\b/;
   function sellersReply(){
@@ -348,6 +349,11 @@
     { const u = staffBasics(s); if (u) return u; } // fixp18 (p41 #7): payday and who to ask, from the app's own records
     if (/^\s*(please |can you |could you )?(remind me|set (a |me a )?reminder)\b/.test(s)) return remindReply(q, s); // fixp16 (p36 #6)
     if (SHRINK.test(s)) return shrinkReply(); // fixp17 (p38 #3)
+    if (/\bw-?2s?\b/.test(s) && !/\bw-?4\b/.test(s)) return A.VIEWS.payrollpaid && S().tier === 'owner'
+      ? {t:'📄 W-2s go to everyone you paid in the year, also the ones who left, by January 31. Paid pay runs lists each person with their wages and a tick when it is sent.', acts:[['W-2s and wages by person', '#/payrollpaid/w2.'+(new Date().getFullYear() - (new Date().getMonth() < 10 ? 1 : 0))]]}
+      : {t:'📄 Your W-2 for last year comes from the owner by January 31, even if you left. Moved? Give them your mailing address.', acts:A.viewOn('myhours') ? [['My hours and pay', '#/myhours']] : []};
+    // the year run: "how have sales been this year", "this year compared to last year" answered "I don't want to guess"
+    if (YEARQ(s) && A.VIEWS.yearsofar && A.viewOn('yearsofar')) return (A.yearSay ? A.yearSay().catch(() => null) : Promise.resolve(null)).then(t => ({t:'📆 '+(t || 'This year next to last year, month by month.'), acts:[['This year next to last year', '#/yearsofar']]}));
     if (SEASON(s) && A.VIEWS.season && A.viewOn('season')) return {t:'📅 Last holiday season (Nov 15 to Dec 31): sales by week and weekday, the 10 busiest days, the same weeks the year before, and who was on the clock by hour.', acts:[['Last holiday season', '#/season']]}; // fixp17 (p40 #1)
     if (SELLERS.test(s) && A.VIEWS.buybudget) return sellersReply(); // fixp16 (p36 #7)
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
@@ -467,7 +473,7 @@
       if (m && A.VIEWS.changes && A.RANK[S().tier] >= A.RANK.manager && A.changesList){
         const who = m[1] && !/^(you|i|we|they|someone|anyone|anybody|staff|people|the)$/.test(m[1]) ? m[1] : '', n = A.changesList().filter(c => !who || c.by.split(' ')[0].toLowerCase() === who).length;
         const nm = who ? who.charAt(0).toUpperCase() + who.slice(1) : '';
-        return {t:'🕘 Changes: '+(who ? nm+' made '+n+' change'+(n === 1 ? '' : 's')+' on record.' : n+' change'+(n === 1 ? '' : 's')+' on record.')+'\nTime fixes, pay and PINs, people added, notes, drawer reasons and store rules, with who and when, newest first.',
+        return {t:'🕘 Changes: '+(who ? n ? nm+' made '+n+' change'+(n === 1 ? '' : 's')+' to records.' : nm+' changed no records. Their hours, sales, counts and orders are on the same screen.' : n+' change'+(n === 1 ? '' : 's')+' on record.')+'\nTime fixes, pay and PINs, people added, notes, drawer reasons and store rules, with who and when, newest first.',
           acts:[['🕘 Changes'+(who ? ' by '+nm : ''), '#/changes'+(who ? '/'+encodeURIComponent(nm) : '')]]}; } }
     // Dec 27 (a05): the owner's "drawer counts this week" opens Drawer counts, not the staff how-to on counting.
     if (A.RANK[S().tier] >= A.RANK.manager && A.viewOn('drawerlog') && /\bdrawer counts\b|\bdrawer counts? (this|last|for|from|on|by)\b|\b(over|short) (this|last) week\b/.test(s))

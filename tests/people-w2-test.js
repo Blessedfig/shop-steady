@@ -158,7 +158,7 @@ const ok = (c, m) => {
   a = await sam();
   ok(a.left === yesterday && !a.leaving && !a.pin, 'the next manager visit marks them as left and ends their PIN');
   await go('#/access');
-  ok(/Sam · Left · started/.test(await text()), 'Keys and access has their leaving checklist');
+  ok(/Sam · Left( · list)? started/.test(await text()), 'Keys and access has their leaving checklist');
 
   // Undo under People who left
   await go('#/team');
@@ -168,7 +168,7 @@ const ok = (c, m) => {
   a = await sam();
   ok(!a.left && a.now && a.pin && !a.gone.length, 'Undo under People who left brings them back, PIN and open shifts too');
   await go('#/access');
-  ok(!/Sam · Left · started/.test(await text()), 'and takes back their leaving checklist');
+  ok(!/Sam · Left( · list)? started/.test(await text()), 'and takes back their leaving checklist');
 
   // "Today, right now"
   await go('#/team');
