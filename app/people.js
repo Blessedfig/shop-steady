@@ -8,6 +8,15 @@
   const MGR = ['lead','manager','owner'];
   const canEdit = () => MGR.includes(S().tier);
   const isMgr = () => ['manager','owner'].includes(S().tier); // customer notes: store manager and owner only (custmem.js keeps them private)
+  // Security (Jan 1 2027): every staff login receives 'people', so where a customer lives is in the private customer
+  // memory (custmem[site].addr[customer id]), which only manager and owner logins receive. An address saved in 'people'
+  // before moves there when a manager or the owner opens Customers (not until this device knows that area is shared).
+  const canAddr = () => isMgr() && !(A.lowLogin && A.lowLogin());
+  const addrs = () => { const s = S(), c = s.custmem = s.custmem || {}, m = c[s.site] = c[s.site] || {}; return m.addr = m.addr || {}; };
+  const addrOf = c => canAddr() ? (((S().custmem || {})[S().site] || {}).addr || {})[c.id] || c.addr || '' : '';
+  const setAddr = (c, t) => { if (t) addrs()[c.id] = t; else delete addrs()[c.id]; delete c.addr; };
+  const moveAddrs = list => { if (!canAddr() || !(A.demo || !A.sb || A.custmemShared)) return; const L = list.filter(c => 'addr' in c); if (!L.length) return;
+    L.forEach(c => setAddr(c, addrs()[c.id] || c.addr)); A.save(); };
   const STATUS = ['Active','Applying','Approved, not ordering yet','Paused','Not using'];
 
   // Common bookstore and gift vendors (public facts, Nov 2026). Each store edits its own copy.
@@ -147,11 +156,11 @@
     const nf = h('form',{class:'card grid'}, h('h2',null,'Add a customer'),
       h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',required:true,maxlength:'60'})),
       h('label',{class:'f'},'Email or phone', h('input',{type:'text',name:'contact',maxlength:'80'})),
-      away ? h('label',{class:'f'},'Address', h('input',{type:'text',name:'addr',maxlength:'160',autocomplete:'off'})) : null,
+      !away ? null : canAddr() ? h('label',{class:'f'},'Address (managers and the owner see it)', h('input',{type:'text',name:'addr',maxlength:'160',autocomplete:'off'})) : h('p',{class:'small muted'},'A manager adds the address. It stays private.'),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'consent'}), 'They said yes to offers and news by email'),
       h('button',{class:'btn',type:'submit'},'Add customer'));
     nf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(nf), ct = String(d.get('contact')||'').trim();
-      list.push(Object.assign({id:uid(), n:String(d.get('n')).trim(), email:/@/.test(ct)?ct:'', phone:/@/.test(ct)?'':ct, bday:'', likes:'', consent:!!d.get('consent'), consentAt:d.get('consent') ? isoDay(new Date()) : '', notes:'', orders:[], since:isoDay(new Date())}, d.get('addr') ? {addr:String(d.get('addr')).trim()} : {})); A.save(); toast('Added'); A.route(); });
+      const c = {id:uid(), n:String(d.get('n')).trim(), email:/@/.test(ct)?ct:'', phone:/@/.test(ct)?'':ct, bday:'', likes:'', consent:!!d.get('consent'), consentAt:d.get('consent') ? isoDay(new Date()) : '', notes:'', orders:[], since:isoDay(new Date())}, at = String(d.get('addr') || '').trim(); list.push(c); if (at && canAddr()) setAddr(c, at); A.save(); toast('Added'); A.route(); });
     return nf;
   }
   function customersView(v){
@@ -161,7 +170,7 @@
     if (A.guide && book) v.append(A.guide('orderin', 'How ordering a book in works'));
     if (!away && A.VIEWS.neworder && A.viewOn('neworder')) v.append(h('p',null, h('a',{class:'btn',href:'#/neworder'},'+ Take a customer order'), ' ', h('a',{class:'btn ghost',href:'#/trace'},'Every order and its next step')));
     if (A.VIEWS.listorder && A.viewOn('listorder')) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/listorder'},'🎁 A whole list? Order a customer\'s list')));
-    const list = customers();
+    const list = customers(); moveAddrs(list);
     // a scan (scanner anywhere on this screen, or the camera) fills in the item; cost comes from the last delivery if there was one
     const soCam = h('div',{class:'camwrap'});
     async function soScan(code){ const r = await A.scanner.lookup(code), it = qf.querySelector('[name=item]'), cost = qf.querySelector('[name=cost]'), k = r.isbn || r.code, seen = (S().costs || {})[k];
@@ -196,7 +205,7 @@
     const soon = c => { if (!c.bday) return false; const d = isoDay(new Date()).slice(5), e = addDays(isoDay(new Date()),14).slice(5); return d <= e ? (c.bday >= d && c.bday <= e) : (c.bday >= d || c.bday <= e); };
     list.forEach(c => {
       const card = h('div',{class:'card'}, h('div',{class:'row'}, h('h2',null,c.n), soon(c) ? h('span',{class:'chip calm'},'Birthday soon') : null, c.consent ? h('span',{class:'chip'},'OK to email offers'+(c.consentAt ? ' since '+A.fmtDate(c.consentAt) : '')) : null),
-        c.addr ? h('p',{class:'small custaddr'}, '📍 '+c.addr+' ', h('a',{href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(c.addr),target:'_blank',rel:'noopener'}, 'Map')) : null,
+        addrOf(c) ? h('p',{class:'small custaddr'}, '📍 '+addrOf(c)+' ', h('a',{href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addrOf(c)),target:'_blank',rel:'noopener'}, 'Map')) : null,
         c.likes ? h('p',{class:'small'},(away ? 'Good to know: ' : 'Likes: ')+c.likes) : null, c.notes && isMgr() ? h('p',{class:'small muted'}, c.notes) : null, A.custLink ? A.custLink(c) : null,
         c.orders.length ? h('div',{class:'list'}, c.orders.map(o => orderItem(c, o))) : null);
       if (canEdit()){
@@ -204,7 +213,7 @@
         const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',value:c.email,maxlength:'80'})),
           h('label',{class:'f'},'Phone', h('input',{type:'tel',name:'phone',value:c.phone,maxlength:'30'})),
-          away ? h('label',{class:'f'},'Address', h('input',{type:'text',name:'addr',value:c.addr || '',maxlength:'160',autocomplete:'off'})) : null,
+          away && canAddr() ? h('label',{class:'f'},'Address (managers and the owner see it)', h('input',{type:'text',name:'addr',value:addrOf(c),maxlength:'160',autocomplete:'off'})) : null,
           h('label',{class:'f'},'Birthday (month and day)', h('input',{type:'text',name:'bday',value:c.bday,placeholder:'MM-DD',pattern:'\\d{2}-\\d{2}',maxlength:'5'})),
           h('label',{class:'f'}, away ? 'Good to know (pets, parking; never a door code)' : 'Likes', h('input',{type:'text',name:'likes',value:c.likes,maxlength:'160'})),
           isMgr() && !A.custLink ? [h('label',{class:'f'},'Notes', cn), A.polishButton ? A.polishButton(cn, {kind:'customer', about:c.n}) : null] : null,
@@ -212,7 +221,7 @@
           h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'consent',checked:c.consent}), 'They said yes to offers and news by email'),
           h('p',{class:'small muted'},'Texts with offers need their written OK first (federal TCPA), so keep offers to email unless they signed up for texts, and honor a "stop" within 10 business days. Order-ready messages are separate.'),
           h('button',{class:'btn sm',type:'submit'},'Save'));
-        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['email','phone','bday','likes'].concat(d.has('notes') ? ['notes'] : [], d.has('addr') ? ['addr'] : []).forEach(k => c[k] = String(d.get(k)||'').trim());
+        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['email','phone','bday','likes'].concat(d.has('notes') ? ['notes'] : []).forEach(k => c[k] = String(d.get(k)||'').trim()); if (d.has('addr') && canAddr()) setAddr(c, String(d.get('addr') || '').trim());
           const was = !!c.consent; c.consent = !!d.get('consent'); c.updates = !!d.get('updates');
           if (was !== c.consent){ c.consentAt = isoDay(new Date()); (c.consentLog = c.consentLog || []).push({id:uid(), at:new Date().toISOString(), yes:c.consent, by:A.me()}); }
           A.save(); toast('Saved'); A.route(); });

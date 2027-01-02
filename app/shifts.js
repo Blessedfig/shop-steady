@@ -1270,12 +1270,14 @@
   let noteOn = null, coverStay = false; // the day whose note box is open (kept over a redraw); k05: a note tap doesn't jump back up to the cover panel
   const noteDraw = () => { coverStay = location.hash === '#/schedule/cover'; A.route(); };
   const NOTEMAX = 200;
-  function noteBox(d){ const was = dayNote(d), nm = DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
+  function noteBox(d){ const was = dayNote(d), full = dayNotes()[d] && Object.assign({}, dayNotes()[d]), nm = DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
     const i = h('input',{type:'text',name:'daynote',maxlength:NOTEMAX,value:was,placeholder:'Book club 6:30','aria-label':'Note for '+tellDay(d)});
-    const put = t => { const N = dayNotes(); if (t) N[d] = {t, by:A.me ? A.me() : '', at:new Date().toISOString()}; else delete N[d]; noteOn = null;
+    const put = t => { const N = dayNotes(); // who is running late stays with the note, unless their name was taken out of it
+      const late = ((N[d] || {}).late || []).filter(x => t.includes(bareN(x.who)));
+      if (t) N[d] = Object.assign({t, by:A.me ? A.me() : '', at:new Date().toISOString()}, late.length ? {late} : {}); else delete N[d]; noteOn = null;
       schedLog(t ? 'Day note on '+fmtDay(d)+': '+t : 'Removed the day note on '+fmtDay(d)); A.save(); noteDraw(); };
     const save = () => { const t = i.value.replace(/\s+/g, ' ').trim().slice(0, NOTEMAX); if (!t && !was){ i.focus(); return toast('Type the note first, like "Book club 6:30".'); }
-      put(t); A.undoToast(t ? 'Note on '+nm+': '+t+'. Staff see it on that day.' : 'Note on '+nm+' removed.', () => { const N = dayNotes(); if (was) N[d] = {t:was, at:new Date().toISOString()}; else delete N[d]; A.save(); noteDraw(); toast('Put back.'); }); };
+      put(t); A.undoToast(t ? 'Note on '+nm+': '+t+'. Staff see it on that day.' : 'Note on '+nm+' removed.', () => { const N = dayNotes(); if (was) N[d] = full; else delete N[d]; A.save(); noteDraw(); toast('Put back.'); }); };
     const left = h('span',{class:'small muted noteleft','aria-live':'polite'}), count = () => { const n = NOTEMAX - i.value.length; left.textContent = n > 60 ? '' : n ? n+' letters left' : 'That is the longest a note can be ('+NOTEMAX+' letters).'; };
     i.addEventListener('input', count); count();
     i.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
@@ -2465,7 +2467,7 @@
         if (!ok) return bad('Change the pay, then tap Add to team.');
         const what = nm+' as '+roleOf(np)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
-          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em, opp:ok.opp});
+          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', Object.assign({kind:'add', np, rate, em, opp:ok.opp}, d.get('tipped') ? {tipped:true} : {}));
           A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
         team().push(np);
         setRate(np, rate, ok); if (d.get('tipped')) setPay(np, 'tipped', true); if (em) setPay(np, 'email', em); addPin = '';
@@ -2795,21 +2797,30 @@
   // nowhere to write them). Every reading is kept with the day's ticks (_temps: who, when, each number), also after an
   // untick or a second reading, so the record an inspector asks for is whole. Cold food is held at 41°F or colder:
   // FDA Food Code 3-501.16 (https://www.fda.gov/media/164194/download).
-  const TEMP_STEP = /\b(fridge|refrigerator|cooler|freezer)s?\b.*(°\s*F|\btemp(erature)?s?\b|\bnumbers? down\b)|\btemp(erature)?s?\b.*\b(fridge|refrigerator|cooler)s?\b/i, COLD = 41, tempNow = {};
+  // Security (Jan 1 2027): a freezer was judged by 41°F, so 30°F looked fine. Whoever reads it ticks "This is a freezer" (kept
+  // for the next day), never guessed. A freezer is 0°F or colder: FDA, "The freezer temperature should be 0° F"
+  // (https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely). A reading is {f:[numbers], z:[1 where a freezer]}.
+  const TEMP_STEP = /\b(fridge|refrigerator|cooler|freezer)s?\b.*(°\s*F|\btemp(erature)?s?\b|\bnumbers? down\b)|\btemp(erature)?s?\b.*\b(fridge|refrigerator|cooler|freezer)s?\b/i, COLD = 41, FROZEN = 0, tempNow = {};
   const tempsOf = (from, to) => { const out = [], pre = S().site+':'; Object.keys(X().checks || {}).forEach(k => { if (!k.startsWith(pre)) return; const d = k.slice(pre.length);
     if (d >= from && d <= to) ((X().checks[k] || {})._temps || []).forEach(r => out.push(Object.assign({d}, r))); }); return out.sort((a, b) => String(b.at).localeCompare(String(a.at))); };
-  const tempText = f => f.map(n => n+'°F').join(', '), tooWarm = f => (f || []).some(n => n > COLD);
-  const warmBox = f => h('div',{class:'msg err cl-warm',role:'alert'}, h('b',{style:'color:var(--red)'}, 'Too warm: '+tempText(f.filter(n => n > COLD))+'. Cold food stays at 41°F or colder. This step stays open until a good reading.'),
-    h('ol',{class:'small'}, (A.warmSteps ? A.warmSteps() : []).map(t => h('li',null,t))),
+  const isFz = (r, i) => !!(r.z && r.z[i]), tempAt = (r, i) => r.f[i]+'°F'+(isFz(r, i) ? ' (freezer)' : ''), warmAt = r => ((r && r.f) || []).map((n, i) => i).filter(i => r.f[i] > (isFz(r, i) ? FROZEN : COLD));
+  const tempText = r => r.f.map((n, i) => tempAt(r, i)).join(', '), tooWarm = r => warmAt(r).length > 0, warmText = r => warmAt(r).map(i => tempAt(r, i)).join(', ');
+  const tickTemps = x => ({f:x.temps || [], z:x.tz});
+  const FZ_STEPS = ['Shut the door. Check the freezer is on, and check again with a second thermometer.', 'Keep the door shut, and take a new reading in an hour.', 'Food that is soft or thawed: don\'t serve it and don\'t freeze it again. Tell the manager or the owner now.'];
+  const warmBox = r => { const W = warmAt(r), fz = W.some(i => isFz(r, i)), fr = W.some(i => !isFz(r, i)); return h('div',{class:'msg err cl-warm',role:'alert'}, h('b',{style:'color:var(--red)'}, 'Too warm: '+warmText(r)+'. '+(fr ? 'Cold food stays at 41°F or colder. ' : '')+(fz ? 'A freezer stays at 0°F or colder. ' : '')+'This step stays open until a good reading.'),
+    fz ? [fr ? h('p',{class:'small'}, h('b',null,'The freezer:')) : null, h('ol',{class:'small cl-fzsteps'}, FZ_STEPS.map(t => h('li',null,t)))] : null,
+    fz && fr ? h('p',{class:'small'}, h('b',null,'The fridge:')) : null,
+    fr ? h('ol',{class:'small'}, (A.warmSteps ? A.warmSteps() : []).map(t => h('li',null,t))) : null,
     A.suits && A.suits({only:['cafe']}) && A.wasteBox ? A.wasteBox('log waste', {stock:true}) : null,
-    h('a',{class:'small',href:'#/away/coolwarm'},'What to do when a cooler is warm ›'));
+    fr ? h('a',{class:'small',href:'#/away/coolwarm'},'What to do when a cooler is warm ›') : null); };
   const tempBox = go => { const last = tempsOf(addDays(today(), -14), today())[0], rows = h('div'), min = () => rows.children.length;
-    const add = () => { const t = h('input',{type:'number',step:'0.1',inputmode:'decimal',style:'max-width:7rem'}); const l = h('label',{class:'f small'}, h('span',null,''), t); rows.append(l); name(); return t; };
-    const name = () => { [...rows.children].forEach((l, i) => { l.firstChild.textContent = min() > 1 ? 'Fridge '+(i + 1)+', in °F' : 'What does it read, in °F?'; }); less.hidden = min() < 2; };
+    const add = z => { const t = h('input',{type:'number',step:'0.1',inputmode:'decimal',style:'max-width:7rem'}), fz = h('input',{type:'checkbox',class:'cl-isfreezer',checked:!!z,onchange:() => name()});
+      rows.append(h('div',{class:'cl-temprow'}, h('label',{class:'f small'}, h('span',null,''), t), h('label',{class:'checkrow small'}, fz, 'This is a freezer'))); name(); return t; };
+    const name = () => { [...rows.children].forEach((l, i) => { l.querySelector('span').textContent = min() > 1 ? (l.querySelector('.cl-isfreezer').checked ? 'Freezer ' : 'Fridge ')+(i + 1)+', in °F' : 'What does it read, in °F?'; }); less.hidden = min() < 2; };
     const less = h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (min() > 1) rows.lastChild.remove(); name(); }},'One fewer');
-    const save = () => { const ins = [...rows.querySelectorAll('input')], bad = ins.find(t => t.value.trim() === '' || !isFinite(+t.value) || +t.value < -40 || +t.value > 130);
-      if (bad){ bad.focus(); return toast(bad.value.trim() === '' ? 'Type what the thermometer reads.' : 'Check that number: '+bad.value); } go(ins.map(t => +t.value)); };
-    for (let i = 0; i < Math.min(8, Math.max(1, last ? last.f.length : 1)); i++) add();
+    const save = () => { const ins = [...rows.querySelectorAll('input[type=number]')], fz = [...rows.querySelectorAll('.cl-isfreezer')].map(x => x.checked ? 1 : 0), bad = ins.find(t => t.value.trim() === '' || !isFinite(+t.value) || +t.value < -40 || +t.value > 130);
+      if (bad){ bad.focus(); return toast(bad.value.trim() === '' ? 'Type what the thermometer reads.' : 'Check that number: '+bad.value); } go(Object.assign({f:ins.map(t => +t.value)}, fz.some(Boolean) ? {z:fz} : {})); };
+    for (let i = 0; i < Math.min(8, Math.max(1, last ? last.f.length : 1)); i++) add(last && isFz(last, i));
     rows.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
     const b = h('div',{class:'cl-tempbox',role:'group','aria-label':'Fridge and cooler temperatures'}, rows,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save reading'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (min() < 8) add().focus(); }},'+ Another fridge'), less));
@@ -2817,18 +2828,18 @@
   // k03 (round 2): a second reading was missing from the record until a reload
   const tempSlot = () => { const s = document.querySelector('main .cl-tempslot'); if (!s) return; const was = s.querySelector('details'), n = tempCard(); if (n && was) n.open = was.open; s.replaceChildren(...(n ? [n] : [])); };
   // Round 3 (k03): a cooler at 47°F was only on the checklist. Today says so until a good reading is saved.
-  if (window.SSAreas) SSAreas.needs.push(() => { const r = A.viewOn('checklists') && tempsOf(today(), today())[0]; return r && tooWarm(r.f) ? [{first:true, t:'🌡️ Cooler too warm: '+tempText(r.f.filter(n => n > COLD))+' at '+clockT(r.at)+'. Take a new reading', href:'#/checklists', area:'home'}] : []; });
+  if (window.SSAreas) SSAreas.needs.push(() => { const r = A.viewOn('checklists') && tempsOf(today(), today())[0]; return r && tooWarm(r) ? [{first:true, t:'🌡️ '+(warmAt(r).every(i => isFz(r, i)) ? 'Freezer' : 'Cooler')+' too warm: '+warmText(r)+' at '+clockT(r.at)+'. Take a new reading', href:'#/checklists', area:'home'}] : []; });
   // The record, for the owner and managers: on screen for two weeks, printed for 90 days.
   function tempCard(){ const t = today(), all = tempsOf(addDays(t, -90), t); if (!all.length) return null;
-    const line = r => A.fmtDate(r.d)+', '+clockT(r.at)+' · '+tempText(r.f)+(tooWarm(r.f) ? ' · TOO WARM' : '')+' · '+shownName(r.by);
+    const line = r => A.fmtDate(r.d)+', '+clockT(r.at)+' · '+tempText(r)+(tooWarm(r) ? ' · TOO WARM' : '')+' · '+shownName(r.by);
     const print = () => { const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print'); const d = w.document; d.title = 'Fridge and cooler temperatures';
       const put = (tag, txt, to) => { const e = d.createElement(tag); if (txt != null) e.textContent = txt; (to || d.body).append(e); return e; };
-      d.body.style.cssText = 'font:14px/1.5 system-ui;margin:2rem'; put('h1', A.site().name); put('p', 'Fridge and cooler temperatures, '+A.fmtDate(addDays(t, -90))+' to '+A.fmtDate(t)+'. Cold food is held at 41°F or colder.');
+      d.body.style.cssText = 'font:14px/1.5 system-ui;margin:2rem'; put('h1', A.site().name); put('p', 'Fridge and cooler temperatures, '+A.fmtDate(addDays(t, -90))+' to '+A.fmtDate(t)+'. Cold food is held at 41°F or colder, a freezer at 0°F or colder.');
       const tb = put('table'); tb.style.cssText = 'border-collapse:collapse;width:100%'; const row = (c, tag) => { const r = put('tr', null, tb); c.forEach(x => { put(tag, x, r).style.cssText = 'border:1px solid #999;padding:4px 8px;text-align:left'; }); };
-      row(['Date', 'Time', 'Reading', 'Over 41°F?', 'Who'], 'th'); all.forEach(r => row([A.fmtDate(r.d), clockT(r.at), tempText(r.f), tooWarm(r.f) ? 'Yes' : 'No', shownName(r.by)], 'td')); w.focus(); w.print(); };
+      row(['Date', 'Time', 'Reading', 'Too warm?', 'Who'], 'th'); all.forEach(r => row([A.fmtDate(r.d), clockT(r.at), tempText(r), tooWarm(r) ? 'Yes' : 'No', shownName(r.by)], 'td')); w.focus(); w.print(); };
     const two = all.filter(r => r.d >= addDays(t, -14));
     return h('details',{class:'card cl-temps'}, h('summary',null, h('b',null,'🌡️ Fridge and cooler temperatures'), h('span',{class:'small muted'},' · last 90 days: '+all.length)),
-      h('ul',{class:'small'}, two.map(r => h('li',null, tooWarm(r.f) ? h('b',{style:'color:var(--red)'}, line(r)) : line(r)))), h('button',{class:'btn ghost sm',type:'button',onclick:print},'🖨️ Print for the inspector')); }
+      h('ul',{class:'small'}, two.map(r => h('li',null, tooWarm(r) ? h('b',{style:'color:var(--red)'}, line(r)) : line(r)))), h('button',{class:'btn ghost sm',type:'button',onclick:print},'🖨️ Print for the inspector')); }
   // "Take done photos": one photo can go on the step (the same camera as the photo a documented person adds)
   const PHOTO_STEP = /\b(done|finished|after) photos?\b/i, photoNow = {};
   // Once ticked, the step's line says what was saved and the empty box keeps the space, so the rows under it don't move up
@@ -2878,7 +2889,7 @@
     { const di = steps.findIndex(t => !stepOff(t) && DRAWER_STEP.test(t)), per = person(who);
       if (di >= 0 && !done[tickId(done, part, di)] && !bossHere() && A.tillTrainBadge && A.tillTrainBadge(who, (per || {}).tier))
         list.append(h('p',{class:'cl-train',style:'margin:.4rem 0'}, h('a',{class:'btn sm',href:'#/cashtrain'},'Take the 5-min cash quiz now (needed before you count the drawer) ›'))); }
-    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.temps ? ' · '+tempText(x.temps) : '')+(x.photo ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
+    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.temps ? ' · '+tempText(tickTemps(x)) : '')+(x.photo ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
     const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
       if (b) b.textContent = doneText(k); if (doneText(k) !== saidN){ saidN = doneText(k); clSay.textContent = saidN; } if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
       card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
@@ -2900,13 +2911,13 @@
       // step stays open; the next good one ticks it. Every reading of the day stands under the step.
       const tempGo = f => { const n2 = X().checks[key] = X().checks[key] || {}; id = idNow();
         if (!tooWarm(f) && !n2[id]){ tempNow[key+'|'+task] = f; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); return; }
-        n2._temps = (n2._temps || []).concat({at:new Date().toISOString(), by:who, part, f}).slice(-40);
-        if (tooWarm(f)) delete n2[id]; else n2[id].temps = f;
+        n2._temps = (n2._temps || []).concat(Object.assign({at:new Date().toISOString(), by:who, part}, f)).slice(-40);
+        if (tooWarm(f)) delete n2[id]; else { n2[id].temps = f.f; delete n2[id].tz; if (f.z) n2[id].tz = f.z; }
         if (saved()) tempDone(f); };
       const tempsNow = () => ((X().checks[key] || {})._temps || []).filter(r => r.part === part);
       const tempDone = f => { let n = row.nextElementSibling; while (n && /cl-(tempbox|warm|tempmore)/.test(n.className)){ const z = n.nextElementSibling; n.remove(); n = z; }
         const L = tempsNow(), more = h('p',{class:'cl-tempmore'}, h('button',{class:tooWarm(f) ? 'btn sm' : 'linkbtn small',type:'button',onclick:() => { const bx = tempBox(tempGo); more.replaceWith(bx); bx.querySelector('input').focus(); }},'Add a new reading'));
-        row.after(...[tooWarm(f) ? warmBox(f) : null, L.length > 1 || tooWarm(f) ? h('p',{class:'small cl-tempmore'}, 'Today: '+L.map(r => tempText(r.f)+' at '+A.fmtTime(r.at)+(tooWarm(r.f) ? ' (too warm)' : '')).join(' · ')) : null, more].filter(Boolean)); tempSlot(); };
+        row.after(...[tooWarm(f) ? warmBox(f) : null, L.length > 1 || tooWarm(f) ? h('p',{class:'small cl-tempmore'}, 'Today: '+L.map(r => tempText(r)+' at '+A.fmtTime(r.at)+(tooWarm(r) ? ' (too warm)' : '')).join(' · ')) : null, more].filter(Boolean)); tempSlot(); };
       const photoBits = () => { const now = (X().checks[key] || {})[idNow()], o = row.nextElementSibling; if (o && o.classList.contains('cl-photo')) o.remove();
         row.after(h('div',{class:'cl-photo'}, now && now.photo ? h('details',null, h('summary',{class:'small'},'See the photo'), h('img',{src:now.photo,alt:'Photo for: '+task,class:'proof'}))
           // k08 (round 2): ticked with no photo, the button was gone. It stays, and the photo joins the tick.
@@ -2971,8 +2982,8 @@
         let photo = photoNow[sk] || null; delete photoNow[sk];
         if (needPhoto && !photo){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         const hOf = el => el ? el.getBoundingClientRect().height : 0, soldH = sold != null ? hOf(row) + hOf(soldBx(row)) : 0;
-        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null, temps ? {temps} : null);
-        if (temps) now._temps = (now._temps || []).concat({at:now[id].at, by:who, part, f:temps}).slice(-40);
+        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null, temps ? Object.assign({temps:temps.f}, temps.z ? {tz:temps.z} : {}) : null);
+        if (temps) now._temps = (now._temps || []).concat(Object.assign({at:now[id].at, by:who, part}, temps)).slice(-40);
         if (!saved()) return; if (temps) tempDone(temps); if (photo || PHOTO_STEP.test(task) && A.scanner && A.scanner.photo) photoBits(); if (ck) A.route();
         if (A.toastDone) A.toastDone('tick:'+key+'|'+task); // anchor 20 (a10): ticked again, so "Unticked: … Undo" goes
         if (sold != null) soldDone(row, soldH);
@@ -2993,7 +3004,7 @@
       // okBy: whose PIN allowed taking off someone else's tick. That kind of untick is kept in _off for the owner.
       const untick = (was, okBy, late) => { const now = X().checks[key] = X().checks[key] || {}, wid = id = idNow(); if (!now[wid]){ paint(); return true; }
         delete now[wid]; let note = null; const sb = SOLD_STEP.test(task) && row.nextElementSibling; if (sb && sb.classList.contains('cl-soldbox')) sb.replaceWith(soldBox(soldGo));
-        if (TEMP_STEP.test(task)){ tempDone([]); row.nextElementSibling.replaceWith(tempBox(tempGo)); } // the reading itself stays on the record
+        if (TEMP_STEP.test(task)){ tempDone({f:[]}); row.nextElementSibling.replaceWith(tempBox(tempGo)); } // the reading itself stays on the record
         if (A.scanner && A.scanner.photo && PHOTO_STEP.test(task)) setTimeout(photoBits, 0);
         if (was && was.by && (late || !A.samePerson(was.by, who))){ note = {t:task, by:was.by, at:was.at, off:who || '', offAt:new Date().toISOString()};
           if (late) note.late = true;
@@ -3015,7 +3026,7 @@
       row.append(tick, h('span',null, h('span',{id:stepId},stepText(task)), lastCust, ...stepLinks(task, part), ...cleanLinks(task), trainB ? ' ' : null, trainB, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
       list.append(row);
       if (SOLD_STEP.test(task) && !x) list.append(soldBox(soldGo));
-      if (TEMP_STEP.test(task)){ const r = tempsNow().slice(-1)[0]; if (x) tempDone(x.temps || []); else if (r && tooWarm(r.f)) tempDone(r.f); else list.append(tempBox(tempGo)); }
+      if (TEMP_STEP.test(task)){ const r = tempsNow().slice(-1)[0]; if (x) tempDone(tickTemps(x)); else if (r && tooWarm(r)) tempDone(r); else list.append(tempBox(tempGo)); }
       { const hw = A.stepHow && A.stepHow(task); if (hw) list.append(hw); const wb = A.wasteBox && A.wasteBox(task); if (wb) list.append(wb); }
       if (A.scanner && A.scanner.photo && PHOTO_STEP.test(task)) photoBits();
       // Dec 27 anchor 10 (a12): a stop time being typed comes back after a redraw, until it is sent or cancelled
@@ -3527,7 +3538,7 @@
     if (o.kind === 'add' && yes && !team().some(p => p.id === o.np.id)){
       // The name may have been taken while this waited: two people under one name mix up hours and pay.
       if (nameTaken(o.np.n)) return toast('There is already a '+o.np.n+' on the team. Turn this down and ask for a last initial, so their hours and pay stay apart.');
-      team().push(o.np); setRate(o.np, o.rate || 0, o); if (o.em) setPay(o.np, 'email', o.em); }
+      team().push(o.np); setRate(o.np, o.rate || 0, o); if (o.tipped) setPay(o.np, 'tipped', true); if (o.em) setPay(o.np, 'email', o.em); }
     Object.assign(o, {done:o.kind === 'note' ? 'seen' : yes ? 'ok' : 'no', doneAt:new Date().toISOString()});
     A.save(); A.route();
     if (o.kind === 'note') return toast('Marked seen.');

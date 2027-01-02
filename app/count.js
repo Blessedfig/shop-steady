@@ -145,17 +145,69 @@
       [it.sku, it.isbn, it.barcode].filter(Boolean).forEach(x => (CAT.codes[norm(x)] = k));
     });
   }
+  // Security (Jan 1 2027): the store manager or the owner only (a lead's count waits), and every update is kept: who,
+  // when, and the old and new count of each item (S().scans.stockLog, the newest 20; "Start a new count" leaves it).
+  const canOwn = () => ['manager', 'owner'].includes(S().tier) && !(A.lowLogin && A.lowLogin());
+  const stockLog = () => ((S().scans || {}).stockLog || []).filter(x => x.site === S().site);
+  function logEl() {
+    const L = canOwn() ? stockLog() : [];
+    return L.length
+      ? h(
+          'details',
+          { class: 'small stocklog' },
+          h('summary', null, 'Past stock updates: ' + L.length),
+          L.map(x =>
+            h(
+              'details',
+              null,
+              h(
+                'summary',
+                null,
+                A.fmtDate(x.at.slice(0, 10)) +
+                  ', ' +
+                  A.fmtTime(x.at) +
+                  ' · ' +
+                  x.by +
+                  ' · ' +
+                  x.was.length +
+                  (x.was.length === 1 ? ' count' : ' counts') +
+                  (x.zero ? ' · what nobody counted was set to 0' : '') +
+                  (x.undone ? ' · undone' : ''),
+              ),
+              h(
+                'ul',
+                null,
+                x.was.map(w => h('li', null, w[0] + ': ' + (w[1] == null ? 'no count' : w[1]) + ' → ' + w[2])),
+              ),
+            ),
+          ),
+        )
+      : null;
+  }
   function ownUpdate(zero) {
+    if (!canOwn()) return toast('A store manager or the owner updates the stock list.');
     const { counts } = resolve(),
       ch = Object.entries(CAT.items).filter(([k, x]) => (counts[k] || zero) && (counts[k] || 0) !== x.onhand),
       was = ch.map(([, x]) => [x.it, x.it.have]);
     if (!ch.length) return toast('Nothing to change.');
     if (zero && !confirm('Items nobody counted will be set to 0. Is the whole store counted?')) return;
+    const sc = SC(),
+      entry = {
+        id: A.uid(),
+        site: S().site,
+        at: new Date().toISOString(),
+        by: A.me(),
+        was: ch.map(([k, x]) => [String(x.it.t || k), x.it.have == null ? null : x.it.have, counts[k] || 0]),
+      };
+    if (zero) entry.zero = true;
+    sc.stockLog = [entry].concat(sc.stockLog || []).slice(0, 20);
     ch.forEach(([k, x]) => (x.it.have = counts[k] || 0));
     A.save();
     A.route();
     A.undoToast(ch.length + (ch.length === 1 ? ' count' : ' counts') + ' updated on your stock list', () => {
       was.forEach(([it, n]) => (it.have = n));
+      const e = (SC().stockLog || []).find(x => x.id === entry.id);
+      if (e) e.undone = new Date().toISOString();
       A.save();
       A.route();
     });
@@ -1149,32 +1201,41 @@
             ),
           )
         : null,
-      h(
-        'label',
-        { class: 'checkrow' },
-        h('input', {
-          type: 'checkbox',
-          checked: c.zeroMissing,
-          onchange: e => {
-            c.zeroMissing = e.target.checked;
-            A.save();
-          },
-        }),
-        'Set anything nobody counted to 0 (only after counting the whole store)',
-      ),
+      canOwn()
+        ? h(
+            'label',
+            { class: 'checkrow' },
+            h('input', {
+              type: 'checkbox',
+              checked: c.zeroMissing,
+              onchange: e => {
+                c.zeroMissing = e.target.checked;
+                A.save();
+              },
+            }),
+            'Set anything nobody counted to 0 (only after counting the whole store)',
+          )
+        : h(
+            'p',
+            { class: 'msg small' },
+            'Your count is saved. A store manager or the owner updates the stock list from it.',
+          ),
       h(
         'div',
         { class: 'row' },
-        h(
-          'button',
-          { class: 'btn', type: 'button', disabled: !counted, onclick: () => ownUpdate(c.zeroMissing) },
-          'Update my stock list',
-        ),
+        canOwn()
+          ? h(
+              'button',
+              { class: 'btn', type: 'button', disabled: !counted, onclick: () => ownUpdate(c.zeroMissing) },
+              'Update my stock list',
+            )
+          : null,
         h('button', { class: 'btn quiet sm', type: 'button', onclick: newCount }, 'Start a new count (clears scans)'),
       ),
       Object.keys(unknown).length
         ? h('p', { class: 'small' }, 'Codes not on your stock list: ' + Object.keys(unknown).slice(0, 10).join(', '))
         : null,
+      logEl(),
     );
   }
 

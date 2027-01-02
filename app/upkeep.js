@@ -186,9 +186,14 @@
 
   // k02, k04 (round 2): "log the waste" had nowhere to log it. A small form under that step; managers and the owner see
   // the week's total on Checklists. upkeep[site].waste = [{id, d, at, by, item, n, why, cost}], the newest 400.
+  // Security (Jan 1 2027): an entry is never deleted, only marked gone {by, at, back: how many went back on the stock list}.
   const WHY = ['Past its date', 'Too warm or left out', 'Dropped or spilled', 'Made wrong', 'Made too much', 'Something else'];
   const WASTE_STEP = /\blog\b[^.]*\bwaste\b|\bwaste (log|sheet)\b/i;
   const wasteOf = from => (peek().waste || []).filter(w => w && !w.gone && w.d >= from);
+  const wasteGone = w => { const r = findW(w.id); if (!r || r.gone) return; const c = r.off && isMgr() && stockFor(r.item); if (c) c.have = (+c.have || 0) + r.off;
+    r.gone = Object.assign({by:A.me(), at:new Date().toISOString()}, c ? {back:r.off} : {}); if (c) delete r.off; A.save(true); };
+  // once it came off the stock list, only a manager or the owner takes it back
+  const canDrop = w => isMgr() || (!w.off && A.samePerson && A.samePerson(w.by, A.me()));
   const wasteLine = w => w.item + (w.n ? ', ' + w.n : '') + ' · ' + w.why + (w.cost ? ' · about $' + w.cost.toFixed(2) : '');
   // Round 3: what was thrown out comes off the app's own stock list. Managers and the owner take it off (with Undo); what
   // staff log waits for them in the week's list, because staff don't change counts.
@@ -206,7 +211,7 @@
     const item = h('input', {type:'text', maxlength:'80', placeholder:'e.g. whole milk'}), n = h('input', {type:'text', maxlength:'30', placeholder:'e.g. 2 gallons'}), why = h('select', null, WHY.map(x => h('option', {value:x}, x))),
       cost = h('input', {type:'number', min:'0', max:'9999', step:'0.01', inputmode:'decimal'}), list = h('ul'), sum = h('summary', null, '');
     const draw = () => { const L = wasteOf(today()); sum.textContent = 'Log waste' + (L.length ? ' · ' + L.length + ' today' : '');
-      list.replaceChildren(...L.map(w => h('li', null, wasteLine(w) + ' ', isMgr() || (A.samePerson && A.samePerson(w.by, A.me())) ? h('button', {type:'button', class:'linkbtn small', 'aria-label':'Remove from the list: ' + w.item, onclick:() => { const c = w.off && isMgr() && stockFor(w.item); if (c) c.have = (+c.have || 0) + w.off; X().waste = (X().waste || []).filter(y => y.id !== w.id); A.save(true); draw(); }}, 'Remove') : null, ' ', offBtn(w, draw)))); };
+      list.replaceChildren(...L.map(w => h('li', null, wasteLine(w) + ' ', canDrop(w) ? h('button', {type:'button', class:'linkbtn small', 'aria-label':'Remove from the list: ' + w.item, onclick:() => { if (!canDrop(findW(w.id) || w)) toast('It is already off the stock list. Ask a manager.'); else wasteGone(w); draw(); }}, 'Remove') : null, ' ', offBtn(w, draw)))); };
     const save = () => { const t = item.value.trim(), c = cost.value.trim() === '' ? null : +cost.value; if (!t){ item.focus(); return toast('Type what you threw out.'); }
       if (c != null && !(c >= 0 && c < 10000)){ cost.focus(); return toast('Check the cost.'); }
       const x = X(), L = x.waste = x.waste || []; L.push({id:A.uid(), d:today(), at:new Date().toISOString(), by:A.me(), item:t, n:n.value.trim(), why:why.value, cost:c});
@@ -214,12 +219,13 @@
     draw(); return h('details', {class:'cl-waste'}, sum, h('label', {class:'f small'}, 'What', item), h('label', {class:'f small'}, 'How many or how much', n), h('label', {class:'f small'}, 'Why', why),
       h('label', {class:'f small'}, 'What it cost, in $ (leave it empty if you don\'t know)', cost), h('button', {type:'button', class:'btn sm', onclick:save}, 'Save'), list); };
   A.wasteCard = () => { if (!isMgr()) return null; const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() - 6);
-    const L = wasteOf(isoDay(d)).slice().reverse(); if (!L.length) return null; const c = L.filter(w => w.cost), by = {};
+    const L = wasteOf(isoDay(d)).slice().reverse(), out = (peek().waste || []).filter(w => w && w.gone && w.d >= isoDay(d)).reverse(); if (!L.length && !out.length) return null; const c = L.filter(w => w.cost), by = {};
     L.forEach(w => { const k = w.item.toLowerCase(), b = by[k] = by[k] || {t:w.item, n:0, c:0}; b.n++; b.c += w.cost || 0; });
     return h('details', {class:'card up-waste'}, h('summary', null, h('b', null, '🗑️ Thrown out, last 7 days'), h('span', {class:'small muted'}, ' · ' + L.length + (L.length > 1 ? ' entries' : ' entry') + (c.length ? ' · about $' + c.reduce((a, w) => a + w.cost, 0).toFixed(2) : ''))),
       c.length < L.length ? h('p', {class:'small muted'}, (L.length - c.length) + ' of ' + L.length + ' had no cost typed, so the real number is higher.') : null,
-      h('p', {class:'small'}, h('b', null, 'Most often: '), Object.values(by).sort((a, b) => b.c - a.c || b.n - a.n).slice(0, 3).map(b => b.t + ' (' + b.n + (b.n > 1 ? ' times' : ' time') + ')').join(', ')),
-      h('ul', {class:'small'}, L.slice(0, 40).map(w => h('li', null, fmt(w.d) + ' · ' + wasteLine(w) + ' · ' + who(w.by) + ' ', offBtn(w, () => A.route()))))); };
+      !L.length ? null : h('p', {class:'small'}, h('b', null, 'Most often: '), Object.values(by).sort((a, b) => b.c - a.c || b.n - a.n).slice(0, 3).map(b => b.t + ' (' + b.n + (b.n > 1 ? ' times' : ' time') + ')').join(', ')),
+      h('ul', {class:'small'}, L.slice(0, 40).map(w => h('li', null, fmt(w.d) + ' · ' + wasteLine(w) + ' · ' + who(w.by) + ' ', offBtn(w, () => A.route())))),
+      out.length ? h('details', {class:'small up-wastegone'}, h('summary', null, 'Removed from the list: ' + out.length), h('ul', null, out.slice(0, 40).map(w => h('li', null, fmt(w.d) + ' · ' + wasteLine(w) + ' · ' + who(w.by) + (w.gone.by ? ' · removed by ' + who(w.gone.by) + (w.gone.back ? ', ' + w.gone.back + ' put back in stock' : '') : ''))))) : null); };
 
   // Today's checklist: one line when upkeep is due (shifts.js shows it under the steps)
   // Round 56 (zv261, council r119 #13): a first-week closer read smoke alarms and extinguishers (shift lead and owner

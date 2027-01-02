@@ -546,7 +546,8 @@
           (o.recountOut.salesWas != null
             ? '. Cash sales changed from ' + money(o.recountOut.salesWas) + ' to ' + money(o.sales)
             : '') +
-          '. The owner sees both.',
+          '. The owner sees both.' +
+          salesAskText(o),
       );
     // Dec 27 (a10): the recount closes when the counter clocks out (the owner or a manager can still review the count)
     const gone = () => (window.SSShifts && SSShifts.outSince ? SSShifts.outSince(o.closedBy, o.closeAt) : '');
@@ -609,10 +610,12 @@
           onclick: e => {
             const sv = o.sales != null && sbox.value.trim() !== '' ? r2(+sbox.value) : o.sales,
               fixS = o.sales != null && Math.abs(sv - o.sales) > 0.004,
+              // security (Jan 1 2027): below store manager the server keeps the cash sales, so it goes as a request
+              askS = fixS && !canSet(),
               v = box.value.trim() === '' && fixS ? o.outTotal : r2(+box.value);
             if ((box.value.trim() === '' && !fixS) || !(v >= 0)) return box.focus();
             if (!(sv >= 0) && o.sales != null) return sbox.focus();
-            const exp2 = fixS ? expected(Object.assign({}, o, { sales: sv })) : o.expected;
+            const exp2 = fixS && !askS ? expected(Object.assign({}, o, { sales: sv })) : o.expected;
             // Dec 27 anchor 14 (a10): a big change asks first, and on the store tablet the recount needs the PIN of
             // the person who counted (or a manager's or the owner's) again, since anyone can walk up to it.
             const nd = r2(v - exp2),
@@ -625,7 +628,8 @@
             const save = by => {
               o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
               o.recountOut.want = o.expected; // v396 security: the first over/short stays known (firstOff)
-              if (fixS) {
+              if (askS) o.recountOut.salesNew = sv;
+              else if (fixS) {
                 o.recountOut.salesWas = o.sales;
                 o.sales = sv;
                 o.expected = exp2;
@@ -637,7 +641,11 @@
               o.left = Math.min(v, st.float);
               o.toSafe = r2(v - o.left);
               A.save();
-              toast('Recount saved: ' + money(v) + '. The owner sees the first count too.');
+              toast(
+                askS
+                  ? 'Sent. Cash sales of ' + money(sv) + ' wait for the owner.'
+                  : 'Recount saved: ' + money(v) + '. The owner sees the first count too.',
+              );
               A.route();
             };
             if (!(A.clockShared && A.clockShared())) return save();
@@ -2543,6 +2551,7 @@
                       : null,
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
+                  salesAskBox(x),
                   // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
                   canSet() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
                   // fixw40 (r02): one review action. It saves the typed words (if any), marks it reviewed and says so.
@@ -3760,6 +3769,72 @@
   const recountLine = x =>
     firstOff(x) != null ? 'recounted from ' + offSay(firstOff(x)) + ' to ' + offSay(x.diff || 0) : '';
   const ownWait = () => h('p', { class: 'small muted ownwait' }, 'Waits for the owner (your own count)');
+  // Security (Jan 1 2027): cash sales typed wrong by staff are a request (recountOut.salesNew). The count keeps its
+  // figures until the owner, or a manager whose count it isn't, taps OK or No.
+  const salesAsked = x =>
+    !!x.recountOut && x.recountOut.salesNew != null && !x.recountOut.salesOk && !x.recountOut.salesNo;
+  const salesAskText = x => {
+    const r = x.recountOut || {};
+    if (r.salesNew == null) return '';
+    return (
+      ' Cash sales should be ' +
+      money(r.salesNew) +
+      (r.salesOk
+        ? ': OK by ' + r.salesOk.by + '.'
+        : r.salesNo
+          ? ': ' + r.salesNo.by + ' said no, so they stay ' + money(x.sales) + '.'
+          : ', not ' + money(x.sales) + ': waiting for the owner.')
+    );
+  };
+  function salesDecide(x, yes) {
+    const r = x.recountOut,
+      mark = { by: actor().n, at: new Date().toISOString() };
+    if (!canSet() || !salesAsked(x) || ownCount(countNames(x))) return;
+    if (!yes) r.salesNo = mark;
+    else {
+      const allow = T().allow || 0;
+      r.salesOk = mark;
+      r.salesWas = x.sales;
+      x.sales = r.salesNew;
+      x.expected = expected(x);
+      x.diff = r2(x.outTotal - x.expected);
+      // it balances now, and this person looked at it: nothing is left to review
+      if (Math.abs(x.diff) <= allow + 0.004 && !r.afterOut && !x.note) {
+        x.reviewed = Object.assign({ why: 'cash sales fixed' }, mark);
+        x.note = 'Reviewed by ' + mark.by + ': cash sales fixed';
+      }
+    }
+    A.save();
+    toast(yes ? 'Cash sales changed to ' + money(x.sales) + '. Now ' + offSay(x.diff) + '.' : 'Left as it was.');
+    A.route();
+  }
+  const salesAskBox = x =>
+    salesAsked(x) && isMgr()
+      ? h(
+          'div',
+          { class: 'msg warn small salesask' },
+          h(
+            'p',
+            null,
+            firstName(x.recountOut.by) +
+              ' says the cash sales were typed wrong: ' +
+              money(x.recountOut.salesNew) +
+              ', not ' +
+              money(x.sales) +
+              '. Check the register report, then choose.',
+          ),
+          !canSet() || ownCount(countNames(x))
+            ? ownCount(countNames(x))
+              ? ownWait()
+              : null
+            : h(
+                'div',
+                { class: 'row' },
+                h('button', { class: 'btn sm', type: 'button', onclick: () => salesDecide(x, true) }, 'OK, change it'),
+                h('button', { class: 'btn ghost sm', type: 'button', onclick: () => salesDecide(x, false) }, 'No'),
+              ),
+        )
+      : null;
   function addFix(x, field, now, why) {
     const was = field === 'in' ? x.inTotal : x.outTotal,
       own = ownOf([x.who, x.closedBy]);
@@ -4316,9 +4391,11 @@
                     ' clocked out at ' +
                     A.fmtTime(x.recountOut.afterOut) +
                     '.'
-                  : ''),
+                  : '') +
+                (x.recountOut.salesNo ? salesAskText(x) : ''),
             )
           : null,
+        salesAskBox(x),
         fx.length
           ? h(
               'ul',
@@ -5090,12 +5167,13 @@
         }),
       ),
       outs = A.drawerOn() ? st.sessions.filter(x => toReview(x, st.allow)) : [],
+      asks = A.drawerOn() ? st.sessions.filter(salesAsked).length : 0,
       off = late.length + outs.length,
       short =
         off &&
         late.every(d => fixesFor(d).every(f => !(f.kind === 'late' && lateWant(d, f.amt, f).diff > 0))) &&
         outs.every(x => reviewDiff(x, st.allow) < 0);
-    if (!miss && !off) return null;
+    if (!miss && !off && !asks) return null;
     return {
       t:
         'Drawer: ' +
@@ -5112,6 +5190,7 @@
               ? miss + ' worked days not counted'
               : '',
           off ? off + ' count' + (off > 1 ? 's' : '') + (short ? ' short' : ' over or short') + ' past the limit' : '',
+          asks ? asks + ' cash sales fix' + (asks > 1 ? 'es' : '') + ' to OK' : '',
         ]
           .filter(Boolean)
           .join(', '),

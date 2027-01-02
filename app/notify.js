@@ -34,7 +34,8 @@
       const allow = st.allow == null ? 5 : st.allow;
       const first = x => x.recountOut && x.recountOut.was != null ? x.recountOut.was - (x.recountOut.want != null ? x.recountOut.want : x.expected) : 0; // v396: a recount keeps a first count past the limit
       const dd = x => Math.abs(x.diff) > allow || !(Math.abs(first(x)) > allow) ? x.diff : first(x), off = x => x.closeAt && Math.abs(dd(x)) > allow && !x.note;
-      return st.sessions.filter(off).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(dd(x) > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(dd(x)))+(x.recountOut ? ' (then recounted)' : '')+'.', href:'#/till'})); }},
+      return st.sessions.filter(off).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(dd(x) > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(dd(x)))+(x.recountOut ? ' (then recounted)' : '')+'.', href:'#/till'}))
+        .concat(st.sessions.filter(x => x.recountOut && x.recountOut.salesNew != null && !x.recountOut.salesOk && !x.recountOut.salesNo).map(x => ({id:'sales:'+(x.id || x.closeAt), title:'Cash sales typed wrong', body:'A finished drawer count needs your OK to fix its cash sales.', href:'#/drawerlog'}))); }},
     orders: {who:LEAD, items:() => (window.SSTrace && SSTrace.trouble && A.viewOn('trace') ? SSTrace.trouble() : [])
       .map(x => ({id:x.id+':'+x.verdict.code, title:'A customer order needs you', body:x.what+(x.who ? ' · '+x.who : '')+'. '+x.verdict.todo, href:'#/trace'}))
       .concat((window.SSSaleAsk && SSSaleAsk.waiting && A.viewOn('trace') ? SSSaleAsk.waiting() : []).slice(0, 3)
