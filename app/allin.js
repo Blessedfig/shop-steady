@@ -386,6 +386,7 @@
   function orderRisks(){
     const sp = openSpecials(), cancels = here().filter(n => n.kind === 'cancel' && !n.done), out = {paid:[], late:[], cancelled:[], noref:[]};
     sp.forEach(x => { const o = x.o, age = o.at ? days(o.at, today()) : 0;
+      if (o.make) return; // made or set aside here (round 3): nothing to order
       if (o.status === 'To order'){ if ((+o.paid || 0) > 0) out.paid.push(Object.assign({age}, x)); else if (age >= 3) out.late.push(Object.assign({age}, x)); return; }
       const ref = normRef(o.orderRef), at = (o.when && o.when.Ordered) || o.at || '';
       const hit = cancels.find(n => (ref && (normRef(n.order) === ref || normRef(n.po) === ref)) ||
@@ -439,7 +440,7 @@
     const first = String(sp.c.n||'').split(' ')[0], what = sp.line.t || sp.o.item || 'Your order',
       due = Math.max(0, +((+sp.o.price||0) - (+sp.o.paid||0)).toFixed(2));
     return 'Hi'+(first ? ' '+first : '')+', good news from '+((A.site()||{}).name || 'the store')+': '+what+' is in and waiting for you at the counter. '+
-      (sp.o.price > 0 && due > 0 ? 'The balance is $'+due.toFixed(2)+(A.salesTax() === 0 ? '. ' : ' plus tax. ') : sp.o.price > 0 ? 'It is already paid for. ' : '')+'See you soon!';
+      (sp.o.price > 0 && due > 0 ? 'The balance is '+SSCustomerOrder.left([sp.o])+'. ' : sp.o.price > 0 ? 'It is already paid for. ' : '')+'See you soon!';
   }
   function tellSpecial(sp){
     const first = String(sp.c.n||'').split(' ')[0] || 'them', t = specialText(sp),
@@ -507,7 +508,7 @@
           chip(riskLine(kind), 'red'), h('a',{class:'linkbtn small',href:x.via === 'wantbook' ? '#/wantbook' : x.via === 'listorder' ? '#/listorder' : '#/customers'},'Open'))))));
     }
     { // every special order, wherever it was bought, until it comes in and the customer is told
-      const sp = openSpecials().filter(x => x.o.status === 'Ordered' || x.o.status === 'To order');
+      const sp = openSpecials().filter(x => !x.o.make).filter(x => x.o.status === 'Ordered' || x.o.status === 'To order');
       if (sp.length) v.append(h('div',{class:'card'}, h('h2',null,'Special orders not in yet'),
         h('p',{class:'small muted'},'When the box comes in, this screen asks you to tell the customer. Add the order number from the Amazon, eBay, AbeBooks or vendor email so it can follow each one.'),
         h('div',{class:'list'}, sp.map(({c, o}) => { const seen = o.orderRef && here().find(n => normRef(n.order) === normRef(o.orderRef) || normRef(n.po) === normRef(o.orderRef));

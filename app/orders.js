@@ -329,8 +329,14 @@
     run();
   }
 
+  // Round 3: an order typed by hand (keepstock.js) and the order list for customers' holds (series.js) lead this screen,
+  // whatever the store sells.
+  function ordersPage(v){ const done = ordersView(v), K = window.SSKeep, H = window.SSSeries;
+    (v.querySelector('.head') || v.firstElementChild).after(...[K && K.startCard && K.startCard(), H && H.holdList && H.holdList(), K && K.openCard && K.openCard()].filter(Boolean));
+    return done; }
+
   A.register({id:'orders', name:'Orders to vendors', what:'One order per publisher or distributor, built from Title search, with stock per line; send by upload file, email or the vendor’s site, then it waits in Receiving.', tiers:['staff','lead','manager','owner'],
-    views:{orders:{t:'Orders', ic:'🛒', render:ordersView}, buyhistory:{t:'Purchase history', ic:'🧾', render:historyView, min:'manager'}}});
+    views:{orders:{t:'Orders', ic:'🛒', render:ordersPage}, buyhistory:{t:'Purchase history', ic:'🧾', render:historyView, min:'manager'}}});
   A.homeHooks.push(v => { if (!live() || !isMgr()) return;
     A.sb.rpc('list_orders', {p_status:'draft'}).then(r => { const n = (r.data||[]).filter(o => o.lines.length).length;
       if (n) v.append(h('div',{class:'card'}, h('h2',null,'Orders to send'), h('p',null, n + (n === 1 ? ' vendor has' : ' vendors have') + ' an open order. '), h('a',{href:'#/orders'},'See orders'))); }); });

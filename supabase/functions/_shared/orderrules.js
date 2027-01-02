@@ -2430,7 +2430,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       );
     customers().forEach(c =>
       (c.orders || [])
-        .filter(o => o.status === 'To order' && !o.fromList)
+        .filter(o => o.status === 'To order' && !o.fromList && !o.make)
         .forEach(o => {
           const i = (String(o.item).match(/97[89][\d-]{10,14}/) || [])[0],
             isbn = i ? isbn13(i) : '';
@@ -6273,6 +6273,22 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     if (status !== 'declined' && !String(d.name || '').trim())
       return toast("Add their name first (back on step 1), so we know who it's for when it comes in.");
     const price = +d.price || +d.list || 0;
+    // Round 3 (nina 065): a blank price went to the owner as $0.00. Ask for it; "not set" can still go, and says so.
+    if (status !== 'declined' && !(price > 0) && !(d.noPrice && status === 'request')) {
+      const box = document.querySelector('#wb-tell [aria-label="Price to the customer"]');
+      if (box) box.focus();
+      const ask = 'No price yet. Type their price under "Tell them".';
+      if (status !== 'request') return toast(ask);
+      return A.undoToast(
+        ask,
+        () => {
+          d.noPrice = true;
+          save(d, o, opts, status);
+        },
+        12000,
+        isMgr() ? 'Save it, price not set' : 'Ask the owner for the price',
+      );
+    }
     // Round 23 (zv125, council r38): a deposit needs someone to give it back to.
     const okC = c => /@/.test(c) || String(c || '').replace(/\D/g, '').length >= 7;
     if (status !== 'declined' && +d.paid > 0 && !d.noContact && !(String(d.name || '').trim() && okC(d.contact))) {
@@ -6346,7 +6362,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     draft = null;
     dropDraft();
     // The owner said yes at the counter: nobody else's OK to wait for. A pay link still waits for the payment.
-    if (status === 'request' && isMgr() && !x.pay && !(o && o.id === 'direct' && o.email))
+    if (status === 'request' && isMgr() && x.price > 0 && !x.pay && !(o && o.id === 'direct' && o.email))
       return approve(x, false, false, savedSay(x));
     toast(
       status === 'declined'
@@ -6382,7 +6398,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
             x.needBy ? 'needed by ' + A.fmtDate(x.needBy) : 'no rush',
             p.t ? 'from ' + p.t : '',
             p.cost != null ? 'cost ' + money(p.cost) : '',
-            'price ' + money(x.price),
+            x.price > 0 ? 'price ' + money(x.price) : 'price not set',
             p.margin != null ? 'margin ' + pct(p.margin) : '',
             p.at ? 'arrives about ' + A.fmtDate(p.at) : '',
             'asked by ' + (x.by || '?'),
@@ -6421,12 +6437,30 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
             h('button', { class: 'btn quiet sm', type: 'button', onclick: () => checkPaid(true) }, 'Check now'),
           ),
         );
+      // nina 110: the owner could OK a book with no price and had nowhere to type one
+      const ask =
+        isMgr() && !(x.price > 0)
+          ? h('input', { type: 'number', step: '0.01', min: '0', inputmode: 'decimal', style: 'max-width:8rem' })
+          : null;
+      if (ask) row.append(h('label', { class: 'f' }, 'Their price for each ($)', ask));
+      const okIt = () => {
+        if (ask) {
+          const n = Math.round(+ask.value * 100) / 100;
+          if (!(n > 0)) {
+            ask.focus();
+            return toast('Type the price first. They were not told one yet.');
+          }
+          x.price = n;
+          if (p.cost != null) p.margin = (n - p.cost) / n;
+        }
+        approve(x);
+      };
       if (isMgr())
         row.append(
           h(
             'div',
             { class: 'row' },
-            h('button', { class: 'btn sm', type: 'button', onclick: () => approve(x) }, 'OK, put it on the order list'),
+            h('button', { class: 'btn sm', type: 'button', onclick: okIt }, 'OK, put it on the order list'),
             p.id === 'direct' && p.email
               ? h('a', { class: 'btn quiet sm', href: mailto(x) }, 'Email the publisher')
               : null,

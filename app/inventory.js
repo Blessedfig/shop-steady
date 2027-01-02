@@ -424,8 +424,18 @@
   }
   A.MEALS = MEALS; A.expMissing = missing; A.noRcptOk = noRcptOk; A.receiptStore = R; A.shrinkPhoto = shrink;
 
+  // Round 3 (priya 023, mabel 034, 046): gift lines and bought used books never showed on Inventory in a store with no
+  // Shopify. They stay on their own lists; this says how many there are and that Ring up a sale finds them (register.js).
+  // Where the one-offs already count as stock (A.ownStock, the kinds branch), only the used books are named here.
+  function alsoCard(){
+    const own = !!(A.ownStock && A.ownStock()), L = (A.alsoHere ? A.alsoHere() : []).filter(x => x.have > 0 && !(own && x.cat !== 'Used book')); if (!L.length) return null;
+    const used = L.filter(x => x.cat === 'Used book'), one = L.filter(x => x.cat !== 'Used book');
+    const row = (l, t, href) => { if (!l.length) return null; const n = l.reduce((a, x) => a + x.have, 0); return h('li',null, h('a',{href}, n+' '+t+(n === 1 ? '' : 's')), ', priced '+money(l.reduce((a, x) => a + x.have * x.price, 0))+' in all'); };
+    return h('div',{class:'card alsohere'}, h('h2',null,'Also on your shelves'), h('ul',null, row(used, 'used book', '#/usedin'), row(one, 'gift or one-off item', '#/oneoff')), h('p',{class:'small muted'}, 'These are on their own lists and not in the numbers above. Ring up a sale finds them by name or sticker.'));
+  }
+
   A.register({id:'inventory', name:'Inventory and reorders', what:'Stock by ISBN or SKU, low-stock flags, suggested orders per vendor, consignment and used copies.', tiers:['lead','manager','owner'],
-    views:{inventory:{t:'Inventory', ic:'📚', render:inventory}}});
+    views:{inventory:{t:'Inventory', ic:'📚', render:v => { inventory(v); const c = alsoCard(); if (c) v.append(c); }}}});
   A.register({id:'expenses', name:'Expenses', what:'Receipt log by category with CSV export for your bookkeeper.', tiers:['manager','owner'],
     views:{expenses:{t:'Expenses', ic:'🧾', render:expenses}}});
   // Owner money card on Home (Steady Shift's "owner money view" pattern, much smaller)
