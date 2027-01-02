@@ -1054,6 +1054,33 @@
           }
         : null,
     s =>
+      /\bvoid\b[^.?!]{0,15}\b(sale|order|transaction|item|it)\b|\brang (it|that|something|this)? ?(up )?wrong\b/.test(
+        s,
+      ) && on('away')
+        ? {
+            t: 'Not paid yet? Take the item off on the register, or clear the sale and start again.\nPaid already? Then it is a refund: find the sale in the register’s order history and refund it from there, back the way they paid. Write down why.',
+            acts: link('↩️ Refund: my limit and the steps', '#/away/refund'),
+          }
+        : null,
+    s =>
+      isMgr() && /\b(sales )?tax\b[^.?!]{0,30}\bonline\b|\bonline\b[^.?!]{0,30}\b(sales )?tax\b/.test(s)
+        ? {
+            t: 'It depends on your state and where the order goes, so check before you guess. The lesson shows how sales tax works. Your state’s tax office can say what it wants for online orders.',
+            acts: lesson('salestax'),
+          }
+        : null,
+    // Last pay and when it is due differ by state, so the answer says to check, not a day.
+    s =>
+      isMgr() &&
+      /\b(employee|staff|clerk|cashier|worker|manager|someone|somebody|helper)\b[^.?!]{0,15}\b(quit|quits|is quitting|gave notice|walked out|is leaving)\b/.test(
+        s,
+      )
+        ? {
+            t: 'When someone leaves:\n1. Write down their last day.\n2. Give their shifts to someone else.\n3. Take back the key. Change the door code and any password they knew, and turn off their sign-in on Team.\n4. Pay what they earned. Your state sets how soon, and in some it is very soon: check today.',
+            acts: link('👥 Team', '#/team').concat(link('📅 Schedule', '#/schedule'), lesson('access')),
+          }
+        : null,
+    s =>
       isMgr() && ISEMP.test(s)
         ? {
             t: 'Most likely an employee. If you decide what they do, when and how, they work for you, even for a few hours, and even when you pay in cash or in books.\nThat means payroll taxes and, in many states, workers’ comp from the first person. Without it, one fall off a ladder can be yours to pay.\nSort it out before their next shift. An accountant can tell you in one call. This is not legal advice.',
@@ -1198,7 +1225,7 @@
         return null;
       return isMgr()
         ? {
-            t: '📌 A pull list here is a series hold: every new issue or volume of a series, kept for one regular.\n1. Open their card on Who\'s this?. New to you? Add them first.\n2. Under Collects, add the series, then tap "Hold every new volume of …".\n3. When the next one comes in, checking in the box says who it is for. Put it on the hold shelf and text them.',
+            t: '📌 Series hold (a pull list, or standing order): every new issue or volume of a series, kept for one regular.\n1. Open their card on Who\'s this?. New to you? Add them first.\n2. Under Collects, add the series, then tap "Hold every new volume of …".\n3. When the next one comes in, checking in the box says who it is for. Put it on the hold shelf and text them.',
             acts: link('🙋 Who’s this?', '#/whois').concat(link('📚 Series on the shelf', '#/series')),
           }
         : {

@@ -138,5 +138,21 @@ const q = [
   ['s', 'whats the wifi password', /not sure|don't know|owner/i, /#\/clock|sign-in screen/i, 'held'],
   ['o', 'what is the capital of france', /not sure|don't know|closest/i, null, 'held'],
   ['s', 'where are the extra lightbulbs', /not sure|don't know|owner/i, null, 'held'],
+  // ---- a last look with new questions, after the change; the misses it showed are fixed ----
+  ['s', 'the sink is leaking all over', /valve/i],
+  ['s', 'smells like gas in back', CALL],
+  ['s', 'an old man fainted', CALL],
+  ['s', 'theres a crying kid with no parents', /stay with them/i],
+  ['s', 'someone broke the window last night', /don't go in/i],
+  ['s', 'guy with a gun', CALL],
+  ['s', 'lights went out', /power/i],
+  ['s', 'how do i void a sale', /#\/away\/refund/, /need to order/i],
+  ['s', 'customer wants to return a book without receipt', /receipt/i],
+  ['s', 'who do i call if im sick', /sick/i],
+  ['o', 'my employee quit what now', /#\/team/, /opening time/i],
+  ['o', 'we got robbed last year does insurance go up', /not sure|insurance/i, /911/],
+  ['o', 'do i have to collect sales tax on online orders', /#\/lesson\/salestax/, /need to order/i],
+  ['o', 'water bill is due', /#\/(bills|canpay|cashflow|billpay)/, /shut ?off/i],
+  ['o', 'is there fire insurance', /#\/lesson\/insurance/, /911/],
 ];
 module.exports = q.map(([who, ask, right, wrong, held]) => ({ who, ask, right, wrong: wrong || null, held: held === 'held' }));

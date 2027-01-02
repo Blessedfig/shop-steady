@@ -200,7 +200,7 @@
     if (onl && /\b(who|staff|team|employees?)\b/.test(s) && /\b(told|tell|notif\w*|alert\w*|emails?|knows?|hears?)\b/.test(s))
       return {t:'Shopify emails the people on its staff list for new orders (in Shopify: Settings › Notifications › Staff notifications › Add recipient). This app doesn\'t alert anyone about online orders.', acts:[['Online orders, pickup and delivery', '#/guide/online']]};
     if (onl && /\b(online|web ?site)\b/.test(s) && /\b(how many|count|number of|earn\w*|made|brought in|total)\b/.test(s)) return onlineCount();
-    if (ONLINE.test(s) && !/\b(products?|listings?|publish\w*|rules?|photos?)\b/.test(s)){ const dl = A.deliveryLine ? A.deliveryLine() : '';
+    if (ONLINE.test(s) && !/\b(tax(es)?|products?|listings?|publish\w*|rules?|photos?)\b/.test(s)){ const dl = A.deliveryLine ? A.deliveryLine() : '';
       return {t:'Online orders, pickup in store and local delivery happen in Shopify, not in this app. The owner sets them up in Shopify (Settings › Shipping and delivery: Pickup in store, Local delivery), including the delivery area and fee.'
         + '\nThis app counts Shopify online orders in sales once Shopify is connected. It does not list them in Customer pickup: that list is for special orders and holds made here.' + (dl ? '\n' + dl : ''),
         acts:[['Online orders, pickup and delivery', '#/guide/online']].concat(A.viewOn('pickup') ? [['Customer pickup', '#/pickup']] : [])}; }
@@ -230,7 +230,7 @@
     const words = s.split(/\s+/).filter(Boolean).length;
     // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.
     const topic = () => (A.askLocal && (A.askLocal(q) || {}).say) || (A.findSituations && A.findSituations(q, 2).some(x => x.strong >= 1));
-    if (words <= 6 && /\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s) && !topic()) return nextReply();
+    if (words <= 6 && /\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s) && !/\b(quit|left|died|stole|broke|sick|hurt)\b/.test(s) && !topic()) return nextReply();
     // Round 20 (zv114, council r30): "$50 cash for an $18.25 book" got "not sure". Two amounts and a cash word: work it out.
     { const am = A.cashAmounts ? A.cashAmounts(q) : [];
       if (A.changeFor && am.length === 2 && /\b(change|cash|paid|pays|paying|gave|gives|hand(s|ed)?|bill|owe)\b/.test(s) && !/\b(refund\w*|discount|deposit|return\w*|off|percent|limit|split|half|each|invoic\w*)\b|\bnet[- ]?\d+\b|%/.test(s)){
@@ -515,7 +515,7 @@
         const COMMON = new Set('keep track find make take give need want know tell show help work much many like time today thing'.split(' ')), qw = wordsOf(q).filter(w => w.length > 3 && !COMMON.has(w)), rel = hits.filter(x => wordsOf(x.t).some(w => qw.includes(w)));
         return {t:'Not sure. I don\'t want to guess.'+(need.length ? ' The owner can answer it.' : '')+(close.length ? ' Closest screens:' : ''), acts:need.concat(close).slice(0, 4), list:rel, actsFirst:true}; } // anchor 17 (a06): the screens right under "Closest screens:"
     }
-    if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
+    if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s) && !/\bpass ?(word|code)\b/.test(s)) return brokenReply(q);
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();
     if (/^ask a mentor/.test(s)) return {t:'Who would you like? Each one has a different angle.', acts:Object.keys(MENT()).map(id => [MENT()[id].name.split(' ')[0]+' ('+MENT()[id].role.replace(/^The /,'')+')', {say:'Ask '+MENT()[id].name.split(' ')[0]}])};
     const who = Object.keys(MENT()).find(id => s === 'ask '+MENT()[id].name.split(' ')[0].toLowerCase()); if (who) return mentorIntro(who);
