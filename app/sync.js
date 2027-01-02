@@ -665,7 +665,7 @@
   A.sendInvite = email => sb ? sendInvite(email) : Promise.resolve({error:'offline'});
   // Wave 7 (zv306 #2, zv305 #3): who added each login and when, its last clock-in from a phone, and a flag on a login
   // that matches nobody on Team (the owner's own login is not on Team, so it is never flagged).
-  const day = t => A.fmtDate(String(t).slice(0, 10)).replace(/, \d{4}$/, '');
+  const day = t => A.fmtDate(A.dayOf(t)).replace(/, \d{4}$/, '');
   function loginFacts(m){
     const S = A.state(), em = String(m.email || '').toLowerCase(), a = loginLog()[em];
     let last = ''; Object.values((S.shifts && S.shifts.punches) || {}).forEach(L => (L || []).forEach(q => {

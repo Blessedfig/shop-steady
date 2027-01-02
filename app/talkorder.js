@@ -266,7 +266,7 @@
       !SR ? hint('This browser can\'t listen on its own. Tap the microphone on your phone\'s keyboard and talk into the box: it does the same thing.') : null));
     const wt = waiting().filter(x => x !== d);
     if (wt.length) v.append(h('div',{class:'card'}, h('h2',null,'Waiting to be priced (' + wt.length + ')'), h('div',{class:'list'}, wt.map(x => h('div',{class:'item'},
-      h('span',{class:'small'}, (x.who && x.who.name ? x.who.name + ' · ' : '') + x.text.slice(0, 140) + (x.text.length > 140 ? '…' : '') + ' · ' + (x.by || '') + ' · ' + A.fmtDate(x.at.slice(0, 10))),
+      h('span',{class:'small'}, (x.who && x.who.name ? x.who.name + ' · ' : '') + x.text.slice(0, 140) + (x.text.length > 140 ? '…' : '') + ' · ' + (x.by || '') + ' · ' + A.fmtDate(A.dayOf(x.at))),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { cur = x; x.status = 'new'; A.save(); ta.value = x.text; read1(); }},'Price it'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { x.status = 'dropped'; A.save(); redraw(); }},'Remove')))))));
     if (d.books) v.append(heardCard(d, redraw));

@@ -883,7 +883,7 @@
             ' · ' +
             (n.who || n.tier) +
             ' · ' +
-            String(n.at).slice(0, 10) +
+            A.dayOf(n.at) +
             (n.note ? '\n  ' + n.note : ''),
         )
         .join('\n') +
@@ -908,7 +908,7 @@
             ' view · ' +
             (n.by || n.role) +
             ' · ' +
-            n.at.slice(0, 10) +
+            A.dayOf(n.at) +
             (n.done ? ' · done' : '') +
             '\n  ' +
             n.note.replace(/\n/g, '\n  '),
@@ -1019,7 +1019,7 @@
                 (KINDS.find(k => k[0] === n.kind) || ['', n.kind])[1] + ' · ',
                 h('a', { href: '#/' + n.where.replace(':', '/') }, n.title),
               ),
-              h('span', { class: 'small muted' }, A.fmtDate(n.at.slice(0, 10)) + (n.by ? ' · ' + n.by : '')),
+              h('span', { class: 'small muted' }, A.fmtDate(A.dayOf(n.at)) + (n.by ? ' · ' + n.by : '')),
             ),
             n.step
               ? h(

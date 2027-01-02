@@ -528,7 +528,7 @@
           // Anchor 11 (a08): "On the owner's list" and "Next: send it" read as sent and not sent. One status line.
           awaySay(), // fixp5 (p13): the owner is away: when to expect an answer, not "needed today"
           entry.sent ? null : h('p',{class:'small sentok'}, 'Not sent to the owner yet (written down at '+hm(entry.at)+'). Add the customer\'s phone if they\'ll leave it, then tap Send:'), sendBox, entry.sent && A.reachOwner && !ownerSaid(entry) && !closedSay(entry) && Date.now() - Date.parse(entry.sent) < 12 * 36e5 ? A.reachOwner((askRaw(entry) || {}).q || t+': '+fmtLim(key, v), Date.parse(entry.sent)) : null, entry.sent ? nextRet() : null, h('p',{class:'small undofar',style:'margin-top:1.5rem'}, (undo.tagName === 'BUTTON' && (undo.className = 'linkbtn small'), undo))].filter(Boolean)); }; // fixp8 (p18): Undo a smaller link, set apart from Send
-      { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
+      { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && A.dayOf(e.at) === A.isoDay(new Date())))){ showRes(e);
         if (e.amt && !noRef(e.how)){ amt.value = String(e.sticker || e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
       { const dr = amtDrafts[id]; if (dr && Date.now() - dr.at < 2 * 36e5 && !amt.value && !note.value){ amt.value = dr.v; note.value = dr.n; } }
       // Anchor 19 (a11): with sales tax, one line under the amount (it never blocks).
@@ -917,7 +917,7 @@
       // fixw37 (anchor 25, a11): after a reload and the PIN it opened past "Waiting on the owner": that line leads
       if (jump){ jump = false; const top = v.querySelector('.refundwait') || ans; setTimeout(() => { top.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }
     // What I decided today, so a "written down for the owner" is something you can see (round 5: "I can't find it").
-    const mine = HB().awayLog.filter(x => x.by === A.me() && String(x.at).slice(0, 10) === new Date().toISOString().slice(0, 10)).slice(0, 8);
+    const mine = HB().awayLog.filter(x => x.by === A.me() && A.dayOf(x.at) === A.isoDay(new Date())).slice(0, 8);
     if (mine.length) v.append(h('section',{class:'card','aria-label':'What you asked or decided today'}, h('h2',null,'What you asked or decided today'),
       h('ul',{class:'list'}, mine.map(x => { const st = R.SITUATIONS.find(y => y[0] === x.sit) || [];
         const said = x.sent ? ownerSaid(x) : '', lead = x.sent && x.ok === false && !x.undone; // anchor 19 (a11): sent: the status leads

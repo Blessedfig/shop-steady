@@ -41,7 +41,7 @@
     if (!/airbnb/i.test(from + ' ' + t.slice(0, 600))) return [];
     const code = (/CONFIRMATION CODE\s+([A-Z0-9]{8,12})\b/i.exec(t) || /reservations\/details\/([A-Z0-9]{8,12})\b/.exec(t) || [])[1];
     if (!code) return [];
-    const sent = meta.at ? String(meta.at).slice(0, 10) : today();
+    const sent = meta.at ? A.dayOf(meta.at) : today();
     if (/cancel/i.test(subj) && !/confirmed/i.test(subj)) return [{src:'airbnb', kind:'stay', code, cancelled:sent}];
     if (!/reservation confirmed|new booking confirmed/i.test(subj + ' ' + t.slice(0, 2000))) return [];
     const yearOf = (mon, d) => { const s = new Date(sent+'T12:00:00'); let x = new Date(s.getFullYear(), MON[mon.slice(0,3).toLowerCase()], +d, 12);

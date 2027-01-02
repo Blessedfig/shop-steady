@@ -87,7 +87,7 @@
     const m = mine(), done = D.places.filter(p => m.placed[p.id]).length;
     const list = h('ul',{class:'sec-plan'}, D.places.map(p => {
       const cb = h('input',{type:'checkbox', checked:!!m.placed[p.id], 'aria-label':p.t});
-      cb.addEventListener('change', () => { m.placed[p.id] = cb.checked ? new Date().toISOString().slice(0, 10) : null; if (!cb.checked) delete m.placed[p.id]; A.save(true); A.route(); });
+      cb.addEventListener('change', () => { m.placed[p.id] = cb.checked ? A.isoDay(new Date()) : null; if (!cb.checked) delete m.placed[p.id]; A.save(true); A.route(); });
       return h('li',null, h('label',null, cb, ' ', h('b',null, p.t)), expert() ? null : h('div',{class:'small muted'}, p.why, chips(p.ids)));
     }));
     const never = h('div',{class:'sec-never'}, h('p',null, h('b',null,'🚫 Never point a camera at:')), h('ul',{class:'small'}, D.never.map(n => h('li',null,n))));

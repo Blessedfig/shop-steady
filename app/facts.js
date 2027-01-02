@@ -459,7 +459,7 @@
     [/, but Wisconsin has its own rules against punishing wage complaints/, ', but many states have their own rules against punishing wage complaints'],
     [/^Wisconsin, like most states, is at-will \(Montana is not, once probation ends\)/, 'Most states are at-will (Montana is not, once probation ends)'], [/\(in Wisconsin, the Department of Workforce Development\)/, '({LAB})'],
     [/In Wisconsin the law can require this when 3 or more of us are working and no public restroom is close by\./, 'Some states require this for certain medical needs, so the owner should check {S\'s} rule.'],
-    [/Outside Wisconsin, ask for your state's sales tax exemption form, filled in and signed; not sure it's right, ring it up with tax and tell the owner\.[\s\S]*$/, 'Ask for {S\'s} sales tax exemption form, filled in and signed, and keep a copy. Not sure it\'s right? Ring it up with tax and tell the owner.'],
+    [/Outside Wisconsin, ask for your state's sales tax exemption form, filled in and signed; not sure it's right, ring it up with tax and tell the owner\.[\s\S]*$/, '{EXEMPT}'],
     [/ \(Wisconsin DOR, S-211 instructions\)/, ''],
     // help and money
     [/^Wisconsin has free business help most owners never use\./, 'There is free business help in every state that most owners never use.'], [/Wisconsin's Small Business Development Center gives/, 'Your state\'s Small Business Development Center gives'],
@@ -503,7 +503,9 @@
   let wiUndo = null, wiFor = '';
   function stateWords(){
     const ts = taxState(), nm = ts.picked && US[ts.code] ? US[ts.code] : '', lab = A.laborOffice(), m = A.stateMinWage();
-    const fill = {"{S}":nm || 'your state', '{SHOP}':nm || 'A shop', "{S's}":(nm || 'your state') + '\'s', '{LAB}':lab.name, '{DOR}':nm ? nm + '\'s tax department' : 'your state\'s tax department',
+    const fill = {'{EXEMPT}':noSalesTax() ? US[ts.code] + ' has no sales tax, so there is nothing to take off. Ring it up as usual.' // round 4 (a New Hampshire shop)
+        : 'Ask for ' + (nm ? nm + '\'s' : 'your state\'s') + ' sales tax exemption form, filled in and signed, and keep a copy. Not sure it\'s right? Ring it up with tax and tell the owner.',
+      "{S}":nm || 'your state', '{SHOP}':nm || 'A shop', "{S's}":(nm || 'your state') + '\'s', '{LAB}':lab.name, '{DOR}':nm ? nm + '\'s tax department' : 'your state\'s tax department',
       '{MIN}':m && m.r ? '$' + m.r.toFixed(2) + ' an hour.' + (A.minWageNote() ? ' ' + A.minWageNote() : '') + ' Your city may be higher' : 'The federal $7.25 an hour, or more if your state sets one'};
     const put = s => s.replace(/\{[A-Z]+('s)?\}/g, x => fill[x] || x), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
     // the rest of a text once Wisconsin's own sentences are out ('' when nothing is left)
@@ -517,7 +519,7 @@
   A.stateSay = s => typeof s !== 'string' || !WI_RX.test(s) || taxState().wi ? s : stateWords().say(s);
   function wiOff(){ (wiUndo || []).reverse().forEach(([o, k, was, now]) => { if (o[k] === now) o[k] = was; }); wiUndo = null; }
   function stateLayer(){
-    const ts = taxState(), key = ts.wi ? 'WI' : ts.code || '?';
+    const ts = taxState(), key = ts.wi ? 'WI' : (ts.code || '?') + (noSalesTax() ? ' no tax' : '');
     if (key !== wiFor){ wiOff(); wiFor = key; }
     if (ts.wi) return;
     const W = stateWords(), lab = () => A.laborOffice(), nmOf = () => ts.picked && US[ts.code] || ''; wiUndo = wiUndo || [];
@@ -1020,7 +1022,7 @@
         // Wave 8 (zv317): book-trade words (SAN, a bookstore example) only for a bookstore
         const book = A.words().isBook, lbl = !book && f.tAny ? f.tAny : f.t, help = !book && f.helpAny ? f.helpAny : f.help;
         card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, lbl), value, act),
-          h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
+          h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(A.dayOf(x.at)) : '',
             u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:y.href}, y.t) : y.t])] : null),
           help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, help) : null, slot)); });
       if (keys.includes('hours.week')) card.append(closedRow(draw));

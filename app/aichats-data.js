@@ -37,7 +37,7 @@
   }
 
   // ---------- one shape for every tool: {id, src, title, at (YYYY-MM-DD), msgs:[{who:'me'|'ai', t}]} ----------
-  const day = d => { const x = new Date(d); return isNaN(x) ? '' : x.toISOString().slice(0, 10); };
+  const day = d => { const x = new Date(d); return isNaN(x) ? '' : new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const clean = s => String(s == null ? '' : s).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
   const strip = html => String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|h\d|div)>/gi, '\n').replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");

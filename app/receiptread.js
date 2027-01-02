@@ -54,7 +54,7 @@
     if (out.meal && (cats || []).includes('Meals (business)')) out.cat = 'Meals (business)';
     const d = String(o.date || '');
     if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T12:00:00'))) {
-      const t = today || new Date().toISOString().slice(0, 10),
+      const t = today || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10),
         age = (new Date(t + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5;
       if (age < -1)
         out.problems.push({

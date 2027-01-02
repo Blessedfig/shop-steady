@@ -462,7 +462,7 @@
                   'div',
                   { class: 'small muted' },
                   'Added ' +
-                    String(r.added_at).slice(0, 10) +
+                    A.dayOf(r.added_at) +
                     (r.expires ? ' · runs out ' + r.expires + (expired(r) ? ' (expired)' : '') : '') +
                     (r.note ? ' · ' + r.note : ''),
                 ),

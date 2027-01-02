@@ -104,7 +104,7 @@
   // ---------- can the app tell it happened? ----------
   const DETECT = {
     glance:(due) => (ST().seen.glance || []).includes(due) ? 'You opened Everything at a glance' : '',
-    deposit:(due) => { const sf = ((S().safe || {})[S().site] || {}).log || []; const x = sf.find(e => e.k === 'deposit' && String(e.at || '').slice(0,10) === due);
+    deposit:(due) => { const sf = ((S().safe || {})[S().site] || {}).log || []; const x = sf.find(e => e.k === 'deposit' && A.dayOf(e.at) === due);
       return x ? 'Bank deposit logged on the Safe log' : ''; },
     receipts:(due) => { const n = (S().exp || []).filter(e => (!e.site || e.site === S().site) && e.cat !== 'Owner draw' && e.date >= addDays(due, -6) && e.date <= addDays(due, 6)).length;
       return n ? n+' expense'+(n > 1 ? 's' : '')+' logged that week' : ''; },

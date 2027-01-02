@@ -363,7 +363,7 @@
       g.ships.forEach(sh => {
         const recs = received(sh), got = {}; let checked = false;
         recs.forEach(r => { if (r.status !== 'ordered') checked = true; (r.lines||[]).forEach(l => { const c = ncode(l.code); got[c] = (got[c]||0) + Math.max(0, (l.got||0) - (l.bad||0)); }); });
-        const delivered = sh.deliveredOn || (checked ? (recs.map(r => r.arrivedAt || r.doneAt || r.at).filter(Boolean).sort()[0] || '').slice(0,10) : '');
+        const delivered = sh.deliveredOn || (checked ? A.dayOf(recs.map(r => r.arrivedAt || r.doneAt || r.at).filter(Boolean).sort()[0]) : '');
         if (!delivered){ open++; res.ontheway.push({g, sh, age:sh.date ? days(sh.date, today()) : null}); return; }
         const short = sh.handled || (sh.whole && !(sh.lines||[]).length) ? [] : (sh.lines||[]).map(l => ({code:l.code, t:l.t, qty:l.qty, got:got[l.code]||0})).filter(l => l.got < l.qty);
         if (!short.length && !sh.followed){ const f = followUps(sh, got, g); if (f.specials.length || f.stock.length){ open++; res.after.push(Object.assign({g, sh, recs, delivered}, f)); } }
@@ -392,14 +392,14 @@
       const hit = cancels.find(n => (ref && (normRef(n.order) === ref || normRef(n.po) === ref)) ||
         (!ref && (!at || !n.date || n.date >= at) && (n.lines||[]).some(l => matchSpecial(l, [x], null) === x)));
       if (hit){ out.cancelled.push(Object.assign({n:hit, age}, x)); return; }
-      const oage = at ? days(String(at).slice(0, 10), today()) : age;
+      const oage = at ? days(A.dayOf(at), today()) : age;
       if (!ref && oage >= 2) out.noref.push(Object.assign({age:oage}, x)); });
     // money taken on the Order-a-book screen (waiting for the owner's OK) or on a customer's list, with lines not placed
     const wants = ((S().wants || {}).list || []).filter(w => w.site === site() && w.status === 'request' && (+w.paid || 0) > 0);
-    wants.forEach(w => out.paid.push({c:{n:w.name || 'Counter customer'}, o:{item:w.title || w.text || 'Book', paid:+w.paid, at:String(w.at||'').slice(0,10)}, age:w.at ? days(String(w.at).slice(0,10), today()) : 0, via:'wantbook'}));
+    wants.forEach(w => out.paid.push({c:{n:w.name || 'Counter customer'}, o:{item:w.title || w.text || 'Book', paid:+w.paid, at:A.dayOf(w.at||'')}, age:w.at ? days(A.dayOf(w.at), today()) : 0, via:'wantbook'}));
     const lo = ((S().listorders || {})[site()] || {}).lists || [];
     lo.filter(x => (+x.paid || 0) > 0).forEach(x => { const left = (x.lines||[]).filter(l => l.do === 'order' && !l.placed);
-      if (left.length) out.paid.push({c:{n:x.cust || 'Customer'}, o:{item:left.map(l => l.title || l.ask || l.isbn).join(', '), paid:+x.paid, at:x.at || ''}, age:x.at ? days(String(x.at).slice(0,10), today()) : 0, via:'listorder'}); });
+      if (left.length) out.paid.push({c:{n:x.cust || 'Customer'}, o:{item:left.map(l => l.title || l.ask || l.isbn).join(', '), paid:+x.paid, at:x.at || ''}, age:x.at ? days(A.dayOf(x.at), today()) : 0, via:'listorder'}); });
     out.count = out.paid.length + out.cancelled.length; // the two that break a promise
     return out;
   }

@@ -1497,7 +1497,7 @@
       .filter(x => x.site === site && x.status === 'done')
       .map(x => ({
         x,
-        d: String(x.docDate || x.arrivedAt || x.doneAt || x.at || '').slice(0, 10),
+        d: A.dayOf(x.docDate || x.arrivedAt || x.doneAt || x.at),
         amt: r2(
           (x.lines || []).reduce((a, l) => a + (l.qty || l.got || 0) * (l.cost || 0), 0) +
             (x.charges || []).reduce((a, c) => a + (c.amount || 0), 0),
@@ -3098,7 +3098,7 @@
       (typed('2000-01-01', addDays(today(), 1), S().site).find(x => x.via !== 'import') || {}).d,
       ...stPaid()
         .filter(x => !x.before && x.at)
-        .map(x => x.at.slice(0, 10)),
+        .map(x => A.dayOf(x.at)),
       today(),
     ]
       .filter(Boolean)
@@ -3113,7 +3113,7 @@
   const paidAt = () =>
     stPaid()
       .filter(x => !x.before && x.at)
-      .map(x => x.at.slice(0, 10))
+      .map(x => A.dayOf(x.at))
       .sort()[0] || '';
   // w30 (a07): a line left "Don't know yet" in "Some" stays not answered (rec.unk: its period starts)
   // fixw36: a month left "Don't know yet" keeps the quarter holding it not answered too

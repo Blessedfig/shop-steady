@@ -145,7 +145,7 @@
     } else {
       const got = l.qty_received || 0, done = got >= l.qty;
       row.append(h('div',{class:'row small'}, h('span',{class:'chip ' + (done ? 'calm' : got ? 'amber' : 'grey')}, got + ' of ' + l.qty + ' received'),
-        l.received_at ? h('span',{class:'muted'}, 'checked in ' + A.fmtDate(String(l.received_at).slice(0,10))) : null));
+        l.received_at ? h('span',{class:'muted'}, 'checked in ' + A.fmtDate(A.dayOf(l.received_at))) : null));
       if ((RANK[A.state().tier] || 0) >= 2 && ['sent','confirmed','received'].includes(o.status)){
         const q = h('input',{type:'number', min:'0', max:'9999', value:String(got), 'aria-label':'Copies of ' + l.title + ' that arrived', style:'max-width:6rem'});
         row.append(h('details',null, h('summary',{class:'small'},'Short, damaged or counted wrong?'), h('div',{class:'row'}, h('label',{class:'small'},'Arrived in good shape '), q,
@@ -164,7 +164,7 @@
       h('p',{class:'small muted'}, o.po_number + ' · ' + o.lines.length + ' titles, ' + units + ' copies' +
         (isMgr() && cost ? ' · about ' + fmt(cost) + (missingCost ? ' (some costs unknown)' : '') : '') +
         (o.vendor.free_freight_over && isMgr() ? ' · free freight over ' + fmt(+o.vendor.free_freight_over) + (cost < o.vendor.free_freight_over ? ' (' + fmt(o.vendor.free_freight_over - cost) + ' to go)' : '') : '') +
-        (o.vendor_ref ? ' · their #' + o.vendor_ref : '') + (o.sent_at ? ' · sent ' + A.fmtDate(o.sent_at.slice(0,10)) : '') + (o.expected_on ? ' · expected ' + A.fmtDate(o.expected_on) : '')));
+        (o.vendor_ref ? ' · their #' + o.vendor_ref : '') + (o.sent_at ? ' · sent ' + A.fmtDate(A.dayOf(o.sent_at)) : '') + (o.expected_on ? ' · expected ' + A.fmtDate(o.expected_on) : '')));
     const notIn = o.lines.filter(l => !['in_stock','low'].includes(l.availability)).length;
     if (draft && notIn) card.append(h('p',{class:'small'}, notIn + ' of ' + o.lines.length + ' titles are not shown in stock here. Check stock before sending, or move them to a vendor that has them.'));
     const list = h('div',{class:'grid'}, o.lines.map(l => lineRow(o, l, draft)));
@@ -321,8 +321,8 @@
       const withM = rows.filter(r => r.margin != null), avgM = withM.length ? withM.reduce((a,r) => a + r.margin * r.qty, 0) / withM.reduce((a,r) => a + r.qty, 0) : null;
       out.replaceChildren(h('div',{class:'card'}, h('p',null, rows.length + ' lines · ' + units + (book ? ' copies · ' : ' units · ') + fmt(spent) + (avgM != null ? ' · average margin ' + Math.round(avgM*100) + '%' : '')),
         h('button',{class:'btn quiet sm', type:'button', onclick:() => download('purchase-history-' + isoDay(new Date()) + '.csv', 'text/csv', toCsv([['Date','ISBN/SKU','Title','Author','Publisher','Vendor','Our PO','Their #','Qty','Cost each','List price','Shelf price','Margin','Line cost','Note'],
-          ...rows.map(r => [String(r.at).slice(0,10), r.item_key.replace(/^sku:/,''), r.title, r.contributors||'', r.publisher||'', r.vendor, r.po_number, r.vendor_ref||'', r.qty, r.unit_cost ?? '', r.list_price ?? '', r.store_price ?? '', r.margin == null ? '' : Math.round(r.margin*1000)/10 + '%', r.line_cost ?? '', r.note||''])]))}, 'Download (.csv)')));
-      rows.slice(0, 300).forEach(r => out.append(h('div',{class:'item'}, h('b',null, r.title), h('span',{class:'small muted'}, [String(r.at).slice(0,10), r.vendor, r.item_key.replace(/^sku:/,'SKU '), r.qty + ' × ' + (r.unit_cost != null ? fmt(+r.unit_cost) : 'cost unknown'),
+          ...rows.map(r => [A.dayOf(r.at), r.item_key.replace(/^sku:/,''), r.title, r.contributors||'', r.publisher||'', r.vendor, r.po_number, r.vendor_ref||'', r.qty, r.unit_cost ?? '', r.list_price ?? '', r.store_price ?? '', r.margin == null ? '' : Math.round(r.margin*1000)/10 + '%', r.line_cost ?? '', r.note||''])]))}, 'Download (.csv)')));
+      rows.slice(0, 300).forEach(r => out.append(h('div',{class:'item'}, h('b',null, r.title), h('span',{class:'small muted'}, [A.dayOf(r.at), r.vendor, r.item_key.replace(/^sku:/,'SKU '), r.qty + ' × ' + (r.unit_cost != null ? fmt(+r.unit_cost) : 'cost unknown'),
         r.store_price != null ? 'shelf ' + fmt(+r.store_price) : r.list_price != null ? 'list ' + fmt(+r.list_price) : '', r.margin != null ? Math.round(r.margin*100) + '% margin' : ''].filter(Boolean).join(' · ')))));
     }
     f.addEventListener('submit', e => { e.preventDefault(); run(); });

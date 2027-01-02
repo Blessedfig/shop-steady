@@ -588,7 +588,7 @@
   A.sharedClockLine = () => sharedDevice() && A.VIEWS.clock && A.viewOn('kiosk') ? h('p',{class:'small sharedfix'}, fixBtn()) : null;
   // Wave 5 (zv291 #1): "Waiting for the owner" stayed after the time was fixed. A time fix counts as answered once
   // one of this person's punches was fixed or added (by someone else) after the ask was sent.
-  const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(String(a.at || '').slice(0, 10), -7)
+  const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(A.dayOf(a.at), -7)
     && ((pu.edits || []).some(e => e.at > a.at) || (pu.added && pu.added.at > a.at)));
   // Dec 27 anchor 12 (a12): "Your time was fixed" showed for a note about someone else's clock-in. Now it shows only
   // when someone else changed this person's time in the last week, after they last saw it, and says what and who.
@@ -692,7 +692,7 @@
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
     const waitFix = fixesWaiting(per), self = MGR.includes(per.tier);
     // Council r60: plain about the hours, the answer shows once the owner acts, and no second fix by accident.
-    const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
+    const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && A.dayOf(a.at || a.doneAt) === today());
     // fixw33 (anchor 21, a12): read out (role status) like a new message on every Home visit and device. Only just after
     // sending is it news; after that it is a plain line on the clock card.
     if (waitFix.length) card.append(h('p',{class:'timefixwait',role:Date.now() - Date.parse(waitFix[0].at || 0) < 15000 ? 'status' : 'note'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.', self ? ' The owner OKs a manager\'s own time.' : null));
@@ -2237,7 +2237,7 @@
       const big = old && n > 2*old ? money(n)+'/h is '+(Math.round(n/old*10)/10)+'x '+possess(nm)+' '+money(old)+'.'
         : old && n > 0 && n >= MINW && n < old/2 ? money(n)+'/h is less than half of '+possess(nm)+' '+money(old)+'.' : n > 75 ? money(n)+'/h is over $75 an hour.' : '';
       if (big && !confirm(big+' Save anyway?')) return no('Not saved. Change the pay, then tap Save pay.');
-      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '', tip.checked);
+      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? A.dayOf(p.added.at) : '', tip.checked);
       if (!ok) return no('Not saved. Change the pay, then tap Save pay.');
       const was = JSON.parse(JSON.stringify(payOf(p)));
       setRate(p, n, ok, from);

@@ -167,7 +167,7 @@
   function drawerStats(p) {
     const t = S().till; if (!t || !t.sites) return null;
     const st = t.sites[S().site] || {}, allow = st.allow == null ? 5 : st.allow;
-    const mine = (st.sessions || []).filter(x => x.closeAt && x.diff != null /* a count this login may not see is no pass and no fail */ && A.samePerson(x.who, p.who) && x.closeAt.slice(0, 10) >= p.start);
+    const mine = (st.sessions || []).filter(x => x.closeAt && x.diff != null /* a count this login may not see is no pass and no fail */ && A.samePerson(x.who, p.who) && A.dayOf(x.closeAt) >= p.start);
     // Round 35 (zv174, council r75): an honest over or short count with a note written is a pass (the training says to
     // record it honestly; scoring it a fail teaches people to fudge).
     // Council r75: a real reason (15+ characters), and only up to 4x the limit; shown apart from "within", never merged.
@@ -580,7 +580,7 @@
     const sc = score(p), signed = (A.skills ? A.skills.TASKS.filter(t => Math.max(...[p.who].concat(A.skills.people().filter(n => A.samePerson(n, p.who))).map(n => A.skills.levelOf(n, t[0]))) >= 3).map(t => t[1]) : []);
     v.append(h('div', { class: 'card rw-cert' }, h('p', { class: 'eyebrow' }, A.site().name),
       h('h1', null, 'Ran the store alone'), h('p', { class: 'rw-head' }, p.who),
-      h('p', null, 'Learned the store in a week with no experience required, passed ' + sc.np + ' of 7 daily checks, and ran a full day alone on ' + A.fmtDate(w.solo.at.slice(0, 10)) + '.'),
+      h('p', null, 'Learned the store in a week with no experience required, passed ' + sc.np + ' of 7 daily checks, and ran a full day alone on ' + A.fmtDate(A.dayOf(w.solo.at)) + '.'),
       signed.length ? h('p', null, h('b', null, 'Can do alone: '), signed.join(', ')) : null,
       h('p', { class: 'small' }, 'Signed off by ' + (w.solo.by || 'the owner') + '.')),
       h('div', { class: 'row noprint' }, h('button', { class: 'btn', type: 'button', onclick: () => window.print() }, 'Print')));

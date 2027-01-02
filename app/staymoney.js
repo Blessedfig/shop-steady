@@ -39,7 +39,7 @@
   function day(s){ s = String(s || '').trim(); if (!s) return '';
     let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
     m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
-    const d = new Date(s); return isNaN(d) ? '' : d.toISOString().slice(0, 10); }
+    const d = new Date(s); return isNaN(d) ? '' : new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   const plusDays = (d, n) => { if (!d) return ''; const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + (+n || 0)); return x.toISOString().slice(0, 10); };
   const nightsBetween = (a, b) => a && b ? Math.max(0, Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5)) : 0;
 
@@ -263,7 +263,7 @@
         h('li', null, 'On vrbo.com, Owner Dashboard. With more than one unit, pick the listing.'),
         h('li', null, 'Payments > Payment history. Set the check-in and check-out dates.'),
         h('li', null, 'Press the download button (not the printer). Upload it here.')), h('p', {class:'small muted'}, 'Vrbo help: ', h('a', {href:'https://help.vrbo.com/articles/How-do-I-export-my-payment-details', target:'_blank', rel:'noopener'}, 'Export your payment details'), '. Last checked Dec 6 2026.')),
-      h('p', {class:'small muted'}, 'The app never signs in to Airbnb or Vrbo and never stores those passwords. ' + (last ? 'Last brought in: ' + last.file + ', ' + A.fmtDate(last.at.slice(0, 10)) + '.' : 'Nothing brought in yet.'))); }
+      h('p', {class:'small muted'}, 'The app never signs in to Airbnb or Vrbo and never stores those passwords. ' + (last ? 'Last brought in: ' + last.file + ', ' + A.fmtDate(A.dayOf(last.at)) + '.' : 'Nothing brought in yet.'))); }
 
   // ----- type one in (direct booking, a payout email, a correction) -----
   function typeCard(us){

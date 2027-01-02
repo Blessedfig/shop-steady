@@ -1232,7 +1232,7 @@
             'p',
             { class: 'small muted' },
             'Sent ' +
-              A.fmtDate(x.claimed.at.slice(0, 10)) +
+              A.fmtDate(A.dayOf(x.claimed.at)) +
               ' by ' +
               x.claimed.by +
               (x.claimed.note ? ' · ' + x.claimed.note : ''),
@@ -1289,9 +1289,7 @@
         ),
       );
     if (x.settled && x.claimed)
-      card.append(
-        h('p', { class: 'small muted' }, OUTCOME[x.settled.k] + ' · ' + A.fmtDate(x.settled.at.slice(0, 10))),
-      );
+      card.append(h('p', { class: 'small muted' }, OUTCOME[x.settled.k] + ' · ' + A.fmtDate(A.dayOf(x.settled.at))));
     if (!x.claimed && can(LEAD)) {
       const f = h(
         'form',
@@ -1952,7 +1950,7 @@
                         c.n +
                         ' × ' +
                         nameOf(c.t, c.code) +
-                        (c.sent ? ' · sent ' + A.fmtDate(c.sent.at.slice(0, 10)) : ' · not sent yet'),
+                        (c.sent ? ' · sent ' + A.fmtDate(A.dayOf(c.sent.at)) : ' · not sent yet'),
                     )
                     .join(' · '),
                 ),
@@ -2523,7 +2521,7 @@
           ' · wants ' +
           (c.want === 'refund' ? 'money back' : 'new copies') +
           ' · started ' +
-          A.fmtDate(c.at.slice(0, 10)) +
+          A.fmtDate(A.dayOf(c.at)) +
           ' by ' +
           c.by,
       ),
@@ -2542,7 +2540,7 @@
     const card = h(
       'div',
       { class: 'card grid sentclaim' },
-      h('h2', null, 'Claim sent ' + A.fmtDate(s0.at.slice(0, 10)) + (s0.note ? ' · ' + s0.note : '')),
+      h('h2', null, 'Claim sent ' + A.fmtDate(A.dayOf(s0.at)) + (s0.note ? ' · ' + s0.note : '')),
       h(
         'p',
         { class: 'small' },
@@ -2589,7 +2587,7 @@
               ? h(
                   'span',
                   { class: 'chip ' + (c.outcome.k === 'denied' ? 'amber' : 'calm') },
-                  OUTCOME[c.outcome.k] + ' · ' + A.fmtDate(c.outcome.at.slice(0, 10)),
+                  OUTCOME[c.outcome.k] + ' · ' + A.fmtDate(A.dayOf(c.outcome.at)),
                 )
               : cs.length > 1
                 ? h(

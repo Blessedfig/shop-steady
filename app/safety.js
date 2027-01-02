@@ -400,7 +400,7 @@
     const a = acts(s).filter(x => fits(x, r) && !(x.auto && !same) && !(rows || []).some(o => closer(x, o, r, rows))).sort((x, y) => gap(x.at, r.at) - gap(y.at, r.at))[0];
     return a ? (a.own || a.auto ? a : Object.assign({act:true}, a)) : null; };
   const plainN = n => String(n || 'someone').replace(/ \(sample\)$/, '');
-  const dayN = iso => A.fmtDate(String(iso).slice(0, 10)).replace(/, \d{4}$/, '');
+  const dayN = iso => A.fmtDate(A.dayOf(iso)).replace(/, \d{4}$/, '');
   // what was done, with its time: years marked filed, time clock fixes ("Fixed Sam's clock-out Dec 26")
   function acts(s){ const out = [];
     Object.values(s.duties || {}).forEach(d => Object.entries((d && d.filed) || {}).forEach(([y, f]) => f && f.at && out.push({ref:'duties', at:f.at, t:f.settled ? 'Marked '+y+' filed and settled' : 'Answered whether '+y+' is filed'})));
