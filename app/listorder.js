@@ -777,11 +777,9 @@
                       ? 'scholastic'
                       : '';
   };
-  // the vendor a book SHOULD come from: the first in its route, open or not (it waits there)
-  const preferred = (isbn, pub, set) => {
-    const g = groupOf(isbn, pub).g;
-    return ((set && set.routes && set.routes[g]) || ROUTES[g] || ROUTES.other)[0];
-  };
+  // the vendor a new line goes to: the first OPEN one in its route (p26, pass 12: every line landed on Bookazine,
+  // "account not open", so a new manager's first order sat unsent). None open: Amazon Business, as routeOf says.
+  const preferred = (isbn, pub, set) => routeOf(groupOf(isbn, pub).g, set).pick;
   function importRows(text, set) {
     const rows = splitCsv(String(text || ''));
     if (rows.length < 2) return [];
@@ -802,7 +800,9 @@
         const g = i => (i >= 0 ? String(r[i] || '').trim() : '');
         const isbn = isbn13(g(iI)),
           ch = vendorOf(g(iV)) || preferred(isbn, '', set),
-          st = g(iSt);
+          st = g(iSt),
+          // owner-p17 (p36 #3): a Route name that isn't one of the vendors ("Ingram") is said, not silently rerouted
+          miss = g(iV) && !vendorOf(g(iV)) ? g(iV) : '';
         if (/already ordered|on the way/i.test(st + ' ' + g(iV))) return null;
         return {
           isbn,
@@ -814,6 +814,7 @@
           status: st,
           note: g(iN),
           cost: +(g(iC).match(/\d+(\.\d+)?/) || [])[0] || null,
+          ...(miss ? { routeMiss: miss } : {}),
         };
       })
       .filter(x => x && (x.isbn || x.title));
@@ -836,6 +837,10 @@
           min: +c.min || 0,
           ship: +c.ship || 0,
         });
+      // buying-p20 (p48 #7): one minimum per vendor, kept on Vendors (people.js A.vendorMin): $ or books
+      const vm =
+        typeof window !== 'undefined' && window.SSApp && window.SSApp.vendorMin ? window.SSApp.vendorMin(c.t) : null;
+      if (vm && (vm.min || vm.ship)) Object.assign(gr, { min: vm.min, minBy: vm.by, ship: vm.ship });
       gr.items.push(it);
       const n = +it.qty || 1;
       gr.books += n;
@@ -843,7 +848,7 @@
       else gr.unpriced++;
     });
     Object.values(out).forEach(gr => {
-      gr.toMin = gr.min ? Math.max(0, r2(gr.min - gr.cost)) : 0;
+      gr.toMin = gr.min ? Math.max(0, gr.minBy === 'books' ? gr.min - gr.books : r2(gr.min - gr.cost)) : 0;
       gr.toShip = gr.ship ? Math.max(0, r2(gr.ship - gr.cost)) : 0;
     });
     return Object.values(out).sort((a, b) => b.open - a.open || CHECK_ORDER.indexOf(a.ch) - CHECK_ORDER.indexOf(b.ch));
@@ -1041,7 +1046,7 @@
                 l.checks[id] = {
                   r: res || 'yes',
                   from: 'feed',
-                  on: o.checked_at ? String(o.checked_at).slice(0, 10) : '',
+                  on: o.checked_at ? A.dayOf(o.checked_at) : '',
                   cost: o.cost != null ? +o.cost : null,
                 };
             }
@@ -2385,7 +2390,7 @@
     } else if (it.kind === 'special') it.o.ven = chan(set(), k).t;
     else it.it.ch = k;
   }
-  function placeBatch(k, items, ref) {
+  function placeBatch(k, items, ref, total) {
     A.timing && A.timing.unit((items || []).length);
     if (
       !ref &&
@@ -2412,6 +2417,12 @@
         i.o.when = Object.assign({}, i.o.when, { Ordered: d });
       });
     items.filter(i => i.kind === 'item').forEach(i => Object.assign(i.it, { placed: true, ref, on: d }));
+    // buying-p20 (p48 #4): the order's total goes into Buying budget's "Spent or promised" (shared, every device);
+    // its lines are then not counted a second time from their own prices
+    if (+total > 0 && A.buyCommit) {
+      A.buyCommit({ t: ven + (ref ? ' ' + ref : ''), amt: +total, pay: 'terms', ref });
+      items.filter(i => i.kind === 'item').forEach(i => (i.it.totalTyped = true));
+    }
     const lines = [];
     items.forEach(i => {
       const code = i.isbn || 't:' + norm(i.title),
@@ -2447,6 +2458,22 @@
     });
     const all = gather(),
       groups = queueGroups(all, st);
+    // buy-p16 (p36 #3): the whole list in dollars, against the spring buying budget when one is saved (buybudget.js)
+    if (all.length && isMgr()) {
+      const tot = groups.reduce((a, g) => a + g.cost, 0),
+        un = groups.reduce((a, g) => a + g.unpriced, 0),
+        sp = A.springBudget && A.springBudget();
+      v.append(
+        h(
+          'p',
+          { class: 'msg lo-total' },
+          h('b', null, 'Order total: ' + money(tot) + (sp ? ' of your ' + money(sp.amt) + ' spring budget' : '')),
+          un ? ' (+ ' + un + ' not priced yet)' : '',
+          ' · ',
+          h('a', { href: '#/buybudget' }, 'Buying budget ›'),
+        ),
+      );
+    }
     if (!all.length)
       v.append(
         h(
@@ -2474,6 +2501,10 @@
             { class: 'chip ' + (gr.open ? 'calm' : 'amber') },
             gr.open ? 'Ready to order' : 'Waiting: ' + gr.why,
           ),
+          // buying-p20 (p48 #8): Vendors says otherwise: one tap there settles both
+          gr.open && A.vendorFor && A.vendorFor(c.t) && A.vendorFor(c.t).status !== 'Active'
+            ? h('a', { class: 'chip amber', href: '#/vendors' }, 'Vendors says: ' + A.vendorFor(c.t).status + ' ›')
+            : null,
         ),
         h(
           'p',
@@ -2488,9 +2519,15 @@
             ' · cost so far ' +
             money(gr.cost) +
             (gr.unpriced ? ' (+ ' + gr.unpriced + ' not priced yet)' : '') +
-            (gr.min
-              ? ' · minimum ' + money(gr.min) + (gr.toMin ? ': ' + money(gr.toMin) + ' to go' : ' reached ✓')
-              : '') +
+            (gr.min && gr.minBy === 'books'
+              ? ' · minimum ' + gr.min + ' books' + (gr.toMin ? ': add ' + gr.toMin : ' reached ✓')
+              : gr.min
+                ? ' · minimum ' +
+                  money(gr.min) +
+                  (gr.toMin
+                    ? ': ' + money(gr.toMin) + ' to go' + (gr.unpriced ? ' (price the lines to be sure)' : '')
+                    : ' reached ✓')
+                : '') +
             (gr.ship
               ? ' · free shipping at ' +
                 money(gr.ship) +
@@ -2550,6 +2587,41 @@
           A.route();
         });
         const tools = h('div', { class: 'row lo-qtools' }, sel);
+        // buy-p16 (p36 #3): a line added by hand or pasted gets its copies and cost here (same fields: qty, cost each)
+        if (it.kind === 'item' && isMgr()) {
+          const qIn = h('input', {
+            type: 'number',
+            min: '1',
+            max: '999',
+            step: '1',
+            value: String(+it.it.qty || 1),
+            style: 'width:4.5em',
+            'aria-label': 'Copies of ' + it.title,
+          });
+          const cIn = h('input', {
+            type: 'number',
+            min: '0',
+            step: '0.01',
+            value: +it.it.cost > 0 ? (+it.it.cost).toFixed(2) : '',
+            placeholder: 'cost',
+            style: 'width:6em',
+            'aria-label': 'Cost each for ' + it.title,
+          });
+          qIn.addEventListener('change', () => {
+            it.it.qty = Math.max(1, Math.min(999, Math.round(+qIn.value || 1)));
+            A.save();
+            A.route();
+          });
+          cIn.addEventListener('change', () => {
+            it.it.cost = cIn.value === '' ? null : Math.max(0, Math.round(+cIn.value * 100) / 100);
+            A.save();
+            A.route();
+          });
+          tools.append(
+            h('label', { class: 'small' }, 'Copies ', qIn),
+            h('label', { class: 'small' }, 'Cost each $', cIn),
+          );
+        }
         if (it.kind === 'list')
           tools.append(h('a', { class: 'linkbtn small', href: '#/listorder/' + it.x.id }, 'Open the list'));
         if (it.kind === 'item')
@@ -2591,11 +2663,22 @@
           st,
         )[gr.ch];
         const text = !rows ? '' : rows.kind === 'paste' ? rows.paste : rows.kind === 'cart' ? rows.cart : rows.text;
+        // buying-p20 (p48 #5): the PRH paste takes ISBNs only: lines without one are listed, not left out
+        const noIsbn = rows && rows.kind === 'paste' ? rows.rows.filter(r => !r.isbn) : [];
         card.append(
           h(
             'details',
             null,
-            h('summary', null, 'Order sheet'),
+            h('summary', null, 'Order sheet' + (noIsbn.length ? ' (' + noIsbn.length + ' need an ISBN)' : '')),
+            noIsbn.length
+              ? h(
+                  'p',
+                  { class: 'small guard-line lo-noisbn' },
+                  '⚠ Not in the paste, no ISBN yet: ' +
+                    noIsbn.map(r => r.qty + ' × ' + r.title).join(', ') +
+                    '. Find the ISBN in Title search, or order these by title.',
+                )
+              : null,
             h('pre', { class: 'small lo-pre' }, text),
             h('button', { class: 'btn ghost sm', type: 'button', onclick: e => A.copy(text, e.target) }, 'Copy'),
           ),
@@ -2625,18 +2708,29 @@
             placeholder: 'Order number',
             'aria-label': 'Order number',
           });
+          // buying-p20 (p48 #4): the total, prefilled from the priced lines; it counts in Buying budget
+          const tot = h('input', {
+            type: 'number',
+            min: '0',
+            step: '0.01',
+            placeholder: 'Order total $',
+            value: gr.cost && !gr.unpriced ? String(gr.cost) : '',
+            style: 'max-width:9rem',
+            'aria-label': 'Order total, dollars',
+          });
           card.append(
             h(
               'div',
               { class: 'row' },
               ref,
+              tot,
               h(
                 'button',
                 {
                   class: 'btn sm',
                   type: 'button',
                   disabled: blockers.length ? true : null,
-                  onclick: () => placeBatch(gr.ch, gr.items, ref.value.trim()),
+                  onclick: () => placeBatch(gr.ch, gr.items, ref.value.trim(), tot.value),
                 },
                 'I placed this order',
               ),
@@ -2652,6 +2746,14 @@
                   class: 'btn quiet sm',
                   type: 'button',
                   onclick: () => {
+                    // buying-p20 (p48 #8): Vendors' status moves too; anyone but the owner is asked first
+                    if (A.vendorFor && A.vendorFor(c.t)) {
+                      if (!A.vendorStatusSet(c.t, 'Active')) return;
+                    } else if (
+                      S().tier !== 'owner' &&
+                      !confirm('The owner usually opens vendor accounts. Mark ' + c.t + ' as open anyway?')
+                    )
+                      return;
                     st.channels[gr.ch] = Object.assign(st.channels[gr.ch] || {}, { open: true, why: '' });
                     A.save();
                     A.route();
@@ -2738,7 +2840,30 @@
         n++;
       });
       A.save();
-      toast(n + ' added' + (rows.length - n ? ', ' + (rows.length - n) + ' were already here' : ''));
+      // owner-p17 (p36 #3): name the Route names that matched no vendor, and where those lines went
+      const miss = {};
+      rows.forEach(r => {
+        if (r.routeMiss) (miss[r.routeMiss] = miss[r.routeMiss] || new Set()).add(chan(st, r.ch).t);
+      });
+      const ms = Object.entries(miss).map(
+        ([k, to]) =>
+          '"' +
+          k +
+          '" isn\'t one of your vendors: ' +
+          rows.filter(r => r.routeMiss === k).length +
+          ' line(s) went by the ISBN rules to ' +
+          [...to].join(', ') +
+          '.',
+      );
+      toast(
+        n +
+          ' added' +
+          (rows.length - n ? ', ' + (rows.length - n) + ' were already here' : '') +
+          (ms.length
+            ? '. ' + ms.join(' ') + " Change a line's vendor on the list, or add that vendor under Vendor setup."
+            : ''),
+        ms.length ? { first: true } : undefined,
+      );
       A.route();
     };
     fi.addEventListener('change', async () => {

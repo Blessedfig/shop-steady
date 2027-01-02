@@ -182,6 +182,16 @@
         { class: 'small muted' },
         'Everyone on the team sees the calendar, notes too. Keep a private talk (pay, HR, one on one) out of it and write it in Meeting notes.',
       ),
+      // buy-p16 (p36 #6): a reminder just for the owner goes to Owner duties (owner only), shown on their Today that day
+      S().tier === 'owner' && A.viewOn('duties')
+        ? h(
+            'p',
+            { class: 'small' },
+            'Only for you? ',
+            h('a', { href: '#/duties' }, 'Add a private reminder on Owner duties ›'),
+            ' It shows on your Today that day.',
+          )
+        : null,
       h(
         'label',
         { class: 'checkrow' },
@@ -404,7 +414,9 @@
       editing = null;
     }
     const t = today(),
-      ahead = items(t, addDays(t, 120));
+      ahead = items(t, addDays(t, 120)),
+      // fixp17 (p40 #5): a Sep 1 deadline saved in January read "Nothing on the calendar yet": name the next one
+      next = ahead.length ? null : items(t, addDays(t, 731))[0];
     v.append(
       h(
         'div',
@@ -412,13 +424,21 @@
         h('h2', null, 'Coming up'),
         ahead.length
           ? byDay(ahead)
-          : h(
-              'p',
-              { class: 'muted' },
-              can()
-                ? 'Nothing on the calendar yet. Add the next story time, a school visit or a delivery day below.'
-                : 'Nothing on the calendar yet.',
-            ),
+          : next
+            ? h(
+                'p',
+                { class: 'muted' },
+                'Nothing in the next 120 days. Next: ',
+                h('b', null, when(next.date) + ' · ' + (next.t || '')),
+                '.',
+              )
+            : h(
+                'p',
+                { class: 'muted' },
+                can()
+                  ? 'Nothing on the calendar yet. Add the next story time, a school visit or a delivery day below.'
+                  : 'Nothing on the calendar yet.',
+              ),
         ahead.length
           ? h(
               'button',

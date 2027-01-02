@@ -321,8 +321,8 @@ ok(
   'each line waits under the vendor its Route names (Faire, PRH, Bookazine)',
 );
 ok(
-  L.preferred('9781974720750', '', open) === 'ssd' && L.routeOf('viz', open).pick === 'faire',
-  'VIZ: preferred is S&S direct (waits there); buying now still falls to Faire/Amazon',
+  L.preferred('9781974720750', '', open) === 'faire' && L.routeOf('viz', open).pick === 'faire',
+  'VIZ: S&S direct is not open yet, so a new line goes to Faire, the first open one',
 );
 const gq = L.queueGroups(
   [

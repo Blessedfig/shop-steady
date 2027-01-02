@@ -135,23 +135,35 @@
       h('label',{class:'f'},'Shipping for this item ($)', h('input',{type:'number',name:'ship',step:'0.01',min:'0',value:'0'})),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'noret'}), 'The vendor won\'t take it back (non-returnable or short discount)'),
       h('label',{class:'f'},'Paid now ($, deposit or in full)', h('input',{type:'number',name:'paid',step:'0.01',min:'0',value:'0'})),
+      h('div',{class:'taxask',hidden:true}, h('p',{class:'small'}, h('b',null,'Was sales tax in what they paid?')), h('label',{class:'checkrow'}, h('input',{type:'radio',name:'taxin',value:'yes'}), h('span',{class:'taxyes'},'Yes')), h('label',{class:'checkrow'}, h('input',{type:'radio',name:'taxin',value:'no'}), h('span',{class:'taxno'},'No, collect it at pickup'))),
       h('p',{class:'msg',id:'quoteOut','aria-live':'polite'},'Type the cost to see the price.'),
       h('button',{class:'btn',type:'submit'},'Save special order'));
     const out = () => qf.querySelector('#quoteOut');
     qf.addEventListener('input', () => { const d = new FormData(qf), cost = +d.get('cost'); if (!(cost > 0)) return;
-      const q = quote(cost, +d.get('ship')||0); out().textContent = 'Charge '+money(q.price)+' · margin '+Math.round(q.m*100)+'% · you make '+money(q.profit)+' · '+depositTip(q.price, !!d.get('noret')); });
+      const q = quote(cost, +d.get('ship')||0); out().textContent = 'Charge '+money(q.price)+' · margin '+Math.round(q.m*100)+'% · you make '+money(q.profit)+' · '+depositTip(q.price, !!d.get('noret'));
+      // The year run: an order paid in full never said whether the tax was in it, so pickup could miss it or take it twice
+      const pct = (A.salesTax && A.salesTax()) || 0, paid = +d.get('paid') || 0, tax = Math.round(q.price * pct) / 100, full = pct > 0 && paid >= q.price - 0.005, ta = qf.querySelector('.taxask');
+      ta.hidden = !full; if (full){ ta.querySelector('.taxyes').textContent = 'Yes, they paid '+money(q.price + tax)+' in all'; ta.querySelector('.taxno').textContent = 'No, '+money(tax)+' tax is still to collect at pickup'; } });
     qf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(qf), c = list.find(x => x.id === d.get('c')), q = quote(+d.get('cost'), +d.get('ship')||0);
       if (!c) return toast('Add the customer first (bottom of this page)');
+      const ta = qf.querySelector('.taxask'); if (!ta.hidden && !d.get('taxin')){ ta.scrollIntoView({block:'center'}); ta.querySelector('input').focus(); return toast('Was sales tax in what they paid? Pick yes or no.'); }
       c.orders.push({id:uid(), at:isoDay(new Date()), item:String(d.get('item')).trim(), ven:d.get('ven'), cost:+d.get('cost'), ship:+d.get('ship')||0, price:q.price, status:'To order',
-        noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); A.save(); toast('Special order saved for '+c.n); A.route(); });
+        noret:!!d.get('noret'), paid:Math.round((!ta.hidden ? Math.min(q.price, +d.get('paid')) : +d.get('paid')||0)*100)/100, ...(!ta.hidden ? {taxPaid:d.get('taxin') === 'yes'} : {}), when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); A.save(); toast('Special order saved for '+c.n); A.route(); });
     v.append(waitingCard(list), qf);
     A.scanner.listen(qf, soScan); { const carried = A.scanner.take(); if (carried) soScan(carried); }
     // customer cards
     const soon = c => { if (!c.bday) return false; const d = isoDay(new Date()).slice(5), e = addDays(isoDay(new Date()),14).slice(5); return d <= e ? (c.bday >= d && c.bday <= e) : (c.bday >= d || c.bday <= e); };
-    list.forEach(c => {
+    // The year run: 24 customers and 284 orders, each with every button, made a page 57,000 pixels tall. Who is waiting for
+    // something comes first, finished orders are one line each and folded, and a search finds all of them.
+    const waitN = c => c.orders.filter(o => OPEN.concat(HOLD).includes(statusOf(o)) || (o.owe && !o.owe.doneAt)).length;
+    const custCard = (c, t) => {
+      const fits = o => t && !c.n.toLowerCase().includes(t) && String(o.item+' '+(o.orderRef || '')).toLowerCase().includes(t);
+      const live = c.orders.filter(o => !DONE(o)), over = c.orders.filter(DONE).slice().reverse(), hit = over.filter(fits), rest = over.filter(o => !hit.includes(o));
+      const fold = rest.length ? h('details',{class:'overorders'}, h('summary',null,'Finished orders ('+rest.length+')')) : null;
+      if (fold) fold.addEventListener('toggle', () => { if (fold.open && fold.children.length === 1) fold.append(h('div',{class:'list'}, rest.map(o => doneItem(c, o)))); });
       const card = h('div',{class:'card'}, h('div',{class:'row'}, h('h2',null,c.n), soon(c) ? h('span',{class:'chip calm'},'Birthday soon') : null, c.consent ? h('span',{class:'chip'},'OK to email offers'+(c.consentAt ? ' since '+A.fmtDate(c.consentAt) : '')) : null),
         c.likes ? h('p',{class:'small'},'Likes: '+c.likes) : null, c.notes && isMgr() ? h('p',{class:'small muted'}, c.notes) : null, A.custLink ? A.custLink(c) : null,
-        c.orders.length ? h('div',{class:'list'}, c.orders.map(o => orderItem(c, o))) : null);
+        live.length || hit.length ? h('div',{class:'list'}, live.map(o => orderItem(c, o)), hit.map(o => doneItem(c, o))) : null, fold);
       if (canEdit()){
         const cn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, c.notes);
         const f = h('form',{class:'grid g2'},
@@ -170,8 +182,19 @@
           A.save(); toast('Saved'); A.route(); });
         card.append(h('details',null, h('summary',null,'Edit'), f));
       }
-      v.append(card);
-    });
+      return card;
+    };
+    const DONE = o => !OPEN.concat(HOLD).includes(statusOf(o)), out2 = h('div',{class:'grid custout'}), say = h('p',{class:'small muted','aria-live':'polite'});
+    let showN = 15;
+    const find = h('input',{type:'search',class:'custfind','aria-label':'Find a customer or an order',placeholder:'Name, phone or title',autocomplete:'off'});
+    const fill = () => { const t = find.value.trim().toLowerCase(), dg = t.replace(/\D/g, '');
+      const got = list.filter(c => !t || c.n.toLowerCase().includes(t) || String(c.email || '').toLowerCase().includes(t) || (dg.length >= 3 && String(c.phone || '').replace(/\D/g, '').includes(dg)) || c.orders.some(o => String(o.item+' '+(o.orderRef || '')).toLowerCase().includes(t)))
+        .sort((a, b) => (waitN(b) > 0) - (waitN(a) > 0) || a.n.localeCompare(b.n));
+      say.textContent = t ? (got.length ? got.length+(got.length === 1 ? ' customer fits.' : ' customers fit.') : 'Nobody fits. Try part of the name, or the title.') : list.length > 1 ? list.length+' customers. The ones waiting for something are first.' : '';
+      out2.replaceChildren(...got.slice(0, showN).map(c => custCard(c, t)), ...(got.length > showN ? [h('button',{class:'btn ghost custmore',type:'button',onclick:() => { showN += 30; fill(); }}, 'Show more ('+(got.length - showN)+')')] : [])); };
+    find.addEventListener('input', () => { showN = 15; fill(); });
+    if (list.length > 5) v.append(h('div',{class:'card'}, h('label',{class:'f'},'Find a customer or an order, finished ones too', find), say));
+    v.append(out2); fill();
     const nf = h('form',{class:'card grid'}, h('h2',null,'Add a customer'),
       h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',required:true,maxlength:'60'})),
       h('label',{class:'f'},'Email or phone', h('input',{type:'text',name:'contact',maxlength:'80'})),
@@ -193,8 +216,20 @@
   const HOLD_DAYS = 30;
   const statusOf = o => o.status === 'Arrived, customer told' ? 'Customer told' : o.status; // older records
   const daysSince = d => d ? Math.max(0, Math.round((new Date(isoDay(new Date())+'T12:00:00') - new Date(d+'T12:00:00')) / 864e5)) : 0;
-  const arrivedOn = o => (o.when && (o.when['Arrived'] || o.when['Customer told'])) || o.at || ''; // older records: order date
-  const waited = o => HOLD.includes(statusOf(o)) ? daysSince(arrivedOn(o)) : OPEN.includes(statusOf(o)) ? daysSince(o.at) : '';
+  // The year run: an order with no arrival day counted from the day it was asked for ("41 days since it arrived" on a book
+  // that came Tuesday). Every place a day is kept is read, and with none it says so instead of a wrong number.
+  const arrivedOn = o => { const w = o.when || {}; return w['Arrived'] || A.dayOf(o.arrivedAt) || w['Customer told'] || A.dayOf(o.toldAt) || w['Arrived, customer told'] || ''; };
+  const waited = o => HOLD.includes(statusOf(o)) ? (arrivedOn(o) ? daysSince(arrivedOn(o)) : '') : OPEN.includes(statusOf(o)) ? daysSince(o.at) : '';
+  // One record of what a customer was told (the year run: "told" was kept in three places, so a late notice left no trace and
+  // "It's here, told them" still read "not contacted yet"). Every screen that tells a customer writes it here.
+  const TOLDSAY = {left:'left a message', spoke:'spoke to them', sent:'sent the message', here:'told them it is in', 'told it is late':'told them it is late'};
+  A.orderTold = (o, k, extra) => { (o.contacts = o.contacts || []).push(Object.assign({id:uid(), at:new Date().toISOString(), k, by:A.me()}, extra)); };
+  // Everything that was said about an order, oldest first: [{at, by, say}]. Older orders kept it in toldAt and lateTold.
+  A.orderTolds = o => { const l = (o.contacts || []).map(x => ({at:x.at, by:x.by, say:(TOLDSAY[x.k] || x.k)+(x.eta ? ' (new day '+A.fmtDate(x.eta)+')' : '')}));
+    if (o.toldAt && !(o.contacts || []).some(x => ['here', 'sent', 'spoke'].includes(x.k))) l.push({at:o.toldAt, by:o.toldBy, say:TOLDSAY.here});
+    if (o.lateTold && o.lateTold.at && !(o.contacts || []).some(x => x.k === 'told it is late')) l.push({at:o.lateTold.at, by:o.lateTold.by, say:TOLDSAY['told it is late']+(o.lateTold.eta ? ' (new day '+A.fmtDate(o.lateTold.eta)+')' : '')});
+    return l.sort((a, b) => String(a.at).localeCompare(String(b.at))); };
+  const toldDay = at => /T/.test(at || '') ? A.dayOf(at) : String(at || '');
   // The store's deposit rule, one place for every order screen (zero-experience test, Dec 10: the order form never
   // asked for a deposit). Owner sets it on Order pricing: no deposit under $X, otherwise Y% (at least $5);
   // a book the vendor won't take back is paid in full.
@@ -217,7 +252,7 @@
   function contactRow(c, o){
     const t = pickupText(c, o), mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your order is in')+'&body='+encodeURIComponent(t) : null,
       sms = c.phone ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null;
-    const log = k => { o.contacts = o.contacts || []; o.contacts.push({id:uid(), at:new Date().toISOString(), k, by:A.me()});
+    const log = k => { A.orderTold(o, k);
       if (k === 'spoke' || k === 'sent'){ if (statusOf(o) === 'Arrived'){ o.status = 'Customer told'; (o.when = o.when || {})['Customer told'] = isoDay(new Date()); } } A.save(); A.route(); };
     return h('div',{class:'grid'},
       c.updates === false ? h('p',{class:'small muted'},'This customer asked not to get order messages. Tell them in person or when they call.') :
@@ -228,32 +263,49 @@
       h('div',{class:'row'},
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>log('left')},'Left a message'),
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>log('spoke')},'Spoke to them')),
-      (o.contacts||[]).length ? h('p',{class:'small muted'}, 'Contact log: '+o.contacts.map(x => A.fmtTime(x.at)+' '+({left:'left a message',spoke:'spoke to them',sent:'sent the message'}[x.k]||x.k)+' ('+x.by+')').join(' · ')) : null);
+      A.orderTolds(o).length ? h('p',{class:'small muted'}, 'Contact log: '+A.orderTolds(o).map(x => (/T/.test(x.at) ? A.fmtTime(x.at) : A.fmtDate(x.at))+' '+x.say+(x.by ? ' ('+x.by+')' : '')).join(' · ')) : null);
   }
+  // What they really handed over: paid in full had sales tax rung on top, a deposit did not.
+  function paidBack(o){ const t = o.taxPaid === false ? 0 : (A.salesTax && A.salesTax()) || 0, p = +o.paid || 0;
+    return +(+o.price > 0 && Math.abs(p - o.price) < 0.005 ? p + Math.round(p * t) / 100 : p).toFixed(2); }
+  // Finished, one line: what, how it ended, and the buttons only when it is opened
+  function doneItem(c, o){ const st = statusOf(o), w = o.when || {}, d = w[st] || A.dayOf(o.pickedAt) || '', by = st === 'Picked up' && o.pickedBy ? ' · handed over by '+o.pickedBy : '';
+    const det = h('details',{class:'item doneorder'}, h('summary',null, h('b',null,o.item), h('span',{class:'small muted'}, ' · '+st+(d ? ' '+A.fmtDate(d) : '')+(o.owe && !o.owe.doneAt ? ' · '+money(o.owe.amt)+' to give back' : '')+by)));
+    det.addEventListener('toggle', () => { if (det.open && det.children.length === 1) det.append(orderItem(c, o)); });
+    return det; }
   function orderItem(c, o){
     const st = statusOf(o), w = waited(o), due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
-    const flag = HOLD.includes(st) && w >= HOLD_DAYS ? h('span',{class:'chip red'},'Held '+w+' days: last reminder, then shelve')
-      : HOLD.includes(st) && w >= 7 ? h('span',{class:'chip amber'},'Waiting '+w+' days: remind them') : null;
-    const setStatus = s2 => { o.status = s2;
+    const box = h('div',{'aria-live':'polite'});
+    const flag = HOLD.includes(st) && w !== '' && w >= HOLD_DAYS ? h('span',{class:'chip red'},'Held '+w+' days: last reminder, then shelve')
+      : HOLD.includes(st) && w !== '' && w >= 7 ? h('span',{class:'chip amber'},'Waiting '+w+' days: remind them') : null;
+    const STOP = s2 => s2 === 'Not coming' || s2 === 'Back to stock';
+    const setStatus = (s2, given) => { const was = JSON.stringify(o); o.status = s2;
       // Stopped with money taken on it: owed back until Refund given (Where is it). Moving it on again clears it.
-      if ((s2 === 'Not coming' || s2 === 'Back to stock') && +o.paid > 0 && !o.owe) o.owe = {amt:+o.paid, why:'the order was stopped', at:isoDay(new Date())};
-      else if (o.owe && !o.owe.doneAt && s2 !== 'Not coming' && s2 !== 'Back to stock') delete o.owe;
-      (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route(); };
+      if (STOP(s2) && +o.paid > 0 && !o.owe) o.owe = Object.assign({amt:paidBack(o), why:'the order was stopped', at:isoDay(new Date())}, given ? {doneAt:isoDay(new Date()), by:A.me()} : {});
+      else if (o.owe && !o.owe.doneAt && !STOP(s2)) delete o.owe;
+      (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route();
+      if (STOP(s2) && A.undoToast) A.undoToast(s2+(o.owe ? given ? '. '+money(o.owe.amt)+' given back.' : '. '+money(o.owe.amt)+' to give back stays on Where is it?' : '.'), () => { Object.keys(o).forEach(k => delete o[k]); Object.assign(o, JSON.parse(was)); A.save(); A.route(); }); };
+    // The year run: a paid order went back to stock on one tap and nobody was asked about the money
+    const askStop = s2 => { if (!STOP(s2) || STOP(st) || !(+o.paid > 0) || (o.owe && o.owe.doneAt)) return setStatus(s2); const amt = paidBack(o);
+      box.replaceChildren(h('div',{class:'msg warn stopask',role:'alert'}, h('p',null, h('b',null, c.n+' paid '+money(amt)+(amt > +o.paid ? ' with tax' : '')+' on this. '), 'Did you give it back?'),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => setStatus(s2, true)},'Yes, '+money(amt)+' given back'), h('button',{class:'btn ghost sm',type:'button',onclick:() => setStatus(s2)},'Not yet: keep it on the list'), h('button',{class:'linkbtn small',type:'button',onclick:() => box.replaceChildren()},'Cancel'))));
+      const b1 = box.querySelector('button'); if (b1) b1.focus(); };
     return h('div',{class:'item'}, h('b',null,o.item),
-      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
+      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · asked for '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
       flag,
-      h('div',{class:'row'}, STEPS.map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, s2))),
+      h('div',{class:'row'}, STEPS.map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>askStop(s2)}, s2))), box,
       OPEN.includes(st) ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',
         onchange:e=>{ o.orderRef = e.target.value.trim(); A.save(); toast('Saved'); }})) : null,
       HOLD.includes(st) ? contactRow(c, o) : null);
   }
   function waitingCard(list){
-    const rows = list.flatMap(c => c.orders.filter(o => HOLD.includes(statusOf(o))).map(o => ({c, o, w:waited(o)}))).sort((a,b) => b.w - a.w);
+    const rows = list.flatMap(c => c.orders.filter(o => HOLD.includes(statusOf(o))).map(o => ({c, o, w:waited(o)}))).sort((a,b) => (b.w === '' ? 1e6 : b.w) - (a.w === '' ? 1e6 : a.w));
+    const last = o => A.orderTolds(o).slice(-1)[0];
     const open = list.reduce((n,c) => n + c.orders.filter(o => OPEN.includes(statusOf(o))).length, 0);
     return h('div',{class:'card'}, h('h2',null,'Waiting for pickup'),
       rows.length ? h('div',{class:'list'}, rows.map(({c,o,w}) => h('div',{class:'item'}, h('b',null, o.item+' · '+c.n),
-        h('span',{class:'small muted'}, statusOf(o)+' · '+w+' day'+(w===1?'':'s')+' since it arrived'+((o.contacts||[]).length ? ' · last contact '+A.fmtDate(A.dayOf(o.contacts[o.contacts.length-1].at)) : ' · not contacted yet')),
-        w >= HOLD_DAYS ? h('span',{class:'chip red'},'Hold time is up') : w >= 7 ? h('span',{class:'chip amber'},'Remind this week') : null)))
+        h('span',{class:'small muted'}, statusOf(o)+' · '+(w === '' ? 'no arrival day written down, asked for '+A.fmtDate(o.at) : w+' day'+(w===1?'':'s')+' since it arrived')+(last(o) ? ' · '+A.fmtDate(toldDay(last(o).at))+': '+last(o).say+(last(o).by ? ' ('+last(o).by+')' : '') : ' · not contacted yet')),
+        w !== '' && w >= HOLD_DAYS ? h('span',{class:'chip red'},'Hold time is up') : w !== '' && w >= 7 ? h('span',{class:'chip amber'},'Remind this week') : null)))
         : h('p',{class:'muted'},'Nothing waiting on the hold shelf.'),
       h('p',{class:'small muted'}, open+' more on order. Holds last '+HOLD_DAYS+' days. Remind customers weekly, and log each try so the next person knows.'));
   }

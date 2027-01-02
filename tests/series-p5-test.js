@@ -192,16 +192,16 @@ const ok = (c, m) => {
   });
 
   await step('3', async () => {
-    // Lantern Moth: vol 3 typed 0, keep 1 of the others -> 1 to order, from Bookazine (account not open by default)
+    // Lantern Moth: vol 3 typed 0, keep 1 of the others -> 1 to order, from Amazon Business: Bookazine's account is not open by default, so a new line goes to the first open vendor
     await go('#/series', 'manager');
     await page.waitForSelector('main .sr-row');
     await row('Lantern Moth').getByRole('button', { name: 'Add to order ›' }).click();
     await page.waitForTimeout(300);
     const toast = flat(await page.locator('#toasttray .toast').last().innerText());
-    ok(/on the order list for Bookazine \(waiting: account not open\)\. Nothing is bought yet\./.test(toast), '3. the message names the vendor and that it is waiting (' + toast + ')');
+    ok(/on the order list for Amazon Business\. Nothing is bought yet\./.test(toast), '3. the message names the vendor (' + toast + ')');
     ok((await page.locator('#toasttray a[href="#/tobuy"]').count()) === 1, '3. the message links to the running order list');
     const t = await card('Lantern Moth');
-    ok(/Waiting: Bookazine's account isn't open\. Move them on the running order list ›/.test(t), '3. the card says where they wait, with a link (' + t.slice(-160) + ')');
+    ok(/See the running order list ›/.test(t), '3. the card says where they wait, with a link (' + t.slice(-160) + ')');
     await shot('p5-3-waiting');
     // put the lines away again (Undo)
     await page.locator('#toasttray button', { hasText: 'Undo' }).click();

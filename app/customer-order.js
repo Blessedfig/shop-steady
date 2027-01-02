@@ -288,7 +288,7 @@
           nice(need) +
           ". If that changes, we'll tell you right away. "
         : '') +
-      "We'll text you when " +
+      (c.phone || !c.email ? "We'll text you when " : "We'll email you when ") +
       (orders.length > 1 ? 'they are' : 'it is') +
       ' in.'
     );
@@ -403,8 +403,12 @@
     o.status = s;
     (o.when = o.when || {})[s] = today();
   };
-  const contacted = (o, k) =>
-    (o.contacts = o.contacts || []).push({ id: uid(), at: new Date().toISOString(), k, by: A.me() });
+  const contacted = (o, k, extra) =>
+    A.orderTold
+      ? A.orderTold(o, k, extra) // people.js: one record of what they were told, on every order screen
+      : (o.contacts = o.contacts || []).push(
+          Object.assign({ id: uid(), at: new Date().toISOString(), k, by: A.me() }, extra),
+        );
   // Every button can be taken back: the whole record as it was.
   function change(orders, say, fn) {
     const was = orders.map(o => JSON.stringify(o));
@@ -502,6 +506,17 @@
             'Find a used copy',
           ),
         );
+      // online-p14 (p31): a book already on our shelf for a customer order (an online or phone pickup). Nothing needs
+      // ordering: it goes straight to "Here, on hold", and Tell them it's in comes next.
+      row.push(
+        btn('We have it: pulled from shelf', () =>
+          change([o], 'On hold for ' + first(c.n) + '. Tell them next.', x => {
+            setStatus(x, 'Arrived');
+            x.fromShelf = true;
+            x.arrivedAt = new Date().toISOString();
+          }),
+        ),
+      );
       row.push(btn('I ordered it', () => open(orderedForm(o, mates)), pay ? '' : 'sm'));
       row.push(btn(o.basket ? 'Change the basket' : 'It’s in a basket', () => open(basketForm(o, mates))));
     }
@@ -999,7 +1014,7 @@
             return toast('Pick the day you told them, so this can warn you if it slips again.');
           }
           change(late, 'Marked as told', x => {
-            contacted(x, 'told it is late');
+            contacted(x, 'told it is late', { eta: date.value });
             x.lateTold = { at: today(), eta: date.value, by: A.me() };
           });
         }),
@@ -1477,6 +1492,7 @@
           ...[
             ring,
             k === 'part' ? h('label', { class: 'f' }, 'Deposit $', dep) : null,
+            k && A.PHONE_PAY ? h('p', { class: 'small phonepay' }, A.PHONE_PAY) : null, // fixp19 (p45 #2): facts.js
             k === 'full' ? h('label', { class: 'f' }, 'Total the register charged $', charged) : null,
             k ? h('label', { class: 'f' }, 'Receipt number (if you have it)', sale) : null,
             note,
@@ -1617,6 +1633,7 @@
     orderedForm,
     swapForm,
     tell,
+    hereText,
     receiptText,
     startFromSale,
     actions,

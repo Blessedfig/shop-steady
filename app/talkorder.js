@@ -171,7 +171,7 @@
     return {rows, books, ship, total:Math.round((books + ship) * 100) / 100, missing, last, keep, how};
   }
   function words(q, fmtDate){
-    if (!q || !q.rows.length) return '';
+    if (!q || !q.rows.length || q.missing) return ''; // never a price read out with a book left at $0
     const n = q.rows.reduce((a, r) => a + r.qty, 0), d = q.last ? (fmtDate ? fmtDate(q.last) : q.last) : '';
     const allShelf = q.rows.every(r => r.lane === 'shelf');
     return 'That\'s ' + n + ' book' + (n === 1 ? '' : 's') + ' for $' + q.books.toFixed(2) +
@@ -236,10 +236,11 @@
   async function lookUp(b){
     if (b.isbn && A.scanner && !A.demo){ try { const r = await A.scanner.lookup(b.isbn); if (r){ b.title = b.title || r.title || ''; if (r.price && !b.list) b.list = +r.price; b.shelf = r.onhand == null ? null : +r.onhand; } } catch(e){} return; }
     if (b.isbn) return;
+    b.miss = 'down'; if (navigator.onLine === false) return; // no answer is not the same as no such book
     try { const q = [b.title, b.author].filter(Boolean).join(' ');
       const r = await Promise.race([fetch('https://openlibrary.org/search.json?limit=4&fields=title,author_name,isbn,publisher&q=' + encodeURIComponent(q)), new Promise(res => setTimeout(() => res(null), 8000))]);
       if (!r || !r.ok) return; const d = ((await r.json()).docs || []).find(x => (x.isbn || []).some(i => LO.isbn13(i)));
-      if (!d) return; b.isbn = (d.isbn || []).map(LO.isbn13).filter(Boolean)[0] || ''; b.pub = (d.publisher || [])[0] || ''; b.guess = true;
+      b.miss = d ? '' : 'none'; if (!d) return; b.isbn = (d.isbn || []).map(LO.isbn13).filter(Boolean)[0] || ''; b.pub = (d.publisher || [])[0] || ''; b.guess = true;
       if (!b.author && d.author_name) b.author = d.author_name[0];
       if (b.isbn && A.scanner){ const s = await A.scanner.lookup(b.isbn).catch(() => null); if (s){ if (s.price && !b.list) b.list = +s.price; b.shelf = s.onhand == null ? null : +s.onhand; } }
     } catch(e){}
@@ -266,11 +267,11 @@
       !SR ? hint('This browser can\'t listen on its own. Tap the microphone on your phone\'s keyboard and talk into the box: it does the same thing.') : null));
     const wt = waiting().filter(x => x !== d);
     if (wt.length) v.append(h('div',{class:'card'}, h('h2',null,'Waiting to be priced (' + wt.length + ')'), h('div',{class:'list'}, wt.map(x => h('div',{class:'item'},
-      h('span',{class:'small'}, (x.who && x.who.name ? x.who.name + ' · ' : '') + x.text.slice(0, 140) + (x.text.length > 140 ? '…' : '') + ' · ' + (x.by || '') + ' · ' + A.fmtDate(x.at.slice(0, 10))),
+      h('span',{class:'small'}, (x.who && x.who.name ? x.who.name + ' · ' : '') + x.text.slice(0, 140) + (x.text.length > 140 ? '…' : '') + ' · ' + (x.by || '') + ' · ' + A.fmtDate(A.dayOf(x.at))),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { cur = x; x.status = 'new'; A.save(); ta.value = x.text; read1(); }},'Price it'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { x.status = 'dropped'; A.save(); redraw(); }},'Remove')))))));
     if (d.books) v.append(heardCard(d, redraw));
-    if (d.books && d.priced) v.append(quoteCard(d, redraw));
+    if (d.books && d.books.length && d.priced) v.append(quoteCard(d, redraw));
     if (S().tier === 'owner') v.append(setCard());
   }
 
@@ -295,8 +296,8 @@
     const ph = h('input',{type:'text',maxlength:'120',value:d.who.phone || d.who.email,placeholder:'Phone or email','aria-label':'Phone or email'}); ph.addEventListener('change', () => { d.who.phone = ph.value.trim(); });
     box.append(h('div',{class:'grid g2'}, nm, ph));
     const st = h('p',{class:'small muted','aria-live':'polite'});
-    box.append(st, h('button',{class:'btn',type:'button',onclick:async () => { st.textContent = 'Looking up ' + d.books.length + ' book' + (d.books.length === 1 ? '' : 's') + '…';
-      for (const b of d.books) await lookUp(b); d.priced = true; A.save(); redraw(); }}, d.priced ? 'Look them up again' : 'Price it'));
+    box.append(st, d.priced && d.books.some(b => !b.isbn && b.miss === 'down') ? h('p',{class:'small',role:'status'},'The title lookup didn\'t answer. Nothing is lost: type the ISBNs or scan them, then tap Look them up again.') : '', h('button',{class:'btn',type:'button',onclick:async e => { if (!d.books.some(b => b.title || b.isbn)) return toast('Add a book first: type its title above'); e.currentTarget.disabled = true; st.textContent = 'Looking up ' + d.books.length + ' book' + (d.books.length === 1 ? '' : 's') + '…';
+      await Promise.all(d.books.map(lookUp)); d.priced = true; A.save(); redraw(); }}, d.priced ? 'Look them up again' : 'Price it'));
     return box;
   }
 
@@ -306,17 +307,18 @@
       const pick = (b.lane && ls.find(l => l.id === b.lane)) || best(ls); return {b, ls, pick, title:b.title || b.heard || b.isbn, qty:b.qty || 1, list:b.list, price:b.price}; });
     const q = quote(lines, d.how, set);
     const box = h('div',{class:'card'}, h('h2',null,'3. The quote'));
-    box.append(h('p',{style:'font-size:2rem;margin:.2em 0'}, h('b',null, money(q.total)), h('span',{class:'small muted'}, ' plus tax')));
-    box.append(h('p',{class:'small'}, money(q.books) + ' for the books' + (d.how === 'mail' ? ' + ' + money(q.ship) + ' postage at our cost' : ' · pickup is free')));
-    if (q.missing) box.append(h('p',{class:'small'}, h('b',null, q.missing + ' book' + (q.missing === 1 ? ' has' : 's have') + ' no price yet. '), 'Type the list price printed on the book or the publisher\'s page.'));
+    if (!q.missing) box.append(h('p',{style:'font-size:2rem;margin:.2em 0'}, h('b',null, money(q.total)), h('span',{class:'small muted'}, ' plus tax')));
+    if (!q.missing) box.append(h('p',{class:'small'}, money(q.books) + ' for the books' + (d.how === 'mail' ? ' + ' + money(q.ship) + ' postage at our cost' : ' · pickup is free')));
+    if (q.missing) box.append(h('p',{class:'small'}, h('b',null, q.missing + ' book' + (q.missing === 1 ? ' has' : 's have') + ' no price yet. '), 'Type each list price below (on the back of the book or the publisher\'s page). The words to say and They said yes come back once every book has a price.'));
     lines.forEach(l => {
       const b = l.b, p = l.pick, row = h('div',{class:'item'}, h('b',null, (l.qty > 1 ? l.qty + ' × ' : '') + (l.title || 'Untitled')), b.guess ? h('span',{class:'chip amber'},'Check the edition') : null);
-      if (!b.isbn) row.append(h('span',{class:'small'},'Not found. Type the ISBN in step 2, or scan it.'));
+      const li = h('input',{type:'number',step:'0.01',min:'0',value:b.list ? (+b.list).toFixed(2) : '',style:'max-width:7rem','aria-label':'List price for ' + l.title}); li.addEventListener('change', () => { b.list = +li.value || 0; redraw(); });
+      const lp = h('label',{class:'f small'},'List price ($)', li);
+      if (!b.isbn) row.append(h('span',{class:'small'}, b.miss === 'down' ? 'Title lookup isn\'t answering right now (no internet, or the book site is down). Type the ISBN in step 2 or scan it, and type the list price below.' : 'Not found. Type the ISBN in step 2, or scan it.'), lp);
       else {
         row.append(h('span',{class:'small'}, [b.isbn, p ? p.t : 'no source open', p && p.at ? (p.lane === 'shelf' ? 'today' : 'about ' + A.fmtDate(p.at)) : '', p && p.fit === 'late' ? 'too late for their date' : '',
           mgr && p && p.cost != null ? 'cost ' + money(p.cost) + ' · margin ' + pct(p.margin) + (p.ok === false ? ' (under your ' + pct(p.floor) + ' floor)' : '') : ''].filter(Boolean).join(' · ')));
-        const li = h('input',{type:'number',step:'0.01',min:'0',value:b.list ? (+b.list).toFixed(2) : '',style:'max-width:7rem','aria-label':'List price for ' + l.title}); li.addEventListener('change', () => { b.list = +li.value || 0; redraw(); });
-        row.append(h('label',{class:'f small'},'List price ($)', li));
+        row.append(lp);
         if (p && p.lane === 'store' && (p.typeIt || p.quote)){ const k = p.id, tp = d.typed[b.id] = d.typed[b.id] || {};
           const ci = h('input',{type:'number',step:'0.01',min:'0',value:tp[k] != null ? tp[k] : '',style:'max-width:7rem','aria-label':p.t + ' cost'}); ci.addEventListener('change', () => { if (ci.value === '') delete tp[k]; else tp[k] = +ci.value; redraw(); });
           if (mgr) row.append(h('label',{class:'f small'},'Our cost there ($)', ci)); }
@@ -325,10 +327,10 @@
       }
       box.append(row);
     });
-    if (mgr) box.append(h('p',{class:'small muted'}, 'You keep about ' + money(q.keep) + ' before card fees. Store lanes aim for ' + pct(t.target) + ', drop-ship for ' + pct(t.dropFloor) + '. Prices stay at list.'));
-    box.append(h('div',{class:'card soft'}, h('h3',null,'Say this'), h('p',{style:'font-size:1.15rem'}, '“' + words(q, A.fmtDate) + '”')));
+    if (mgr && !q.missing) box.append(h('p',{class:'small muted'}, 'You keep about ' + money(q.keep) + ' before card fees. Store lanes aim for ' + pct(t.target) + ', drop-ship for ' + pct(t.dropFloor) + '. Prices stay at list.'));
+    if (!q.missing) box.append(h('div',{class:'card soft'}, h('h3',null,'Say this'), h('p',{style:'font-size:1.15rem'}, '“' + words(q, A.fmtDate) + '”')));
     const why = h('div',{class:'seg',role:'group','aria-label':'Why they said no'}, Object.entries(WB.REASONS).map(([k, tx]) => h('button',{type:'button',onclick:() => done(d, lines, 'declined', k)}, tx)));
-    box.append(h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => done(d, lines, 'yes')},'They said yes'),
+    box.append(h('div',{class:'row'}, q.missing ? null : h('button',{class:'btn',type:'button',onclick:() => done(d, lines, 'yes')},'They said yes'),
       h('button',{class:'btn ghost',type:'button',onclick:() => { d.no = !d.no; redraw(); }},'They said no')));
     if (d.no) box.append(h('p',{class:'small'},'Why? One tap.'), why);
     return box;

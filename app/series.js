@@ -527,6 +527,7 @@
           h('a', { href: '#/tobuy' }, 'Move them on the running order list ›'),
         ),
       );
+    else btn.after(h('p', { class: 'small' }, h('a', { href: '#/tobuy' }, 'See the running order list ›')));
     const t = A.undoToast(
       r.order.qty +
         ' of ' +
@@ -542,7 +543,7 @@
         A.route();
       },
     );
-    if (wait.length && t) t.append(' ', h('a', { href: '#/tobuy' }, 'Move them ›'));
+    if (t) t.append(' ', h('a', { href: '#/tobuy' }, wait.length ? 'Move them ›' : 'Order list ›'));
   }
   function nextForm(r) {
     const k = r.keep,

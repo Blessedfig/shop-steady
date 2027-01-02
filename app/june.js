@@ -272,6 +272,16 @@
       acts:[['Open it with Swap picked', A.retSwapGo]]};
   }
   // fixp18 (p40 #3): "should I stay open later in December", "change store hours for the holidays"
+  // Customer orders that will miss Christmas, a day, or their own needed-by day (trace.js A.willMiss)
+  const MISS = s => /\b(won'?t|will not|not going to|not gonna|might not|may not|isn'?t going to|aren'?t going to|doesn'?t|didn'?t|can'?t)\b[^?.!]{0,40}\b(make it|arrive|get here|be here|come in|in time|on time|by christmas|before christmas)\b|\b(orders?|books?)\b[^?.!]{0,40}\b(make it|arrive|get here|be here|come in|in time|on time)\b[^?.!]{0,20}\b(by|before|for|in time|on time)\b|\b(which|what|any|whose) (customer |special )?orders? (are |is |will be |be |running )*(late|at risk|in trouble)\b|\bmiss (christmas|their (date|day))\b/.test(s);
+  function missReply(s){
+    if (!MISS(s) || !A.willMiss || !A.viewOn('trace') || /\b(paycheck|payroll|shift|work|employee|staff)\b/.test(s)) return null;
+    const t = A.isoDay(new Date()), xmas = /christmas|xmas|holidays?\b/.test(s), by = xmas ? (t > t.slice(0, 4)+'-12-25' ? +t.slice(0, 4) + 1 : t.slice(0, 4))+'-12-25' : '';
+    const L = A.willMiss(by), what = by ? 'Christmas' : 'the day they need it by';
+    if (!L.length) return {t:'Every open order'+(by ? '' : ' with a needed-by day')+' looks set to make '+what+'.', acts:[['Where is it?','#/trace']]};
+    const sh = d => A.fmtDate(d).replace(/, \d{4}$/, ''), say = x => ({past:'needed by '+sh(x.need)+', still not here', late:'due '+(x.due ? sh(x.due) : '')+(by && x.need === by ? '' : ', needed by '+sh(x.need)), overdue:'was due '+(x.due ? sh(x.due) : '')+' and hasn\'t come', notordered:'not ordered yet', noday:'no arrival day written down'})[x.k];
+    return {t:L.length+(L.length === 1 ? ' order' : ' orders')+' may not make '+what+':\n'+L.slice(0, 8).map(x => '• '+(x.it.who || 'No name')+', '+x.it.what+': '+say(x)).join('\n')+(L.length > 8 ? '\nAnd '+(L.length - 8)+' more.' : '')+'\nCall them before they have to call you.', acts:[['Where is it?','#/trace']]};
+  }
   const HOLIHRS = /\b(stay|be|keep|open)\b[^?.!]{0,20}\b(open )?(later|longer|late|earlier|extra hours)\b|\b(change|extend|longer|extra|special|holiday|seasonal|december|november)\b[^?.!]{0,25}\b(store |shop |open )?hours\b|\bhours\b[^?.!]{0,25}\b(holidays?|christmas|december|november|season)\b/;
   function holiHoursReply(s){
     if (!HOLIHRS.test(s) || A.RANK[S().tier] < A.RANK.manager || /\b(my|staff'?s?|team'?s?|worked|timesheets?|pay)\s+(work |shift )?hours\b/.test(s)) return null;
@@ -354,6 +364,7 @@
       : {t:'📄 Your W-2 for last year comes from the owner by January 31, even if you left. Moved? Give them your mailing address.', acts:A.viewOn('myhours') ? [['My hours and pay', '#/myhours']] : []};
     // the year run: "how have sales been this year", "this year compared to last year" answered "I don't want to guess"
     if (YEARQ(s) && A.VIEWS.yearsofar && A.viewOn('yearsofar')) return (A.yearSay ? A.yearSay().catch(() => null) : Promise.resolve(null)).then(t => ({t:'📆 '+(t || 'This year next to last year, month by month.'), acts:[['This year next to last year', '#/yearsofar']]}));
+    { const u = missReply(s); if (u) return u; } // the year run: "what won't make it by Christmas" got last season's sales
     if (SEASON(s) && A.VIEWS.season && A.viewOn('season')) return {t:'📅 Last holiday season (Nov 15 to Dec 31): sales by week and weekday, the 10 busiest days, the same weeks the year before, and who was on the clock by hour.', acts:[['Last holiday season', '#/season']]}; // fixp17 (p40 #1)
     if (SELLERS.test(s) && A.VIEWS.buybudget) return sellersReply(); // fixp16 (p36 #7)
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got

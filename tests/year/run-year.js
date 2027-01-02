@@ -25,8 +25,11 @@ const CREW = {
   'Kayla B':{email:'staff@test.local', from:'2027-11-15', to:'2028-01-02', wk:{3:['15:00', '20:00'], 5:['12:00', '18:00'], 6:['11:00', '19:00']}},
   Dana:{email:'owner@test.local', wk:{5:['09:00', '15:00']}},
 };
-const on = (n, d) => (!CREW[n].from || d >= CREW[n].from) && (!CREW[n].to || d <= CREW[n].to);
-const plan = d => M.closed(d) ? [] : Object.keys(CREW).filter(n => on(n, d) && CREW[n].wk[dow(d)]).map(n => ({n, a:CREW[n].wk[dow(d)][0], b:CREW[n].wk[dow(d)][1]})).sort((x, y) => x.a.localeCompare(y.a));
+// The second year (bad.js): another crew, other numbers, and the same daily round
+const BAD = process.env.YEAR_KIND === 'bad' ? require('./bad.js') : null;
+if (BAD){ for (const k of Object.keys(CREW)) delete CREW[k]; Object.assign(CREW, BAD.CREW); const was = M.closed; M.closed = d => was(d) || BAD.shut(d); }
+const on = (n, d) => !!CREW[n] && (!CREW[n].from || d >= CREW[n].from) && (!CREW[n].to || d <= CREW[n].to);
+const plan = d => M.closed(d) ? [] : (BAD && BAD.LENA_SICKWEEK(d) ? ['Lena'] : Object.keys(CREW).filter(n => on(n, d) && CREW[n].wk[dow(d)] && (!BAD || BAD.works(n, d, dow(d))))).map(n => BAD && BAD.LENA_SICKWEEK(d) ? {n, a:'10:00', b:'16:00'} : ({n, a:CREW[n].wk[dow(d)][0], b:CREW[n].wk[dow(d)][1]})).sort((x, y) => x.a.localeCompare(y.a));
 const dev = n => W.device(CREW[n].email, n === 'Dana' ? 'laptop' : n === 'Max' || n === 'Priya' ? 'tablet' : 'phone');
 const own = () => dev('Dana'), mgrOn = d => on('Max', d) ? 'Max' : on('Priya', d) ? 'Priya' : 'Dana';
 
@@ -64,12 +67,14 @@ async function moveOrders(d, n){ const p = await dev(n);
     const ok = await tryIt('order -> ' + to, d, p, async (u, x) => { const A = SSApp, find = () => (A.state().people.customers[A.state().site] || []).flatMap(c => c.orders || []).find(o => o.id === x.id);
       if (!find()) await A.sync.pull(); if (!find()) throw new Error('the order is gone'); await u.go('#/trace'); await u.nap(60);
       const want = {ordered:'I ordered it', here:'It’s here', told:'Tell them it’s in', done:'Picked up'}[x.to], before = find().status;
+      for (const b of document.querySelectorAll('main .tracemore')) b.click();
       for (const e of document.querySelectorAll('main details')) e.open = true; await u.nap(20);
       // the card of this very order: the nearest box around the button that names the book, the person and the day they asked
-      const asked = 'Asked, ' + A.fmtDate(x.d), up = (b, ok) => { let e = b; while (e && e.tagName !== 'MAIN' && !ok(e.innerText)) e = e.parentElement; return e && e.tagName !== 'MAIN' ? e : null; };
+      const asked = 'Asked, ' + A.fmtDate(x.d).replace(/, \d{4}$/, '') + '\n', up = (b, ok) => { let e = b; while (e && e.tagName !== 'MAIN' && !ok(e.innerText)) e = e.parentElement; return e && e.tagName !== 'MAIN' ? e : null; };
       const boxOf = b => up(b, t => t.includes(x.t) && t.includes(x.who) && t.includes(asked)) || up(b, t => t.includes(x.t) && t.includes(x.who)), btns = () => [...document.querySelectorAll('main button')].filter(b => u.vis(b) && b.innerText.trim() === want && boxOf(b));
-      if (!btns().length){ const q = [...document.querySelectorAll('main input')].find(e => u.vis(e) && /text|search/.test(e.type)); if (q){ q.value = x.who; q.dispatchEvent(new Event('input', {bubbles:true})); q.form && q.form.requestSubmit(); await u.nap(250); } for (const e of document.querySelectorAll('main details')) e.open = true; await u.nap(20); }
-      const b = btns().sort((a, b) => boxOf(a).innerText.length - boxOf(b).innerText.length)[0]; if (!b) throw new Error('no "' + want + '" for ' + x.t + ' (' + before + '): ' + u.text().slice(200, 900));
+      const exact = b => !!up(b, t => t.includes(x.t) && t.includes(x.who) && t.includes(asked)), more = () => { for (const b of document.querySelectorAll('main .tracemore')) b.click(); };
+      if (!btns().some(exact)){ const q = [...document.querySelectorAll('main input')].find(e => u.vis(e) && /text|search/.test(e.type)); if (q){ q.value = x.who; q.dispatchEvent(new Event('input', {bubbles:true})); q.form && q.form.requestSubmit(); await u.nap(250); more(); } for (const e of document.querySelectorAll('main details')) e.open = true; await u.nap(20); }
+      const b = btns().sort((a, b) => exact(b) - exact(a) || boxOf(a).innerText.length - boxOf(b).innerText.length)[0]; if (!b) throw new Error('no "' + want + '" for ' + x.t + ' (' + before + '): ' + u.text().slice(200, 900));
       const card = boxOf(b); b.click(); await u.nap(50);
       if (x.to === 'ordered'){ u.fill('Ordered from', 'Ingram'); u.fill('Order number', 'PO' + x.id.slice(-4)); u.fill('The latest day', x.due); await u.press('Save: it’s ordered'); }
       else if (x.to === 'told') await u.press('I told them', card.isConnected ? card : null, true);
@@ -96,22 +101,25 @@ async function oneDay(d){
   for (const c of crew.filter(c => c.b < close.b)){ await W.at(d, c.b.replace(':00', ':0' + Math.floor(rnd() * 9))); const k = L.punches.find(x => x.d === d && x.n === c.n && !x.out); if (await clockOut(d, c.n) && k) k.out = W.now(); }
   // closing: the day's sales, a note, clock out
   await W.at(d, close.b.replace(':00', ':06'));
-  const goods = r2(660 * 1.06 * SEASON[m] * DOW[dow(d)] * (.8 + rnd() * .4)), refunds = rnd() < .12 ? r2(8 + rnd() * 30) : 0, tax = r2(goods * .055), gc = L.gifts.filter(g => g.d === d && g.kind === 'sold').reduce((a, g) => a + g.amt, 0), total = r2(goods + tax + refunds + gc), cash = r2(total * (.15 + rnd() * .12));
+  const goods = r2(660 * 1.06 * SEASON[m] * DOW[dow(d)] * (BAD ? BAD.factor(d) : 1) * (.8 + rnd() * .4)), refunds = rnd() < (BAD ? .25 : .12) ? r2(8 + rnd() * 30) : 0, tax = r2(goods * .055), gc = L.gifts.filter(g => g.d === d && g.kind === 'sold').reduce((a, g) => a + g.amt, 0), total = r2(goods + tax + refunds + gc), cash = r2(total * (.15 + rnd() * .12));
   const s = {total, cash, card:r2(total - cash), refunds, tax, gcSold:gc, net:goods};
   await tryIt('drawer', d, await dev(close.n), async (u, x) => { await u.go('#/till'); await u.nap(60); await u.press('Start today’s count instead', null, true); await u.nap(60); await u.press('Count it all now (closing)'); await u.nap(60); u.fill('Cash sales for the whole day', String(x.cash)); let c = Math.round((150 + x.cash) * 100) + x.off; const put = (w, v) => { const n = Math.floor(c / v); c -= n * v; u.fill(w, String(n)); };
     for (const [w, v] of [[/\$100 bills/, 10000], [/\$20 bills/, 2000], [/\$10 bills/, 1000], [/\$5 bills/, 500], [/\$1 bills/, 100], [/^Quarters/, 25], [/^Dimes/, 10], [/^Nickels/, 5], [/^Pennies/, 1]]) put(w, v);
     if (Math.abs(x.off) > 500) u.fill(/^Note for/, 'Counted twice, still off'); await u.press('Finish my drawer'); await u.nap(80); for (const w of [/^Finish/, /^Save/, 'Drawer closed and locked']) await u.press(w, null, true); await u.nap(40); await u.send();
-    if (u.btn('Finish my drawer')) throw new Error('not finished: ' + [...document.querySelectorAll('main .msg, main .warn')].filter(u.vis).map(e => e.innerText).join(' / ').slice(0, 500)); return true; }, {cash, off:rnd() < .08 ? Math.round((rnd() - .6) * 3000) : Math.round((rnd() - .5) * 300)}) && L.drawer.push({d, n:close.n});
-  const ok = await tryIt('sales typed', d, await dev(mgrOn(d)), async (u, x) => { await SSApp.sync.pull(); await u.go('#/sales'); u.fill('Day', x.d); await u.nap(30); u.fill('Total', String(x.total)); u.fill('Cash ($)', String(x.cash)); u.fill('Card ($)', String(x.card)); if (x.refunds) u.fill('Refunds', String(x.refunds)); if (x.gcSold) u.fill('Gift cards sold', String(x.gcSold)); u.fill('Sales tax in the total', String(x.tax)); await u.press('Save');
+    if (u.btn('Finish my drawer')) throw new Error('not finished: ' + [...document.querySelectorAll('main .msg, main .warn')].filter(u.vis).map(e => e.innerText).join(' / ').slice(0, 500)); return true; }, {cash, off:close.n === 'Ben' ? -Math.round(1500 + rnd() * 2600) : rnd() < .08 ? Math.round((rnd() - .6) * 3000) : Math.round((rnd() - .5) * 300)}) && L.drawer.push({d, n:close.n});
+  // typed tonight, or kept on paper until somebody gets to it (a power cut, a sick week)
+  const typeSales = async (d, s) => { const ok = await tryIt('sales typed', d, await dev(mgrOn(d)), async (u, x) => { await SSApp.sync.pull(); await u.go('#/sales'); u.fill('Day', x.d); await u.nap(30); u.fill('Total', String(x.total)); u.fill('Cash ($)', String(x.cash)); u.fill('Card ($)', String(x.card)); if (x.refunds) u.fill('Refunds', String(x.refunds)); if (x.gcSold) u.fill('Gift cards sold', String(x.gcSold)); u.fill('Sales tax in the total', String(x.tax)); await u.press('Save');
     await u.nap(40); const A = SSApp, got = ((A.state().cashflow[A.state().site] || {}).days || {})[x.d]; if (!got) for (const w of [/^Save anyway/, /^Yes/, /^Save it/, /^It.s right/]) if (await u.press(w, null, true)) break;
     const g2 = ((A.state().cashflow[A.state().site] || {}).days || {})[x.d]; if (!g2) throw new Error('not saved: ' + u.toast() + ' ' + [...document.querySelectorAll('main .msg')].map(e => e.innerText).join(' / ').slice(0, 400)); await u.send(); return true; }, Object.assign({d}, s));
-  if (ok) L.days[d] = s;
+  if (ok) L.days[d] = s; };
+  if (BAD && BAD.LATE[d]) (L.paper = L.paper || []).push([d, s]); else await typeSales(d, s);
+  for (const x of (L.paper || []).filter(x => BAD && BAD.LATE[x[0]] <= d)){ await typeSales(...x); L.paper = L.paper.filter(y => y !== x); }
   if (rnd() < .5 && await tryIt('note for next shift', d, await dev(close.n), async (u, t) => { await u.go('#/handoff'); u.fill('Not finished yet', t); await u.press('Pass it on'); await u.send(); return true; }, 'Shelve the cart by the window (' + d + ')')) L.notes++;
   const k = L.punches.find(x => x.d === d && x.n === close.n && !x.out); if (await clockOut(d, close.n) && k) k.out = W.now();
   L.speed.push([d, 'whole day', Date.now() - t0]);
 }
 const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
-const ctx = {fmt, W, L, B, CREW, CUST, BOOKS, add, dow, r2, pad, on, plan, dev, own, mgrOn, tryIt, expense, clockIn, clockOut, UTIL, SEASON, M, member};
+const ctx = {BAD, fmt, W, L, B, CREW, CUST, BOOKS, add, dow, r2, pad, on, plan, dev, own, mgrOn, tryIt, expense, clockIn, clockOut, UTIL, SEASON, M, member};
 const snap = async name => { fs.copyFileSync(LF, LF.replace('.json', '-' + name.slice(2) + '.json')); for (const k of [...W.devs.keys()]) await W.drop(k); await B.pool.end(); const { Client } = require(process.env.PG_MODULE); const c = new Client({host:'127.0.0.1', port:+process.env.STUBE_PORT, user:'postgres', database:'template1'}); await c.connect();
   for (let i = 0; i < 10; i++) try { await c.query('drop database if exists ' + name); await c.query('create database ' + name + ' template postgres'); break; } catch (e) { if (i === 9) console.log('snapshot ' + name + ': ' + e.message); await new Promise(r => setTimeout(r, 300)); } await c.end(); };
 (async () => {

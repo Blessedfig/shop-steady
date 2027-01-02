@@ -3784,3 +3784,6 @@ Object.defineProperty(module.exports, 'ownerName', {value:id => { const p = modu
 // so all 14 can be played at once: m01yowner, m01ymgr, m02yowner ... Start one with  bash tests/year/moment.sh 1
 require('../year/months.js').forEach((m, i) => { const k = 'm' + String(i + 1).padStart(2, '0');
   Object.entries(m.who).forEach(([w, [who, week, email]], j) => { module.exports[k + w] = Object.assign({}, module.exports[w], {port:49004 + i * 2 + j, db:'y_' + m.day.replace(/-/g, ''), yearDir:'/var/tmp/stube-' + k, who, week, email:email || module.exports[w].email}); }); });
+// The bad year's moments (tests/year/bad.js): bm01yowner ...   YEAR_KIND=bad bash tests/year/moment.sh 1
+require('../year/bad.js').MOMENTS.forEach((m, i) => { const k = 'bm' + String(i + 1).padStart(2, '0');
+  Object.entries(m.who).forEach(([w, [who, week, email]], j) => { module.exports[k + w] = Object.assign({}, module.exports[w], {port:49044 + i * 2 + j, db:'y_' + m.day.replace(/-/g, ''), yearDir:'/var/tmp/stube-' + k, who, week, email:email || module.exports[w].email}); }); });

@@ -150,7 +150,8 @@
   }
 
   // ---------- what each customer is waiting for ----------
-  const day = x => String(x || '').slice(0, 10);
+  // A time of day is turned into the store's own day: picked up at 7 PM on the 3rd read "Picked up on Jan 4"
+  const day = x => (/T/.test(String(x || '')) && A && A.dayOf ? A.dayOf(x) : String(x || '').slice(0, 10));
   function fromPeople(customers) {
     return (customers || []).flatMap(c =>
       (c.orders || []).map(o => {
@@ -209,8 +210,7 @@
   function closeWant(x, status, why) {
     x.status = status;
     const paid = wantPaid(x);
-    if (paid > 0 && !x.owe)
-      x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
+    if (paid > 0 && !x.owe) x.owe = { amt: paid, why: why || 'the order was stopped', at: A.isoDay(new Date()) };
   }
   function fromWants(wants) {
     return (wants || []).map(x => ({
@@ -311,7 +311,7 @@
 
   // Everything, joined. data: {customers, wants, lists, groups, receiving, today}
   function gather(data) {
-    const today = data.today || new Date().toISOString().slice(0, 10);
+    const today = data.today || (A && A.isoDay ? A.isoDay(new Date()) : new Date().toISOString().slice(0, 10));
     const rows = boxLines(data.groups, data.receiving, today);
     const special = fromPeople(data.customers),
       came = fromWants(data.wants).filter(w => ['here', 'told', 'done'].includes(w.stage)),
@@ -379,6 +379,26 @@
           : 'It is here' + (it.hereOn ? ' since ' + nice(it.hereOn) : '') + ', and nobody has told them yet.',
         'It is here at the counter, ready when you are.',
         it.hold ? '' : 'Tell them it is in.',
+      );
+    // What Receiving saw when the box was opened (receive.js): a short or damaged copy is never "On track"
+    const rs = A && A.shipOrderSay ? A.shipOrderSay(it.kind === 'want' ? 'w:' + it.id : it.id) : null;
+    if (rs && (rs.k === 'short' || rs.k === 'late'))
+      return v(
+        'amber',
+        rs.k === 'short'
+          ? 'The box came short. Their copy is on the next shipment.'
+          : 'Their copy came ' + (rs.why === 'missing' ? 'missing' : 'damaged') + '. A claim is open with the vendor.',
+        rs.k === 'short'
+          ? "Not enough copies came in. Yours is on the next shipment, and we'll tell you the day it's in."
+          : "Your copy had a problem. We're sorting it out with the publisher and will call you.",
+        rs.told ? '' : 'Tell them.',
+      );
+    if (rs && rs.k === 'in')
+      return v(
+        'amber',
+        'It came in, and is not marked as here yet.',
+        'It looks like it came in. Let me find it and call you back today.',
+        'Find the book, put their name on it, then tell them.',
       );
     if (r) {
       const many = r.people.length > r.qty ? ' ' + r.people.length + ' people are waiting for ' + r.qty + '.' : '';
@@ -502,8 +522,75 @@
       ['Arrived', at >= 2 || !!(r && r.state === 'delivered'), it.hereOn || (r && r.arrivedOn) || ''],
       ['Told', at >= 3, it.toldOn],
       ['Picked up', at >= 4, it.doneOn],
-    ].filter(s => !(it.hold && (s[0] === 'Ordered' || s[0] === 'Shipped')));
+    ].filter(s => !((it.hold || (it.o && it.o.fromShelf)) && (s[0] === 'Ordered' || s[0] === 'Shipped'))); // online-p14: pulled from our shelf
   }
+  // The whole story of one order, oldest first: what happened, the day, and who. An owner with an angry review could not
+  // see that a late notice had been given, or by whom.
+  function story(it) {
+    const x = it.rec || {},
+      w = (it.o && it.o.when) || {},
+      L = [];
+    const add = (at, say, by, n) => at && L.push({ at: String(at), d: day(at), say, by: by || '', n });
+    const A2 = A || {},
+      date = d => nice(day(d));
+    if (it.kind === 'list')
+      return [{ at: it.asked, d: it.asked, say: 'Asked for, on a customer list', by: x.by || '' }];
+    add(x.at, 'Asked for' + (it.needBy ? ', needed by ' + date(it.needBy) : ''), x.by, 0);
+    if (!it.hold)
+      add(
+        w.Ordered || x.orderedAt,
+        'Ordered' +
+          (it.ven ? ' from ' + it.ven : '') +
+          (it.ref ? ', order ' + it.ref : x.phoned ? ', by phone with ' + x.phoned : '') +
+          (it.due ? ', due ' + date(it.due) : ''),
+        '',
+        1,
+      );
+    add(x.arrivedAt || w.Arrived, x.fromShelf ? 'Pulled from our shelf' : 'Arrived', '', 3);
+    const tolds =
+      it.o && A2.orderTolds
+        ? A2.orderTolds(it.o)
+        : x.toldAt
+          ? [{ at: x.toldAt, by: x.toldBy, say: 'told them it is in' }]
+          : [];
+    tolds.forEach(t => add(t.at, t.say.charAt(0).toUpperCase() + t.say.slice(1), t.by, 4));
+    if (x.told && x.told.at) add(x.told.at, 'Told them', x.told.by, 4);
+    add(x.pickedAt || w['Picked up'], 'Picked up', x.pickedBy, 6);
+    ['Back to stock', 'Not coming'].forEach(k => add(w[k], k, '', 6));
+    if (x.owe) {
+      add(x.owe.at, 'We owe them ' + '$' + (+x.owe.amt || 0).toFixed(2) + ': ' + x.owe.why, '', 7);
+      add(x.owe.doneAt, 'Refund of $' + (+x.owe.amt || 0).toFixed(2) + ' given', x.owe.by, 8);
+    }
+    return L.sort(
+      (a, b) => a.d.localeCompare(b.d) || (/T/.test(a.at) && /T/.test(b.at) ? a.at.localeCompare(b.at) : a.n - b.n),
+    );
+  }
+  // "What won't make it by Christmas?" Open orders that will miss a day: due after it, not ordered yet, or no day known.
+  // by: the day asked about; each order's own needed-by day wins when it is sooner. A book already here is safe.
+  function willMiss(items, by, today) {
+    const out = [];
+    waiting({ items }).forEach(it => {
+      if (['here', 'told', 'done', 'closed'].includes(it.stage) || it.hold) return;
+      if (it.kind === 'want' && !(it.paid > 0) && !it.needBy) return; // a note that somebody asked, not an order
+      const need = it.needBy && (!by || it.needBy < by) ? it.needBy : by || '';
+      if (!need || (it.needBy && it.needBy > need)) return;
+      if (it.needBy && it.needBy < today && by && by >= today) return out.push({ it, need: it.needBy, k: 'past' });
+      const due = it.due || (it.row && it.row.eta) || '';
+      if (it.stage === 'asked') out.push({ it, need, k: 'notordered' });
+      else if (!due) out.push({ it, need, k: 'noday' });
+      else if (due > need) out.push({ it, need, k: 'late', due });
+      else if (due < today) out.push({ it, need, k: 'overdue', due });
+    });
+    const rank = { past: 0, late: 1, overdue: 2, notordered: 3, noday: 4 };
+    return out.sort((a, b) => rank[a.k] - rank[b.k] || a.need.localeCompare(b.need));
+  }
+  const storyText = it =>
+    it.what +
+    (it.who ? ', for ' + it.who : '') +
+    '\n' +
+    story(it)
+      .map(x => nice(x.d) + ': ' + x.say + (x.by ? ' (' + x.by + ')' : ''))
+      .join('\n');
   // One order of several books, at a glance: "did we order all four?" gets one line, then every book and where it is.
   function glance(xs) {
     const got = it => {
@@ -660,7 +747,23 @@
       .slice(0, 5);
   }
 
-  W.SSTrace = { terms, near, sameTitle, boxLines, gather, search, steps, boxSays, waiting, whose, everyOrder, glance };
+  W.SSTrace = {
+    terms,
+    near,
+    sameTitle,
+    boxLines,
+    gather,
+    search,
+    steps,
+    boxSays,
+    waiting,
+    whose,
+    everyOrder,
+    glance,
+    story,
+    storyText,
+    willMiss,
+  };
 
   // ==================== the screen ====================
   const A = W.SSApp;
@@ -668,6 +771,7 @@
   const { h, head, money, isoDay } = A;
   const S = () => A.state();
   const isMgr = () => ['manager', 'owner'].includes(S().tier);
+  A.willMiss = by => willMiss(all().items, by, isoDay(new Date()));
   const all = () =>
     gather({
       customers: ((S().people || {}).customers || {})[S().site],
@@ -730,6 +834,17 @@
               (done ? '✓ ' : '○ ') + t + (done && d ? ', ' + nice(d) : '') + (done ? '' : ': not yet'),
             ),
           ),
+        ),
+        h('p', null, h('b', null, 'What happened')),
+        h(
+          'ul',
+          { class: 'tracestory' },
+          story(it).map(x => h('li', null, nice(x.d) + ': ' + x.say + (x.by ? ' (' + x.by + ')' : ''))),
+        ),
+        h(
+          'button',
+          { class: 'btn ghost sm copystory', type: 'button', onclick: e => A.copy(storyText(it), e.currentTarget) },
+          'Copy what happened',
         ),
       ),
       h(
@@ -988,8 +1103,46 @@
     let timer = 0;
     const list = (t, xs, card) =>
       xs.length ? h('div', { class: 'grid' }, h('h2', null, t), h('div', { class: 'list' }, xs.map(card))) : null;
+    // The year run: 190 notes about books someone once asked for, with nothing paid, buried the orders people wait for.
+    // After 60 days they are folded under their own line. A day they need it by, or money, keeps one in the list.
+    const oldAsk = it =>
+      it.kind === 'want' &&
+      it.stage === 'asked' &&
+      !(it.paid > 0) &&
+      !(it.needBy && it.needBy >= data.today) &&
+      it.verdict.code !== 'owed' &&
+      it.asked &&
+      it.asked < A.addDays(data.today, -60);
+    const some = (t, xs, card, n) => {
+      if (!xs.length) return null;
+      const box = h('div', { class: 'list' }, xs.slice(0, n).map(card));
+      return h(
+        'div',
+        { class: 'grid' },
+        h('h2', null, t + (xs.length > n ? ' (' + xs.length + ')' : '')),
+        box,
+        xs.length > n
+          ? h(
+              'button',
+              {
+                class: 'btn ghost tracemore',
+                type: 'button',
+                onclick: e => {
+                  e.currentTarget.remove();
+                  box.append(...xs.slice(n).map(card));
+                },
+              },
+              'Show the other ' + (xs.length - n),
+            )
+          : null,
+      );
+    };
     function resting() {
-      const units = byOrder(open, data.items),
+      const old = open.filter(oldAsk),
+        units = byOrder(
+          open.filter(x => !old.includes(x)),
+          data.items,
+        ),
         now = units.filter(x => x.level === 'red'),
         next = units.filter(x => x.level === 'amber'),
         fine = units.filter(x => x.level === 'good');
@@ -1006,9 +1159,9 @@
                   'No customer is waiting for anything right now. Orders show up here once they are saved with a name or a payment.',
                 ),
               ),
-          list('Needs help now', now, u => u.card()),
+          some('Needs help now', now, u => u.card(), 15),
           W.SSSaleAsk ? W.SSSaleAsk.section() : null,
-          list('Do these next', next, u => u.card()),
+          some('Do these next', next, u => u.card(), 15),
           fine.length
             ? h(
                 'details',
@@ -1018,6 +1171,28 @@
                   'div',
                   { class: 'list' },
                   fine.map(u => u.card()),
+                ),
+              )
+            : null,
+          old.length
+            ? h(
+                'details',
+                { class: 'oldasks' },
+                h('summary', null, 'Asked for over 60 days ago, nothing paid (' + old.length + ')'),
+                h(
+                  'p',
+                  { class: 'small' },
+                  'They may not want it any more. ',
+                  A.viewOn('jot') ? h('a', { href: '#/jot' }, 'Clear old ones on Customer wants ›') : null,
+                ),
+                h(
+                  'ul',
+                  { class: 'small' },
+                  old
+                    .slice()
+                    .reverse()
+                    .slice(0, 40)
+                    .map(x => h('li', null, x.what + (x.who ? ', for ' + x.who : '') + ' (' + nice(x.asked) + ')')),
                 ),
               )
             : null,
@@ -1091,8 +1266,11 @@
         return out.replaceChildren(
           ...[
             glances(r.items),
-            list(r.items.length === 1 ? 'One order fits' : r.items.length + ' orders fit', r.items.slice(0, 12), it =>
-              itemCard(it),
+            some(
+              r.items.length === 1 ? 'One order fits' : r.items.length + ' orders fit',
+              r.items,
+              it => itemCard(it),
+              12,
             ),
             list('From the vendors', r.rows.slice(0, 8), rowCard),
           ].filter(Boolean),

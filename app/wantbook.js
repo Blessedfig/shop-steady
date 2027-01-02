@@ -15,6 +15,11 @@
 (function () {
   'use strict';
   const LO = typeof module !== 'undefined' && module.exports ? require('./listorder.js') : window.SSListOrder;
+  // Node (the tests) reads the rules below without the app. A time is turned into the store's own day when it can be.
+  const dayOf = t => {
+    const app = typeof window === 'undefined' ? null : window.SSApp;
+    return app && app.dayOf ? app.dayOf(t) : String(t || '').slice(0, 10);
+  };
 
   // ---------- reading what they asked for ----------
   // Works on typed asks ("tale of two rivers by lasko") and on text copied out of a search-result screenshot
@@ -371,7 +376,7 @@
       out.usedOk = true;
     else if (cut(/\b(?:has to be|must be|only|wants? it)\s+new\b/i)) out.newOnly = true;
     // when
-    const d0 = new Date((today || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
+    const d0 = new Date((today || dayOf(new Date().toISOString())) + 'T12:00:00');
     const iso = d => d.toISOString().slice(0, 10);
     const ahead = (mo, day) => {
       const d = new Date(d0);
@@ -576,7 +581,7 @@
     const since = LO.addDays(today, -(days || 90)),
       n = {};
     (list || [])
-      .filter(x => x.status === 'declined' && String(x.at || '').slice(0, 10) >= since)
+      .filter(x => x.status === 'declined' && dayOf(x.at) >= since)
       .forEach(x => {
         const k = x.why || 'other';
         n[k] = (n[k] || 0) + 1;
@@ -890,7 +895,7 @@
       out.push({
         k: 'tell',
         level: 'amber',
-        t: 'Here since ' + String(x.arrivedAt).slice(0, 10) + ': tell' + (x.name ? ' ' + x.name : ' them') + '.',
+        t: 'Here since ' + dayOf(x.arrivedAt) + ': tell' + (x.name ? ' ' + x.name : ' them') + '.',
       });
     if (st === 'told' && since(x.toldAt) > (+s.pickupDays || 14) * DAY)
       out.push({
@@ -1154,9 +1159,9 @@
       .map(a => Object.assign({}, a, { who: who(a), mins: Math.max(0, Math.floor((now - Date.parse(a.at)) / 60000)) }))
       .map(a => Object.assign(a, { late: a.mins >= DESK_LATE_MIN }))
       .sort((x, y) => String(x.at).localeCompare(String(y.at)));
-    const day = new Date(now).toISOString().slice(0, 10);
+    const day = dayOf(new Date(now).toISOString());
     const done = list
-      .filter(a => a.status === 'answered' && String(a.answeredAt || '').slice(0, 10) === day)
+      .filter(a => a.status === 'answered' && dayOf(a.answeredAt) === day)
       .map(a => Object.assign({}, a, { who: who(a) }))
       .reverse();
     return { open, done, late: open.filter(a => a.late).length };
@@ -1604,7 +1609,7 @@
     });
     v.addEventListener('change', () => setTimeout(keepDraft, 0));
     // round 27 (zv139, zv142, council r51): only when what came over really has a deposit or a date
-    if (d.fromQuick && (+d.paid > 0 || d.needBy))
+    if (d.fromQuick && (+d.paid > 0 || d.needBy || d.dateAsk))
       v.append(
         h(
           'p',
@@ -1643,7 +1648,7 @@
       v.append(
         h(
           'div',
-          { class: 'card soft', role: 'status' },
+          { class: 'card soft', role: 'status', id: 'wb-saved' },
           h('p', null, h('b', null, 'Saved. '), line + '.'),
           j.sent
             ? h('p', { class: 'small' }, 'Sent to the owner ✓')
@@ -1696,6 +1701,14 @@
         hint(
           'Ask this first. A week can be fine for one customer and a lost sale for another (Dec 5: a customer said no because a week was too slow).',
         ),
+        // Jan 2: "next Saturday" can be two days (jot.js): asked, never guessed
+        d.dateAsk && !d.need && !d.needBy && A.dayAsk
+          ? A.dayAsk(d.dateAsk, day => {
+              d.need = 'day';
+              d.needBy = day;
+              redraw();
+            })
+          : null,
         h(
           'div',
           { class: 'seg', role: 'group', 'aria-label': 'Needed by' },
@@ -1784,11 +1797,27 @@
       });
     // Keep what's typed through a redraw (bot playtest round 2: picking the date wiped the title, name and phone).
     ta.addEventListener('input', () => (d.ask = ta.value));
-    name.addEventListener('input', () => (d.name = name.value));
+    // Jan 2 (e07): a name guessed from a mistyped line (jot.js nameCheck) says so until it is touched
+    const right =
+      d.nameCheck && d.name ? h('p', { class: 'small wb-right' }, h('b', null, 'Right? '), 'Check the name.') : '';
+    name.addEventListener('input', () => {
+      d.name = name.value;
+      d.nameCheck = false;
+      if (right) right.remove();
+    });
     contact.addEventListener('input', () => (d.contact = contact.value));
     const file = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
     const cam = h('div', { class: 'camwrap' });
     const status = h('p', { class: 'small muted', 'aria-live': 'polite' });
+    // Jan 2 (e06, e09): right after a save, "the lookup isn't answering" and a second Save under the empty form read as
+    // "it did not take". Both wait until the next title is typed.
+    const downSave = [
+      h('p', { class: 'small', role: 'status' }, downSay()),
+      h('div', { class: 'row' }, saveReq(d, redraw)),
+    ];
+    const showDown = () => downSave.forEach(x => (x.style.display = justSaved && !ta.value.trim() ? 'none' : ''));
+    showDown();
+    ta.addEventListener('input', showDown);
     const find = async () => {
       d.ask = ta.value.trim();
       d.name = name.value.trim();
@@ -1835,6 +1864,7 @@
         d.quickMs = Date.now() - t0;
         status.textContent = '';
         if (r.items.length) {
+          lookDown = false;
           d.cands = null;
           d.scrollTo = 'wb-quick';
           return redraw();
@@ -1853,6 +1883,8 @@
       const [mine, docs] = A.demo ? [{}, []] : await Promise.all([storeHits(p.title || q), olWorks(q)]);
       d.mine = mine;
       d.down = docs === null;
+      lookDown = d.down;
+      d.scrollTo = 'wb-pick';
       d.work = null;
       d.eds = null;
       let ws = worksFrom(docs || [], p.title || q);
@@ -1938,13 +1970,18 @@
         heardLine(d, ta, redraw),
         (() => {
           // council r94: say what this customer already has while typing, before anything is saved
-          const g = h('div', { class: 'grid g2' }, name, contact);
+          const g = h('div', { class: 'grid g2' }, right ? h('div', null, name, right) : name, contact);
           const hint = A.dupHint ? A.dupHint(g, () => [ta.value, name.value, contact.value]) : '';
           if (A.dupHint) ta.addEventListener('input', () => g.dispatchEvent(new Event('input')));
           return [g, hint];
         })(),
         status,
-        h('button', { class: 'btn', type: 'button', onclick: find }, 'Find it'),
+        isDown() && !d.isbn && !d.cands && !d.quick
+          ? [
+              ...downSave,
+              h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: find }, 'Find it')),
+            ]
+          : h('button', { class: 'btn', type: 'button', onclick: find }, 'Find it'),
       ),
     );
     // 3. which book, then which edition
@@ -1962,7 +1999,8 @@
       d.scrollTo = null;
       setTimeout(() => {
         const el = document.getElementById(id);
-        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        if (el && A.seeIt) A.seeIt(el);
+        else if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
       }, 60);
     }
   }
@@ -2114,12 +2152,55 @@
       ),
     );
   }
+  // Jan 2 (e09): the plain Save, also from the start while the lookup is down (on this device, until one works again)
+  let lookDown = false;
+  const isDown = () => lookDown || navigator.onLine === false;
+  const saveReq = (d, redraw) =>
+    A.jotAdd
+      ? h(
+          'button',
+          {
+            class: 'btn wb-savereq',
+            type: 'button',
+            onclick: () => {
+              // needBy goes in its own field (round 4: "(needed by Dec 12, 2026)" in the text got cut to "Dec ·").
+              if (!String(d.ask || '').trim()) return toast('Type or paste what they asked for');
+              const extra = { needBy: d.needBy || '', paid: +d.paid || 0, via: 'order request', ...askedSaid(d) }; // round 41 (council r86): counts as an order
+              if (A.jotAdd(d.ask, d.name, d.contact, extra)) {
+                // keep a one-tap "tell the owner" after the form clears (round 8: the hint vanished on save)
+                justSaved = {
+                  at: Date.now(),
+                  ask: d.ask,
+                  name: d.name,
+                  contact: d.contact,
+                  needBy: d.needBy,
+                  paid: +d.paid || 0,
+                };
+                dropDraft();
+                d.paid = null;
+                d.cands = null;
+                d.ask = '';
+                d.name = '';
+                d.contact = '';
+                d.needBy = ''; // round 19 (zv109): a kept date brought a saved order "back" after a reload
+                d.need = '';
+                d.dateAsk = null;
+                d.nameCheck = false;
+                d.quick = null;
+                d.scrollTo = 'wb-saved'; // Jan 2 (e06, e09): the page sat on the empty form below it
+                redraw();
+              }
+            },
+          },
+          'Save it as a request for ' + (d.name || 'this customer'),
+        )
+      : '';
   function pickCard(d, redraw, status) {
     const p = d.parsed || {},
       ws = d.cands || [],
       same = ws.filter(w => w.same),
       others = ws.filter(w => !w.same);
-    const box = h('div', { class: 'card grid' }, h('h2', null, '3. Which book?'));
+    const box = h('div', { class: 'card grid', id: 'wb-pick' }, h('h2', null, '3. Which book?'));
     const pickWork = async w => {
       await openWork(d, w, status);
       redraw();
@@ -2143,40 +2224,7 @@
               ? downSay()
               : "The lookup didn't find that one. It may be new, spelled differently, or not listed yet.",
           ),
-          A.jotAdd
-            ? h(
-                'button',
-                {
-                  class: 'btn',
-                  type: 'button',
-                  onclick: () => {
-                    // needBy goes in its own field (round 4: "(needed by Dec 12, 2026)" in the text got cut to "Dec ·").
-                    const extra = { needBy: d.needBy || '', paid: +d.paid || 0, via: 'order request' }; // round 41 (council r86): counts as an order
-                    if (A.jotAdd(d.ask, d.name, d.contact, extra)) {
-                      // keep a one-tap "tell the owner" after the form clears (round 8: the hint vanished on save)
-                      justSaved = {
-                        at: Date.now(),
-                        ask: d.ask,
-                        name: d.name,
-                        contact: d.contact,
-                        needBy: d.needBy,
-                        paid: +d.paid || 0,
-                      };
-                      dropDraft();
-                      d.paid = null;
-                      d.cands = null;
-                      d.ask = '';
-                      d.name = '';
-                      d.contact = '';
-                      d.needBy = ''; // round 19 (zv109): a kept date brought a saved order "back" after a reload
-                      d.need = '';
-                      redraw();
-                    }
-                  },
-                },
-                'Save it as a request for ' + (d.name || 'this customer'),
-              )
-            : '',
+          saveReq(d, redraw),
           h(
             'p',
             { class: 'small muted' },
@@ -3075,6 +3123,7 @@
         '), then write the amount here. Not paying now is fine too.',
       ),
       h('label', { class: 'f' }, 'Deposit taken now ($, leave blank if none)', got),
+      A.PHONE_PAY ? h('p', { class: 'small phonepay' }, A.PHONE_PAY) : null, // fixp19 (p45 #2): facts.js
       soon
         ? h(
             'p',
@@ -3114,6 +3163,7 @@
           )
         : null,
       h('label', { class: 'f' }, 'Deposit taken ($)', got),
+      A.PHONE_PAY ? h('p', { class: 'small phonepay' }, A.PHONE_PAY) : null, // fixp19 (p45 #2): facts.js
     );
   }
   // council r50 (zv137): the confirmation repeats what was saved, so nobody wonders whether the phone or deposit stuck
@@ -3125,6 +3175,8 @@
     ' · Deposit: ' +
     (+x.paid > 0 ? money(+x.paid) + ' taken' : 'none') +
     '.';
+  // saved with "next Saturday" not answered: their words stay on the order (Customer pickup shows them)
+  const askedSaid = d => (d.dateAsk && !d.need && !d.needBy ? { said: d.dateAsk.said } : {});
   function save(d, o, opts, status) {
     // Dec 23 2026 counter lesson: a book was OK'd to order with no name on it, and an earlier one arrived rung up under a
     // nickname, so nobody knew who it was for. An order needs a name; a decline doesn't.
@@ -3167,6 +3219,7 @@
       needBy: d.needBy || '',
       paid: status === 'declined' ? 0 : +d.paid || 0,
       ...(d.noContact ? { noContact: true } : {}),
+      ...askedSaid(d),
       why: status === 'declined' ? d.why || 'other' : '',
       pay:
         d.pay && d.pay.url ? { url: d.pay.url, name: d.pay.name || '', id: d.pay.id || '', demo: !!d.pay.demo } : null,

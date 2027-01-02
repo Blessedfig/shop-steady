@@ -2813,7 +2813,9 @@
       p = stPeriod(from, stFreqUse());
     Object.assign(p, { tax: taxIn(p), paid: paidRoll(p) });
     const prev = prevOwn(p),
-      took = prev || !!(A.takeoverRecent && A.takeoverRecent()),
+      // the bad year: an owner who had filed every month was asked about "the last person" when the manager quit
+      filesIt = (dutyD().stPaid || []).some(r => r.by && r.by === (A.me ? A.me() : '') && !r.before),
+      took = prev || (!filesIt && !!(A.takeoverRecent && A.takeoverRecent())),
       ts = A.taxState ? A.taxState() : {},
       x = A.stateTaxHelp ? A.stateTaxHelp(ts.wi ? 'WI' : ts.code) : {},
       fmt = d => A.fmtDate(d),
