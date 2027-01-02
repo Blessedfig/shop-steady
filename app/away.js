@@ -108,7 +108,7 @@
     if (/\b(book|novel|comic|manga|isbn|vol(ume)?|copy|copies|in stock|on the shelf)\b/.test(s) && !/\b(myself|call 911|right now|help)\b/.test(s)) return null;
     if (/\b(wants?|looking for|order(ed|ing)?|title|sell|have) [^.,?!]{1,30}\bon fire\b/.test(s) && !/\b(help|now|911)\b/.test(s)) return null; // "customer wants Girl on Fire"
     const hit = EMERGENCY.find(([k, re]) => re.test(s) && !(k === 'danger' && /\brobbed\b/.test(s) && /\b(last (week|month|year)|(weeks?|months?|years?) ago)\b/.test(s))) || (!PLANNING.test(s) && EMERGENCY2.find(([, re]) => re.test(s)));
-    if (hit) return {id:hit[0], t:(hit[0] === 'self' ? '\uD83D\uDC9B ' : '\uD83D\uDEA8 ')+URGENT[hit[0]]+(/\b(hay|huele|olor|quiero|respira|ahoga|desmay|infarto|ataque|tiene|llama)/.test(s) ? (hit[0] === 'self' ? ' En espa\u00f1ol: llama al 988 y oprime 2.' : ' En espa\u00f1ol: llama al 911 ahora.') : ''),
+    if (hit) return {id:hit[0], t:(hit[0] === 'self' ? '\uD83D\uDC9B ' : '\uD83D\uDEA8 ')+URGENT[hit[0]]+(/\b(hay|huele|olor|quiero|respira|ahoga|desmay|infarto|ataque|tiene|llama)/.test(s) ? (hit[0] === 'self' ? ' En espa\u00f1ol: llama al 988 y oprime 2.' : ' En espa\u00f1ol: llama al 911 ahora.') : '')+(hit[0] !== 'self' && A.callLine ? A.callLine() : ''),
       acts:hit[0] === 'self' ? [['Call 988', 'tel:988'], ['Call 911', 'tel:911']] : [['Call 911', 'tel:911']].concat(A.VIEWS.away && A.viewOn('away') ? [['What to do next', '#/away/hurt']] : [])};
     const gc = /\bgift ?cards?\b/.test(s) && /\b(codes?|scratch|photos? of|read (them|the numbers?))\b/.test(s) && /\b(text\w*|email\w*|call\w*|phone|send|owner|boss|manager)\b/.test(s);
     const pw = /\b(ask\w*|wants?|needs?|give|told me)\b[^.?!]{0,60}\b(password|passcode|login code|verification code|card numbers?|remote access)\b/.test(s) && /\b(shopify|bank|support|caller|phone|call\w*|email\w*|text\w*|someone|somebody|microsoft|square)\b/.test(s) && !/\b(i forgot|my password|reset)\b/.test(s);
@@ -639,7 +639,7 @@
       const calls = HB().contacts.filter(c => c.name);
       box.append(h('p',null, h('b',null,'If anyone could get hurt, or there\'s fire, gas, a break-in or a threat: call 911 first.'), ' Can\'t call? Text 911 where your county takes texts, or ask anyone nearby to call for you. Then text the owner.'),
         h('ol',null, h('li',null,'911'), awayNow() && a.reach !== 'none' ? h('li',null, owner()+(a.phone ? ' · '+a.phone : '')+' (emergencies always reach them)') : null,
-          h('li',null, inCharge()), calls.map(c => h('li',null, c.role+': '+c.name+(c.phone ? ' · '+c.phone : '')))),
+          A.whoCall && A.whoCall().length ? A.whoCall().map(x => h('li',null, x)) : h('li',null, inCharge()), calls.map(c => h('li',null, c.role+': '+c.name+(c.phone ? ' · '+c.phone : '')))),
         A.VIEWS.handbook ? h('a',{class:'btn ghost sm',href:'#/handbook'},'Who to call for what') : '', noteForm(log, 'What happened (after everyone is safe)', 'hurt'));
     } else if (kind === 'ask'){
       box.append(h('p',null,'Vendors and deliveries wait for '+inCharge()+' or the owner. Be friendly, take the rep\'s card or photo the packing slip, and don\'t sign for anything damaged without writing "damaged" on it.'),

@@ -90,6 +90,11 @@
   function wordsSeen(){ if (seen && Date.now() - seen.at < 6e5) return seen; const df = {}, L = corpus();
     L.forEach(x => x.w.forEach(w => { df[w] = (df[w] || 0) + 1; }));
     return (seen = {at:Date.now(), df, n:L.length}); }
+  // Round 4 (ask4): "another person" got a coupon from "another store", with full confidence. An answer is sure only when it
+  // shares two of the question's real words (A.askCore, ask.js), or the only one there is. Otherwise it is a guess.
+  const wordSet = t => new Set(words(t));
+  const guessed = (q, w, tw, one) => { const c = A.askCore ? A.askCore(q).flatMap(x => words(x)) : []; if (!c.length) return false;
+    const n = c.filter(x => same(x, w)).length; return n < 2 && (c.length > 2 || ((one || c.length === 2) && !c.some(x => same(x, tw || w)))); };
   const same = (w, set) => set.has(w) || (w.length > 3 && [...set].some(y => y.length > 3 && (y.startsWith(w) || w.startsWith(y))));
   const fit = (qw, w, tw) => { const k = wordsSeen(); return A.wordFit ? .5 * A.wordFit(qw, x => same(x, w), k.df, k.n) + .5 * A.wordFit(qw, x => same(x, tw || w), k.df, k.n) + (tw && qw.some(x => tw.has(x)) && qw.every(x => k.df[x] || same(x, w)) ? .1 : 0) : 1; };
   // every word the app knows, for one-letter slips in a question (A.fixTypos)
@@ -182,7 +187,8 @@
   const ONLINE = /\b(online (orders?|store|shop|sales?|ordering)|orders? (placed |made )?online|(buy|order|ordering|shop|shopping|bought|ordered) online|pick ?-?ups? in[- ]store|in[- ]store pick ?-?ups?|curbside|local deliver(y|ies)|we deliver\b|deliver (books |orders |it |them )?to (customers|people|their homes?|homes?)|deliver(y|ies) (area|zone|radius|fee|charge)s?|(ship|shipping) (orders )?to customers|e-?commerce)\b/;
   // A slip of the finger ("recipt", "discont") is read as the word it must be, only when the words as typed found nothing sure.
   const UNSURE = /^(Not sure|I don't know|Nothing is written)/;
-  async function answer(q){
+  async function answer(q){ const r = await answerOf(q); return r && r.t && A.ownerVoice ? Object.assign({}, r, {t:A.ownerVoice(r.t)}) : r; }
+  async function answerOf(q){
     const fixed = A.fixTypos ? A.fixTypos(q, known()) : q; if (fixed === q) return answerAs(q);
     const ai = !A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready()), first = ai ? null : await answerAs(q); if (first && !UNSURE.test(first.t)) return first;
     const r = await answerAs(fixed); return first && UNSURE.test(r.t) && !(r.list || []).length ? first : r; }
@@ -191,6 +197,8 @@
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    { const u = A.storeAsk && await A.storeAsk(q); // the store's own numbers and the app's how-tos, in people's own words (ask.js)
+      if (u && !(u.soft && search(q).some(x => x.own && x.cov >= BAR))) return u; }
     { const u = A.plainAsk && A.plainAsk(q); if (u) return u; } // plain questions, read whole (ask.js)
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
@@ -464,6 +472,7 @@
     // The store's own know-how (Teach your store) answers first when it matches: "where are the cleaning supplies"
     // is the owner's written answer, not the "ran out of supplies" limit.
     { const own = search(q).filter(x => x.own); if (own.length && /\b(where|how do (i|we)|how to)\b/.test(s)) return {t:own.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:own.slice(0, 3)}; }
+    if (/\blights? (go|goes|went|are|is|just went) (out|off)\b/.test(s)) return brokenReply('the power is out');
     if (!/^something'?s broken$/.test(s) && A.findSituations && A.viewOn('away')){
       const PLAINW = new Set(wordsOf('customer want wants someone our book')), onTitle = x => { const t = wordsOf(x.t).filter(w => !PLAINW.has(w)), n = wordsOf(q).filter(w => t.includes(w)).length; return n && n + n / t.length; }; // a word of the title beats the same word in the everyday list ("discount": the discount answer, not the coupon one)
       const all = A.findSituations(q, 2).sort((a, b) => b.strong - a.strong || onTitle(b) - onTitle(a) || b.sc - a.sc), top = all[0], next = all[1];
@@ -471,7 +480,7 @@
       // consignors") is a weak match, not an answer. At least a third of the question's words must hit.
       const fits = x => x.strong >= 2 || x.strong * 3 >= x.n;
       const weigh = x => { const w = new Set(wordsOf(A.sitWords ? A.sitWords(x.id) : x.t)); return fit(wordsOf(q), w, w); };
-      const sure = top && top.strong >= 1 && top.sc >= 2 && fits(top) && (!next || next.strong < top.strong || onTitle(top) > onTitle(next)) && (top.strong >= 2 || weigh(top) >= .3);
+      const sure = top && top.strong >= 1 && top.sc >= 2 && fits(top) && (!next || next.strong < top.strong || onTitle(top) > onTitle(next)) && (top.strong >= 2 || weigh(top) >= .3) && !guessed(q, wordSet((A.sitWords ? A.sitWords(top.id) : '')+' '+top.t), wordSet(top.t));
       if (sure && top.kind === 'limit') return {t:top.ic+' '+top.t+'\nThis one has a limit the owner set. Open it to check the amount: it says what you can do on your own and what to say.', acts:[['Open it','#/away/'+top.id]]};
       // Wave 5 (zv294, council r123 B14): "the owner hasn't written their own rule" now links to writing it (owner or
       // manager), or to asking the owner, with the topic filled in (staff).
@@ -506,7 +515,7 @@
         return viaRule || {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []}; }
       if (all.length && !sure){ const hits = search(q).slice(0, 3);
         // Only everyday words matched a situation ("small" in "grow or stay small"): the handbook answers instead.
-        if (!(top.strong >= 1) && hits.length) return {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
+        if (!(top.strong >= 1) && hits.length) return !hits[0].own && guessed(q, hits[0].w, hits[0].tw, 1) ? {t:'Not sure. '+(hits.length === 1 ? 'This might be it:' : 'These might be it:'), list:hits, acts:toOwner, guess:true} : {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
         // Wave 5 (council r123 B12): a weak guess is never the answer. Say "not sure" and link the closest screens first.
         // Wave 6 (zv298 #2, council r124 B13): I need the owner comes first, and guides that share no real word with the
         // question (damaged shipment, keep in stock) are left out, so the way to the owner stays on the screen.
@@ -519,13 +528,13 @@
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();
     if (/^ask a mentor/.test(s)) return {t:'Who would you like? Each one has a different angle.', acts:Object.keys(MENT()).map(id => [MENT()[id].name.split(' ')[0]+' ('+MENT()[id].role.replace(/^The /,'')+')', {say:'Ask '+MENT()[id].name.split(' ')[0]}])};
     const who = Object.keys(MENT()).find(id => s === 'ask '+MENT()[id].name.split(' ')[0].toLowerCase()); if (who) return mentorIntro(who);
-    const hits = search(q), firm = hits.length && (hits[0].own || hits[0].cov >= BAR), ai = !A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready());
+    const hits = search(q), firm = hits.length && (hits[0].own || (hits[0].cov >= BAR && !guessed(q, hits[0].w, hits[0].tw, 1))), ai = !A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready());
     if (hits.length && !firm && !ai) return {t:'Not sure. '+(hits.length === 1 ? 'This might be it:' : 'These might be it:'), list:hits, acts:toOwner, guess:true};
     if (hits.length && firm){ const r = {t: hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
       const les = hits.find(x => x.lesson), m = les && mentorFor(les.lesson); if (m) r.more = [m]; return r; }
     if (!A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready())) return askAI(q);
     return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : S().tier === 'owner' ? 'Will your team ask it too? Write the answer once on How this store runs.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
-      acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
+      acts:S().tier === 'owner' && !A.demo ? screenHits(q).slice(0, 2).concat(A.viewOn('knowhow') ? [['Write the answer for your team','#/knowhow']] : [], [['How this store runs','#/handbook']]) : A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
         : (toOwner.length ? toOwner : S().tier === 'owner' ? screenHits(q) : [['I need the owner','#/needowner']]).concat([['How this store runs','#/handbook']])};
   }
   // fixw40 (r01, r06): the owner is never told to use "I need the owner". They get the screens that fit instead.
