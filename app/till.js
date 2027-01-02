@@ -5104,10 +5104,27 @@
           toast(t);
           redo();
         },
+        // "Ana, Saturday" is pay, not supplies: a pay word or a name on the team starts from Payroll
+        words = String(e.note || '')
+          .toLowerCase()
+          .split(/[^a-z'-]+/),
+        isPay =
+          words.some(w => ['wage', 'wages', 'payroll', 'paycheck', 'salary', 'helper'].includes(w)) ||
+          (((S().shifts || {}).team || {})[S().site] || []).some(
+            p =>
+              p.tier !== 'owner' &&
+              words.includes(
+                String(p.n || '')
+                  .split(' ')[0]
+                  .toLowerCase(),
+              ),
+          ),
         cat = h(
           'select',
           { 'aria-label': 'Kind of expense' },
-          A.D.EXP_CATS.map(c => h('option', { value: c, selected: c === 'Supplies' ? '' : null }, c)),
+          A.D.EXP_CATS.map(c =>
+            h('option', { value: c, selected: c === (isPay ? 'Payroll' : 'Supplies') ? '' : null }, c),
+          ),
         ),
         add = () => [
           cat,

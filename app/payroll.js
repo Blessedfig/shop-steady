@@ -76,7 +76,8 @@
   const rateOf = p => rateOn(p, today());
   const payName = p => (P().people[p.id] || {}).name || p.n.replace(/ \(sample\)$/, '');
   const r2 = n => Math.round(n * 100) / 100;
-  const hrs = m => Math.round(m / 6) / 10;
+  // Hours in the files, to two decimals: hours x rate has to give the pay beside it (1.4 x $25.50 read 72 cents high)
+  const hrs = m => Math.round(m / 0.6) / 100;
   const today = () => isoDay(new Date());
   const pct = x => +(x * 100).toFixed(2) + '%',
     usd = n => '$' + Math.round(n).toLocaleString('en-US');
@@ -270,6 +271,158 @@
         .filter(x => !String(x.src || '').startsWith('payroll:'))
         .reduce((a, x) => a + (+x.amt || 0), 0),
     );
+  // Pay handed over in cash and typed in Expenses, then paid again on a pay run, counted twice. Expenses that look like
+  // this run's pay: Payroll that no run made, from the period's first day to a week after payday, for what the run or
+  // one person on it is owed. "Yes" makes it the run's own expense (src), so every screen counts it once.
+  const samePay = run => {
+    const no = run.notPay || [],
+      gross = r2(run.rows.reduce((a, x) => a + x.gross, 0)),
+      end = addDays([run.payday, (run.paid && run.paid.on) || ''].sort().pop(), 7),
+      used = linkedPay(run).reduce((a, x) => a + (+x.amt || 0), 0),
+      near = (a, b) => Math.abs(a - b) < 0.005;
+    return (S().exp || []).filter(
+      x =>
+        x.site === site() &&
+        x.cat === 'Payroll' &&
+        !String(x.src || '').startsWith('payroll:') &&
+        x.date >= run.start &&
+        x.date <= end &&
+        +x.amt > 0 &&
+        +x.amt <= gross - used + 0.005 &&
+        !no.includes(x.id) &&
+        (near(+x.amt, gross) ||
+          run.rows.some(
+            r =>
+              near(+x.amt, r.gross) ||
+              (A.samePerson && [x.payee, x.note].some(n => n && A.samePerson(r.n, n))) ||
+              (run.rows.length === 1 && String(x.src0 || x.src || '').startsWith('payout:')),
+          )),
+    );
+  };
+  // Expenses already tied to this run (the ones "Mark as paid" writes itself have ids starting pay-)
+  const linkedPay = run =>
+    !run.id
+      ? []
+      : (S().exp || []).filter(
+          x => x.src === 'payroll:' + run.id && x.cat === 'Payroll' && !String(x.id).startsWith('pay-' + run.id),
+        );
+  function setWages(run) {
+    // a run already marked paid: its own wages line keeps only what was not in Expenses before
+    const w = (S().exp || []).find(x => x.id === 'pay-' + run.id + '-wages');
+    if (!run.paid) return;
+    const rest = r2(run.paid.gross - linkedPay(run).reduce((a, x) => a + (+x.amt || 0), 0));
+    if (w && rest > 0.005) w.amt = rest;
+    else if (w) S().exp = S().exp.filter(x => x !== w);
+    else if (rest > 0.005)
+      S().exp.push({
+        id: 'pay-' + run.id + '-wages',
+        site: site(),
+        date: paidOn(run),
+        cat: 'Payroll',
+        amt: rest,
+        payee: diy(run.provider) ? 'Payroll' : providerName(run.provider),
+        note:
+          'Payroll ' +
+          run.start +
+          ' to ' +
+          run.end +
+          (diy(run.provider) ? '' : ' (' + providerName(run.provider) + ')'),
+        status: 'ok',
+        src: 'payroll:' + run.id,
+      });
+  }
+  const unlinkPay = run =>
+    linkedPay(run).forEach(x => {
+      if (x.src0) x.src = x.src0;
+      else delete x.src;
+      delete x.src0;
+    });
+  function samePayCard(run) {
+    const l = samePay(run),
+      got = linkedPay(run);
+    if (!l.length && !got.length) return null;
+    const redo = () => {
+      setWages(run);
+      A.save();
+      A.route();
+    };
+    return h(
+      'div',
+      { class: 'card samepay' },
+      l.map(x =>
+        h(
+          'div',
+          null,
+          h('h2', null, 'Is this ' + money(+x.amt) + ' the pay for this run?'),
+          h(
+            'p',
+            null,
+            'Expenses has ' +
+              money(+x.amt) +
+              ' of Payroll on ' +
+              A.fmtDate(x.date) +
+              (x.payee || x.note ? ' (' + [x.payee, x.note].filter(Boolean).join(', ') + ')' : '') +
+              '. If it is the same pay, it counts once.',
+          ),
+          h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              {
+                class: 'btn',
+                type: 'button',
+                onclick: () => {
+                  if (x.src) x.src0 = x.src;
+                  x.src = 'payroll:' + run.id;
+                  toast('Counted once.');
+                  redo();
+                },
+              },
+              'Yes, same pay',
+            ),
+            h(
+              'button',
+              {
+                class: 'btn ghost',
+                type: 'button',
+                onclick: () => {
+                  run.notPay = (run.notPay || []).concat(x.id);
+                  redo();
+                },
+              },
+              'No, it is other pay',
+            ),
+          ),
+        ),
+      ),
+      got.map(x =>
+        h(
+          'p',
+          { class: 'small samepaid' },
+          '✓ ' +
+            money(+x.amt) +
+            ' of this pay was already in Expenses (' +
+            A.fmtDate(x.date) +
+            '), so it is not added again. ',
+          h(
+            'button',
+            {
+              class: 'linkbtn',
+              type: 'button',
+              onclick: () => {
+                if (x.src0) x.src = x.src0;
+                else delete x.src;
+                delete x.src0;
+                redo();
+              },
+            },
+            'Undo',
+          ),
+        ),
+      ),
+    );
+  }
   // fixw37 (a06): a period marked "Paid outside the app" (payperiod.js), and the line said instead of an alarm for a
   // payday from before the schedule was saved: "Pay through Nov 30 is in Expenses ($38,983 in 2026)."
   const outside = per => (A.payPeriods.outsideOf ? A.payPeriods.outsideOf(per) : null);
@@ -769,7 +922,18 @@
         );
       const f = figure(per),
         run = { start: per.start, end: per.end, payday: pd, rows: f.rows };
-      A.add(v, beforeStep(pd.slice(0, 4), per.start));
+      const same = samePay(run);
+      if (same.length && onlySame(run, same))
+        v.append(
+          h(
+            'p',
+            { class: 'msg small samepaywait' },
+            'Expenses has ' +
+              money(r2(same.reduce((a, x) => a + (+x.amt || 0), 0))) +
+              ' of Payroll in these days. Save this pay run, and the next screen asks if it is the same pay.',
+          ),
+        );
+      else A.add(v, beforeStep(pd.slice(0, 4), per.start));
       // fixp1 (p03): a period that ends on its payday can be saved that day (it stayed greyed out "not over yet")
       const payToday = per.end === today() && pd <= today(),
         notOver = per.end >= today() && !payToday;
@@ -1225,14 +1389,16 @@
               h('a', { href: '#/payrollpaid' }, 'check them'),
             )
           : null
-        : beforeAsk(y)
-          ? h('b', { class: 'small' }, ' Not final until "Before this pay run" above is answered.')
-          : h(
-              'span',
-              { class: 'small muted' },
-              ' May be high: ',
-              h('a', { href: '#/payrollpaid' }, 'add wages paid before the app'),
-            );
+        : samePay(run).length && onlySame(run, samePay(run))
+          ? null // asked on the saved run, not as pay from before the app
+          : beforeAsk(y)
+            ? h('b', { class: 'small' }, ' Not final until "Before this pay run" above is answered.')
+            : h(
+                'span',
+                { class: 'small muted' },
+                ' May be high: ',
+                h('a', { href: '#/payrollpaid' }, 'add wages paid before the app'),
+              );
     return card(
       'What it costs the store',
       h(
@@ -1578,7 +1744,10 @@
       ),
     );
     A.add(v, gapCard(run), openLine(run));
-    if (!paid) A.add(v, beforeStep(run.payday.slice(0, 4), run.start));
+    // pay for this run already in Expenses: asked first, and not read as wages from before the app meanwhile
+    const same = samePay(run);
+    A.add(v, samePayCard(run));
+    if (!paid && !(same.length && onlySame(run, same))) A.add(v, beforeStep(run.payday.slice(0, 4), run.start));
     v.append(table(run));
     if (paid) {
       v.append(
@@ -1597,7 +1766,7 @@
           ),
         ),
       );
-      if (diy(run.provider)) v.append(takeHome(run));
+      if (diy(run.provider)) A.add(v, sentCard(run), takeHome(run));
       return;
     }
     v.append(costCard(run));
@@ -1730,6 +1899,7 @@
                 if (!confirm('Start this run over? This clears ' + say + '. The hours come again from the time clock.'))
                   return;
                 const drop = () => (P().runs = P().runs.filter(r => r !== run && r.id !== run.id));
+                unlinkPay(run);
                 drop();
                 A.save();
                 A.route();
@@ -1813,7 +1983,9 @@
         { class: 'small muted taxonsay' },
         // fixw39 (a07): empty meant "the pay day", so taxes not sent yet read as sent
         diy(pv)
-          ? 'Empty: not deposited yet. The federal deposit is due by ' + A.fmtDate(taxDates(run).fed) + '.'
+          ? 'Empty: not deposited yet. The federal deposit is due by ' +
+              A.fmtDate(taxDates(run).fed) +
+              ". This is for the store's share above; the tax held back from pay is asked once the run is paid."
           : 'Empty: the same day as the pay. ' + providerName(pv) + ' usually takes the taxes on payday.',
       ),
       run.payday < today()
@@ -1839,6 +2011,11 @@
       const d = new FormData(f),
         num = k => r2(+d.get(k) || 0),
         day = String(d.get('on') || '');
+      if (samePay(run).length) {
+        const c = document.querySelector('main .samepay');
+        if (c) c.scrollIntoView({ block: 'center' });
+        return toast('First answer at the top: is the pay in Expenses for this run?');
+      }
       // Dec 27 (a07): before payday, ask: the day it left the bank sets the tax year
       if (
         day &&
@@ -1885,22 +2062,12 @@
         notSent = diy(pv) && !d.get('taxOn'),
         taxOn = String(d.get('taxOn') || '') || on;
       run.paid = { gross: num('gross'), tax: num('tax'), fee: num('fee'), on, at: new Date().toISOString(), was };
-      if (taxOn !== on) run.paid.taxOn = taxOn;
+      if (d.get('taxOn') || taxOn !== on) run.paid.taxOn = taxOn; // the day typed always shows afterwards (depSay)
       if (notSent) run.paid.taxNot = true;
       const ex = (S().exp = S().exp || []),
         note = 'Payroll ' + run.start + ' to ' + run.end + (diy(pv) ? '' : ' (' + providerName(pv) + ')'),
         payee = diy(pv) ? 'Payroll' : providerName(pv);
-      ex.push({
-        id: 'pay-' + run.id + '-wages',
-        site: site(),
-        date: on,
-        cat: 'Payroll',
-        amt: run.paid.gross,
-        payee,
-        note,
-        status: 'ok',
-        src: 'payroll:' + run.id,
-      });
+      setWages(run); // less any of it already in Expenses (samePayCard)
       if (run.paid.tax)
         ex.push({
           id: 'pay-' + run.id + '-tax',
@@ -1982,6 +2149,72 @@
   const netOf = x => r2(x.gross - whTotal(x.wh));
   // a printable stub; every typed value is escaped
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  // Regular and overtime hours, each with its rate and pay, then paid time off and bonuses. Overtime is half again the
+  // rate (the week's average rate when a raise fell inside it), so its pay is what is left of the week's pay.
+  function stubHours(x) {
+    if (x.salaried) return '';
+    const tr = (t, n) => '<tr><td>' + esc(t) + '</td><td class="r">' + esc(money(n)) + '</td></tr>',
+      rates = (x.rates || [x.rate]).filter(r => r > 0),
+      at = rates.map(r => money(r)).join(' and ') + ' an hour',
+      plain = rates.length === 1 && !(x.corr || []).length,
+      two = m => String(Math.round(m / 0.6) / 100),
+      regPay = r2((x.reg / 60) * x.rate),
+      offPay = r2(((x.off || 0) / 60) * x.rate),
+      otPay = r2(x.gross - regPay - offPay - (x.bonus || 0));
+    if (!x.reg && !x.ot && !x.off && !x.bonus) return '';
+    if (!plain)
+      return (
+        '<tr><td>' +
+        esc(
+          two(x.reg) +
+            ' regular hours' +
+            (x.ot ? ' and ' + two(x.ot) + ' overtime hours' : '') +
+            (rates.length ? ', at ' + at : ''),
+        ) +
+        '</td><td class="r"></td></tr>' +
+        (x.bonus ? tr('Bonus', x.bonus) : '')
+      );
+    return (
+      (x.reg
+        ? tr('Regular: ' + two(x.reg) + ' hours at ' + at, x.ot ? regPay : r2(x.gross - offPay - (x.bonus || 0)))
+        : '') +
+      (x.ot ? tr('Overtime: ' + two(x.ot) + ' hours at ' + money(x.rate * 1.5) + ' an hour', otPay) : '') +
+      (x.off ? tr('Paid time off: ' + two(x.off) + ' hours', offPay) : '') +
+      (x.bonus ? tr('Bonus', x.bonus) : '')
+    );
+  }
+  // This year so far, with this pay: gross from the same sums as the wage limits; the taxes held back from the runs here
+  function stubYear(run, x) {
+    const y = run.payday.slice(0, 4),
+      tr = (t, n) => '<tr><td>' + esc(t) + '</td><td class="r">' + esc(money(n)) + '</td></tr>',
+      runs = P().runs.filter(
+        r =>
+          r.site === site() &&
+          r.payday.slice(0, 4) === y &&
+          r !== run &&
+          r.id !== run.id &&
+          (r.payday < run.payday || (r.payday === run.payday && r.start < run.start)),
+      ),
+      mine = runs.flatMap(r => r.rows.filter(z => z.id === x.id)),
+      whole = ytdKnown(y) && !before(x.id, y),
+      taxes = mine.every(z => z.wh)
+        ? WH().map(([k, t]) => [t, r2(mine.concat(x).reduce((a, z) => a + (+(z.wh || {})[k] || 0), 0))])
+        : [];
+    return (
+      '<h3>This year so far (' +
+      y +
+      ')</h3><table>' +
+      tr('Pay before taxes', r2((ytd(y, run)[x.id] || 0) + x.gross)) +
+      (before(x.id, y)
+        ? ''
+        : taxes
+            .filter(t => t[1])
+            .map(([t, n]) => tr('− ' + t, n))
+            .join('')) +
+      '</table>' +
+      (whole || before(x.id, y) ? '' : '<p class="small">From the pay runs in this app only.</p>')
+    );
+  }
   function stubHtml(run, x) {
     const c = employerCost([x], run.payday.slice(0, 4), run),
       row = (t, n) => '<tr><td>' + esc(t) + '</td><td class="r">' + esc(money(n)) + '</td></tr>';
@@ -1997,7 +2230,7 @@
       ' · Pay date ' +
       esc(A.fmtDate(paidOn(run))) +
       '</p><table>' +
-      (x.salaried ? '' : '<tr><td>Hours</td><td class="r">' + esc(A.fmtHrs(x.reg + x.ot)) + '</td></tr>') +
+      stubHours(x) +
       row('Pay before taxes', x.gross) +
       WH()
         .filter(([k]) => +(x.wh || {})[k])
@@ -2005,7 +2238,9 @@
         .join('') +
       '<tr class="net"><td>Take-home pay</td><td class="r">' +
       esc(money(netOf(x))) +
-      '</td></tr></table><p class="small">The store also paid ' +
+      '</td></tr></table>' +
+      stubYear(run, x) +
+      '<p class="small">The store also paid ' +
       esc(money(c.total)) +
       ' in employer taxes (Social Security and Medicare ' +
       esc(money(c.fica)) +
@@ -2126,6 +2361,74 @@
     if (p.taxNot) return ' (not deposited yet; due by ' + A.fmtDate(taxDates(run).fed) + ')';
     if (!p.taxOn) return '';
     return (p.taxOn > today() ? ' (to deposit by ' : ' (deposited ') + A.fmtDate(p.taxOn) + ')';
+  }
+  // the day the store's own share was sent, when it has gone by ('' when not)
+  const shareSent = r => {
+    const p = r.paid || {};
+    return p.taxOn && !p.taxNot && p.taxOn <= today() ? p.taxOn : '';
+  };
+  // Doing payroll yourself: say when each part was sent, so it leaves "still to send" on Money and Today
+  function sentCard(run) {
+    const dp = depositOf(run),
+      p = run.paid,
+      share = shareSent(run),
+      line = (k, name, amt) => {
+        if (!(amt > 0)) return null;
+        const day = h('input', { type: 'date', value: today(), max: today(), 'aria-label': name + ' sent on' }),
+          set = v => {
+            if (v) p[k] = v;
+            else delete p[k];
+            if (k === 'fedOn' && v && p.taxNot) {
+              // the store's share goes with the same deposit
+              delete p.taxNot;
+              p.taxOn = v;
+              const e = (S().exp || []).find(x => x.id === 'pay-' + run.id + '-tax');
+              if (e) ((e.date = v), delete e.notSent);
+            }
+            A.save();
+            A.route();
+          };
+        return h(
+          'div',
+          { class: 'row sentrow' },
+          p[k]
+            ? [
+                h('span', null, '✓ ' + name + ' ' + money(amt) + ': sent ' + A.fmtDate(p[k]) + '. '),
+                h('button', { class: 'linkbtn', type: 'button', onclick: () => set('') }, 'Undo'),
+              ]
+            : [
+                h('span', null, name + ' ' + money(amt) + ': sent on '),
+                day,
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => (day.value ? set(day.value) : toast('Pick the day you sent it.')),
+                  },
+                  'I sent it',
+                ),
+              ],
+        );
+      },
+      L = [
+        line(
+          'fedOn',
+          share && !p.fedOn ? 'Federal tax held back from pay' : 'Federal deposit',
+          share && !p.fedOn ? dp.held : dp.total,
+        ),
+        line('stOn', A.taxState().wi ? 'Wisconsin income tax held back' : 'State income tax held back', dp.state),
+      ].filter(Boolean);
+    return L.length
+      ? card(
+          'Taxes sent?',
+          share
+            ? h('p', { class: 'small' }, "The store's share " + money(p.tax) + ': sent ' + A.fmtDate(share) + '.')
+            : null,
+          dp.typed ? null : h('p', { class: 'small' }, 'Type what you held back under Take-home first.'),
+          L,
+        )
+      : null;
   }
   function taxDates(run) {
     const on = paidOn(run),
@@ -2250,7 +2553,7 @@
       wi = A.taxState().wi,
       seen = {},
       add = (k, due, dp, amt, say) => {
-        if (due < t0) return;
+        if (due && due < t0) return;
         const e = (by[k + due] = by[k + due] || { k, due, amt: 0, emp: 0, held: 0, typed: true, say });
         e.amt = r2(e.amt + amt);
         if (dp) {
@@ -2264,15 +2567,23 @@
       .runs.filter(r => r.site === site() && diy(r.provider))
       .forEach(r => {
         const t = taxDates(r),
-          dp = depositOf(r);
-        add(
-          'fed',
-          t.fed,
-          dp,
-          dp.total,
-          a => 'federal deposit ' + (dp.typed ? 'about ' + money(a) + ' ' : '') + 'by ' + A.fmtDate(t.fed),
-        );
-        if (wi)
+          dp = depositOf(r),
+          pd = r.paid || {},
+          // "Taxes deposited on" was for the store's share (the amount beside it), so only what was held back from pay
+          // is still to send, until the whole deposit is marked sent (sentCard)
+          left = shareSent(r) ? Object.assign({}, dp, { emp: 0, total: dp.held }) : dp;
+        if (!pd.fedOn && (left.total > 0 || !dp.typed))
+          add(
+            'fed',
+            t.fed,
+            left,
+            left.total,
+            a => 'federal deposit ' + (dp.typed ? 'about ' + money(a) + ' ' : '') + 'by ' + A.fmtDate(t.fed),
+          );
+        // another state's income tax held back: its dates are not known here, so the amount is said without one
+        if (!wi && dp.state > 0 && !pd.stOn)
+          add('sit', '', null, dp.state, a => 'state income tax held back ' + money(a) + " by your state's due date");
+        if (wi && !pd.stOn)
           add(
             'wt6',
             t.wt6,
@@ -2335,12 +2646,16 @@
         const f940 = nextBizDay(y + 1 + '-01-31');
         if (seen[y]) return;
         seen[y] = 1;
-        const fy = futaYear(y);
+        const fy = futaYear(y),
+          futaSent = P()
+            .runs.filter(x => x.site === site() && diy(x.provider) && shareSent(x) && x.payday.startsWith(String(y)))
+            .reduce((a, x) => a + employerCost(x.rows, y, x).futa, 0);
+        if (futaSent && fy.amt - futaSent < 0.005) return; // all of it went with the store's share
         add(
           '940',
           f940,
           null,
-          fy.amt,
+          r2(fy.amt - futaSent),
           a =>
             'Form 940 (federal unemployment) about ' +
             money(a) +
@@ -2357,7 +2672,7 @@
             A.fmtDate(f940),
         );
       });
-    return Object.values(by).sort((a, b) => a.due.localeCompare(b.due));
+    return Object.values(by).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
   }
   // Dec 27 (a07): doing payroll yourself, Today's Needs you lists the coming tax dates from the saved pay runs:
   // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
@@ -2387,9 +2702,11 @@
             e =>
               e.say(e.amt, e) +
               (e.k === 'fed'
-                ? e.typed
-                  ? ' (employer share ' + money(e.emp) + ' + withheld ' + money(e.held) + ')'
-                  : ' (employer share ' + money(e.emp) + ' + the withholding, once typed under Take-home)'
+                ? e.typed && !e.emp
+                  ? " (held back from pay; the store's share is already sent)"
+                  : e.typed
+                    ? ' (employer share ' + money(e.emp) + ' + withheld ' + money(e.held) + ')'
+                    : ' (employer share ' + money(e.emp) + ' + the withholding, once typed under Take-home)'
                 : ''),
           )
           .join(' · ') +
@@ -3026,6 +3343,11 @@
   }
   // Anchor 7 (a07): Expenses show payroll no pay run here made and the earlier wages are not typed: a step at the top
   // of the pay run, so unemployment tax stops at its wage limit (it was a small "May be high" line)
+  // the year's pay no run made is all pay that looks like this run's
+  const onlySame = (run, l) => {
+    const y = run.payday.slice(0, 4);
+    return outsidePay(y) - l.filter(x => x.date.startsWith(y)).reduce((a, x) => a + (+x.amt || 0), 0) < 0.005;
+  };
   const beforeAsk = y => !ytdKnown(y) && outsidePay(y) > 0;
   function beforeStep(y, start) {
     const who = staff().concat(salaryMode() ? owners() : []);

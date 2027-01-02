@@ -170,6 +170,23 @@
     const t = today(),
       list = typed(addDays(t, -27), addDays(t, 1), S().site);
     if (!list.length) return 0;
+    // Days nobody typed are not days of $0: each weekday's own average, for the weekdays that usually have sales. A
+    // weekday typed less than half the time (one special Sunday) counts as before, spread over all its dates.
+    const by = {};
+    list.forEach(x => {
+      const w = new Date(x.d + 'T12:00:00').getDay();
+      (by[w] = by[w] || { n: 0, sum: 0 }).n++;
+      by[w].sum += x.net;
+    });
+    if (list.length >= 7)
+      return Math.round(
+        Object.keys(by).reduce((a, w) => {
+          let dates = 0;
+          for (let d = list[0].d; d <= list[list.length - 1].d; d = addDays(d, 1))
+            if (new Date(d + 'T12:00:00').getDay() === +w) dates++;
+          return a + by[w].sum / (by[w].n * 2 >= dates ? by[w].n : dates);
+        }, 0),
+      );
     const span = Math.max(7, Math.round((new Date(t + 'T12:00:00') - new Date(list[0].d + 'T12:00:00')) / 864e5) + 1);
     return Math.round((sum(list) / span) * 7);
   }
@@ -223,11 +240,18 @@
         s.site = was;
       }
     }
-    const out = { cost: 0, est: 0, plan: 0, estWho: [], noPay: [], runs: 0, gaps: [] },
+    const out = { cost: 0, est: 0, plan: 0, estWho: [], noPay: [], runs: 0, gaps: [], gone: { n: 0, min: 0, cost: 0 } },
       ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date <= end && x.cat === 'Payroll');
     if (ex.some(x => !/^payroll:/.test(x.src || '')) || !A.laborDetail || site !== S().site) return out;
     const runs = ((S().payroll || {}).runs || [])
-      .filter(r => r.site === site && r.status === 'paid' && r.start <= end && r.end >= from)
+      .filter(
+        r =>
+          r.site === site &&
+          // or saved with its pay already in Expenses ("Yes, same pay" on the pay run)
+          (r.status === 'paid' || ex.some(x => x.src === 'payroll:' + r.id)) &&
+          r.start <= end &&
+          r.end >= from,
+      )
       .sort((a, b) => (a.start < b.start ? -1 : 1));
     let d = from;
     runs.forEach(r => {
@@ -236,16 +260,31 @@
     });
     if (d <= end) out.gaps.push([d, end]);
     out.runs = ex.length;
+    // a saved run whose pay is in Expenses already: what that expense leaves out (the employer taxes) until it is marked paid
+    runs
+      .filter(r => r.status !== 'paid')
+      .forEach(r => {
+        const gross = (r.rows || []).reduce((a, x) => a + (+x.gross || 0), 0),
+          got = ex.filter(x => x.src === 'payroll:' + r.id).reduce((a, x) => a + (+x.amt || 0), 0);
+        out.cost = r2(out.cost + Math.max(0, A.withTax(gross) - got));
+      });
     const lds = out.gaps.map(([a, b]) => laborSafe(a, b)).filter(Boolean);
     lds.forEach(ld => {
       out.cost = r2(out.cost + ld.cost);
       out.est = r2(out.est + ld.est);
       out.plan = r2(out.plan + (ld.plan || 0)); // anchor 9 (a04): shifts not worked yet, not in Spent
       out.estWho = [...new Set(out.estWho.concat(ld.estWho))];
+      if (ld.gone) ['n', 'min', 'cost'].forEach(k => (out.gone[k] += ld.gone[k]));
     });
     // no pay in any of the days: paid hours or a schedule estimate in one part counts
     out.noPay = lds.length
-      ? lds[0].noPay.filter(n => lds.every(ld => ld.noPay.includes(n)) && !out.estWho.includes(n))
+      ? lds[0].noPay.filter(
+          n =>
+            lds.every(ld => ld.noPay.includes(n)) &&
+            !out.estWho.includes(n) &&
+            // their pay for the month is in a pay run marked paid, so it is counted
+            !runs.some(r => (r.rows || []).some(x => x.n === n)),
+        )
       : [];
     return out;
   }
@@ -411,6 +450,7 @@
       planPay: back ? 0 : ld.plan,
       estWho: ld.estWho,
       noPay: ld.noPay,
+      gone: ld.gone, // scheduled shifts that ended with no clock-in (weekly.js labor)
       // wave 12 (a07): pay runs marked paid are in Expenses; pay is the estimate for the other days
       payRuns: ld.runs,
       payGaps: ld.gaps,
@@ -494,6 +534,7 @@
   // wave 8 (zv322 #2, zv315 #2): the same note as the weekly summary when pay is a schedule estimate or missing
   const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
   const payNote = m =>
+    (m.gone && A.goneSay ? A.goneSay(m.gone) : '') +
     (m.payEst
       ? money(m.payEst) +
         ' of the pay is an estimate from the schedule (' +
@@ -1512,7 +1553,15 @@
                 money(g.amt) +
                 ' of item costs instead, from ' +
                 g.say +
-                ', so it is an estimate.',
+                ', so it is an estimate.' +
+                // the same month on Tax year and Today: stock bought comes off there, so say which figure is which
+                (stock > 0 && Math.abs(profit - cash) >= 1
+                  ? ' Tax year takes off the ' +
+                    money(stock) +
+                    ' of stock you bought instead, so its profit is ' +
+                    (profit < cash ? 'higher' : 'lower') +
+                    ' until you count your stock.'
+                  : ''),
             ),
           ],
     );
@@ -1696,7 +1745,13 @@
           .map(c => row(c, money(cats[c]), 'sub'))
           .join('') +
         (m.grid || m.costs ? row('Typed for the month on Tax year', money(r2(m.grid + m.costs)), 'sub') : '') +
-        row('Pay (with employer taxes)', money(m.pay)) +
+        // pay runs marked paid are in Payroll and Payroll taxes above: a "$0.00" here read as nobody paid
+        (m.pay > 0 || !(cats.Payroll > 0)
+          ? row(
+              cats.Payroll > 0 ? 'Pay not in Expenses yet (with employer taxes)' : 'Pay (with employer taxes)',
+              money(m.pay),
+            )
+          : '') +
         (m.old ? row('Pay for the hours brought in (estimate, with employer taxes)', money(m.old.cost)) : '') +
         row((m.left >= 0 ? 'Left' : 'Short') + (m.cogsEst ? ' (estimate)' : ''), money(Math.abs(m.left)), 'sum') +
         (m.draws > 0 ? row('Owner draws (cash you took out, not a cost)', money(m.draws)) : '') +
@@ -2322,7 +2377,7 @@
                     A.fmtDate(nx.date).replace(/, \d{4}$/, '') +
                     ' payment, ' +
                     whole(nx.amount) +
-                    ', is figured from the whole year'
+                    (nx.early ? ', is this tax on your profit so far' : ', is figured from the whole year')
                   : '') +
                 ')'
               : '') +
@@ -2498,7 +2553,9 @@
   if (window.SSAreas)
     window.SSAreas.headline('money', () => {
       if ((!A.demo && !A.sb) || !isMgr()) return null;
-      const back = monthBack,
+      // The card under the headline picks the month (monthCard: last month on the 1st to the 5th), after this is
+      // called. Wait for it, and start over if the month is switched meanwhile, so the two never name two months.
+      const first = monthBack,
         name = new Date(addDays(today().slice(0, 8) + '01', -1) + 'T12:00:00').toLocaleString('en-US', {
           month: 'long',
         });
@@ -2510,18 +2567,25 @@
             .then(taxOwed)
             .then(afterSet)
             .catch(() => null);
-      const k = S().site + back,
-        pr = Promise.all([thisMonth(back), tx]).then(([m]) => {
+      const k = S().site + first,
+        draw = async () => {
+          await null;
+          const back = monthBack,
+            [m] = await Promise.all([thisMonth(back), tx]);
+          if (back !== monthBack) return draw();
           // anchor 15: the "Still to send" line is drawn again once this headline replaces the old one
           if (!back) setTimeout(sendAgain, 0);
           const x = headFor(m, back, name);
-          if (x && !x.wait) lastShown = { k, x };
+          if (x && !x.wait) lastShown = { k: S().site + back, x };
           return x;
-        });
+        },
+        pr = draw();
       // fixw37 (a06): until it is in, the figure shown last (same store and month) or "Adding up…", never the
       // default ("spent this month") and then another number
       pr.wait =
-        lastShown && lastShown.k === k ? lastShown.x : { n: 'Adding up…', label: 'so far this month', wait: true };
+        lastShown && lastShown.k === k
+          ? lastShown.x
+          : { n: 'Adding up…', label: first || monthPicked ? 'so far this month' : '', wait: true };
       return pr;
     });
 
@@ -5539,6 +5603,7 @@
     fed: 'federal deposit',
     wt6: 'Wisconsin withholding',
     uct: 'Wisconsin unemployment',
+    sit: 'state income tax held back',
     940: 'Form 940',
   }; // wt6, uct: Wisconsin only (payroll.js)
   function payTaxPlus(pt) {
@@ -5546,9 +5611,19 @@
     if (!(pt.amt >= 1) && !(pt.tipsQ * A.PAYROLL_TAX >= 1)) return '';
     const sd = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
       l = pt.l || [],
-      first = l.map(e => e.due).sort()[0],
+      first = l
+        .map(e => e.due)
+        .filter(Boolean)
+        .sort()[0],
       parts = l
-        .map(e => (PT_NAME[e.k] || 'payroll tax') + ' ' + money(e.amt) + ' by ' + sd(e.due))
+        .map(
+          e =>
+            (PT_NAME[e.k] || 'payroll tax') +
+            ' ' +
+            money(e.amt) +
+            ' by ' +
+            (e.due ? sd(e.due) : "your state's due date"),
+        )
         .concat(
           pt.emp >= 1
             ? [
@@ -5957,7 +6032,7 @@
                   ? (d.gapSay || '') +
                     'about ' +
                     money(inc) +
-                    ' for the year' +
+                    (d.early ? ' on your profit so far (it grows as more comes in)' : ' for the year') +
                     paidSo(d) +
                     stillSay +
                     '. Next payment: see Estimated income tax below. '

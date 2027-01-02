@@ -948,6 +948,13 @@
   }
   // No Dec 31 stock count yet: every dollar of stock bought counts as a cost, so profit and its tax look too low
   const stockAll = c => !cogsLow(c) && c.cogsSrc === 'purchases' && c.purchases > 0;
+  // ... unless the sales would usually have used up more stock than was bought: then profit looks too high, not too low.
+  // The usual item costs (the Close card's estimate), or 0 when they are not above what was bought.
+  const stockUnder = c => {
+    if (!String(openedFor(c.y) || '').startsWith(String(c.y))) return 0; // its first year only: no stock from before
+    const g = A.cogsGuess ? A.cogsGuess(c.salesTotal) : null;
+    return g && g.amt > c.purchases ? g.amt : 0;
+  };
   // Supplier costs missing: the item costs Money guesses for a month with no stock bought (daysales.js itemGuess), for the
   // year, so "income tax to put aside" is one figure on every screen. null: costs are in, or no checked margin.
   function costGuess(c) {
@@ -1671,7 +1678,8 @@
     // Wave 7 (zv308 F1): stock bought under a tenth of sales means the supplier costs are missing, so profit is far
     // too HIGH, not low: no tax bill until they are in.
     const low = cogsLow(c),
-      noShelf = !low && c.cogsSrc === 'purchases' && c.purchases > 0;
+      noShelf = !low && c.cogsSrc === 'purchases' && c.purchases > 0,
+      under = noShelf && stockUnder(c) > 0;
     const needJan = noShelf && c.end && !c.beg,
       box1 = needJan ? 'beg' : 'end';
     const shelfNote = low
@@ -1705,7 +1713,9 @@
               'span',
               { class: 'small', style: 'display:block' },
               stockSay(c.cogsSrc) +
-                ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
+                (under
+                  ? ' Until then the stock you bought counts as the cost, and it is less than a typical store would have sold on these sales, so profit may show high.'
+                  : ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.'),
             ),
           )
         : null;
@@ -1713,6 +1723,7 @@
     box.append(
       card(
         y + ' at a glance',
+        partnerNote(),
         shelfNote,
         taxHeadFor(c, undefined, undefined, pastC),
         noSales
@@ -1752,7 +1763,9 @@
             low
               ? 'Estimated profit (too high until you add stock bought)'
               : noShelf
-                ? 'Estimated profit (low until you add shelf value)'
+                ? under
+                  ? 'Estimated profit (until you add shelf value)'
+                  : 'Estimated profit (low until you add shelf value)'
                 : 'Estimated profit',
             noShelf || low ? '' : c.profit >= 0 ? 'good' : 'warnc',
           ),
@@ -1770,11 +1783,13 @@
             : stat(
                 low ? "Can't tell yet" : money(paidY >= 1 ? Math.max(0, set - paidY) : set),
                 // w34 (a02): a payment recorded brings it down ("Paid $3,000 · Still to pay $21,110.80")
-                (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
+                (noShelf && !under
+                  ? 'Set aside for tax (likely low until you add shelf value)'
+                  : 'Set aside for tax (about)') +
                   (paidY >= 1 && !low ? ': Paid ' + money(paidY) + ' · Still to pay' : '') +
                   // w14 (a05): Money's set-aside adds sales tax and takes off payments; this is the income tax part
                   // Anchor 12 (a05): the time span, like Money's sum and the weekly share
-                  ', income tax only, all of ' +
+                  (partners() ? ', income tax for all the owners together, all of ' : ', income tax only, all of ') +
                   c.y +
                   // the payment line above is for all stores; say so when this is one store's share
                   (c.site !== 'all' && live().length > 1 ? ', this store only' : ''),
@@ -2919,7 +2934,32 @@
     return f;
   }
 
+  // An LLC with two or more owners is taxed as a partnership: it files Form 1065 and pays no income tax itself; each
+  // owner reports their share on their own return (irs.gov "Limited liability company" and "Partnerships", Jan 1, 2027).
+  // No owner's share is stored, so the tax is never split here, only named as all the owners' together.
+  const partners = () => {
+    try {
+      return !!(window.SSDuties && window.SSDuties.ctx().multi);
+    } catch (e) {
+      return false;
+    }
+  };
+  const partnerNote = () =>
+    partners()
+      ? h(
+          'p',
+          { class: 'msg small partnernote' },
+          h('b', null, 'Two or more owners: '),
+          'the business files Form 1065 and pays no income tax itself. Each owner reports their share of the profit on their own return and pays their own tax. Income tax figures here are for all the owners together, at one rate, so yours is only your share. ',
+          h(
+            'a',
+            { href: 'https://www.irs.gov/businesses/partnerships', target: '_blank', rel: 'noopener' },
+            'IRS: Partnerships ›',
+          ),
+        )
+      : null;
   function linesCard(box, c) {
+    const many = partners();
     const order = LINE_ORDER,
       rows = order
         .filter(l => c.lines[l])
@@ -2927,26 +2967,26 @@
           h(
             'tr',
             null,
-            h('td', null, l),
+            many ? null : h('td', null, l),
             h('td', null, LINES[l]),
             h('td', null, money(c.lines[l])),
-            h('td', null, money(c.lines[l] * c.rate)),
+            many ? null : h('td', null, money(c.lines[l] * c.rate)),
           ),
         );
     box.append(
       card(
-        'Write-offs by tax line (Schedule C)',
+        many ? 'Write-offs by kind (for Form 1065)' : 'Write-offs by tax line (Schedule C)',
         rows.length
           ? tbl(
-              ['Line', 'What', 'Counts', 'Saves about'],
+              many ? ['What', 'Counts'] : ['Line', 'What', 'Counts', 'Saves about'],
               rows.concat([
                 h(
                   'tr',
                   null,
-                  h('td', null, ''),
+                  many ? null : h('td', null, ''),
                   h('td', null, h('b', null, 'Total')),
                   h('td', null, h('b', null, money(c.deductions))),
-                  h('td', null, h('b', null, money(c.deductions * c.rate))),
+                  many ? null : h('td', null, h('b', null, money(c.deductions * c.rate))),
                 ),
               ]),
             )
@@ -2958,7 +2998,7 @@
             ? h(
                 'li',
                 null,
-                'Line 16b: ' +
+                (many ? 'Interest: ' : 'Line 16b: ') +
                   money(c.loanInt) +
                   ' of loan interest and Shopify Capital fees paid this year. The ' +
                   money(c.loanPrin) +
@@ -2970,7 +3010,7 @@
             ? h(
                 'li',
                 null,
-                'Line 9 includes ' +
+                (many ? 'Vehicle costs include ' : 'Line 9 includes ') +
                   c.miles.toFixed(1) +
                   ' business miles at ' +
                   A.mileRateText(c.y) +
@@ -2980,13 +3020,19 @@
               )
             : null,
           c.office
-            ? h('li', null, 'Line 30: home office, simplified method, ' + Math.min(c.sq, 300) + ' sq ft × $5.')
+            ? h(
+                'li',
+                null,
+                (many ? 'H' : 'Line 30: h') + 'ome office, simplified method, ' + Math.min(c.sq, 300) + ' sq ft × $5.',
+              )
             : null,
           c.promo
             ? h(
                 'li',
                 null,
-                'Line 8 includes ' + money(c.promo) + ' of stock given away to promote the store (at cost).',
+                (many ? 'Advertising includes ' : 'Line 8 includes ') +
+                  money(c.promo) +
+                  ' of stock given away to promote the store (at cost).',
               )
             : null,
           c.charity
@@ -3000,7 +3046,9 @@
           h(
             'li',
             null,
-            'Your own pay (owner draws) and personal spending never count. If the LLC has more than one owner or is taxed as an S corporation, the lines differ; your accountant maps them.',
+            many
+              ? 'Owner draws and personal spending never count. Your accountant puts these on the lines of Form 1065.'
+              : 'Your own pay (owner draws) and personal spending never count. If the LLC has more than one owner or is taxed as an S corporation, the lines differ; your accountant maps them.',
           ),
         ),
         c.vehicleBoth
@@ -3026,6 +3074,15 @@
     const total = Object.values(by).reduce((a, v) => a + v, 0) + bdep,
       monthsIn = monthsOpen(c.y, true),
       part = monthsIn < (c.y < new Date().getFullYear() ? 12 : new Date().getMonth() + 1);
+    // Rent and utilities come every month: with only December typed, $1,850 is $1,850 a month, not $370 over five
+    const typedMs = k => {
+        if (!['Rent or mortgage', 'Utilities'].includes(k)) return 0;
+        const ms = new Set(c.exp.filter(x => x.cat === k && +x.amt > 0).map(covK));
+        if (k === 'Rent or mortgage') c.months.forEach(m => m.costs.rentTypedBy.counts > 0 && ms.add(m.k));
+        return ms.size && ms.size < monthsIn ? ms.size : 0;
+      },
+      perMo = (k, v) => v / (typedMs(k) || monthsIn),
+      totalMo = Object.entries(by).reduce((a, [k, v]) => a + perMo(k, v), 0) + bdep / monthsIn;
     const rows = Object.entries(by)
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) =>
@@ -3034,8 +3091,13 @@
           null,
           h('td', null, k),
           h('td', null, money(v)),
-          h('td', null, money(v / monthsIn)),
-          h('td', { class: 'small muted' }, rule(k).how === 'check' ? 'Check: ' + rule(k).why : ''),
+          h('td', null, money(perMo(k, v))),
+          h(
+            'td',
+            { class: 'small muted' },
+            (typedMs(k) ? 'Only ' + typedMs(k) + (typedMs(k) === 1 ? ' month' : ' months') + ' typed. ' : '') +
+              (rule(k).how === 'check' ? 'Check: ' + rule(k).why : ''),
+          ),
         ),
       );
     if (bdep)
@@ -3061,7 +3123,7 @@
                   null,
                   h('td', null, h('b', null, 'Total')),
                   h('td', null, h('b', null, money(total))),
-                  h('td', null, h('b', null, money(total / monthsIn))),
+                  h('td', null, h('b', null, money(totalMo))),
                   h('td', null, ''),
                 ),
               ]),
@@ -3590,7 +3652,10 @@
         h(
           'p',
           { class: 'small muted' },
-          "The summary lists each Schedule C line with where it came from. The purchases file has every expense with its tax line and the usual QuickBooks account name. The journal file posts the year's depreciation in QuickBooks Online (Settings > Import data > Journal entries).",
+          (partners()
+            ? 'The files name Schedule C lines, as for one owner; your accountant maps them to Form 1065. '
+            : '') +
+            "The summary lists each Schedule C line with where it came from. The purchases file has every expense with its tax line and the usual QuickBooks account name. The journal file posts the year's depreciation in QuickBooks Online (Settings > Import data > Journal entries).",
         ),
         h(
           'div',
@@ -4599,7 +4664,13 @@
             ? h(
                 'p',
                 { class: 'small msg warn stocklow' },
-                'Profit and income tax here are likely too low. All the stock you bought counts as a cost until the app knows what is still on your shelves. ',
+                stockUnder(c)
+                  ? 'This takes off the ' +
+                      money(c.purchases) +
+                      ' of stock you bought, not what sold. A typical store would have sold about ' +
+                      money(stockUnder(c)) +
+                      " of stock on these sales, so real profit may be lower (that is the lower profit on last month's Close card). A stock count settles it. "
+                  : 'Profit and income tax here are likely too low. All the stock you bought counts as a cost until the app knows what is still on your shelves. ',
                 h('a', { href: '#/books', onclick: toShelf }, 'Type what it cost you ›'),
               )
             : '',
@@ -4673,7 +4744,10 @@
     const open = 12 - (c.preOpen || 0),
       t = isoDay(new Date()),
       from = [c.y + '-01-01', openedFor(c.y) || ''].sort()[1],
-      early = c.y === new Date().getFullYear() && t < A.addDays(from, 28),
+      // Nor before the first payment is due: on Feb 1 the same January read as a quarter of itself ($390, then $98), and
+      // on Jan 29 as twelve times itself. Until then the tax is on the profit so far, all in that payment.
+      pay1 = (taxDates(c.y).find(x => !(from && x.end <= from)) || {}).date || '',
+      early = c.y === new Date().getFullYear() && (t < A.addDays(from, 28) || t <= pay1),
       guess = costGuess(c),
       // the same costs as Money's month: guessed item costs, and pay for hours brought in
       sofar = c.profit - (guess ? guess.amt - c.cogs : 0) - (c.oldCost || 0),
@@ -5030,7 +5104,7 @@
       noSales,
       unsure,
       // Anchor 9 (a05): Tax year's "likely low until you add shelf value", for Money's set-aside too (same test)
-      noShelf: !unsure && c.cogsSrc === 'purchases' && c.purchases > 0,
+      noShelf: !unsure && c.cogsSrc === 'purchases' && c.purchases > 0 && !stockUnder(c),
       // all of it may still be on the shelf: no profit at all, or the store's first year (its opening stock)
       allStock: !unsure && allStock,
       // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
@@ -5830,6 +5904,7 @@
           ? null
           : h('a', { href: '#/ownerpay', onclick: () => (S().payYear = +d.y || undefined) }, 'Record a payment'),
       ),
+      partners() && here ? partnerNote() : null,
       rateNote(d),
       splitNext(d),
       // w35 (a02): a year gone by asks "filed?" first, above its table
