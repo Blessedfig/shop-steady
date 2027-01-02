@@ -2098,11 +2098,13 @@
           p => p.tier !== 'owner' && !(p.left && String(p.left) < from),
         ),
       // Anchor 8 (a07): pay typed in Expenses (paid outside the app) counts as the month's pay
+      // ns4: not a little other pay ($30.00 for an errand ticked a month with $971.14 of clocked pay not run)
+      morePay = A.typedPay ? r2(A.typedPay(from, end).extra.reduce((a, x) => a + (+x.amt || 0), 0)) : 0,
       outPay = r2(
         (S().exp || [])
           .filter(x => x.site === S().site && x.cat === 'Payroll' && x.date >= from && x.date < to)
           .filter(x => !/^payroll:/.test(x.src || ''))
-          .reduce((a, x) => a + (+x.amt || 0), 0),
+          .reduce((a, x) => a + (+x.amt || 0), 0) - morePay,
       );
     says.pay = unpaid ? plural(unpaid, 'pay run') + ' not marked paid' : '';
     says.clock = String(miss)
@@ -2121,7 +2123,13 @@
               ' gross' +
               (unpaid ? ' (' + unpaid + ' not marked paid). ' : '. ')
             : payAsk()
-              ? 'No pay is logged for ' + name + ' yet. '
+              ? morePay > 0
+                ? 'Only ' +
+                  money(morePay) +
+                  ' of other pay is logged for ' +
+                  name +
+                  ', not the pay for the clocked hours. '
+                : 'No pay is logged for ' + name + ' yet. '
               : 'Pay runs: none in ' + name + '. ',
         A.viewOn('payroll') ? h('a', { href: '#/payroll' }, 'Payroll') : '',
         payAsk()
@@ -5257,7 +5265,9 @@
       // ns4 (grace): and only with sales from an earlier month here ("set aside from earlier months" with none)
       earlier:
         !(A.books.openedFor(+today().slice(0, 4)) >= today().slice(0, 8) + '01') &&
-        (!A.usesShopify || A.usesShopify() || typed('2000-01-01', today().slice(0, 8) + '01', S().site).length > 0),
+        // the whole year's months: Shopify, typed by the day or typed as a month (null: not added up yet)
+        (A.books.monthHadSales(addDays(today().slice(0, 8) + '01', -1).slice(0, 7)) !== false ||
+          typed('2000-01-01', today().slice(0, 8) + '01', S().site).length > 0),
       // w34 (a05, a06): the next estimated payment when it is due within a month (the headline takes the larger)
       next:
         ok && o.d.amount > 0 && o.d.date && o.d.date >= today() && o.d.date <= addDays(today(), 31)
@@ -5722,7 +5732,10 @@
     pt = pt || payTaxNow();
     if (!(pt.amt >= 1) && !(pt.tipsQ * A.PAYROLL_TAX >= 1)) return '';
     // another year keeps its year: Form 940 for 2027 is due in January 2028
-    const sd = d => (d.slice(0, 4) === today().slice(0, 4) ? A.fmtDate(d).replace(/, \d{4}$/, '') : A.fmtDate(d)),
+    const sd = d =>
+        d.slice(0, 4) === today().slice(0, 4) || d <= addDays(today(), 120)
+          ? A.fmtDate(d).replace(/, \d{4}$/, '')
+          : A.fmtDate(d),
       l = pt.l || [],
       first = l
         .map(e => e.due)
