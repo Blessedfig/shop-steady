@@ -125,6 +125,7 @@
   const cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/,'')+'…' : s; };
   const RULE = /\b(is|are|isn'?t|aren'?t)\b(?! (you|we|they)\b)/i;
   const notOf = s => /\b(is|are) not\b/i.test(s) ? s.replace(/\b(is|are) not\b/i, '$1') : /\bisn'?t\b/i.test(s) ? s.replace(/\bisn'?t\b/i, 'is') : /\baren'?t\b/i.test(s) ? s.replace(/\baren'?t\b/i, 'are') : s.replace(/\b(is|are)\b/i, '$1 not');
+  const SPOT = /\b(behind|under|underneath|next to|beside|above|on top of|inside) (?:the |our |a )((?:[a-z]+ )?(?:rack|shelf|shelves|desk|sink|stairs|cabinet|closet|door|counter|register|table|panel|box|drawer|fridge|window|wall|bench|safe|sign|curtain|mat))\b/i;
   function quiz(x){
     const others = ready().filter(y => y.id !== x.id), qs = [];
     const add = (q, right, wrong) => { wrong = [...new Set(wrong.filter(w => w && w !== right))].slice(0, 2); if (wrong.length < 1) return;
@@ -138,7 +139,12 @@
     else if (st.length === 2) add('What comes after "'+cut(st[0], 60)+'"?', cut(st[1], 90), others.flatMap(y => y.steps || []).map(s => cut(s, 90)).slice(0, 4));
     // where: the place's name when it has one (the exact words are on the lesson), never a look-alike as a wrong answer
     const pz = x.where && x.where.zone && places().find(p => p.id === x.where.zone), wp = pz ? pz.name : (x.where && x.where.text) || '';
-    if (wp) add('Where does this happen?', wp, mix(places().map(p => p.name).filter(n => n !== wp && !wp.toLowerCase().includes(n.toLowerCase()) && !n.toLowerCase().includes(wp.toLowerCase())), x.id));
+    // Jan 2027: the alarm how-to said "behind the coat rack", the place box held "Front door" (the first place named in the
+    // talk), and the check called Front door right. Steps that name another spot: the words on the lesson, or no question.
+    const spot = SPOT.exec(st.join(' ')), known = spot && wp.toLowerCase().includes(spot[2].toLowerCase()), text = (x.where && x.where.text) || '';
+    const at = !spot || known ? wp : text && text.toLowerCase().includes(spot[2].toLowerCase()) ? text : '';
+    if (at && at !== wp) add('Where exactly is it?', at, mix(places().map(p => p.name).filter(n => !at.toLowerCase().includes(n.toLowerCase())), x.id));
+    else if (at) add('Where does this happen?', wp, mix(places().map(p => p.name).filter(n => n !== wp && !wp.toLowerCase().includes(n.toLowerCase()) && !n.toLowerCase().includes(wp.toLowerCase())), x.id));
     if (x.why) add('Why do we do it this way?', cut(x.why, 120), mix(others.filter(y => y.why).map(y => cut(y.why, 120)), x.id));
     if (x.check && qs.length < 3) add('How do you know it\'s done right?', cut(x.check, 100), mix(others.filter(y => y.check).map(y => cut(y.check, 100)), x.id));
     return qs.slice(0, 3);

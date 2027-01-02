@@ -39,6 +39,14 @@
   // Anchor 2 (a12): "called me names" found "someone called in" (sick); "rude to me" found the coworker answer.
   const NEED = {sick:/\b(sick|ill|flu|fever|covid|vomit\w*|throw(ing|s)? up|called in|call(s|ing)? in|call(ed|s|ing)? out|no[- ]show|didn'?t show|not coming|can'?t (come|make it))\b/i,
     rude:{test:q => !/\b(me|my|i)\b/i.test(q) || (/\b(co-?workers?|staff|employees?|clerks?|cashiers?|workers?|teammates?|someone who works)\b/i.test(q) && /\b(rude|mean|attitude|complain\w*|disrespect\w*|snapp\w*)\b/i.test(q))}, favor:{test:q => FAV.test(q) || /^\s*charge\s*$/i.test(q) || /\bcharge (my|a|her|his|their|the|your) /i.test(q)}, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
+  // Water coming in or running over (Jan 2027, a clerk alone: "the bathroom is flooding" got "the restroom is staff only")
+  SYN.water = 'water leak leaks leaking flood flooded flooding overflow overflowing burst pipe pipes toilet clogged plumber plumbing dripping drip sink faucet shutoff valve main';
+  NEED.bathroom = {test:q => !(A.waterAsk && A.waterAsk(q)) && !/\b(clean\w*|broken?|smell\w*|clogged|supplies|soap|paper)\b/i.test(q)};
+  // One word is not enough: "customer support" is no dog ("emotional support"), "a real person" is not "personal number"
+  NEED.water = /\b(water|wet|flood\w*|leak\w*|overflow\w*|pipes?|toilets?|plumb\w*|drip\w*|sinks?|faucets?|shut ?-?off|valves?)\b/i;
+  NEED.pets = /\b(dogs?|pupp(y|ies)|pets?|cats?|kittens?|animals?|leash|birds?|emotional support)\b/i;
+  NEED.ownerphone = {test:q => /\b(owner|boss|manager|his|her|your|cell\w*|personal|private|home)\b/i.test(q) && !/\b(support|app)\b/i.test(q)};
+  NEED.weather = {test:q => !/\b(subscription|trial|account|plan|order)\b/i.test(q)};
   function findSituations(q, min){
     const qs = qwords(q); if (!qs.length) return [];
     return R.SITUATIONS.filter(s => s[0] !== 'other' && !(NEED[s[0]] && !NEED[s[0]].test(q))).map(s => {
@@ -53,6 +61,7 @@
     }).filter(x => x.sc >= (min || 1) && (!(min >= 2) || x.tops)).sort((a, b) => b.sc - a.sc); // strong = a title or everyday-word hit
   }
   A.findSituations = findSituations;
+  A.sitWords = id => { const s = R.SITUATIONS.find(x => x[0] === id); return s ? s[2] + ' ' + (SYN[id] || '') : ''; }; // june.js weighs a match by its rare words
   // fixp14 (p32, a clerk alone): her own words ("put a book in their bag", "customer is yelling", "I'm shaken") found
   // nothing or a business lesson. These lead every question box: 'theft', 'rudeme' or 'shaken' (null = none).
   const THEFT = /\b(steal\w*|stole|stolen|shoplift\w*|thie(f|ves)|theft|pocket(ed|ing)|walk(ed|s|ing)? out with|(left|ran|run|walked) (out )?without paying|(took|take|takes|taking)\b[^.?!]{0,30}\b(without paying|and (left|ran|walked))|(put|puts|putting|hid|hide|hiding|slipped|slip|stuffed|stuck)\b[^.?!]{0,30}\b(in|into|under|up) (their|his|her|a) (bag|pocket|backpack|purse|coat|jacket|sleeve|shirt|pants))\b/;
@@ -84,12 +93,21 @@
     fire:'Get everyone outside now. Call 911 from outside. Leave the money and the stock. Don\'t go back in. Then text the owner.',
     danger:'Your life first. Get out if you can; if you can\'t, hide and stay quiet. If someone wants money, give it. Call 911 as soon as it is safe. Never chase or argue.',
     body:'Call 911 now and put it on speaker. Say the store\'s address first, then do what they tell you: they will talk you through it, CPR too. Send someone for an AED if there is one near. Stay with the person.',
+    breakin:'Don\'t go in. Already inside? Leave now: someone may still be there. Call 911 from outside and say it is a break-in. Don\'t touch or clean anything until the police say so. Then text the owner, take photos, and write down what is missing. The insurance company will ask for both.',
     call:'Call 911 now and put it on speaker. Say the store\'s address first, then what is happening. Don\'t hang up until they say so. Then text the owner.'};
+  // Jan 2027: these got a lesson, "a customer broke something", or nothing at all
+  const EMERGENCY2 = [
+    ['gas', /\brotten eggs?\b|\bsmells? (like |of )?(propane|natural gas)\b/],
+    ['fire', /^\W*(help,? )?(fire|smoke)\W*$|\b(something|someth?in|it|stuff|the (trash|stove|heater|wiring|cord|back ?room|basement|roof|building))('s| is| smells like it'?s)? (burning|on fire|smoking)\b|\bsmoke\b[^.?!]{0,20}\b(coming|from|filling|pouring|everywhere|out of)\b|\b(sparks|sparking)\b[^.?!]{0,25}\b(outlet|wires?|cord|plug|panel|light)\b|\b(outlet|wires?|cord|plug|panel)\b[^.?!]{0,20}\bspark\w*/],
+    ['danger', /^\W*(robbery|robbed|hold-?up)\W*$|\b(we|i|store|they|he|she|cashier|clerk)('re| are| were| was| got| just| have been| been| just got)* (being |getting )?(robbed|held up|mugged)\b(?! by)|\b(robbing|holding up) (us|me|the (store|shop|register))\b|\brobbery (in progress|happening|now)\b/],
+    ['breakin', /\b(someone|somebody|they|burglars?|thieves|a thief|people|he|who) (just |has |have |had )?(broke|broken|breaking|is breaking|are breaking) (in|into)\b(?! (two|half|pieces|tears))|\b(been|got|was|were|is|are) broken in(to)?\b|\bbreak-?in\b|\bburglar(y|ized|ised|ies)\b|\b(door|window|lock)s?\b[^.?!]{0,20}\b(smashed|kicked in|pried|jimmied|forced open|busted open)\b|\b(smashed|kicked in|pried open)\b[^.?!]{0,15}\b(door|window|lock)\b|\bbroke (the|a|our) (front |back )?(window|door|glass)\b[^.?!]{0,20}\b(last night|overnight)\b|\bbroken glass\b[^.?!]{0,40}\b(gone|stolen|missing|register|safe)\b/],
+    ['body', /\b(customer|someone|somebody|man|woman|lady|guy|kid|child|boy|girl|he|she|person|coworker|employee|i)\b[^.?!]{0,20}\b(fainted|blacked out|knocked out|knocked down)\b|\bknocked unconscious\b/]];
+  const PLANNING = /\b(insurance|cover(s|ed|age)?|prevent|cameras?|plan|drill|what if|if (there|someone|we)|in case|policy|lesson|training|claim|write ?off|stop (a|them)|last (year|month)|feelings?|sales|prices?|numbers?)\b/;
   A.emergency = q => { const s = String(q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u2019/g, "'"); if (!s.trim()) return null;
     // Asking for a book on it ("do you have a book about suicide") is a stock question.
     if (/\b(book|novel|comic|manga|isbn|vol(ume)?|copy|copies|in stock|on the shelf)\b/.test(s) && !/\b(myself|call 911|right now|help)\b/.test(s)) return null;
     if (/\b(wants?|looking for|order(ed|ing)?|title|sell|have) [^.,?!]{1,30}\bon fire\b/.test(s) && !/\b(help|now|911)\b/.test(s)) return null; // "customer wants Girl on Fire"
-    const hit = EMERGENCY.find(([, re]) => re.test(s));
+    const hit = EMERGENCY.find(([k, re]) => re.test(s) && !(k === 'danger' && /\brobbed\b/.test(s) && /\b(last (week|month|year)|(weeks?|months?|years?) ago)\b/.test(s))) || (!PLANNING.test(s) && EMERGENCY2.find(([, re]) => re.test(s)));
     if (hit) return {id:hit[0], t:(hit[0] === 'self' ? '\uD83D\uDC9B ' : '\uD83D\uDEA8 ')+URGENT[hit[0]]+(/\b(hay|huele|olor|quiero|respira|ahoga|desmay|infarto|ataque|tiene|llama)/.test(s) ? (hit[0] === 'self' ? ' En espa\u00f1ol: llama al 988 y oprime 2.' : ' En espa\u00f1ol: llama al 911 ahora.') : ''),
       acts:hit[0] === 'self' ? [['Call 988', 'tel:988'], ['Call 911', 'tel:911']] : [['Call 911', 'tel:911']].concat(A.VIEWS.away && A.viewOn('away') ? [['What to do next', '#/away/hurt']] : [])};
     const gc = /\bgift ?cards?\b/.test(s) && /\b(codes?|scratch|photos? of|read (them|the numbers?))\b/.test(s) && /\b(text\w*|email\w*|call\w*|phone|send|owner|boss|manager)\b/.test(s);
@@ -570,8 +588,9 @@
       // Round 37 (zv182, council r78): the money topic had nothing for a cash sale after the count-out.
       if (key === 'drawer' && A.drawerOn() && A.tillLateSteps) box.append(h('p',{class:'small latesale'}, h('b',null,'A cash sale after the drawer is counted out? '), A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
       const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
-      if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.')));
-      else if (/^(building|lockout|firstaid)$/.test(key) && on.pinHid && A.pinHideNote) box.append(A.pinHideNote()); // wave 10 (zv336 #4)
+      if (key === 'water') box.prepend(h('p',{class:'card soft waterwhere'}, h('b',null,'Where the water shuts off: '), on.water || (boss ? 'not written down yet. Add it under Opening alone, on ' : 'not written down yet. Look for a valve behind the toilet or under the sink, and ask the owner where the main one is.'), !on.water && boss ? h('a',{href:'#/checklists'},'Checklists ›') : null));
+      if (/^(building|water|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.')));
+      else if (/^(building|water|lockout|firstaid)$/.test(key) && on.pinHid && A.pinHideNote) box.append(A.pinHideNote()); // wave 10 (zv336 #4)
       if (key === 'lockout' && A.VIEWS.doors && A.viewOn('doors')) box.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/doors'},'🔑 Look up the code'), ' ', h('a',{class:'small',href:'#/doors/stuck-nobody'},'Nobody answers?'))); // Dec 26: codes are in Door codes
       if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
       if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule/cover'},'See who could cover'));

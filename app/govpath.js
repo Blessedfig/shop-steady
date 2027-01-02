@@ -67,7 +67,7 @@
 
   // ---------- one step ----------
   const says = ([who, line]) => { const C = (window.SSHireData && window.SSHireData.CAST) || {}, m = C[who] || {name:who, role:'', ic:'💬'};
-    return h('div',{class:'bas-say'}, h('span',{class:'bas-face','aria-hidden':'true'}, m.ic), h('div',null, h('b',{class:'small'}, m.name + (m.role ? ' · ' + m.role : '')), h('p',null, '“' + line + '”'))); };
+    return h('div',{class:'bas-say'}, h('span',{class:'bas-face','aria-hidden':'true'}, m.ic), h('div',null, h('b',{class:'small'}, m.name + (m.role ? ' · ' + m.role + (m.ic === '⚖️' && A.mentorNote ? A.mentorNote('roscoe') : '') : '')), h('p',null, '“' + line + '”'))); };
   // one town's own checklist is shown in that town only
   const townOk = k => k !== 'antigo' || !!(local() && local().src === k);
   const sources = s => h('p',{class:'small muted'}, 'Checked ' + A.fmtDate(D.CHECKED) + ' on the official pages: ',

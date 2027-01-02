@@ -78,6 +78,52 @@
     return out;
   }
 
+  // ---------- the people who make the app ----------
+  // Notes from "Tell us" stay in the store, so a new store had nobody to ask (Jan 2027). One address, from config.js.
+  // Nothing is sent from here: the link opens the person's own email. The home store has its own people: no line there.
+  A.helpEmail = () => {
+    const e = String((window.APP_HELP || {}).email || '').trim();
+    return window.STUBE && window.STUBE.other && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e : '';
+  };
+  A.helpWhat = () =>
+    'Say what you were trying to do, what happened, and your store code (' +
+    window.STUBE.code +
+    '). A picture of the screen helps. Leave out passwords and customers’ details.';
+  A.helpMailto = (who, screen) =>
+    'mailto:' +
+    A.helpEmail() +
+    '?subject=' +
+    encodeURIComponent('Help with Downtown Stube') +
+    '&body=' +
+    encodeURIComponent(
+      'What I was trying to do:\n\nWhat happened instead:\n\n\nStore code: ' +
+        window.STUBE.code +
+        (screen ? '\nScreen: ' + screen : '') +
+        (who ? '\nI am: ' + who : ''),
+    );
+  // null in the home store and the demo
+  A.helpCard = (title, screen) =>
+    !A.helpEmail()
+      ? null
+      : h(
+          'div',
+          { class: 'card soft helpmail' },
+          title ? h('h2', null, title) : null,
+          h(
+            'p',
+            null,
+            'Stuck, or something looks wrong? Email the people who make the app. A shop owner reads it and writes back.',
+          ),
+          h('p', { class: 'small' }, A.helpWhat()),
+          h(
+            'p',
+            null,
+            h('a', { class: 'btn ghost sm', href: A.helpMailto(S().tier, screen) }, '✉️ Email us'),
+            ' ',
+            h('span', { class: 'helpaddr', style: 'user-select:all;overflow-wrap:anywhere' }, A.helpEmail()),
+          ),
+        );
+
   // ---------- "This confused me" ----------
   function confusedBox(view, v) {
     if (v === 'trial') return;
@@ -137,7 +183,9 @@
           'p',
           { class: 'small' },
           own
-            ? 'Saved to your own list on Store trial, with the screen you were on, so you can see what to fix or ask about.'
+            ? A.helpEmail()
+              ? 'This note stays in your store, on your own list. To get an answer, email us below.'
+              : 'Saved to your own list on Store trial, with the screen you were on, so you can see what to fix or ask about.'
             : 'Thanks. This goes to the owner so the app gets easier. It says which screen you were on.',
         ),
         chips,
@@ -172,6 +220,7 @@
           ),
           h('button', { class: 'btn ghost sm', type: 'button', onclick: () => btn.click() }, 'Cancel'),
         ),
+        A.helpCard('', (A.VIEWS[v] || {}).t || v),
       );
       btn.after(open);
       btn.setAttribute('aria-expanded', 'true');
@@ -458,6 +507,11 @@
   A.trial = {
     decorate(view, v) {
       try {
+        // Settings, Ask and the billing screen: who to write to
+        const mail =
+          ['settings', 'ask', 'billing'].includes(v) &&
+          A.helpCard('Need a person?', A.VIEWS[v] ? A.VIEWS[v].t : 'Settings');
+        if (mail) view.append(mail);
         if (trialOn()) {
           count(v);
           confusedBox(view, v);

@@ -114,7 +114,11 @@
       h(
         'div',
         null,
-        h('b', { class: 'small' }, D.CAST[s.who].name + ' · ' + D.CAST[s.who].role),
+        h(
+          'b',
+          { class: 'small' },
+          D.CAST[s.who].name + ' · ' + D.CAST[s.who].role + (A.mentorNote ? A.mentorNote(s.who) : ''),
+        ),
         h('p', null, '“' + s.say + '”'),
       ),
     );

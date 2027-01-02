@@ -6,3 +6,7 @@ window.DESK_CONFIG = {
   supabaseUrl: "https://YOUR-PROJECT-REF.supabase.co",
   supabaseKey: "sb_publishable_REPLACE_ME"
 };
+
+// Who answers a store that needs help with the app: the same public address as on the website. Every "Email us" in the
+// app reads it from here (trial.js). Leave it empty and nothing is offered.
+window.APP_HELP = { email: '' };
