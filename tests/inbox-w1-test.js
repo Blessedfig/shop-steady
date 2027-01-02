@@ -31,7 +31,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.fill('textarea[name=left]', 'Two boxes still in the back');
   await page.click('main form button[type=submit]'); await page.waitForTimeout(700);
   let t = await txt();
-  ok(/Your note for the next shift/.test(t) && /Waiting/.test(t), 'the writer sees their note waiting on Today');
+  ok(/Your note for the next shift/.test(t) && /Nobody has tapped Got it yet\. It stays at the top of their Today until they do\./.test(t), 'the writer sees their note waiting on Today');
   ok(!/From the last shift/.test(t), 'the writer is not asked to tap Got it on their own note');
   await as('staff', '#/home');
   const top = await page.evaluate(() => { const m = document.querySelector('main .view') || document.querySelector('main'); const ho = m.querySelector('.card.handoff'); if (!ho) return null;

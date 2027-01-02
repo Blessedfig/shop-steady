@@ -79,7 +79,9 @@ const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DA
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
     await page.evaluate(inv => { const s = SSApp.state(); s.tier = 'owner'; s.inv[s.site] = inv; SSApp.save(true); location.hash = '#/fast'; }, INV);
-    await page.getByLabel('What do they want').fill('after god one through two and ready player one by january 15 for Pat');
+    // six weeks out from today: a fixed date here came too close, and no seller could make it
+    const by = new Date(Date.now() + 45 * 864e5).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }).toLowerCase();
+    await page.getByLabel('What do they want').fill('after god one through two and ready player one by ' + by + ' for Pat');
     await page.waitForSelector('.fastsay');
     const txt = () => page.locator('main').innerText();
     let t = await txt();
