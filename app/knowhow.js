@@ -594,7 +594,7 @@
         a.off ? null : h('button',{class:'btn sm'+(yn ? ' ghost' : ''),type:'button',onclick:() => { form.hidden = false; box.focus(); }}, yn ? 'Reply in words' : 'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
           A.undoToast('Marked done.', () => { delete a.done; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }, 15000, 'Undo'); }},'Done'),
-        A.viewOn('teach') && !a.off ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
+        A.viewOn('teach') && !a.off && !a.hurt ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
       form);
   }
   // fixw35 (anchor 23, a11): an ask taken back today (Undo on Need a decision?) stays in the list struck through, with no
@@ -604,15 +604,16 @@
       h('s',null, '“'+a.q.replace(/^TODAY: /,'')+'”'), ' ', h('span',{class:'chip grey'},'Taken back: nothing to do')))) : null; };
   function askedCard(all){
     const l = openAsks(), oks = [A.okRows, A.drawerOKRows, A.teamOKRows].flatMap(f => (f ? f() : [])); if (!l.length && !oks.length && !all) return null;
-    l.sort((x, y) => urgentQ(y) - urgentQ(x));
-    const shown = all ? l : l.slice(0, 3);
+    l.sort((x, y) => !!y.hurt - !!x.hurt || urgentQ(y) - urgentQ(x)); // someone hurt comes before everything
+    const hurt = l.filter(a => a.hurt), calm = l.filter(a => !a.hurt), shown = all ? calm : calm.slice(0, Math.max(0, 3 - hurt.length)); // someone hurt: above the rest of the card
     return h('section',{class:'card askedcard','aria-label':'Asked of you'},
       h('h2',null, '✋ Asked of you ('+(l.length + oks.length)+')'),
       // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
+      hurt.length ? h('ul',{class:'asklist askhurt'}, hurt.map(askRow)) : null,
       oks.length ? [h('p',{class:'small'}, h('b',null,'A clock time, a drawer or a team change, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
       l.length ? h('p',{class:'small muted teach'}, 'Staff questions, time fixes and time-off asks. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions and time-off asks show here and at the top of Today.'),
       h('ul',{class:'asklist'}, shown.map(askRow)), backRows(), ownFixLine(),
-      !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
+      !all && l.length > shown.length + hurt.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
   // Wave 2 (zv265): with nothing waiting the card was gone, and a manager could not find where staff questions land.
   // Wave 6 (zv302 #2, council r124 B12): the empty line was folded under More on Today, so "nothing waiting" looked the

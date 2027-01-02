@@ -423,6 +423,7 @@
   // Who this person is and which areas their login may send. Asked once the connection works; if the app opened
   // offline (a reload with no wifi), it asks again before the first save goes out, so nothing waits for a reload.
   let ready = false;
+  let unsureView = false;
   const ROLEKEY = 'shop-steady-role'; // last level the database gave this device's person, for opening offline
   async function init(){
     let r; try { r = await sb.rpc('my_role'); } catch(e){ r = {error:e}; }
@@ -430,6 +431,7 @@
       // offline: keep the level the database gave this person last time on this device, else staff screens
       let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)){ last = x.role; if (x.id && !A.myPay) A.myPay = {id:x.id}; if (x.name && !A.myName) A.myName = x.name; } } catch(e){} // pass 2 (p05): who this login is (id and name only, never the pay), so Home keeps their clock card
       A.myRole = last || 'staff';
+      if (!last && A.state().tier !== 'staff') unsureView = true;
       if (!last) toast('Could not check your access level yet. Showing staff screens until it connects.');
       applyRole(); throw r.error;
     }
@@ -439,6 +441,10 @@
     let before = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)) before = x.role; } catch(e){}
     try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role})); } catch(e){}
     // nothing private stays on a staff phone (only when the database really says staff, not on a network error)
+    // moved up (an owner again): the screen stayed on the old level's view, with no way to tell
+    // (the same after a slow first check of the level, which shows staff screens until it is known)
+    if ((unsureView && A.state().tier === 'staff' || before && (RANK[role] || 1) > (RANK[before] || 1) && A.state().tier === before) && !A.state().tapId) A.state().tier = role;
+    unsureView = false;
     const S = A.state(), off = role === 'owner' ? [] : role === 'manager' ? OWNER_ONLY.slice() : PRIVATE.concat(OWNER_ONLY);
     // Moved to a lower level since last time: also what this level reads without costs or other people's hours (it loads
     // again, masked), unless a change of their own is still waiting in it; and the facts, sales and photos kept here.
@@ -632,6 +638,14 @@
     if (main && !main.dataset.keepinvite){ main.dataset.keepinvite = '1'; new MutationObserver(putKept).observe(main, {childList:true}); }
     c.scrollIntoView({block:'nearest'}); return c;
   }
+  // Round 4 (omar): Team still said "Owner" after a login was changed to manager here. The same person's card follows: the
+  // one with this email, else the one with this name at the old level; for an owner (often no email on the card), else the
+  // one owner card that is nobody else's. Which login it was is kept with pay, so changing it back finds the card again.
+  function teamLevel(m, to, all){ const st = A.state(), pay = (st.pay = st.pay || {}).people = (st.pay.people || {}), em = String(m.email).toLowerCase(), others = (all || []).filter(x => x.email !== m.email);
+    const mail = p => { const e = pay[p.id] || {}; return String(e.email || e.loginOf || '').toLowerCase(); }, one = L => (L.length === 1 ? L[0] : null);
+    Object.values((st.shifts && st.shifts.team) || {}).forEach(L => { const on = (L || []).filter(p => !p.left), free = on.filter(p => !mail(p) && p.tier === m.role);
+      const p = on.find(x => mail(x) === em) || one(free.filter(x => m.name && A.samePerson(x.n, m.name))) || (m.role === 'owner' ? one(free.filter(x => !others.some(o => o.name && A.samePerson(x.n, o.name)))) : null);
+      if (p && p.tier !== to){ p.tier = to; delete p.role; if (!mail(p)) (pay[p.id] = pay[p.id] || {}).loginOf = em; } }); A.save(); }
   // A removed login: mark the person it was linked to on Team, so their leaving checklist ticks "Turn off their login".
   function loginOff(email){ try { const st = A.state(), pay = (st.pay && st.pay.people) || {}, em = String(email).toLowerCase(), d = A.isoDay(new Date());
     Object.values((st.shifts && st.shifts.team) || {}).forEach(L => (L || []).forEach(p => { const e = pay[p.id] || {};
@@ -654,7 +668,12 @@
   // owner; a manager's new device reads it from the record.
   const WASOWN = () => 'stube-was-owner:'+((window.STUBE && window.STUBE.code) || '')+':'+String(A.myEmail || '').toLowerCase(), lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
   A.roleNote = () => { if (A.demo || !A.myEmail || !A.myRole || (A.whoNow && A.whoNow())) return null; const k = WASOWN();
-    if (A.myRole === 'owner'){ if (lsGet(k) !== 'owner') lsSet(k, 'owner'); return null; }
+    if (A.myRole === 'owner'){ if (lsGet(k) !== 'owner') lsSet(k, 'owner');
+      // made an owner again after losing it: say so, once (round 4, omar)
+      const mine = ((((A.state() || {}).pay || {}).setLog) || []).filter(x => x && x.login && isMe(x.login)), up = mine[mine.length - 1];
+      if (!up || up.now !== 'owner' || up.was === 'owner' || !mine.some(x => x.was === 'owner') || lsGet(k+':back') === up.at || Date.now() - Date.parse(up.at) > 14*864e5) return null;
+      return h('div',{class:'card soft rolenote',role:'note'}, h('h2',null,'You are an owner here again'), h('p',null, (up.by ? up.by+' changed it on '+day(up.at)+'.' : 'Another owner changed it.')+' You see everything again, and nothing was lost.'),
+        h('button',{class:'btn sm',type:'button',onclick:() => { lsSet(k+':back', up.at); A.route(); }},'Got it')); }
     const e = ((((A.state() || {}).pay || {}).setLog) || []).filter(x => x && x.was === 'owner' && isMe(x.login) && x.now !== 'owner').pop(), seen = lsGet(k);
     if (seen !== 'owner' && !(e && seen !== e.at)) return null;
     return h('div',{class:'card soft rolenote',role:'note'}, h('h2',null,'You are now '+(NAMES()[A.myRole] || A.myRole)+' here, not an owner'),
@@ -716,6 +735,7 @@
             if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1){ sel.value = m.role; return toast('The store always needs an owner. Make someone else the owner first.'); }
             if (m.role === 'owner' && !confirm(levelSay(m, to))){ sel.value = m.role; return toast('Nothing changed.'); }
             const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:to, p_name:m.name}); if (!error) ownLog({href:'#/logins', login:m.email, was:m.role, now:to, t:(m.name || m.email)+'\'s sign-in: '+(NAMES()[m.role] || m.role)+' → '+(NAMES()[to] || to)});
+            if (!error) teamLevel(m, to, data);
             toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');

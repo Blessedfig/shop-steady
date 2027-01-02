@@ -267,7 +267,7 @@
     // Wave 7 (zv306 #1, zv314 #3): the owner's "From your team" line and, back after 2+ days, "Changes while you were away"
     // fixp8 (p19): the owner's inbox counts in one line (glance.js A.inboxLine); fixp9: From your team folded into it
     const tops = () => { if (isOwner()){ add(A.inboxLine && A.inboxLine()); add(A.changesLine && A.changesLine()); }
-      if (A.roleNote) add(A.roleNote()); if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); // Dec 27 (a09): a schedule change told in the app
+      if (A.roleNote) add(A.roleNote()); if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); if (A.recapPeople) add(A.recapPeople()); // Dec 27 (a09): a schedule change told in the app
       if (isOwner() && A.drawerTop && (drawerUp = A.drawerTop())) add(drawerUp); }; // w28 (a05): 2+ worked days with no drawer count (till.js)
     let drawerUp = null;
     add(seeAs()); // fixp1: the demo's first card (in place of Connect Shopify)

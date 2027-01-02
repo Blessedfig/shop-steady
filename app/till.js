@@ -274,6 +274,11 @@
     }
   }; // counting takes a while: keep them tapped in
   const isMgr = () => MGR.includes(actor().tier);
+  // The list steps that counting here ticks. Some kinds of store just say "Count the drawer" (sky: it stayed open all night).
+  const COUNT_STEP = {
+    open: /drawer in|count .*\bin\b|^count (the |your )?(cash )?(drawer|till|register)\b(?! out)/i,
+    close: /drawer out|count .*\bout\b|^count (the |your )?(cash )?(drawer|till|register)\b(?! in)/i,
+  };
   const canSet = () => isMgr() && !A.lowLogin(); // reviews and drawer settings: the tablet's own login can't save them
   // Anchor 11 (a08): a manager's drawer note goes to the owner, not "the manager" (themselves)
   const noteFor = () =>
@@ -1286,7 +1291,7 @@
                     const t = S().till;
                     t.paperCloses = t.paperCloses || [];
                     t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site });
-                    if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                    if (A.autoTick) A.autoTick('close', COUNT_STEP.close, me.n);
                     A.save();
                     e.target.disabled = true;
                     e.target.textContent =
@@ -1329,7 +1334,7 @@
                       const t = S().till;
                       t.paperCloses = t.paperCloses || [];
                       t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
-                      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                      if (A.autoTick) A.autoTick('close', COUNT_STEP.close, me.n);
                       A.save();
                       e.target.disabled = true;
                       e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
@@ -1768,7 +1773,7 @@
               inJust = { id: st.sessions[st.sessions.length - 1].id, at: Date.now() };
               outJumped = true;
               // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
-              if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
+              if (A.autoTick) A.autoTick('open', COUNT_STEP.open, me.n);
               dropDraft(inDraft);
               A.save();
               toast(
@@ -2339,7 +2344,7 @@
             st.floatAt = o.closeAt; // everything was counted, the money left behind too
             dropDraft('ss-till-out-' + o.id);
             justFinished = o.id;
-            if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+            if (A.autoTick) A.autoTick('close', COUNT_STEP.close, me.n);
             // leave the float for the next shift; the rest goes to the safe in a deposit envelope
             o.left = Math.min(tot, floatOf(st));
             o.toSafe = r2(tot - o.left);
@@ -2928,7 +2933,7 @@
       st.sessions.push(o);
       if (later.length) st.outLater = (st.outLater || []).filter(x => !later.includes(x));
       justFinished = o.id;
-      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+      if (A.autoTick) A.autoTick('close', COUNT_STEP.close, me.n);
       A.save();
       A.route();
     });
