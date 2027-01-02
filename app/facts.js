@@ -538,6 +538,7 @@
       }
       if (Object.getPrototypeOf(x) !== Object.prototype) return x;
       for (const k of Object.keys(x)){ if (['wi', 'id', 'href', 'art', 'match', 'url'].includes(k) || k === 'src' && typeof x[k] === 'string') continue;
+        if (k === 'numbers' && /S-211/.test(JSON.stringify(x[k]))) continue; // A.resaleLesson puts this state's rate in as it is shown (sitcom.js)
         const d = Object.getOwnPropertyDescriptor(x, k); if (!d || d.get || !d.writable) continue;
         const v = fix(x[k], ['steps', 'items', 'simple', 'guided'].includes(k)); if (v !== x[k]) put(x, k, v === gone ? Array.isArray(x[k]) ? [] : '' : v); }
       // an item whose own words are all gone goes with them, and a heading with nothing left under it
