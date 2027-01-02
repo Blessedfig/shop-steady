@@ -241,7 +241,9 @@ const SETTINGS = ['allow', 'float', 'cap', 'mode'];
   // ---------- E ----------
   const openDrawer = m => ({ id: 's1', site: 'main', who: 'Lee Park', inAt: ago(m), inTotal: 350, inWant: 150, inCount: { b20: 14 }, events: [], sales: null, refunds: null });
   await fresh('lee@t.local', { float: 150, cap: 300, allow: 5, sessions: [openDrawer(5)] });
-  t = await go('#/till');
+  await go('#/till');
+  await x.wait('text', 'Typed it wrong?'); // a slow machine: the drawer may still be on its way
+  t = await text();
   ok(/Typed it wrong\? Recount \(until /.test(t), 'E. within 15 minutes: a recount, with the time it ends');
   await fresh('lee@t.local', { float: 150, cap: 300, allow: 5, sessions: [openDrawer(360)] });
   t = await go('#/till');
