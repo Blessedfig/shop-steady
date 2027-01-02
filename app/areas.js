@@ -276,6 +276,7 @@
     const osFirst = isOwner() && A.books && A.books.notOpenYet && A.books.notOpenYet() && A.openShopCard ? A.openShopCard(true) : null;
     add(osFirst);
     tops();
+    if (!osFirst) add(A.sellBtn && A.sellBtn()); // round 4 (lena 047): this app is the register, and it was under Money > More (register.js)
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
     // fixp5 (p11): not open yet: the opening path is the one "Start here"; app setup waits as a quiet link

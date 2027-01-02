@@ -29,6 +29,25 @@
   // Stock with no cost counts as $0 in what the stock is worth. Said beside that number. (Consigned stock isn't yours.)
   A.noCostSay = list => { const n = list.filter(it => +it.have > 0 && (it.cost == null || it.cost === '') && it.src !== 'consign').length;
     return !n ? '' : n === 1 ? '1 item has no cost, so it counts as $0.' : n+' items have no cost, so they count as $0.'; };
+  // Round 4 (lena 028, 030): the count can be put right by hand where the app keeps it (no Shopify), by a manager or the
+  // owner. Each change keeps who, when, and why on the item (the newest 10).
+  const WHYS = ['Counted again', 'Found more', 'Broken or damaged', 'Lost or stolen', 'Used or given away', 'Was typed wrong'];
+  const canSet = () => !!(A.ownCounts && A.ownCounts()) && ['manager', 'owner'].includes(S().tier);
+  A.stockLog = (it, was, why) => { it.log = (it.log || []).concat({at:new Date().toISOString(), by:A.me ? A.me() : '', from:was, to:+it.have || 0, why}).slice(-10); };
+  let setting = null; // the item whose count (or price) is open
+  function setCard(it){
+    const money2 = {type:'number', step:'0.01', min:'0', inputmode:'decimal', style:'max-width:9em'}, n = h('input',{type:'number', min:'0', step:'1', inputmode:'numeric', value:String(+it.have || 0), style:'max-width:7em'}), why = h('select',null, h('option',{value:''},'Pick one'), WHYS.map(w => h('option',null,w))), price = h('input',Object.assign({value:+it.price > 0 ? String(it.price) : ''}, money2));
+    const save = e => { e.preventDefault(); const to = Math.round(+n.value), was = +it.have || 0, p = price.value === '' ? null : Math.round(+price.value * 100) / 100;
+      if (n.value === '' || !(to >= 0)){ n.focus(); return toast('Type how many you have.'); }
+      if (to !== was && !why.value){ why.focus(); return toast('Pick why the count changes.'); }
+      if (to !== was){ it.have = to; delete it.uncounted; A.stockLog(it, was, why.value); }
+      it.price = p; setting = null; A.save(); A.route(); toast(it.t + ' saved'); };
+    const L = (it.log || []).slice().reverse();
+    return h('form',{class:'card soft grid stockset', onsubmit:save}, h('h2',null, it.t), h('label',{class:'f'}, 'How many you have now', n), h('label',{class:'f'}, 'If the count changes, why?', why), h('label',{class:'f'}, 'Selling price ($)', price),
+      h('div',{class:'row'}, h('button',{class:'btn', type:'submit'}, 'Save'), h('button',{class:'btn quiet', type:'button', onclick:() => { setting = null; A.route(); }}, 'Close')),
+      L.length ? h('details',{class:'small'}, h('summary',null,'Changes to this count'), h('ul',{class:'list'}, L.map(x => h('li',null, A.fmtTime(x.at) + ': ' + x.from + ' → ' + x.to + ', ' + x.why + (x.by ? ' (' + x.by + ')' : ''))))) : null);
+  }
+  const openSet = it => { setting = it.sku || it.isbn; A.route(); const c = document.querySelector('.stockset'); if (c){ c.scrollIntoView({block:'center'}); c.querySelector('input').focus({preventScroll:true}); } };
   let look = ''; // what is typed in the stock search: a redraw (a sync landing) keeps it
   // Consignment: what the store owes the consignor for a sale (split = consignor share).
   const owed = (it, salePrice) => +(salePrice * (it.split || 0)).toFixed(2);
@@ -39,18 +58,21 @@
     const box = (n, lab, at) => h('label',{class:'f'}, lab, h('input', Object.assign({name:n}, at)));
     const num = {type:'number', step:'0.01', min:'0', inputmode:'decimal', style:'max-width:9em'};
     f.append(h('h3',null,'Add a product'), box('t', 'Name', {type:'text', maxlength:'120', required:true}),
+      box('have', 'How many you have now', Object.assign({}, num, {step:'1', inputmode:'numeric'})),
       box('cost', 'What it costs you ($)', num), box('price', 'Price ($)', Object.assign({required:true}, num)),
-      h('label',{class:'f'}, 'Taxed?', h('select',{name:'tax'}, h('option',{value:'y'},'Yes, charge sales tax'), h('option',{value:'n'},'No sales tax on it'))),
+      h('label',{class:'f', hidden:A.salesTax && A.salesTax() === 0}, 'Taxed?', h('select',{name:'tax'}, h('option',{value:'y'},'Yes, charge sales tax'), h('option',{value:'n'},'No sales tax on it'))),
       h('button',{class:'btn', type:'submit'}, 'Add'));
     f.addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(f), t = String(fd.get('t') || '').trim(), price = +fd.get('price'), cost = fd.get('cost');
       if (!t) return toast('Type the name.'); if (!(price >= 0)) return toast('Type the price.');
-      const it = {sku:'P' + Date.now().toString(36).toUpperCase(), t:t.slice(0, 120), cat:'', have:0, min:0, sold30:0, cost:cost === '' ? null : Math.max(0, +cost || 0), price:Math.round(price * 100) / 100, vendor:'', lead:0, src:'stock'};
+      const it = {sku:'P' + Date.now().toString(36).toUpperCase(), t:t.slice(0, 120), cat:'', have:Math.max(0, Math.round(+fd.get('have') || 0)), min:0, sold30:0, cost:cost === '' ? null : Math.max(0, +cost || 0), price:Math.round(price * 100) / 100, vendor:'', lead:0, src:'stock'};
       if (fd.get('tax') === 'n') it.tax = false;
+      if (it.have) A.stockLog(it, 0, 'Typed when added');
       items().push(it); A.save(); toast(t + ' added'); A.route(); });
     return f;
   }
   function inventory(v){
     v.append(head('Stock · '+A.site().name, 'Inventory and reorders', 'What you have, what is running low, and a suggested order per vendor.'+(A.demo ? ' Demo: made-up stock.' : '')));
+    if (A.stockCosts) A.stockCosts();
     const days = S().cover || 14;
     const list = items();
     // A real store with nothing in yet: no wall of zeros, just what fills it (the card above, fillin.js) and the
@@ -74,9 +96,9 @@
 
     const tb = h('tbody');
     list.forEach(it => tb.append(h('tr',null,
-      h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, [it.a, it.isbn ? 'ISBN '+it.isbn : it.sku, it.tax === false ? 'no sales tax' : ''].filter(Boolean).join(' · '), it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
+      h('td',null, canSet() ? h('button',{class:'linkbtn stockname', style:'text-align:left;padding-left:0', type:'button', onclick:() => openSet(it)}, h('b',null,it.t)) : h('b',null,it.t), h('div',{class:'small muted'}, [it.a, it.isbn ? 'ISBN '+it.isbn : it.sku, it.tax === false ? 'no sales tax' : ''].filter(Boolean).join(' · '), it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
       h('td',null, h('span',{class:'chip '+(it.src==='consign'?'amber':it.src==='used'?'grey':'')}, {stock:'New',used:'Used',consign:'Consignment',supply:'Supply'}[it.src]||it.src)),
-      h('td',null, A.notCounted(it) ? h('span',{class:'muted'},'not counted') : String(it.have), isLow(it) ? h('span',{class:'chip amber'},'low') : null),
+      h('td',null, A.notCounted(it) ? h('span',{class:'muted'},'not counted') : String(it.have), isLow(it) ? h('span',{class:'chip amber'},'low') : null, canSet() ? h('button',{class:'linkbtn small', type:'button', 'aria-label':'Change the count of ' + it.t, onclick:() => openSet(it)}, 'Change') : null),
       h('td',null, String(reorder(it, days))),
       h('td',null, it.price ? money(it.price) : '—'))));
     // A long list gets a search box. It only hides rows, so what is typed stays put.
@@ -85,7 +107,7 @@
       [...tb.children].forEach((tr, i) => { const it = list[i], t = [it.t, it.a, it.isbn, it.sku, it.barcode, it.cat, it.vendor].join(' ').toLowerCase(); tr.hidden = !ws.every(w => t.includes(w)); if (!tr.hidden) n++; });
       found.textContent = !ws.length ? '' : n ? n+' of '+list.length+' shown' : 'Nothing here matches that.'; };
     if (find){ find.addEventListener('input', () => { look = find.value; sift(); }); if (look) sift(); }
-    v.append(h('div',{class:'card'}, h('h2',null,'Stock'), find ? h('label',{class:'f'}, 'Find an item', find) : null, find ? found : null,
+    v.append(h('div',{class:'card'}, h('h2',null,'Stock'), setting && canSet() && list.find(it => (it.sku || it.isbn) === setting) ? setCard(list.find(it => (it.sku || it.isbn) === setting)) : null, find ? h('label',{class:'f'}, 'Find an item', find) : null, find ? found : null,
       h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Stock table'},
         h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Item'),h('th',null,'Type'),h('th',null,'On hand'),h('th',null,'Suggested order'),h('th',null,'Price'))), tb))));
 

@@ -241,7 +241,7 @@
       else if (o.owe && !o.owe.doneAt && s2 !== 'Not coming' && s2 !== 'Back to stock') delete o.owe;
       (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route(); };
     return h('div',{class:'item'}, h('b',null,o.item),
-      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+SSCustomerOrder.left([o])+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
+      h('span',{class:'small muted'}, (o.hold && !o.ven ? '' : o.ven+' · ')+(o.hold && !(+o.price > 0) ? 'price not set yet' : money(o.price))+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+SSCustomerOrder.left([o])+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
       flag,
       h('div',{class:'row'}, STEPS.filter(s2 => !(o.make && s2 === 'Ordered')).map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, o.make ? ({'To order':'Making','Arrived':'Ready'})[s2] || s2 : s2))),
       OPEN.includes(st) && !o.make ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',

@@ -573,6 +573,15 @@
       row.push(btn('Wrong one: swap it', () => open(swapForm(c, [o])), 'quiet sm'));
     if (it.stage === 'asked' || it.stage === 'ordered')
       row.push(btn('Can’t get it', () => open(cantForm(o)), 'quiet sm'));
+    // round 4 (lena 058): the register in this app, with the right amount, for a store that has no other
+    const ring =
+      it.stage !== 'done' &&
+      A.orderRing &&
+      A.orderRing(
+        c,
+        mates.filter(x => !isOver(x)),
+      );
+    if (ring) row.unshift(ring);
     return row.length ? h('div', { class: 'grid' }, h('div', { class: 'row' }, row), box) : null;
   }
 
@@ -1337,6 +1346,7 @@
               : 'order ' + (orders.length > 1 ? 'them' : 'it')) + '. ',
             h('a', { href: '#/trace' }, 'Go to the list'),
           ),
+          (A.orderRing && A.orderRing(c, orders)) || '',
         ),
       );
       if (W.SSSellers && !orders[0].make) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
@@ -1553,7 +1563,9 @@
               ? h(
                   'p',
                   { class: 'small depositsay' },
-                  "Ring it up too. It counts in today's sales, and cash in the drawer, only once it is rung up. Writing it here doesn't add it.",
+                  A.registerKind && A.registerKind() === 'none'
+                    ? "Save the order, then tap Ring up the deposit. It counts in today's sales once it is rung up."
+                    : "Ring it up too. It counts in today's sales, and cash in the drawer, only once it is rung up. Writing it here doesn't add it.",
                 )
               : null,
             k === 'full' ? h('label', { class: 'f' }, 'Total the register charged $', charged) : null,

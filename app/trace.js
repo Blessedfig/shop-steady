@@ -516,7 +516,7 @@
       moving = r && (r.state === 'shipped' || r.state === 'delivered');
     return [
       ['Asked', true, it.asked],
-      ['Paid', it.paid > 0, ''],
+      [it.paid > 0 && it.price > it.paid ? 'Deposit paid' : 'Paid', it.paid > 0, ''],
       ['Ordered', !it.hold && (at >= 1 || !!r), it.orderedOn || (r && r.date) || ''],
       ['Shipped', !it.hold && (at >= 2 || !!moving), (moving && r.shippedOn) || ''],
       ['Arrived', at >= 2 || !!(r && r.state === 'delivered'), it.hereOn || (r && r.arrivedOn) || ''],

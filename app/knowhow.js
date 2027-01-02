@@ -512,6 +512,7 @@
   // Round 40 (zv192, zv191, zv181; council r83): the Ask box and I need the owner both land here, so the same question
   // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).
   const sameQ = x => String(x || '').replace(/^TODAY: /, '').replace(/[?.!\s]+$/, '').trim().toLowerCase();
+  A.knowSeen = fits => { KH().asks.filter(a => a.site === site() && a.fyi && !a.done && fits(a)).forEach(a => Object.assign(a, {done:'seen', repliedBy:me(), repliedAt:now()})); }; // what the note asked for is done (custmem.js)
   A.knowAsk = (q, more) => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
     if (fixJoin(String(q), more)){ A.save(); return 'joined'; }
     const a = Object.assign({id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()}, more || {}); // more: {off:day, pid} for a day off (shifts.js)

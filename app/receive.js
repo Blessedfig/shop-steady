@@ -152,7 +152,7 @@
           ? 'Counted at the front desk by ' +
             String(x.desk.by || '').replace(' (sample)', '') +
             // fixp2 (p07): a manager reading it is the one who finishes it
-            (can(LEAD) ? ', ready to finish' : ', a manager finishes it')
+            (can(LEAD) ? ', ready to finish' : ', ' + A.whoTexts() + ' finishes it')
           : STATUS[x.status];
     return st + ' · ' + what;
   };
@@ -583,6 +583,8 @@
     };
     // fixp12 (p26): every check-in ends on a Done step: who these books are for
     if (x.status === 'done') v.append(...doneBits(x), ...[ownLine(x)].filter(Boolean));
+    // the clerk counted it: the owner's note says "open it to see who", so who shows now, not only after Check in shipment
+    else if (x.desk && can(MGR) && A.custArrivalCard) v.append(A.custArrivalCard(x.lines, x.id) || '');
     // fixp12 (p26): typed by hand with the number of an order placed in the app: fill in what was ordered
     const ord =
       x.status !== 'done' && !x.lines.some(l => l.qty) && window.SSAllIn && SSAllIn.orderFor
@@ -902,7 +904,7 @@
                     : h('i', null, 'No title or code yet')),
               ),
               !named && l.code && (x.status !== 'done' || can(MGR)) ? titleIn(x, l) : null,
-              h('div', { class: 'small muted' }, [named ? l.code : '', l.a].filter(Boolean).join(' · ')),
+              h('div', { class: 'small muted' }, [named ? realCode(l) : '', l.a].filter(Boolean).join(' · ')),
               chk,
               l.quote ? h('div', { class: 'small muted' }, '“' + l.quote + '”') : null,
             ),
@@ -1016,10 +1018,10 @@
             'p',
             { class: 'small muted' },
             'Short or damaged items: ' +
-              ruleFor(x.ven).name +
-              ' gives you ' +
-              ruleFor(x.ven).days +
-              " days from delivery to report them, so the app sets a claim date. Keep the box and take photos. Damaged stock you can't get credit for can be logged under Tax records as a write-off.",
+              (ruleFor(x.ven).name === 'the vendor'
+                ? 'many vendors want to know within about ' + ruleFor(x.ven).days + ' days of delivery. Check yours.'
+                : ruleFor(x.ven).name + ' gives you ' + ruleFor(x.ven).days + ' days from delivery to report them.') +
+              " The app sets a claim date. Keep the box and take photos. Damaged stock you can't get credit for can be logged under Tax records as a write-off.",
           ),
           h('a', { class: 'btn ghost sm', href: '#/damage/' + x.id }, 'Report damage now'),
           h(
@@ -1044,7 +1046,9 @@
                   'Checked in' +
                     (n
                       ? '. ' +
-                        (can(MGR) ? n + ' for customers: see the top.' : heldSay(n) + ': a manager will text them.')
+                        (can(MGR)
+                          ? n + ' for customers: see the top.'
+                          : heldSay(n) + ': ' + A.whoTexts() + ' will text them.')
                       : ''),
                 );
                 A.route();
@@ -1191,6 +1195,16 @@
   A.claimRule = baseRule;
   // allin.js may wrap A.claimRule so the vendor's own claim window (vendors.claim_days) wins; always read through it.
   const ruleFor = ven => (A.claimRule || baseRule)(ven);
+  // no rule on file and no days typed for this vendor: the five days are ours, so they are never said as the vendor's
+  const noTerms = ven =>
+    ruleFor(ven).id === 'other' &&
+    !(
+      (A.vendorClaims || {})[
+        String(ven || '')
+          .trim()
+          .toLowerCase()
+      ] || {}
+    ).days;
   // priya 058: a box checked in at 9:31 PM had the next day's date (doneAt is a UTC time): read it as the store's day.
   const dayIn = t => (/T/.test(t) ? isoDay(new Date(t)) : String(t).slice(0, 10));
   const deliveredOn = x => dayIn(x.arrivedAt || x.doneAt || x.at || isoDay(new Date()));
@@ -1211,6 +1225,7 @@
   };
   function claimCard(x) {
     const p = problems(x),
+      guess = noTerms(x.ven), // nobody typed this vendor's terms: a safe day, not their rule
       left = Math.round((new Date(x.claimBy + 'T12:00:00') - new Date(isoDay(new Date()) + 'T12:00:00')) / 864e5);
     const card = h(
       'div',
@@ -1244,8 +1259,14 @@
               'span',
               { class: 'chip ' + (left < 0 ? 'red' : left <= 2 ? 'amber' : '') },
               left < 0
-                ? 'Claim date passed ' + A.fmtDate(x.claimBy)
-                : 'Claim by ' + A.fmtDate(x.claimBy) + ' (' + left + ' day' + (left === 1 ? '' : 's') + ' left)',
+                ? (guess ? 'The day to aim for passed: ' : 'Claim date passed ') + A.fmtDate(x.claimBy)
+                : (guess ? 'Aim to tell them by ' : 'Claim by ') +
+                    A.fmtDate(x.claimBy) +
+                    ' (' +
+                    left +
+                    ' day' +
+                    (left === 1 ? '' : 's') +
+                    ' left)',
             ),
           ),
     );
@@ -1458,10 +1479,10 @@
           n +
           ' of the books checked in' +
           (x.ven ? ' from ' + x.ven : '') +
-          ' are held for customers (series holds). A manager: put them on the hold shelf and text them. Open the shipment under Receiving to see who.',
+          ' are held for customers (series holds). Put them on the hold shelf and text them. Open the shipment under Receiving to see who.',
         false,
         false,
-        { fyi: true, quiet: true },
+        { fyi: true, quiet: true, ship: x.id },
       );
     }
     return n;
@@ -1469,8 +1490,9 @@
   function doneBits(x) {
     const c = x.lines.reduce((a, l) => a + Math.max(0, (l.got || 0) - (l.bad || 0)), 0),
       mgr = can(MGR),
-      card = mgr && A.custArrivalCard ? A.custArrivalCard(x.lines) : null,
+      card = mgr && A.custArrivalCard ? A.custArrivalCard(x.lines, x.id) : null,
       n = !mgr && A.custHeldIn ? A.custHeldIn(x.lines) : 0,
+      told = A.custToldIn ? A.custToldIn(x.lines) : '',
       today = x.doneAt && isoDay(new Date(x.doneAt)) === isoDay(new Date());
     return [
       h(
@@ -1482,13 +1504,16 @@
               'p',
               { class: 'msg small cihold', role: 'status' },
               heldSay(n) +
-                ': a manager will text them. Set ' +
-                (n === 1 ? 'it' : 'them') +
-                ' aside for the hold shelf.',
+                '. Put ' +
+                (n === 1 ? 'it in a pile of its own: ' : 'them in a pile of their own: ') +
+                A.whoTexts() +
+                ' will text them.',
             )
-          : !card && today
-            ? h('p', { class: 'small muted' }, 'No series hold or "tell me when it\'s in" matches these.')
-            : null,
+          : told
+            ? h('p', { class: 'msg small citold' }, told)
+            : !card && today
+              ? h('p', { class: 'small muted' }, 'No series hold or "tell me when it\'s in" matches these.')
+              : null,
       ),
       card,
     ].filter(Boolean);
@@ -1499,10 +1524,12 @@
   // difference, never twice. With Shopify nothing happens here: counts live there.
   const ownCounts = () => !!(A.usesShopify && !A.usesShopify()) || !!(A.ownStock && A.ownStock());
   const goodOf = l => Math.max(0, (l.got || 0) - (l.bad || 0));
+  // an order typed by name keeps a made-up key (t:pine hollow candle) as its code: for the app, never for people
+  const realCode = l => (/^t:/i.test(l.code || '') ? '' : norm(l.code));
   function ownItem(l) {
     if (!ownCounts()) return null;
     const inv = (S().inv || {})[S().site] || [],
-      c = norm(l.code),
+      c = realCode(l),
       low = t =>
         String(t || '')
           .trim()
@@ -1514,25 +1541,73 @@
       null
     );
   }
-  // A line that matched nothing when the box was checked in stays out (l.notIn): the item may be added by hand later,
-  // with its count typed, and a fix here must not add it again.
-  function ownSync(x, first) {
+  // Round 4 (lena 025, 030): "22 good copies checked in", then "Not in Inventory, so not counted", and nowhere to type
+  // the count. What came in is now added to Inventory with its name, cost and good count, and the register finds it.
+  function ownAdd(x, l, i) {
+    const t = String(l.t || realCode(l)).trim();
+    if (!t) return null;
+    const s = S(),
+      inv = ((s.inv = s.inv || {})[s.site] = s.inv[s.site] || []),
+      c = realCode(l),
+      it = {
+        sku: c || 'P' + (Date.now() + i).toString(36).toUpperCase(),
+        t: t.slice(0, 120),
+        a: l.a || '',
+        cat: '',
+        have: 0,
+        min: 0,
+        sold30: 0,
+        cost: l.cost == null ? null : l.cost,
+        price: +l.price > 0 ? +l.price : null,
+        vendor: x.ven && x.ven !== 'Box with no order yet' ? x.ven : '',
+        lead: 0,
+        src: 'stock',
+        at: isoDay(new Date()),
+        ship: x.id,
+      };
+    if (/^97[89]\d{10}$/.test(c)) it.isbn = c;
+    inv.push(it);
+    return it;
+  }
+  // l.notIn: a line from before Round 4 that matched nothing and was left out. Its item may have been added by hand with
+  // its count typed, so it only goes in when someone taps Add on the shipment.
+  function ownSync(x) {
     if (!x.ownStock || x.status !== 'done') return;
-    x.lines.forEach(l => {
-      const it = l.notIn ? null : ownItem(l),
-        move = goodOf(l) - (l.inStock || 0);
-      if (first && !it && goodOf(l)) l.notIn = true;
-      if (!it || !move) return;
-      it.have = Math.max(0, (+it.have || 0) + move);
+    x.lines.forEach((l, i) => {
+      const move = goodOf(l) - (l.inStock || 0);
+      if (l.notIn || !move) return;
+      const it = ownItem(l) || (move > 0 ? ownAdd(x, l, i) : null);
+      if (!it) return;
+      const was = +it.have || 0;
+      it.have = Math.max(0, was + move);
       if ((it.cost == null || it.cost === '') && l.cost != null) it.cost = l.cost;
+      if (A.stockLog) A.stockLog(it, was, l.inStock == null ? 'Delivery checked in' : 'Delivery corrected');
       l.inStock = goodOf(l);
       l.stocked = isoDay(new Date());
     });
   }
+  // A clerk's screen never gets what things cost, so an item made by their check-in has none. The next manager or owner
+  // who opens Inventory fills it in from the shipment.
+  A.stockCosts = () => {
+    if (!can(MGR) || !ownCounts()) return;
+    const made = ((S().inv || {})[S().site] || []).filter(i => i.ship && (i.cost == null || i.cost === ''));
+    let n = 0;
+    made.forEach(i => {
+      const x = R().find(y => y.id === i.ship),
+        l = x && x.lines.find(y => y.inStock && y.cost != null && ownItem(y) === i);
+      if (!l) return;
+      i.cost = l.cost;
+      n++;
+    });
+    if (n) A.save();
+  };
+  A.ownCounts = ownCounts;
   function ownLine(x) {
     if (!x.ownStock) return null;
     const n = x.lines.reduce((a, l) => a + (l.inStock || 0), 0),
-      not = x.lines.filter(l => goodOf(l) > 0 && !l.inStock);
+      not = x.lines.filter(l => goodOf(l) > 0 && !l.inStock),
+      fresh = ((S().inv || {})[S().site] || []).filter(i => i.ship === x.id && !(+i.price > 0)),
+      names = L => L.map(i => i.t).join(', ');
     return h(
       'div',
       { class: 'card ownadded' },
@@ -1544,15 +1619,41 @@
             'If you fix Received or Damaged below, the count follows.',
           )
         : null,
+      fresh.length && can(MGR)
+        ? h(
+            'p',
+            null,
+            'No selling price yet: ' +
+              names(fresh) +
+              '. Set ' +
+              (fresh.length === 1 ? 'it' : 'them') +
+              ' in Inventory.',
+          )
+        : null,
       not.length
         ? h(
             'p',
             null,
-            'Not in Inventory, so not counted: ' +
+            'Not counted in Inventory: ' +
               not.map(l => (l.t || l.code || 'an item') + ' ×' + goodOf(l)).join(', ') +
-              '. Add ' +
-              (not.length === 1 ? 'it' : 'them') +
-              ' there with how many you have.',
+              '. ',
+            not.every(l => l.t || l.code)
+              ? h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => {
+                      not.forEach(l => delete l.notIn);
+                      ownSync(x);
+                      A.save();
+                      A.route();
+                      toast('Added to Inventory');
+                    },
+                  },
+                  'Add to the count',
+                )
+              : 'Type a name on the line first.',
           )
         : null,
       h('a', { class: 'small', href: '#/inventory' }, 'See Inventory ›'),
@@ -1564,7 +1665,7 @@
     x.status = 'done';
     x.doneAt = new Date().toISOString();
     x.doneBy = A.me();
-    ownSync(x, true);
+    ownSync(x);
     {
       const p = problems(x);
       if (p.short || p.bad || p.extra) x.claimBy = claimDue(x);
@@ -1836,8 +1937,7 @@
                   'Arrived ' +
                     A.fmtDate(deliveredOn(x)) +
                     ' · ' +
-                    ruleFor(x.ven).name +
-                    ' window: report by ' +
+                    (noTerms(x.ven) ? 'aim to report by ' : ruleFor(x.ven).name + ' window: report by ') +
                     A.fmtDate(due) +
                     (left < 0 ? ' (passed)' : ' (' + left + ' day' + (left === 1 ? '' : 's') + ' left)'),
                 ),
@@ -2292,10 +2392,10 @@
             style: 'white-space:normal;line-height:1.3',
           },
           left < 0
-            ? r.name + "'s window closed " + A.fmtDate(due) + '. Ask anyway: they can grant an extension.'
-            : 'Report to ' +
-                r.name +
-                ' by ' +
+            ? (noTerms(x.ven) ? 'The day to aim for was ' : r.name + "'s window closed ") +
+                A.fmtDate(due) +
+                '. Ask anyway: they can grant an extension.'
+            : (noTerms(x.ven) ? 'Aim to tell the vendor by ' : 'Report to ' + r.name + ' by ') +
                 A.fmtDate(due) +
                 ' (' +
                 left +

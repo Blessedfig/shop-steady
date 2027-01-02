@@ -46,7 +46,7 @@
     if (share.length){ const off = r2(d - share.reduce((a, b) => a + b, 0)); share[share.length - 1] = r2(share[share.length - 1] + off); } // pennies land on the last line
     const taxable = exempt ? 0 : r2(lines.reduce((t, l, i) => t + (l.tax === false ? 0 : l.qty * l.price - share[i]), 0));
     const tax = r2(taxable * (Number(rate) || 0) / 100);
-    const items = lines.reduce((t, l) => t + l.qty, 0);
+    const items = lines.reduce((t, l) => t + (l.price < 0 ? 0 : l.qty), 0); // a deposit taken off is not an item
     return {sub, disc:d, share, taxable, tax, total:r2(sub - d + tax), items};
   }
   // Quick cash buttons: exact, the next dollar, and the next $5, $10, $20, $50, $100 above the total.
@@ -69,7 +69,7 @@
   function makeSale(cart, rate, pay, who, when, no){
     const d = when instanceof Date ? when : new Date(), t = totals(cart.lines, rate, cart.disc, cart.exempt);
     const lines = cart.lines.filter(l => l.qty > 0).map((l, i) => ({code:l.code || '', t:String(l.t || '').trim().slice(0, 120) || 'Item', qty:l.qty, price:r2(l.price),
-      tax:l.tax !== false, off:t.share[i], cost:l.cost == null ? null : r2(l.cost), stock:!!l.stock, back:0}));
+      tax:l.tax !== false, off:t.share[i], cost:l.cost == null ? null : r2(l.cost), stock:!!l.stock, back:0, ...(l.dep ? {dep:true} : {})}));
     const method = PAY.includes(pay.method) ? pay.method : 'Other';
     const p = {method, amt:t.total}; if (method === 'Cash' && pay.tendered != null){ p.tendered = r2(pay.tendered); p.change = change(t.total, p.tendered); }
     if (pay.ref) p.ref = String(pay.ref).trim().slice(0, 40);
@@ -209,8 +209,11 @@
   A.registerDays = site => { const st = ((S().register || {}).sites || {})[site], out = {};
     Object.entries((st && st.days) || {}).forEach(([d, t]) => { if (!t.orders && !t.refunded) return;
       const p = t.pay || {}; out[d] = {total:r2(t.sales + t.tax), refunds:t.refunded, tax:r2(t.tax - (t.refundTax || 0)), cash:p.Cash || 0, card:p.Card || 0, rung:true};
-      if (t.untaxed > 0) out[d].untaxed = t.untaxed; });
+      if (t.untaxed) out[d].untaxed = t.untaxed; });
     return out; };
+  // Deposits rung up in [from, to), less the ones taken off when the rest was rung: money in, but nothing sold yet, so
+  // Money's item-cost estimate leaves them out (daysales.js itemGuess).
+  A.registerDeposits = (from, to, site) => r2(((((S().register || {}).sites || {})[site || S().site] || {}).sales || []).reduce((t, s) => t + (s.voided || s.day < from || s.day >= to ? 0 : s.lines.reduce((a, l) => a + (l.dep ? (l.qty - (l.back || 0)) * l.price : 0), 0)), 0));
   A.serviceKind = () => SERVICE_KINDS.includes(A.site().type);
   A.registerCash = (from, to) => kind() === 'none' ? cashBetween(R().sales, from, to) : null;
 
@@ -268,12 +271,48 @@
   // ---------- Ring up a sale ----------
   let cart = null, done = null;
   const blank = () => ({lines:[], disc:null, exempt:false, exemptWhy:''});
+  // ---------- a customer's order, rung up here (round 4, lena 058 to 063) ----------
+  // The deposit, then the rest: the order says what is owed, the sale says it was paid, and each is linked to the other.
+  // A deposit is rung with no tax. The rest is the whole price with its tax, less the deposit, so $75 with $30 down is
+  // $30 one day and $45 (plus the tax on $75) the other. o.rung = [{no, amt, k, was, at, by}]; o.rungOk: rung up before.
+  const sumRung = o => r2((o.rung || []).reduce((t, x) => t + (+x.amt || 0), 0));
+  // the ordered thing on the stock list, once it came in: its price for a series hold, and the count the sale takes it off
+  const itemOf = o => { const t = String(o.item || '').trim().toLowerCase(), ib = (t.match(/97[89]\d{10}/) || [])[0]; return o.make ? null : inv().find(i => String(i.t || '').trim().toLowerCase() === t || (ib && i.isbn === ib)) || null; };
+  A.holdPrice = o => { if (o.hold && !(+o.price > 0)){ const i = itemOf(o); if (i && +i.price > 0) o.price = r2(i.price); } return o; };
+  function orderDue(o){
+    if (!o || kind() !== 'none' || !A.viewOn('sell') || ['Back to stock', 'Not coming'].includes(o.status)) return null;
+    const it = itemOf(A.holdPrice(o)), price = r2(o.price), paid = r2(o.paid), rung = sumRung(o), open = o.rungOk ? 0 : r2(paid - rung), name = String(o.item || 'Order').trim().slice(0, 90), line = (t, p, more) => Object.assign({code:'', t, qty:1, price:p, tax:false, cost:0, stock:false, oid:o.id}, more);
+    const whole = off => [line(name, price, Object.assign({tax:!it || it.tax !== false, cost:+o.cost > 0 ? +o.cost : it && +it.cost > 0 ? +it.cost : null}, it && (it.isbn || it.sku) ? {code:it.isbn || it.sku, stock:true} : null))].concat(off > 0 ? line('Deposit already paid', -off, {dep:true}) : []);
+    if (paid > 0 && open > 0 && !(price > 0 && paid >= price)) return {k:'dep', amt:open, open, lines:[line('Deposit: ' + name, open, {dep:true})]};
+    if (!(price > 0)) return null;
+    if (open > 0) return {k:'all', amt:r2(price - rung), open, lines:whole(rung)};
+    return paid < price ? {k:paid ? 'rest' : 'all', amt:r2(price - paid), open:0, lines:whole(paid)} : null;
+  }
+  function ringOrder(c, L){
+    done = null; cart = cart || blank(); const ids = L.map(x => x.o.id);
+    cart.orders = (cart.orders || []).filter(x => !ids.includes(x.id)); cart.lines = cart.lines.filter(l => !l.oid || !ids.includes(l.oid));
+    L.forEach(({o, d}) => { cart.lines.push(...d.lines); cart.orders.push({cust:c.id, id:o.id, k:d.k, amt:d.amt}); }); location.hash = '#/sell';
+  }
+  const custOf = id => ((((S().people || {}).customers || {})[S().site]) || []).find(c => c.id === id), orderOf = x => ((custOf(x.cust) || {}).orders || []).find(o => o.id === x.id);
+  function orderPaid(s, refs){ (refs || []).forEach(x => { const o = orderOf(x); if (!o) return;
+    (o.rung = o.rung || []).push({no:s.no, amt:x.amt, k:x.k, was:+o.paid || 0, at:s.at, by:s.who}); if (x.k !== 'dep') o.paid = r2(o.price); (s.orders = s.orders || []).push({cust:x.cust, id:x.id}); }); }
+  function orderUnpaid(s){ (s.orders || []).forEach(x => { const o = orderOf(x), e = o && (o.rung || []).find(y => y.no === s.no); if (!e) return;
+    o.rung = o.rung.filter(y => y !== e); o.paid = e.k !== 'dep' && e.was < r2(o.price) ? e.was : o.rungOk ? Math.max(0, r2(o.paid - e.amt)) : sumRung(o); }); }
+  // The button an order carries on Where is it? and Customer pickup. Nothing where another register rings sales up.
+  // os: one order, or the items taken together (each keeps its own price and share of the deposit).
+  A.orderRing = (c, os, again) => { const L = [].concat(os).map(o => ({o, d:orderDue(o)})).filter(x => x.d); if (!L.length) return null;
+    const all = k => L.every(x => x.d.k === k), t = money(totals(L.flatMap(x => x.d.lines), rate() || 0).total), what = L.length > 1 ? L.length + ' items' : L[0].o.item || 'order', open = r2(L.reduce((n, x) => n + x.d.open, 0));
+    const say = all('dep') ? 'Ring up the ' + t + ' deposit' : all('rest') ? 'Ring up the rest: ' + t : 'Ring up ' + t, draw = again || A.route;
+    return h('span',{class:'row orderring'}, h('button',{class:'btn sm', type:'button', onclick:() => ringOrder(c, L)}, '🧾 ' + say, L.length > 1 ? ' (' + what + ')' : '', h('span',{class:'sr'}, ', ' + what + ', for ' + c.n)),
+      open ? h('button',{class:'linkbtn small', type:'button', onclick:() => { const M = L.filter(x => x.d.open).map(x => x.o); M.forEach(o => { o.rungOk = {at:new Date().toISOString(), by:who()}; }); A.save(); draw();
+        A.undoToast(money(open) + ' marked as rung up before.', () => { M.forEach(o => { delete o.rungOk; }); A.save(); draw(); }); }}, 'Already rung up') : null); };
+
   function addItem(it){
     cart = cart || blank();
     const code = it.isbn || it.sku || '';
     const same = code && cart.lines.find(l => l.code === code);
     if (same) same.qty++;
-    else cart.lines.push({code, t:it.t, qty:1, price:Number(it.price) || 0, tax:it.tax !== false && !/gift card/i.test(it.cat || ''), cost:it.cost == null ? null : it.cost, stock:true});
+    else cart.lines.push({code, t:it.t, qty:1, price:Number(it.price) || 0, tax:it.tax !== false && !/gift card/i.test(it.cat || ''), cost:it.cost == null ? null : it.cost, stock:true, ask:!(Number(it.price) > 0)});
   }
   function sell(v){
     done = done && Date.now() - done.at < 10 * 60000 ? done : null;
@@ -288,7 +327,7 @@
     // find
     const res = h('div',{class:'grid'}), q = h('input',{type:'search', placeholder:'Scan, or type a title or barcode', autocomplete:'off', 'aria-label':'Find an item', style:'min-height:44px'});
     const show = list => { res.textContent = ''; list.forEach(it => res.append(h('button',{class:'btn quiet', type:'button', style:'justify-content:space-between;min-height:44px', onclick:() => { addItem(it); A.route(); }},
-      h('span',null, it.t + (it.a ? ' · ' + it.a : '')), h('b',null, money(Number(it.price) || 0) + (it.have != null && !(A.notCounted && A.notCounted(it)) ? '  (' + it.have + ' here)' : ''))))); };
+      h('span',null, it.t + (it.a ? ' · ' + it.a : '')), h('b',null, (Number(it.price) > 0 ? money(Number(it.price)) : 'No price yet') + (it.have != null && !(A.notCounted && A.notCounted(it)) ? '  (' + it.have + ' here)' : ''))))); };
     q.addEventListener('input', () => show(find(sellable(), q.value)));
     q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const hit = find(sellable(), q.value); if (hit.length === 1){ addItem(hit[0]); A.route(); } else if (!hit.length) toast('Not in Inventory. Add it as a one-off line below.'); } });
     if (A.scanner) A.scanner.listen(q, code => { const hit = find(sellable(), code); if (hit.length){ addItem(hit[0]); A.route(); } else { toast('Not in Inventory: ' + code + '. Add it as a one-off line.'); if (A.scanner.beep) A.scanner.beep(false); } });
@@ -303,7 +342,7 @@
     v.append(h('div',{class:'card grid'}, q, cam, res,
       h('details',{open:A.serviceKind() ? '' : null}, h('summary',null, A.serviceKind() ? 'A service, or something not in Inventory' : 'Something not in Inventory'),
         h('div',{class:'row'}, ot, op, h('button',{class:'btn quiet', type:'button', onclick:addOne}, 'Add')),
-        h('label',{class:'small', style:'display:block'}, osv, ' Service (not taxed)'))));
+        tr === 0 ? null : h('label',{class:'small', style:'display:block'}, osv, ' Service (not taxed)'))));
 
     // the cart
     const c = h('div',{class:'card'});
@@ -313,8 +352,10 @@
     cart.lines.forEach((l, i) => {
       const qb = (d, lab) => h('button',{class:'btn quiet sm', type:'button', 'aria-label':lab + ' ' + l.t, style:'min-width:44px;min-height:44px', onclick:() => { l.qty += d; if (l.qty <= 0) cart.lines.splice(i, 1); A.route(); }}, d > 0 ? '+' : '−');
       c.append(h('div',{class:'row', style:'justify-content:space-between;border-top:1px solid var(--line,#ddd);padding:.3rem 0'},
-        h('span',null, l.t, l.stock ? (l.tax ? '' : h('span',{class:'small muted'}, ' · no tax'))
+        h('span',null, l.t, tr === 0 || l.dep ? '' : l.stock ? (l.tax ? '' : h('span',{class:'small muted'}, ' · no tax'))
           : h('button',{class:'linkbtn small', type:'button', 'aria-label':l.t + (l.tax ? ': taxed. Tap to make it a service with no tax' : ': service, not taxed. Tap to tax it'), onclick:() => { l.tax = !l.tax; A.route(); }}, l.tax ? ' · taxed' : ' · service, no tax')),
+        l.ask ? askPrice(l) : null,
+        l.oid ? h('span',{class:'row'}, h('button',{class:'linkbtn small', type:'button', 'aria-label':'Take the order off this sale: ' + l.t, onclick:() => { cart.lines = cart.lines.filter(x => x.oid !== l.oid); cart.orders = (cart.orders || []).filter(x => x.id !== l.oid); A.route(); }}, l.price < 0 ? '' : 'Take off'), h('span',{style:'min-width:5.5em;text-align:right'}, money(l.price))) :
         h('span',{class:'row'}, qb(-1, 'One less'), h('b',null, String(l.qty)), qb(1, 'One more'), h('span',{style:'min-width:5.5em;text-align:right'}, money(r2(l.qty * l.price))))));
     });
     if (cart.lines.length){
@@ -335,16 +376,19 @@
         h('tr',null, h('td',null, h('b',null,'Total')), h('td',{style:'text-align:right'}, h('b',{style:'font-size:1.6rem'}, money(t.total)))))));
     }
     v.append(c);
-    if (cart.lines.length) v.append(payCard(t));
+    if (cart.lines.some(l => l.ask)) v.append(h('p',{class:'msg'}, 'Type the price first, then take the payment.')); else if (cart.lines.length) v.append(payCard(t));
     if (cart.lines.length) v.append(h('p',null, h('button',{class:'linkbtn small', type:'button', onclick:() => { cart = blank(); A.route(); }}, 'Clear this sale')));
     setTimeout(() => { if (document.activeElement === document.body || !document.activeElement) q.focus(); }, 0);
   }
 
+  // an item that came in with no selling price (receive.js): asked here, never sold for $0
+  function askPrice(l){ const p = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', placeholder:'Price', 'aria-label':'Price of ' + l.t, style:'max-width:7em'});
+    p.addEventListener('change', () => { const n = num(p.value); if (!(n > 0)) return; l.price = r2(n); delete l.ask; A.route(); }); return p; }
   function payCard(t){
     const c = h('div',{class:'card grid'}, h('h2',null,'Take payment'));
     const finish = pay => {
       const st = R(), s = makeSale(cart, rate() || 0, pay, who(), new Date(), receiptNo(st.sales));
-      st.sales.push(s); moveStock(sellable(), s.lines, -1); trim(st); remember(s.day); A.save();
+      st.sales.push(s); moveStock(sellable(), s.lines, -1); orderPaid(s, cart.orders); trim(st); remember(s.day); A.save();
       cart = null; done = {sale:s, at:Date.now()}; A.route();
     };
     // cash
@@ -378,6 +422,8 @@
     v.append(h('div',{class:'row'}, big('Next customer', {onclick:() => { done = null; A.route(); }}),
       h('button',{class:'btn quiet', type:'button', onclick:() => printReceipt(s)}, '🖨️ Print receipt'),
       h('button',{class:'btn quiet', type:'button', onclick:e => A.copy(receiptText(s, store()), e.target)}, 'Copy receipt to text or email')));
+    (s.orders || []).forEach(x => { const o = orderOf(x), c = custOf(x.cust); if (!o) return; const left = orderDue(o);
+      v.append(h('p',{class:'card soft'}, '✓ ' + c.n + "'s order: " + o.item + ' is marked paid' + (left ? ' ' + money(o.paid) + (+o.price > 0 ? ' of ' + money(o.price) : '') : ' in full') + '. ', h('a',{href:'#/pickup', onclick:() => { A.pickupFind = c.n; }}, 'See it in Customer pickup ›'))); });
     v.append(h('pre',{class:'card small', style:'white-space:pre-wrap'}, receiptText(s, store())));
   }
 
@@ -439,6 +485,7 @@
         const backLines = s.lines.map((l, i) => Object.assign({}, l, {qty:Math.min(p[i] || 0, lf[i])}));
         const r = applyRefund(s, p, method.value, who(), why.value); if (!r) return;
         if (shelf.checked) moveStock(sellable(), backLines, 1);
+        if (!left(s).some(x => x > 0)) orderUnpaid(s);
         remember(dayOf(new Date(r.at))); A.save(); open = s.id;
         toast('Give back ' + money(r.amt) + (r.method === 'Card' ? ' on ' + (R().set.reader || 'the card reader') + ' (use its Refund button)' : ' as ' + r.method) + '.'); A.route();
       }}, 'Record the return'));
@@ -447,7 +494,7 @@
   }
   function voidSale(s){
     if (!confirm('Void ' + s.no + ' for ' + money(s.total) + '? Give the money back the way it was paid (' + s.pay.method + '). The items go back on the shelf.')) return;
-    s.voided = {at:new Date().toISOString(), who:who()}; moveStock(sellable(), s.lines, 1); remember(s.day); A.save(); toast('Voided. Give back ' + money(s.total) + ' as ' + s.pay.method + '.'); A.route();
+    s.voided = {at:new Date().toISOString(), who:who()}; moveStock(sellable(), s.lines, 1); orderUnpaid(s); remember(s.day); A.save(); toast('Voided. Give back ' + money(s.total) + ' as ' + s.pay.method + '.'); A.route();
   }
 
   A.register({id:'register', name:'Your register', what:'Pick which system rings up sales here: Shopify POS, Square, another register, or none (ring sales in this app).', tiers:['owner'],
@@ -459,6 +506,7 @@
   // One "Ring up a sale" button on Home: this screen for a store with no register, the register's own steps for the rest.
   if (A.tileGate) { A.tileGate.sell = () => kind() === 'none'; A.tileGate.ringup = () => kind() !== 'none';
     A.tileGate.posguide = () => kind() === 'shopify'; } // wave 4 (zv279): no Shopify guide for a Square or other register
+  A.sellBtn = () => kind() === 'none' && A.viewOn('sell') ? h('p',{class:'sellbtn'}, big('🧾 Ring up a sale', {onclick:() => { location.hash = '#/sell'; }})) : null; // Today, above everything else
   // Owner home: until a register is picked, one card asks (stores already on Shopify can just tap Shopify).
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => rank() >= 4 && A.viewOn('register') && !R().set.kind ? [{t:'Pick where your sales ring up (Shopify, Square, another register, or this app)', href:'#/register', area:'money'}] : []);
   A.ownerHooks.push(v => { if (R().set.kind || window.SSAreas || !A.viewOn('register')) return;
