@@ -119,7 +119,9 @@ let fails = 0; const ok = (c, m, got) => { console.log((c ? 'PASS ' : 'FAIL ') +
     await page.getByRole('button', { name: 'Check in shipment' }).click(); await page.waitForTimeout(300); t = await main(); ok(/Told (Ana and Bo|Bo and Ana), Jan 4/.test(t) && !/No series hold/.test(t), 'Told Ana and Bo, Jan 4', t);
   });
   await step('the clerk hands it over', async () => {
-    await ev(() => { SSApp.state().tier = 'staff'; SSApp.save(true); }); await go('#/pickup'); await page.getByLabel('Customer name or phone').fill('Ana'); await page.waitForTimeout(200); let t = await main();
+    await ev(() => { SSApp.state().tier = 'staff'; SSApp.save(true); }); await go('#/pickup'); await page.getByLabel('Customer name or phone').fill(''); await page.waitForTimeout(200); let t = await main(); ok(!/Ana Test|555-0101/.test(t), 'a clerk sees no hold before a name is typed', t);
+    await page.getByLabel('Customer name or phone').fill('a'); await page.waitForTimeout(200); t = await main(); ok(!/Ana Test|Bo Test|555-010/.test(t), 'one letter lists nobody', t);
+    await page.getByLabel('Customer name or phone').fill('Ana'); await page.waitForTimeout(200); t = await main();
     ok(/Saga #73/.test(t) && /3\.99/.test(t) && !/Batman/.test(t), 'Ana: Saga #73, 3.99', t); await shot('s4-pickup');
     await go('#/home'); const q = page.getByRole('textbox', { name: /Ask the app/ }).first(); await q.fill('is there anything held for Ana?'); await q.press('Enter'); await page.waitForTimeout(500); const said = await page.locator('body').innerText(); ok(/Ana Test: Saga #73, \$3\.99 \(here\)/.test(said), 'Ask knows too', said);
     await go('#/pickup'); await page.getByLabel('Customer name or phone').fill('Ana'); await page.waitForTimeout(200);

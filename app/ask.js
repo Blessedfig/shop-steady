@@ -1605,7 +1605,7 @@
 
   const custNames = () => ((S().people || {}).customers || {})[S().site] || [];
   // What is kept or ordered for a customer: saved holds and wants, and special orders where this level sees them
-  function heldFor(name) {
+  function heldByName(name) {
     const ws = low(name)
         .replace(/\b(mr|mrs|ms|miss|dr)\b\.?/g, '')
         .split(/[^a-z'-]+/)
@@ -1631,7 +1631,19 @@
       .forEach(c =>
         (c.orders || [])
           .filter(o => !/picked up|cancel|done|refund/i.test(o.status || ''))
-          .forEach(o => hit.push(c.n + ': ' + o.item + ' (' + String(o.status || '').toLowerCase() + ')')),
+          .forEach(o =>
+            hit.push(
+              c.n +
+                ': ' +
+                o.item +
+                (+o.price > 0 ? ', ' + A.money(+o.price) : '') +
+                (/^arrived|^customer told/i.test(o.status || '')
+                  ? ' (here)'
+                  : o.make
+                    ? ' (making it here)'
+                    : ' (' + String(o.status || 'not ordered yet').toLowerCase() + ')'),
+            ),
+          ),
       );
     return hit;
   }
@@ -3338,9 +3350,9 @@
         !m &&
         /\b(is|are|do|any|got|have)\b/.test(s) &&
         s.match(/\bfor ((?:mr |mrs |ms |miss )?[a-z'-]{3,}(?: [a-z'-]+)?)$/);
-      if ((!m && !(end && heldFor(end[1]).length)) || openTablet()) return null;
+      if ((!m && !(end && heldByName(end[1]).length)) || openTablet()) return null;
       const name = (m || end)[1].trim(),
-        known = heldFor(name),
+        known = heldByName(name),
         cap = new RegExp(
           name
             .split(' ')

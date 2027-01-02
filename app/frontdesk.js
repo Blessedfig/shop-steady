@@ -57,9 +57,11 @@
     let done = null;
     const draw = () => {
       const t = q.value.trim().toLowerCase(), digits = t.replace(/\D/g,'');
-      let list = custs().filter(c => (c.orders||[]).some(o => OPEN.includes(o.status)));
+      // Below manager a series hold shows only under a name that was typed, and one letter never lists people.
+      const lead = ['manager', 'owner'].includes(S().tier), typed = t.length >= 2, openFor = o => OPEN.includes(o.status) && (lead || typed || !o.hold);
+      let list = custs().filter(c => (c.orders||[]).some(openFor));
       // Name, phone, or the book's title (round 3: an order under someone else's name in the household).
-      if (t) list = custs().filter(c => c.n.toLowerCase().includes(t) || (digits.length >= 3 && String(c.phone||'').replace(/\D/g,'').includes(digits))
+      if (t && (lead || typed)) list = custs().filter(c => c.n.toLowerCase().includes(t) || (digits.length >= 3 && String(c.phone||'').replace(/\D/g,'').includes(digits))
         || (t.length >= 3 && (c.orders||[]).some(o => OPEN.includes(o.status) && String(o.item||'').toLowerCase().includes(t))));
       // Saved requests not ordered yet (round 4: a saved order "waits under Customer wants" but Pickup said not found).
       const reqs = savedReqs().filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (digits.length >= 3 && String(x.contact || '').replace(/\D/g,'').includes(digits)));
@@ -70,7 +72,7 @@
       // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
       const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), (done.o && A.orderRing && A.orderRing(done.c, done.o, draw)) || h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
       out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
-        const orders = (c.orders||[]).filter(o => OPEN.includes(o.status));
+        const orders = (c.orders||[]).filter(openFor);
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
           orders.length ? h('div',{class:'list'}, orders.map(o => A.holdPrice ? A.holdPrice(o) : o).map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : o.make ? 'Making it here' : 'Not ordered yet'),
             o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,

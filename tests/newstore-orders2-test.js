@@ -297,7 +297,8 @@ const ok = (c, m) => {
     sent.some(t => /9:45 AM to 4:15 PM/.test(t) && /You work|you work/.test(t)) && sent.some(t => /week of/.test(t)),
     'F. both notes went: ' + sent.join(' | '),
   );
-  ok(!/Not told yet/.test(sch), 'F. Tell everyone sends every shift the card listed');
+  // the chip on a shift stays while that person has no login to read it (round 4); the list of unsent shifts must be empty
+  ok(!/Not told yet: /.test(sch), 'F. Tell everyone sends every shift the card listed');
 
   // ---------- G. reading a Square item file ----------
   const read = await p.evaluate(() => {
