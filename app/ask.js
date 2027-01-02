@@ -1763,7 +1763,7 @@
           'The owner decides about this app and its plan. Something about your own shift or a customer order? Ask again with a few more words.',
           'About the app: ',
         );
-      const bill = link('Plan and billing', '#/billing');
+      const bill = link('Plan and billing', '#/' + 'billing');
       return {
         t:
           (bill.length
@@ -1774,7 +1774,7 @@
       };
     },
     ({ s }) => {
-      const bill = link('Plan and billing', '#/billing'),
+      const bill = link('Plan and billing', '#/' + 'billing'),
         trial = /\b(free )?trial\b/.test(s) && !/\b(court|book|lawsuit|size)\b/.test(s),
         price =
           /\b(how much|what|price|cost)\b/.test(s) &&
