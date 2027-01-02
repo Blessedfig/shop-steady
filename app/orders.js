@@ -332,7 +332,7 @@
   // Round 3: an order typed by hand (keepstock.js) and the order list for customers' holds (series.js) lead this screen,
   // whatever the store sells.
   function ordersPage(v){ const done = ordersView(v), K = window.SSKeep, H = window.SSSeries;
-    v.firstElementChild.after(...[K && K.startCard && K.startCard(), H && H.holdList && H.holdList(), K && K.openCard && K.openCard()].filter(Boolean));
+    (v.querySelector('.head') || v.firstElementChild).after(...[K && K.startCard && K.startCard(), H && H.holdList && H.holdList(), K && K.openCard && K.openCard()].filter(Boolean));
     return done; }
 
   A.register({id:'orders', name:'Orders to vendors', what:'One order per publisher or distributor, built from Title search, with stock per line; send by upload file, email or the vendor’s site, then it waits in Receiving.', tiers:['staff','lead','manager','owner'],

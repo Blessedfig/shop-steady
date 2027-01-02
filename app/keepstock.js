@@ -730,7 +730,8 @@
     );
     if (!n) return '';
     const note = (S().arrivals || []).find(x => x.id === id),
-      ship = (S().receiving || []).find(x => x.id === X.startCheckIn(note, lines, true));
+      shipId = X.startCheckIn(note, lines, true),
+      ship = (S().receiving || []).find(x => x.id === shipId);
     if (ship) {
       ship.eta = o.eta || '';
       ship.lines.forEach((l, i) => (l.cost = lines[i].cost));
@@ -789,9 +790,11 @@
                   maxlength: '120',
                   onchange: e => {
                     const it = stockNamed(e.target.value);
-                    if (mgr && it && it.cost != null && l.cost === '') {
-                      l.cost = String(it.cost);
-                      draw();
+                    // only the cost box: drawing the row again took the cursor out of How many
+                    const box = e.target.closest('.row').querySelector('[name=cost]');
+                    if (box && it && it.cost != null && l.cost === '') {
+                      l.cost = box.value = String(it.cost);
+                      total();
                     }
                   },
                 }),
@@ -821,6 +824,7 @@
                   h(
                     'input',
                     put(l, 'cost', {
+                      name: 'cost',
                       type: 'number',
                       min: '0',
                       step: '0.01',
