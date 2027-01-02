@@ -491,7 +491,7 @@
   A.haveAsOf = rows => { const at = rows.map(x => x.at).filter(Boolean).sort().pop(); if (!at) return ''; const d = new Date(at), old = Date.now() - d > 6 * 36e5;
     return old ? ' (last updated '+A.fmtDate(at.slice(0, 10))+' '+A.clockAt(d)+': it may be out of date)' : ' (as of '+A.clockAt(d)+')'; };
   // Store-type words (Dec 24): read each time, so a store that changes its kind gets its own words
-  Object.defineProperty(A, 'REG_LOOKUP', {configurable:true, get:() => A.words().isBook ? 'On the register: tap Search at the top, type the title, then tap the book: it shows how many are in stock.'
+  Object.defineProperty(A, 'REG_LOOKUP', {configurable:true, get:() => A.registerKind && A.registerKind() === 'none' ? 'Open Ring up a sale and type the '+(A.words().isBook ? 'title' : A.words().name)+': it shows how many are here.' : A.words().isBook ? 'On the register: tap Search at the top, type the title, then tap the book: it shows how many are in stock.'
     : 'On the register: tap Search at the top, type the '+A.words().name+', then tap the '+A.words().thing+': it shows how many are in stock.'});
   A.haveLine = it => it.t+(it.a ? ' · '+it.a : '')+': '+((+it.have || 0) > 0 ? (+it.have)+' in stock' : '0 in stock on the list: check the shelf once')+(it.cat ? ' · '+it.cat : '')+(it.price ? ' · '+A.money(+it.price) : '');
   function haveBox(){

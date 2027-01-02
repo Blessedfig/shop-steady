@@ -177,6 +177,13 @@
   // fixp4 (p10): with the app's gift card list on, the credit is made here (Make the store credit), so the register
   // never also says "give them a gift card": one credit, not two
   const appCr = () => !!(A.giftRefundBtn && A.viewOn && A.viewOn('gift'));
+  // A store that rings up in this app has no register to go to: the return is made on the receipt here, by a manager or the
+  // owner (Sales and returns). Everyone else is told who does it.
+  const ringsHere = () => !!A.registerKind && A.registerKind() === 'none';
+  const appRet = (lead, credit) => h('p',{class:'small regsteps ownret'}, h('b',null, lead+' '),
+    A.RANK[S().tier] >= A.RANK.manager ? [h('a',{href:'#/receipts'},'Sales and returns'), ': open the receipt, pick what comes back'+(credit ? ', set "Refund to" to Store credit' : '')+' and tap Record the return. ']
+      : 'Ask a manager or the owner to open the receipt in this app (Sales and returns) and record the return. ',
+    credit && appCr() ? 'No receipt to find? Put the item back in stock. Then make the store credit in this app.' : 'No receipt to find? Put the item back in stock and write why in the note.');
   const crReg = v => appCr() ? 'store credit (no sale to find? Just put the item back in stock). Then tap Make the store credit below: no gift card on the register' : 'store credit or a gift card (no sale to find? '+giftSay(v)+')';
   const retNow = x => h('p',{class:'small regsteps retnow'}, h('b',null,'Now in '+(A.regApp ? A.regApp() : 'your register')+': '),
     'Orders → find the sale → Return → '+(x.how === 'full' ? TENDER[x.paid] || 'the way they paid' : crReg(x.amt))+'.');
@@ -366,7 +373,7 @@
         h('div',{class:'msg'}, h('b',null, full ? 'Full refund, '+({cash:'in cash', card:'back to their card', gift:'back to the gift card or store credit'}[q.paid] || 'the way they paid')+upto+'. ' : gift ? 'Store credit'+upto+', or swap it for another '+(book ? 'book' : 'item')+'. ' : 'Store credit'+upto+'. '),
         full ? (fit.except && !ban ? 'First check the store rule above: some things get no refund. ' : '')+'Then check the amount above against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'),
-        cash ? h('p',{class:'msg warn cashfetch'}, h('b',null, cash)) : '', how(st.v)),
+        cash ? h('p',{class:'msg warn cashfetch'}, h('b',null, cash)) : '', ringsHere() ? appRet('Once Check says yes:', st.v !== 'full') : how(st.v)),
         // fixp15 (p32 #6): out of the fold, and I need the owner opens with the ask written
         full ? '' : h('p',{class:'small nocredit'}, 'They won\'t take store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', isOwner() || !A.needOwnerDraft
           ? h('a',{href:'#/needowner'},'I need the owner') : h('button',{class:'linkbtn',type:'button',onclick:() => A.needOwnerDraft('A customer won\'t take store credit for a return'+(q.rec === 'no' ? ' (no receipt)' : '')+'. They want their money back. What should I do?')},'I need the owner'), '.'));
@@ -481,7 +488,7 @@
           const reg = key === 'discount' && A.discountSteps ? h('div',{class:'discsteps'}, h('b',null,'On the register:'), h('ol',{class:'gsteps'}, A.discountSteps().map(t => h('li',null, t.replace('the number (for 10% off, type 10)', v)))), h('p',{class:'small muted'}, 'Checked against Shopify Help on '+A.fmtDate(A.discountChecked())+'.')) : '';
           // fixw34 (anchor 22, a11): this is the one box after a yes. It says where to do the return ("Orders" read as
           // part of this app), and a cash refund that waits for a manager while nobody is here gets a way to reach the owner.
-          const rs = key === 'refund' && entry.how !== 'ask' && !(A.giftMadeFor && A.giftMadeFor(entry)) ? retNow(entry) : null /* fixp3 (p06): store credit made: no register steps */, alone = key === 'refund' ? cashAlone(entry) : null;
+          const rs = key === 'refund' && entry.how !== 'ask' && !(A.giftMadeFor && A.giftMadeFor(entry)) ? (ringsHere() ? appRet('Now in this app:', entry.how !== 'full') : retNow(entry)) : null /* fixp3 (p06): store credit made: no register steps */, alone = key === 'refund' ? cashAlone(entry) : null;
           return out.replaceChildren(h('div',{class:'msg'}, h('b',null,yes), entry.res && !heldCash(entry) ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', key === 'refund' ? heldLine(entry, showRes) || '' : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, rs, alone, key === 'refund' && entry.how === 'credit' && A.giftRefundBtn ? A.giftRefundBtn(entry) : null, nextRet(entry.how === 'credit' && appCr() && +entry.amt > 0 && !A.giftMadeFor(entry)), undo)); } // feature 3: Make the store credit (gift.js)
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         // Anchor 4 (a11): after the send, say when it went and where the owner's answer will show (right here)

@@ -8368,6 +8368,15 @@
           h('a', { href: '#/receipts' }, 'Sales and returns'),
         ),
       );
+    // Priya (Jan 1 2027) couldn't tell whether a deposit taken today belongs in today's sales
+    if (A.viewOn('wantbook') || A.viewOn('pickup'))
+      note.append(
+        h(
+          'p',
+          { class: 'small muted depositday' },
+          'A customer deposit counts on the day it is rung up. The rest counts on the day they pay it.',
+        ),
+      );
     // fixw35 (a04, a06): the "so far today" line goes under the form, so the boxes never move when it comes in late
     // or goes away on another day (a total landed in Tips)
     const so = h('div');
