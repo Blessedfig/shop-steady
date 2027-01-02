@@ -54,7 +54,7 @@
     if (out.meal && (cats || []).includes('Meals (business)')) out.cat = 'Meals (business)';
     const d = String(o.date || '');
     if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T12:00:00'))) {
-      const t = today || new Date().toISOString().slice(0, 10),
+      const t = today || A.isoDay(new Date()),
         age = (new Date(t + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5;
       if (age < -1)
         out.problems.push({
@@ -249,7 +249,7 @@
   // (kept on this device for the month) or, for the owner, from Finish setup's key check. Expenses then says
   // "Photo kept as proof" instead of promising to read it.
   const OFFKEY = 'shop-steady-rr-off',
-    ym = () => new Date().toISOString().slice(0, 7);
+    ym = () => A.isoDay(new Date()).slice(0, 7);
   const off = () => {
     try {
       return localStorage.getItem(OFFKEY) === ym();

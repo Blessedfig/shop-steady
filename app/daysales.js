@@ -139,13 +139,15 @@
       hit = shopCache[key];
     if (hit && Date.now() - hit.at < 120000) return hit.out; // Money's card and headline ask at the same moment
     try {
-      const r = await A.sb
-        .from('shopify_order_lines')
-        .select('day,net')
-        .gte('day', from)
-        .lt('day', to)
-        .eq('cancelled', false)
-        .limit(20000);
+      const r = await A.allRows(() =>
+        A.sb
+          .from('shopify_order_lines')
+          .select('day,net')
+          .gte('day', from)
+          .lt('day', to)
+          .eq('cancelled', false)
+          .order('line_id'),
+      );
       if (r.error) return out;
       (r.data || []).forEach(x => {
         out.days.add(String(x.day).slice(0, 10));
@@ -1075,6 +1077,7 @@
                 ]
               : '',
           ),
+          gapLine(m.from.slice(0, 7), null, cat => /rent|mortgage/i.test(cat) && m.rent) || '',
           // anchor 15 (a03, a04): a bill paid in one month for another says where it counts
           ...(m.moved || [])
             .slice(0, 2)
@@ -1204,12 +1207,23 @@
   A.monthClosed = d => (d && isOwner() ? closedOf()[String(d).slice(0, 7)] || null : null);
   A.closedWarn = d => {
     const c = A.monthClosed(d);
-    return c ? monthName(c.month) + ' is closed. Changing it changes what your accountant has.' : '';
+    if (c) return monthName(c.month) + ' is closed. Changing it changes what your accountant has.';
+    const y = oldYear(d);
+    return y ? 'This is in ' + y + ', a year that is over. Changing it changes your ' + y + ' tax numbers.' : '';
   };
   // w36 (a07): a save into a closed month asks first, in the page (go: save; the box goes on Cancel), and the change is
   // kept on the close (closed[month].changed [{at, amt, what}]) so the Close card says the download is out of date
+  // The year run: last October's payroll could be changed in April with no word, and 2026's profit moved with it. A year
+  // gone by asks the same way once its books are likely with the accountant: from February, or its return is in.
+  const oldYear = d => {
+    const y = +String(d || '').slice(0, 4),
+      t = today();
+    return isOwner() && y > 2000 && y < +t.slice(0, 4) && (t >= y + 1 + '-02-01' || (A.books && A.books.filedYes && A.books.filedYes(y)))
+      ? y
+      : 0;
+  };
   A.closedAsk = (d, go) => {
-    const c = A.monthClosed(d);
+    const c = A.monthClosed(d) || oldYear(d);
     if (!c) return null;
     const box = h(
       'div',
@@ -1464,6 +1478,48 @@
       .filter(c => c && p[1].has(c) && !now.has(c) && !NOT_USUAL.includes(c) && !skip.includes(c))
       .map(c => ({ cat: c, months: prev.map(mk => monthName(mk).slice(0, 3)) }));
   }
+  // The year run: January's rent was never logged, and only Close January said so. Money, Tax year and the Weekly
+  // summary showed a January $1,800 better than it was. One line for a month that is over: what is usually logged and is
+  // not, about how much, Add it, or Not this month. null when nothing is missing. only: these kinds of cost only.
+  function gapLine(k, only, had) {
+    if (k >= today().slice(0, 7)) return null;
+    const site = S().site,
+      p1 = addDays(k + '-01', -1).slice(0, 7),
+      um = usualMissing(k).filter(x => (!only || only.test(x.cat)) && !(had && had(x.cat)));
+    if (!um.length) return null;
+    const amt = cat =>
+      r2(
+        (S().exp || [])
+          .filter(x => x.site === site && x.cat === cat && String(x.date).slice(0, 7) === p1)
+          .reduce((a, x) => a + (+x.amt || 0), 0),
+      );
+    const last = addDays(addDays(k + '-28', 4).slice(0, 8) + '01', -1),
+      add = cat => () => {
+        try {
+          sessionStorage.setItem('ss-exp-prefill', JSON.stringify({ date: last, cat }));
+        } catch (e) {}
+      },
+      skip = cat => () => {
+        const d = dutyD();
+        d.closeSkip = d.closeSkip || {};
+        d.closeSkip[k] = (d.closeSkip[k] || []).concat([cat]);
+        A.save();
+        A.route();
+      };
+    return h(
+      'p',
+      { class: 'small msg warn usualgap', 'data-month': k },
+      h('b', null, 'Not logged for ' + monthName(k) + ': '),
+      um.map((x, i) => [
+        i ? '; ' : '',
+        x.cat + (amt(x.cat) >= 1 ? ' (' + money(amt(x.cat)) + ' in ' + monthName(p1) + ')' : '') + ' ',
+        h('a', { href: '#/expenses', onclick: add(x.cat) }, 'Add it'),
+        ' or ',
+        h('button', { class: 'linkbtn small', type: 'button', onclick: skip(x.cat) }, 'Not this month'),
+      ]),
+      '. Until then the month looks better than it was.',
+    );
+  }
   // Shipments checked in that month with a cost, and no Inventory purchases expense for them
   function stockUnpaid(from, to) {
     const site = S().site,
@@ -1473,7 +1529,7 @@
       .filter(x => x.site === site && x.status === 'done')
       .map(x => ({
         x,
-        d: String(x.docDate || x.arrivedAt || x.doneAt || x.at || '').slice(0, 10),
+        d: A.dayOf(x.docDate || x.arrivedAt || x.doneAt || x.at),
         amt: r2(
           (x.lines || []).reduce((a, l) => a + (l.qty || l.got || 0) * (l.cost || 0), 0) +
             (x.charges || []).reduce((a, c) => a + (c.amount || 0), 0),
@@ -2890,7 +2946,7 @@
       (typed('2000-01-01', addDays(today(), 1), S().site).find(x => x.via !== 'import') || {}).d,
       ...stPaid()
         .filter(x => !x.before && x.at)
-        .map(x => x.at.slice(0, 10)),
+        .map(x => A.dayOf(x.at)),
       today(),
     ]
       .filter(Boolean)
@@ -2905,7 +2961,7 @@
   const paidAt = () =>
     stPaid()
       .filter(x => !x.before && x.at)
-      .map(x => x.at.slice(0, 10))
+      .map(x => A.dayOf(x.at))
       .sort()[0] || '';
   // w30 (a07): a line left "Don't know yet" in "Some" stays not answered (rec.unk: its period starts)
   // fixw36: a month left "Don't know yet" keeps the quarter holding it not answered too
@@ -8476,6 +8532,7 @@
   A.daySales = {
     typed,
     linesOf,
+    gapLine,
     evLines,
     // the event's "Type the fair's sales ›" opens Today's sales on a new line for it (placePre, this device)
     placeFor: (d, p, ev) => (placePre = { site: S().site, d, p: String(p || '').slice(0, 60), ev, at: Date.now() }),

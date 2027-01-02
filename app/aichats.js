@@ -214,7 +214,7 @@
     return h('div',{class:'card grid'},
       h('h2',null, kind === 'town' ? '🗺️ Town notes' : '💡 Ideas'),
       h('p',{class:'small muted'}, kind === 'town' ? 'Slow seasons, events, local rules and people worth knowing. What will sell shows them.' : 'Things to try someday, with where they came from.'),
-      mine.length ? h('ul',{class:'plain grid'}, mine.map(x => h('li',{class:'row between'}, h('span',null, x.t, h('span',{class:'small muted'}, ' · ' + (x.from && x.from !== 'typed' ? 'from ' + x.from : 'added ' + A.fmtDate(x.at.slice(0, 10))))),
+      mine.length ? h('ul',{class:'plain grid'}, mine.map(x => h('li',{class:'row between'}, h('span',null, x.t, h('span',{class:'small muted'}, ' · ' + (x.from && x.from !== 'typed' ? 'from ' + x.from : 'added ' + A.fmtDate(A.dayOf(x.at))))),
         at('manager') ? h('button',{class:'linkbtn small', type:'button', 'aria-label':'Remove', onclick:() => { const i = L.indexOf(x); if (i >= 0) L.splice(i, 1); A.save(); A.route(); }}, 'Remove') : null))) : h('p',{class:'small'}, 'Nothing yet.'),
       at('manager') ? h('div',{class:'row'}, inp, h('button',{class:'btn sm', type:'button', onclick:add}, 'Add')) : null);
   }

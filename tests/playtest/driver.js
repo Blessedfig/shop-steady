@@ -8,12 +8,20 @@
 // Data: local Postgres from tests/data-safety/db.sh (database per persona, see run.sh). Never live data.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '../..');
+const ROOT = process.env.YEAR_APP || path.resolve(__dirname, '../..'); // YEAR_APP: play another copy of the app
 const PERSONAS = require('./personas.js');
 const id = process.argv[2]; let P = PERSONAS[id];
 if (!P) { console.error('unknown persona ' + id + '; one of: ' + Object.keys(PERSONAS).join(', ')); process.exit(1); }
 process.env.PGDATABASE = process.env.PGDATABASE || P.db || 'pt_' + id;
+// A persona in the year-long store (tests/year): the day comes from that store's made-up clock, shared by every device and
+// the database, and moves when the year moves.
+const YEAR = P.year ? (P.yearDir || process.env.YEAR_DIR || '/var/tmp/stube-year') : '';
+if (YEAR) process.env.STUBE_PORT = process.env.STUBE_PORT || fs.readFileSync(YEAR + '/port', 'utf8').trim();
 const B = require('../data-safety/bridge.js');
+let yearOff = null; // milliseconds between the made-up day and the real one
+const yearNow = () => Date.now() + yearOff;
+async function yearSync(){ const o = Math.round(parseFloat(fs.readFileSync(YEAR + '/clock', 'utf8')) * 1000); if (o === yearOff) return; const first = yearOff === null; yearOff = o; B.world.now = yearNow;
+  if (!first) for (const x of [page, ...Object.values(devs).map(d => d.page)]) if (x) await x.clock.setSystemTime(yearNow()).catch(() => {}); }
 const OUT = path.join(__dirname, 'out', id); fs.mkdirSync(OUT, {recursive:true});
 const PORT = Number(process.env.PT_PORT || P.port);
 const DEVICES = {phone:{mobile:true, viewport:{width:390, height:844}}, tablet:{mobile:true, viewport:{width:820, height:1180}}, laptop:{mobile:false, viewport:{width:1366, height:800}}};
@@ -24,14 +32,16 @@ const log = o => fs.appendFileSync(path.join(OUT, 'steps.jsonl'), JSON.stringify
 const T0 = Date.now(); // when this driver started: the persona's clock runs from P.clock since then
 async function open(fresh){
   if (ctx) await ctx.close().catch(() => {});
-  ctx = await B.newDevice(br, ROOT, P.device.mobile ? {viewport:P.device.viewport, hasTouch:true, isMobile:true, deviceScaleFactor:1} : {viewport:P.device.viewport});
+  if (YEAR) await yearSync();
+  ctx = await B.newDevice(br, ROOT, Object.assign(YEAR ? {timezoneId:'America/Chicago'} : {}, P.device.mobile ? {viewport:P.device.viewport, hasTouch:true, isMobile:true, deviceScaleFactor:1} : {viewport:P.device.viewport}));
   page = await ctx.newPage();
   // A persona with bigText:true reads at the phone's largest text size (about 150%).
   if (P.bigText) await page.addInitScript(() => { const st = () => { const e = document.createElement('style'); e.textContent = 'html{font-size:160% !important}'; document.head.appendChild(e); }; if (document.head) st(); else document.addEventListener('DOMContentLoaded', st); });
   // A persona can start at a time of day (P.clock = 'HH:MM', today): the app's clock starts there and runs on.
   // The clock keeps running across reopen/newdevice (it used to jump back to P.clock, so a punch made "before" now
   // looked like the future: "Clock times have to be for right now", and newer saves looked older).
-  if (P.clock){ const d = new Date(); const [hh, mm] = P.clock.split(':').map(Number); d.setHours(hh, mm, 0, 0); await page.clock.install({time:new Date(+d + (Date.now() - T0))}); }
+  if (YEAR) await page.clock.install({time:yearNow()});
+  else if (P.clock){ const d = new Date(); const [hh, mm] = P.clock.split(':').map(Number); d.setHours(hh, mm, 0, 0); await page.clock.install({time:new Date(+d + (Date.now() - T0))}); }
   page.on('dialog', async d => { errs.push('[browser pop-up ' + d.type() + '] ' + d.message()); log({dialog:d.message()}); d.type() === 'prompt' ? await d.accept(P.promptAnswer || '') : await d.accept(); });
   page.on('pageerror', e => { errs.push('[page error] ' + e.message); });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('[console] ' + m.text().slice(0, 200)); });
@@ -176,7 +186,7 @@ async function run(cmd, args){
       // Round 42 (zv202): a bot sent 4 "type" commands at once; each one's look() renumbered the screen under the
       // others, so counts went into the wrong boxes or vanished, which read as an app redraw. One command at a time.
       queue = queue.then(async () => {
-        let out, a; try { a = JSON.parse(body); n++; out = await run(a.cmd, a.args || []); }
+        let out, a; try { a = JSON.parse(body); n++; if (YEAR) await yearSync(); out = await run(a.cmd, a.args || []); }
         catch(e){ out = 'Could not do that: ' + e.message.split('\n')[0]; }
         if (errs.length) out += '\n(Behind the scenes: ' + errs.slice(0, 5).join(' | ') + ')';
         log({cmd:a && a.cmd, args:a && a.args, hash:await page.evaluate(() => location.hash).catch(() => '?'), errs});

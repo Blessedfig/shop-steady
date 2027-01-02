@@ -141,7 +141,7 @@
     if (!grants.length){ card.append(h('p',{class:'small muted'},'None yet. Follow "Connect it" above.')); return card; }
     const box = h('div',{class:'list'}); card.append(box);
     grants.forEach(g => { const c = g.client || {}, name = c.name || c.client_name || 'An AI app', cid = c.id || c.client_id || g.client_id;
-      box.append(h('div',{class:'item'}, h('b',null, name), g.created_at ? h('span',{class:'small muted'}, 'Since ' + (A.fmtDate ? A.fmtDate(String(g.created_at).slice(0, 10)) : g.created_at)) : null,
+      box.append(h('div',{class:'item'}, h('b',null, name), g.created_at ? h('span',{class:'small muted'}, 'Since ' + (A.fmtDate ? A.fmtDate(A.dayOf(g.created_at)) : g.created_at)) : null,
         h('button',{class:'btn ghost sm',type:'button',onclick:async () => { if (!confirm('Disconnect ' + name + '? It will have to sign in again to read the store.')) return;
           const {error} = await A.sb.auth.oauth.revokeGrant({clientId:cid}); if (error) return toast(error.message); toast('Disconnected'); A.route(); }}, 'Disconnect'))); });
     return card;

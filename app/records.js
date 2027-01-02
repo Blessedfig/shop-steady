@@ -1312,7 +1312,9 @@
   // ---------- business records ----------
   async function loadRecs() {
     if (local()) return (S().ownrec || []).slice();
-    const r = await A.sb.from('owner_records').select('*').order('created_at', { ascending: false }).limit(2000);
+    const r = await A.allRows(() =>
+      A.sb.from('owner_records').select('*').order('created_at', { ascending: false }).order('id'),
+    );
     if (r.error) throw r.error;
     return r.data || [];
   }

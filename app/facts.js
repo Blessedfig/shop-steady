@@ -816,7 +816,7 @@
         // Wave 8 (zv317): book-trade words (SAN, a bookstore example) only for a bookstore
         const book = A.words().isBook, lbl = !book && f.tAny ? f.tAny : f.t, help = !book && f.helpAny ? f.helpAny : f.help;
         card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, lbl), value, act),
-          h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
+          h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(A.dayOf(x.at)) : '',
             u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:y.href}, y.t) : y.t])] : null),
           help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, help) : null, slot)); });
       if (keys.includes('hours.week')) card.append(closedRow(draw));
@@ -846,7 +846,7 @@
   const aiMode = () => { const v = get('ai.help'); return v === 'off' || v === 'own' ? v : 'built'; };
   // The plan pays for the app's AI up to a monthly budget (supabase/functions/_shared/aimeter.mjs). When the server
   // answers "ai-cap" this device remembers it for the rest of the month, so screens go straight to the by-hand way.
-  const month = () => new Date().toISOString().slice(0, 7), CAPKEY = 'shop-steady-ai-cap';
+  const month = () => A.isoDay(new Date()).slice(0, 7), CAPKEY = 'shop-steady-ai-cap';
   const capped = () => { try { return localStorage.getItem(CAPKEY) === month(); } catch(e){ return false; } };
   const noNet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
   A.ai = {

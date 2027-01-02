@@ -259,7 +259,7 @@
                 h(
                   'p',
                   { class: 'small muted' },
-                  'Removed by ' + (x.removed.by || 'someone') + ' on ' + A.fmtDate(String(x.removed.at).slice(0, 10)) + '. ',
+                  'Removed by ' + (x.removed.by || 'someone') + ' on ' + A.fmtDate(A.dayOf(x.removed.at)) + '. ',
                   h(
                     'button',
                     {

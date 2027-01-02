@@ -1374,7 +1374,7 @@
   function feedsInBackground() {
     if (!live() || rank() < 3) return;
     const k = 'ss-feeds-' + (A.state().site || ''),
-      today = new Date().toISOString().slice(0, 10);
+      today = A.isoDay(new Date());
     try {
       if (localStorage.getItem(k) === today) return;
       localStorage.setItem(k, today);
@@ -2246,7 +2246,7 @@
     };
     sel.addEventListener('change', async () => {
       const patch = { status: sel.value };
-      if (sel.value === 'Applying' && !x.applied_on) patch.applied_on = new Date().toISOString().slice(0, 10);
+      if (sel.value === 'Applying' && !x.applied_on) patch.applied_on = A.isoDay(new Date());
       if (await save(patch)) Object.assign(x, patch);
     });
     const steps = Array.isArray(x.setup_steps) ? x.setup_steps : [];

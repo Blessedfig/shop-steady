@@ -438,7 +438,7 @@
     const add = kind => { const val = code.value.trim(); if (!val) return toast('Scan or type the item first');
       const c = /^[\dXx -]{8,}$/.test(val) ? norm(val) : '', t = c ? (titleOf(c) || (hit && hit.code === c && hit.title) || '') : val;
       REQ().unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:c, t, kind, asked:asked.checked, status:'open'});
-      if (REQ().length > 300) REQ().length = 300; A.save(); code.value = ''; asked.checked = false; toast('Added. Thanks!'); A.route(); };
+      A.keepNewest(REQ(), 300, r => r.status === 'open'); A.save(); code.value = ''; asked.checked = false; toast('Added. Thanks!'); A.route(); };
     code.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); add('out'); } });
     v.append(h('div',{class:'card'}, code, found, h('div',{class:'row'}, A.scanner.camButton(fill, camBox, {once:true})), camBox, h('label',{class:'checkrow'}, asked, 'A customer asked for it'),
       h('div',{class:'row'}, big('Out', () => add('out')), big('Running low', () => add('low'), 'quiet'))));
@@ -489,7 +489,7 @@
       return (r.data || []).sort((a, b) => exact(b) - exact(a)).map(x => ({t:x.product_title + (x.variant_title && !/default/i.test(x.variant_title) ? ' ('+x.variant_title+')' : ''), cat:x.product_type || '', price:+x.price || 0, have:+x.available || 0, live:true, at:x.updated_at || ''})); } catch(e){ return null; } };
   // "as of 2:05 PM", or the date and a warning when Shopify's numbers are more than 6 hours old
   A.haveAsOf = rows => { const at = rows.map(x => x.at).filter(Boolean).sort().pop(); if (!at) return ''; const d = new Date(at), old = Date.now() - d > 6 * 36e5;
-    return old ? ' (last updated '+A.fmtDate(at.slice(0, 10))+' '+A.clockAt(d)+': it may be out of date)' : ' (as of '+A.clockAt(d)+')'; };
+    return old ? ' (last updated '+A.fmtDate(A.dayOf(at))+' '+A.clockAt(d)+': it may be out of date)' : ' (as of '+A.clockAt(d)+')'; };
   // Store-type words (Dec 24): read each time, so a store that changes its kind gets its own words
   Object.defineProperty(A, 'REG_LOOKUP', {configurable:true, get:() => A.words().isBook ? 'On the register: tap Search at the top, type the title, then tap the book: it shows how many are in stock.'
     : 'On the register: tap Search at the top, type the '+A.words().name+', then tap the '+A.words().thing+': it shows how many are in stock.'});
@@ -592,7 +592,7 @@
         : h('button',{class:'btn quiet sm holdtoldbtn',type:'button','aria-label':'Told them: '+(x.name || 'the customer'),onclick:mark},'Told them')); };
   const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h(x.hold ? 'h3' : 'b',x.hold ? {class:'hb inl'} : null, x.hold ? String(x.text || '').replace(/^hold\s+(?=\S)/i, '') : x.text),
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
-    x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
+    x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < A.isoDay(new Date()) ? 'amber' : 'grey')}, (x.holdUntil < A.isoDay(new Date()) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
     h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.said ? ' · they said "'+x.said+'"' : '')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
     x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null,
     A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate of: '+A.reqTitle(A.sameCustomer(x)[0])+(A.sameCustomer(x).length > 1 ? ' +'+(A.sameCustomer(x).length - 1)+' more' : ''),

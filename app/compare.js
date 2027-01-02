@@ -201,13 +201,30 @@
       out.err = cur.err;
     }
     const months = cur.months || [],
-      now = new Date().toISOString().slice(0, 7),
+      now = A.isoDay(new Date()).slice(0, 7),
       done = months.filter(m => m.k <= now);
     const synced = done.filter(m => m.synced != null && m.typed == null).length,
       typed = done.filter(m => m.typed != null).length,
       gaps = done.filter(m => m.sales == null);
     const partYear = y === thisYear(),
-      haveM = done.length - gaps.length;
+      haveM = done.length - gaps.length,
+      // The year run: 13 days of March against all of last March read "-15.1%, behind" in a year that was up 2.9%, and
+      // half a month counted as one when the year was worked out. A month still going is left out of both.
+      going = partYear && A.books.monthGoing ? A.books.monthGoing(cur) : null,
+      full = done.filter(m => m.sales != null && !(going && m.k === going.k)),
+      fullN = full.length,
+      fullSales = full.reduce((s, m) => s + m.sales, 0),
+      lastYr = (prev.months || []).filter(m => m.sales != null),
+      lastSame = lastYr.filter(p => full.some(m => m.k.slice(5) === p.k.slice(5))).reduce((s, m) => s + m.sales, 0),
+      // with all of last year in, the year takes last year's shape (a bookstore's December is not its March)
+      shaped = partYear && fullN && fullN < 12 && lastYr.length === 12 && lastSame > 0,
+      salesYear = !partYear
+        ? cur.salesTotal || 0
+        : shaped
+          ? (lastYr.reduce((s, m) => s + m.sales, 0) * fullSales) / lastSame
+          : fullN
+            ? (fullSales / fullN) * 12
+            : null;
     // sales: the year so far, and for this year a full-year estimate (12 months at the average so far)
     const salesSoFar = cur.salesTotal || 0;
     out.salesSoFar = salesSoFar;
@@ -219,15 +236,20 @@
       : (synced ? synced + ' month' + (synced === 1 ? '' : 's') + ' from Shopify' : '') +
         (synced && typed ? ', ' : '') +
         (typed ? typed + ' typed or imported on Tax year' : '') +
-        (partYear
-          ? '. ' +
-            whole(salesSoFar) +
-            ' so far, times 12 months over ' +
-            haveM +
-            ' (December is usually bigger, so this runs low)'
-          : '') +
+        (!partYear
+          ? ''
+          : !fullN
+            ? '. ' + whole(salesSoFar) + ' so far; the year is worked out once the first month is over'
+            : '. ' +
+              whole(fullSales) +
+              ' in ' +
+              (fullN === 1 ? 'the one finished month' : fullN + ' finished months') +
+              (going ? ' (' + going.n + ' is not over, so it is left out)' : '') +
+              (shaped
+                ? ', stretched to the year the way ' + (y - 1) + ' went month by month'
+                : ', times 12 months over ' + fullN + ' (December is usually bigger, so this runs low)')) +
         (gaps.length ? '. Missing: ' + gaps.map(m => m.n).join(', ') : '');
-    set('sales', haveM ? (partYear ? (salesSoFar / haveM) * 12 : salesSoFar) : null, salesSrc, salesFrom, [
+    set('sales', haveM ? salesYear : null, salesSrc, salesFrom, [
       'Connect Shopify, or type monthly sales on Tax year',
       '#/books',
     ]);
@@ -253,9 +275,9 @@
     const prof$ = salesSoFar > 0 ? cur.profit : null;
     set(
       'profit',
-      prof$ != null ? (partYear ? (prof$ / haveM) * 12 : prof$) : null,
+      prof$ == null ? null : !partYear ? prof$ : fullN ? ((prof$ - (going ? going.profit : 0)) / fullN) * 12 : null,
       partYear ? 'est' : 'real',
-      'Tax year: sales minus cost of goods and every logged expense' + (partYear ? ', scaled to 12 months' : ''),
+      'Tax year: sales minus cost of goods and every logged expense' + (partYear ? ', the finished months scaled to 12' : ''),
       ['Log expenses and import statements', '#/expenses'],
     );
     set(
@@ -266,8 +288,8 @@
     );
     // growth: same months this year vs last year
     const pm = prev.months || [];
-    const sameMonths = done.filter(
-      m => m.sales != null && pm.find(p => p.k.slice(5) === m.k.slice(5) && p.sales != null),
+    const sameMonths = full.filter(
+      m => pm.find(p => p.k.slice(5) === m.k.slice(5) && p.sales != null),
     );
     const a = sameMonths.reduce((s, m) => s + m.sales, 0),
       b = sameMonths.reduce((s, m) => s + pm.find(p => p.k.slice(5) === m.k.slice(5)).sales, 0);
@@ -276,7 +298,7 @@
       b > 0 ? (a / b - 1) * 100 : null,
       sameMonths.length >= 12 ? 'real' : 'est',
       sameMonths.length
-        ? sameMonths.length + ' matching month' + (sameMonths.length === 1 ? '' : 's') + ' against ' + (y - 1)
+        ? sameMonths.length + ' finished month' + (sameMonths.length === 1 ? '' : 's') + ' against the same in ' + (y - 1)
         : '',
       ["Type last year's monthly sales on Tax year (from your return or Shopify)", '#/books'],
     );
@@ -329,7 +351,8 @@
     const avgInv = beg && cur.end ? (beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : beg ? beg.v : invNow || null;
     set(
       'turns',
-      avgInv && cur.cogs ? (partYear ? (cur.cogs / haveM) * 12 : cur.cogs) / avgInv : null,
+      avgInv && cur.cogs && (!partYear || fullN)
+        ? (partYear ? ((cur.cogs - (going ? going.cogs : 0)) / fullN) * 12 : cur.cogs) / avgInv : null,
       beg && cur.end && !partYear ? 'real' : 'est',
       avgInv
         ? 'Cost of goods over ' +
@@ -1523,7 +1546,7 @@
           ? 'Medium'
           : 'Low';
     const sureWhy = [
-      me.sample ? 'sample numbers' : (me.monthsIn || 0) + ' months of this year in the app',
+      me.sample ? 'sample numbers' : (me.monthsIn || 0) + ((me.monthsIn || 0) === 1 ? ' month' : ' months') + ' of this year in the app',
       me.growth != null ? 'a year to compare with' : 'no last year to compare with',
       realN + ' real numbers, ' + estN + ' estimated',
       'three-year guesses are always rough',

@@ -99,9 +99,9 @@
   function wins(){
     const since = A.addDays(isoDay(new Date()), -7), out = [];
     const cust = ((S().people || {}).customers || {})[site()] || [];
-    const picked = cust.reduce((n, c) => n + (c.orders || []).filter(o => o.status === 'Picked up' && String(o.pickedAt || '').slice(0,10) >= since).length, 0);
+    const picked = cust.reduce((n, c) => n + (c.orders || []).filter(o => o.status === 'Picked up' && A.dayOf(o.pickedAt) >= since).length, 0);
     if (picked) out.push(picked+' special order'+(picked > 1 ? 's' : '')+' picked up this week');
-    const shipped = (S().receiving || []).filter(x => x.site === site() && x.status === 'done' && String(x.doneAt || '').slice(0,10) >= since).length;
+    const shipped = (S().receiving || []).filter(x => x.site === site() && x.status === 'done' && A.dayOf(x.doneAt) >= since).length;
     if (shipped) out.push(shipped+' deliver'+(shipped > 1 ? 'ies' : 'y')+' checked in');
     return out;
   }
@@ -118,7 +118,7 @@
     const on = pu.filter(p => !p.out && !stale(p)).length; // Dec 27: a missed clock-out is not on the clock
     let hrs = 0, last = 0, wk = ''; const sum = w => { const by = SH ? SH.weekHours(site(), w) : {}; return Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; }; // weekHours gives minutes
     try { const d = new Date(); wk = addDays(isoDay(d), -d.getDay()); hrs = sum(wk); if (!hrs) last = sum(addDays(wk, -7)); } catch(e){}
-    const open = pu.filter(p => !p.out && stale(p) && (SH.dayOf ? SH.dayOf(p.in) : String(p.in).slice(0, 10)) >= wk).length;
+    const open = pu.filter(p => !p.out && stale(p) && (SH.dayOf ? SH.dayOf(p.in) : A.dayOf(p.in)) >= wk).length;
     return {on, hrs:Math.round(hrs*10)/10, last:Math.round(last*10)/10, wk, open}; };
   // Anchor 20 (a08): "This week so far: 0 h" while Sam's clock-in from Sunday was still open. It counts 0 until fixed, and says so.
   A.openSay = n => n ? ' + '+n+' open clock-in'+(n === 1 ? '' : 's')+' (not counted until fixed)' : '';

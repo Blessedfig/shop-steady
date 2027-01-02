@@ -51,6 +51,25 @@
   // Jan 31 -> Feb 28 -> Mar 31, never Jan 31 -> Mar 3 (setMonth rolls over and skips February).
   function addMonths(s, n, day){ const [y, m, d0] = String(s).slice(0,10).split('-').map(Number), last = new Date(y, m-1+n+1, 0, 12).getDate();
     return isoDay(new Date(y, m-1+n, Math.min(day || d0, last), 12)); }
+  // The day a saved moment (an ISO stamp, which is in UTC) fell on HERE. Cutting the date off the stamp made every evening in
+  // Wisconsin tomorrow: a drawer closed Mar 31 at 8:06 PM was filed under Apr 1, out of its month (the year run). A plain
+  // day comes back as it is.
+  const dayOf = at => { const s = String(at || ''); if (s.length <= 10 || !/^\d{4}-\d\d-\d\d[T ]/.test(s)) return s.slice(0, 10); const d = new Date(s); return isNaN(d) ? s.slice(0, 10) : isoDay(d); };
+  // Every row of a long list (a year of sales). The server hands back at most 1,000 rows in one answer, whatever .limit()
+  // asks, and says nothing about the rest, so totals came out too low. `ask` makes the question anew for each page and must
+  // put the rows in a fixed order. Answers like one read does: {data, error}. A page that fails is an error, never a part.
+  async function allRows(ask){ const data = [];
+    for (let n = 0; n < 200; n++){ const r = await ask().range(n*1000, n*1000 + 999); if (r.error) return {data:null, error:r.error};
+      data.push(...(r.data || [])); if ((r.data || []).length < 1000) return {data, error:null}; }
+    return {data:null, error:{message:'Too many rows to read at once'}}; }
+  // A list that only keeps its newest entries must never let go of one that still waits for someone (the year run: a repair
+  // nobody had handled, or a new person waiting for the owner's OK, fell off the end once enough newer ones came in).
+  const keepNewest = (list, max, waiting) => { for (let i = list.length - 1; i >= 0 && list.length > max; i--) if (!waiting(list[i])) list.splice(i, 1); return list; };
+  // A year picked on a screen lasts for that day. It used to stay for good: the tax records opened on 2026 all through 2027
+  // once someone had looked at 2026 (the year run), and a pick on a tablet that is never closed never ended.
+  // One with no day on it was just set by a link; one saved before days were kept is from an earlier visit and goes at load.
+  const yearPick = k => { if (!S[k]) return 0; const on = S[k + 'On'] = S[k + 'On'] || isoDay(new Date()); return on === isoDay(new Date()) ? +S[k] : 0; };
+  const setYearPick = (k, y) => { S[k] = +y || undefined; S[k + 'On'] = isoDay(new Date()); };
   // Kept, not made anew for every date and price: building one of these is the slow part, and a busy screen asks hundreds of times.
   const DAY_FMT = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',year:'numeric'});
   // Dec 27 (a05): one clock. Every time on screen is this device's time, through these two (the backup panel and Recent
@@ -230,6 +249,7 @@
   const storeLink = p => window.STUBE ? window.STUBE.link(p) : new URL(p || './', location.href).href.split(/[?#]/)[0];
   const fresh = () => Object.assign(demo ? JSON.parse(JSON.stringify(D.SEED)) : {inv:{}, exp:[]}, {tier:'owner', site:D.SITES[0].id, mods:{}, setup:{}});
   let S; try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ S = fresh(); }
+  ['taxYear', 'packYear', 'payYear'].forEach(k => { if (S[k] && !S[k + 'On']) delete S[k]; });
   S.setup = S.setup || {};
   // A real store never shows the demo's made-up records (Christian, Dec 9 2026: Stock in his own store listed
   // "Sample Novel", "Sample mug" and $66.60 at cost). They came from a phone that had opened the demo earlier, and
@@ -1315,7 +1335,7 @@
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
-    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
+    plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, dayOf, allRows, keepNewest, yearPick, setYearPick, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole

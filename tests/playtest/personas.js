@@ -3767,6 +3767,11 @@ Object.assign(module.exports, {
   p46: {port:48282, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p46', clock:'20:40', group:'book',
     who:'Ana, 39, owner starting a Saturday kids storytime every week and a teacher discount, and wants to know if either brings in money.',
     week:['Plan the weekly storytime and who runs it.','Set up the teacher discount the right way at the register.','Tell customers about both.','Track whether storytime Saturdays sell more.','Decide after 8 weeks whether to keep them.']},
+  // The year (tests/year): one practice store, January to January. These three live in the same store the whole year; the day
+  // comes from the store's own made-up clock. Each month's goals are in tests/year/months.js.
+  yowner: {port:49001, email:'owner@test.local', device:laptop, seed:'none', year:true, db:'postgres', group:'book', who:'Dana, 47, owns Pine Street Books.', week:[]},
+  ymgr: {port:49002, email:'mgr@test.local', device:tablet, seed:'none', year:true, db:'postgres', group:'book', who:'Max, 33, store manager.', week:[]},
+  ystaff: {port:49003, email:'staff@test.local', device:phone, seed:'none', year:true, db:'postgres', group:'book', who:'Kayla, 20, part-time clerk.', week:[]},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
@@ -3775,3 +3780,7 @@ Object.defineProperty(module.exports, 'ownerName', {value:id => { const p = modu
   if (p.ownerAs) return p.ownerAs;
   if (p.email !== 'owner@test.local' || p.setupDevice) return 'Store Owner';
   const m = /^(?:\([^)]*\)\s*)?([A-Z][a-z]+),/.exec(p.who || ''); return m ? m[1] : 'Store Owner'; }});
+// Each moment of the year (tests/year/months.js) is a copy of the store on that day, on its own server with its own clock,
+// so all 14 can be played at once: m01yowner, m01ymgr, m02yowner ... Start one with  bash tests/year/moment.sh 1
+require('../year/months.js').forEach((m, i) => { const k = 'm' + String(i + 1).padStart(2, '0');
+  Object.entries(m.who).forEach(([w, [who, week, email]], j) => { module.exports[k + w] = Object.assign({}, module.exports[w], {port:49004 + i * 2 + j, db:'y_' + m.day.replace(/-/g, ''), yearDir:'/var/tmp/stube-' + k, who, week, email:email || module.exports[w].email}); }); });

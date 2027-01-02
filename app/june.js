@@ -327,9 +327,9 @@
     if (A.RANK[S().tier] < A.RANK.manager) return {t:'The owner and managers see online orders on Checkout. Pickup and delivery happen in Shopify.', acts:[['Online orders, pickup and delivery', '#/guide/online']]};
     if (A.demo || !A.sb) return no;
     const d0 = A.isoDay(new Date()), from = A.addDays(d0, -6);
-    try { const r = await A.sb.from('shopify_orders').select('total,source').eq('cancelled', false).gte('day', A.addDays(d0, -59)).lte('day', d0).limit(5000);
+    try { const r = await A.sb.from('shopify_orders').select('total,source').eq('cancelled', false).gte('day', A.addDays(d0, -59)).lte('day', d0).limit(1); // only "any at all?"
       if (r.error || !(r.data || []).length) return no;
-      const wk = await A.sb.from('shopify_orders').select('total,source').eq('cancelled', false).eq('source', 'web').gte('day', from).lte('day', d0).limit(5000); if (wk.error) return no;
+      const wk = await A.allRows(() => A.sb.from('shopify_orders').select('total,source').eq('cancelled', false).eq('source', 'web').gte('day', from).lte('day', d0).order('order_id')); if (wk.error) return no;
       const L = wk.data || [], sum = L.reduce((a, o) => a + (Number(o.total) || 0), 0);
       return {t:(L.length ? L.length+' online order'+(L.length === 1 ? '' : 's')+' in the last 7 days, '+A.money(sum)+' taken (with tax).' : 'No online orders in the last 7 days.')+' Pickup and delivery aren\'t told apart here: Shopify has that.', acts:A.viewOn('checkout') ? [['Checkout', '#/checkout']] : []};
     } catch(e){ return no; } }

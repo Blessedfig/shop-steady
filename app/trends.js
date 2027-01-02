@@ -145,7 +145,7 @@
     const since = A.addDays(today(), -120);
     return {now:today(), outside:d.SERIES, sources:d.SOURCES, routes:d.ROUTES, charts:t.charts,
       keep:(S().keep || []).filter(x => x.site === site()), sales:sales || [],
-      wants:(((S().wants || {}).list) || []).filter(w => w.site === site() && String(w.at || '').slice(0, 10) >= since).map(w => ({text:w.text, at:w.at})),
+      wants:(((S().wants || {}).list) || []).filter(w => w.site === site() && A.dayOf(w.at) >= since).map(w => ({text:w.text, at:w.at})),
       likes:t.likes.split(/\n/).map(s => s.trim()).filter(Boolean), onOrder:open.lines, partial:open.partial, outsideScale:+t.outsideScale || 1};
   }
   let memo = null; // one build serves every line of a reorder screen

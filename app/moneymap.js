@@ -805,7 +805,7 @@
   function cashCard() {
     const c = cashOnHand(),
       banks = M().accts.filter(a => a.use === 'spend'),
-      since = c.last ? String(c.last).slice(0, 10) : '';
+      since = c.last ? A.dayOf(c.last) : '';
     const amt = h('input', {
         type: 'number',
         name: 'amt',
@@ -1585,7 +1585,7 @@
             t.unchecked
               ? t.unchecked + ' envelope' + (t.unchecked > 1 ? 's' : '') + ' to check. '
               : 'Every envelope is checked. ',
-            t.last ? 'Last deposit: ' + fmtDate(t.last.slice(0, 10)) + '.' : 'No deposit logged yet.',
+            t.last ? 'Last deposit: ' + fmtDate(A.dayOf(t.last)) + '.' : 'No deposit logged yet.',
           ),
           h('p', null, h('a', { href: '#/safe' }, 'Check envelopes and log a deposit ›')),
         ),

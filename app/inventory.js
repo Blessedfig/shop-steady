@@ -173,6 +173,7 @@
       r.L.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => seen(r.L)},'Mark all looked over') : null); }
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { const r = byOthers(), n = r.L.length; if (!n) return [];
     const x = r.L[0]; return [{t:(n > 1 ? n+' expenses' : 'An expense')+' over '+money(r.lim)+' logged by others: '+expWho(x)+' '+money(+x.amt)+' '+(x.payee || x.cat)+(n > 1 ? ' and more' : '')+'. Look over ›', href:'#/expenses', area:'money'}]; });
+  let look = null; // what the list of expenses shows: {k, m: month, q: words, miss: no receipt only, n: how many}
   function expenses(v){
     v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Today.'));
     { const r = byOthers(); if (r.L.length) v.append(lookOver(r)); } // fixp5 (p13)
@@ -351,10 +352,16 @@
         h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:view},'See receipt') : null, fi,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>fi.click()}, x.receipt ? 'Replace receipt photo' : 'Add receipt photo'),
           x.credit ? null : h('button',{class:'linkbtn small',type:'button','aria-expanded':'false','aria-label':'Edit the '+money(x.amt)+' '+x.cat+' expense',onclick:e=>editExp(x, e.currentTarget)},'Edit'), // fixp18: a vendor credit (minus) is changed on its claim
-          h('button',{class:'linkbtn small',type:'button','aria-label':'Remove the '+money(x.amt)+' '+x.cat+' expense',onclick:() => removeExp(x)},'Remove')),
+          h('button',{class:'linkbtn small',type:'button','aria-label':'Remove the '+money(x.amt)+' '+x.cat+' expense',onclick:e => askFirst(x, e.currentTarget, () => removeExp(x))},'Remove')),
         copyOf(x) ? h('div',{class:'small expcopy'}, h('span',{class:'chip amber'},'Maybe typed twice'), ' Same amount and '+(x.payee ? 'payee' : 'note')+' as '+A.fmtDate(copyOf(x).date).replace(/, \d{4}$/, '')+'. ',
-          h('button',{class:'btn ghost sm',type:'button',onclick:() => removeExp(x)},'Remove the copy')) : null,
+          h('button',{class:'btn ghost sm',type:'button',onclick:e => askFirst(x, e.currentTarget, () => removeExp(x))},'Remove the copy')) : null,
         logOf(x)); };
+    // The year run: adding to a closed month asked first; taking one out or changing one did not
+    const askFirst = (x, at, go, other) => { const b = A.closedAsk && (A.closedAsk(x.date, go) || (other && A.closedAsk(other, go))); if (!b) return go();
+      const row = at && at.closest('.item'); if (!row) return go(); const old = row.querySelector('.closedask'); if (old) old.remove();
+      const p = b.querySelector('p'); if (p) p.textContent = (A.closedWarn(x.date) || A.closedWarn(other)) + (at.tagName === 'FORM' ? ' Save anyway?' : ' Remove it anyway?');
+      const yes = b.querySelector('button'); if (yes && at.tagName !== 'FORM') yes.textContent = 'Remove anyway';
+      row.append(b); b.scrollIntoView({block:'nearest'}); if (yes) yes.focus(); };
     const removeExp = x => { const i = ex.indexOf(x); if (i < 0) return; if (A.closedChange) A.closedChange(x.date, -(+x.amt || 0), 'expense removed'); ex.splice(i, 1); A.save(); A.route();
       A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); };
     // fixp9 (p19): the later of two likely copies is flagged (the earlier one stays as it is)
@@ -391,6 +398,7 @@
         if (!next.date) return toast('Pick the date.');
         FIELDS.forEach(([k]) => { if (String(next[k]) !== String(x[k] == null ? '' : x[k])){ was[k] = x[k] == null ? '' : x[k]; now[k] = next[k]; } });
         if (!Object.keys(now).length){ f.remove(); return toast('Nothing changed.'); }
+        const sig = JSON.stringify(now); if (f.dataset.closedOk !== sig && ['amt', 'date', 'cat'].some(k => k in now) && A.closedWarn && (A.closedWarn(x.date) || A.closedWarn(next.date))) return askFirst(x, f, () => { f.dataset.closedOk = sig; f.requestSubmit(); }, next.date);
         const oldD = String(x.date || ''), oldA = +x.amt || 0, cc = A.closedChange || (() => {});
         Object.assign(x, now); if (!x.covers) delete x.covers;
         if (oldD.slice(0, 7) === x.date.slice(0, 7)) cc(x.date, x.amt - oldA, 'expense changed'); else { cc(oldD, -oldA, 'expense moved out'); cc(x.date, x.amt, 'expense moved in'); }
@@ -413,8 +421,28 @@
       // fixp18 (p42): a shipment's bill with a claim open: what to pay once the credit comes
       a.ship && A.expCredit && A.expCredit(a) ? h('div',{class:'small'}, h('span',{class:'chip amber crpend'},'Credit pending '+money(A.expCredit(a))), ' Pay '+money(Math.max(0, +a.balance - A.expCredit(a)))+' after it. ', h('a',{href:'#/damage/'+a.ship},'See the claim')) : null,
       h('div',{class:'small'}, h('a',{href:'#/bills'},'Pay it on Bills and accounts ›')), yearEndLine(a));
-    v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, bills.map(billLine), mine.slice(0, 60).map(line)),
+    // The year run: after a year the list stopped at 60 and last summer's bills could not be opened at all. A month, words
+    // to look for, only the ones with no receipt, and 60 more at a time. #/expenses/m.2026-07 opens a month.
+    const hm = /^#\/expenses\/m\.(\d{4}-\d\d)/.exec(location.hash || ''), sk = S().site + location.hash;
+    if (!look || look.k !== sk) look = {k:sk, m:hm ? hm[1] : '', q:'', miss:/^#\/expenses\/noreceipt/.test(location.hash || ''), y:(/noreceipt\.(\d{4})/.exec(location.hash || '') || [])[1] || '', n:60};
+    const months = [...new Set(mine.map(x => String(x.date).slice(0, 7)))], moT = k => new Date(k+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'});
+    const list = h('div',{class:'list'}), sum = h('p',{class:'small muted explook','aria-live':'polite'}), more = h('button',{class:'btn ghost sm',type:'button',onclick:() => { look.n += 60; fillList(); }},'Show 60 more');
+    const noRcpt = x => !x.receipt && !noRcptOk(x) && !x.credit;
+    const fillList = () => { const w = look.q.toLowerCase().trim().split(/\s+/).filter(Boolean), on = look.m || look.q.trim() || look.miss,
+        got = mine.filter(x => (!look.m || String(x.date).startsWith(look.m)) && (!look.miss || (noRcpt(x) && (!look.y || (String(x.date).startsWith(look.y) && +x.amt >= 75))))
+          && w.every(q => [x.payee, x.note, x.cat, x.unit, x.who, x.why, (+x.amt || 0).toFixed(2)].join(' ').toLowerCase().includes(q.replace(/^\$/, '').replace(/,/g, ''))));
+      list.replaceChildren(...(on ? [] : bills.map(billLine)), ...got.slice(0, look.n).map(line)); more.hidden = got.length <= look.n;
+      sum.textContent = !got.length ? (mine.length ? 'Nothing here. Try another month or fewer words.' : '') : on ? got.length + (got.length === 1 ? ' expense, ' : ' expenses, ') + money(Math.round(got.reduce((a, x) => a + (+x.amt || 0), 0) * 100) / 100)
+        : got.length > look.n ? 'The newest ' + look.n + ' of ' + got.length + '.' : ''; };
+    const tools = mine.length > 12 || look.m || look.miss ? h('div',{class:'row expfind'},
+      h('label',{class:'f'},'Month', h('select',{name:'lookm',onchange:e => { look.m = e.target.value; look.n = 60; fillList(); }}, h('option',{value:''},'All months'),
+        (look.m && !months.includes(look.m) ? [look.m] : []).concat(months).map(k => h('option',{value:k, selected:k === look.m || null}, moT(k))))),
+      h('label',{class:'f'},'Look for', h('input',{type:'search',name:'lookq',placeholder:'who, what or amount',value:look.q,oninput:e => { look.q = e.target.value; look.n = 60; fillList(); }})),
+      h('label',{class:'small'}, h('input',{type:'checkbox',name:'lookmiss',checked:look.miss || null,onchange:e => { look.miss = e.target.checked; look.y = ''; look.n = 60; fillList(); }}), ' Only ones missing a receipt photo'+(look.y ? ' ('+look.y+', $75 or more)' : ''))) : null;
+    fillList();
+    v.append(h('div',{class:'card',id:'explist'}, h('h2',null, look.m || look.miss ? 'Your expenses' : 'Recent'), tools, sum, list, h('div',{class:'row'}, more),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Unit','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.unit||'',x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
+    if (hm || look.miss) setTimeout(() => { const e = document.getElementById('explist'); if (e && !look.seen){ look.seen = 1; e.scrollIntoView({block:'start'}); } }, 60);
   }
   A.MEALS = MEALS; A.expMissing = missing; A.noRcptOk = noRcptOk; A.receiptStore = R; A.shrinkPhoto = shrink;
 

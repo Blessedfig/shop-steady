@@ -25,7 +25,7 @@
       const x = sd && !sd.days.size ? {net:0, cogs:0, covered:0, missing:0, orders:0, lines:0} : A.demoSales(wk, end);
       x.days = sd ? [...sd.days] : []; return mix(x); }
     if (!A.sb || !A.shopHere(S().site)) return mix(null); // two places: Shopify's sales count at the first
-    const r = await A.sb.from('shopify_order_lines').select('day,order_id,variant_id,qty,net').gte('day', wk).lt('day', end).eq('cancelled', false).limit(5000);
+    const r = await A.allRows(() => A.sb.from('shopify_order_lines').select('day,order_id,variant_id,qty,net').gte('day', wk).lt('day', end).eq('cancelled', false).order('line_id'));
     if (r.error) throw r.error;
     const lines = r.data || [], ids = [...new Set(lines.map(l => l.variant_id).filter(Boolean))];
     const costOf = {};
@@ -159,7 +159,9 @@
     const ex = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === 'Payroll' && !/^payroll:/.test(x.src || ''));
     const of = x => team.filter(p => p.tier !== 'owner' && A.samePerson && [x.payee, x.note].some(n => n && A.samePerson(p.n, n)));
     const ps = ex.map(of), all = ps.some(l => l.length !== 1);
-    return {amt:Math.round(ex.reduce((a, x) => a + (+x.amt || 0), 0)*100)/100, n:ex.length, skip:!ex.length ? null : all ? 'all' : new Set(ps.map(l => l[0].id)), names:all ? [] : ps.map(l => l[0].n)};
+    // The year run: with pay typed in Expenses the Payroll taxes typed beside it were in no row at all
+    const tax = ex.length ? (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === 'Payroll taxes' && !/^payroll:/.test(x.src || '')).reduce((a, x) => a + (+x.amt || 0), 0) : 0;
+    return {tax, amt:Math.round(ex.reduce((a, x) => a + (+x.amt || 0), tax)*100)/100, n:ex.length, skip:!ex.length ? null : all ? 'all' : new Set(ps.map(l => l[0].id)), names:all ? [] : ps.map(l => l[0].n)};
   }
   // Dec 27 (a05, a06): sales with no item costs showed gross profit = sales ("left over $5,009" on $6,293). Then item
   // costs are an estimate from the usual margin for the store's kind (the checked figure How you compare uses,
@@ -199,7 +201,7 @@
     if (s && s.typedNet && !s.shopLines && A.daySales && A.daySales.openDay){ const t = isoDay(new Date()), have = new Set(A.daySales.typed(wk, addDays(wk, 7), S().site).map(x => x.d));
       // Dec 27 (a04, a06, a08): with the time clock in use that week, a day with no clock-ins and no sales counts as closed
       // for labor % (Christmas, closed Sundays). It is not saved as closed: Money, the Close card and the drawer log keep their rules.
-      const sh = window.SSShifts, worked = new Set(((((S().shifts || {}).punches) || {})[S().site] || []).filter(p => p.in).map(p => sh && sh.dayOf ? sh.dayOf(p.in) : String(p.in).slice(0, 10)).filter(d => d >= wk && d < addDays(wk, 7)));
+      const sh = window.SSShifts, worked = new Set(((((S().shifts || {}).punches) || {})[S().site] || []).filter(p => p.in).map(p => sh && sh.dayOf ? sh.dayOf(p.in) : A.dayOf(p.in)).filter(d => d >= wk && d < addDays(wk, 7)));
       for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d) && (!worked.size || worked.has(d))){ s.salesMiss = (s.salesMiss || 0) + 1; (s.missDays = s.missDays || []).push(d); } }
     return {wk, s, l, o, rent, gross, dr, left: s ? gross - l.cost - o : null};
   }
@@ -208,6 +210,12 @@
   const pair = wk => Promise.all([week(wk), week(addDays(wk, -7))]).then(([a, b]) => { align(a, b); return [a, b]; });
   const salesDays = a => a.s ? (a.s.days || []).length + (a.s.typedDays || 0) : 0;
 
+  // The year run: no rent was logged for January, and its weeks still said "rent counted". The month of a week with no
+  // rent in it, when rent is usually logged: named, with Add it (daysales.js gapLine). The month still going waits to the 10th.
+  function rentGap(x){ const ks = [...new Set([x.wk, addDays(x.wk, 6)].map(d => d.slice(0, 7)))], t = isoDay(new Date());
+    return ks.filter(k => !x.rent.byMo[k]).map(k => { if (k < t.slice(0, 7)) return A.daySales && A.daySales.gapLine ? A.daySales.gapLine(k, /rent|mortgage/i) : null;
+      const p = addDays(k+'-01', -1).slice(0, 7), was = x.rent.byMo[p] || 0;
+      return k === t.slice(0, 7) && was > 0 && +t.slice(8) >= 10 ? h('p',{class:'small muted rentwait'}, moName(k)+'\'s rent is not logged yet ('+money(was)+' in '+moName(p)+'), so it is not in this.') : null; }); }
   // noShop: Shopify isn't connected, so the sales rows say so instead of showing $0.00 (Christian, Dec 9 2026).
   function table(a, b, noShop){
     const row = (t, x, y, strong) => h('tr',null, h('td',null, strong ? h('b',null,t) : t), h('td',null, strong ? h('b',null,x) : x), h('td',{class:'muted'}, y));
@@ -225,7 +233,7 @@
     // Wave 8 (zv315 #2, zv322 #2): scheduled pay is marked as an estimate; missing pay is said next to Left over
     // Wave 9 (zv325 #4, zv324 #6): labor has the employer taxes in it, so say the pay and the taxes apart
     const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0);
-      return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null]; };
+      return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, (x.l.exp.tax ? 'pay and payroll taxes' : 'pay')+' logged in Expenses: '+money(x.l.exp.amt))] : null]; };
     const lab = x => x.l.est ? [m(x.l.cost), ...split(x), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : [m(x.l.cost), ...split(x)];
     const warn = x => (x.l.noPayHot || []).length ? '⚠ pay missing for '+x.l.noPayHot.length+(x.l.noPayHot.length > 1 ? ' people' : ' person') : (x.l.unknown || []).length ? '⚠ no pay rate for '+x.l.unknown.length+(x.l.unknown.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
     // w23 (a03): hourly people with no hours or shifts that week (a store with no time clock): said on Left over itself,
@@ -272,7 +280,7 @@
         row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: '+(a.rent.part ? 'the '+a.rent.spans+' share' : 'this week\'s share')+', '+money(a.rent.amt))] : m(a.o), m(b.o)),
         // fixp12 (p28 #1): owner draws are cash out, not a cost: their own row, not in Left over (owner only: dr)
         a.dr > 0 || b.dr > 0 ? row('Owner draws (not a cost)', [m(a.dr), h('br'), h('span',{class:'small muted drawrow'},'cash you took out; not in Left over')], m(b.dr)) : null,
-        noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null, now ? 'Left over this week' : 'Left over'), a.rent.amt || b.rent.amt ? [h('br'), h('span',{class:'small muted leftrent'},'(rent counted as this week\'s share)')] : null), h('td',null, tag(left(a), a)), h('td',{class:'muted'}, tag(est(h('b',null,m(b.left)), b), b)))));
+        noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null, now ? 'Left over this week' : 'Left over'), a.rent.amt || b.rent.amt ? [h('br'), h('span',{class:'small muted leftrent'},(a.rent.amt ? '(rent counted as this week\'s share)' : '(rent counted in the week before only)'))] : null, rentGap(a)), h('td',null, tag(left(a), a)), h('td',{class:'muted'}, tag(est(h('b',null,m(b.left)), b), b)))));
   }
   // A made-up week, only behind a tap and labelled, so the rows make sense before your own numbers come in.
   function example(){

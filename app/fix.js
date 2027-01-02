@@ -102,7 +102,7 @@
       };
     }
     const [f, a, r, s, st] = await Promise.all([
-      A.sb.from('product_fixes').select('*').in('status', ['open', 'failed']).order('id').limit(3000),
+      A.allRows(() => A.sb.from('product_fixes').select('*').in('status', ['open', 'failed']).order('id')),
       A.sb
         .from('product_fixes')
         .select('*')

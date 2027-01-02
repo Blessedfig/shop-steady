@@ -329,7 +329,7 @@
             'label',
             { class: 'checkrow' },
             h('input', { type: 'checkbox', checked: !!at, disabled: true }),
-            t + (at ? ' · ' + A.fmtDate(String(at).slice(0, 10)) : ' (they take it in the app)'),
+            t + (at ? ' · ' + A.fmtDate(A.dayOf(at)) : ' (they take it in the app)'),
           ),
         );
       }
@@ -498,7 +498,7 @@
             ? h(
                 'span',
                 { class: 'muted' },
-                'Last check ' + A.fmtDate(last.at.slice(0, 10)) + ': ' + (V[last.verdict] || last.verdict) + '. ',
+                'Last check ' + A.fmtDate(A.dayOf(last.at)) + ': ' + (V[last.verdict] || last.verdict) + '. ',
               )
             : null,
           A.fairLink(p.id),
@@ -681,7 +681,7 @@
               h(
                 'div',
                 { class: 'item' },
-                h('span', { class: 'small muted' }, A.fmtDate(String(x.when || x.at).slice(0, 10)) + ' · by ' + x.by),
+                h('span', { class: 'small muted' }, A.fmtDate(A.dayOf(x.when || x.at)) + ' · by ' + x.by),
                 h('p', null, x.text),
               ),
             ),
@@ -756,7 +756,7 @@
               h(
                 'div',
                 { class: 'item' },
-                h('span', { class: 'small muted' }, A.fmtDate(String(x.at).slice(0, 10))),
+                h('span', { class: 'small muted' }, A.fmtDate(A.dayOf(x.at))),
                 h('p', null, x.text),
                 h(
                   'button',

@@ -719,7 +719,7 @@
           h(
             'div',
             { class: 'grid g3' },
-            stat(usd(c.profit), 'Profit so far' + (withSales ? ' (' + withSales + ' months of sales)' : '')),
+            stat(usd(c.profit), 'Profit so far' + (withSales ? ' (' + withSales + (withSales === 1 ? ' month of sales)' : ' months of sales)') : '')),
             stat(
               usd(profit),
               P.mode === 'pace'

@@ -840,7 +840,7 @@
   // fixp4 (p09): the Year-end summary opens last year from Jan 1 to 15 when no year was picked (it opened an empty 2027)
   function yearOf(sum) {
     const n = new Date(),
-      y = +(S().taxYear || (sum && n.getMonth() === 0 && n.getDate() <= 15 ? n.getFullYear() - 1 : n.getFullYear()));
+      y = +(A.yearPick('taxYear') || (sum && n.getMonth() === 0 && n.getDate() <= 15 ? n.getFullYear() - 1 : n.getFullYear()));
     return y;
   }
   function mileage(v) {
@@ -1117,7 +1117,7 @@
           'select',
           {
             onchange: e => {
-              S().taxYear = +e.target.value;
+              A.setYearPick('taxYear', e.target.value);
               A.save();
               A.route();
             },
@@ -1654,7 +1654,7 @@
       more: noRc
         ? 'A bank or card statement line is proof too. Receipt photos stay in the app (Expenses, each line), not in the zip.'
         : '',
-      href: '#/expenses',
+      href: noRc ? '#/expenses/noreceipt.' + ys : '#/expenses',
       go: 'Expenses ›',
     });
     // open clock-outs
@@ -1762,7 +1762,7 @@
   }
   async function yearPack(v) {
     const now = new Date().getFullYear(),
-      y = +(S().packYear || yearOf(true));
+      y = +(A.yearPick('packYear') || yearOf(true));
     v.append(
       head(
         'Tax records · ' + A.site().name,
@@ -1775,7 +1775,7 @@
       return;
     }
     const pick = n => {
-      S().packYear = n;
+      A.setYearPick('packYear', n);
       A.save(true);
       A.route();
     };

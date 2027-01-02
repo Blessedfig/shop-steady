@@ -65,7 +65,9 @@
     shopSales = 0;
     try {
       const from = addDays(today(), -28),
-        r = await A.sb.from('shopify_order_lines').select('net').gte('day', from).eq('cancelled', false).limit(20000);
+        r = await A.allRows(() =>
+          A.sb.from('shopify_order_lines').select('net').gte('day', from).eq('cancelled', false).order('line_id'),
+        );
       if (!r.error && r.data && r.data.length) {
         shopSales = r.data.reduce((a, x) => a + (+x.net || 0), 0) / 4;
         A.route();
@@ -168,8 +170,11 @@
       .taxDue()
       .then(d => {
         taxNext.d = d;
+        return A.books.pastOwed ? A.books.pastOwed().then(p => ((taxNext.past = p), d)) : d;
+      })
+      .then(d => {
         // fixw35 (a04): a rough figure too (a new store's Jan 15 payment was left out of Big payments)
-        if ((d.amount > 0 || d.rough > 0) && /cashflow|moneymap/.test(location.hash)) A.route();
+        if ((d.amount > 0 || d.rough > 0 || taxNext.past) && /cashflow|moneymap/.test(location.hash)) A.route();
       })
       .catch(() => {});
   }
@@ -205,7 +210,8 @@
         (by[e.cat] = by[e.cat] || []).push(e);
       });
     const out = Object.entries(by)
-      .filter(([c]) => !have.has(c.toLowerCase()))
+      // a bill written as "Rent" is the "Rent or mortgage" of Expenses: not offered a second time
+      .filter(([c]) => !have.has(c.toLowerCase()) && !C().bills.some(b => sameBill(b, c, null)))
       .map(([c, list]) => {
         const last = list.sort((a, b) => (a.date < b.date ? 1 : -1))[0];
         let due = next(last.date, 'month');
@@ -235,6 +241,7 @@
       payFrom: typedPay ? 'you' : sched ? 'schedule' : clock && clock.amt ? 'clock' : 'none',
       clock,
       tax: taxNext && taxNext.d && taxNext.d.date ? taxNext.d : null,
+      taxPast: (taxNext && taxNext.past) || null,
       bank: +c.bank || 0,
       sales: c.sales != null && c.sales !== '' ? +c.sales : shopWk || typedWk || (A.demo ? 3200 : 0),
       salesFrom:
@@ -265,6 +272,36 @@
     });
     return out;
   };
+  // The year run: a monthly bill typed in January still read "next Jan 15" in March. The day it next falls due, from today
+  // (a one-time bill keeps its day).
+  const nextOf = b => {
+    let d = b.next;
+    for (let n = 0; d && d < today() && b.every !== 'once' && n < 600; n++) d = next(d, b.every, b.day || dayOf(b.next));
+    if (d && b.every !== 'once' && paidBill(b, d)) d = next(d, b.every, b.day || dayOf(b.next));
+    return d;
+  };
+  // The year run: a bill paid on its day (logged in Expenses) still read "next Mar 15" on Mar 15, and left the bank twice.
+  // The same amount, for the same kind of cost, in the ten days up to its due day (or already after it) is that payment.
+  const words = t => String(t || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3);
+  const sameBill = (b, t, amt) =>
+    (words(b.t).some(w => words(t).includes(w)) || (RENT_RE.test(b.t) && RENT_RE.test(t))) &&
+    (amt == null || Math.abs((+b.amt || 0) - amt) <= Math.max(1, (+b.amt || 0) * 0.02));
+  const paidBill = (b, d) =>
+    d <= addDays(today(), 10) &&
+    (S().exp || []).some(
+      e =>
+        e.site === S().site &&
+        e.date >= addDays(d, -10) &&
+        e.date <= today() &&
+        sameBill(b, [e.cat, e.payee, e.note].join(' '), +e.amt || 0),
+    );
+  // Days since the bank number was typed, when that is over two weeks (else 0). In March the forecast still started from
+  // January's balance and said "you can pay every bill" with only a small gray date above it.
+  A.bankOld = () => {
+    const at = C().bankAt,
+      n = at ? Math.round((new Date(today() + 'T12:00:00') - new Date(at + 'T12:00:00')) / 864e5) : 0;
+    return n > 14 ? n : 0;
+  };
   A.loadShopSales = loadShopSales;
 
   // days with sales typed so far, when under 4 weeks of them (else 0)
@@ -292,7 +329,7 @@
       let d = b.next;
       let guard = 0;
       while (d && d < addDays(t0, 91) && guard++ < 200) {
-        if (d >= t0) (dueByDay[d] = dueByDay[d] || []).push(b);
+        if (d >= t0 && !paidBill(b, d)) (dueByDay[d] = dueByDay[d] || []).push(b);
         if (b.every === 'once') break;
         d = next(d, b.every, b.day || dayOf(b.next));
       }
@@ -306,7 +343,12 @@
     if (DS && DS.stPeriods && DS.stPeriod) {
       // fixw36: the same schedule as Money's periods (the guess too), so a month is never also counted in a quarter
       const f = (DS.stFreqUse && DS.stFreqUse()) || (DS.stFreq && DS.stFreq()) || 'quarter',
-        list = DS.stPeriods().filter(p => p.due >= t0 && !p.paid);
+        open = DS.stPeriods().filter(p => !p.paid),
+        list = open.filter(p => p.due >= t0);
+      // The year run: sales tax past its day and payroll tax not sent yet were left out of "You can pay every bill"
+      open
+        .filter(p => p.due < t0 && p.due >= addDays(t0, -366) && ((p.tax && p.tax.amt) || 0) >= 1)
+        .forEach(p => (stDue[t0] = stDue[t0] || []).push({ t: 'Sales tax, ' + p.name + ' (was due ' + A.fmtDate(p.due) + ')', amt: p.tax.amt, st: 1 }));
       for (let p = DS.stPeriod(t0, f), n = 0; p.from < end && n < 20; p = DS.stPeriod(p.to, f), n++)
         if (!list.some(x => x.from === p.from)) list.push(p);
       list
@@ -333,8 +375,22 @@
           if (amt > 0) (stDue[p.due] = stDue[p.due] || []).push({ t: 'Sales tax, ' + p.name + parts, amt, st: 1 });
         });
     }
+    try {
+      (A.payroll && A.payroll.taxDue ? A.payroll.taxDue() : [])
+        .filter(e => e.k !== 'q' && e.amt >= 1 && e.due && e.due < end)
+        .forEach(e => {
+          const d = e.due < t0 ? t0 : e.due,
+            n = { fed: 'federal deposit', wt6: 'state withholding', uct: 'state unemployment', 940: 'Form 940' }[e.k];
+          (stDue[d] = stDue[d] || []).push({ t: 'Payroll tax: ' + (n || 'to send') + ' on pay already given', amt: e.amt, st: 1 });
+        });
+    } catch (e) {} // no pay runs yet
     // w18 (a01): the next estimated income tax payment, and the one after it when it falls inside the 90 days
     const est = [];
+    // last year's income tax that the estimates did not cover leaves with the return (Apr 15)
+    if (o.taxPast && o.taxPast.amt >= 1) {
+      const d = o.taxPast.due < t0 ? t0 : o.taxPast.due;
+      if (d < end) est.push({ d, amt: o.taxPast.amt, tax: 1, t: 'Rest of ' + o.taxPast.y + ' income tax, with your return (estimate)' });
+    }
     if (o.tax) {
       const amt = o.tax.amount > 0 ? o.tax.amount : o.tax.rough > 0 ? o.tax.rough : 0,
         q2 = (o.tax.quarters || []).find(x => x.date > o.tax.date && x.date < end && !x.before);
@@ -854,6 +910,15 @@
               'Based on ' + rough + (rough === 1 ? ' day' : ' days') + ' of sales: rough until 4 weeks.',
             )
           : null,
+        A.bankOld()
+          ? h(
+              'p',
+              { class: 'msg cfold' },
+              '⚠ This starts from a bank balance typed ' +
+                A.bankOld() +
+                ' days ago (' + whole(o.bank) + ' on ' + A.fmtDate(C().bankAt) + "). Type today's above before you trust it.",
+            )
+          : null,
         h(
           'p',
           null,
@@ -1217,7 +1282,7 @@
                     'span',
                     null,
                     h('b', null, b.t),
-                    ' · ' + whole(+b.amt) + ' · ' + EVERY[b.every] + ', next ' + A.fmtDate(b.next),
+                    ' · ' + whole(+b.amt) + ' · ' + EVERY[b.every] + ', next ' + A.fmtDate(nextOf(b)),
                   ),
                   b.fromBills
                     ? h('a', { class: 'linkbtn small', href: '#/bills' }, 'In Bills and accounts')

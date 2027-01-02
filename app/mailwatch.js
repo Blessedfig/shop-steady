@@ -71,7 +71,7 @@
   function readEmail(body, meta) {
     meta = meta || {};
     const text = String(body || ''),
-      day = meta.at ? String(meta.at).slice(0, 10) : today(),
+      day = meta.at ? A.dayOf(meta.at) : today(),
       now = today();
     const by = list => meta.from == null || list.some(d => isFrom(meta.from, d));
     const out = { notices: [], bills: [], code: '' };
@@ -265,7 +265,7 @@
   });
 
   // ---------- screen ----------
-  const when = s => (s ? A.fmtDate(String(s).slice(0, 10)) : '');
+  const when = s => (s ? A.fmtDate(A.dayOf(s)) : '');
   async function view(v) {
     v.append(
       head(

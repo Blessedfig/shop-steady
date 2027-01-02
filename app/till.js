@@ -257,7 +257,25 @@
   const trained = n =>
     !!T() &&
     (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
-  const openSession = () => T().sessions.find(x => !x.closeAt);
+  // the year run: a mark kept under another spelling of the name ("Kayla" for Kayla Reed) passed, then broke the page on its day
+  const trainedOn = n =>
+    String(S().till.trained[n] || S().till.trained[Object.keys(S().till.trained).find(k => S().till.trained[k] && A.samePerson(k, n))] || '');
+  // left: a later shift started over because nobody finished this count (see leftOpen below)
+  const isOpen = x => !x.closeAt && !x.left;
+  const openSession = () => T().sessions.find(isOpen);
+  // The year run: a closing count left half done on Jun 15 kept every other clerk out of the drawer for two weeks, and
+  // only the one person could finish it. From the next day on, whoever is here can start today's count; the old one is
+  // kept as never counted out, and its day asks for a late count like any day nobody counted.
+  const staleOpen = o => !!o && isOpen(o) && A.dayOf(o.inAt) < A.isoDay(new Date());
+  function leftOpen(o, me) {
+    o.left = new Date().toISOString();
+    o.leftBy = me;
+    A.save();
+    toast(o.who + "'s count from " + A.fmtDate(A.dayOf(o.inAt)) + ' is kept as never finished. You can count today.');
+    A.route();
+  }
+  const leftBtn = (o, me) =>
+    h('button', { class: 'btn leftopen', type: 'button', onclick: () => leftOpen(o, me) }, 'Start today’s count instead');
   // Dec 27 anchor 12 (a12): "Cash sales on the register" with no word on where that number is. A short fold under the box.
   // Anchor 18 (a12): count-out had two folds of help. One "Where do I find this? ›" holds it all (more: extra lines).
   const whereCash = (regKind, more) =>
@@ -1258,7 +1276,7 @@
             shareNums(prev),
           ),
         );
-      if (prev && prev.closeAt >= dayStart() && !st.sessions.some(x => !x.closeAt)) v.append(lateCard(prev));
+      if (prev && prev.closeAt >= dayStart() && !st.sessions.some(isOpen)) v.append(lateCard(prev));
       if (fresh && justFinished === prev.id) {
         justFinished = null;
         setTimeout(() => {
@@ -1356,7 +1374,7 @@
               class: 'btn closeallbtn' + (closingNow ? '' : ' ghost sm'),
               type: 'button',
               onclick: () => {
-                if (!st.sessions.some(x => !x.closeAt)) {
+                if (!st.sessions.some(isOpen)) {
                   st.sessions.push({
                     id: uid(),
                     site: S().site,
@@ -1721,13 +1739,25 @@
           h(
             'p',
             { class: 'muted' },
-            'Only the person who counted it in uses this drawer. If you are taking over, ' +
-              o.who +
-              ' counts it out first.',
+            staleOpen(o)
+              ? o.who + ' never finished this count. Nobody has to wait for it:'
+              : 'Only the person who counted it in uses this drawer. If you are taking over, ' +
+                  o.who +
+                  ' counts it out first.',
           ),
+          staleOpen(o) ? leftBtn(o, me.n) : null,
         );
         return;
       }
+      if (staleOpen(o))
+        v.append(
+          h(
+            'div',
+            { class: 'msg' },
+            h('p', null, 'This count is from ' + A.fmtDate(A.dayOf(o.inAt)) + ' and was never finished.'),
+            leftBtn(o, me.n),
+          ),
+        );
       // paid-out and drop
       const ev = k => {
         const f = h(
@@ -2304,7 +2334,7 @@
                 null,
                 x.who +
                   ' · ' +
-                  A.fmtDate(x.at.slice(0, 10)) +
+                  A.fmtDate(A.dayOf(x.at)) +
                   ' ' +
                   A.fmtTime(x.at) +
                   (x.uncounted ? ' · in the safe, not counted: count it out here ' : ' '),
@@ -2698,7 +2728,7 @@
             'p',
             { class: 'msg warn' },
             'The last close was ' +
-              A.fmtDate(prev.closeAt.slice(0, 10)) +
+              A.fmtDate(A.dayOf(prev.closeAt)) +
               ', so this counts today’s sales only. Cash left from a day nobody closed will show as over: say so in the note.',
           )
         : null,
@@ -2897,7 +2927,7 @@
           { class: 'small muted' },
           lastCount
             ? 'From the count on ' +
-                A.fmtDate(lastCount.at.slice(0, 10)) +
+                A.fmtDate(A.dayOf(lastCount.at)) +
                 ' (' +
                 money(lastCount.amt) +
                 ' by ' +
@@ -3230,7 +3260,7 @@
           '✓ ' +
             me.n +
             ' passed on ' +
-            A.fmtDate(S().till.trained[me.n].slice(0, 10)) +
+            A.fmtDate(A.dayOf(trainedOn(me.n))) +
             '. You can read it again any time.',
         ),
       );
@@ -3372,9 +3402,9 @@
                     ? 'marked trained by ' +
                       String(vo[n].by).replace(/ \(sample\)$/, '') +
                       ' ' +
-                      A.fmtDate(vo[n].at.slice(0, 10))
+                      A.fmtDate(A.dayOf(vo[n].at))
                     : tr[n]
-                      ? 'passed ' + A.fmtDate(tr[n].slice(0, 10))
+                      ? 'passed ' + A.fmtDate(A.dayOf(tr[n]))
                       : trained(n)
                         ? 'passed'
                         : 'not yet'),
@@ -3423,7 +3453,7 @@
     if (!A.drawerOn()) return '';
     const t = (S().till && S().till.sites && S().till.sites[S().site]) || {},
       ss = t.sessions || [];
-    if (ss.some(x => !x.closeAt)) return '';
+    if (ss.some(isOpen)) return '';
     const today = dayStart();
     if (!ss.some(x => x.closeAt && x.closeAt >= today)) return '';
     return ' The drawer is already counted out today: ring it on the register, but put the cash in an envelope (name, amount, date) next to the deposit envelope, not in the drawer. Then add it on Cash drawer under "Sold something for cash after counting out?"';
@@ -4043,13 +4073,13 @@
       n = list.length + lateList.length;
     // fixw38 (anchor 26, a05): the week first, in one line: days counted, days not counted, net over or short
     const wk7 = A.addDays(A.isoDay(new Date()), -7),
-      wkShown = shown.filter(x => x.closeAt.slice(0, 10) >= wk7),
+      wkShown = shown.filter(x => A.dayOf(x.closeAt) >= wk7),
       wkLate = knownLate.filter(f => f.d >= wk7),
       wkNet = wkShown.reduce((a, x) => a + x.diff, 0) + wkLate.reduce((a, f) => a + f.diff, 0),
       wkDays = new Set(
         list
-          .filter(x => x.closeAt.slice(0, 10) >= wk7)
-          .map(x => x.closeAt.slice(0, 10))
+          .filter(x => A.dayOf(x.closeAt) >= wk7)
+          .map(x => A.dayOf(x.closeAt))
           .concat(lateList.filter(f => f.d >= wk7).map(f => f.d)),
       ).size,
       wkMiss = who ? 0 : missedCounts().length,
@@ -4149,7 +4179,7 @@
         }
       };
       items.forEach(x => {
-        const d = x.closeAt.slice(0, 10);
+        const d = A.dayOf(x.closeAt);
         lateUpTo(d);
         dayHead(d);
         box.append(shiftItem(x));
@@ -4237,7 +4267,7 @@
         fixForm(x),
       );
     };
-    const recent = x => x.closeAt.slice(0, 10) >= wk,
+    const recent = x => A.dayOf(x.closeAt) >= wk,
       first = boxOf(
         list.filter(recent),
         lateList.filter(f => f.d >= wk),
@@ -4952,7 +4982,7 @@
             'Drawer still open: ' +
             (o.leftOpen
               ? n + ' clocked out at ' + A.fmtTime(o.leftOpen.at)
-              : 'counted in by ' + n + ' on ' + A.fmtDate(o.inAt.slice(0, 10))) +
+              : 'counted in by ' + n + ' on ' + A.fmtDate(A.dayOf(o.inAt))) +
             ' without counting it out',
           href: '#/till',
           area: 'home',
@@ -5036,7 +5066,11 @@
         'div',
         { class: 'card' },
         h('h2', null, 'Cash drawer'),
-        h('p', null, o ? o.who + ' has the drawer since ' + A.fmtTime(o.inAt) + '.' : 'No drawer open.'),
+        h('p', null, o
+            ? staleOpen(o)
+              ? o.who + ' started a count ' + A.fmtTime(o.inAt) + ' and never finished it. Finish it, or start today’s, on Cash drawer.'
+              : o.who + ' has the drawer since ' + A.fmtTime(o.inAt) + '.'
+            : 'No drawer open.'),
         reminders().map(d =>
           h(
             'p',

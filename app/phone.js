@@ -30,7 +30,7 @@
   };
   const OPEN = ['new', 'quoted', 'awaiting_deposit', 'paid', 'ordered', 'arrived', 'set_aside'];
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const todayIso = () => (A.isoDay ? A.isoDay(new Date()) : new Date().toISOString().slice(0, 10));
+  const todayIso = () => A.isoDay(new Date());
   // Same rule as dayOff() in supabase/functions/phone-line/persona.js (the robot's side), for the banner here.
   const offNow = s =>
     !!s &&

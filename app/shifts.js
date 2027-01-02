@@ -555,7 +555,7 @@
   A.sharedClockLine = () => sharedDevice() && A.VIEWS.clock && A.viewOn('kiosk') ? h('p',{class:'small sharedfix'}, fixBtn()) : null;
   // Wave 5 (zv291 #1): "Waiting for the owner" stayed after the time was fixed. A time fix counts as answered once
   // one of this person's punches was fixed or added (by someone else) after the ask was sent.
-  const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(String(a.at || '').slice(0, 10), -7)
+  const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(A.dayOf(a.at), -7)
     && ((pu.edits || []).some(e => e.at > a.at) || (pu.added && pu.added.at > a.at)));
   // Dec 27 anchor 12 (a12): "Your time was fixed" showed for a note about someone else's clock-in. Now it shows only
   // when someone else changed this person's time in the last week, after they last saw it, and says what and who.
@@ -667,7 +667,7 @@
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
     const waitFix = fixesWaiting(per), self = MGR.includes(per.tier);
     // Council r60: plain about the hours, the answer shows once the owner acts, and no second fix by accident.
-    const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
+    const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && A.dayOf(a.at || a.doneAt) === today());
     // fixw33 (anchor 21, a12): read out (role status) like a new message on every Home visit and device. Only just after
     // sending is it news; after that it is a plain line on the clock card.
     if (waitFix.length) card.append(h('p',{class:'timefixwait',role:Date.now() - Date.parse(waitFix[0].at || 0) < 15000 ? 'status' : 'note'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.', self ? ' The owner OKs a manager\'s own time.' : null));
@@ -1028,7 +1028,7 @@
     const pd = P && P.isSet && P.isSet() ? [...new Set([wk, addDays(wk, 6)].map(d => P.payday(P.periodOf(d))))] : [];
     const first = punches().filter(pu => mine(pu, me)).map(pu => pu.in).sort()[0], isNew = first && Date.now() - new Date(first) < 35*864e5;
     const st = A.taxState ? A.taxState() : {wi:true, noIncome:false};
-    return h('div',{class:'small payline'}, pd.length || wk === weekStart(today()) ? h('p',null, pd.length ? 'Payday for these hours: '+pd.map(d => DOW[new Date(d+'T12:00:00').getDay()]+' '+A.fmtDate(d).replace(/, \d{4}$/,'')).join(' and ')+'.' : 'Payday: ask the owner (no pay schedule in the app yet).') : null,
+    return h('div',{class:'small payline'}, pd.length || wk === weekStart(today()) ? h('p',null, pd.length ? 'Payday for these hours: '+pd.map(d => DOW[new Date(d+'T12:00:00').getDay()]+' '+A.fmtDate(d).replace(/, \d{4}$/,'')).join(' and ')+'.' : A.RANK[S().tier] >= A.RANK.manager ? 'Payday: no pay schedule in the app yet.' : 'Payday: ask the owner.') : null,
       isNew ? h('p',{class:'muted firstcheck'}, 'Your first check will be less than hours x rate: taxes come out first (Social Security and Medicare, 7.65%, plus federal'+(st.noIncome ? '' : ' and '+(st.wi ? 'Wisconsin' : 'state'))+' income tax if you earn enough). Your pay stub lists each one.') : null); }
   // fixp18 (p41 #6): an empty week with hours worked says so, not "No shifts this week"
   const wkWorked = (wk, n) => { const p = person(n); return p ? hoursOf(weekHours(S().site, wk), p) : 0; };
@@ -2222,7 +2222,7 @@
       const big = old && n > 2*old ? money(n)+'/h is '+(Math.round(n/old*10)/10)+'x '+possess(nm)+' '+money(old)+'.'
         : old && n > 0 && n >= MINW && n < old/2 ? money(n)+'/h is less than half of '+possess(nm)+' '+money(old)+'.' : n > 75 ? money(n)+'/h is over $75 an hour.' : '';
       if (big && !confirm(big+' Save anyway?')) return no('Not saved. Change the pay, then tap Save pay.');
-      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '', tip.checked);
+      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? A.dayOf(p.added.at) : '', tip.checked);
       if (!ok) return no('Not saved. Change the pay, then tap Save pay.');
       const was = JSON.parse(JSON.stringify(payOf(p)));
       setRate(p, n, ok, from);
@@ -2451,6 +2451,14 @@
   // Photos: taken with the device camera, shrunk to about 100 KB, kept with the checklist record as evidence.
   // camera on a phone or tablet, photo picker on a computer; null if cancelled (scan.js)
   function takePhoto(){ return A.scanner.photo({max:900, quality:0.7}); }
+  // The year run: a photo on every step filled a phone in under two weeks, and then it could not keep a single tick.
+  // A step's photo is small, and only the newest stay as pictures: 30 on steps, 12 on reports already handled. The tick
+  // (or the report) itself stays, and says a photo was taken.
+  const STEP_PICS = 30, DONE_PICS = 12;
+  function lightenPhotos(){
+    const gone = x => { x.photo = null; x.pic = true; }, newest = (a, b) => String(b.at).localeCompare(String(a.at));
+    Object.values(X().checks || {}).flatMap(d => Object.values(d || {})).filter(x => x && x.photo).sort(newest).slice(STEP_PICS).forEach(gone);
+    (X().reports || []).filter(r => r.photo && r.status !== 'open').sort(newest).slice(DONE_PICS).forEach(gone); }
   // A report that a step wasn't done: a photo keeps it from becoming one person's word against another's.
   // Wave 2 (zv267): the camera opened by itself on Send, with no photo field to see, and after "Report sent" the report
   // was nowhere to be found. The photo is its own button now, the message says where it went, and the sender's
@@ -2462,7 +2470,7 @@
     X().reports = X().reports || [];
     X().reports.unshift({id:uid(), site:S().site, date:today(), task, by:who || A.me(), me:A.me(), at:new Date().toISOString(), photo:photo || null, note, status:'open'});
     if (A.pushOut) A.pushOut('reports', 'Step not done', String(task).slice(0, 120), '#/checklists');
-    if (X().reports.length > 60) X().reports.length = 60; // keeps this browser's storage small until photos move to the database
+    A.keepNewest(X().reports, 60, r => r.status === 'open'); // keeps this browser's storage small until photos move to the database
     A.save(); toast('Sent. Managers see it on the checklist page, the owner in their Inbox. Find it again under I need the owner > My reports.'); A.route();
     return true;
   }
@@ -2476,7 +2484,7 @@
     X().reports = X().reports || [];
     X().reports.unshift({id:uid(), site:S().site, date:today(), kind:'repair', task:'Repair: '+what, where, by:A.me(), me:A.me(), at:new Date().toISOString(), photo:photo || null, note:where ? 'Where: '+where : '', status:'open'});
     if (A.pushOut) A.pushOut('reports', 'Something broke', what.slice(0, 120)+(where ? ' ('+where.slice(0, 40)+')' : ''), '#/checklists');
-    if (X().reports.length > 60) X().reports.length = 60;
+    A.keepNewest(X().reports, 60, r => r.status === 'open');
     A.save(); toast('Sent to the owner as a repair. Find it under I need the owner > My reports.'); A.route();
     return true;
   };
@@ -2775,7 +2783,7 @@
     { const di = steps.findIndex(t => !stepOff(t) && DRAWER_STEP.test(t)), per = person(who);
       if (di >= 0 && !done[tickId(done, part, di)] && !bossHere() && A.tillTrainBadge && A.tillTrainBadge(who, (per || {}).tier))
         list.append(h('p',{class:'cl-train',style:'margin:.4rem 0'}, h('a',{class:'btn sm',href:'#/cashtrain'},'Take the 5-min cash quiz now (needed before you count the drawer) ›'))); }
-    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
+    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo || x.pic ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
     const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
       if (b) b.textContent = doneText(k); if (doneText(k) !== saidN){ saidN = doneText(k); clSay.textContent = saidN; } if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
       card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
@@ -2846,9 +2854,9 @@
           const nb = soldBox(soldGo); row.after(nb); return nb.querySelector('input').focus(); } // unticked since the list was drawn
         delete soldNote[sk];
         let photo = null;
-        if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
+        if (needPhoto){ photo = await A.scanner.photo({max:600, quality:0.6}); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         const hOf = el => el ? el.getBoundingClientRect().height : 0, soldH = sold != null ? hOf(row) + hOf(soldBx(row)) : 0;
-        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null); if (!saved()) return; if (ck) A.route();
+        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null); if (photo) lightenPhotos(); if (!saved()) return; if (ck) A.route();
         if (A.toastDone) A.toastDone('tick:'+key+'|'+task); // anchor 20 (a10): ticked again, so "Unticked: … Undo" goes
         if (sold != null) soldDone(row, soldH);
         if (sold){ const R = Array.isArray(S().requests) ? S().requests : (S().requests = []); R.unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:'', t:sold, kind:'out', asked:false, status:'open'}); A.save(); toast('Ticked. "'+sold+'" is on the reorder list.'); }
@@ -3387,7 +3395,7 @@
   const teamAsks = () => { const s = PAY(); s.teamOK = s.teamOK || {}; return (s.teamOK[S().site] = s.teamOK[S().site] || []); };
   function teamNote(t, more, quiet){
     const o = Object.assign({id:uid(), kind:'note', t, by:(A.me && A.me()) || 'Someone', at:new Date().toISOString()}, more);
-    const L = teamAsks(); L.unshift(o); if (L.length > 60) L.splice(60);
+    const L = teamAsks(); L.unshift(o); A.keepNewest(L, 60, x => !x.done && x.kind !== 'note');
     if (A.pushOut && !quiet) A.pushOut('ownerq', 'Team change', t.slice(0, 120), '#/asked');
     return o;
   }
@@ -3781,9 +3789,9 @@
       v.append(h('div',{class:'card'}, h('h2',null,'Reports: steps not done and repairs'),
         h('p',{class:'small muted'},'A report with a photo is a record, not hearsay. Talk it through with the person before it goes in their file.'),
         reps.length ? h('div',{class:'list'}, reps.map(r => h('div',{class:'item'}, h('b',null, r.task), h('span',{class:'small muted'}, 'Reported by '+r.by.replace(' (sample)','')+' · '+A.fmtTime(r.at)+(r.note ? ' · '+r.note : '')),
-          r.photo ? h('img',{src:r.photo,alt:'Photo for: '+r.task,class:'proof'}) : null,
+          r.photo ? h('img',{src:r.photo,alt:'Photo for: '+r.task,class:'proof'}) : r.pic ? h('p',{class:'small muted'},'It had a photo. Pictures stay on the newest '+DONE_PICS+' handled reports.') : null,
           h('div',{class:'row'}, h('span',{class:'chip '+(r.status==='open'?'amber':'calm')}, r.status==='open'?'Open':'Handled'),
-            r.status === 'open' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ r.status = 'handled'; A.save(); A.route(); }},'Mark handled') : null)))) : h('p',{class:'muted'},'No reports.')));
+            r.status === 'open' ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ r.status = 'handled'; lightenPhotos(); A.save(); A.route(); }},'Mark handled') : null)))) : h('p',{class:'muted'},'No reports.')));
     });
   }
 

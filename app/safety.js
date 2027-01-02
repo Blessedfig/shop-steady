@@ -64,7 +64,7 @@
       async function start(){
         // an earlier setup that was never finished blocks a new one: clear it first
         for (const x of (f.all || []).filter(x => x.status !== 'verified')) await sb.auth.mfa.unenroll({factorId:x.id});
-        const {data, error} = await sb.auth.mfa.enroll({factorType:'totp', friendlyName:'Downtown Stube '+new Date().toISOString().slice(0,10)});
+        const {data, error} = await sb.auth.mfa.enroll({factorType:'totp', friendlyName:'Downtown Stube '+A.isoDay(new Date())});
         if (error) return toast('Could not start the setup: '+error.message);
         const code = h('input',{type:'text',inputmode:'numeric',autocomplete:'one-time-code',maxlength:'8',required:true,placeholder:'123456'});
         const form = h('form',{class:'grid'},
@@ -396,7 +396,7 @@
     const a = acts(s).filter(x => fits(x, r) && !(x.auto && !same) && !(rows || []).some(o => closer(x, o, r, rows))).sort((x, y) => gap(x.at, r.at) - gap(y.at, r.at))[0];
     return a ? (a.own || a.auto ? a : Object.assign({act:true}, a)) : null; };
   const plainN = n => String(n || 'someone').replace(/ \(sample\)$/, '');
-  const dayN = iso => A.fmtDate(String(iso).slice(0, 10)).replace(/, \d{4}$/, '');
+  const dayN = iso => A.fmtDate(A.dayOf(iso)).replace(/, \d{4}$/, '');
   // what was done, with its time: years marked filed, time clock fixes ("Fixed Sam's clock-out Dec 26")
   function acts(s){ const out = [];
     Object.values(s.duties || {}).forEach(d => Object.entries((d && d.filed) || {}).forEach(([y, f]) => f && f.at && out.push({ref:'duties', at:f.at, t:f.settled ? 'Marked '+y+' filed and settled' : 'Answered whether '+y+' is filed'})));

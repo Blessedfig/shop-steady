@@ -42,7 +42,19 @@
     if (!s.pay.period && old && old.anchor)
       s.pay.period = { freq: old.freq || 'biweekly', anchor: old.anchor, lag: old.lag == null ? 5 : +old.lag };
     if (s.pay.period && old) ['freq', 'anchor', 'lag'].forEach(k => delete old[k]);
-    return s.pay.period || { freq: 'biweekly', anchor: '', lag: 5 };
+    // The year run: pay settings are for managers, so a clerk's own hours said "no pay schedule in the app yet" all year.
+    // When payday is, is no secret: the three plain facts are kept beside the schedule, where everyone's shifts are.
+    return s.pay.period || (s.shifts && s.shifts.payWhen) || { freq: 'biweekly', anchor: '', lag: 5 };
+  }
+  function tellWhen() {
+    const s = S(),
+      p = s.pay && s.pay.period;
+    if (!isMgr() || !p || !p.anchor || !s.shifts) return;
+    const now = { freq: p.freq, anchor: p.anchor, lag: p.lag },
+      was = s.shifts.payWhen || {};
+    if (['freq', 'anchor', 'lag'].every(k => was[k] === now[k])) return;
+    s.shifts.payWhen = now;
+    return true;
   }
   function setSched(x) {
     const s = S();
@@ -72,6 +84,7 @@
       s.pay.setLog = (Array.isArray(s.pay.setLog) ? s.pay.setLog : [])
         .concat([{ at: new Date().toISOString(), by: A.me ? A.me() : '', t }])
         .slice(-50);
+    tellWhen();
     A.save();
   }
   const isSet = () => !!sched().anchor;
@@ -1162,6 +1175,7 @@
   // Today: payday leads the list for managers and the owner.
   if (window.SSAreas && SSAreas.needs)
     SSAreas.needs.unshift(() => {
+      if (tellWhen()) A.save();
       if (!isMgr() || !isSet()) return [];
       let per = periodOf(today());
       for (let i = 0; i < 4 && payday(per) !== today(); i++) per = periodOf(addDays(per.start, -1));

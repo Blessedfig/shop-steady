@@ -3,12 +3,16 @@
 // the app's SQL functions behave as they do live.
 const { Pool } = require(process.env.PG_MODULE || 'pg');
 const REF = 'rtgpxuiwcdfdpnepfnoy', SUPA = 'https://' + REF + '.supabase.co';
-const pool = new Pool({host:'127.0.0.1', port:54330, user:'postgres', database:process.env.PGDATABASE || 'postgres', max:8});
+const pool = new Pool({host:'127.0.0.1', port:+(process.env.STUBE_PORT || 54330), user:'postgres', database:process.env.PGDATABASE || 'postgres', max:8});
+// Logins made during a run (a new hire's own email) get a made-up id of their own.
+const idOf = email => USERS[email] || (USERS[email] = '00000000-0000-0000-0001-' + require('crypto').createHash('md5').update(email).digest('hex').slice(0, 12));
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+// The year run (tests/year) moves the day: everything here that says "now" says the made-up day's now.
+const world = {now:() => Date.now()};
 const USERS = {'owner@test.local':'00000000-0000-0000-0000-00000000000a', 'mgr@test.local':'00000000-0000-0000-0000-00000000000b', 'staff@test.local':'00000000-0000-0000-0000-00000000000c'};
-const jwt = email => b64({alg:'HS256', typ:'JWT'}) + '.' + b64({sub:USERS[email], email, role:'authenticated', aal:'aal1', exp:Math.floor(Date.now()/1000) + 3600, aud:'authenticated', session_id:'s-'+email}) + '.sig';
-const session = email => ({access_token:jwt(email), token_type:'bearer', expires_in:3600, expires_at:Math.floor(Date.now()/1000) + 3600, refresh_token:'r|' + email,
-  user:{id:USERS[email], email, aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:Object.assign({}, meta[email]), factors:[]}});
+const jwt = email => b64({alg:'HS256', typ:'JWT'}) + '.' + b64({sub:idOf(email), email, role:'authenticated', aal:'aal1', exp:Math.floor(world.now()/1000) + 3600, aud:'authenticated', session_id:'s-'+email}) + '.sig';
+const session = email => ({access_token:jwt(email), token_type:'bearer', expires_in:3600, expires_at:Math.floor(world.now()/1000) + 3600, refresh_token:'r|' + email,
+  user:{id:idOf(email), email, aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:Object.assign({}, meta[email]), factors:[]}});
 const meta = {}; // user_metadata per login (e.g. password_set), kept while this process runs
 const fnCache = {};
 async function fnInfo(name){
@@ -40,10 +44,11 @@ function orderOf(o){ if (!o) return ''; return ' order by ' + o.split(',').map(x
 async function asUser(email, fn){
   const c = await pool.connect();
   try { await c.query('begin'); await c.query(email ? 'set local role authenticated' : 'set local role anon');
-    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(email ? {sub:USERS[email], email, role:'authenticated', aal:'aal1'} : {role:'anon'})]);
+    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(email ? {sub:idOf(email), email, role:'authenticated', aal:'aal1'} : {role:'anon'})]);
     const r = await fn(c); await c.query('commit'); return r; }
   catch(e){ await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); }
 }
+const MAX_ROWS = 1000; // Supabase never hands back more than this in one answer, whatever .limit() says
 const log = [];
 const storage = {};
 const state = {offline:false, failSaves:0, slow:0, emailOf:{}};
@@ -111,6 +116,7 @@ async function handle(route){
         sql += ' returning *';
       } else if (method === 'PATCH'){ const ks = Object.keys(body || {}); vals.push(JSON.stringify(body)); sql = `update ${T} set ${ks.map(k => `${ident(k)} = (jsonb_populate_record(null::${T}, $1::jsonb)).${ident(k)}`).join(',')}${whereOf(params, vals)} returning *`; }
       else if (method === 'DELETE'){ sql = `delete from ${T}${whereOf(params, vals)} returning *`; }
+      if (method === 'GET'){ const lm = +u.searchParams.get('limit'); if (!lm || lm > MAX_ROWS) sql = sql.replace(/ limit \d+/, '').replace(/( offset \d+)?$/, ' limit ' + MAX_ROWS + '$1'); }
       const r = await asUser(email, c => c.query(sql, vals));
       log.push({table:tm[1], method, email, n:r.rowCount});
       if (method !== 'GET' && !/return=representation/.test(prefer)) return route.fulfill({status:method === 'POST' ? 201 : 204, headers:{'access-control-allow-origin':'*'}, body:''});
@@ -140,11 +146,11 @@ async function signIn(page, email, hash = '#/home'){
   await page.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), ['sb-' + REF + '-auth-token', session(email)]);
   await page.reload();
   await page.waitForFunction(() => window.SSApp && SSApp.myRole && !document.getElementById('app').hidden, null, {timeout:20000});
-  await page.waitForFunction(() => { const s = document.querySelector('.syncst'); return s && /Saved|offline|Not synced|not set up/i.test(s.textContent); }, null, {timeout:20000}).catch(() => {});
+  await page.waitForFunction(() => { const s = document.querySelector('.syncst'); return s && /Saved|Up to date|offline|Not synced|not set up/i.test(s.textContent); }, null, {timeout:20000}).catch(() => {});
   await page.evaluate(() => {
     document.querySelectorAll('.sspw-back').forEach(x => x.remove());
     try { localStorage.setItem('sspw-later', String(Date.now())); } catch (e) {} // the offer waits for Home: "Not now"
   });
 }
 const q = (sql, v) => pool.query(sql, v);
-module.exports = {attach, newDevice, signIn, session, q, log, state, storage, pool, REF, SUPA};
+module.exports = {world, attach, newDevice, signIn, session, q, log, state, storage, pool, REF, SUPA};

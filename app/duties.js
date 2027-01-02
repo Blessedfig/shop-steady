@@ -92,7 +92,7 @@
   // ---------- can the app tell it happened? ----------
   const DETECT = {
     glance:(due) => (ST().seen.glance || []).includes(due) ? 'You opened Everything at a glance' : '',
-    deposit:(due) => { const sf = ((S().safe || {})[S().site] || {}).log || []; const x = sf.find(e => e.k === 'deposit' && String(e.at || '').slice(0,10) === due);
+    deposit:(due) => { const sf = ((S().safe || {})[S().site] || {}).log || []; const x = sf.find(e => e.k === 'deposit' && A.dayOf(e.at) === due);
       return x ? 'Bank deposit logged on the Safe log' : ''; },
     receipts:(due) => { const n = (S().exp || []).filter(e => (!e.site || e.site === S().site) && e.cat !== 'Owner draw' && e.date >= addDays(due, -6) && e.date <= addDays(due, 6)).length;
       return n ? n+' expense'+(n > 1 ? 's' : '')+' logged that week' : ''; },
@@ -183,14 +183,16 @@
     const acts = [];
     if (!done){
       acts.push(h('button',{class:'btn sm',type:'button',onclick:() => { (r.dues || [r.due]).forEach(d => mark(x, d)); toast(many ? 'All '+r.dues.length+' marked done' : 'Done. It comes back '+(DD.EVERY[x.every] || '').toLowerCase()+'.'); A.route(); }}, many ? 'Did them all' : 'Done'));
-      if (many && x.every !== 'day') acts.push(h('button',{class:'btn ghost sm',type:'button',onclick:() => { mark(x, r.dues[0]); toast('The oldest is done; '+(r.dues.length - 1)+' still waiting.'); A.route(); }},'Did the oldest'));
+      // the year run: by March a weekly job listed 13 dates, and the only ways out were 13 weeks done or 13 weeks skipped
+      if (many && r.dues.length > 4) acts.push(h('button',{class:'btn ghost sm',type:'button',onclick:() => { const L = r.dues; mark(x, L[L.length - 1]); L.slice(0, -1).forEach(d => mark(x, d, true)); toast('The latest is done, '+(L.length - 1)+' older ones skipped.'); A.route(); }},'Did the latest, skip the rest'));
+      else if (many && x.every !== 'day') acts.push(h('button',{class:'btn ghost sm',type:'button',onclick:() => { mark(x, r.dues[0]); toast('The oldest is done; '+(r.dues.length - 1)+' still waiting.'); A.route(); }},'Did the oldest'));
       if (r.kind === 'missed') acts.push(h('button',{class:'btn quiet sm',type:'button',onclick:() => { (r.dues || [r.due]).forEach(d => mark(x, d, true)); toast('Skipped. It stays in the record as skipped.'); A.route(); }}, many ? 'Skip these' : 'Skip this one'));
     } else if (r.st.by !== 'app') acts.push(h('button',{class:'btn quiet sm',type:'button',onclick:() => { unmark(x, r.due); A.route(); }},'Undo'));
     const g = go(x); if (g && !done) acts.push(g);
     return h('li',{class:'dtrow'+(r.kind === 'missed' ? ' late' : '')+(done ? ' did' : '')},
       h('div',{class:'dttext'}, h('span',{class:'glfrom'}, areaOf(x.area)[1]+' '+areaOf(x.area)[2]+' · '+(DD.EVERY[x.every] || '').toLowerCase()),
         h('b',null, (done ? '✓ ' : '')+x.t),
-        h('span',{class:'small muted'}, many ? (x.every === 'day' ? 'Missed '+r.dues.length+' days: '+r.dues.map(d => WD[wdOf(d)].slice(0,3)).join(', ') : 'Missed '+r.dues.length+' times: '+r.dues.map(d => A.fmtDate(d)).join(' · ')) : 'Due '+when(r.due)),
+        h('span',{class:'small muted'}, many ? (x.every === 'day' ? 'Missed '+r.dues.length+' days: '+r.dues.map(d => WD[wdOf(d)].slice(0,3)).join(', ') : 'Missed '+r.dues.length+' times'+(r.dues.length > 4 ? ' since '+A.fmtDate(r.dues[0])+', the latest '+A.fmtDate(r.dues[r.dues.length - 1]) : ': '+r.dues.map(d => A.fmtDate(d)).join(' · '))) : 'Due '+when(r.due)),
         done ? h('span',{class:'small dtok'}, r.st.by === 'app' ? '🤖 '+r.st.note : r.st.st === 'skipped' ? 'Skipped' : 'Done') : null,
         !done && x.detect ? h('span',{class:'small muted'}, '🤖 Ticks itself when the app sees it done') : null),
       acts.length ? h('div',{class:'row dtacts'}, acts) : null);

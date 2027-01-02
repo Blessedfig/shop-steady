@@ -241,9 +241,9 @@
 
     if (x.reports.length) v.append(h('div',{class:'card'}, h('h2',null,'Reports from the team'),
       h('div',{class:'list'}, x.reports.map(r => h('div',{class:'item'},
-        h('span',null, h('b',null, KINDS[r.kind] || r.kind), ' · ' + r.what), h('span',{class:'small muted'}, ' ' + (r.by || '') + ', ' + r.at.slice(0, 10)),
+        h('span',null, h('b',null, KINDS[r.kind] || r.kind), ' · ' + r.what), h('span',{class:'small muted'}, ' ' + (r.by || '') + ', ' + A.dayOf(r.at)),
         h('button',{class:'btn ghost sm', type:'button', onclick:() => {
-          LOG().push({id:r.id, date:r.at.slice(0, 10), time:r.at.slice(11, 16), kind:r.kind, what:r.what, by:r.by, at:r.at});
+          LOG().push({id:r.id, date:A.dayOf(r.at), time:new Date(r.at).toTimeString().slice(0, 5), kind:r.kind, what:r.what, by:r.by, at:r.at});
           x.reports = x.reports.filter(y => y.id !== r.id); A.save(); toast('Moved into the private log.'); A.route(); }}, 'Move to the log'))))));
 
     const log = LOG().slice().sort((a, b) => (b.at || '').localeCompare(a.at || ''));

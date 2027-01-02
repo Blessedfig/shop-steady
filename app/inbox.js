@@ -246,7 +246,7 @@
   };
   const samePer = (a, b) => a === b || (A.samePerson ? A.samePerson(a, b) : first(a) === first(b));
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
-  const dayOf = t => A.fmtDate(String(t).slice(0, 10));
+  const dayOf = t => A.fmtDate(A.dayOf(t));
   const tm = t => A.clockAt(t);
   // Dec 27 (a09): "(was 12:02 PM)" read as a moved start when the clock-out was what was missing. Name the end that changed.
   // now: what this edit made (the next edit's "was", or the punch as it is).
@@ -310,6 +310,27 @@
       ),
     );
     ((x.log || {})[site] || []).forEach(l => add(l.at, l.by, l.t, '#/schedule', 'time'));
+    // The year run: last October's payroll was changed in April and this list never said so
+    if (['manager', 'owner'].includes(S().tier))
+      (Array.isArray(s.exp) ? s.exp : [])
+        .filter(x => x.site === site)
+        .forEach(x =>
+          (x.log || []).forEach(l => {
+            const was = l.was || {},
+              now = l.now || {},
+              p = [];
+            if (now.amt != null) p.push(A.money(+was.amt || 0) + ' to ' + A.money(+now.amt || 0));
+            if (now.date) p.push('from ' + A.fmtDate(was.date) + ' to ' + A.fmtDate(now.date));
+            if (now.cat) p.push(was.cat + ' to ' + now.cat);
+            add(
+              l.at,
+              l.by,
+              'Changed the ' + x.cat + ' expense of ' + A.fmtDate(x.date) + ': ' + (p.join(', ') || 'its words'),
+              '#/expenses/m.' + String(x.date).slice(0, 7),
+              'money',
+            );
+          }),
+        );
     team.forEach(p => {
       if (p.added) add(p.added.at, p.added.by, 'Added ' + bare(p.n) + ' to the team', '#/team', 'people');
       if (p.pinSet && !(p.added && Math.abs(new Date(p.pinSet.at) - new Date(p.added.at)) < 6e4))

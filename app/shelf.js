@@ -234,12 +234,14 @@
     let err = null;
     try {
       if (c.type) {
-        const r = await A.sb
-          .from('shopify_variants')
-          .select(pick)
-          .neq('status', 'ARCHIVED')
-          .ilike('product_type', c.type)
-          .limit(3000);
+        const r = await A.allRows(() =>
+          A.sb
+            .from('shopify_variants')
+            .select(pick)
+            .neq('status', 'ARCHIVED')
+            .ilike('product_type', c.type)
+            .order('variant_id'),
+        );
         if (r.error) err = r.error;
         else take(r.data);
       }
@@ -300,7 +302,9 @@
         ),
       ].sort();
     try {
-      const r = await A.sb.from('shopify_variants').select('product_type').neq('status', 'ARCHIVED').limit(20000);
+      const r = await A.allRows(() =>
+        A.sb.from('shopify_variants').select('product_type').neq('status', 'ARCHIVED').order('variant_id'),
+      );
       if (r.error) throw r.error;
       const n = {};
       (r.data || []).forEach(x => {

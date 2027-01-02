@@ -664,7 +664,7 @@
   const ready = () => (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve());
   // w33 (a07): a period picked on this page load; one kept from an earlier visit (or device) is not used
   const SESS = Math.random().toString(36).slice(2, 8),
-    perPick = per => Object.assign({}, per, { sess: SESS });
+    perPick = per => Object.assign({}, per, { sess: SESS, on: today() });
   if (S() && S().payPer && !S().payPer.sess) delete S().payPer; // kept from before this page load
   function oldestDue() {
     const since = PS().at || '',
@@ -710,7 +710,7 @@
       // w33 (a07): it reopened on the last period looked at, even after a reload or on another device. A period picked
       // in this visit stays; otherwise the oldest unpaid period whose payday passed, else the period to pay now.
       const pp = S().payPer,
-        per = pp && pp.start && (!pp.sess || pp.sess === SESS) ? pp : oldestDue() || A.payPeriods.duePeriod();
+        per = pp && pp.start && (!pp.sess || pp.sess === SESS) && (!pp.on || pp.on === today()) ? pp : oldestDue() || A.payPeriods.duePeriod();
       if (per !== pp) S().payPer = perPick(per); // stays put on this visit (Save, Mark as paid)
       if (br) v.append(bridgeCard(br, per));
       const pd = payday(per),
@@ -2711,7 +2711,7 @@
     );
     if (ownerOnly(v)) return;
     if (A.backupNote) A.backupNote(v, 'your paid pay runs');
-    const y = S().payYear || new Date().getFullYear(),
+    const y = A.yearPick('payYear') || new Date().getFullYear(),
       runs = P()
         .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
         .sort((a, b) => b.payday.localeCompare(a.payday));
@@ -2725,7 +2725,7 @@
             class: 'btn quiet sm',
             type: 'button',
             onclick: () => {
-              S().payYear = y - 1;
+              A.setYearPick('payYear', y - 1);
               A.save();
               A.route();
             },
@@ -2739,7 +2739,7 @@
             class: 'btn quiet sm',
             type: 'button',
             onclick: () => {
-              S().payYear = y + 1;
+              A.setYearPick('payYear', y + 1);
               A.save();
               A.route();
             },
@@ -3609,7 +3609,7 @@
       tabs('ownerpay'),
     );
     if (ownerOnly(v)) return;
-    const y = S().payYear || new Date().getFullYear(),
+    const y = A.yearPick('payYear') || new Date().getFullYear(),
       ys = String(y),
       p = P();
     v.append(
@@ -3622,7 +3622,7 @@
             class: 'btn quiet sm',
             type: 'button',
             onclick: () => {
-              S().payYear = y - 1;
+              A.setYearPick('payYear', y - 1);
               A.save();
               A.route();
             },
@@ -3636,7 +3636,7 @@
             class: 'btn quiet sm',
             type: 'button',
             onclick: () => {
-              S().payYear = y + 1;
+              A.setYearPick('payYear', y + 1);
               A.save();
               A.route();
             },
@@ -3855,6 +3855,8 @@
         return who.length ? who.join(', ') : 'about ' + money(r2(share - amt));
       };
       // w16 (a02): this year's own lines go under this year's heading, before last year's block (taxHeadFor's more)
+      const shareAt = c && c.months && !noSales && !unsure && A.books.shareOf ? A.books.shareOf(c) : null,
+        plan = shareAt ? A.books.planProfit(c) : null;
       const mine = [
         unsure
           ? h(
@@ -3903,6 +3905,19 @@
                     money(se) +
                     '.',
                 ),
+        plan && plan.canStretch
+          ? h(
+              'p',
+              { class: 'small muted taxpace' },
+              'Each payment below is a share of the whole year: at the pace of your ' +
+                (plan.whole === 1 ? 'one finished month' : plan.whole + ' finished months') +
+                ', profit would be about ' +
+                money(Math.round(plan.pace)).replace(/\.00$/, '') +
+                ' by Dec 31' +
+                (plan.going ? ' (' + plan.going.n + ' is not over, so it is left out)' : '') +
+                '.',
+            )
+          : null,
         h(
           'p',
           null,
@@ -3929,7 +3944,8 @@
             const due = nextBizDay(d),
               got = est.filter(x => x.q === q),
               gotAmt = r2(got.reduce((a, x) => a + x.amt, 0)),
-              share = before ? 0 : r2(setAside / nOpen),
+              // the same share as the headline (the year at this pace), not a quarter of the profit so far
+              share = before ? 0 : r2(shareAt ? shareAt(qi + 1) : setAside / nOpen),
               hide = noSales || unsure;
             return h(
               'li',
@@ -3971,9 +3987,16 @@
       ];
       const nextQ = (dueDates(y).find(([, d]) => nextBizDay(d) >= today()) || dueDates(y)[3])[0];
       // w18 (a02): "Paid on" starts on the picked payment's due day while that is past (a 2025 payment isn't paid today)
-      const dueOf = q => nextBizDay((dueDates(y).find(x => x[0] === q) || [])[1] || today()),
+      // The year run: in January the payment people make is last year's Q4, but the form only knew this year's four, so a
+      // payment made Jan 14, 2027 sat on the line due Jan 18, 2028 and counted against 2027. Last year's Q4 is the first
+      // choice until mid-February (picked while it is still to come), and a January payment saved as this year's Q4 asks.
+      const lastQ4 = nextBizDay(y + '-01-15'),
+        withLast = y === +today().slice(0, 4) && today() <= addDays(lastQ4, 31),
+        firstQ = withLast && today() <= lastQ4 ? 'last' : nextQ;
+      const dueOf = q =>
+          q === 'last' ? lastQ4 : nextBizDay((dueDates(y).find(x => x[0] === q) || [])[1] || today()),
         paidDef = q => (dueOf(q) < today() ? dueOf(q) : today()),
-        paidOn = h('input', { type: 'date', name: 'd', value: paidDef(nextQ), required: true });
+        paidOn = h('input', { type: 'date', name: 'd', value: paidDef(firstQ), required: true });
       paidOn.addEventListener('input', () => (paidOn.dataset.typed = '1'));
       const ef = h(
         'form',
@@ -4004,10 +4027,17 @@
               },
             },
             // zv297 #5: starts on the next payment due, not Q1
+            withLast
+              ? h(
+                  'option',
+                  { value: 'last', selected: firstQ === 'last' ? '' : null },
+                  'Q4 of ' + (y - 1) + ' (due ' + A.fmtDate(lastQ4) + ')',
+                )
+              : null,
             dueDates(y).map(([q, d]) =>
               h(
                 'option',
-                { value: q, selected: q === nextQ ? '' : null },
+                { value: q, selected: q === firstQ ? '' : null },
                 q + ' (due ' + A.fmtDate(nextBizDay(d)) + ')',
               ),
             ),
@@ -4023,11 +4053,20 @@
       );
       ef.addEventListener('submit', e => {
         e.preventDefault();
-        const d = new FormData(ef);
+        const d = new FormData(ef),
+          paid = String(d.get('d'));
+        const last =
+          d.get('q') === 'last' ||
+          (d.get('q') === 'Q4' &&
+            paid <= y + '-03-31' &&
+            confirm(
+              'Q4 of ' + y + ' is not due until ' + A.fmtDate(dueOf('Q4')) + '. A payment made ' + A.fmtDate(paid) +
+                ' is usually the last one for ' + (y - 1) + '. Save it for ' + (y - 1) + '? (Cancel keeps it on ' + y + ')',
+            ));
         const r = {
           id: uid(),
-          y,
-          q: String(d.get('q')),
+          y: last ? y - 1 : y,
+          q: last ? 'Q4' : String(d.get('q')),
           to: String(d.get('to')),
           date: String(d.get('d')),
           amt: r2(+d.get('a')),
@@ -4264,6 +4303,7 @@
       days = { weekly: 7, biweekly: 14, semimonthly: 365 / 24, monthly: 365 / 12 }[PS().freq] || 14;
     return r2((((+st.ownerSalary || 0) * 7) / days) * owners().length);
   };
+  A.irsDay = nextBizDay; // the day a federal tax date really falls on: past weekends, holidays and DC's Emancipation Day
   A.payroll = {
     ownerWeekly,
     leadBox,

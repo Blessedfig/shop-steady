@@ -289,7 +289,7 @@
     '27a',
     '30',
   ];
-  const usd = n => '$' + Math.round(n).toLocaleString('en-US');
+  const usd = n => (Math.round(n) < 0 ? '-' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
   const BUILDING = [
     'Rent or mortgage',
     'Mortgage interest',
@@ -669,7 +669,11 @@
       s.booksYearAt = { y: +s.booksYear, at: SESSION };
       A.save(true);
     }
-    return +s.booksYear;
+    // the year run: a tab left open (the store's tablet) kept a year picked months ago. A pick lasts for its day.
+    const a2 = s.booksYearAt,
+      day = A.isoDay(new Date());
+    if (!a2.day) a2.day = day;
+    return a2.day === day ? +s.booksYear : now;
   };
   // a year saved before this mark existed is from an earlier visit
   try {
@@ -1496,7 +1500,7 @@
     } catch (e) {
       yearSaved = {};
     }
-    if (s.booksYear && s.booksYearAt && s.booksYearAt.at === SESSION) return;
+    if (s.booksYear && s.booksYearAt && s.booksYearAt.at === SESSION && (!s.booksYearAt.day || s.booksYearAt.day === A.isoDay(new Date()))) return;
     // w30 (a02): nothing saved for this year yet: open on the latest year that has sales saved
     if (yearSaved[now] && !yearSaved[now].n) {
       const y = [now - 1, now - 2].find(x => yearSaved[x] && yearSaved[x].n);
@@ -2414,6 +2418,11 @@
         yearPick,
       ),
       h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '.'),
+      A.daySales && A.daySales.gapLine
+        ? c.months
+            .filter(m => m.sales != null)
+            .map(m => A.daySales.gapLine(m.k, /rent|mortgage/i, () => !!(m.costs && m.costs.rentTypedBy && m.costs.rentTypedBy.counts)))
+        : null,
       beforeTaxLine(typeSite),
       ask
         ? h(
@@ -4610,6 +4619,21 @@
   // Tax year, Year-end plan, Tax summary, Owner pay and Today all say the same "Pay about $X by <date> (estimate)".
   // The year's set-aside is profit x the Tax year rate (profit as the Year-end plan uses it); the payment is the share
   // due by that date (a quarter per payment), less estimated tax already paid and tax withheld from wages.
+  // The month still going, when its sales come in by the day (a month's total typed whole is a whole month): what it
+  // adds to the year's profit so far. null on its last day, for a past year, or with no sales in it yet.
+  function monthGoing(c) {
+    const t = isoDay(new Date()),
+      m = (c.months || []).find(x => x.k === t.slice(0, 7));
+    if (!m || m.sales == null || (!m.days && m.synced == null) || A.addDays(t, 1).slice(8) === '01') return null;
+    const cogs =
+        c.cogsSrc === 'purchases'
+          ? (m.invBuy || 0) + (m.stockExtra || 0)
+          : c.salesTotal > 0
+            ? (c.cogs * m.sales) / c.salesTotal
+            : 0,
+      costs = COSTS.reduce((a, [key]) => a + ((m.costs && m.costs[key] && m.costs[key].counts) || 0), 0);
+    return { k: m.k, n: m.n, sales: m.sales, cogs, profit: m.sales - cogs - (m.other || 0) - costs - (m.pay || 0) };
+  }
   function planProfit(c) {
     const P = Object.assign({ mode: 'pace', profitTyped: '' }, c.Y.plan || {}),
       withSales = c.months.filter(m => m.sales != null).length;
@@ -4621,13 +4645,20 @@
         withSales &&
         withSales < open &&
         !c.monthsMissing.length &&
-        new Date().getMonth() < 9;
+        new Date().getMonth() < 9,
+      // The year run: on Apr 12 a month with its whole rent and 10 days of sales counted as a full month, so the first
+      // payment read $836 and the three finished months said about $2,200. A month still going is left out of the pace.
+      part = canStretch ? monthGoing(c) : null,
+      whole = withSales - (part ? 1 : 0);
     // fixp1 (p04): a new owner's tax counts only their part of the year (no stretching a part year)
     const own = ownShare(c),
-      pace = canStretch && own === 1 ? (c.profit * open) / withSales : c.profit * own;
+      stretch = canStretch && own === 1 && whole > 0,
+      pace = stretch ? ((c.profit - (part ? part.profit : 0)) * open) / whole : c.profit * own;
     return {
       withSales,
-      canStretch: canStretch && own === 1,
+      whole,
+      going: part,
+      canStretch: stretch,
       pace,
       own,
       profit: P.mode === 'sofar' ? c.profit * own : P.mode === 'typed' && P.profitTyped !== '' ? +P.profitTyped : pace,
@@ -4667,9 +4698,11 @@
       rec = recs.reduce((a, x) => a + (+x.amt || 0), 0) + na.reduce((a, r) => a + assumedOf(r, c, sh), 0) + (more || 0);
     return Math.round((Math.max(rec, +P.paid || 0) + (+P.withheld || 0)) * 100) / 100;
   }
-  // The four estimated tax payments for tax year y (a weekend date moves to Monday).
+  // The four estimated tax payments for tax year y (a weekend date moves to Monday, a holiday to the day after: Jan 15,
+  // 2028 is a Saturday and the Monday is Martin Luther King Jr. Day, so it is due Jan 18. Owner pay said so, this did not).
   function taxDates(y) {
     const bump = d => {
+      if (A.irsDay && A.payPeriods) return A.irsDay(d);
       while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1);
       return d;
     };
@@ -5574,6 +5607,17 @@
     if (!l || !l.length) return null;
     return { y, missed: l, none: !!d.notRec.length, each: l[0].suggest, owed: d.total, days: l.map(dayOf) };
   }
+  // What last year's income tax still lacks, due with the return: {y, amt, due} or null (Can I pay my bills?). Only when
+  // a payment was recorded for it: with none at all the app does not know if it was paid, and the tax lines ask.
+  async function pastOwed() {
+    const y = new Date().getFullYear() - 1,
+      c = await compute(y, 'all'),
+      d = pastYearDue(c);
+    if (d.settled || d.unsure || d.none || !(d.total >= 1)) return null;
+    // until its last payment's day (Jan 15) the next payment already carries all that is left
+    if (taxDates(y)[3].date >= isoDay(new Date())) return null;
+    return { y, amt: Math.round(d.total), due: taxDates(y + 1)[0].date };
+  }
   // Wave 12 (a05): last year's payments, one line under this year's in the shared tax block (Money, Owner pay, Tax
   // summary, Tax year), so every screen tells the same story for each year.
   // Anchor 10 (a02): a payment the owner said was not paid is "Missed", said kindly, with how to pay
@@ -5733,7 +5777,7 @@
         // w34 (a02): opens Owner pay on the year shown (2025's link opened 2026)
         here === 'ownerpay'
           ? null
-          : h('a', { href: '#/ownerpay', onclick: () => (S().payYear = +d.y || undefined) }, 'Record a payment'),
+          : h('a', { href: '#/ownerpay', onclick: () => A.setYearPick('payYear', d.y) }, 'Record a payment'),
       ),
       rateNote(d),
       splitNext(d),
@@ -6299,6 +6343,8 @@
     lastYearAsk,
     taxHeadFor,
     planProfit,
+    monthGoing,
+    shareOf,
     taxPaid,
     taxDates,
     openedFor,
@@ -6314,6 +6360,7 @@
     rateSay,
     toRate,
     missedPast,
+    pastOwed,
     filedYes,
     settleBtn,
     unsplit,

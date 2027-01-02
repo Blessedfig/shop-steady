@@ -294,7 +294,7 @@
   // ---------- explain a decision ----------
   const calls = () => HR().calls.filter(c => c.site === S().site);
   function shareText(c){
-    const K = R.CALLS[c.kind] || R.CALLS.other, lines = [A.site().name+' · '+K.t.replace(/^A raise: /,'Pay: ')+(c.pname ? ' · for '+c.pname : ''), 'Date: '+A.fmtDate(c.at.slice(0,10)), '',
+    const K = R.CALLS[c.kind] || R.CALLS.other, lines = [A.site().name+' · '+K.t.replace(/^A raise: /,'Pay: ')+(c.pname ? ' · for '+c.pname : ''), 'Date: '+A.fmtDate(A.dayOf(c.at)), '',
       'What was decided: '+c.what];
     if (c.reason) lines.push('', 'Why: '+c.reason);
     if (c.nums) lines.push('', 'The numbers behind it: '+c.nums);
@@ -313,7 +313,7 @@
       v.append(h('div',{class:'tiles'}, Object.entries(R.CALLS).map(([k, x]) => h('a',{class:'tile',href:'#/calls/'+k}, h('span',{class:'ic','aria-hidden':'true'}, x.ic), h('b',null, x.t)))));
       const past = calls().slice().reverse();
       if (past.length) v.append(h('div',{class:'card'}, h('h2',null,'Decisions you\'ve explained'), h('div',{class:'list'}, past.map(c => h('div',{class:'item'},
-        h('span',{class:'small muted'}, A.fmtDate(c.at.slice(0,10))+' · '+(R.CALLS[c.kind] || R.CALLS.other).t+(c.pname ? ' · '+c.pname : '')+(c.told ? ' · ✓ explained '+A.fmtDate(c.told) : '')+(c.revisit ? ' · look again '+A.fmtDate(c.revisit) : '')),
+        h('span',{class:'small muted'}, A.fmtDate(A.dayOf(c.at))+' · '+(R.CALLS[c.kind] || R.CALLS.other).t+(c.pname ? ' · '+c.pname : '')+(c.told ? ' · ✓ explained '+A.fmtDate(c.told) : '')+(c.revisit ? ' · look again '+A.fmtDate(c.revisit) : '')),
         h('p',null, c.what), h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => printCall(c)},'Print or share'),
           h('button',{class:'btn quiet sm',type:'button',onclick:e => A.copy(shareText(c), e.target)},'Copy the text'),
           !c.told ? h('button',{class:'linkbtn small',type:'button',onclick:() => { c.told = today(); A.save(); A.route(); }},'Mark explained') : null))))));

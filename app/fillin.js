@@ -51,7 +51,7 @@
   const helpers = () => team().filter(p => p.tier !== 'owner' && !p.left);
   function clock(){
     const since = addDays(isoDay(new Date()), -14);
-    const punches = ((S().shifts && S().shifts.punches && S().shifts.punches[site()]) || []).filter(p => String(p.in || '').slice(0,10) >= since);
+    const punches = ((S().shifts && S().shifts.punches && S().shifts.punches[site()]) || []).filter(p => A.dayOf(p.in) >= since);
     if (punches.length) return {state:'ok', note:punches.length+' clock-in'+(punches.length > 1 ? 's' : '')+' in the last two weeks.'};
     if (!helpers().length) return {state:'na', note:'No one else is on the team, so labor is $0. Running it yourself, that is right, not missing.'};
     return {state:'missing', note:'Nobody has clocked in during the last two weeks.'};

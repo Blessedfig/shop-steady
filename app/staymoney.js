@@ -263,7 +263,7 @@
         h('li', null, 'On vrbo.com, Owner Dashboard. With more than one unit, pick the listing.'),
         h('li', null, 'Payments > Payment history. Set the check-in and check-out dates.'),
         h('li', null, 'Press the download button (not the printer). Upload it here.')), h('p', {class:'small muted'}, 'Vrbo help: ', h('a', {href:'https://help.vrbo.com/articles/How-do-I-export-my-payment-details', target:'_blank', rel:'noopener'}, 'Export your payment details'), '. Last checked Dec 6 2026.')),
-      h('p', {class:'small muted'}, 'The app never signs in to Airbnb or Vrbo and never stores those passwords. ' + (last ? 'Last brought in: ' + last.file + ', ' + A.fmtDate(last.at.slice(0, 10)) + '.' : 'Nothing brought in yet.'))); }
+      h('p', {class:'small muted'}, 'The app never signs in to Airbnb or Vrbo and never stores those passwords. ' + (last ? 'Last brought in: ' + last.file + ', ' + A.fmtDate(A.dayOf(last.at)) + '.' : 'Nothing brought in yet.'))); }
 
   // ----- type one in (direct booking, a payout email, a correction) -----
   function typeCard(us){

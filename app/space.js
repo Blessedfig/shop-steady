@@ -842,7 +842,7 @@
                 class: 'btn sm',
                 type: 'button',
                 onclick: () => {
-                  W().done[m.id] = new Date().toISOString().slice(0, 10);
+                  W().done[m.id] = A.isoDay(new Date());
                   A.save(true);
                   toast('Nice. Give it 2-4 weeks, then check sales.');
                   A.route();
@@ -881,7 +881,7 @@
               onclick: () => {
                 const ww = W();
                 ww.a[q.id] = val;
-                ww.at = new Date().toISOString().slice(0, 10);
+                ww.at = A.isoDay(new Date());
                 if (val !== 'no') delete ww.done[q.id];
                 A.save(true);
                 A.route();
