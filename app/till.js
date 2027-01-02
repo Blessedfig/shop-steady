@@ -1753,7 +1753,7 @@
                   o.who +
                   ' counts it out first.',
           ),
-          staleOpen(o) ? leftBtn(o, me.n) : null,
+          staleOpen(o) ? leftBtn(o, me.n) : '',
         );
         return;
       }

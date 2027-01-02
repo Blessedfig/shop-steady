@@ -1080,7 +1080,27 @@
       );
       // fixw35 (a04): the estimated income tax payment is always listed, whatever its size
       // Dec 31 (r01): sales tax collected and staff pay are always listed too, whatever their size
-      const big = f.events.filter(e => e.amt >= 200 || e.tax || e.pay).slice(0, 12);
+      // Twelve months of late sales tax filled the list and hid every payment still to come: more than two are one line
+      const wasDue = e => /^Sales tax, .*\(was due /.test(e.t),
+        lateL = f.events.filter(wasDue),
+        nameOf = e => e.t.replace(/^Sales tax, | \(was due .*$/g, '');
+      const big = (
+        lateL.length > 2
+          ? [
+              {
+                d: lateL[0].d,
+                t:
+                  'Sales tax not marked paid: ' +
+                  lateL.length +
+                  ' periods, ' +
+                  nameOf(lateL[0]) +
+                  ' to ' +
+                  nameOf(lateL[lateL.length - 1]),
+                amt: lateL.reduce((n, e) => n + e.amt, 0),
+              },
+            ]
+          : lateL
+      ).concat(f.events.filter(e => !wasDue(e) && (e.amt >= 200 || e.tax || e.pay)).slice(0, 12));
       box.replaceChildren(
         head2,
         tiles,

@@ -1285,7 +1285,8 @@
   const usualMemo = {};
   const usualShut = d => {
     const t = today(),
-      to = d < t ? d : t,
+      // a past day: as of the first of its month, so a month's close asks about all its Sundays or none of them
+      to = d < t ? d.slice(0, 8) + '01' : t,
       wd = new Date(d + 'T12:00:00').getDay(),
       k = S().site + '|' + to + '|' + wd;
     if (usualMemo[k] == null) {

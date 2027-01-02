@@ -76,6 +76,7 @@ const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DA
       window.__say = lines => window.__rec.onresult({ results: lines.map(x => Object.assign([{ transcript: x }], { isFinal: true })) });
     });
     page.on('pageerror', e => errs.push(e.message));
+    await page.clock.install({ time: new Date('2026-12-20T10:00:00') }); // "by january 15" needs a few weeks ahead
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
     await page.evaluate(inv => { const s = SSApp.state(); s.tier = 'owner'; s.inv[s.site] = inv; SSApp.save(true); location.hash = '#/fast'; }, INV);
