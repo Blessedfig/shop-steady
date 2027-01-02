@@ -145,7 +145,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(w => { const S = SSApp.state(); S.exp.push({ id: 'w16p', site: S.site, date: '2026-12-24', cat: 'Payroll', amt: 200, payee: 'Jordan', note: 'Paycheck', status: 'ok' }); SSApp.save(true); }, wk);
   await go('#/week/' + wk, 5000);
   const w1 = await page.locator('main').innerText(), l1 = await lab();
-  ok(!/uses scheduled pay|pay missing/.test(w1) && /Pay logged in Expenses \(Payroll\) this week: \$200\.00\. It counts as labor for Jordan \(sample\), in place of their clock-ins\./.test(w1), '5. Jordan\'s Expenses pay counts, no estimate or "pay missing"');
+  ok(!/uses scheduled pay|pay missing/.test(w1) && /Pay logged in Expenses \(Payroll\) this week: \$200\.00\. \$200\.00 counts as the pay for Jordan \(sample\), in place of their clock-ins\./.test(w1), '5. Jordan\'s Expenses pay counts, no estimate or "pay missing"');
   ok(/\$788\.30/.test(l1) && /pay logged in Expenses: \$200\.00/.test(l1), '5. labor = clocked $588.30 + $200 (' + l1 + ')');
   // pay for nobody in particular stands for the whole week's pay, as on Money
   await page.evaluate(() => { const S = SSApp.state(); S.exp.find(x => x.id === 'w16p').payee = 'Gusto'; S.exp.find(x => x.id === 'w16p').amt = 900; SSApp.save(true); });
