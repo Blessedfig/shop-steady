@@ -1047,7 +1047,9 @@
         ],
         [
           'Commercial auto',
-          'A vehicle used for the business (deliveries, book fairs).',
+          'A vehicle used for the business (deliveries' +
+            (A.words().isBook ? ', book fairs' : ', going to customers or events') +
+            ').',
           'If you drive for the store often. Personal auto policies may refuse business claims.',
         ],
         [

@@ -316,7 +316,7 @@ const ok = (c, m) => {
     await page.waitForTimeout(400);
     const soon = await page.evaluate(() => ((SSApp.state().handoff || []).find(x => x.soon) || {}).soon || '');
     const inner = (/\((.*)\)$/.exec(soon) || [])[1] || '';
-    ok(/…\)$/.test(soon) && (inner.match(/\(/g) || []).length === (inner.match(/\)/g) || []).length, 'E. the Coming up note is cut with "…" and brackets closed: ' + soon);
+    ok(/(…|extra hands)\)$/.test(soon) && (inner.match(/\(/g) || []).length === (inner.match(/\)/g) || []).length, 'E. the Coming up note is whole (up to 200 letters) or cut with "…", brackets closed: ' + soon);
     const words = inner.replace(/…\)*$/, '').split(' ');
     ok(/\b(books|Saturday|busy)\b/.test(words[words.length - 1]) || 'Store credit only all week, 45% of sticker. No cash buys. Expect bags of books Saturday (busy) and plan extra hands'.split(/[ ()]/).includes(words[words.length - 1].replace(/[()]/g, '')), 'E. cut at a whole word: "' + words[words.length - 1] + '"');
     await go('#/events', 'owner');

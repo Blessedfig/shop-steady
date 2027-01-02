@@ -264,7 +264,7 @@
     const box = h('div',{class:'card'}, h('h2',null,'Ideas to post'));
     list.forEach(i => box.append(h('div',{class:'item'}, h('div',null, h('b',null, (i.k === 'cal' ? '📅 ' : '⭐ ') + i.t), i.when ? h('span',{class:'small muted'}, ' · ' + (window.SSCalendar ? SSCalendar.when(i.when) : i.when)) : null, hint(i.why)),
       h('a',{class:'btn sm',href:i.href},'Make a post'))));
-    box.append(hint((list.length ? 'Or any day: ' : 'Nothing on the calendar soon. Any day: ') + 'something new on the shelf, a staff pick, a peek behind the counter, or a town happening the store is part of.'),
+    box.append(hint((list.length ? 'Or any day: ' : 'Nothing on the calendar soon. Any day: ') + (A.noCounter() ? 'a before and after (ask first), a cleaning tip, a thank-you, or a town happening you are part of.' : 'something new on the shelf, a staff pick, a peek behind the counter, or a town happening the store is part of.')),
       h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/post'},'📷 Make a post'), A.viewOn('calendar') ? h('a',{class:'btn ghost sm',href:'#/calendar'},'📅 Calendar') : null));
     return box;
   }

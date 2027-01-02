@@ -86,7 +86,7 @@
           h('a',{class:'btn ghost', href:'tel:911'}, 'Call 911')),
         helpNew() && p.phone ? h('p',{class:'small muted'}, 'The text button opens your phone\'s Messages with the words filled in; you tap Send. The app can\'t send a text by itself.') : null));
     } else {
-      const note = h('input',{type:'text', maxlength:'80', placeholder:'Optional: who with, what for ("customer, manga order")', 'aria-label':'Who with or what for'});
+      const note = h('input',{type:'text', maxlength:'80', placeholder:A.words().isBook ? 'Optional: who with, what for ("customer, manga order")' : 'Optional: who with, what for ("customer, looking for a chair")', 'aria-label':'Who with or what for'});
       const minsSel = h('select',{'aria-label':'Minutes'}, [5, 10, 15, 20, 30].map(m => h('option',{value:m, selected:(d.mins || 15) === m}, m + ' minutes')));
       v.append(h('div',{class:'card'},
         h('h2',null,'Start the timer'), h('label',{class:'f'}, 'Back up within', minsSel), note,
@@ -145,7 +145,7 @@
         keys.filter(k => P[k]).map(k => h('p',{class:'pp-here'}, h('b',null, lbl[k] + ': '), P[k]))))),
       h('div',{class:'pp-where'}, h('h2',null,'Where things are'), h('dl',null,
         ['exits','hide','basementHide','meet','firstAid','extinguisher','panic','upstairs','checkin'].flatMap(k => [h('dt',null,lbl[k]), h('dd',null, P[k] || blank)]))),
-      h('p',{class:'pp-rules'}, h('b',null,'Always: '), 'Never alone with a child out of sight. ', BASEMENT[P.basement] || 'Use the Going downstairs timer.', ' Exits are never locked or blocked while people are inside.'),
+      h('p',{class:'pp-rules'}, h('b',null,'Always: '), 'Never alone with a child out of sight. ', A.words().isBook || P.basement ? A.ownWords(BASEMENT[P.basement] || 'Use the Going downstairs timer.') : '', ' Exits are never locked or blocked while people are inside.'),
       h('p',{class:'pp-foot'}, (P.reviewed ? 'Plan last looked over ' + P.reviewed + '. ' : '') + 'Walk it through with every new person, and once a year.'));
     v.append(sheet);
   }
@@ -160,14 +160,20 @@
       v.append(card);
       const W = WEAPONS[P.weapons || 'unset'];
       v.append(h('div',{class:'card'}, h('h2',null,'Store rules'),
-        h('p',null, h('b',null,'Basement and back rooms: '), BASEMENT[P.basement] || 'Use the Going downstairs timer; bring the book up when in doubt.'),
-        h('p',null, h('b',null,'Kids: '), 'Never alone with a child in the basement or a closed room. Bring the parent, or bring the book up.'),
+        ...(A.noCounter() ? [ // k08: there is no store to keep safe, so the plan says what to do at someone's home
+          h('p',null, h('b',null,'Unsafe home: '), 'Leave. You don\'t need a reason. Get to your car, call your boss. In danger: 911.'),
+          h('p',null, h('b',null,'Check in and out: '), 'Text your check-in person at each address, when you get there and when you leave.')]
+        : A.words().isBook ? [
+          h('p',null, h('b',null,'Basement and back rooms: '), BASEMENT[P.basement] || 'Use the Going downstairs timer; bring the book up when in doubt.'),
+          h('p',null, h('b',null,'Kids: '), 'Never alone with a child in the basement or a closed room. Bring the parent, or bring the book up.')]
+        : [P.basement ? h('p',null, h('b',null,'Basement and back rooms: '), A.ownWords(BASEMENT[P.basement] || '')) : null,
+          h('p',null, h('b',null,'Kids: '), 'Never alone with a child in a back room or a closed room. Bring the parent.')]),
         h('p',null, h('b',null,'Robbery: '), 'Hand it over. Stay safe. Call 911 when it\'s safe, then the manager.'),
         h('p',null, h('b',null,'Weapons: '), W[0] + (W[1] ? '. ' + W[1] : '')),
         P.adult ? h('p',null, h('b',null,'18+ section: '), 'Nobody under 18 in it; ID anyone who looks under 25 buying from it.') : null,
         h('p',{class:'small muted'}, [P.reviewed ? 'Last looked over ' + P.reviewed + '.' : null, P.police ? 'Police security walk-through: ' + P.police + '.' : null].filter(Boolean).join(' ') || null),
         h('div',{class:'row'},
-          h('a',{class:'btn ghost sm', href:'#/downstairs'}, '🔦 Going downstairs'),
+          A.viewOn('downstairs') ? h('a',{class:'btn ghost sm', href:'#/downstairs'}, '🔦 Going downstairs') : null,
           h('a',{class:'btn ghost sm', href:'#/safetyprint'}, '🗺️ One-page emergency plan'),
           isMgr() ? h('a',{class:'btn ghost sm', href:'#/incidents'}, 'Incident log') : null,
           P.weapons === 'none' && isMgr() ? h('a',{class:'btn ghost sm', href:'#/safetysign'}, '🖨️ Print the no-weapons sign') : null,
@@ -207,11 +213,53 @@
 
   // ---------- Incident and trespass log ----------
   const KINDS = {minor:'Under 18 in the 18+ area', smoke:'Smoking or drugs inside', unruly:'Unruly or threatening', theft:'Theft or suspected theft',
-    trespass:'Came back after being told not to', pushback:'Harassment, vandalism or threats against the store', other:'Something else'};
+    trespass:'Came back after being told not to', pushback:'Harassment, vandalism or threats against the store',
+    hurt:'Someone got hurt', broke:'Something broke in a client\'s home', sick:'Customer got sick', temp:'Equipment or temperature problem', other:'Something else'};
+  // k03, k06 (Jan 1 2027): a café and a cleaning company had no kind that fit, and "Under 18 in the 18+ area" was picked
+  // for everyone. Each business sees its own kinds first, nothing is picked, and the new ones say what to do now.
+  const KIND_FOR = {hurt:{not:['bookstore']}, minor:{only:['bookstore']}, broke:{only:['nocounter']}, sick:{only:['cafe']}, temp:{only:['cafe']}};
+  const kindsHere = () => { const L = Object.keys(KINDS).filter(k => A.suits(KIND_FOR[k]));
+    return L.filter(k => KIND_FOR[k] && k !== 'minor').concat(L.filter(k => !KIND_FOR[k] || k === 'minor')); };
+  // The local health department: dhs.wisconsin.gov/foodborne (report suspected food poisoning to it). Cold food 41°F or
+  // colder: FDA Food Code, already on the café's What it takes page.
+  // When to call OSHA (8 hours for a death; 24 hours for a hospital stay, amputation or eye loss): https://www.osha.gov/report
+  const KIND_NOW = {
+    hurt:['Bad injury, or not sure? Call 911 first.', 'Stay with them. Bleeding: press hard with a clean cloth and keep pressing.', 'Get the first aid kit. Move them only if it isn\'t safe where they are.', 'Tell the manager now, even if it seems small.', 'Then write down what happened here, while you remember.'],
+    broke:['Stop and take a photo before you clean it up.', 'Tell the manager now, today at the latest.', 'The manager calls the client the same day. Don\'t promise to pay or replace it yourself.', 'Keep the pieces until the manager says.'],
+    sick:['Be kind. Don\'t guess the cause and don\'t argue.', 'Write down what they ate or drank, the day and time, and a phone number if they offer it.', 'Set the same food aside, marked "Do not use". Don\'t throw it out yet.', 'Tell the manager now. The manager calls the local health department for what to do next.'],
+    temp:['Take the temperature and write it down with the time.', 'Move cold food to a fridge that reads 41°F or colder.', 'Not sure how long it was warm? Don\'t serve it. Set it aside and ask the manager.', 'Put a note on the machine so nobody uses it, and tell the manager now.']};
+
+  // k06 (round 2): the owner was told to "call the manager or the owner". What the person in charge does next.
+  const KIND_BOSS = {
+    hurt:['911 first if it is bad or you are not sure.', 'Fix or block off what hurt them, and take a photo.', 'Was it someone who works here? Call your workers\' compensation insurance today.', 'A worker who dies: call OSHA within 8 hours. A worker who stays in the hospital, or loses a body part or an eye: within 24 hours. 1-800-321-6742.', 'Was it a customer? Call your insurance agent today. Don\'t promise to pay.'],
+    broke:['Call the customer today, before they find it. Say what happened and that you will make it right.', 'See it or get a photo, and agree: repair, replace or pay. Get a price first.', 'More than you want to pay? Ask your insurance agent before you promise anything.', 'Put what you agreed in a text or email, and keep the receipt.', 'Come back here and mark it settled.'],
+    sick:['Ask kindly what they had, when, and when they felt sick. Don\'t say it was your food, and don\'t say it wasn\'t.', 'Set the same food aside, marked "Do not use", and check today\'s fridge readings on Checklists.', 'Call your local health department and do what they say.', 'Anyone on the team sick too? They go home.'],
+    temp:['Move cold food to a fridge that reads 41°F or colder.', 'Decide on the food: the steps are in the full answer below.', 'Put a note on the machine and call for the repair.', 'Write the next good reading on Checklists.']};
+  const BOSS_LINK = {hurt:['#/away/hurt', 'Someone got hurt: the steps ›'], broke:['#/away/brokehome', 'What to say to the customer ›'], temp:['#/away/coolwarm', 'The cooler is too warm: the full answer ›']};
+  // k03, k06 (round 2): a broken lamp asked what the person looked like. Each of these kinds asks its own questions; the
+  // ones about a person (looks, told to leave, police) stay for the rest. [key, label, type, managers only].
+  const SETTLED = {'':'Not settled yet', repaired:'Repaired', replaced:'Replaced', paid:'Paid them', insurance:'With the insurance', none:'They asked for nothing'};
+  const KIND_F = {
+    hurt:[['client', 'Who got hurt (name, and if they work here)', 'text'], ['item', 'What got hurt, like left hand', 'text'], ['place', 'Where it happened', 'text'], ['aid', 'What was done (first aid, 911, went home)', 'text']],
+    broke:[['client', 'Which customer or house', 'house'], ['address', 'Address', 'text', 1], ['item', 'What broke', 'text'], ['cost', 'What it costs to fix or replace, in $', 'money', 1], ['settled', 'Settled?', 'settled', 1]],
+    sick:[['item', 'What they ate or drank', 'text'], ['ate', 'When they had it (day and time)', 'text'], ['felt', 'When they started to feel sick', 'text'], ['phone', 'Their phone number, if they gave it', 'tel', 1]],
+    temp:[['item', 'Which fridge or machine', 'text'], ['temp', 'What it read, in °F', 'text']]};
+  const houses = () => (((S().upkeep || {})[site()] || {}).units || []);
+  const houseAddr = n => ((((S().upkeep || {})[site()] || {}).info || {})[n] || {}).address || '';
+  function kindFields(k, was){ const f = {}, els = (KIND_F[k] || []).filter(x => !x[3] || isMgr()).map(([key, label, type]) => {
+      const val = (was || {})[key] == null ? '' : String(was[key]);
+      const el = f[key] = type === 'settled' ? h('select', null, Object.entries(SETTLED).map(([x, t]) => h('option', {value:x, selected:x === val}, t)))
+        : h('input', Object.assign({type:type === 'money' ? 'number' : type === 'tel' ? 'tel' : 'text', maxlength:'160', value:val}, type === 'money' ? {min:'0', step:'0.01', inputmode:'decimal'} : {}, type === 'house' ? {list:'inc-houses'} : {}));
+      if (type === 'house') el.addEventListener('change', () => { if (f.address && !f.address.value) f.address.value = houseAddr(el.value.trim()); });
+      return h('label', {class:'f'}, label, el); });
+    if (k === 'broke') els.push(h('datalist', {id:'inc-houses'}, houses().map(n => h('option', {value:n}))));
+    return {els, read:() => { const o = {}; Object.entries(f).forEach(([key, el]) => { const x = el.value.trim(); if (x) o[key] = key === 'cost' ? Math.max(0, +x || 0) : x; }); return o; }}; }
+  const moreSay = r => { const m = r.more || {}; return (KIND_F[r.kind] || []).filter(([key]) => m[key] != null && m[key] !== '' && key !== 'settled').map(([key, label]) => label.replace(/,? in \$$|, if they gave it$| \(day and time\)$/, '') + ': ' + (key === 'cost' ? '$' + (+m[key]).toFixed(2) : m[key])).join(' · '); };
+  const whenSay = r => A.fmtDate(r.date || String(r.at || '').slice(0, 10)) + (r.at ? ', ' + A.clockAt(r.at) : r.time ? ', ' + r.time : '');
 
   function incView(v){
     const x = X();
-    v.append(head('Write it down', 'Incidents and trespass', isMgr() ? 'What happened, who was asked to leave, and who isn\'t welcome back. The full log is for managers and the owner only.' : 'Who to get a manager for, and a quick way to tell them what happened.'));
+    v.append(head('Write it down', A.noCounter() ? 'Incidents' : 'Incidents and trespass', isMgr() ? 'What happened, who was asked to leave, and who isn\'t welcome back. The full log is for managers and the owner only.' : 'Who to get a manager for, and a quick way to tell them what happened.'));
     const ds = x.dontServe.filter(z => !z.until || z.until >= today());
     v.append(h('div',{class:'card'}, h('h2',null,'Please get a manager if you see'),
       ds.length ? h('div',{class:'list'}, ds.map(z => h('div',{class:'item'}, h('span',null, z.desc), h('span',{class:'small muted'}, ' · since ' + z.since),
@@ -220,36 +268,59 @@
       h('p',{class:'small muted'}, 'Don\'t confront them. Be polite, and get a manager or call.')));
 
     // quick report (anyone)
+    const now = h('div',{class:'card soft incnow',role:'status',hidden:true});
+    const own = h('div',{class:'grid inc-own'}), person = h('div',{class:'grid inc-person'}); let kf = kindFields(''), more0 = null;
+    const kindSel = h('select',{name:'kind', required:true, onchange:e => { const k = e.target.value, L = (isMgr() && KIND_BOSS[k]) || KIND_NOW[k], lk = BOSS_LINK[k]; now.hidden = !L;
+      now.replaceChildren(...(L ? [h('b',null,'Do this now'), h('ol',null, L.map(t => h('li',null,t))), lk && A.VIEWS.away && A.viewOn('away') ? h('a',{class:'small', href:lk[0]}, lk[1]) : ''] : []));
+      kf = kindFields(k, more0); own.replaceChildren(...kf.els, k === 'sick' && !isMgr() ? h('p',{class:'small muted'}, 'They gave a phone number? Hand it to the manager, don\'t type it here.') : ''); person.hidden = !!KIND_F[k]; }},
+    h('option',{value:''}, 'Pick one'), kindsHere().map(k => h('option',{value:k}, KINDS[k])));
     const rf = h('form',{class:'card grid'}, h('h2',null, isMgr() ? 'Add to the log' : 'Tell a manager what happened'),
-      h('label',{class:'f'}, 'What kind', h('select',{name:'kind'}, Object.entries(KINDS).map(([k, t]) => h('option',{value:k}, t)))),
-      h('label',{class:'f'}, 'What happened', h('textarea',{name:'what', rows:'3', maxlength:'800', required:true, placeholder:'What they did, what you said, what happened next.'})),
-      isMgr() ? h('label',{class:'f'}, 'What they look like (for the "get a manager" list)', h('input',{type:'text', name:'desc', maxlength:'120', placeholder:'e.g. tall man, gray beard, red Packers jacket'})) : null,
-      isMgr() ? h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'toldLeave'}), 'Told them not to come back (adds them to the list above)') : null,
-      isMgr() ? h('label',{class:'f'}, 'Police report number (if called)', h('input',{type:'text', name:'report', maxlength:'40'})) : null,
+      h('label',{class:'f'}, 'What kind', kindSel), now, own,
+      h('label',{class:'f'}, 'What happened', h('textarea',{name:'what', rows:'3', maxlength:'800', required:true, placeholder:A.noCounter() ? 'What happened, which room, what you did next.' : 'What they did, what you said, what happened next.'})),
+      isMgr() ? person : null,
       h('div',{class:'row'}, h('button',{class:'btn', type:'submit'}, isMgr() ? 'Save to the log' : 'Send to the manager')),
       isMgr() && helpNew() ? h('p',{class:'small muted'}, 'Describe what they did and what they look like, not who you think they are. A written "don\'t come back", with the date, is what makes a later visit trespass.') : null);
-    rf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(rf), now = new Date();
-      const rec = {id:uid(), date:today(), time:now.toTimeString().slice(0, 5), kind:d.get('kind'), what:String(d.get('what') || '').trim(), by:A.me ? A.me() : '', at:now.toISOString()};
-      if (isMgr()){ rec.desc = String(d.get('desc') || '').trim(); rec.toldLeave = !!d.get('toldLeave'); rec.report = String(d.get('report') || '').trim();
+    if (isMgr()) person.append(h('label',{class:'f'}, 'What they look like (for the "get a manager" list)', h('input',{type:'text', name:'desc', maxlength:'120', placeholder:'e.g. tall man, gray beard, red Packers jacket'})),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'toldLeave'}), 'Told them not to come back (adds them to the list above)'),
+      h('label',{class:'f'}, 'Police report number (if called)', h('input',{type:'text', name:'report', maxlength:'40'})));
+    // Round 3 (k05): a half-typed report was lost on leaving the page. Kept per person, in this tab only, for 8 hours; on the
+    // store tablet only the person who typed it gets it back.
+    const dk = 'ss-incdraft:' + site() + ':' + String((A.me && A.me()) || ''), drop = () => { try { sessionStorage.removeItem(dk); } catch(e){} };
+    const keep = () => { const o = {at:Date.now(), kind:kindSel.value, more:kf.read(), f:{}}; ['what', 'desc', 'report'].forEach(k => { if (rf.elements[k]) o.f[k] = rf.elements[k].value; }); if (rf.elements.toldLeave) o.told = rf.elements.toldLeave.checked;
+      if (!o.kind && !Object.values(o.f).some(x => x.trim())) return drop(); try { sessionStorage.setItem(dk, JSON.stringify(o)); } catch(e){} };
+    rf.addEventListener('input', keep); rf.addEventListener('change', keep);
+    let dr = null; try { dr = JSON.parse(sessionStorage.getItem(dk) || 'null'); } catch(e){}
+    if (dr && Date.now() - dr.at > 8 * 36e5){ drop(); dr = null; }
+    if (dr && A.me && A.me()){ if (dr.kind && kindsHere().includes(dr.kind)){ kindSel.value = dr.kind; more0 = dr.more; kindSel.dispatchEvent(new Event('change')); more0 = null; }
+      Object.entries(dr.f || {}).forEach(([k, x]) => { if (rf.elements[k]) rf.elements[k].value = x; }); if (rf.elements.toldLeave) rf.elements.toldLeave.checked = !!dr.told;
+      rf.firstChild.after(h('p',{class:'small inckept',role:'status'}, 'Your half-typed report is back. ', h('button',{class:'linkbtn small',type:'button',onclick:() => { drop(); A.route(); }},'Start over'))); }
+    rf.addEventListener('submit', e => { e.preventDefault(); drop(); const d = new FormData(rf), now = new Date();
+      const rec = {id:uid(), date:today(), time:now.toTimeString().slice(0, 5), kind:d.get('kind'), what:String(d.get('what') || '').trim(), by:A.me ? A.me() : '', at:now.toISOString()}, more = kf.read(), ppl = !KIND_F[rec.kind]; // what was typed about a person goes only with a kind that asks it
+      if (Object.keys(more).length) rec.more = more;
+      if (isMgr()){ rec.desc = ppl ? String(d.get('desc') || '').trim() : ''; rec.toldLeave = ppl && !!d.get('toldLeave'); rec.report = ppl ? String(d.get('report') || '').trim() : '';
         LOG().push(rec);
         if (rec.toldLeave) x.dontServe.push({id:rec.id, since:rec.date, desc:rec.desc || KINDS[rec.kind]});
         A.save(); toast(rec.toldLeave ? 'Saved, and added to the "get a manager" list.' : 'Saved to the log.'); }
-      else { x.reports.push({id:rec.id, at:rec.at, by:rec.by, kind:rec.kind, what:rec.what}); A.save(); toast('Sent. A manager will see it on this screen.'); }
+      else { x.reports.push(Object.assign({id:rec.id, at:rec.at, by:rec.by, kind:rec.kind, what:rec.what}, rec.more ? {more:rec.more} : {})); A.save(); toast('Sent. A manager will see it on this screen.'); }
       A.route(); });
     v.append(rf);
     if (!isMgr()) return;
 
     if (x.reports.length) v.append(h('div',{class:'card'}, h('h2',null,'Reports from the team'),
       h('div',{class:'list'}, x.reports.map(r => h('div',{class:'item'},
-        h('span',null, h('b',null, KINDS[r.kind] || r.kind), ' · ' + r.what), h('span',{class:'small muted'}, ' ' + (r.by || '') + ', ' + r.at.slice(0, 10)),
+        h('span',null, h('b',null, KINDS[r.kind] || r.kind), ' · ' + r.what), moreSay(r) ? h('span',{class:'small'}, ' ' + moreSay(r)) : null, h('span',{class:'small muted'}, ' ' + (r.by || '') + ', ' + A.fmtDate(r.at) + ', ' + A.clockAt(r.at)),
         h('button',{class:'btn ghost sm', type:'button', onclick:() => {
-          LOG().push({id:r.id, date:r.at.slice(0, 10), time:r.at.slice(11, 16), kind:r.kind, what:r.what, by:r.by, at:r.at});
+          const t0 = new Date(r.at); LOG().push(Object.assign({id:r.id, date:A.isoDay(t0), time:t0.toTimeString().slice(0, 5), kind:r.kind, what:r.what, by:r.by, at:r.at}, r.more ? {more:r.more} : {})); // its own day and time here, not the server's
           x.reports = x.reports.filter(y => y.id !== r.id); A.save(); toast('Moved into the private log.'); A.route(); }}, 'Move to the log'))))));
 
     const log = LOG().slice().sort((a, b) => (b.at || '').localeCompare(a.at || ''));
     v.append(h('div',{class:'card'}, h('h2',null,'The log (' + log.length + ')'),
       log.length ? h('div',{class:'list'}, log.map(r => h('div',{class:'item'},
-        h('span',null, h('b',null, r.date + (r.time ? ' ' + r.time : '') + ' · ' + (KINDS[r.kind] || r.kind)), ' ', r.what),
+        h('span',null, h('b',null, whenSay(r) + ' · ' + (KINDS[r.kind] || r.kind)), ' ', r.what),
+        moreSay(r) ? h('span',{class:'small'}, ' ' + moreSay(r)) : null,
+        KIND_F[r.kind] && KIND_F[r.kind].some(x => x[2] === 'settled') ? h('span',{class:'chip ' + ((r.more || {}).settled ? 'calm' : 'amber')}, SETTLED[(r.more || {}).settled || ''] || 'Not settled yet') : null,
+        KIND_F[r.kind] ? h('details',{class:'small'}, h('summary',null,'Change'), (() => { const k = kindFields(r.kind, r.more); return h('div',{class:'grid'}, ...k.els.filter(x => x.tagName !== 'DATALIST'), h('button',{class:'btn sm', type:'button', onclick:() => {
+          const y = LOG().find(z => z.id === r.id); if (!y) return; y.more = k.read(); A.save(); toast('Saved.'); A.route(); }}, 'Save')); })()) : null,
         r.desc ? h('span',{class:'small'}, ' Looks: ' + r.desc) : null,
         r.toldLeave ? h('span',{class:'chip'}, 'Told not to come back') : null,
         r.report ? h('span',{class:'small muted'}, ' Police report ' + r.report) : null,
@@ -289,6 +360,8 @@
       safetyprint:{t:'One-page emergency plan', ic:'🗺️', render:printView, area:'settings', group:'This store'},
       incidents:{t:'Incidents and trespass', ic:'📋', render:incView, area:'home', group:'Write it down'}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (Array.isArray(t.modules) && !t.modules.includes('staysafe')) t.modules.push('staysafe'); });
+  // Going downstairs is for a shop with a basement: other kinds (food, services, crews) start without it, and can turn it on
+  Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.fam !== 'shop') t.hideViews = (t.hideViews || []).concat('downstairs'); });
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return [];
     const x = X(), out = [];
     if (x.reports.length) out.push({t:x.reports.length + ' incident report' + (x.reports.length > 1 ? 's' : '') + ' from the team', href:'#/incidents', area:'home'});

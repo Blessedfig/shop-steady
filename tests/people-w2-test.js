@@ -246,7 +246,7 @@ const ok = (c, m) => {
   await go('#/schedule/cover', 'owner');
   const coverBtns = await page.locator('#sched-cover button').allTextContents();
   ok(
-    coverBtns.length > 1 && new Set(coverBtns).size === coverBtns.length && coverBtns.every(x => /^(Add \w+ to cover |\w+ is sick)/.test(x)), // wave 10: who is sick, everyone listed
+    coverBtns.length > 1 && new Set(coverBtns).size === coverBtns.length && coverBtns.every(x => /^(Add \w+ to cover |\w+ is sick|\w+ is running late|Copy "\w+, can you cover)/.test(x)), // wave 10: who is sick, everyone listed
     'each cover button names the person (' + coverBtns.join(' / ') + ')',
   );
   const pe = await page.evaluate(() => {

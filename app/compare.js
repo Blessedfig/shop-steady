@@ -326,7 +326,10 @@
     const invNow = ((S().inv && S().inv[S().site]) || []).reduce((s, r) => s + (+r.have || 0) * (+r.cost || 0), 0);
     // a store that opened this year had no Jan 1 stock, but 0 is not its average stock
     const beg = cur.beg && !cur.beg.opened ? cur.beg : null;
-    const avgInv = beg && cur.end ? (beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : beg ? beg.v : invNow || null;
+    // kinds2 (k02): "363.7x a year" from a stock list with $299 in it: with no count, a list that turns 60 times is not a count
+    const avgInv0 = beg && cur.end ? (beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : beg ? beg.v : invNow || null,
+      tooThin = !beg && !cur.end && avgInv0 && cur.cogs / avgInv0 > 60,
+      avgInv = tooThin ? null : avgInv0;
     set(
       'turns',
       avgInv && cur.cogs ? (partYear ? (cur.cogs / haveM) * 12 : cur.cogs) / avgInv : null,
@@ -491,13 +494,28 @@
     return 99;
   }
 
+  // kinds (k03): on January 1 the new year has nothing in it, so the page opens on last year when that one has sales
+  async function openYear() {
+    const t = thisYear();
+    try {
+      const a = await yearOf(t);
+      if (!a || a.err || a.salesTotal > 0) return t;
+      const b = await yearOf(t - 1);
+      return b && b.salesTotal > 0 ? t - 1 : t;
+    } catch (e) {
+      return t;
+    }
+  }
   // ---------- view ----------
   async function view(v) {
     v.append(
       head(
         'Money · owner only',
         'How you compare',
-        'Your year next to stores like yours, with where every number comes from. Shopify shows your own numbers; this shows what they mean.',
+        'Your year next to stores like yours, with where every number comes from. ' +
+          (!A.usesShopify || A.usesShopify()
+            ? 'Shopify shows your own numbers; this shows what they mean.'
+            : 'It shows what your numbers mean.'),
       ),
     );
     if (!isOwner()) {
@@ -505,14 +523,16 @@
       return;
     }
     const c = C(),
-      y = c.year && c.year <= thisYear() ? +c.year : thisYear();
+      y = c.year && c.year <= thisYear() ? +c.year : await openYear();
     v.append(
       h(
         'p',
         { class: 'small cmppriv' },
         '🔒 Only you see this screen. ' +
           (FX()
-            ? 'Your selling floor, shelf feet and weekly hours live in Store facts, so every screen uses the same numbers (your hours stay owner only). The other numbers you type stay on this device.'
+            ? 'Your selling floor' +
+              (A.suits({ only: ['bookstore', 'retail'] }) ? ', shelf feet' : '') +
+              ' and weekly hours live in Store facts, so every screen uses the same numbers (your hours stay owner only). The other numbers you type stay on this device.'
             : 'Typed numbers stay on this device.') +
           ' None of it ever goes on your website.',
       ),
@@ -538,7 +558,7 @@
       'select',
       { 'aria-label': 'Kind of business' },
       Object.keys(A.D.BUSINESS_TYPES)
-        .concat(['rental'])
+        .concat(A.words().isBook || rentOn(c, type) ? ['rental'] : [])
         .map(k => h('option', { value: k, selected: k === type }, typeName(k))),
     );
     tsel.addEventListener('change', () => {
@@ -718,7 +738,7 @@
     // ---- each comparison ----
     rows.forEach(k => box.append(metricCard(k, me, tfor(k), st, cty)));
     box.append(
-      sectionsCard(),
+      ...(A.suits({ only: ['bookstore', 'retail'] }) ? [sectionsCard()] : []),
       incomeCard(me, st, cty),
       h(
         'a',
@@ -1092,14 +1112,19 @@
           name: 'label',
           required: true,
           maxlength: '80',
-          placeholder: 'ABACUS stores under $500k in sales',
+          placeholder: A.words().isBook ? 'ABACUS stores under $500k in sales' : 'Stores under $500k in sales',
         }),
       ),
       h(
         'label',
         { class: 'f' },
         'Source and year',
-        h('input', { name: 'src', required: true, maxlength: '80', placeholder: 'ABA ABACUS 2025 report' }),
+        h('input', {
+          name: 'src',
+          required: true,
+          maxlength: '80',
+          placeholder: A.words().isBook ? 'ABA ABACUS 2025 report' : 'Trade group 2025 report',
+        }),
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Add'),
     );
@@ -1125,7 +1150,11 @@
         'summary',
         null,
         h('b', null, 'Add a benchmark from your trade group'),
-        h('span', { class: 'small muted' }, ' · for example your ABACUS report'),
+        h(
+          'span',
+          { class: 'small muted' },
+          A.words().isBook ? ' · for example your ABACUS report' : ' · for example your trade group’s report',
+        ),
       ),
       h(
         'p',

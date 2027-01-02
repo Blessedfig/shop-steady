@@ -122,7 +122,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (!(await page.locator('main details.weekhrsbox').evaluate(d => d.open).catch(() => false))) await page.locator('main .weekhrsbox summary').click().catch(() => {});
   await page.locator('main input[aria-label="Hours Lee worked that week"]').fill('90');
   await page.locator('main .weekhrsbox button', { hasText: 'Save hours' }).click(); await page.waitForTimeout(300);
-  ok(/Lee: more than \d+ hours in the \d+ days? open so far/.test(await toasts()), '6. more hours than the days so far is turned down');
+  ok(/Lee: more than \d+ hours for the \d+ days? with sales typed/.test(await toasts()), '6. more hours than the days so far is turned down');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await b.close();

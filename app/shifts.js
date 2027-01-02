@@ -256,6 +256,9 @@
   // fixw32 (a04): someone who gets tips ("Gets tips" on Change pay) may be paid a tipped wage: federal $2.13, Wisconsin
   // $2.33 (DWD), if wage + tips reach $7.25 an hour. Other states: we don't have their figure, so "check".
   function payOk(rate, nm, start, tipped){
+    // kinds2 (k01): $8.00 in Ohio went in without a word: the state's own minimum where facts.js has it from the state's site
+    const sm = A.stateMinWage && A.stateMinWage(), low = sm && sm.r > MINW && rate >= MINW && rate < sm.r;
+    if (low && !tipped) return confirm(money(rate)+'/h may be too low. '+A.minWageSay()+' If they get tips, tick Gets tips instead. Save it anyway?') ? {} : null;
     if (!(rate > 0) || rate >= MINW) return {};
     const wi = A.taxState && A.taxState().wi, until = addDays(start || today(), 90);
     // Wisconsin: $2.13 only as the tipped opportunity wage (under 20, first 90 days), else $2.33
@@ -265,6 +268,7 @@
     if (wi && rate >= OPPW) return confirm(money(rate)+'/h is below the $7.25 minimum wage. Wisconsin allows it only as the opportunity wage: under 20, in the first 90 days. Is '+nm+' under 20 and new? Then pay at least $7.25 from '+A.fmtDate(until)+', or sooner if they turn 20.') ? {opp:until} : null;
     return confirm(money(rate)+'/h is below the federal minimum wage of $7.25'+(wi ? '' : ', and many states set a higher one')+'. Save it anyway?') ? {} : null;
   }
+  const tipKind = () => ['cafe', 'diner', 'bakery', 'salon'].includes((A.site() || {}).type) || (A.words && A.words().kind === 'food'); // kinds2 (k01): asked when adding
   // Dec 28 (a09): from: the first day the new rate counts. '' (a first rate, a new person): every day. The old rate moves
   // into hist as from '' the first time, so weeks already worked keep it. A later planned change is replaced.
   const histOf = e => Array.isArray(e.hist) && e.hist.length ? e.hist : e.rate != null && +e.rate > 0 ? [{rate:+e.rate, from:''}] : [];
@@ -282,8 +286,17 @@
   const punches = () => (X().punches[S().site] = X().punches[S().site] || []);
   // Opening and closing lists are store routines (facts.js, table store_routines) once supabase/facts.sql has run:
   // the same rows the training database, the handbook and June read. Before that, the list saved here.
-  const baseLists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
-    return X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail; };
+  // A list the store never wrote is the built-in one, with any how-to marked ready for that part added after it
+  // (facts.js ownSteps): one published how-to used to replace both built-in lists.
+  // k02 (round 2): a how-to for a job the list already has made two steps of it. A how-to joined to a step (x.step, the
+  // owner's tap on Checklists) opens from that step's "how?" and is not a step of its own.
+  const joined = (L, rows) => { const K = ((S().knowhow || {}).items || []).filter(k => k && k.step && k.site === S().site), low = t => String(t || '').trim().toLowerCase();
+    return K.length ? L.filter(t => !(rows.has(low(t)) && K.some(k => low(k.t) === low(t) && low(k.step) !== low(t) && L.some(y => low(y) === low(k.step))))) : L; };
+  const baseLists = () => { const b = Object.assign({}, A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail, X().lists[S().site]);
+    const F = A.facts; if (!F || !F.ready()) return b;
+    const part = p => { const rows = F.routines({when:p}).map(x => x.title), set = new Set(rows.map(t => t.trim().toLowerCase())); if (F.ownSteps(p)) return joined(rows, set);
+      const L = (b[p] || []).slice(); rows.forEach(t => { if (!L.some(y => y.trim().toLowerCase() === t.trim().toLowerCase())) L.push(t); }); return joined(L, set); };
+    return {open:part('open'), close:part('close')}; };
   // w31 (a06): a store with no register sending sales in gets "Type today's register total" last on the closing list
   // (managers and the owner, who can type sales). It ticks itself when today's sales are saved. Never saved into the
   // store's own list (the editor reads baseLists), and added last so no other step's tick moves.
@@ -328,6 +341,13 @@
       if (!tickId(done, part, i)) done[freeId(done, part, i)] = Object.assign({t:steps[i], by:who, at:new Date().toISOString(), photo:null, auto:true}, more); } catch(e){ console.error(e); }
   }
   A.autoTick = autoTick;
+  // k04 (round 2): "oat milk · low" was on the list and "Note low supplies" stayed undone. Noting one at closing ticks it.
+  A.lowTick = item => { if (partNow() === 'close' || partPick === 'close') autoTick('close', /\blow supplies\b|\b(supplies|supply)\b.*\b(running )?low\b/i, A.me(), {note:String(item || '').slice(0, 80)}); };
+  // A count in or out ticks the drawer step in this store's words: "Count the cash drawer" and "Count the drawer and fill
+  // in the cash sheet" (coffee shop, game shop) say neither in nor out, and stayed unticked (k01-k12).
+  A.drawerTick = (part, who) => { const L = lists()[part] || [], own = part === 'close' ? /drawer out|count .*\bout\b/i : /drawer in\b|count .*\bin\b/i;
+    const other = part === 'close' ? /drawer in\b(?! the)/i : /drawer out\b/i, t = L.find(x => own.test(x)) || L.find(x => DRAWER_STEP.test(x) && !other.test(x));
+    if (t) autoTick(part, {test:x => x === t}, who); };
   function clockIn(per, via){
     if (openPunch(per)) return 'You are already clocked in.';
     clearTimeout(stopToastT); if (A.toastDone) A.toastDone('stopsent');
@@ -660,7 +680,8 @@
     else if (doneFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Answered'), ' Your time fix was answered. ', h('a',{href:'#/knowhow'},'See the answer ›')));
     const exMgr = isMgr() && A.expertOn && A.expertOn(); // p2 (p07): Expert managers fix their own time on Timesheets; no clerk nudges here
     if (!waitFix.length && !exMgr) card.append(h('p',{class:'small'}, fixBtn()));
-    if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
+    // travel between jobs in the workday is hours worked: 29 CFR 785.38, https://www.ecfr.gov/current/title-29/section-785.38
+    if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+(A.suits({only:['cleaning']}) ? ' Tap when you start working. Driving from one house to the next is work time: stay clocked in.' : ' Tap when you start working, not when you walk in.')));
     else card.append(h('details',{class:'small teach'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
     // Wave 2 (zv270, council r120 #16): a clerk turned PINs on with nobody holding one, and then no one could clock in or
     // turn it off. Only a manager or the owner turns it on, and only once someone has a PIN.
@@ -814,7 +835,7 @@
     if (!phoneAllowed()) return 'Clock in and out on the store tablet.';
     // An owner or manager links themselves; telling the owner to "ask a manager" was a dead end (Dec 10 check run).
     if (A.myRole === 'owner' || A.myRole === 'manager') return h('span',null,'Clock in on the store tablet with your PIN. For one tap on your own phone, link your login to your name on ', h('a',{href:'#/team'},'Team'), '.');
-    return 'Clock in on the store tablet with your PIN. Want one tap on your own phone? Ask a manager to link your login on the Team screen.';
+    return A.noCounter() ? 'To clock in here with one tap, ask the owner to link your login to your name.' : 'Clock in on the store tablet with your PIN. Want one tap on your own phone? Ask a manager to link your login on the Team screen.';
   };
 
   // ---------- workers under 16 (federal child labor rules; Wisconsin also caps the week at 6 days, not checked here) ----------
@@ -1053,10 +1074,15 @@
   const AGE_KEYS = ['under16', 'band', 'photoProof'];
   const ageWas = p => AGE_KEYS.reduce((o, k) => (o[k] = p[k], o), {});
   const ageToast = (p, was, msg) => A.undoToast(msg, () => { AGE_KEYS.forEach(k => { if (was[k] === undefined) delete p[k]; else p[k] = was[k]; }); A.save(); A.route(); toast('Put back for '+bareN(p.n)+'.'); });
+  const LONG_DAY = 12; // hours, a store rule of thumb, not a law
   function restProblem(who, list, wk, only){
     const mine = list.filter(s => s.who === who).map(s => {
       const st = new Date(s.date+'T'+s.start+':00'), en = new Date(s.date+'T'+s.end+':00'); if (en <= st) en.setDate(en.getDate()+1); return {s, st, en}; })
       .sort((a,b) => a.st - b.st);
+    // Round 3 (Jan 1 2027): a 14-hour day (often a typo, like 7 to 9) was saved with no word. A nudge, never a block.
+    if (!A.suits({only:['bookstore']})) for (const m of mine){ if (only && m.s.id !== only || wk && (m.s.date < wk || m.s.date >= addDays(wk,7))) continue;
+      const day = mine.filter(x => x.s.date === m.s.date), hr = day.reduce((a, x) => a + (x.en - x.st) / 36e5, 0);
+      if (hr > LONG_DAY) return bareN(who)+' works '+(Math.round(hr*10)/10)+' hours on '+A.fmtDate(m.s.date)+'. That is a very long day: check the times.'; }
     for (let i = 1; i < mine.length; i++){
       const gap = (mine[i].st - mine[i-1].en) / 36e5;
       if (only && mine[i].s.id !== only && mine[i-1].s.id !== only) continue;
@@ -1104,6 +1130,32 @@
     return a && b && b > a ? {start:a, end:b, from:bareN(n)+'\'s usual '+new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'long'})+' times'} : null; };
   const coverSay = (nm, b) => 'Add '+nm+' to cover'+(b.start && b.end && b.end > b.start ? ' '+tShort(b.start)+' to '+tShort(b.end) : '');
   const reCover = e => { const c = e.target.closest('.cover'); if (c) c.querySelectorAll('.coveradd').forEach(x => { x.textContent = coverSay(x.dataset.n, coverAt); }); };
+  // k05: a new cover shift started in the past (10 AM at 2 PM). Starts at the next quarter hour, to closing when that is known.
+  const coverNow = c => { const n = new Date(), m = Math.ceil((n.getHours()*60 + n.getMinutes())/15)*15, hm = x => pad(Math.floor(x/60))+':'+pad(x%60);
+    // k03: at 6:15 AM it offered 10:00 to 15:00. With no usual times to go by, it starts now (or at opening, when that is later)
+    if (!c.from && m <= 1410){ const h0 = A.handbook && A.handbook.todayHours && A.handbook.todayHours(), go = Math.max(m, h0 ? h0.open - 30 : 0); if (!c.start || tmin(c.start) > go){ c.start = hm(go); if (!c.end || tmin(c.end) <= go) c.end = hm(Math.min(go + 300, 1425)); } }
+    if (!c.start || tmin(c.start) >= m || m > 1410) return; const th = A.handbook && A.handbook.todayHours && A.handbook.todayHours(), shut = th && th.close < 1440 ? th.close : 0;
+    c.start = hm(m); if (c.from) c.from = 'From now. '+c.from; if (!c.end || tmin(c.end) <= m + 15) c.end = hm(Math.min(shut > m + 15 ? shut : m + 240, 1425)); };
+  // k05: late is not sick. The shift stays theirs, with when they expect to be here.
+  function lateMark(s, e){ const t = h('input',{type:'time',name:'lateby',value:s.late || '','aria-label':bareN(s.who)+' will be here by'}), btn = e.currentTarget;
+    const box = h('div',{class:'row latebox'}, h('label',{class:'f small'}, bareN(s.who)+' will be here by', t),
+      h('button',{class:'btn sm',type:'button',onclick:() => { if (!t.value || t.value <= s.start || t.value >= s.end) return toast('Pick a time during the shift ('+tShort(s.start)+' to '+tShort(s.end)+').');
+        const was = s.late, id = s.id; s.late = t.value; schedLog(bareN(s.who)+' is running late on '+fmtDay(s.date)+': here by '+tShort(s.late), 'late', s.id); A.save(); A.route();
+        A.undoToast(bareN(s.who)+' is running late: here by '+tShort(s.late)+'. The shift stays theirs.', () => { const x = sched().find(y => y.id === id); if (x){ if (was) x.late = was; else delete x.late; } A.save(); A.route(); toast('Put back.'); }); }},'Save'),
+      h('button',{class:'btn quiet sm',type:'button',onclick:() => box.replaceWith(btn)},'Cancel'));
+    btn.replaceWith(box); t.focus(); }
+  // k03 (Jan 1 2027): with no shift on the schedule nobody could be marked late. Their time goes on today's note (Today and
+  // Schedule show it); no shift or hours are made up.
+  function lateNote(p, e){ const t = h('input',{type:'time',name:'lateby','aria-label':bareN(p.n)+' will be here by'}), btn = e.currentTarget, d = today();
+    const box = h('div',{class:'row latebox'}, h('label',{class:'f small'}, bareN(p.n)+' will be here by', t),
+      h('button',{class:'btn sm',type:'button',onclick:() => { if (!t.value) return toast('Pick the time they said.');
+        const N = dayNotes(), was = N[d] && Object.assign({}, N[d]), f = bareN(p.n), old = was ? was.t.split(' · ').filter(x => x.indexOf(f+' is running late') !== 0) : [], txt = old.concat(f+' is running late: here by '+tShort(t.value)).join(' · ');
+        if (txt.length > NOTEMAX) return toast('Today\'s note is full. Shorten it on Schedule first.');
+        N[d] = Object.assign({t:txt, by:A.me(), at:new Date().toISOString()}, {late:((was && was.late) || []).filter(x => x.who !== p.n).concat({who:p.n, by:t.value})}); A.save(); A.route();
+        A.undoToast(f+' is running late: here by '+tShort(t.value)+'. It is on today\'s note.', () => { const M = dayNotes(); if (was) M[d] = was; else delete M[d]; A.save(); A.route(); toast('Put back.'); }); }},'Save'),
+      h('button',{class:'btn quiet sm',type:'button',onclick:() => box.replaceWith(btn)},'Cancel'));
+    btn.replaceWith(box); t.focus(); }
+  const lateChip = s => s.who && s.late ? h('span',{class:'chip amber lateby'},'Running late: here by '+tShort(s.late)) : null;
   let sickPick = null; // the shift just marked out sick here; the cover goes to it
   let sickWho = null; // wave 10 (zv332 #5): someone sick today who had no shift here; the cover gets a new shift
   function coverCard(){
@@ -1121,15 +1173,23 @@
     // w24 (a08): times typed before tapping who is sick are kept (they went back to 10:00 and 15:00)
     const key = d+'|'+(sickWho || ''); if (!coverAt || coverAt.key !== key) coverAt = coverAt && coverAt.typed && coverAt.key.split('|')[0] === d ? Object.assign(coverAt, {key, from:''})
       : Object.assign({key}, sickTimes(sickWho, d) || {start:lastShift.start || '10:00', end:lastShift.end || '15:00'});
+    // Round 3 (k01): someone is late till 9 and the cover still offered the whole day. Cover only until they are here.
+    const nowM = (n => n.getHours()*60 + n.getMinutes())(new Date()), late = sickWho || target ? null : on.filter(s => s.late && tmin(s.late) > nowM + 15).map(s => ({who:s.who, by:s.late, start:s.start}))
+      .concat(((dayNotes()[d] || {}).late || []).filter(x => tmin(x.by) > nowM + 15 && !on.some(s => s.who === x.who))).sort((a, b) => b.by.localeCompare(a.by))[0];
+    const plain = () => Object.assign({key}, sickTimes(sickWho, d) || {start:lastShift.start || '10:00', end:lastShift.end || '15:00'});
+    if (!coverAt.typed && coverAt.late && !late) coverAt = plain();
+    if (!coverAt.typed) coverNow(coverAt);
+    if (!coverAt.typed && late){ const m = Math.min(Math.ceil(nowM/15)*15, tmin(late.by) - 15), st = late.start && tmin(late.start) > m ? late.start : pad(Math.floor(m/60))+':'+pad(m%60);
+      Object.assign(coverAt, {start:st, end:late.by, late:true, from:'Until '+bareN(late.who)+' is here.'}); }
     const base = target || coverAt;
-    const canAdd = !!target || !list.length || !!sickWho;
+    const canAdd = !!target || !list.length || !!sickWho || !!late;
     const add = p => { let sh = target;
-      if (sh){ const bad = minorProblem(p, Object.assign({}, sh, {who:p.n}), sched()); if (bad) return toast(bad); sh.who = p.n; }
-      else if (!list.length || sickWho){ if (!base.start || !base.end || base.end <= base.start) return toast('Pick From and To first (To after From).');
+      if (sh){ const bad = minorProblem(p, Object.assign({}, sh, {who:p.n}), sched()); if (bad) return toast(bad); sh.who = p.n; delete sh.late; }
+      else if (!list.length || sickWho || late){ if (!base.start || !base.end || base.end <= base.start) return toast('Pick From and To first (To after From).');
         sh = {id:uid(), date:d, start:base.start, end:base.end, who:p.n, cover:true}; if (sickWho) sh.coverFor = sickWho; const bad = minorProblem(p, sh, sched()); if (bad) return toast(bad); sched().push(sh); }
       else return toast('First tap who is sick. Their shift then goes to '+p.n.replace(' (sample)','')+'.');
       schedLog('Added '+p.n.replace(' (sample)','')+' to cover '+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(d), 'cover', sh.id); gaveId = sh.id;
-      { const was = sh.coverFor || (sh.out && sh.out.who); tellOffer(p.n, 'You work '+tellSpan(sh)+(was ? ' (covering for '+bareN(was)+')' : '')+'.', d); }
+      { const was = sh.coverFor || (sh.out && sh.out.who); tellOffer(p.n, 'You work '+tellSpan(sh)+(was ? ' (covering for '+bareN(was)+')' : '')+'.', d, [sh]); }
       sickPick = null; sickWho = null; coverAt = null; coverGone = null; A.save(); A.route(); tellToast(A.samePerson(p.n, meName()) ? 'You\'re covering '+tShort(sh.start)+' to '+tShort(sh.end)+' today.' : p.n.replace(' (sample)','')+' covers '+tShort(sh.start)+' to '+tShort(sh.end)+' today. Text or call them so they know.', p.n); }; // anchor 3 (a08): not "text them" when it's you
     const noOne = () => { sickPick = null; sickWho = null; toast('The shift stays open on Schedule. The sick day is saved on Timesheets.'); location.hash = '#/schedule'; };
     return h('div',{class:'card cover',id:'sched-cover',tabindex:'-1'}, h('h2',null,'Who could cover today'),
@@ -1140,9 +1200,12 @@
       picked ? h('p',{class:'msg sickdone'}, h('b',null, '✓ 1. '+bareN(picked)+' is out sick today.'), h('br'), mgr ? h('b',null,'2. Who covers? ') : null, !free.length ? null : mgr ? 'Pick a person below, or tap No one yet.' : 'Pick a person below.') : null,
       mgr && (on.length || free.length) && !picked ? h('div',{class:'sickpick'}, h('p',{class:'small'}, h('b',null,'1. Who is sick? '), on.length ? 'Tap their name. A shift stays on the schedule, open.' : 'Tap their name. They don\'t need a shift on the schedule.'),
         h('div',{class:'row'}, on.map(s => h('button',{class:'btn sm'+(on.length === 1 ? '' : ' ghost'),type:'button',onclick:() => markOut(s, 'sick')}, s.who.replace(' (sample)','')+' is sick ('+tShort(s.start)+' to '+tShort(s.end)+')')),
-          free.map(p => h('button',{class:'btn ghost sm sicknoshift',type:'button',onclick:() => sickNoShift(p)}, p.n.replace(' (sample)','')+' is sick (no shift today)')))) : null,
+          free.map(p => h('button',{class:'btn ghost sm sicknoshift',type:'button',onclick:() => sickNoShift(p)}, p.n.replace(' (sample)','')+' is sick (no shift today)'))),
+        bossHere() && (on.length || free.length) ? [h('p',{class:'small'}, h('b',null,'Only running late? '), on.length ? 'They keep the shift.' : 'It goes on today\'s note, so everyone sees it.'), h('div',{class:'row'}, on.map(s => s.late ? lateChip(s) : h('button',{class:'btn ghost sm runlate',type:'button',onclick:e => lateMark(s, e)}, bareN(s.who)+' is running late')),
+          free.map(p => h('button',{class:'btn ghost sm runlate latenote',type:'button',onclick:e => lateNote(p, e)}, bareN(p.n)+' is running late')))] : null) : null,
       open.length && !picked ? h('p',{class:'msg'}, h('b',null, open.length === 1 ? '1 shift needs someone. ' : open.length+' shifts need someone. '), !free.length ? null : mgr ? (on.length ? '2. Who covers? ' : '')+'Pick a person below, or tap No one yet.' : 'Pick a person below.') : null,
-      mgr && list.length && !target && !sickWho ? h('p',{class:'small muted'},'Tap who is sick first. Their shift then goes to the person who covers, so no hours count twice.') : null,
+      mgr && late && !target ? h('p',{class:'small latecover'}, h('b',null, bareN(late.who)+' will be here by '+tShort(late.by)+'. '), 'Need someone until then? Pick them below.') : null,
+      mgr && list.length && !target && !sickWho && !late ? h('p',{class:'small muted'},'Tap who is sick first. Their shift then goes to the person who covers, so no hours count twice.') : null,
       mgr && canAdd && !target && free.length ? h('div',{class:'row covertimes'}, h('label',{class:'f'},'Cover from', h('input',{type:'time',name:'cfrom',value:coverAt.start,oninput:e => { coverAt.start = e.target.value; coverAt.typed = true; reCover(e); }})),
         h('label',{class:'f'},'To', h('input',{type:'time',name:'cto',value:coverAt.end,oninput:e => { coverAt.end = e.target.value; coverAt.typed = true; reCover(e); }})), coverAt.from ? h('span',{class:'small muted'}, coverAt.from) : null) : null,
       free.length ? h('div',{class:'list'}, free.map(p => h('div',{class:'item'}, h('b',null, p.n), h('span',{class:'small muted'}, WS[workState(p)] || 'Not working today'),
@@ -1185,11 +1248,11 @@
       const r = rec = {id:uid(), who:s.who, date:s.date, why, at:s.out.at, by:s.out.by, start:s.start, end:s.end}; if (per) r.pid = per.id; away().push(r); }
     // Anchor 10 (a09): time off read cold. It says it was a yes, with the day and times.
     const tl = why === 'sick' ? 'You are marked out sick '+tellDay(s.date)+', so you don\'t work '+tLong(s.start)+' to '+tLong(s.end)+'. Feel better.' : 'Approved: you\'re off '+tellDay(s.date)+' ('+tLong(s.start)+' to '+tLong(s.end)+').';
-    const told = 'You work '+tellSpan(s)+'.', had = tellQ.some(q => q.who === s.who && q.lines.includes(told));
-    tellTake(s.who, told); tellOffer(s.out.who, tl, s.date); // a "you work" not sent yet is dropped, not sent next to "you're off"
+    const back = tellDrop(s);
+    tellOffer(s.out.who, tl, s.date, [s]); // a "you work" not sent yet is dropped, not sent next to "you're off"
     s.who = null; if (s.date === today()) sickPick = s.id; A.save();
     // Anchor 10 (a09, a08): it saved at once with no Undo. Undo puts the shift back as it was and takes back the Tell.
-    const undo = () => { restoreShift(was); if (rec) X().away[S().site] = away().filter(r => r.id !== rec.id); tellTake(was.who, tl); if (had) tellOffer(was.who, told, was.date); sickPick = wasPick;
+    const undo = () => { restoreShift(was); if (rec) X().away[S().site] = away().filter(r => r.id !== rec.id); tellTake(was.who, tl); if (back) back(); sickPick = wasPick;
       A.save(); toast('Put back: '+bareN(was.who)+' works '+tShort(was.start)+' to '+tShort(was.end)+' '+tellDay(was.date)+'.'); if (location.hash === '#/schedule/cover') location.hash = '#/schedule'; else A.route(); };
     tellToast(outText(s.out).replace(' out', ' is out').replace(' time off', ' has time off')+'. The shift is open now.', s.out.who, undo);
     if (s.date === today() && location.hash !== '#/schedule/cover') location.hash = '#/schedule/cover'; else A.route();
@@ -1204,18 +1267,24 @@
   const dayNotes = () => { const x = X(); x.dayNote = x.dayNote || {}; return (x.dayNote[S().site] = x.dayNote[S().site] || {}); };
   const dayNote = d => { const n = ((S().shifts && S().shifts.dayNote) || {})[S().site]; return (n && n[d] && n[d].t) || ''; };
   const noteText = s => shiftText(s)+(dayNote(s.date) ? ' · '+dayNote(s.date) : '');
-  let noteOn = null; // the day whose note box is open (kept over a redraw)
-  function noteBox(d){ const was = dayNote(d), nm = DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
-    const i = h('input',{type:'text',name:'daynote',maxlength:60,value:was,placeholder:'Book club 6:30','aria-label':'Note for '+tellDay(d)});
-    const put = t => { const N = dayNotes(); if (t) N[d] = {t, by:A.me ? A.me() : '', at:new Date().toISOString()}; else delete N[d]; noteOn = null;
-      schedLog(t ? 'Day note on '+fmtDay(d)+': '+t : 'Removed the day note on '+fmtDay(d)); A.save(); A.route(); };
-    const save = () => { const t = i.value.replace(/\s+/g, ' ').trim().slice(0, 60); if (!t && !was){ i.focus(); return toast('Type the note first, like "Book club 6:30".'); }
-      put(t); A.undoToast(t ? 'Note on '+nm+': '+t+'. Staff see it on that day.' : 'Note on '+nm+' removed.', () => { const N = dayNotes(); if (was) N[d] = {t:was, at:new Date().toISOString()}; else delete N[d]; A.save(); A.route(); toast('Put back.'); }); };
+  let noteOn = null, coverStay = false; // the day whose note box is open (kept over a redraw); k05: a note tap doesn't jump back up to the cover panel
+  const noteDraw = () => { coverStay = location.hash === '#/schedule/cover'; A.route(); };
+  const NOTEMAX = 200;
+  function noteBox(d){ const was = dayNote(d), full = dayNotes()[d] && Object.assign({}, dayNotes()[d]), nm = DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
+    const i = h('input',{type:'text',name:'daynote',maxlength:NOTEMAX,value:was,placeholder:'Book club 6:30','aria-label':'Note for '+tellDay(d)});
+    const put = t => { const N = dayNotes(); // who is running late stays with the note, unless their name was taken out of it
+      const late = ((N[d] || {}).late || []).filter(x => t.includes(bareN(x.who)));
+      if (t) N[d] = Object.assign({t, by:A.me ? A.me() : '', at:new Date().toISOString()}, late.length ? {late} : {}); else delete N[d]; noteOn = null;
+      schedLog(t ? 'Day note on '+fmtDay(d)+': '+t : 'Removed the day note on '+fmtDay(d)); A.save(); noteDraw(); };
+    const save = () => { const t = i.value.replace(/\s+/g, ' ').trim().slice(0, NOTEMAX); if (!t && !was){ i.focus(); return toast('Type the note first, like "Book club 6:30".'); }
+      put(t); A.undoToast(t ? 'Note on '+nm+': '+t+'. Staff see it on that day.' : 'Note on '+nm+' removed.', () => { const N = dayNotes(); if (was) N[d] = full; else delete N[d]; A.save(); noteDraw(); toast('Put back.'); }); };
+    const left = h('span',{class:'small muted noteleft','aria-live':'polite'}), count = () => { const n = NOTEMAX - i.value.length; left.textContent = n > 60 ? '' : n ? n+' letters left' : 'That is the longest a note can be ('+NOTEMAX+' letters).'; };
+    i.addEventListener('input', count); count();
     i.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
     setTimeout(() => { if (i.isConnected && document.activeElement === document.body) i.focus({preventScroll:true}); }, 0);
-    return h('div',{class:'daynotebox'}, h('label',{class:'f small'},'Note for this day (everyone sees it; no private reasons)', i),
+    return h('div',{class:'daynotebox'}, h('label',{class:'f small'},'Note for this day (everyone sees it; no private reasons)', i, left),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save note'), was ? h('button',{class:'linkbtn small',type:'button',onclick:() => { i.value = ''; save(); }},'Remove note') : null,
-        h('button',{class:'btn quiet sm',type:'button',onclick:() => { noteOn = null; A.route(); }},'Cancel'))); }
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { noteOn = null; noteDraw(); }},'Cancel'))); }
   // w22 (a06): the store's regular closed days (Store facts: "Regular closed days", or no hours on that day)
   const regShut = d => !!(A.facts && A.facts.closedDay && A.facts.closedDay(d));
   const openDays = days => days.filter(d => !isClosed(d) && !regShut(d));
@@ -1238,6 +1307,20 @@
       : left.length === open.length ? 'All '+open.length+(open.length < 7 ? ' open' : '')+' days covered.' : 'Every day left this week is covered.',
       shut.length ? ' Closed: '+shut.map(nm).join(', ')+'.' : '');
   }
+  // k03 (Jan 1 2027): a day with shifts but nobody on at opening said nothing. Open hours with no one on, from the posted hours.
+  function gapLine(days){ if (A.noCounter() || A.suits({only:['bookstore']}) || !(A.handbook && A.handbook.todayHours)) return null;
+    const out = openDays(days).filter(d => d >= today()).map(d => { const hr = A.handbook.todayHours(new Date(d+'T12:00:00')); if (!hr || hr.close <= hr.open) return '';
+      const L = sched().filter(s => s.date === d && s.who).map(s => [tmin(s.start), tmin(s.end)]).sort((a, b) => a[0] - b[0]); if (!L.length) return '';
+      let at = hr.open; const g = [], say = m => tShort(pad(Math.floor(m/60))+':'+pad(m%60));
+      L.forEach(([a, b]) => { if (a > at) g.push(say(at)+' to '+say(Math.min(a, hr.close))); at = Math.max(at, b); }); if (at < hr.close) g.push(say(at)+' to '+say(hr.close));
+      return g.length ? DOW[new Date(d+'T12:00:00').getDay()]+' '+g.join(', ') : ''; }).filter(Boolean);
+    if (!out.length && isMgr() && A.viewOn('handover') && ![0,1,2,3,4,5,6].some(i => A.handbook.todayHours(new Date(2027, 0, 3 + i))) && sched().some(s => s.who && days.includes(s.date)))
+      return h('p',{class:'small gaphours nohours'}, 'The app doesn\'t know your open hours yet, so it can\'t say when nobody is on. ', h('a',{href:'#/handover/hours'},'Type your open hours ›'));
+    return out.length ? h('p',{class:'small gaphours'}, h('b',null,'Open with nobody on: '), out.join(' · ')+'.') : null; }
+  // k05, k07: customer visits on the store calendar, under their day. Who goes where is not planned here.
+  const visitsOn = d => { const C = window.SSCalendar, L = A.noCounter() && C && A.viewOn('calendar') ? C.items(d, addDays(d, 1)).filter(x => !x.fromEvents) : [];
+    return L.length ? h('ul',{class:'small dayvisits'}, L.map(x => h('li',null, (C.kindOf ? C.kindOf(x.kind)[0] : '📌')+' '+(x.time ? C.fmtTime(x.time)+' ' : '')+x.t+(x.note ? ' · '+x.note : ''),
+      x.time && isMgr() && x.kind === 'job' && d >= today() && !sched().some(s => s.date === d && s.who && tmin(s.start) <= tmin(x.time) && (tmin(s.end) > tmin(x.time) || tmin(s.end) <= tmin(s.start))) ? h('span',{class:'chip amber visitnobody'},'Nobody is on at '+C.fmtTime(x.time)) : null))) : null; };
   // Someone leaving can't be booked after their last day (zv276).
   const pastLast = (p, d) => !!(p && p.leaving && d > p.leaving);
   // Dec 27 (a09): staff ask for a day off in the app. A manager taps Approve under Asked of you (knowhow.js): it becomes
@@ -1312,13 +1395,33 @@
   const tLong = t => { const m = tmin(t), hh = Math.floor(m/60), mm = m%60; return (hh%12||12)+(mm?':'+pad(mm):'')+(hh<12?' AM':' PM'); };
   const tellDay = d => DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
   const tellSpan = s => tellDay(s.date)+', '+tLong(s.start)+' to '+tLong(s.end);
+  // k05: "Not told yet" and the Tell were gone on a second phone. The line also rides on its shift (s.untold, managers only:
+  // the server lets a shift lead change nothing but who and out) until it is told, taken back or Not now.
+  const untClear = (who, keep) => { if (bossHere()) sched().forEach(s => { if (!s.untold) return; s.untold = s.untold.filter(x => (who && x.who !== who) || (keep && keep(x.line))); if (!s.untold.length) delete s.untold; }); };
+  const rideOn = new Set(); // lines that came from a shift: gone from every shift means another phone told them
+  function tellPull(){ if (!bossHere()) return; const on = new Set();
+    sched().forEach(s => (s.untold || []).forEach(x => { const p = person(x.who); on.add(x.who+'|'+x.line);
+      if (!p || p.tier === 'owner' || s.date < today() || A.samePerson(p.n, meName())) return; rideOn.add(x.who+'|'+x.line);
+      const q = tellQ.find(y => y.who === p.n); if (q){ if (!q.lines.includes(x.line)) q.lines.push(x.line); } else tellQ.push(Object.assign({who:p.n, lines:[x.line]}, tellX[p.n] ? {extra:tellX[p.n]} : {})); }));
+    tellQ.forEach(q => { q.lines = q.lines.filter(l => !rideOn.has(q.who+'|'+l) || on.has(q.who+'|'+l)); }); tellQ = tellQ.filter(q => q.lines.length); }
+  // k05: a shift removed or marked out before anyone was told: its "You work" leaves the draft too (one day of a longer line
+  // leaves just that day). Returns what puts it back, or null when nothing was waiting.
+  function tellDrop(s){ const q = s.who && tellQ.find(x => x.who === s.who), day = tellDay(s.date), on = new RegExp(day+'(?!\\d)');
+    const old = q && q.lines.find(l => /^You work /.test(l) && on.test(l) && (l.includes(tellSpan(s)) || l.includes(tLong(s.start)+' to '+tLong(s.end)))); if (!old) return null;
+    const nu = old.split(' (covering')[0] === 'You work '+tellSpan(s)+'.' || old === 'You work '+tellSpan(s)+'.' || / \(covering/.test(old) ? null : old.replace(new RegExp(day+'(?!\\d), '), ''), put = (a, b) => {
+      tellQ.forEach(x => { if (x.who === s.who) x.lines = x.lines.map(l => l === a ? b : l); });
+      if (bossHere()) sched().forEach(x => (x.untold || []).forEach(u => { if (u.who === s.who && u.line === a) u.line = b; })); };
+    if (nu) put(old, nu); else tellTake(s.who, old);
+    return () => { if (nu) put(nu, old); else tellOffer(s.who, old, s.date, [sched().find(x => x.id === s.id)].filter(Boolean)); }; }
   // extra: the manager's own short line (anchor 9, a09: "Sure, enjoy!"), sent as typed; the app adds no reason of its own
   // w28 (a08): "Feel better. Feel better, Sam has your shift." With the manager's own line, the app's "Feel better." goes.
   const tellText = (lines, extra) => { const x = String(extra || '').trim().slice(0, 120); if (x) lines = lines.map(l => l.replace(/ Feel better\.$/, ''));
     return (/^Approved: /.test(lines[0]) ? lines.join(' ') : 'Schedule change: '+lines.join(' ').replace(/^Y/, 'y'))+(x ? ' '+x+(/[.!?]$/.test(x) ? '' : '.') : '')+' From '+bareN(meName() || A.me())+'.'; };
   // line: one sentence for them. Not for the owner, yourself, or a day already past.
-  function tellOffer(who, line, date){ const p = person(who);
+  // on: the shifts the line is about, so another phone has it too
+  function tellOffer(who, line, date, on){ const p = person(who);
     if (!p || p.tier === 'owner' || A.samePerson(p.n, meName()) || (date && date < today())) return;
+    if (on && bossHere()) on.forEach(s => { s.untold = s.untold || []; if (!s.untold.some(x => x.who === p.n && x.line === line)) s.untold.push({who:p.n, line}); });
     const q = tellQ.find(x => x.who === p.n); if (q){ if (!q.lines.includes(line)) q.lines.push(line); } else tellQ.push(Object.assign({who:p.n, lines:[line]}, tellX[p.n] ? {extra:tellX[p.n]} : {})); }
   // days: the shift dates the note is about (w27: a later note on the same day marks it replaced)
   function tellPost(who, text, days){ const p = person(who); if (!p) return null; if (A.toastDone) A.toastDone('tell:'+p.n); // anchor 20 (a09): "isn't told until you tap Tell" goes once told
@@ -1347,7 +1450,7 @@
     if (pinHere) setTimeout(() => { const m = document.querySelector('main .view') || document.getElementById('main'); if (!m || m.querySelector('.noclockline[data-pid="'+p.id+'"]') || m.querySelector('button.pinoffer[data-pid="'+p.id+'"]')) return; // one PIN button per person (a row's own one counts)
       const row = noClockOne(p); if (row){ row.classList.add('noclocktop'); m.prepend(row); } }, 400);
     return tt; };
-  function tellSend(q, copied){ const text = tellText(q.lines, q.extra), n = tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ();
+  function tellSend(q, copied){ const text = tellText(q.lines, q.extra), n = tellPost(q.who, text, textDays(q.lines.join(' '))); untClear(q.who); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ();
     if (n && !reaches(person(q.who))){ if (copied) n.told = copied === 'text' ? 'text' : 'copy'; else n.untold = true; } A.save(); // fixp6 (p13)
     A.route(); if (copied === 'text') return; const said = () => tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.', n);
     if (!copied) return said(); try { navigator.clipboard.writeText(tellShow(text)).then(() => toast('Copied. Paste it in a text to '+bareN(q.who).split(' ')[0]+'.'), said); } catch(e){ said(); } } // copy failed: the words to copy, as before
@@ -1363,7 +1466,7 @@
     // Anchor 22 (a09): a change made on the shift has its Tell on that shift, so the toast doesn't add a second one
     A.undoToast(msg, undo, 12000, null, {item:'tell:'+who}); };
   // take back a Tell line that was offered (an Undo)
-  const tellTake = (who, line) => { tellQ.forEach(q => { if (q.who === who) q.lines = q.lines.filter(x => x !== line); }); tellQ = tellQ.filter(q => q.lines.length); };
+  const tellTake = (who, line) => { untClear(who, l => l !== line); tellQ.forEach(q => { if (q.who === who) q.lines = q.lines.filter(x => x !== line); }); tellQ = tellQ.filter(q => q.lines.length); };
   // put a shift back exactly as it was (an Undo), in place when it is still on the schedule
   const restoreShift = was => { const cur = sched().find(x => x.id === was.id); if (!cur) return sched().push(was);
     Object.keys(cur).forEach(k => delete cur[k]); Object.assign(cur, was); };
@@ -1398,7 +1501,7 @@
           return [pv, h('div',{class:'row tellrow'}, h('input',{type:'text',class:'tellextra',maxlength:'120',value:q.extra || tellX[q.who] || '',placeholder:'Add a line: Sure, enjoy!','aria-label':'Add a line for '+bareN(q.who)+' (optional)',oninput:e => { q.extra = tellX[q.who] = e.target.value; keepQ(); pv.lastChild.textContent = tellSay(q); }}),
           tellNoLog(q), h('button',{class:'btn sm tellbtn',type:'button',onclick:() => tellSend(q)}, 'Tell '+bareN(q.who)))]; }),
         h('p',{class:'small muted'},'The line is optional. Keep health details out.'),
-        h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => { tellQ = []; tellX = {}; keepQ(); A.route(); }},'Not now'))] : null,
+        h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => { untClear(); tellQ = []; tellX = {}; keepQ(); A.save(); A.route(); }},'Not now'))] : null,
       sent.length ? h('details',{class:'small tellsent'}, h('summary',null,'Notes for this week ('+sent.length+')'),
         // fixw38 (anchor 26, a09): a row with no words ("Kayla: (replaced)") is left out
         h('ul',null, sent.filter(n => tellShow(n.text || '').trim()).map(n => h('li',null, bareN(n.to)+': ', tellNote(n), ' ',
@@ -1428,6 +1531,7 @@
       const wn = tellPost(p.n, text, dates);
       if (wn){ wn.wk = wk; (payOf(p).email ? sent : nol).push(bareN(p.n)); }
       tellQ.forEach(q => { if (q.who === p.n) q.lines = q.lines.filter(l => !(/^You work /.test(l) && days.some(d => l.includes(tellDay(d))))); }); });
+    sched().forEach(s => { if (s.untold && s.date >= wk && s.date < addDays(wk, 7)){ s.untold = s.untold.filter(x => !/^You work /.test(x.line)); if (!s.untold.length) delete s.untold; } });
     tellQ = tellQ.filter(q => q.lines.length); delete tellWks()[wk]; A.save();
     const and = L => L.length > 1 ? L.slice(0, -1).join(', ')+' and '+L[L.length - 1] : L[0];
     const msg = (sent.length ? 'Sent to '+and(sent)+'. Each sees their shifts at the top of Today until they tap Got it.' : nol.length ? '' : 'Nobody else has shifts left this week.')
@@ -1437,7 +1541,7 @@
   // of the screen, just above the tabs. It is the last thing on the page (room under it), so it never hides a button for good.
   function tellAll(){ const sent = [], nol = [];
     tellQ.slice().forEach(q => { const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); (reaches(person(q.who)) ? sent : nol).push(bareN(q.who).split(' ')[0]); });
-    tellQ = []; tellX = {}; keepQ(); A.save(); A.route();
+    tellQ.forEach(q => untClear(q.who)); tellQ = []; tellX = {}; keepQ(); A.save(); A.route();
     toast((sent.length ? 'Sent to '+sent.join(', ')+'.' : '')+(nol.length ? (sent.length ? ' ' : '')+nol.join(', ')+(nol.length > 1 ? ' have' : ' has')+' no login: copy their note under Notes for this week.' : '')); }
   // fixw36 (anchor 24, a09): after Time off the open shift had "Tell Kayla ›" and the bar's "Tell Kayla" with Give to
   // between. While the only Tells wait on open shifts with no cover yet, the shift's own Tell is the one button.
@@ -1489,8 +1593,8 @@
         const who = s.who ? bareN(s.who)+'\'s shift' : 'The open shift', what = who+' on '+tellDay(s.date)+': '+tShort(was.start)+' to '+tShort(was.end)+' is now '+tShort(a)+' to '+tShort(b);
         s.start = a; s.end = b; schedLog('Changed '+what.replace(/^The/, 'the'), 'time', s.id);
         const tl = s.who && (had ? 'You work '+tellSpan(s)+cov+'.' : 'Your shift '+tellDay(s.date)+' is now '+tLong(a)+' to '+tLong(b)+' (was '+tLong(was.start)+' to '+tLong(was.end)+').');
-        if (had) tellTake(s.who, told); if (tl) tellOffer(s.who, tl, s.date); A.save(); A.route();
-        const undo = () => { restoreShift(was); if (tl) tellTake(was.who, tl); if (had) tellOffer(was.who, told, was.date); schedLog('Put back '+who.replace(/^The/, 'the')+' on '+tellDay(was.date)+' to '+tShort(was.start)+' to '+tShort(was.end), 'time', was.id); A.save(); A.route(); toast('Put back.'); };
+        if (had) tellTake(s.who, told); if (tl) tellOffer(s.who, tl, s.date, [s]); A.save(); A.route();
+        const undo = () => { restoreShift(was); if (tl) tellTake(was.who, tl); if (had) tellOffer(was.who, told, was.date, [sched().find(x => x.id === was.id)].filter(Boolean)); schedLog('Put back '+who.replace(/^The/, 'the')+' on '+tellDay(was.date)+' to '+tShort(was.start)+' to '+tShort(was.end), 'time', was.id); A.save(); A.route(); toast('Put back.'); };
         if (s.who) tellToast('Saved: '+what+'.'+noticeSay(s.who, [s.date], true), s.who, undo); else A.undoToast('Saved: '+what+'.', undo); }},'Save'),
       h('button',{class:'btn quiet sm',type:'button',onclick:() => box.replaceWith(btn)},'Cancel'));
     btn.replaceWith(box); st.focus();
@@ -1512,9 +1616,9 @@
       const bad = minorProblem(p, sh, sched()); if (bad) return toast(bad);
       const dup = overlapOf(sh, sched()); if (dup && !confirm(nm+' is already on '+tShort(dup.start)+' to '+tShort(dup.end)+' that day. Those hours would count twice. Give it anyway?')) return;
       const was = JSON.parse(JSON.stringify(s));
-      s.who = p.n; delete s.gone; if (s.out && s.out.who === p.n) delete s.out;
+      s.who = p.n; delete s.gone; delete s.late; if (s.out && s.out.who === p.n) delete s.out;
       const tl = 'You work '+tellSpan(s)+(s.out ? ' (covering for '+s.out.who.replace(' (sample)','')+')' : '')+'.';
-      tellOffer(p.n, tl, s.date);
+      tellOffer(p.n, tl, s.date, [s]);
       const what = 'the open shift '+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date);
       schedLog('Gave '+what+' to '+nm, 'give', s.id); gaveId = s.id; A.save();
       // w23 (a09): the pick saves at once (Undo takes it back). The toast says so plainly: "Saved: Sam has the shift."
@@ -1563,7 +1667,7 @@
       sched().push(sh); added.push(sh);
       schedLog('Added a shift '+(sh.who ? 'for '+bareN(sh.who)+' ' : '')+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(sh.date), 'add', sh.id); });
     if (added.length){ openOn = null; A.timing && A.timing.unit(added.length); if (added.length > 2) tellWkMark(weekStart(added[0].date)); A.save(); lastShift = keepNext(Object.assign({}, lastShift, {days:[], start:'', end:'', who:null, was:{start:base.start, end:base.end, who:base.who}})); // w23: the day boxes clear after a save; anchor 22 (a09): times too; fixw37 (a09): Who too
-      if (base.who) tellOffer(base.who, 'You work '+added.map(x => tellDay(x.date)).join(', ')+', '+tLong(base.start)+' to '+tLong(base.end)+'.', added[added.length - 1].date); }
+      if (base.who) tellOffer(base.who, 'You work '+added.map(x => tellDay(x.date)).join(', ')+', '+tLong(base.start)+' to '+tLong(base.end)+'.', added[added.length - 1].date, added); A.save(); }
     savedNote = added.length ? 'Saved: '+(base.who ? bareN(base.who) : 'Open shift')+', '+added.map(x => tellDay(x.date)).join(', ')+', '+tShort(base.start)+' to '+tShort(base.end)+'.' : ''; savedWho = added.length ? base.who : null;
     const gap = added.length && base.who && (person(base.who) || {}).tier !== 'owner' && added.map(x => restProblem(base.who, sched(), null, x.id)).find(Boolean);
     toast(added.length ? savedNote+(skip.length ? ' Not added: '+skip.join('; ')+'.' : '')+(gap ? ' '+gap : '')+noticeSay(base.who, added.map(x => x.date)) : 'Nothing added: '+skip.join('; ')); A.route();
@@ -1647,6 +1751,7 @@
     return ensure().then(() => {
       const cover = A.param && A.param() === 'cover', wk = (cover ? null : schedWk) || weekStart(isoDay(new Date()));
       if (cover) wkSet(null);
+      tellPull();
       const days = [...Array(7)].map((_,i) => addDays(wk, i));
       const nav = h('div',{class:'weeknav'},
         h('button',{class:'btn quiet sm',type:'button','aria-label':'Last week',onclick:()=>{ wkSet(addDays(wk,-7)); cover ? location.hash = '#/schedule' : A.route(); }},'‹'),
@@ -1656,7 +1761,7 @@
       const mine = bossHere() ? null : meName();
       // Dec 27 (a08): the cover panel opens in view, so the tap visibly does something
       if (cover){ const hd = v.querySelector('.head'), cc = coverCard(); hd ? hd.after(cc) : v.append(cc);
-        setTimeout(() => { if (!cc.isConnected) return; cc.scrollIntoView({block:'start'}); const b = cc.querySelector('.sickpick button, .list button'); (b || cc).focus({preventScroll:true}); }, 0); }
+        if (coverStay) coverStay = false; else setTimeout(() => { if (!cc.isConnected) return; cc.scrollIntoView({block:'start'}); const b = cc.querySelector('.sickpick button, .list button'); (b || cc).focus({preventScroll:true}); }, 0); }
       if (mine){ // staff: the next shift first, then only the days they work
         { const tc = myTellCard(); if (tc) v.append(tc); } // Dec 27 (a09): a change the manager told them about
         const up = sched().filter(s => s.who === mine && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
@@ -1675,7 +1780,7 @@
       v.append(nav);
       if (isMgr()){ const tc = tellCard(wk); if (tc) v.append(tc); A.add(v, tellWkCard(wk)); }
       if (isMgr() && A.masterCalendar && A.viewOn('calendar')) v.append(h('p',{class:'small'}, h('a',{href:'#/calendar'},'Drag shifts around and see what the week costs: Master calendar ›')));
-      if (isMgr()){ const c = coveredLine(days); if (c) v.append(c); }
+      if (isMgr()){ const c = A.noCounter() ? null : coveredLine(days), g = gapLine(days); if (c) v.append(c); if (g) v.append(g); }
       const grid = h('div',{class:'grid g3'});
       days.forEach(d => {
         const list = sched().filter(s => s.date === d && (!mine || s.who === mine)).sort((a,b) => a.start.localeCompare(b.start));
@@ -1688,14 +1793,15 @@
         grid.append(h('div',{class:'card'+(isClosed(d) || reg ? ' closedday' : '')+(bare ? ' emptyday' : ''),'data-day':d}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)+(A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : ''),
             addB && !bare ? [' ', addB] : null),
           isClosed(d) || reg ? h('p',null, h('span',{class:'chip grey'},'Closed'), reg ? h('span',{class:'small muted regshut'},' Closed every '+day.toLocaleDateString('en-US', {weekday:'long'})+' (Store facts).') : null, list.length ? h('span',{class:'small muted'},' Shifts here still count. Remove them if nobody works.') : null) : null,
+          visitsOn(d),
           list.length ? h('div',{class:'list'}, list.map(s => h('div',{class:'item'},
-            h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, isMgr() && notTold(s) ? h('span',{class:'chip amber nottold'},'Not told yet') : null, isMgr() ? tellBtns(s) : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
+            h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, isMgr() && notTold(s) ? h('span',{class:'chip amber nottold'},'Not told yet') : null, isMgr() ? tellBtns(s) : null, lateChip(s), h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
             // Dec 27 (a08): who was out and who covered stays on the day
             s.who && (s.out || s.coverFor) ? h('span',{class:'small outnote'}, (s.out ? outText(s.out) : s.coverFor.replace(' (sample)','')+' out sick')+', covered by '+s.who.replace(' (sample)','')) : null,
             isMgr() && !s.who ? givePick(s) : null, isMgr() && s.who && s.id === gaveId ? noClockLate(person(s.who)) : null,
-            isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button','aria-label':removeLabel(s)+' '+tShort(s.start)+' to '+tShort(s.end),onclick:()=>{ X().sched[S().site] = sched().filter(x => x.id !== s.id); coverKeep(s); const what = 'shift '+(s.who ? 'for '+s.who.replace(' (sample)','')+' ' : '')+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date); schedLog('Removed the '+what, 'rm', s.id); const tl = s.who && 'You no longer work '+tellSpan(s)+'.'; if (tl) tellOffer(s.who, tl, s.date); A.save(); A.route();
+            isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button','aria-label':removeLabel(s)+' '+tShort(s.start)+' to '+tShort(s.end),onclick:()=>{ const back = tellDrop(s); X().sched[S().site] = sched().filter(x => x.id !== s.id); coverKeep(s); const what = 'shift '+(s.who ? 'for '+s.who.replace(' (sample)','')+' ' : '')+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date); schedLog('Removed the '+what, 'rm', s.id); const tl = s.who && !back && 'You no longer work '+tellSpan(s)+'.'; if (tl) tellOffer(s.who, tl, s.date); A.save(); A.route();
               // Dec 27 (a09): removing was silent. Say so, with Undo, like other saves.
-              A.undoToast('Removed the '+what+'.', () => { if (!sched().some(x => x.id === s.id)) sched().push(s); if (coverGone && coverGone.date === s.date){ if (sickWho === coverGone.out.who) sickWho = null; coverGone = null; } schedLog('Put back the '+what); tellQ.forEach(q => { q.lines = q.lines.filter(x => x !== tl); }); tellQ = tellQ.filter(q => q.lines.length); A.save(); A.route(); toast('Put back.'); }); }}, removeLabel(s)),
+              A.undoToast('Removed the '+what+'.', () => { if (!sched().some(x => x.id === s.id)) sched().push(s); if (coverGone && coverGone.date === s.date){ if (sickWho === coverGone.out.who) sickWho = null; coverGone = null; } schedLog('Put back the '+what); if (tl) tellTake(s.who, tl); if (back) back(); A.save(); A.route(); toast('Put back.'); }); }}, removeLabel(s)),
               // w31 (a09): the buttons looked alike from shift to shift (Max's Time off was tapped for Kayla's). Each names its person.
               s.who && s.date >= today() ? h('button',{class:'linkbtn outsick',type:'button',onclick:() => markOut(s, 'sick')},bareN(s.who)+': out sick') : null,
               s.who && s.date >= today() ? h('button',{class:'linkbtn outoff',type:'button',onclick:() => markOut(s, 'off')},bareN(s.who)+': time off') : null,
@@ -1706,7 +1812,7 @@
           isMgr() && noteOn === d && d >= today() ? noteBox(d) : null,
           // fixw42 (b04): Close sat right under "+ Sun shift" on a phone and got tapped by mistake. It sits at the far
           // right of the card's last row; the day note button is on the left.
-          isMgr() && d >= today() ? h('div',{class:'row daybtm'}, noteOn === d ? h('span') : h('button',{class:'linkbtn small daynotebtn',type:'button','aria-label':(dayNote(d) ? 'Change the note for ' : 'Add a note for ')+tellDay(d),onclick:() => { noteOn = d; A.route(); }}, dayNote(d) ? 'Change note' : '+ Note'),
+          isMgr() && d >= today() ? h('div',{class:'row daybtm'}, noteOn === d ? h('span') : h('button',{class:'linkbtn small daynotebtn',type:'button','aria-label':(dayNote(d) ? 'Change the note for ' : 'Add a note for ')+tellDay(d),onclick:() => { noteOn = d; noteDraw(); }}, dayNote(d) ? 'Change note' : '+ Note'),
             reg ? null : h('button',{class:'linkbtn small closetoggle',type:'button',onclick:() => setClosed(d, !isClosed(d))}, isClosed(d) ? 'Open '+DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d)+' after all' : 'Close '+DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d))) : null)); // w32 (a06): names the day
       });
       v.append(grid);
@@ -1787,7 +1893,7 @@
           return; }
         delete f.dataset.ok; delete f.dataset.okOff;
         coverTake(sh); sched().push(sh); schedLog('Added a shift '+(sh.who ? 'for '+sh.who.replace(' (sample)','')+' ' : '')+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(sh.date), 'add', sh.id); A.timing && A.timing.unit(1); A.save();
-        if (sh.who) tellOffer(sh.who, 'You work '+tellSpan(sh)+'.', sh.date);
+        if (sh.who){ tellOffer(sh.who, 'You work '+tellSpan(sh)+'.', sh.date, [sh]); A.save(); }
         // the next shift starts from this one's times (zv276). w23 (a09): the day boxes clear, so a second tap adds nothing
         // until a day is ticked. fixw37 (anchor 25, a09): Who kept the last person and the next shift went to them by
         // mistake. Who starts empty again; saving with nobody picked asks first (an open shift).
@@ -1832,17 +1938,18 @@
           fcB && noPrev ? null : h('button',{class:'btn ghost sm copylast',type:'button',onclick:()=>{ // copy last week's shifts into this week
             const prev = sched().filter(s => s.date >= addDays(wk,-7) && s.date < wk);
             if (!prev.length) return toast('Last week has no shifts to copy');
-            const skipped = [], offs = [], put = []; let had = 0;
+            const skipped = [], offs = [], put = []; let had = 0; const SH = n => n+(n === 1 ? ' shift' : ' shifts');
             // Dec 24 stress test: a sick day was copied as a sick day (and paid), and a second tap doubled the whole week.
-            prev.forEach(s0 => { const s = Object.assign({}, s0); if (s.out && s.out.who) s.who = s.out.who; else if (!s.who && s.gone) s.who = s.gone; delete s.out; delete s.gone; delete s.cover; delete s.coverFor;
+            prev.forEach(s0 => { const s = Object.assign({}, s0); if (s.out && s.out.who) s.who = s.out.who; else if (!s.who && s.gone) s.who = s.gone; delete s.out; delete s.gone; delete s.cover; delete s.coverFor; delete s.untold; delete s.late;
               if (sched().some(x => x.date === addDays(s.date,7) && x.start === s.start && x.end === s.end && ((x.out && x.out.who) || x.who || x.gone || null) === (s.who || null))){ had++; return; }
-              const sh = Object.assign({}, s, {id:uid(), date:addDays(s.date,7)}, s.who && ((person(s.who) || {}).left || pastLast(person(s.who), addDays(s.date,7))) ? {who:null, gone:s.who} : {}), bad = sh.who && minorProblem(person(sh.who), sh, sched());
+              const sh = Object.assign({}, s, {id:uid(), date:addDays(s.date,7)}, s.who && ((person(s.who) || {}).left || pastLast(person(s.who), addDays(s.date,7))) ? {who:null, gone:s.who} : {}), dbl = sh.who && overlapOf(sh, sched()), // k05: already on at other times that day: not booked twice
+                bad = dbl ? bareN(sh.who)+' is already on '+tellDay(sh.date)+', '+tShort(dbl.start)+' to '+tShort(dbl.end)+'.' : sh.who && minorProblem(person(sh.who), sh, sched());
               // Dec 27 (a09): someone off that day: their copied shift stays open with why, so the day off holds
               const off = !bad && sh.who && offOn(sh.who, sh.date);
               if (off){ offs.push(offNote(sh.who, sh.date)); sh.out = {who:sh.who, why:off.why, at:new Date().toISOString(), by:A.me && A.me()}; sh.who = null; }
               if (bad) skipped.push(bad); else { sched().push(sh); put.push(sh.who); } });
-            if (prev.length - skipped.length - had > 0){ schedLog('Copied '+(prev.length - skipped.length - had)+' shifts from last week into the week of '+fmtDay(wk)); tellWkMark(wk); }
-            A.timing && A.timing.unit(prev.length - skipped.length - had); A.save(); toast('Copied '+(prev.length - skipped.length - had)+' shifts'+(had ? '. '+had+' already there' : '')+(skipped.length ? '. Skipped '+skipped.length+': '+skipped[0] : '')+(offs.length ? '. '+offs.join(' ')+(offs.length === 1 ? ' That shift is' : ' Those shifts are')+' open: use Give to.' : '')+noClockSay(put.filter(Boolean))); A.route(); }},'Copy last week'),
+            if (prev.length - skipped.length - had > 0){ schedLog('Copied '+SH(prev.length - skipped.length - had)+' from last week into the week of '+fmtDay(wk)); tellWkMark(wk); }
+            A.timing && A.timing.unit(prev.length - skipped.length - had); A.save(); toast('Copied '+SH(prev.length - skipped.length - had)+(had ? '. '+had+' already there' : '')+(skipped.length ? '. Skipped '+skipped.length+': '+[...new Set(skipped)].slice(0, 3).join(' ').replace(/\.$/, '') : '')+(offs.length ? '. '+offs.join(' ')+(offs.length === 1 ? ' That shift is' : ' Those shifts are')+' open: use Give to.' : '')+noClockSay(put.filter(Boolean))); A.route(); }},'Copy last week'),
           h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('schedule-'+wk+'.ics','text/calendar', A.toIcs(sched().filter(s => s.date >= wk && s.date < addDays(wk,7)).map(s => ({id:s.id, date:s.date, time:s.start, dur:shiftMin(s), title:(s.who||'Open shift')+' · '+A.site().name, note:'Shift', link:'#/schedule'}))))},'Add week to calendars (.ics)'))));
       A.add(v, tellBar(wk));
     });
@@ -2061,7 +2168,7 @@
       } else if (p.pinWas) p.pinHash = p.pinWas;
       else note += ' Give them a new PIN.';
     }
-    sched().filter(s => !s.who && s.gone === p.n && s.date >= today()).forEach(s => { s.who = p.n; delete s.gone; });
+    sched().filter(s => !s.who && s.gone === p.n && s.date >= today()).forEach(s => { s.who = p.n; delete s.gone; delete s.late; });
     ['left','leftBy','leaving','leavingBy','loginOff','pinWas','accessList'].forEach(k => delete p[k]); if (payOf(p).endLogin) setPay(p, 'endLogin', null);
     if (window.SSAccess && SSAccess.leftUndo) SSAccess.leftUndo(nm);
     A.save(); A.route(); toast(nm+' is back on the team.'+note);
@@ -2322,6 +2429,7 @@
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16',onchange:e => { if (e.target.checked && f.elements.a1617.checked){ f.elements.a1617.checked = false; f.elements.a1617.dispatchEvent(new Event('change')); } }})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check '+(A.teenRule ? A.teenRule().nm : 'your state')+'\'s rules for that age)', A.teenLink ? h('span',{class:'small',style:'display:block'}, A.teenLink()) : null),
         h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'text',name:'rate',inputmode:'decimal'}))),
+        tipKind() ? h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'tipped'})), 'Gets tips (so a tipped wage is not flagged as too low)') : null,
         h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
         h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
@@ -2336,7 +2444,7 @@
       f.addEventListener('submit', async e => { e.preventDefault(); ferr.hidden = true; const d = new FormData(f), sent = Object.assign({}, addDraft);
         // what was typed after Add was tapped stays for the next person
         // Wave 11 (zv346 #2): the age boxes belong to the person just added, so they always clear
-        const done = () => { Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; }); delete addDraft.u16; delete addDraft.a1617; };
+        const done = () => { Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; }); delete addDraft.u16; delete addDraft.a1617; delete addDraft.tipped; };
         const [tier0, ...word0] = String(d.get('tier')).split('|'), np = {id:uid(), n:String(d.get('n')).trim(), tier:tier0};
         if (word0.length) np.role = word0.join('|');
         // Shifts and hours are kept under the name: a second "Sam" got the first Sam's hours and pay (stress test, Dec 24).
@@ -2355,14 +2463,14 @@
         np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}; // wave 7: for the Changes list
         // Wave 7 (zv305 #2): a manager added a copy of themselves at $40/h. A new manager, or pay above the top staff
         // rate, waits for the owner's OK; the owner hears about anyone a manager adds.
-        const nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start);
+        const nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start, !!d.get('tipped'));
         if (!ok) return bad('Change the pay, then tap Add to team.');
         const what = nm+' as '+roleOf(np)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
-          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em, opp:ok.opp});
+          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', Object.assign({kind:'add', np, rate, em, opp:ok.opp}, d.get('tipped') ? {tipped:true} : {}));
           A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
         team().push(np);
-        setRate(np, rate, ok); if (em) setPay(np, 'email', em); addPin = '';
+        setRate(np, rate, ok); if (d.get('tipped')) setPay(np, 'tipped', true); if (em) setPay(np, 'email', em); addPin = '';
         if (S().tier !== 'owner') teamNote(what+' was added to the team.');
         A.save();
         let L; try { L = await loginFor(np, em, logins); } catch(e2){ L = {msg:' Their login was not made ('+((e2 && e2.message) || e2)+'). Try again under Team logins.'}; }
@@ -2428,12 +2536,14 @@
     return true;
   };
   A.brokeCard = open => {
-    const what = h('input',{type:'text',maxlength:'200',placeholder:'e.g. The shelf by the door fell down'}),
-      where = h('input',{type:'text',maxlength:'100',placeholder:'e.g. Front, by the kids\' books'});
+    const what = h('input',{type:'text',maxlength:'200',placeholder:A.noCounter() ? 'e.g. The vacuum stopped working' : 'e.g. The shelf by the door fell down'}),
+      where = h('input',{type:'text',maxlength:'100',placeholder:A.noCounter() ? 'e.g. In the van, or at the job today' : A.words().isBook ? 'e.g. Front, by the kids\' books' : 'e.g. Front, by the door'});
     let photo = null;
     const photoBtn = h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await takePhoto(); if (p){ photo = p; photoBtn.textContent = '📷 Photo added ✓ (tap to retake)'; } }},'📷 Add a photo (optional)');
     return h('details',{class:'card brokecard',open:open || null}, h('summary',null, h('b',null,'🔧 Something broke')),
-      h('p',{class:'small muted'},'It goes to the owner as a repair. Unsafe? Keep people away from it first.'),
+      // k08 (Jan 1 2027): a customer's vase was sent "as a repair", with no photo or call first
+      A.noCounter() ? h('div',{class:'msg small brokewhose'}, h('b',null,'Is it the customer\'s? '), 'Don\'t use this form. ', h('a',{href:'#/away/brokehome'},'We broke something at a customer\'s place ›'), ' has the steps: photo first, keep the pieces, call before you leave.') : null,
+      h('p',{class:'small muted'}, A.noCounter() ? 'Ours (a vacuum, a tool, the van)? It goes to the owner as a repair.' : 'It goes to the owner as a repair. Unsafe? Keep people away from it first.'),
       h('label',{class:'f'},'What broke?', what), h('label',{class:'f'},'Where?', where), h('div',{class:'row'}, photoBtn),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => A.reportRepair(what.value, where.value, photo)},'Send the repair')));
   };
@@ -2465,12 +2575,18 @@
   // Round 56 (zv261, council r119 #13): a step that names a screen opens it (first one this person can open).
   const STEP_GO = [[/cash drawer|count the (cash )?drawer/i, ['till']], [/special.order|\bholds?\b|pickup/i, ['pickup']], [/\bmessages\b|\bnotes from the last shift/i, ['handoff']],
     [/online orders/i, ['pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']]];
-  const stepLinks = task => { const vs = [];
+  // Round 3 (k05, k08): a cleaner's steps said "check today's jobs" and "text the first customer" with nowhere to look. The
+  // crew never gets the customer's number here: the manager has it.
+  const cleanLinks = task => { if (!A.suits({only:['cleaning']})) return []; const a = (href, t) => h('a',{class:'small cl-go',href,onclick:e => e.stopPropagation()},' '+t+' ›'), V = k => A.VIEWS[k] && A.viewOn(k);
+    return /today's jobs/i.test(task) ? [V('calendar') ? a('#/calendar/list', 'Calendar') : null, V('units') ? a('#/units', 'The houses') : null].filter(Boolean)
+      : /\bkeys\b.*\bhouse/i.test(task) ? (V('units') ? [a('#/units', 'How you get in')] : [])
+      : /\btext the first customer/i.test(task) ? (bossHere() ? (V('units') ? [a('#/units', 'Their numbers')] : []) : [h('span',{class:'small muted'},' No number? Ask the manager to text them.')]) : []; };
+  const stepLinks = (task, part) => { const vs = [];
     STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
     // Dec 27 anchor 11 (a12): "Check messages" is for reading the last shift's note, not writing one
     return vs.map(v => v === 'handoff' ? h('a',{class:'small cl-go',href:'#/handoff/read',onclick:e => e.stopPropagation()},' Notes from the last shift ›')
       // w28 (a10, a12): the closing drawer step opens the count-out, unfolded
-      : h('a',{class:'small cl-go',href:'#/'+v+(v === 'till' && /\bout\b/i.test(task) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
+      : h('a',{class:'small cl-go',href:'#/'+v+(v === 'till' && (/\bout\b/i.test(task) || (part === 'close' && DRAWER_STEP.test(task))) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device (kept for the tab, so a reload doesn't ask again)
   const askOnce = key => { let was = clockAsked[key]; try { was = was || sessionStorage.getItem('ss-clockasked:'+key) === '1'; sessionStorage.setItem('ss-clockasked:'+key, '1'); } catch(e){} clockAsked[key] = true; return !was; };
   const onClockAs = who => punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), who));
@@ -2478,7 +2594,10 @@
   // passed over, not taken out: turning the drawer back on brings it back, and today's other ticks stay put.
   const DRAWER_STEP = /\b(count|balance)\b.*\b(drawer|till)\b/i;
   // Quick close (till.js): nobody counts the drawer in, so only that step goes.
-  const stepOff = t => DRAWER_STEP.test(t) && (!A.drawerOn() || (!!A.tillQuick && A.tillQuick() && /\bin\b/i.test(t) && !/\bout\b/i.test(t)));
+  // k12 (round 2): "Set up the play tables for tonight's event" stood there with no event. It shows on a day with one, by name.
+  const EVENT_STEP = /\b(tonight|today)'s event\b/i, evToday = () => A.eventsToday && A.modOn && A.modOn('events') ? A.eventsToday() : null;
+  const evSay = t => { const L = EVENT_STEP.test(t) && evToday(); return L && L.length ? t.replace(EVENT_STEP, () => L.slice(0, 3).map(x => (x.title || 'the event')+(x.start ? ' ('+tShort(x.start)+')' : '')).join(' and ')) : t; };
+  const stepOff = t => (EVENT_STEP.test(t) && (L => !!L && !L.length)(evToday())) || DRAWER_STEP.test(t) && (!A.drawerOn() || (!!A.tillQuick && A.tillQuick() && /\bin\b/i.test(t) && !/\bout\b/i.test(t)));
   // Each tick keeps the words of its step (t). It used to be found by its place in the list alone, so adding a step in the
   // morning moved everyone's ticks down one, under their names (stress test, Dec 24). '' = not ticked.
   function tickId(done, part, i){ const L = lists()[part] || [], at = done[part+i];
@@ -2522,7 +2641,7 @@
   const PINSTEP = /\s*\(or tap your PIN on the store tablet\)/i;
   // fixw38 (anchor 26, a10): "doors locked" came before Clock out, so a tick there came before the lock. It says when.
   const LOCKUP = /^lights off\b.*\bdoors? locked\b/i;
-  const stepText = t => LOCKUP.test(t) && !/\btick\b/i.test(t) ? t+'. Tick it as you lock up.' : !PINSTEP.test(t) ? t : sharedDevice() ? t.replace(/^Clock in on Today\s*\(or tap your PIN on the store tablet\)/i, 'Clock in with your PIN').replace(PINSTEP, ' (with your PIN)')
+  const stepText = t => EVENT_STEP.test(t) ? evSay(t) : LOCKUP.test(t) && !/\btick\b/i.test(t) ? t+'. Tick it as you lock up.' : !PINSTEP.test(t) ? t : sharedDevice() ? t.replace(/^Clock in on Today\s*\(or tap your PIN on the store tablet\)/i, 'Clock in with your PIN').replace(PINSTEP, ' (with your PIN)')
     : myClockOn() ? t.replace(PINSTEP, '') : t;
   // Dec 27 (a10): at closing nobody saw that a coworker who had gone home was still on the clock. The closer can't clock
   // anyone else out; one tap tells the owner, who sets the real time on Timesheets.
@@ -2674,6 +2793,55 @@
     const b = h('div',{class:'cl-soldbox',role:'group','aria-label':'What sold out?'}, h('label',{class:'f small'},'What sold out?', t),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save'), h('button',{class:'btn quiet sm',type:'button',onclick:() => go('')},'Nothing sold out')));
     b.save = save; return b; };
+  // A fridge or cooler step asks for the reading and can't be ticked without it (k01-k04: "write the numbers down" had
+  // nowhere to write them). Every reading is kept with the day's ticks (_temps: who, when, each number), also after an
+  // untick or a second reading, so the record an inspector asks for is whole. Cold food is held at 41°F or colder:
+  // FDA Food Code 3-501.16 (https://www.fda.gov/media/164194/download).
+  // Security (Jan 1 2027): a freezer was judged by 41°F, so 30°F looked fine. Whoever reads it ticks "This is a freezer" (kept
+  // for the next day), never guessed. A freezer is 0°F or colder: FDA, "The freezer temperature should be 0° F"
+  // (https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely). A reading is {f:[numbers], z:[1 where a freezer]}.
+  const TEMP_STEP = /\b(fridge|refrigerator|cooler|freezer)s?\b.*(°\s*F|\btemp(erature)?s?\b|\bnumbers? down\b)|\btemp(erature)?s?\b.*\b(fridge|refrigerator|cooler|freezer)s?\b/i, COLD = 41, FROZEN = 0, tempNow = {};
+  const tempsOf = (from, to) => { const out = [], pre = S().site+':'; Object.keys(X().checks || {}).forEach(k => { if (!k.startsWith(pre)) return; const d = k.slice(pre.length);
+    if (d >= from && d <= to) ((X().checks[k] || {})._temps || []).forEach(r => out.push(Object.assign({d}, r))); }); return out.sort((a, b) => String(b.at).localeCompare(String(a.at))); };
+  const isFz = (r, i) => !!(r.z && r.z[i]), tempAt = (r, i) => r.f[i]+'°F'+(isFz(r, i) ? ' (freezer)' : ''), warmAt = r => ((r && r.f) || []).map((n, i) => i).filter(i => r.f[i] > (isFz(r, i) ? FROZEN : COLD));
+  const tempText = r => r.f.map((n, i) => tempAt(r, i)).join(', '), tooWarm = r => warmAt(r).length > 0, warmText = r => warmAt(r).map(i => tempAt(r, i)).join(', ');
+  const tickTemps = x => ({f:x.temps || [], z:x.tz});
+  const FZ_STEPS = ['Shut the door. Check the freezer is on, and check again with a second thermometer.', 'Keep the door shut, and take a new reading in an hour.', 'Food that is soft or thawed: don\'t serve it and don\'t freeze it again. Tell the manager or the owner now.'];
+  const warmBox = r => { const W = warmAt(r), fz = W.some(i => isFz(r, i)), fr = W.some(i => !isFz(r, i)); return h('div',{class:'msg err cl-warm',role:'alert'}, h('b',{style:'color:var(--red)'}, 'Too warm: '+warmText(r)+'. '+(fr ? 'Cold food stays at 41°F or colder. ' : '')+(fz ? 'A freezer stays at 0°F or colder. ' : '')+'This step stays open until a good reading.'),
+    fz ? [fr ? h('p',{class:'small'}, h('b',null,'The freezer:')) : null, h('ol',{class:'small cl-fzsteps'}, FZ_STEPS.map(t => h('li',null,t)))] : null,
+    fz && fr ? h('p',{class:'small'}, h('b',null,'The fridge:')) : null,
+    fr ? h('ol',{class:'small'}, (A.warmSteps ? A.warmSteps() : []).map(t => h('li',null,t))) : null,
+    A.suits && A.suits({only:['cafe']}) && A.wasteBox ? A.wasteBox('log waste', {stock:true}) : null,
+    fr ? h('a',{class:'small',href:'#/away/coolwarm'},'What to do when a cooler is warm ›') : null); };
+  const tempBox = go => { const last = tempsOf(addDays(today(), -14), today())[0], rows = h('div'), min = () => rows.children.length;
+    const add = z => { const t = h('input',{type:'number',step:'0.1',inputmode:'decimal',style:'max-width:7rem'}), fz = h('input',{type:'checkbox',class:'cl-isfreezer',checked:!!z,onchange:() => name()});
+      rows.append(h('div',{class:'cl-temprow'}, h('label',{class:'f small'}, h('span',null,''), t), h('label',{class:'checkrow small'}, fz, 'This is a freezer'))); name(); return t; };
+    const name = () => { [...rows.children].forEach((l, i) => { l.querySelector('span').textContent = min() > 1 ? (l.querySelector('.cl-isfreezer').checked ? 'Freezer ' : 'Fridge ')+(i + 1)+', in °F' : 'What does it read, in °F?'; }); less.hidden = min() < 2; };
+    const less = h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (min() > 1) rows.lastChild.remove(); name(); }},'One fewer');
+    const save = () => { const ins = [...rows.querySelectorAll('input[type=number]')], fz = [...rows.querySelectorAll('.cl-isfreezer')].map(x => x.checked ? 1 : 0), bad = ins.find(t => t.value.trim() === '' || !isFinite(+t.value) || +t.value < -40 || +t.value > 130);
+      if (bad){ bad.focus(); return toast(bad.value.trim() === '' ? 'Type what the thermometer reads.' : 'Check that number: '+bad.value); } go(Object.assign({f:ins.map(t => +t.value)}, fz.some(Boolean) ? {z:fz} : {})); };
+    for (let i = 0; i < Math.min(8, Math.max(1, last ? last.f.length : 1)); i++) add(last && isFz(last, i));
+    rows.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
+    const b = h('div',{class:'cl-tempbox',role:'group','aria-label':'Fridge and cooler temperatures'}, rows,
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save reading'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (min() < 8) add().focus(); }},'+ Another fridge'), less));
+    b.save = save; return b; };
+  // k03 (round 2): a second reading was missing from the record until a reload
+  const tempSlot = () => { const s = document.querySelector('main .cl-tempslot'); if (!s) return; const was = s.querySelector('details'), n = tempCard(); if (n && was) n.open = was.open; s.replaceChildren(...(n ? [n] : [])); };
+  // Round 3 (k03): a cooler at 47°F was only on the checklist. Today says so until a good reading is saved.
+  if (window.SSAreas) SSAreas.needs.push(() => { const r = A.viewOn('checklists') && tempsOf(today(), today())[0]; return r && tooWarm(r) ? [{first:true, t:'🌡️ '+(warmAt(r).every(i => isFz(r, i)) ? 'Freezer' : 'Cooler')+' too warm: '+warmText(r)+' at '+clockT(r.at)+'. Take a new reading', href:'#/checklists', area:'home'}] : []; });
+  // The record, for the owner and managers: on screen for two weeks, printed for 90 days.
+  function tempCard(){ const t = today(), all = tempsOf(addDays(t, -90), t); if (!all.length) return null;
+    const line = r => A.fmtDate(r.d)+', '+clockT(r.at)+' · '+tempText(r)+(tooWarm(r) ? ' · TOO WARM' : '')+' · '+shownName(r.by);
+    const print = () => { const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print'); const d = w.document; d.title = 'Fridge and cooler temperatures';
+      const put = (tag, txt, to) => { const e = d.createElement(tag); if (txt != null) e.textContent = txt; (to || d.body).append(e); return e; };
+      d.body.style.cssText = 'font:14px/1.5 system-ui;margin:2rem'; put('h1', A.site().name); put('p', 'Fridge and cooler temperatures, '+A.fmtDate(addDays(t, -90))+' to '+A.fmtDate(t)+'. Cold food is held at 41°F or colder, a freezer at 0°F or colder.');
+      const tb = put('table'); tb.style.cssText = 'border-collapse:collapse;width:100%'; const row = (c, tag) => { const r = put('tr', null, tb); c.forEach(x => { put(tag, x, r).style.cssText = 'border:1px solid #999;padding:4px 8px;text-align:left'; }); };
+      row(['Date', 'Time', 'Reading', 'Too warm?', 'Who'], 'th'); all.forEach(r => row([A.fmtDate(r.d), clockT(r.at), tempText(r), tooWarm(r) ? 'Yes' : 'No', shownName(r.by)], 'td')); w.focus(); w.print(); };
+    const two = all.filter(r => r.d >= addDays(t, -14));
+    return h('details',{class:'card cl-temps'}, h('summary',null, h('b',null,'🌡️ Fridge and cooler temperatures'), h('span',{class:'small muted'},' · last 90 days: '+all.length)),
+      h('ul',{class:'small'}, two.map(r => h('li',null, tooWarm(r) ? h('b',{style:'color:var(--red)'}, line(r)) : line(r)))), h('button',{class:'btn ghost sm',type:'button',onclick:print},'🖨️ Print for the inspector')); }
+  // "Take done photos": one photo can go on the step (the same camera as the photo a documented person adds)
+  const PHOTO_STEP = /\b(done|finished|after) photos?\b/i, photoNow = {};
   // Once ticked, the step's line says what was saved and the empty box keeps the space, so the rows under it don't move up
   // under the next tap. was: the height of the step and its box before the tick (the step's line can grow by a line).
   const soldBx = row => { const b = row.nextElementSibling; return b && b.classList.contains('cl-soldbox') ? b : null; };
@@ -2721,7 +2889,7 @@
     { const di = steps.findIndex(t => !stepOff(t) && DRAWER_STEP.test(t)), per = person(who);
       if (di >= 0 && !done[tickId(done, part, di)] && !bossHere() && A.tillTrainBadge && A.tillTrainBadge(who, (per || {}).tier))
         list.append(h('p',{class:'cl-train',style:'margin:.4rem 0'}, h('a',{class:'btn sm',href:'#/cashtrain'},'Take the 5-min cash quiz now (needed before you count the drawer) ›'))); }
-    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
+    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.temps ? ' · '+tempText(tickTemps(x)) : '')+(x.photo ? ' · photo' : '')+(x.fix ? (A.offline && A.offline.held() ? ' · time fix saved on '+A.offline.where()+', not sent yet' : ' · time fix sent ✓') : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
     const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
       if (b) b.textContent = doneText(k); if (doneText(k) !== saidN){ saidN = doneText(k); clSay.textContent = saidN; } if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
       card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
@@ -2739,6 +2907,22 @@
       // a stop time sent to the owner ticks Clock out (anchor 7), marked as a time fix (anchor 10)
       const stopDone = () => { const n2 = X().checks[key] = X().checks[key] || {}; id = idNow(); if (!n2[id]) n2[id] = {t:task, by:who, at:new Date().toISOString(), photo:null, fix:true}; saved(); };
       const soldGo = nt => { soldNote[key+'|'+task] = nt; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); };
+      // k03, k04 (round 2): 47°F ticked the step ("1 of 6 done") with the warning showing. A warm reading is kept and the
+      // step stays open; the next good one ticks it. Every reading of the day stands under the step.
+      const tempGo = f => { const n2 = X().checks[key] = X().checks[key] || {}; id = idNow();
+        if (!tooWarm(f) && !n2[id]){ tempNow[key+'|'+task] = f; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); return; }
+        n2._temps = (n2._temps || []).concat(Object.assign({at:new Date().toISOString(), by:who, part}, f)).slice(-40);
+        if (tooWarm(f)) delete n2[id]; else { n2[id].temps = f.f; delete n2[id].tz; if (f.z) n2[id].tz = f.z; }
+        if (saved()) tempDone(f); };
+      const tempsNow = () => ((X().checks[key] || {})._temps || []).filter(r => r.part === part);
+      const tempDone = f => { let n = row.nextElementSibling; while (n && /cl-(tempbox|warm|tempmore)/.test(n.className)){ const z = n.nextElementSibling; n.remove(); n = z; }
+        const L = tempsNow(), more = h('p',{class:'cl-tempmore'}, h('button',{class:tooWarm(f) ? 'btn sm' : 'linkbtn small',type:'button',onclick:() => { const bx = tempBox(tempGo); more.replaceWith(bx); bx.querySelector('input').focus(); }},'Add a new reading'));
+        row.after(...[tooWarm(f) ? warmBox(f) : null, L.length > 1 || tooWarm(f) ? h('p',{class:'small cl-tempmore'}, 'Today: '+L.map(r => tempText(r)+' at '+A.fmtTime(r.at)+(tooWarm(r) ? ' (too warm)' : '')).join(' · ')) : null, more].filter(Boolean)); tempSlot(); };
+      const photoBits = () => { const now = (X().checks[key] || {})[idNow()], o = row.nextElementSibling; if (o && o.classList.contains('cl-photo')) o.remove();
+        row.after(h('div',{class:'cl-photo'}, now && now.photo ? h('details',null, h('summary',{class:'small'},'See the photo'), h('img',{src:now.photo,alt:'Photo for: '+task,class:'proof'}))
+          // k08 (round 2): ticked with no photo, the button was gone. It stays, and the photo joins the tick.
+          : now ? h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await A.scanner.photo({max:640, quality:0.6}), n2 = p && (X().checks[key] || {})[idNow()]; if (!n2) return; n2.photo = p; if (saved()) photoBits(); }},'📷 Add a photo')
+          : h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await A.scanner.photo({max:640, quality:0.6}); if (!p) return; photoNow[key+'|'+task] = p; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); }},'📷 Add a photo and tick'))); };
       const tick = h('input',{type:'checkbox',checked:!!x,onchange:e => { const want = e.target.checked;
         tickQ = tickQ.then(() => doTick(e, want)).catch(err => { console.error(err); tick.checked = false; toast('That tick did not save. Tap it again.'); }); }});
       const doTick = async (e, want) => {
@@ -2791,10 +2975,16 @@
           if (inp && inp.value.trim()) return bx.save(); if (inp){ inp.focus(); return toast('Write what sold out, or tap Nothing sold out.'); }
           const nb = soldBox(soldGo); row.after(nb); return nb.querySelector('input').focus(); } // unticked since the list was drawn
         delete soldNote[sk];
-        let photo = null;
-        if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
+        const isTemp = TEMP_STEP.test(task), temps = isTemp ? tempNow[sk] : null;
+        if (isTemp && !temps){ e.target.checked = false; paint(); let bx = row.nextElementSibling; if (!bx || !bx.classList.contains('cl-tempbox')){ bx = tempBox(tempGo); row.after(bx); }
+          const first = bx.querySelector('input'); if (first && first.value.trim()) return bx.save(); if (first) first.focus(); return toast('Type the reading first, then it ticks.'); }
+        delete tempNow[sk];
+        let photo = photoNow[sk] || null; delete photoNow[sk];
+        if (needPhoto && !photo){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         const hOf = el => el ? el.getBoundingClientRect().height : 0, soldH = sold != null ? hOf(row) + hOf(soldBx(row)) : 0;
-        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null); if (!saved()) return; if (ck) A.route();
+        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null, temps ? Object.assign({temps:temps.f}, temps.z ? {tz:temps.z} : {}) : null);
+        if (temps) now._temps = (now._temps || []).concat(Object.assign({at:now[id].at, by:who, part}, temps)).slice(-40);
+        if (!saved()) return; if (temps) tempDone(temps); if (photo || PHOTO_STEP.test(task) && A.scanner && A.scanner.photo) photoBits(); if (ck) A.route();
         if (A.toastDone) A.toastDone('tick:'+key+'|'+task); // anchor 20 (a10): ticked again, so "Unticked: … Undo" goes
         if (sold != null) soldDone(row, soldH);
         if (sold){ const R = Array.isArray(S().requests) ? S().requests : (S().requests = []); R.unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:'', t:sold, kind:'out', asked:false, status:'open'}); A.save(); toast('Ticked. "'+sold+'" is on the reorder list.'); }
@@ -2814,6 +3004,8 @@
       // okBy: whose PIN allowed taking off someone else's tick. That kind of untick is kept in _off for the owner.
       const untick = (was, okBy, late) => { const now = X().checks[key] = X().checks[key] || {}, wid = id = idNow(); if (!now[wid]){ paint(); return true; }
         delete now[wid]; let note = null; const sb = SOLD_STEP.test(task) && row.nextElementSibling; if (sb && sb.classList.contains('cl-soldbox')) sb.replaceWith(soldBox(soldGo));
+        if (TEMP_STEP.test(task)){ tempDone({f:[]}); row.nextElementSibling.replaceWith(tempBox(tempGo)); } // the reading itself stays on the record
+        if (A.scanner && A.scanner.photo && PHOTO_STEP.test(task)) setTimeout(photoBits, 0);
         if (was && was.by && (late || !A.samePerson(was.by, who))){ note = {t:task, by:was.by, at:was.at, off:who || '', offAt:new Date().toISOString()};
           if (late) note.late = true;
           if (okBy && !A.samePerson(okBy, who)) note.ok = okBy; now._off = (now._off || []).concat(note).slice(-20); }
@@ -2831,9 +3023,12 @@
       if (trainB) trainB.addEventListener('click', e => e.stopPropagation());
       // fixp2 (p06): the tick box is named by its step only, not by the links and notes after it
       const stepId = 'clstep-'+(++clIds); tick.setAttribute('aria-labelledby', stepId);
-      row.append(tick, h('span',null, h('span',{id:stepId},stepText(task)), lastCust, ...stepLinks(task), trainB ? ' ' : null, trainB, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
+      row.append(tick, h('span',null, h('span',{id:stepId},stepText(task)), lastCust, ...stepLinks(task, part), ...cleanLinks(task), trainB ? ' ' : null, trainB, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
       list.append(row);
       if (SOLD_STEP.test(task) && !x) list.append(soldBox(soldGo));
+      if (TEMP_STEP.test(task)){ const r = tempsNow().slice(-1)[0]; if (x) tempDone(tickTemps(x)); else if (r && tooWarm(r)) tempDone(r); else list.append(tempBox(tempGo)); }
+      { const hw = A.stepHow && A.stepHow(task); if (hw) list.append(hw); const wb = A.wasteBox && A.wasteBox(task); if (wb) list.append(wb); }
+      if (A.scanner && A.scanner.photo && PHOTO_STEP.test(task)) photoBits();
       // Dec 27 anchor 10 (a12): a stop time being typed comes back after a redraw, until it is sent or cancelled
       if (part === 'close' && /\bclock out\b/i.test(task) && !(X().checks[key] || {})[idNow()]){ const p = myClockOn() ? mePerson() : person(who); if (p && draftFor(p, 'list')) stopBox(row, p, stopDone); } });
     card.append(list);
@@ -2874,7 +3069,7 @@
   // Ticking a closing step yourself today also makes you the closer.
   function stepsOpen(per){ const alone = !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
     const key = S().site+':'+today(), done = X().checks[key] || {};
-    const began = Object.keys(done).some(k => k.startsWith('close') && done[k] && !done[k].auto && done[k].by && A.samePerson(done[k].by, per.n));
+    const began = Object.keys(done).some(k => k.startsWith('close') && done[k] && (!done[k].auto || !A.suits({only:['bookstore']}) && DRAWER_STEP.test(done[k].t || '')) && done[k].by && A.samePerson(done[k].by, per.n)); // round 3 (k04): counting the drawer out is closing too
     if (!(began || partNow() === 'close' && closesNow(per)) || !alone) return [];
     return (lists().close || []).map((t, i) => [t, i]).filter(([t, i]) => !stepOff(t) && !tickId(done, 'close', i) && !/\bclock out\b/i.test(t) && !leftToday(t)); }
   // fixp14 (p32): a save or sync redrew the screen and the list folded away mid-close; rows vanished and moved. The same
@@ -2896,7 +3091,7 @@
       const left = () => { X().reports = X().reports || []; X().reports.unshift({id:uid(), site:S().site, date:today(), task:t, by:per.n, me:A.me(), at:new Date().toISOString(), photo:null, note:'Left for the owner at clock-out', status:'open', left:true});
         if (A.pushOut) A.pushOut('reports', 'Step not done', String(t).slice(0, 120), '#/checklists'); A.save(); mark('↷ Left for the owner'); };
       // the drawer step ticks itself from a real count, a photo step needs its photo, the sold-out step asks what: those open their screen
-      const own = DRAWER_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/till/out'},'Cash drawer ›') : (person(per.n) || {}).photoProof || SOLD_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/checklists'},'Checklist ›')
+      const own = DRAWER_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/till/out'},'Cash drawer ›') : (person(per.n) || {}).photoProof || SOLD_STEP.test(t) || TEMP_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/checklists'},'Checklist ›')
         : h('button',{class:'btn quiet sm',type:'button','aria-label':'Done: '+t,onclick:done},'Done');
       if (own.tagName === 'A') own.setAttribute('aria-label', own.textContent.replace(' ›', '')+': '+t); // fixw36 (a12): each button names its step
       r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button','aria-label':'Leave for the owner: '+t,onclick:left},'Leave for the owner'))); return r; };
@@ -2982,7 +3177,8 @@
         h('p',null, h('b',null,'Please don\'t leave the store tablet signed in as '+(A.loginRole === 'owner' ? 'the owner' : 'a manager')+'. '), 'Anyone who takes it could get at '+(A.loginRole === 'owner' ? 'pay, bills and people files' : 'pay and people files')+' without a PIN.'),
         h('p',null,'You\'re signed in here as '+lvl+(A.myEmail ? ' ('+A.myEmail+')' : '')+'. So this tablet keeps a copy of everything you can see, like pay, people files and customers. PINs lock the screens, but if the tablet is lost or someone knows their way around it, that\'s a lot to leave on a counter.'),
         h('p',null, h('b',null,'Better: give it its own '+A.tierName('staff')+' login. '), 'Clocking in, checklists, orders and the drawer all work the same, and nothing private is on it.'), OWNLOGIN_HOW(),
-        h('div',{class:'row'}, mk, out), h('div',{class:'row'}, useMine, h('a',{class:'linkbtn',href:'#/home'},'Not this device')), noClockBox()));
+        h('div',{class:'row'}, mk, out), h('div',{class:'row'}, useMine, h('a',{class:'linkbtn',href:'#/home'},'Not this device')), noClockBox()),
+      h('p',{class:'msg warn small ownphone'}, h('b',null,'Is this your own phone? '), 'Don\'t turn store mode on. It locks the phone to "Who\'s working?", and turning it off signs you out. Tap Not this device.'));
     // fixw38 (a01): a tablet login already made: say so, and the next step is signing in with it here
     if (mk && A.deskLogin) A.deskLogin().then(m => { const card = v.querySelector('.ownlogin'); if (!m || !card || !card.isConnected) return;
       const how = card.querySelector('ol'), better = how && how.previousElementSibling;
@@ -3342,7 +3538,7 @@
     if (o.kind === 'add' && yes && !team().some(p => p.id === o.np.id)){
       // The name may have been taken while this waited: two people under one name mix up hours and pay.
       if (nameTaken(o.np.n)) return toast('There is already a '+o.np.n+' on the team. Turn this down and ask for a last initial, so their hours and pay stay apart.');
-      team().push(o.np); setRate(o.np, o.rate || 0, o); if (o.em) setPay(o.np, 'email', o.em); }
+      team().push(o.np); setRate(o.np, o.rate || 0, o); if (o.tipped) setPay(o.np, 'tipped', true); if (o.em) setPay(o.np, 'email', o.em); }
     Object.assign(o, {done:o.kind === 'note' ? 'seen' : yes ? 'ok' : 'no', doneAt:new Date().toISOString()});
     A.save(); A.route();
     if (o.kind === 'note') return toast('Marked seen.');
@@ -3481,6 +3677,7 @@
       // until the owner (or, for a manager, a manager) says the hours are right.
       if (minutesOf(p) > 12*60 && !okFor(p) && !longOkOf(p) && !keptLong(p)) return {p, f:'Long: '+hrs(minutesOf(p))+' h', long:true};
       if ((p.edits || []).length || okFor(p)) return null; // already fixed, or a fix is waiting
+      if (p.typedWk) return null; // kinds2 (k01): a total typed for the week has no real clock times to check
       const m = minutesOf(p), c = closeMin(dayOf(p.in)), o = new Date(p.out), om = (dayOf(p.out) > dayOf(p.in) ? 1440 : 0) + o.getHours()*60 + o.getMinutes();
       if (m > 12*60) return null; // OK'd above
       if (c != null && om - c >= 60 && !lateOkOf(p)) return {p, f:'Clocked out '+hrs(om - c)+' h after closing'};
@@ -3696,14 +3893,27 @@
   }
 
   // ---------- checklists editor (managers) ----------
+  // k02 (round 2): "Check the fridges … write the numbers down" and the owner's own "Take the fridge temperatures" stood
+  // side by side. One card offers to join them; the how-to then opens from the step that was there first.
+  const SMALL = /^(the|and|for|with|our|your|all|from|into|that|this|then|out|off|every|each|before|after|take|check|make|down|them|again)$/;
+  const bigWords = t => new Set(String(t || '').toLowerCase().replace(/[^a-z ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !SMALL.test(w)).map(w => w.replace(/(es|s)$/, '')));
+  A.stepTwin = (part, t) => { const w = bigWords(t); return curList(part).find(x => x.trim().toLowerCase() !== String(t).trim().toLowerCase() && !knowOf(x) && ((TEMP_STEP.test(x) && TEMP_STEP.test(t)) || (n => n > 1 && n >= w.size * .6)([...bigWords(x)].filter(y => w.has(y)).length))) || ''; };
+  const knowOf = t => ((S().knowhow || {}).items || []).find(k => k && k.site === S().site && k.status === 'ready' && k.t && k.t.trim().toLowerCase() === String(t).trim().toLowerCase());
+  function twinCard(){ const out = [];
+    ['open', 'close'].forEach(part => curList(part).forEach(t => { const k = knowOf(t), a = k && !k.keepStep && !k.step && A.stepTwin(part, t); if (!a) return;
+      out.push(h('div',{class:'card soft cl-twin'}, h('p',null, h('b',null,'Two '+PARTS[part].toLowerCase()+' steps look like one job'),': "'+a+'" and your how-to "'+t+'".'),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { k.step = a; A.save(); toast('Joined. "how?" on the step opens your how-to.'); A.route(); }},'Keep one step, with your how-to on it'),
+          h('button',{class:'btn quiet sm',type:'button',onclick:() => { k.keepStep = true; A.save(); A.route(); }},'They are two jobs')))); }));
+    return out.slice(0, 2); }
   function checklists(v){
     v.append(head('Daily · '+A.site().name, 'Checklists', bossHere() ? 'Opening and closing steps your team ticks off each day. One step per line.' : 'Tap each step when it\'s done.'));
     // w30 (a08): "Go: Open the store" on Today landed at the top of this page, which looked like nothing happened.
     // #/checklists/open (or /close) opens that list and scrolls to it.
     // Once per visit: a redraw (a tick, a sync) or a tap on the other list doesn't jump back.
-    const p0 = A.param && A.param(), pp = (p0 === 'open' || p0 === 'close') && (clJump !== location.hash || Date.now() - clJumpAt < 1500) ? p0 : null;
+    const p00 = A.param && A.param(), p0 = p00 === 'waste' ? 'close' : p00 /* k3: #/checklists/waste opens Log waste on the closing list */, pp = (p0 === 'open' || p0 === 'close') && (clJump !== location.hash || Date.now() - clJumpAt < 1500) ? p0 : null;
     if (pp && clJump !== location.hash){ clJump = location.hash; clJumpAt = Date.now(); } if (pp) partPick = pp;
     const toCard = () => { if (!pp) return; setTimeout(() => { const c = v.querySelector('.cl-progress'), card = c && c.closest('.card'); if (!card || !card.isConnected) return;
+      const wb = p00 === 'waste' && v.querySelector('details.cl-waste'); if (wb){ wb.open = true; wb.scrollIntoView({block:'center'}); wb.querySelector('input').focus({preventScroll:true}); return; }
       card.scrollIntoView({block:'start'}); const b = card.querySelector('.cl-steps input[type=checkbox]:not(:checked)') || card; b.focus({preventScroll:true}); }, 0); };
     return ensure().then(() => {
       if (!bossHere()){ v.append(checklistCard(meName())); toCard(); return; }
@@ -3720,7 +3930,7 @@
       const long = ['open','close'].filter(k => (L[k]||[]).length > 9);
       if (long.length) f.append(h('p',{class:'msg'}, 'Your '+long.map(k => k === 'open' ? 'opening' : 'closing').join(' and ')+' list has more than 9 steps. Short lists get done: keep the 5 to 9 steps that really matter, and move the rest to a how-to note.'));
       // Ticking comes first, editing one tap below (bot playtest, Dec 9: the owner tapped "Open the store" and landed in an editor).
-      v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f)); toCard();
+      v.append(checklistCard(meName()), h('details',{class:'card'}, h('summary',null, h('b',null,'Change the steps')), f)); const tc = tempCard(); v.append(...(twinCard() || []), h('div',{class:'cl-tempslot'}, tc)); { const wc = A.wasteCard && A.wasteCard(); if (wc) v.append(wc); } toCard();
       const reps = (X().reports || []).filter(r => r.site === S().site);
       v.append(h('div',{class:'card'}, h('h2',null,'Reports: steps not done and repairs'),
         h('p',{class:'small muted'},'A report with a photo is a record, not hearsay. Talk it through with the person before it goes in their file.'),
@@ -3750,10 +3960,11 @@
     document.body.classList.add('kiosk'); if (!/^#\/kiosk/.test(location.hash)) location.replace('#/kiosk'); }
   // Teach your store (knowhow.js): add a taught job to the checklist in one tap; each step links to its how-to.
   // With the store facts layer (facts.js), the checklist is its open/close routines; otherwise the list kept here.
-  const curList = part => (A.facts && A.facts.checklist && A.facts.checklist(part)) || lists()[part] || [];
+  const curList = part => baseLists()[part] || [];
   A.checklistHas = (part, t) => curList(part).some(x => x.toLowerCase() === String(t).toLowerCase());
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
-    if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
+    if (A.facts && A.facts.ready()) return A.facts.setChecklist(part, next);
+    // kept here: both lists are written, or adding to one empties the other
     const L = baseLists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
   // Dec 26 anchor 3 (a10): someone already clocked out today (and not back in): the time they left, else ''.
   const outAtToday = name => { const L = punches().filter(p => dayOf(p.in) === today() && A.samePerson(whoOf(S().site, p), name));
@@ -3900,7 +4111,7 @@
     const days = set => { const d = [...set].sort(), run = d.length > 2 && d[d.length - 1] - d[0] === d.length - 1; return run ? DOW[d[0]]+'-'+DOW[d[d.length - 1]] : d.map(i => DOW[i]).join('/'); };
     const L = Object.values(by).map(r => bareN(r.n)+' '+Object.keys(r.t).map(t => days(r.t[t])+' '+t).join(', '));
     // p2 (p07): after "Nobody scheduled yet." the hours read like a schedule. They say what they are: usual hours.
-    return L.length ? h('span',{class:'small lastwk'}, h('b',null,'Usually here (from last week): '), L.slice(0, 5).join('; ')+(L.length > 5 ? '; and '+(L.length - 5)+' more' : '')+'. ') : null; };
+    return L.length ? h('span',{class:'small lastwk'}, h('b',null, A.suits({only:['bookstore']}) ? 'Usually here (from last week): ' : 'Who was here last week: '), L.slice(0, 5).join('; ')+(L.length > 5 ? '; and '+(L.length - 5)+' more' : '')+'. ') : null; };
   // fixw35 (a09): right after building next week, People said only "Nobody scheduled yet". Next week's plan, one tap away.
   const nextWkLine = () => { const nw = addDays(weekStart(today()), 7), L = sched().filter(s => s.date >= nw && s.date < addDays(nw, 7) && s.who); if (!L.length) return null;
     const n = new Set(L.map(s => s.who)).size, m = L.reduce((t, s) => t + shiftMin(s), 0);
@@ -3908,12 +4119,13 @@
   // Wave 9 (zv329 #5): Today says who works today, for a manager or the owner, one tap from Schedule.
   A.workingLine = () => { if (!ready2() || !bossHere() || !A.viewOn('schedule')) return null;
     const list = sched().filter(s => s.date === today() && s.who).sort((a,b) => a.start.localeCompare(b.start));
+    if (!list.length && !A.demo && !dayNote(today()) && A.books && A.books.notOpenYet && A.books.notOpenYet()) return null; // k09 (Jan 1 2027): not open yet
     const also = clockedToday(list);
     const tmw = A.evTomorrow ? A.evTomorrow() : ''; // fixp7 (p15): tomorrow's events, next to today's note
-    return h('p',{class:'small workingline'}, dayNote(today()) ? [h('b',null,'Today: '), dayNote(today())+'. '] : null, tmw ? [h('b',null,'Tomorrow: '), tmw+'. '] : null, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)).join(', ')+'. ', also]
+    return h('p',{class:'small workingline'}, dayNote(today()) ? [h('b',null,'Today: '), dayNote(today())+'. '] : null, tmw ? [h('b',null,'Tomorrow: '), tmw+'. '] : null, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)+(s.late ? ' (running late: here by '+tShort(s.late)+')' : '')).join(', ')+'. ', also]
       // Anchor 20 (a08, a09, a03): one line in reading order: nobody scheduled, who is in, last week's guess, the button.
       // fixw38 (anchor 26, a08): with shifts later this week (no clock-ins button) it says "today", not "yet"
-      : (fc => [sched().some(s => s.date >= weekStart(today()) && s.date < addDays(weekStart(today()), 7)) ? 'Nobody scheduled today. ' : 'Nobody scheduled yet. ', also, (fc && lastWkLine()) || probLine() || (also ? null : usualLine(today(), 'span')), ' ', fc, ' '])(fromClock(weekStart(today()), true)), h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : nextWkLine(),
+      : (fc => [sched().some(s => s.date >= weekStart(today()) && s.date < addDays(weekStart(today()), 7)) ? 'Nobody scheduled today. ' : 'Nobody scheduled yet. ', also, (fc && lastWkLine()) || probLine() || (also ? null : usualLine(today(), 'span')), fc && !also ? usualLine(today(), 'span') : null, ' ', fc, ' '])(fromClock(weekStart(today()), true)), h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : nextWkLine(),
       // anchor 17 (a06): "Nobody on the schedule today. Schedule › Staff see these now." read as one thought. Own line.
       tellWks()[weekStart(today())] ? h('span',{class:'tellwkline'}, h('br'), 'New shifts this week: staff see them, but nobody was told. ', wkPrev(weekStart(today()), 'span'), ' ', h('button',{class:'linkbtn tellalllink',type:'button',onclick:() => tellWeek(weekStart(today()))},'Tell everyone ›')) : null); };
   // Wave 7 (zv309 #1): "when do I work, my hours" in Ask got the store's hours. The person's own shifts and hours.
@@ -4016,7 +4228,7 @@
       if (!A.ownerAsk || !A.ownerAsk(bareN(p.n)+' said yes to cover '+span+' today. Please add the shift on the schedule.', true, false, {quiet:true})) return;
       toast('Sent to '+(A.askWho ? A.askWho() : 'the owner')+': '+f+' said yes. A manager adds the shift.'); };
     return h('span',{class:'row coverask'}, ph.replace(/\D/g, '').length >= 7 ? [h('a',{class:'btn ghost sm covertext',href:'sms:'+ph+'?&body='+encodeURIComponent(t)},'Text '+f), h('a',{class:'btn ghost sm',href:'tel:'+ph},'Call '+f)]
-      : h('span',{class:'small muted'},'No phone for '+f+' in the app.'), addIt || isMgr() ? null : h('button',{class:'btn quiet sm coveryes',type:'button',onclick:yes}, f+' said yes')); }
+      : [addIt && h('button',{class:'btn ghost sm coveraskcopy',type:'button',onclick:e => A.copy(t, e.currentTarget)},'Copy "'+f+', can you cover?"'), h('span',{class:'small muted'},'No phone for '+f+' in the app.')], addIt || isMgr() ? null : h('button',{class:'btn quiet sm coveryes',type:'button',onclick:yes}, f+' said yes')); }
   // Need a decision? > Event changed or cancelled (weather) (away.js): the words, then everyone to tell, one tap each.
   // The words typed stay per person and go on ss-lock (the away.js pattern).
   let wx = null;

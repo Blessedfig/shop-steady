@@ -38,6 +38,8 @@
   A.SAFE_SAY =
     '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"';
   const ruleSay = id => {
+    const own = A.situationRule && A.situationRule(id);
+    if (own) return own.t;
     const sit = ((window.SSReferee || {}).SITUATIONS || []).find(x => x[0] === id),
       key = (sit && sit[4]) || id,
       mine = A.storeRules && A.storeRules().find(x => x.sid === key),
@@ -419,6 +421,32 @@
       draw();
       return;
     }
+    // k1 (away.js): unsafe at a job, this kind's own topics, the owner's own rules, profit, cover: before any word matching
+    const first = A.firstAnswer && A.firstAnswer(q);
+    if (first) {
+      const [a, b] = first.acts;
+      mine.push({
+        role: 'assistant',
+        content: first.t,
+        link: a ? { t: a[0], href: a[1] } : null,
+        link2: b ? { t: b[0], href: b[1] } : null,
+      });
+      draw();
+      // k3: the owner's own figures take a moment, then take the place of that line
+      if (first.later) {
+        const m = mine[mine.length - 1];
+        first
+          .later()
+          .then(r => {
+            const [c, d] = r.acts || [],
+              to = x => (x ? { t: x[0], href: typeof x[1] === 'string' ? x[1] : x[1].href } : null);
+            Object.assign(m, { content: r.t, link: to(c), link2: to(d) });
+            draw();
+          })
+          .catch(() => {});
+      }
+      return;
+    }
     const local = howto(q);
     if (local && !local.maybe) {
       const g = guideFor(q, local);
@@ -512,6 +540,7 @@
             content:
               why +
               '. I looked in Training, How we do it here and Need a decision?, and nothing fits this yet. The owner can answer it.',
+            link: A.dangerAct ? { t: A.dangerAct()[0][0], href: A.dangerAct()[0][1] } : null,
             send: q,
             fail: true,
           });

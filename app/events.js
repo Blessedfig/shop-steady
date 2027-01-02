@@ -22,14 +22,17 @@
     return (hr % 12 || 12) + (m[2] === '00' ? '' : ':' + m[2]) + ' ' + (hr < 12 ? 'AM' : 'PM');
   };
   const qtyOf = s => Math.max(1, parseInt(s.qty, 10) || 1);
-  const headcount = x => (x.signups || []).reduce((a, s) => a + qtyOf(s), 0);
+  // Jan 1 2027 (k09, k10): a full event keeps a waiting list: a sign-up with wait:true, which takes no place until it is given one
+  const going = x => (x.signups || []).filter(s => !s.wait),
+    waitList = x => (x.signups || []).filter(s => s.wait);
+  const headcount = x => going(x).reduce((a, s) => a + qtyOf(s), 0);
   // fixp6 (p15): copies a party wants at a signing or launch (1 a party unless changed; a party of 2 may want 1)
   const wantOf = s => (s.want == null || s.want === '' ? 1 : Math.max(0, parseInt(s.want, 10) || 0));
   // Book club copies: everyone signed up gets a copy; ones already handed over left the shelf.
   // fixp6 (p15): any other event with a book: the copies each party wants, minus the shelf.
   const copiesNeed = (x, have) => {
     const club = !x.kind || x.kind === 'club',
-      signed = club ? headcount(x) : (x.signups || []).reduce((a, s) => a + wantOf(s), 0),
+      signed = club ? headcount(x) : going(x).reduce((a, s) => a + wantOf(s), 0),
       got = club ? (x.signups || []).filter(s => s.got).reduce((a, s) => a + qtyOf(s), 0) : 0,
       still = Math.max(0, signed - got);
     return {
@@ -42,6 +45,10 @@
   };
   // fixp6 (p15): who came = ticked "Here" + walk-ins, once anyone is ticked or a walk-in added; else the sign-ups
   const hereCount = x => (x.signups || []).filter(s => s.here).reduce((a, s) => a + qtyOf(s), 0);
+  // A walk-in's "paid" is kept in its name line ("Ana (paid)"): the database keeps only name, how many, who and when from a
+  // front desk login, so a separate field would quietly go.
+  const PAIDTAG = ' (paid)',
+    walkPaid = w => String(w.n || '').endsWith(PAIDTAG.trim());
   const walkCount = x => (x.walk || []).reduce((a, s) => a + qtyOf(s), 0);
   const cameGuess = x => (hereCount(x) || walkCount(x) ? hereCount(x) + walkCount(x) : headcount(x));
   const phone10 = c =>
@@ -151,7 +158,28 @@
     workshop: 'Class or workshop',
     opening: 'Opening day or grand opening', // fixp4 (p11)
     sale: 'Sale or promotion', // fixp9 (p22): a trade-in week, a sale
+    // Jan 1 2027 (k09-k11, k02): a game shop's and a coffee shop's own kinds
+    tournament: 'Tournament',
+    gamenight: 'Weekly game night',
+    prerelease: 'Prerelease',
+    learn: 'Learn to play',
+    rpg: 'Role-playing session',
+    music: 'Live music',
+    tasting: 'Tasting or class',
+    group: 'Group meeting',
     other: 'Other',
+  };
+  const GAMES = ['tournament', 'gamenight', 'prerelease', 'learn', 'rpg'],
+    CAFE = ['music', 'tasting', 'group'],
+    BOOKY = ['author', 'club', 'release'];
+  const gameShop = () => A.suits({ only: ['games'] }),
+    bookShop = () => A.suits({ only: ['bookstore'] });
+  // The kinds to pick from here; one already saved on the event stays in the list. A bookstore's list is as it was.
+  const kindList = now => {
+    const first = gameShop() ? GAMES : A.suits({ only: ['cafe'] }) ? CAFE : [];
+    const out = [...GAMES, ...CAFE, ...(bookShop() ? [] : BOOKY)].filter(k => !first.includes(k));
+    const keys = [...first, ...Object.keys(KINDS).filter(k => !first.includes(k) && (k === now || !out.includes(k)))];
+    return keys.map(k => [k, KINDS[k]]);
   };
   const GIVING = 'Donations and sponsorships';
   if (!A.D.EXP_CATS.includes(GIVING)) A.D.EXP_CATS.splice(A.D.EXP_CATS.length - 1, 0, GIVING);
@@ -270,7 +298,11 @@
       'details',
       { class: 'evrep' },
       // fixp12 (p21): inside the closed "+ Plan an event ahead" fold its words weren't read ("summary"): named here too
-      h('summary', { title: 'Repeats? (every week, every month)' }, 'Repeats? (every week, every month)'),
+      h(
+        'summary',
+        { title: 'Repeats? (every week, every 2 weeks, every month)' },
+        'Repeats? (every week, every 2 weeks, every month)',
+      ),
       h(
         'div',
         { class: 'row' },
@@ -297,7 +329,7 @@
       ),
       h(
         'label',
-        { class: 'checkrow' },
+        { class: 'checkrow', hidden: !bookShop() },
         h('input', { type: 'checkbox', name: 'samebook' }),
         h('span', null, 'Same book every time? (If not, the later ones start with no book.)'),
       ),
@@ -309,7 +341,7 @@
     // saved as a book club by mistake)
     // fixp10 (p22): "Plan it as an event" from the buying rules (usedin.js) fills in the name, kind, days and note
     const pre = !x && A.evPre && Date.now() - A.evPre.at < 30 * 6e4 ? A.evPre : null;
-    const v = x || pre || { kind: A.openShop && A.openShop.notSelling() ? 'opening' : '', price: 0 };
+    const v = x || pre || { kind: bookShop() && A.openShop && A.openShop.notSelling() ? 'opening' : '', price: 0 };
     const f = h(
       'form',
       { class: 'grid g2 evplan' },
@@ -330,7 +362,7 @@
           required: true,
           maxlength: '120',
           value: v.title || '',
-          placeholder: 'Book club night',
+          placeholder: bookShop() ? 'Book club night' : gameShop() ? 'Friday game night' : 'Name of the event',
         }),
       ),
       h(
@@ -341,7 +373,7 @@
           'select',
           { name: 'kind' },
           v.kind ? null : h('option', { value: '', selected: true }, 'Pick a kind'),
-          Object.entries(KINDS).map(([k, t]) => h('option', { value: k, selected: k === v.kind }, t)),
+          kindList(v.kind).map(([k, t]) => h('option', { value: k, selected: k === v.kind }, t)),
         ),
       ),
       h(
@@ -375,18 +407,44 @@
         'Places (optional, empty = no limit)',
         h('input', { type: 'number', name: 'cap', min: '0', step: '1', value: v.cap || '' }),
       ),
-      h(
-        'label',
-        { class: 'f' },
-        'The book (optional)',
-        h('input', { type: 'text', name: 'book', maxlength: '120', value: v.book || '', placeholder: 'Title' }),
-      ),
-      h(
-        'label',
-        { class: 'f' },
-        'ISBN (optional)',
-        h('input', { type: 'text', name: 'isbn', maxlength: '20', inputmode: 'numeric', value: v.isbn || '' }),
-      ),
+      // a game shop: the game and the prizes, no ISBN. Other kinds have no book boxes unless the event already has one.
+      gameShop()
+        ? [
+            h(
+              'label',
+              { class: 'f' },
+              'Game or format (optional)',
+              h('input', { type: 'text', name: 'game', maxlength: '120', value: v.game || v.book || '' }),
+            ),
+            h(
+              'label',
+              { class: 'f' },
+              'Prizes (optional)',
+              h('input', {
+                type: 'text',
+                name: 'prizes',
+                maxlength: '160',
+                value: v.prizes || '',
+                placeholder: 'Like: 1st $40 store credit, 2nd $25',
+              }),
+            ),
+          ]
+        : bookShop() || v.book || v.isbn
+          ? [
+              h(
+                'label',
+                { class: 'f' },
+                'The book (optional)',
+                h('input', { type: 'text', name: 'book', maxlength: '120', value: v.book || '', placeholder: 'Title' }),
+              ),
+              h(
+                'label',
+                { class: 'f' },
+                'ISBN (optional)',
+                h('input', { type: 'text', name: 'isbn', maxlength: '20', inputmode: 'numeric', value: v.isbn || '' }),
+              ),
+            ]
+          : null,
       h(
         'label',
         { class: 'f evnosale' },
@@ -442,6 +500,13 @@
       });
     saleSay();
     f.addEventListener('change', saleSay);
+    // k09: a weekly game night was planned once, with Repeats hidden under its fold
+    f.elements.kind.addEventListener('change', () => {
+      const box = f.querySelector('.evrep');
+      if (!box || f.elements.kind.value !== 'gamenight' || f.elements.rep.value !== 'no') return;
+      box.open = true;
+      f.elements.rep.value = 'week';
+    });
     f.addEventListener('input', repSay);
     f.addEventListener('change', repSay);
     f.addEventListener('toggle', repSay, true);
@@ -493,6 +558,7 @@
         run: get('run'),
         note: get('note'),
       });
+      if (d.has('game')) Object.assign(y, { game: get('game'), prizes: get('prizes') });
       if (was.date && was.bit) spanSet(was, t => dropBit(t, was.bit));
       // a log typed in after the fact (no plan) never goes on the Schedule
       if (y.plan || was.bit) {
@@ -597,7 +663,7 @@
     fn();
     const back = () => {
       window.scrollTo(0, y);
-      const b = [...document.querySelectorAll('main input[aria-label]')].find(
+      const b = [...document.querySelectorAll('main input[aria-label], main select[aria-label]')].find(
         x => x.getAttribute('aria-label') === lab,
       );
       if (b && document.activeElement !== b) b.focus({ preventScroll: true });
@@ -630,8 +696,139 @@
       h('div', { class: 'row' }, i, h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Save')),
     );
   }
+  // ---------- waiting list and prizes (Jan 1 2027, k09-k11) ----------
+  function heldBox(x, held) {
+    const room = !x.cap || headcount(x) + walkCount(x) < x.cap;
+    return h(
+      'div',
+      { class: 'evheld' },
+      h('h3', null, 'Waiting list (' + held.length + ')'),
+      h(
+        'p',
+        { class: 'small muted' },
+        room ? 'There is a place: give it to the first one.' : 'In order. They move up when someone drops out.',
+      ),
+      h(
+        'ul',
+        { class: 'evlist' },
+        held.map(s => {
+          const c = seeContacts() ? contactOf(s.id) : null;
+          return h(
+            'li',
+            { class: 'evrow' },
+            h('b', null, s.n + (qtyOf(s) > 1 ? ' ×' + qtyOf(s) : '')),
+            c && (c.ph || c.em) ? h('span', { class: 'small muted' }, ' · ' + (c.ph || c.em)) : null,
+            ' ',
+            // the server takes a place change from a lead's login and up
+            !deskLogin()
+              ? h(
+                  'button',
+                  {
+                    class: 'btn ghost sm evgive',
+                    type: 'button',
+                    onclick: () => {
+                      const all = headcount(x) + walkCount(x) + qtyOf(s);
+                      if (
+                        x.cap &&
+                        all > x.cap &&
+                        !confirm('That makes ' + all + ' of ' + x.cap + ' places. Give it anyway?')
+                      )
+                        return;
+                      delete s.wait;
+                      A.save();
+                      A.route();
+                      A.undoToast(s.n + ' has a place now. Tell them.', () => {
+                        s.wait = true;
+                        A.save();
+                        A.route();
+                      });
+                    },
+                  },
+                  'Give a place',
+                  sr(' to ' + s.n),
+                )
+              : null,
+            isMgr()
+              ? h(
+                  'button',
+                  {
+                    class: 'linkbtn small',
+                    type: 'button',
+                    'aria-label': 'Take ' + s.n + ' off the waiting list',
+                    onclick: () => {
+                      const kept = canKeep() ? contactOf(s.id) : null,
+                        out = Object.assign({}, s, { gone: { by: A.me(), at: new Date().toISOString() } });
+                      x.signups = x.signups.filter(y => y.id !== s.id);
+                      (x.out = x.out || []).push(out);
+                      if (kept) delete evc()[s.id];
+                      A.save();
+                      A.route();
+                      A.undoToast('Took ' + s.n + ' off the waiting list.', () => {
+                        x.signups.push(s);
+                        x.out = (x.out || []).filter(y => y !== out);
+                        if (kept) evc()[s.id] = kept;
+                        A.save();
+                        A.route();
+                      });
+                    },
+                  },
+                  'Remove',
+                )
+              : null,
+          );
+        }),
+      ),
+      deskLogin() ? h('p', { class: 'small muted' }, 'A manager or lead gives the next place.') : null,
+    );
+  }
+  // A prize is store credit whose note starts with the event's own words, so the total needs no new field on the event.
+  const prizeTag = x => 'Prize: ' + String(x.title || '').slice(0, 60) + ', ' + x.date,
+    prizeSum = x => (A.giftPrizes ? A.giftPrizes(prizeTag(x)) : 0),
+    prizesOn = x => (gameShop() || !!x.prizes) && A.modOn('gift') && A.viewOn('gift') && !!A.giftPrizes;
+  function prizeBtn(x, name) {
+    if (!prizesOn(x) || x.date > today()) return null;
+    return h(
+      'button',
+      {
+        class: 'btn ghost sm evprize',
+        type: 'button',
+        onclick: () => {
+          A.giftPre = {
+            at: Date.now(),
+            from: 'prize',
+            who: name || '',
+            note: prizeTag(x),
+            back: location.hash,
+            t: x.title,
+          };
+          location.hash = '#/gift';
+        },
+      },
+      'Give a prize',
+      sr(name ? ' to ' + name : ''),
+    );
+  }
+  function prizeLine(x) {
+    if (!prizesOn(x)) return null;
+    const paid =
+        going(x)
+          .filter(s => s.paid === 'yes')
+          .reduce((a, s) => a + qtyOf(s), 0) + (x.walk || []).filter(walkPaid).reduce((a, w) => a + qtyOf(w), 0),
+      given = prizeSum(x);
+    if (!(x.price > 0 && paid) && !given) return null;
+    return h(
+      'p',
+      { class: 'small evprizes' },
+      x.price > 0 ? 'Entries paid: ' + paid + ' × ' + money(x.price) + ' = ' + money(paid * x.price) + '. ' : '',
+      'Prizes given as store credit: ' + money(given) + (x.prizes ? ' (planned: ' + x.prizes + ')' : '') + '. ',
+      x.price > 0 ? 'Ring entries up like any sale, so they count as money.' : '',
+    );
+  }
   function signupCard(x) {
-    const list = x.signups || (x.signups = []),
+    const every = x.signups || (x.signups = []),
+      list = going(x),
+      held = waitList(x),
+      taken = headcount(x) + walkCount(x), // Jan 1 2027 (k11): walk-ins take places too
       n = headcount(x),
       see = seeContacts(x),
       club = x.kind === 'club',
@@ -646,10 +843,21 @@
         'p',
         { class: 'evcount' },
         h('b', null, n + (n === 1 ? ' person' : ' people')),
-        x.cap ? ' of ' + x.cap + ' places' + (n > x.cap ? ' (over by ' + (n - x.cap) + ')' : '') : ' signed up',
+        x.cap
+          ? (walkCount(x)
+              ? ' signed up + ' + walkCount(x) + ' walk-in' + (walkCount(x) === 1 ? '' : 's') + ' = ' + taken
+              : '') +
+              ' of ' +
+              x.cap +
+              ' places' +
+              (taken > x.cap ? ' (over by ' + (taken - x.cap) + ')' : '')
+          : ' signed up',
         paidOn ? ' · ' + money(x.price) + ' a ticket' : ' · free',
-        paidOn && list.length
-          ? ' · ' + list.filter(s => s.paid === 'yes').reduce((a, s) => a + qtyOf(s), 0) + ' paid'
+        paidOn && (list.length || walkCount(x))
+          ? ' · ' +
+              (list.filter(s => s.paid === 'yes').reduce((a, s) => a + qtyOf(s), 0) +
+                (x.walk || []).filter(walkPaid).reduce((a, w) => a + qtyOf(w), 0)) +
+              ' paid'
           : '',
         night && (hereCount(x) || walkCount(x))
           ? ' · ' +
@@ -702,11 +910,13 @@
                   ? h(
                       'select',
                       {
-                        class: 'evpaid',
+                        class: 'evpaid' + (bookShop() ? '' : ' evtight'),
                         'aria-label': 'Paid? ' + s.n,
                         onchange: e => {
                           s.paid = e.target.value;
                           A.save();
+                          A.keepTyped = true; // round 3 (k10): a name half typed below was wiped
+                          stay(e.target, () => A.route()); // Jan 1 2027 (k10, k11): the paid count at the top waited for the next change
                           toast(s.n + ': ' + PAID[s.paid]);
                         },
                       },
@@ -795,6 +1005,7 @@
                       }),
                     )
                   : null,
+                night ? prizeBtn(x, s.n) : null,
                 // a removed sign-up moves to the event's "out" list (who took it off, when); managers and the owner only
                 isMgr()
                   ? h(
@@ -804,7 +1015,7 @@
                         type: 'button',
                         'aria-label': 'Remove ' + s.n, // fixp9 (p21): "Remove, Remove, Remove" on a screen reader
                         onclick: () => {
-                          x.signups = list.filter(y => y.id !== s.id);
+                          x.signups = x.signups.filter(y => y.id !== s.id);
                           const out = Object.assign({}, s, { gone: { by: A.me(), at: new Date().toISOString() } });
                           (x.out = x.out || []).push(out);
                           const kept = canKeep() ? contactOf(s.id) : null;
@@ -830,6 +1041,9 @@
         ),
       );
     else card.append(h('p', { class: 'muted small' }, 'Nobody yet. Add each person as they sign up.'));
+    if (held.length) card.append(heldBox(x, held));
+    const pz = prizeLine(x);
+    if (pz) card.append(pz);
     if (list.length && !isMgr())
       card.append(h('p', { class: 'small muted' }, 'Added someone by mistake? A manager can take them off.'));
     const keep = seeContacts();
@@ -864,13 +1078,27 @@
             ),
           )
         : null,
-      h('button', { class: 'btn', type: 'submit' }, 'Add to the list'),
+      x.cap && taken >= x.cap
+        ? h(
+            'div',
+            { class: 'evfull' },
+            h('p', { class: 'small' }, h('b', null, 'Full: ' + taken + ' of ' + x.cap + ' places. ')),
+            h(
+              'div',
+              { class: 'row' },
+              h('button', { class: 'btn', type: 'submit', name: 'wait' }, 'Put on the waiting list'),
+              h('button', { class: 'btn ghost', type: 'submit' }, 'Add anyway'),
+            ),
+          )
+        : h('button', { class: 'btn', type: 'submit' }, 'Add to the list'),
       keep
         ? h('p', { class: 'small muted' }, 'Phone numbers stay private: only managers and the owner see them.')
         : h(
             'p',
             { class: 'small muted' },
-            'Want a reminder? A manager adds their phone or email later, so it stays private.',
+            'Want a reminder? Write their number on ',
+            h('a', { href: '#/jot' }, A.VIEWS.jot ? A.VIEWS.jot.t : 'Customer wants…'),
+            ' and say which event. A manager sees it there.',
           ),
     );
     f.addEventListener('submit', e => {
@@ -886,7 +1114,7 @@
         return toast('That phone number looks short. Check it.');
       // fixp6 (p15): the same person twice counts chairs and books twice
       const cm = c && keep ? (/@/.test(c) ? c.toLowerCase() : phone10(c)) : '',
-        twice = list.find(o => {
+        twice = every.find(o => {
           if (A.samePerson(o.n, nm)) return true;
           const k = cm && contactOf(o.id);
           return !!k && ((k.ph && phone10(k.ph) === cm) || (k.em && k.em.toLowerCase() === cm));
@@ -896,6 +1124,7 @@
         !confirm('Already signed up: ' + twice.n + (qtyOf(twice) > 1 ? ' ×' + qtyOf(twice) : '') + '. Add anyway?')
       )
         return;
+      const toWait = !!(e.submitter && e.submitter.name === 'wait');
       const s = {
         id: uid(),
         n: nm,
@@ -905,11 +1134,18 @@
         by: A.me(),
         at: new Date().toISOString(),
       };
-      list.push(s);
+      if (toWait) s.wait = true;
+      every.push(s);
       if (c && keep) evc()[s.id] = /@/.test(c) ? { em: c } : { ph: c };
       tally('sign-up');
       A.save();
-      const after = headcount(x),
+      if (toWait) {
+        toast(
+          nm + ' is on the waiting list, number ' + waitList(x).length + '. Nothing to pay until they have a place.',
+        );
+        return A.route();
+      }
+      const after = headcount(x) + walkCount(x),
         kept = keep ? contactOf(s.id) : null; // fixp9 (p21): say whether a phone or email was kept (read back, not assumed)
       toast(
         'Added ' +
@@ -925,7 +1161,7 @@
           '. ' +
           after +
           (x.cap ? ' of ' + x.cap : '') +
-          ' signed up.' +
+          (walkCount(x) ? ' places taken, walk-ins too.' : ' signed up.') +
           (x.cap && after > x.cap ? ' That is over the places.' : ''),
       );
       A.route();
@@ -947,6 +1183,14 @@
         'How many',
         h('input', { type: 'number', name: 'qty', min: '1', step: '1', value: '1' }),
       ),
+      x.price > 0
+        ? h(
+            'label',
+            { class: 'checkrow small' },
+            h('input', { type: 'checkbox', name: 'paid' }),
+            h('span', null, 'Paid (' + money(x.price) + ' each)'),
+          )
+        : null,
       h('button', { class: 'btn ghost', type: 'submit' }, 'Add walk-in'),
     );
     f.addEventListener('submit', e => {
@@ -954,9 +1198,11 @@
       const d = new FormData(f),
         w = {
           id: uid(),
-          n: String(d.get('n') || '')
-            .replace(/\s+/g, ' ')
-            .trim(),
+          n: (
+            String(d.get('n') || '')
+              .replace(/\s+/g, ' ')
+              .trim() + (d.get('paid') ? PAIDTAG : '')
+          ).trim(),
           qty: Math.max(1, parseInt(d.get('qty'), 10) || 1),
           by: A.me(),
           at: new Date().toISOString(),
@@ -965,7 +1211,15 @@
       tally('walk-in');
       A.save();
       A.route();
-      const said = 'Walk-in added' + (w.n ? ': ' + w.n : '') + (w.qty > 1 ? ' ×' + w.qty : '') + '.';
+      const full = headcount(x) + walkCount(x),
+        said =
+          'Walk-in added' +
+          (w.n ? ': ' + w.n : '') +
+          (w.qty > 1 ? ' ×' + w.qty : '') +
+          '.' +
+          (x.cap && full > x.cap
+            ? ' That is ' + full + ' of ' + x.cap + ' places: over by ' + (full - x.cap) + '.'
+            : '');
       if (deskLogin()) return toast(said + ' Added by mistake? A manager can take it off.'); // the server keeps it
       A.undoToast(said, () => {
         x.walk = (x.walk || []).filter(y => y.id !== w.id);
@@ -977,11 +1231,70 @@
       'details',
       { class: 'evwalkins', open: W.length ? true : null },
       h('summary', null, h('b', null, '+ Walk-in'), W.length ? ' (' + walkCount(x) + ' so far)' : ''),
+      x.price > 0 && deskLogin()
+        ? h('p', { class: 'small muted' }, 'Tick Paid when you add them. Paid later? A manager marks it.')
+        : null,
       W.length
         ? h(
             'ul',
             { class: 'evlist' },
-            W.map(w => h('li', { class: 'evrow' }, (w.n || 'Walk-in') + (qtyOf(w) > 1 ? ' ×' + qtyOf(w) : ''))),
+            W.map(w =>
+              h(
+                'li',
+                { class: 'evrow' },
+                (w.n && w.n !== PAIDTAG.trim() ? w.n : 'Walk-in' + (walkPaid(w) ? PAIDTAG : '')) +
+                  (qtyOf(w) > 1 ? ' ×' + qtyOf(w) : '') +
+                  (x.price > 0 && !walkPaid(w) ? ' · not marked paid ' : ' '),
+                // k11: people pay after they sit down. The server keeps a walk-in as a front desk login first saved it
+                x.price > 0 && !deskLogin()
+                  ? h(
+                      'button',
+                      {
+                        class: 'btn ghost sm evwalkpaid',
+                        type: 'button',
+                        onclick: () => {
+                          const was = String(w.n || '');
+                          w.n = walkPaid(w) ? was.slice(0, -PAIDTAG.trim().length).trim() : (was + PAIDTAG).trim();
+                          A.save();
+                          A.route();
+                        },
+                      },
+                      walkPaid(w) ? 'Not paid' : 'Mark paid',
+                      sr(': ' + (w.n || 'walk-in')),
+                    )
+                  : null,
+                prizeBtn(
+                  x,
+                  String(w.n || '')
+                    .replace(PAIDTAG.trim(), '')
+                    .trim(),
+                ),
+                // round 3 (k10, k11): a walk-in added twice could only be taken off in the first seconds
+                !deskLogin()
+                  ? h(
+                      'button',
+                      {
+                        class: 'linkbtn small evwalkoff',
+                        type: 'button',
+                        onclick: () => {
+                          const at = x.walk.indexOf(w);
+                          x.walk = x.walk.filter(y => y.id !== w.id);
+                          A.save();
+                          A.route();
+                          A.undoToast('Walk-in removed.', () => {
+                            const y = here().find(z => z.id === x.id);
+                            if (y) (y.walk = y.walk || []).splice(Math.max(0, at), 0, w);
+                            A.save();
+                            A.route();
+                          });
+                        },
+                      },
+                      'Remove',
+                      sr(': ' + (w.n || 'walk-in')),
+                    )
+                  : null,
+              ),
+            ),
           )
         : null,
       f,
@@ -1115,86 +1428,87 @@
 
   // ---------- reminders ----------
   function remindCard(x) {
-    if (!x.plan || !seeContacts(x) || !(x.signups || []).length) return null;
+    if (!x.plan || !seeContacts(x) || !going(x).length) return null;
     const store = A.site().name,
       day = dayName(x.date);
-    const rows = x.signups.map(s => {
-      const c = contactOf(s.id) || {},
-        t = remindText(x, s.n, store, day),
-        ph = String(c.ph || '').replace(/[^\d+]/g, '');
-      // fixp3 (p08): a "Reminded ✓" tick per person, ticked by Text or Email and by hand, kept with the sign-up
-      // fixp7 (p15): "Reminded", with ✓ only once ticked; the day and time they were reminded for is kept (remFor)
-      const lab = h('span', null, s.remAt ? ' Reminded ✓' : ' Reminded');
-      const tick = h('input', {
-        type: 'checkbox',
-        checked: s.remAt ? '' : null,
-        onchange: () => {
-          if (tick.checked) {
-            s.remAt = new Date().toISOString();
-            s.remFor = whenKey(x);
-          } else delete s.remAt;
-          lab.textContent = tick.checked ? ' Reminded ✓' : ' Reminded';
+    const L = going(x),
+      rows = L.map(s => {
+        const c = contactOf(s.id) || {},
+          t = remindText(x, s.n, store, day),
+          ph = String(c.ph || '').replace(/[^\d+]/g, '');
+        // fixp3 (p08): a "Reminded ✓" tick per person, ticked by Text or Email and by hand, kept with the sign-up
+        // fixp7 (p15): "Reminded", with ✓ only once ticked; the day and time they were reminded for is kept (remFor)
+        const lab = h('span', null, s.remAt ? ' Reminded ✓' : ' Reminded');
+        const tick = h('input', {
+          type: 'checkbox',
+          checked: s.remAt ? '' : null,
+          onchange: () => {
+            if (tick.checked) {
+              s.remAt = new Date().toISOString();
+              s.remFor = whenKey(x);
+            } else delete s.remAt;
+            lab.textContent = tick.checked ? ' Reminded ✓' : ' Reminded';
+            A.save(true);
+          },
+        });
+        const mark = () => {
+          s.remAt = new Date().toISOString();
+          s.remFor = whenKey(x);
+          tick.checked = true;
+          lab.textContent = ' Reminded ✓';
           A.save(true);
-        },
+        };
+        return h(
+          'li',
+          { class: 'evrow' },
+          h('b', null, s.n),
+          ' ',
+          h('label', { class: 'small evreminded' }, tick, lab),
+          ' ',
+          // fixp6 (p15): reminded before the day or time changed (the old tick's time kept)
+          s.remWas && !s.remAt
+            ? h(
+                'span',
+                { class: 'small evmoved' },
+                'Date changed: remind again (reminded ' +
+                  new Date(s.remWas).toLocaleString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  }) +
+                  ') ',
+              )
+            : null,
+          ph.replace(/\D/g, '').length >= 7
+            ? h(
+                'a',
+                { class: 'btn ghost sm', href: 'sms:' + ph + '?&body=' + encodeURIComponent(t), onclick: mark },
+                'Text ' + s.n.split(' ')[0],
+              )
+            : null,
+          c.em
+            ? h(
+                'a',
+                {
+                  class: 'btn ghost sm',
+                  href:
+                    'mailto:' +
+                    encodeURIComponent(c.em).replace(/%40/g, '@') +
+                    '?subject=' +
+                    encodeURIComponent(x.title + ', ' + day) +
+                    '&body=' +
+                    encodeURIComponent(t),
+                  onclick: mark,
+                },
+                'Email ' + s.n.split(' ')[0],
+              )
+            : null,
+          !ph && !c.em ? h('span', { class: 'small muted' }, 'No phone or email.') : null,
+        );
       });
-      const mark = () => {
-        s.remAt = new Date().toISOString();
-        s.remFor = whenKey(x);
-        tick.checked = true;
-        lab.textContent = ' Reminded ✓';
-        A.save(true);
-      };
-      return h(
-        'li',
-        { class: 'evrow' },
-        h('b', null, s.n),
-        ' ',
-        h('label', { class: 'small evreminded' }, tick, lab),
-        ' ',
-        // fixp6 (p15): reminded before the day or time changed (the old tick's time kept)
-        s.remWas && !s.remAt
-          ? h(
-              'span',
-              { class: 'small evmoved' },
-              'Date changed: remind again (reminded ' +
-                new Date(s.remWas).toLocaleString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                }) +
-                ') ',
-            )
-          : null,
-        ph.replace(/\D/g, '').length >= 7
-          ? h(
-              'a',
-              { class: 'btn ghost sm', href: 'sms:' + ph + '?&body=' + encodeURIComponent(t), onclick: mark },
-              'Text ' + s.n.split(' ')[0],
-            )
-          : null,
-        c.em
-          ? h(
-              'a',
-              {
-                class: 'btn ghost sm',
-                href:
-                  'mailto:' +
-                  encodeURIComponent(c.em).replace(/%40/g, '@') +
-                  '?subject=' +
-                  encodeURIComponent(x.title + ', ' + day) +
-                  '&body=' +
-                  encodeURIComponent(t),
-                onclick: mark,
-              },
-              'Email ' + s.n.split(' ')[0],
-            )
-          : null,
-        !ph && !c.em ? h('span', { class: 'small muted' }, 'No phone or email.') : null,
-      );
-    });
     const sample = remindText(x, '', store, day),
-      cs = x.signups.map(s => contactOf(s.id) || {}),
+      cs = L.map(s => contactOf(s.id) || {}),
       phones = [...new Set(cs.map(c => String(c.ph || '').trim()).filter(p => p.replace(/\D/g, '').length >= 7))],
       emails = [...new Set(cs.map(c => String(c.em || '').trim()).filter(Boolean))];
     return h(
@@ -1305,6 +1619,58 @@
       ),
     );
   }
+  // Round 3 (k10, k11): closing the night said nothing about the people still not marked paid, and the night's own
+  // result had to be worked out by hand.
+  const paidQty = x =>
+    going(x)
+      .filter(s => s.paid === 'yes')
+      .reduce((a, s) => a + qtyOf(s), 0) + (x.walk || []).filter(walkPaid).reduce((a, w) => a + qtyOf(w), 0);
+  function unpaidLine(x) {
+    if (bookShop() || !(x.price > 0)) return null;
+    const names = going(x)
+        .filter(s => s.paid !== 'yes')
+        .map(s => s.n + (s.paid === 'door' ? ' (at the door)' : ''))
+        .concat((x.walk || []).filter(w => !walkPaid(w)).map(w => w.n || 'a walk-in')),
+      L = names.slice(0, 6).join(', ') + (names.length > 6 ? ' and ' + (names.length - 6) + ' more' : '');
+    return names.length
+      ? h(
+          'p',
+          { class: 'msg warn small evunpaid' },
+          h('b', null, 'Not marked paid: ' + names.length + '. '),
+          L + '. Did they come and pay? Mark them Paid under Sign-ups. No-shows can stay as they are.',
+        )
+      : null;
+  }
+  function nightLine(x) {
+    if (!gameShop() || !can(['manager', 'owner']) || !(x.price > 0)) return null;
+    const p = h('p', { class: 'small evresult', role: 'status' }),
+      num = (f, k, or) => {
+        const el = f && f.elements[k],
+          n = el && el.value.trim() ? (A.amt ? A.amt(el.value) : +el.value) : or;
+        return n > 0 ? n : 0;
+      },
+      say = f => {
+        const inn = paidQty(x) * x.price,
+          sales = num(f, 'sales', 0),
+          prize = num(f, 'prize', 0);
+        p.replaceChildren(
+          h('b', null, 'The night: ' + money(inn + sales - prize) + '. '),
+          'Entries paid ' + money(inn) + ' + other sales ' + money(sales) + ' − prizes ' + money(prize) + '. ',
+          h(
+            'span',
+            { class: 'muted' },
+            'Leave entries out of Sales, or they count twice. Before the cost of what you sold.',
+          ),
+        );
+      };
+    setTimeout(() => {
+      const f = p.closest('form');
+      if (!f) return;
+      say(f);
+      f.addEventListener('input', () => say(f));
+    }, 0);
+    return p;
+  }
   // fixp6 (p15): a logged event opens again here, with its numbers to change (it used to vanish with its sign-ups)
   function afterCard(x) {
     if (!logOk(x) || x.date > today()) return null;
@@ -1340,12 +1706,26 @@
           'Sales at the event ($, optional)',
           h('input', { type: 'text', name: 'sales', inputmode: 'decimal', value: x.sales ? String(x.sales) : '' }),
         ),
-        h(
-          'label',
-          { class: 'f' },
-          'Copies sold (optional)',
-          h('input', { type: 'number', name: 'copies', min: '0', step: '1', value: x.copiesSold || '' }),
-        ),
+        gameShop()
+          ? h(
+              'label',
+              { class: 'f' },
+              'Prizes given as store credit ($, optional)',
+              h('input', {
+                type: 'text',
+                name: 'prize',
+                inputmode: 'decimal',
+                value: x.prizeCredit || prizeSum(x) || '',
+              }),
+            )
+          : bookShop() || x.copiesSold
+            ? h(
+                'label',
+                { class: 'f' },
+                'Copies sold (optional)',
+                h('input', { type: 'number', name: 'copies', min: '0', step: '1', value: x.copiesSold || '' }),
+              )
+            : null,
       ),
       h(
         'label',
@@ -1365,6 +1745,8 @@
         'Raised or given to a cause ($)',
         h('input', { type: 'number', name: 'raised', min: '0', step: '0.01', value: String(x.raised || 0) }),
       ),
+      unpaidLine(x),
+      nightLine(x),
       // fixp7 (p15): the log's note starts empty; the plan's notes show above it
       planNote ? h('p', { class: 'small muted evplannote' }, 'Plan notes: ' + planNote) : null,
       h(
@@ -1378,7 +1760,10 @@
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f),
-        sales = A.amt ? A.amt(d.get('sales')) : +d.get('sales') || 0;
+        sales = A.amt ? A.amt(d.get('sales')) : +d.get('sales') || 0,
+        prize = d.has('prize') ? (A.amt ? A.amt(d.get('prize')) : +d.get('prize')) || 0 : null;
+      if (prize !== null && (isNaN(prize) || prize < 0))
+        return toast('Prizes given should be a number, like 65 or empty.');
       if (sales != null && (isNaN(sales) || sales < 0)) return toast('Sales should be a number, like 240 or empty.');
       if (!logged && !started(x) && !confirm("The event hasn't started yet. Save anyway?")) return;
       if (!logged && x.note) x.planNote = x.note;
@@ -1396,6 +1781,7 @@
         raised: Math.round((+d.get('raised') || 0) * 100) / 100,
         note: String(d.get('note') || '').trim(),
       });
+      if (prize !== null) x.prizeCredit = Math.round(prize * 100) / 100;
       if (logged) x.editAt = new Date().toISOString();
       if (A.offline) A.offline.label('How it went', x.title, true);
       A.save();
@@ -1502,13 +1888,23 @@
       head(
         (KINDS[x.kind] || 'Event') + ' · ' + dayName(x.date) + (x.endDate ? ' to ' + dayName(x.endDate) : ''),
         x.title,
-        [timeSay(x), x.run ? 'Run by ' + x.run : '', x.book ? 'Book: ' + x.book : ''].filter(Boolean).join(' · ') ||
-          null,
+        [timeSay(x), x.run ? 'Run by ' + x.run : '', x.game ? 'Game: ' + x.game : x.book ? 'Book: ' + x.book : '']
+          .filter(Boolean)
+          .join(' · ') || null,
       ),
     );
     const lost = lostCard(x);
     if (lost) v.append(lost);
     if (x.note) v.append(h('p', { class: 'card soft small' }, h('b', null, 'Notes: '), x.note));
+    if (x.prizes) v.append(h('p', { class: 'card soft small' }, h('b', null, 'Prizes: '), x.prizes));
+    if (x.plan && gameShop() && ['tournament', 'gamenight', 'prerelease'].includes(x.kind))
+      v.append(
+        h(
+          'p',
+          { class: 'small muted evpair' },
+          'Pairings, rounds and standings: use the pairing app you already use. Sign-ups, payments and prizes stay here.',
+        ),
+      );
     const rl = runLine(x);
     if (rl) v.append(rl);
     const after = afterCard(x),
@@ -1592,7 +1988,8 @@
     ' ' +
     spanSay(x) +
     (x.start ? ' ' + tShort(x.start) : '') +
-    (x.note ? ' (' + cutAt(x.note, 80) + ')' : '');
+    (x.prizes ? ' (Prizes: ' + cutAt(x.prizes, 160) + ')' : '') +
+    (x.note ? ' (' + cutAt(x.note, 200) + ')' : '');
   function tellRow(x) {
     if (!x.plan || !A.handoffAdd || !can(LEAD) || lastDay(x) < today()) return null;
     const t = tellText(x),
@@ -1680,6 +2077,9 @@
   }
   function planRow(x, base) {
     const n = headcount(x),
+      shop = bookShop(),
+      taken = n + (shop ? 0 : walkCount(x)),
+      waits = shop ? 0 : waitList(x).reduce((a, s) => a + qtyOf(s), 0),
       // fixp9 (p20): today's logged event stays on Event sign-ups with its number
       done = !x.plan ? ' · Logged: ' + (x.people || 0) + ' came' + (logOk(x) ? ' (change it) ›' : ' ›') : '';
     return h(
@@ -1691,7 +2091,11 @@
         { class: 'small muted' },
         (x.endDate ? spanSay(x) : dayName(x.date)) +
           (x.start ? ' ' + tShort(x.start) : '') +
-          (x.kind === 'sale' && !n ? '' : ' · ' + n + (x.cap ? ' of ' + x.cap : '') + ' signed up') + // fixp10 (p22)
+          (x.kind === 'sale' && !n
+            ? ''
+            : ' · ' + taken + (x.cap ? ' of ' + x.cap : '') + (taken > n ? ' places taken' : ' signed up')) + // fixp10 (p22)
+          (!shop && x.cap && taken >= x.cap ? ' · Full' : '') +
+          (waits ? ' · ' + waits + ' waiting' : '') + // round 3 (k10)
           (done || (lastDay(x) < today() ? ' · How did it go? Log it ›' : ' ›')),
       ),
     );
@@ -1740,7 +2144,7 @@
             'summary',
             null,
             h('b', { role: 'heading', 'aria-level': '2' }, '+ Plan an event ahead'), // fixp9 (p21): a heading to jump to
-            ' (sign-ups, reminders, copies to order)',
+            bookShop() ? ' (sign-ups, reminders, copies to order)' : ' (sign-ups, reminders, places)',
           ),
           plannedLine(),
           planForm(null),
@@ -1771,7 +2175,7 @@
             'select',
             { name: 'kind' },
             h('option', { value: '', selected: true }, 'Pick a kind'), // fixp7 (p15): like the plan form
-            Object.entries(KINDS).map(([k, t]) => h('option', { value: k }, t)),
+            kindList().map(([k, t]) => h('option', { value: k }, t)),
           ),
         ),
         h(
@@ -1783,7 +2187,7 @@
             name: 'title',
             required: true,
             maxlength: '120',
-            placeholder: 'Author talk with a local writer',
+            placeholder: bookShop() ? 'Author talk with a local writer' : 'What people came for',
           }),
         ),
         h(
@@ -1866,6 +2270,7 @@
                       (x.partners.length ? ' · with ' + x.partners.join(', ') : '') +
                       (x.raised ? ' · raised ' + money(x.raised) : '') +
                       (x.sales ? ' · sales ' + money(x.sales) : '') +
+                      (x.prizeCredit ? ' · prizes ' + money(x.prizeCredit) + ' store credit' : '') +
                       (x.copiesSold
                         ? ' · ' + x.copiesSold + (x.copiesSold === 1 ? ' copy' : ' copies') + ' sold'
                         : '') +
@@ -1895,7 +2300,13 @@
                 ),
               ),
             )
-          : h('p', { class: 'muted' }, 'No events logged yet. Even a small story time counts.'),
+          : h(
+              'p',
+              { class: 'muted' },
+              bookShop()
+                ? 'No events logged yet. Even a small story time counts.'
+                : 'No events logged yet. Even a small one counts.',
+            ),
       ),
     );
   }
@@ -2172,7 +2583,12 @@
           'label',
           { class: 'f' },
           'Which event? (optional)',
-          h('input', { type: 'text', name: 'what', maxlength: '80', placeholder: 'Author night in March' }),
+          h('input', {
+            type: 'text',
+            name: 'what',
+            maxlength: '80',
+            placeholder: bookShop() ? 'Author night in March' : gameShop() ? 'Saturday draft' : 'Music night in March',
+          }),
         ),
         keep
           ? h(
@@ -2188,7 +2604,11 @@
           { class: 'small muted' },
           keep
             ? 'Phone numbers stay private: only managers and the owner see them.'
-            : 'Want a call when it is planned? A manager adds their phone later, so it stays private.',
+            : [
+                'Want a call when it is planned? Write their number on ',
+                h('a', { href: '#/jot' }, A.VIEWS.jot ? A.VIEWS.jot.t : 'Customer wants…'),
+                ' too. A manager sees it there.',
+              ],
         ),
       );
     f.addEventListener('submit', e => {
@@ -2391,12 +2811,33 @@
               (x.by && !A.samePerson(x.by, A.me()) ? ' (' + String(x.by).split(/[ @]/)[0] + ')' : ''),
           )
       : [];
+  // Jan 1 2027 (k11): and how each one went: who came, over what was planned, prizes given
+  A.evDoneSince = d =>
+    A.modOn('events')
+      ? here()
+          .filter(x => x.kind !== 'sale' && x.date >= d && x.date <= today())
+          .map(x => {
+            const came = x.plan ? hereCount(x) + walkCount(x) : x.people || 0,
+              pz = prizeSum(x) || x.prizeCredit || 0;
+            return came || !x.plan
+              ? x.title +
+                  ' (' +
+                  dayName(x.date) +
+                  '): ' +
+                  came +
+                  ' came' +
+                  (x.sales ? ', sales ' + money(x.sales) : '') +
+                  (pz ? ', prizes ' + money(pz) + ' store credit' : '')
+              : '';
+          })
+          .filter(Boolean)
+      : [];
   // fixp12 (p21): and the sign-ups taken since that day, a count per event (names for managers and the owner only)
   A.evSignupsSince = d =>
     A.modOn('events')
       ? here()
           .map(x => ({ x, L: (x.signups || []).filter(s => s.at && isoDay(new Date(s.at)) >= d) }))
-          .filter(o => o.L.length)
+          .filter(o => o.L.length && !(o.x.date <= today() && (!o.x.plan || hereCount(o.x) + walkCount(o.x))))
           .map(({ x, L }) => {
             const n = L.reduce((a, s) => a + qtyOf(s), 0);
             return (
@@ -2477,7 +2918,8 @@
         lead = A.viewOn('events');
       if (!x)
         return lead
-          ? 'Nothing is planned yet. On Events, tap "+ Plan an event ahead" for sign-ups, reminders and copies to order.'
+          ? 'Nothing is planned yet. On Events, tap "+ Plan an event ahead" for sign-ups' +
+              (bookShop() ? ', reminders and copies to order.' : ' and reminders.')
           : 'No event is planned yet. A manager plans it under Events. Then it shows under Event sign-ups in the Menu.';
       return (
         'Next: ' +
@@ -2495,6 +2937,8 @@
   };
   // fixp11 (p24): "How did event nights do in December?": the events logged that month (managers and the owner, like the
   // impact report), with what "How it went" keeps. Plans not logged are counted apart.
+  // today's events, for the checklist step that gets the tables ready (shifts.js)
+  A.eventsToday = () => door().filter(x => x.date <= today());
   A.eventsIn = mk => {
     if (!can(MGR)) return null;
     const inM = x => String(x.date || '').startsWith(mk),

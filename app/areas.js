@@ -136,21 +136,26 @@
     // w24 (a09): a manager's Note to the owner, one tap from People
     const note = isMgr() && !isOwner() ? {t:'Note to the owner', href:'#/needowner', hiddenOk:true} : null;
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', link, sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : note, act2:offs ? note : null}; };
-  HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
+  const lowNow = () => A.ownStock && A.ownStock() && A.toReorder ? A.toReorder().length : A.words().isBook || !A.stockLow ? inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length : A.stockLow().length;
+  HEAD.stock = () => { const own = A.ownStock && A.ownStock() && A.stockOwn ? A.stockOwn() : null, all = own || inv(), low = lowNow(), val = all.reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
     // fixp2 (b04): after a delivery "0 items in the app yet" read as if the check-in was lost. Counts live in Shopify.
     const day = isoDay(new Date()), on = (t, d) => !!t && (d ? isoDay(new Date(t)) : String(t).slice(0,10)) === day;
     const inToday = (S().receiving || []).filter(x => x.site === site() && (on(x.doneAt, 1) || on(x.desk && x.desk.at, 1) || on(x.arrivedAt))).reduce((a, x) => a + (x.lines || []).reduce((b, l) => b + (l.got || 0), 0), 0);
     if (!inv().length && inToday && shopReg()) return {n:String(inToday), label:(A.words && A.words().isBook ? (inToday === 1 ? 'book' : 'books') : (inToday === 1 ? 'item' : 'items'))+' checked in today', sub:'Counts live in Shopify, not in the app.', act:{t:'See deliveries', href:A.RANK[S().tier] >= A.RANK.lead ? '#/receiving' : '#/checkin'}};
-    if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
+    // round 2 (k09): one-off items count too, and "Add a game" comes first in a shop that keeps its stock here
+    if (own && !all.length) return {n:'0', label:'items in the app yet', sub:A.noCounter() ? 'Supplies you keep or sell, with what each costs you.' : 'Add what you sell, with what each costs you.', act:{t:A.site().type === 'games' ? 'Add a game or item' : 'Add an item', href:'#/inventory/add'}};
+    if (own) return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:all.length + (all.length === 1 ? ' item' : ' items') + ' in stock here, worth ' + money(val) + ' at cost.'};
+    if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:A.noCounter() ? 'Nothing here unless you sell products too.' : 'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
       : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
     return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'}; };
   HEAD.grow = () => { const ds = (S().decisions || []).filter(x => x.site === site()), open = ds.filter(x => x.status !== 'decided' && x.status !== 'done').length;
     const asked = ((S().voice && S().voice.cust) || []).filter(x => x.site === site() && x.kind === 'asked' && x.at >= addDays(isoDay(new Date()), -30)).length;
-    return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+' for things we don\'t carry in the last 30 days.',
+    return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+(A.noCounter() ? ' for things we don\'t offer' : ' for things we don\'t carry')+' in the last 30 days.',
       act:ds.length ? null : {t:'Plan your first decision', href:'#/decide'}}; };
   HEAD.learn = () => { const B = window.SSBasicsData, ids = B ? Object.keys(B.lessons || {}) : [];
-    const done = ids.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
-    return {n:done+' of '+ids.length, label:'lessons done', teach:'Each one is 30 seconds on top, and as deep as you want below.'}; }; // fixp3: Expert tucks it
+    const shown = A.lessonForMe ? ids.filter(A.lessonForMe) : ids; // the count is of the lessons this person sees (kind and level)
+    const done = shown.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
+    return {n:done+' of '+shown.length, label:'lessons done', teach:'Each one is 30 seconds on top, and as deep as you want below.'}; }; // fixp3: Expert tucks it
   // w18 (a03): the sales tax rate is one line here too, with a link to the box next to the state (Business details)
   HEAD.settings = () => { const r = A.storeTax ? A.storeTax() : null;
     return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
@@ -159,8 +164,8 @@
   const needs = [];
   // The hand-over is a 20-minute job: for a store that's already running it waits in this list, not as the big card.
   needs.push(() => { const hb = A.handbook && A.handbook.HB(); return isOwner() && hb && !hb.who && A.viewOn('handover') && A.storeRunning && A.storeRunning()
-    ? [{t:'Write down how the store runs, so anyone can step in (20 minutes)', href:'#/handover', area:'settings'}] : []; });
-  needs.push(() => { const n = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length; return n ? [{t:n+' item'+(n>1?'s':'')+' below the reorder point', href:'#/inventory', area:'stock'}] : []; });
+    ? [{t:'Write down how the '+(A.noCounter() ? 'business' : 'store')+' runs, so anyone can step in (20 minutes)', href:'#/handover', area:'settings'}] : []; });
+  needs.push(() => { const n = lowNow(); return n ? [{t:n+' item'+(n>1?'s':'')+(A.words().isBook ? ' below the reorder point' : ' running low: see what to order'), href:'#/inventory', area:'stock'}] : []; });
   needs.push(() => { const n = (S().requests || []).filter(r => r.site === site() && r.status === 'open').length; return n ? [{t:n+' "we\'re out of" note'+(n>1?'s':'')+' from the counter', href:'#/out', area:'stock'}] : []; });
   needs.push(() => { const n = (S().receiving || []).filter(x => x.site === site() && x.status !== 'done').length; return n ? [{t:n+' shipment'+(n>1?'s':'')+' not checked in yet', href:'#/receiving', area:'stock'}] : []; });
   // Anchor 9 (a05): count-outs over or short now join till.js's one "Drawer: ..." line
@@ -206,6 +211,8 @@
   const AREA_SAY = {settings:{kiosk:'Store tablet (Store mode)'}};
   function groupTiles(sc, area){
     const wrap = h('div',{class:'areagroups'}), say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
+    // k03: Expert hid every way to How business works while the top still counted its lessons: one plain link stays
+    if (area === 'learn' && A.expertOn && A.expertOn() && A.viewOn('basics')) wrap.append(h('p',{class:'learnplain'}, h('a',{href:'#/basics'}, VIEWS.basics.t+' ›')));
     for (const g in sc) if (forMe(sc[g]).length) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
     return wrap;
   }
@@ -215,9 +222,9 @@
   function tiles(area){
     const sc = screens(area), top = (TOP[area] || []).filter(k => Object.values(sc).some(l => l.includes(k)));
     // fixp11 (p26): a manager never found Series on the shelf (tile 18 of 24 under Ordering) when setting up a regular's holds
-    const hold = area === 'stock' && Object.values(sc).some(l => l.includes('series')) && forMe(['series']).length ? h('p',{class:'small banklink'}, 'Regulars who collect a series? ', h('a',{href:'#/series'}, 'Series on the shelf and holds ›')) : null;
+    const hold = area === 'stock' && A.viewOn('series') && Object.values(sc).some(l => l.includes('series')) && forMe(['series']).length ? h('p',{class:'small banklink'}, 'Regulars who collect a series? ', h('a',{href:'#/series'}, 'Series on the shelf and holds ›')) : null;
     // fixp12 (p27): a gift side (candles, cards, snacks) priced from the case cost: "New gift line" on Add a one-off item
-    const gift = area === 'stock' && forMe(['oneoff']).length && isMgr() ? h('p',{class:'small banklink giftline'}, 'Candles, cards or snacks by the case? ', h('a',{href:'#/oneoff/line'}, 'New gift line ›'),
+    const gift = area === 'stock' && forMe(['oneoff']).length && isMgr() && A.suits({only:['bookstore', 'retail'], not:['games']}) ? h('p',{class:'small banklink giftline'}, 'Candles, cards or snacks by the case? ', h('a',{href:'#/oneoff/line'}, 'New gift line ›'),
       Object.values(sc).some(l => l.includes('changeline')) && forMe(['changeline']).length ? [' · Adding a new side or dropping one? ', h('a',{href:'#/changeline'}, 'Changing what you sell ›')] : null) : null; // fixp13 (p27)
     if (hold || gift) return h('div',null, hold, gift, groupTiles(sc, area));
     if (top.length < 2) return groupTiles(sc, area);
@@ -302,7 +309,7 @@
     // w28 (a06): "Open the store: 0 of 7" led on a day with no shifts and nobody in (closed, but not marked closed): last too.
     // A day marked closed (A.storeShut) never gets it (ramp.js).
     const noShifts = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).sched || {})[site()] || []).some(x => x.date === d && x.who); };
-    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && nobodyIn() && (/^Close/.test(nx.t) || (/^Open/.test(nx.t) && noShifts())) ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && nobodyIn() && (/^(Close|End the day)/.test(nx.t) || (/^(Open|Start the day)/.test(nx.t) && noShifts())) ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
@@ -338,7 +345,7 @@
     // "More on Today" (Christian's plan, Dec 6: each role's home is ~6 daily buttons plus More). Nothing is removed:
     // every screen is still one tap away here and in its area.
     const sc = screens('home'), all = [].concat(...Object.values(sc));
-    const daily = DAILY.filter(k => all.includes(k)).slice(0, 6), rest = {};
+    const daily = DAILY.filter(k => all.includes(k)).slice(0, 6).concat(Object.keys(DAILY_MORE).filter(k => all.includes(k) && A.suits && A.suits({only:DAILY_MORE[k]}))), rest = {};
     // Anchor 9 (a09): a manager had to dig under More for I need the owner. It is one more everyday button for them.
     if (isMgr() && !isOwner() && all.includes('needowner')) daily.push('needowner');
     // Anchor 10 (a08): Need a decision? (refunds and limits) sat under More. An everyday button for anyone but the owner.
@@ -349,7 +356,7 @@
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner && !(x.id === 'learn' && A.expertOn && A.expertOn())).map(x => door(x))));
     const more = h('details',{class:'card todaymore'}), box = h('div',{class:'grid g2 glance'});
     const n = Object.values(rest).reduce((t, l) => t + forMe(l).length, 0);
-    more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools, the drawer and who\'s working'+(isOwner() ? ', and the team\'s messages (Inbox)' : '')+(A.askedOpen && A.askedOpen().length ? '. Questions for you: Asked of you, at the top' : ''))),
+    more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools'+(A.noCounter() ? '' : ', the drawer')+' and who\'s working'+(isOwner() ? ', and the team\'s messages (Inbox)' : '')+(A.askedOpen && A.askedOpen().length ? '. Questions for you: Asked of you, at the top' : ''))),
       groupTiles(rest), box);
     A.homeHooks.forEach(f => { try { f(box); } catch(e){ console.error(e); } });
     if (isOwner()) A.ownerHooks.forEach(f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== 'home') return; try { f(box); } catch(e){ console.error(e); } });
@@ -372,6 +379,7 @@
   }
   // The everyday buttons on Today for shift leads, managers and the owner, in order; the first six that this person can open show.
   const DAILY = ['checklists','till','pickup','checkin','handoff','calendar','notes','out'];
+  const DAILY_MORE = {units:['cleaning'], turnover:['cleaning']}; // k07 (round 2): a cleaning company's houses, after the six
   const MORE_OPEN = 'shop-steady-today-more', NEEDS_OPEN = 'shop-steady-today-needs', NEW_OPEN = 'shop-steady-today-new';
   // ---------- getting started (owner, Today) ----------
   // A short list for a new store, ticked off by itself as things get done. Hidden for good once done or dismissed.
@@ -387,12 +395,12 @@
     const shopStep = {t:notOpen ? 'Connect Shopify before your first sale' : 'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)};
     return [
       {t:'Quick start: store, you, a helper, your register', href:'#/start', done:!!(st && st.quick && st.quick.done)},
-      {t:'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
+      {t:A.noCounter() ? 'Hand the business over, or plan a new one' : 'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
       {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
       shopReg() && !notOpen ? shopStep : null,
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
       {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
-      {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
+      {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()]) || !!(A.facts && A.facts.ready && A.facts.ready() && (A.facts.ownSteps('open') || A.facts.ownSteps('close')))} /* k01: a saved list is in the store facts */,
       {t:'Set up the store tablet: open the app there and tap Store mode', href:'#/kiosk', done:!!((x.punches && x.punches[site()]) || []).length || !!(A.tabletDone && A.tabletDone())},
       {t:'Download your first backup', href:'#/setup', done:!!(S().lastExport || (A.lastDownload && A.lastDownload()))},
       shopReg() && notOpen ? shopStep : null,
@@ -441,6 +449,7 @@
       if (id === 'people' && A.awayPin){ const p = A.awayPin(); if (p) v.append(p); } // fixw40 (r06): away now: the card, with Change or end it
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
+      if (id === 'stock' && A.wasteStock){ const w = A.wasteStock(); if (w) v.append(...w); } // round 3 (k02): food thrown out, and the week's total
       // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked
       if (id === 'stock' && isMgr() && A.viewOn('expenses')){ const g = v.querySelector('.areagroups .tiles');
         if (g) g.append(h('a',{class:'tile buystock',href:'#/expenses',onclick:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({cat:'Inventory purchases', from:'stock'})); } catch(e){} }},

@@ -510,7 +510,9 @@
         'newhire',
         '👋',
         'A new person is joining',
-        "The store already runs. Give them a 3-day plan that teaches the counter, the register and the store's own ways.",
+        A.noCounter()
+          ? 'The business already runs. Give them a 3-day plan that teaches the work, the safety rules and your own ways.'
+          : "The store already runs. Give them a 3-day plan that teaches the counter, the register and the store's own ways.",
       ],
     ];
     const pick = h('div', { class: 'grid hopick', role: 'radiogroup', 'aria-label': 'How are you starting?' });

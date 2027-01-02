@@ -254,6 +254,8 @@
     return: 'Return',
     paper: 'Paper card typed in',
     free: 'Given free (prize or donation)',
+    prize: 'Event prize',
+    trade: 'Card or game trade-in',
     lot: 'Books bought as a lot', // fixp3 (p08): Give store credit
     other: 'Given by a manager',
   };
@@ -466,6 +468,16 @@
     return c;
   }
   // Undo of a new card: a line that takes its whole amount off (kept in its history).
+  window.addEventListener('hashchange', () => {
+    if (!/^#\/gift/.test(location.hash)) A.giftPre = null;
+  });
+  // What an event gave out in prizes: store credit with its words at the start of the note, not undone
+  A.giftPrizes = tag =>
+    r2(
+      cards()
+        .filter(c => c.from === 'prize' && String(c.note || '').startsWith(tag) && !(c.hist || []).some(x => x.void))
+        .reduce((a, c) => a + (+c.amt || 0), 0),
+    );
   const voidCard = c => {
     const b = bal(c);
     if (b > 0) c.hist.push(line(-b, 'Undone: card not given', { void: true }));
@@ -811,7 +823,10 @@
     );
     v.append(
       hint(
-        "The register (Shopify) doesn't keep gift card balances, so this app does. Use the card here first, then ring the sale on the register.",
+        (A.ownStock && A.ownStock()
+          ? 'This app keeps the balances.'
+          : "The register (Shopify) doesn't keep gift card balances, so this app does.") +
+          ' Use the card here first, then ring the sale on the register.',
       ),
     );
     // lookup
@@ -1045,11 +1060,15 @@
   // Every credit given here by anyone but the owner goes on the owner's list (While you were away, away.js A.creditLog).
   function creditBox() {
     const d = D(),
+      books = A.suits({ only: ['bookstore'] }),
+      games = A.suits({ only: ['games'] }),
       amt = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'type amount' }),
       why = h(
         'select',
         null,
-        h('option', { value: 'lot' }, 'Bought books as a lot'),
+        // k12: a game store gave a prize as "Bought books as a lot". Each kind has its own reasons, and none is picked for it
+        books ? h('option', { value: 'lot' }, 'Bought books as a lot') : h('option', { value: '' }, 'Pick why'),
+        games ? [h('option', { value: 'prize' }, FROM.prize), h('option', { value: 'trade' }, FROM.trade)] : null,
         h('option', { value: 'return' }, 'Return'),
         h('option', { value: 'other' }, 'Other (say why)'),
       ),
@@ -1057,7 +1076,11 @@
         type: 'text',
         autocomplete: 'off',
         maxlength: '200',
-        placeholder: 'Like: box of paperbacks',
+        placeholder: books
+          ? 'Like: box of paperbacks'
+          : games
+            ? 'Like: first place, Friday tournament'
+            : 'Like: wrong order, made it right',
       }),
       who = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Optional' }),
       ph = h('input', { type: 'tel', autocomplete: 'off', placeholder: 'Optional' }),
@@ -1217,6 +1240,7 @@
             nt = note.value.trim(),
             isRet = why.value === 'return';
           if (!(a > 0)) return toast('Type the amount of store credit, like 30', { mood: 'thinking' });
+          if (!why.value) return toast('Pick why first, so the history makes sense later.', { mood: 'thinking' });
           if (why.value === 'other' && !nt)
             return toast('Say why in the note, so the history makes sense later.', { mood: 'thinking' });
           // fixp10: an answered refund (given, or a yes) and no "different return" tick: refused, nothing given
@@ -1288,6 +1312,7 @@
           if (w && A.creditClose) A.creditClose(w.id, c.no, said);
           d.gave = { id: c.id, at: c.at, log: e ? e.id : '', wait: w ? w.id : '', said };
           A.save();
+          A.giftPre = null;
           amt.value = note.value = who.value = ph.value = '';
           findWait();
           out.replaceChildren(gaveBox() || '');
@@ -1295,11 +1320,36 @@
       },
       'Give store credit',
     );
+    // Jan 1 2027 (k11): "Give a prize" on an event (events.js) fills in who, why and which event; the amount is typed here
+    const pre = A.giftPre && Date.now() - A.giftPre.at < 10 * 6e4 ? A.giftPre : null;
+    // round 3 (k10): the second prize opened with the first one's "Saved" box still on it
+    if (pre && !pre.seen) d.gave = null;
     if (d.gave) out.append(gaveBox() || '');
+    if (pre) {
+      if (![...why.options].some(o => o.value === pre.from))
+        why.append(h('option', { value: pre.from }, FROM[pre.from]));
+      why.value = pre.from;
+      note.value = pre.note;
+      who.value = pre.who;
+      if (!pre.seen)
+        setTimeout(() => {
+          amt.closest('details').scrollIntoView({ block: 'start' });
+          amt.focus({ preventScroll: true });
+        }, 60);
+      pre.seen = true;
+    }
     return h(
       'details',
-      { class: 'card gccredit', open: d.gave ? '' : null },
+      { class: 'card gccredit', open: d.gave || pre ? '' : null },
       h('summary', null, h('b', null, '+ Give store credit')),
+      pre
+        ? h(
+            'p',
+            { class: 'small' },
+            'A prize for ' + pre.t + '. Type the amount. ',
+            h('a', { href: pre.back }, 'Back to the event ›'),
+          )
+        : '',
       h('label', { class: 'f' }, 'Amount ($)', amt),
       h('label', { class: 'f' }, 'Why', why),
       h('label', { class: 'f' }, 'Note', note),
@@ -1311,7 +1361,8 @@
             { class: 'small gclim' },
             'A return over ' +
               money(A.refundLim()) +
-              ' (your refund limit) goes to the owner first, like a refund. Books bought as a lot: the used-book buying rules, not the refund limit.', // fixp12 (p21)
+              ' (your refund limit) goes to the owner first, like a refund.' +
+              (books ? ' Books bought as a lot: the used-book buying rules, not the refund limit.' : ''), // fixp12 (p21)
           )
         : '',
       waitBox,

@@ -74,10 +74,12 @@
   A.sitcomNumbers = numbers; // for tests
   function goStep(i){ const el = document.querySelectorAll('.bas-lesson .gsteps li, .bas-lesson ol li, .bas-lesson .gstep')[i-1]; if (el){ el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('sc-flash'); setTimeout(() => el.classList.remove('sc-flash'), 1600); } }
 
+  // Jan 1 2027 (k04, k12): a scene about a book is for a bookstore; other kinds see only the scenes that don't name one
+  const ours = sc => !(A.noCounter && A.noCounter() && /delivery truck/i.test(JSON.stringify(sc))) && (!A.words || A.words().isBook || !/\bbooks?\b|bookstore|bookseller|\bISBN\b|publisher|comics? (shop|distrib)/i.test(JSON.stringify(sc)));
   A.sitcomAt = (key, at) => {
     const ep = D.SCENES[key]; if (!ep) return null;
     if (off()) return at === 'now' ? h('p',{class:'small muted sc-toggle'}, '🎬 Comic scenes are hidden. ', h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomOff = false; A.save(true); A.route(); }}, 'Show them')) : null;
-    const list = ep.scenes.map((sc, i) => [sc, i+1]).filter(([sc]) => sc.at === at); if (!list.length) return null;
+    const list = ep.scenes.map((sc, i) => [sc, i+1]).filter(([sc]) => sc.at === at && ours(sc)); if (!list.length) return null;
     if (fewer() && at !== 'now') return at === 'steps' ? h('p',{class:'small muted sc-toggle'}, h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomAll = true; A.save(true); A.route(); }}, '🎬 Show the rest of the comic scenes')) : null;
     const box = h('div',{class:'sc-wrap'}, list.map(([sc, i]) => still(sc, {ep:ep.ep, trope:ep.trope, i})));
     if (at === 'now') box.append(h('p',{class:'small muted sc-toggle'}, h('button',{class:'linkbtn small',type:'button',onclick:() => { S().sitcomOff = true; A.save(true); A.route(); }}, 'Hide comic scenes')));

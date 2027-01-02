@@ -34,10 +34,15 @@
   const svc = () => ((A.btype && A.btype()) || {}).base === 'services';
   const inHome = () => svc() && !!T().home;
   // fixw40 (r01): the workers' comp note names Wisconsin only for a Wisconsin store
+  // kinds3 (k06): with 3 on the team it still said "once you have 3 or more"
+  const crewN = () =>
+    (((S().shifts || {}).team || {})[S().site] || []).filter(p => !p.left && p.tier !== 'owner').length;
   const wcSay = t =>
     /Wisconsin/.test(t) && A.taxState && !A.taxState().wi
       ? 'Your state sets when it is required; many states need it from the first employee. Price depends on payroll and job type.'
-      : t;
+      : /Wisconsin/.test(t) && crewN() >= 3
+        ? 'You have ' + crewN() + ' employees, so Wisconsin requires it now. ' + t
+        : t;
   const qsFor = () =>
     D.QUESTIONS.filter(q => q[0] !== 'home' || inHome()).map(q =>
       svc() || !/clean a kitchen/.test(q[1])
@@ -791,7 +796,195 @@
   }
 
   // ---------- main screen ----------
+  // kinds2 (k05, k06): "what should I charge for a weekly house?" had no answer in the app. A worksheet from the owner's own
+  // pay figures: people x hours (and driving), x the true hourly cost, + supplies, + what the owner wants to keep.
+  // Owner only (it shows pay). What is typed stays on this device, but never the pay rate. Route: #/hire/price
+  const priceFits = () => svc() && !!A.noCounter && A.noCounter();
+  const pv = { people: 2, hours: 2, drive: 20, rate: '', comp: '', supplies: 5, keep: 20 };
+  const PVKEY = () => 'ss-pricejob-' + S().site;
+  let pvFor = '';
+  // kinds3 (k06): a reload put $133 back to $95
+  const pvLoad = () => {
+    if (pvFor === S().site) return;
+    pvFor = S().site;
+    try {
+      const d = JSON.parse(localStorage.getItem(PVKEY()) || '{}');
+      ['people', 'hours', 'drive', 'comp', 'supplies', 'keep'].forEach(k => {
+        if (d[k] != null && String(d[k]).length < 12) pv[k] = d[k];
+      });
+    } catch (e) {}
+  };
+  const pvSave = () => {
+    try {
+      const d = Object.assign({}, pv);
+      delete d.rate;
+      localStorage.setItem(PVKEY(), JSON.stringify(d));
+    } catch (e) {}
+  };
+  // What an hour of work brings in now: the last 4 weeks' sales over the hours clocked in them (null: too little to say)
+  const earnsNow = () => {
+    const H = window.SSShifts,
+      D2 = A.daySales;
+    if (!H || !H.weekHours || !D2 || !D2.typed) return null;
+    const t = new Date();
+    t.setDate(t.getDate() - t.getDay() - 28);
+    const from = A.isoDay(t);
+    let min = 0;
+    for (let i = 0; i < 4; i++)
+      min += Object.values(H.weekHours(S().site, A.addDays(from, i * 7))).reduce((a, m) => a + (+m || 0), 0);
+    const sales = D2.typed(from, A.addDays(from, 28), S().site).reduce((a, x) => a + (+x.net || 0), 0);
+    return min >= 600 && sales > 0 ? sales / (min / 60) : null;
+  };
+  function priceCard(v) {
+    pvLoad();
+    const nowHr = earnsNow();
+    const P = window.SSShifts && SSShifts.plan,
+      rates =
+        P && S().shifts
+          ? P.active()
+              .filter(p => p.tier !== 'owner' && +P.rateOf(p) > 0)
+              .map(p => +P.rateOf(p))
+          : [],
+      avg = rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 100) / 100 : '',
+      cf = ((S().cashflow || {})[S().site] || {}).compRate;
+    if (pv.rate === '') pv.rate = avg;
+    if (pv.comp === '') pv.comp = cf != null ? cf : 1;
+    const out = h('div', { class: 'priceout', role: 'status' });
+    const box = (k, t, hint) =>
+      h(
+        'label',
+        { class: 'f' },
+        t,
+        h('input', {
+          type: 'text',
+          name: k,
+          inputmode: 'decimal',
+          value: String(pv[k]),
+          oninput: e => {
+            pv[k] = e.target.value;
+            pvSave();
+            draw();
+          },
+        }),
+        hint ? h('span', { class: 'small muted' }, hint) : null,
+      );
+    const draw = () => {
+      const n = k => {
+          const x = A.amt(pv[k]);
+          return x == null || Number.isNaN(x) || x < 0 ? 0 : x;
+        },
+        hrs = n('people') * (n('hours') + n('drive') / 60),
+        true1 = n('rate') * (1 + (A.PAYROLL_TAX || 0.11) + n('comp') / 100),
+        cost = hrs * true1 + n('supplies'),
+        keep = Math.min(90, n('keep')),
+        price = Math.ceil(cost / (1 - keep / 100) - 1e-9),
+        m = A.money;
+      if (!(hrs > 0) || !(n('rate') > 0)) {
+        out.replaceChildren(h('p', { class: 'muted' }, 'Type the people, the hours and the hourly pay.'));
+        return;
+      }
+      const hr = Math.round(hrs * 100) / 100;
+      out.replaceChildren(
+        h('p', { class: 'big' }, h('b', null, 'About ' + m(price).replace(/\.00$/, '') + ' a visit')),
+        h(
+          'ol',
+          { class: 'small' },
+          h(
+            'li',
+            null,
+            'Paid time: ' +
+              pv.people +
+              ' × ' +
+              Math.round((n('hours') + n('drive') / 60) * 100) / 100 +
+              ' h (with driving) = ' +
+              hr +
+              ' h.',
+          ),
+          h(
+            'li',
+            null,
+            'Each hour really costs ' +
+              m(true1) +
+              ': ' +
+              m(n('rate')) +
+              ' pay, about ' +
+              Math.round((A.PAYROLL_TAX || 0.11) * 100) +
+              '% payroll taxes, and workers’ comp.',
+          ),
+          h(
+            'li',
+            null,
+            hr +
+              ' h × ' +
+              m(true1) +
+              ' + ' +
+              m(n('supplies')) +
+              ' supplies = ' +
+              m(cost) +
+              '. Below this you lose money.',
+          ),
+          h('li', null, 'Keeping ' + keep + '% of the price for insurance, your own pay and profit: ' + m(price) + '.'),
+        ),
+        nowHr
+          ? h(
+              'p',
+              { class: 'small pricenow' + (price / hrs < nowHr * 0.8 ? ' warnc' : '') },
+              h('b', null, 'This price is ' + m(price / hrs) + ' for each hour of work. '),
+              'The last 4 weeks brought in about ' + m(nowHr) + ' an hour (sales divided by hours clocked).',
+              price / hrs < nowHr * 0.8
+                ? ' This is well under that. Raise it, or check that all the hours were clocked.'
+                : '',
+            )
+          : '',
+        h(
+          'p',
+          { class: 'small muted' },
+          'Weekly, that is about ' +
+            m(Math.round((price * 52) / 12)).replace(/\.00$/, '') +
+            ' a month. First visits take longer: price those on their own. Sales tax, if your state taxes cleaning, goes on top.',
+        ),
+      );
+    };
+    v.append(
+      h(
+        'div',
+        { class: 'card pricejob' },
+        h('h2', null, 'Price a cleaning'),
+        box('people', 'How many people'),
+        box('hours', 'Hours in the house, each'),
+        box('drive', 'Driving there, minutes each', 'Driving between customers on the clock is paid time.'),
+        box(
+          'rate',
+          'Hourly pay ($)',
+          rates.length
+            ? 'Your team’s average. Change it if this crew is different.'
+            : 'Cleaning it yourself? Type what you would pay someone.',
+        ),
+        box('comp', 'Workers’ comp, $ per $100 of pay', cf != null ? '' : 'A guess. Your policy has the real rate.'),
+        box('supplies', 'Supplies and gas for the visit ($)', 'A starting guess: type yours.'),
+        box('keep', 'What you want to keep, % of the price', 'A starting guess: type yours.'),
+        out,
+        h('p', { class: 'small' }, h('a', { href: '#/hire' }, '← Hiring')),
+      ),
+    );
+    draw();
+  }
+  const priceLink = () =>
+    priceFits() && S().tier === 'owner'
+      ? h(
+          'p',
+          { class: 'pricelink' },
+          h('a', { href: '#/hire/price' }, 'What to charge: price a cleaning from your real pay ›'),
+        )
+      : null;
   function main(v) {
+    if (A.param() === 'price' && priceFits() && S().tier === 'owner') {
+      v.append(
+        head('Money', 'Price a cleaning', 'What one visit really costs you, and what to charge so you keep something.'),
+      );
+      priceCard(v);
+      return;
+    }
     v.append(
       head(
         'People',
@@ -803,7 +996,9 @@
       v.append(A.needLevel('manager', 'Hiring'));
       return;
     }
-    const t = T();
+    const t = T(),
+      pl = priceLink();
+    if (pl) v.append(pl);
     if (!A.demo && A.sync && A.sync.gateOk && !A.sync.gateOk())
       v.append(
         h(

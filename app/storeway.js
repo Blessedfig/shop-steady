@@ -34,7 +34,7 @@
   }
 
   // Greeting for a message to a customer, by the store's choice.
-  const greet = n => { const full = String(n || '').trim(), first = full.split(/\s+/)[0];
+  const greet = n => { const full = String(n || '').trim(), first = full && A.hiName ? A.hiName(full) : full.split(/\s+/)[0];
     return way().names === 'formal' ? 'Hello' + (full ? ' ' + full : '') : 'Hi ' + (first || 'there'); };
 
   // Opening note on the loans lesson, by the store's money habit.

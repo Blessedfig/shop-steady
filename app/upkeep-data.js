@@ -22,6 +22,19 @@
 window.SSUpkeepData = (function(){
   const CHECKED = '2026-12-06';
   const SRC = {
+    dialin:['A starting recipe is 18 g of coffee in, 36 g of espresso out, in 26 to 30 seconds. Too fast: grind finer. Too slow: grind coarser.',
+      'La Marzocco Home, How to Dial In Your Grinder for Espresso', 'https://home.lamarzoccousa.com/how-to-dial-in-your-grinder-for-espresso/', 'industry'],
+    cafiza:['Backflush each group with a blind filter and up to 1/2 teaspoon (3 g) of cleaner: 10 seconds on, 10 seconds off, 5 times; then 5 times without cleaner; then make and discard an espresso.',
+      'Urnex, Cafiza instructions for professional espresso machines', 'https://www.webstaurantstore.com/documents/pdf/cafiza_espresso_machine_cleaning_powder_-_urnex_professional.pdf', 'industry'],
+    sanibucket:['Sanitizer for wiping cloths: chlorine 50 to 100 ppm, quat 200 to 400 ppm or as the maker says. Check it with test strips, keep the cloths under the solution, and change it every 2 to 4 hours or when it is cloudy.',
+      'Brazos County Health District, Sanitizer Fact Sheet', 'https://health.brazoscountytx.gov/wp-content/uploads/2025/11/Sanitizer-Fact-SheetHoja-informative-sobre-desinfectante-accessible.pdf', 'official'],
+    truecoil:['Check the condenser coil every 30 days and clean it monthly or as needed: brush away from the fins, not across them, or vacuum them. Clean door gaskets with warm soapy water, no sharp tools.',
+      'True Manufacturing, Quick Start Manual (commercial refrigerators)', 'https://www.truemfg.com/wp-content/uploads/2026/02/Quick-Start-Manual_EN.pdf', 'industry'],
+    // (Hoshizaki Australia says at least twice a year: https://hoshizaki.com.au/announcements/hoshizaki-maintenance/)
+    hoshi:['Inspect the ice machine\'s air filters every two weeks and wash them if dirty; clean and sanitize the icemaker and ice bin at least once a year, more often in some water conditions.',
+      'Hoshizaki, KMD-460 icemaker manual', 'https://www.partstown.com/modelManual/HOS-KMD-460MAJ-KMD-460MWJ_iom.pdf', 'industry'],
+    lamarz:['Every three to four months a qualified technician replaces the group gaskets and the diffuser screens.',
+      'La Marzocco, Linea PB manual (chapter 8)', 'https://lamarzoccousa.com/wp-content/uploads/2023/09/MAN.10.1.03_LINEAPB_EN_V4.1_ONLINE-1.pdf', 'industry'],
     cdcproc:['Clean from cleaner to dirtier areas and from high to low, floors last. Mop in a figure-8 pattern with overlapping strokes, turning the mop head every 5 to 6 strokes. Put out wet floor signs, never shake mop heads or cloths, and keep a disinfectant wet for its full contact time.',
       'CDC, Environmental Cleaning Procedures', 'https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html', 'official'],
     stolaf:['Sweep from a corner with the broom flush to the baseboard, in short strokes of two to four feet. Wet mop the edges first, then open floor in figure-eight strokes, turning the mop every four or five. Glass: a light spray that doesn\'t drip, wiped with a dry cloth. Vacuum along the traffic path, overlapping each pass.',
@@ -146,7 +159,7 @@ window.SSUpkeepData = (function(){
       client:'At a client\'s or rental, check what products are there and follow their labels; never mix two of them.',
       src:['cdcproc', 'cdcbleach', 'oshasan', 'stolaf']},
 
-    {id:'kidswipe', ic:'🧸', t:'Wipe down the kids\' area', min:3,
+    {id:'kidswipe', not:['cafe', 'services'], ic:'🧸', t:'Wipe down the kids\' area', min:3,
       gem:'Bag the toys that went in mouths, clean then sanitize every hard surface, keep it wet for the label time, let it air dry before toys go back.',
       supplies:['A bag for mouthed or sticky toys', 'Disinfecting wipes or sanitizer approved for toys (read the label)', 'Clean towels to air dry on'],
       steps:['Bag the hard toys that went in mouths or got sticky.',
@@ -276,12 +289,21 @@ window.SSUpkeepData = (function(){
   // who: the lowest role that usually does it ('pro' = book a professional). area groups the schedule.
   const AREAS = {clean:['🧽','Deeper cleaning'], safety:['🧯','Safety checks'], air:['🌬️','Heat and air'], water:['🚰','Water and plumbing'], lights:['💡','Lights'], outside:['🏠','Outside and roof']};
   const TASKS = [
-    {id:'kidswipe', area:'clean', t:'Wipe down the kids\' area', every:7, busy:{months:[11,12,1,2,3], every:3}, who:'staff', guide:'kidswipe', src:['cdcece'],
+    {id:'kidswipe', not:['cafe', 'services'], area:'clean', t:'Wipe down the kids\' area', every:7, busy:{months:[11,12,1,2,3], every:3}, who:'staff', guide:'kidswipe', src:['cdcece'],
       why:'Weekly; twice a week in cold and flu season.'},
     {id:'mats', area:'clean', t:'Clean under the entry mats', every:7, who:'staff', guide:'mats', src:['epaiaq']},
     {id:'deepdust', area:'clean', t:'Dust the high places: vents, light fixtures, tops of shelves', every:30, who:'staff', guide:'dust', src:['cdcproc']},
     {id:'booksdust', area:'clean', t:'Dust one section of books and shelves', every:7, who:'staff', guide:'books', only:'books', src:['nedcc'],
       why:'One section a week gets around the store without a dusting day.'},
+    // Coffee shop and kitchen machines: only what a maker writes in its own manual. Yours may differ: its manual wins.
+    {id:'coils', only:['cafe'], area:'clean', t:'Clean the fridge and cooler condenser coils', every:30, who:'lead', src:['truecoil'],
+      how:['Take off the front grill to reach the coil. Turn the unit off first if its manual says so.', 'Brush the dust off in the direction of the fins, never across them, or use a shop vacuum.', 'Dust that won\'t come off: call a technician.', 'Then wipe the door gaskets with warm soapy water. No sharp tools.']},
+    {id:'icefilter', only:['cafe'], area:'clean', t:'Check the ice machine\'s air filter', every:14, who:'staff', src:['hoshi'],
+      how:['Take the filter out and look at it.', 'Dirty: wash it in warm water with a mild cleaner, rinse, and put it back.']},
+    {id:'iceclean', only:['cafe'], area:'clean', t:'Clean and sanitize the ice machine and its bin', every:182, who:'manager', src:['hoshi'],
+      why:'Makers ask for once or twice a year at least, more often with hard water.', how:['Follow the cleaning pages of your machine\'s own manual, or book a service company.', 'Throw out the first ice it makes afterward.']},
+    {id:'espgasket', only:['cafe'], area:'clean', t:'New group gaskets and screens on the espresso machine', every:120, who:'pro', src:['lamarz'],
+      how:['A qualified technician does this every 3 to 4 months.', 'Ask them to look at the water filter on the same visit.']},
     {id:'windows', area:'clean', t:'Wash all the windows inside', every:30, who:'staff', guide:'glass', src:['stolaf']},
     {id:'chemshelf', area:'clean', t:'Look over the cleaning shelf: labels on, lids tight, nothing mixed', every:90, who:'lead', guide:'chemicals', src:['cdcbleach']},
 
@@ -326,6 +348,13 @@ window.SSUpkeepData = (function(){
   // air out and look first, start laundry first (longest step), then high to low and clean to dirty, bathroom after the
   // rooms, floors last, then reset, restock and the "anything low?" question that feeds the supply list.
   // Each step: [id, room, what to do, why, guide (a lesson id) or null, sources]. by = who said it (the owner's own reasons).
+  // k04 (round 2): the opening and closing steps a new barista can't guess, three to five short lines each. A store's own
+  // how-to for the step comes first (shifts.js knowFor). [words in the step, steps, source in SRC or null].
+  // Sanitizer strengths are the health department sheet's; the label of the product in the store wins.
+  const HOWS = [
+    [/\bdial in\b/i, ['Turn the machine on early: it needs to be fully hot first. Your machine\'s guide says how long.', 'Weigh 18 g of ground coffee, tamp it level, and start a timer with the shot.', 'Aim for 36 g of espresso in 26 to 30 seconds. Your store\'s own recipe wins.', 'Too fast? Grind finer. Too slow? Grind coarser. Change one thing, then pull another.', 'Taste it before the first customer. Never done it? Ask someone to stand with you the first time.'], 'dialin'],
+    [/\bbackflush/i, ['Gloves and eye protection on: the water is hot and the cleaner is strong.', 'Put the blind filter (no holes) in the handle with up to 1/2 teaspoon (3 g) of espresso machine cleaner. Lock it in.', 'Run the brew 10 seconds, stop 10 seconds. Do that 5 times.', 'Take the handle out, rinse it under the group, and do the same 5 times with no cleaner.', 'Pull one espresso and throw it away. Your machine\'s own guide wins: some machines must not be backflushed.'], 'cafiza'],
+    [/\bsanitizer\b/i, ['Mix it as the label says, in the marked bucket. Never mix two cleaners.', 'Dip a test strip made for that sanitizer. Bleach (chlorine): 50 to 100 ppm. Quat: 200 to 400 ppm, or what its label says.', 'Too weak or too strong? Pour it out and mix again.', 'Keep the cloths down in the bucket between wipes.', 'Make a new bucket every 2 to 4 hours, or as soon as it looks cloudy.'], 'sanibucket']];
   const TURN_ROOMS = {arrive:['🚪','Walk in'], kitchen:['🍳','Kitchen'], rooms:['🛏️','Bedrooms and living room'], bath:['🛁','Bathroom'], floors:['🧹','Floors last'], reset:['✨','Reset and check']};
   const TURNOVER = [
     ['air', 'arrive', 'Open a window or run the fan.', 'Fresh air clears the last guest\'s smells better than any spray, and you\'ll be using cleaners.', null, ['airbnb', 'cdcbleach']],
@@ -350,6 +379,21 @@ window.SSUpkeepData = (function(){
     ['final', 'reset', 'Last look from the door: does it look like the listing photos? Take a photo of each room.', 'After-photos show the unit was ready, if a guest ever says it wasn\'t.', null, ['airbnb']],
     ['low', 'reset', 'Anything low, broken or left behind? Tell the app before you leave.', 'So the owner buys it before the next turnover, and nobody has to ask.', null, []]
   ].map(([id, room, t, why, guide, src]) => ({id, room, t, why, guide, src}));
+  // Someone lives here (a house cleaning client, not a rental between guests; k05-k08, Jan 1 2027): their food, drawers,
+  // beds and supplies are theirs. {step id: its own words [what, why]}; a step not named here is left out.
+  const HOME = {air:null,
+    look:['Walk through every room before you touch anything. Photo anything already broken or stained.', 'A photo taken first shows it was like that when you came in.'],
+    trash:['Empty the trash cans the client asked you to. New bags in.', 'Papers near a desk may not be trash. Not sure? Leave it and ask.'],
+    dishes:['Dishes in the sink: wash them or load the dishwasher, if the client asked for that.', 'Leave the cupboards closed. A dish put away in the wrong spot is a phone call later.'],
+    appliances:['Wipe the microwave inside, the stovetop and the outside of the fridge and other appliances. Inside the oven only if it is on their extras list.', 'Their food stays where it is. The inside of the fridge or oven is an extra only the client can ask for.'],
+    counters:null, dust:null,
+    beds:['Make the beds. Change the sheets only if the client left clean ones out.', 'Going through closets to look for sheets is not part of the job.'],
+    touch:['Wipe the light switches, door handles and remotes. Leave the thermostat as it is set.', 'These are the most-touched spots in a home.'],
+    glass:null, bathroom:null, sweep:null, mop:null,
+    setup:['Windows, lights, thermostat and alarm: back the way you found them. Lock up.', 'The client comes home to a house that is clean and otherwise unchanged.'],
+    final:['Last look from each doorway. Take done photos if the client is OK with photos of their home.', 'Done photos answer "was this room cleaned?" without an argument.'],
+    low:['Anything broken, or supplies of yours running low? Tell the app before you leave.', 'So the owner can call the client first, and buy what you need.']};
+  const homeSteps = () => TURNOVER.filter(s => s.id in HOME).map(s => HOME[s.id] ? Object.assign({}, s, {t:HOME[s.id][0], why:HOME[s.id][1], guide:s.guide}) : s.id === 'air' ? Object.assign({}, s, {why:'You will be using cleaners, and fresh air clears their smell.'}) : s.id === 'bathroom' || s.id === 'glass' || s.id === 'mop' ? Object.assign({}, s, {t:s.t.replace(' every turnover', ''), why:{bathroom:s.why, glass:'Smudges are the first thing the light shows.', mop:'Bare feet walk here right after you leave.'}[s.id]}) : s);
   // What a unit needs on hand. kit = the cleaner's kit; guest = what the guest uses up.
   const SUPPLIES = {
     kit:['All-purpose cleaner', 'Disinfectant spray or wipes', 'Glass cleaner', 'Furniture polish (Pledge)', 'Toilet bowl cleaner', 'Scrub brush and toilet brush',
@@ -420,9 +464,10 @@ window.SSUpkeepData = (function(){
   // only:'books' items show where the business sells books; only:'rooms' where it has guest rooms or client homes
   // (Your units or Turnover on; anchor 4, a10: a bookstore saw the sick-guest guide with sheets and "the unit").
   // Everything else everywhere.
-  const fits = (x, kind) => !x.only || x.only === kind;
+  // only or not as a list names kinds of business: the screen checks those with A.suits (shell.js)
+  const fits = (x, kind) => !x.only || Array.isArray(x.only) || x.only === kind;
 
-  return {CHECKED, SRC, GUIDES, TASKS, AREAS, TURN_ROOMS, TURNOVER, SUPPLIES, TURN_ASK, KIT, KIT_GROUPS, status, everyOf, everyLabel, seasonLabel, fits};
+  return {CHECKED, SRC, GUIDES, TASKS, AREAS, TURN_ROOMS, TURNOVER, homeSteps, HOWS, SUPPLIES, TURN_ASK, KIT, KIT_GROUPS, status, everyOf, everyLabel, seasonLabel, fits};
 })();
 
 // ---------- the guides as lessons (chapter "Cleaning and upkeep") ----------
@@ -441,7 +486,7 @@ window.SSUpkeepData = (function(){
     if (g.safety) deep.push({t:'Safety', list:g.safety});
     if (g.client) deep.push({t:'In a client\'s home or a rental', p:[g.client]});
     deep.push({t:'Where this comes from', list:ev.map(([f, who, , st]) => f + ' (' + who + '; ' + STR[st] + ')')});
-    B.lessons[g.id] = {id:g.id, ch:'upkeep', ic:g.ic, t:g.t, min:g.min, who:g.who || 'staff', gem:g.gem, tip:g.gem,
+    B.lessons[g.id] = {id:g.id, not:g.not, ch:'upkeep', ic:g.ic, t:g.t, min:g.min, who:g.who || 'staff', gem:g.gem, tip:g.gem,
       now:g.why, short:[g.gem, g.store].filter(Boolean), steps:g.steps.slice(), numbers:[],
       roles:{staff:'You do it. The steps are the whole job.', lead:'Show a new person once, then watch them do it once.',
         manager:'Put the daily ones on the checklist and the rest on the upkeep schedule.', owner:'The method is the standard; how often is your call.'},

@@ -158,9 +158,12 @@
     ['guest', '🛏️', 'Guests', 'manager'],
     ['todo', '🧭', 'My to-dos', 'owner'],
   ];
+  const hasRental = () => !!(A.hasRental && A.hasRental());
   // fixp8 (p19): a store with no rentals has no Guests to show or hide
+  // round 3 (k05, k07): a cleaning company only has guests once it keeps a rental here
   const rentals = () =>
-    !!(A.VIEWS.stays && A.viewOn('stays')) || !!(((S().stays || {})[S().site] || {}).inc || []).length;
+    !!(A.VIEWS.stays && A.viewOn('stays') && !(A.noCounter() && !hasRental())) ||
+    !!(((S().stays || {})[S().site] || {}).inc || []).length;
   const layersHere = () =>
     LAYERS.filter(l => (!l[3] || (l[3] === 'owner' ? isOwner() : isMgr())) && (l[0] !== 'guest' || rentals()));
   const LKEY = 'ss-plancal-hidden';
@@ -262,7 +265,7 @@
         date: x.date,
         time: x.time,
         layer: 'event',
-        ic: (C.KINDS[x.kind] || C.KINDS.other)[0],
+        ic: (C.kindOf ? C.kindOf(x.kind) : C.KINDS[x.kind] || C.KINDS.other)[0],
         t: x.t,
         sub: x.note || '',
         href: '#/calendar/list',
@@ -464,7 +467,7 @@
       ytd = earnedBefore(wk);
       ytdFor = key;
     }
-    return PC.weekCost({
+    const k = PC.weekCost({
       shifts: shifts.filter(s => s.date >= wk && s.date < addDays(wk, 7)),
       people: people(wk),
       ytd,
@@ -473,6 +476,24 @@
       wc: compRate(),
       raise: up || 0,
     });
+    // kinds2 (k07): the parts on screen added to $206.08 under a total of $206.07: the total is the parts as shown
+    k.total = ['wages', 'otExtra', 'fica', 'unemployment', 'wc'].reduce((a, x) => a + Math.round(k[x] * 100), 0) / 100;
+    // kinds3 (k11): the person's line said $87.73 under a total of $87.74: the biggest one carries the rounded cent
+    const most = o => Object.keys(o).sort((a, b) => (o[b].total || o[b] || 0) - (o[a].total || o[a] || 0))[0],
+      cents = n => Math.round(n * 100) / 100,
+      ws = Object.keys(k.byWho),
+      ds = Object.keys(k.byDay);
+    ws.forEach(n => (k.byWho[n].total = cents(k.byWho[n].total)));
+    ds.forEach(d => (k.byDay[d] = cents(k.byDay[d])));
+    if (ws.length) {
+      const n = most(k.byWho);
+      k.byWho[n].total = cents(k.byWho[n].total + k.total - ws.reduce((a, x) => a + k.byWho[x].total, 0));
+    }
+    if (ds.length) {
+      const d = most(k.byDay);
+      k.byDay[d] = cents(k.byDay[d] + k.total - ds.reduce((a, x) => a + k.byDay[x], 0));
+    }
+    return k;
   }
 
   // ---------- drag: mouse at once, a finger after a short hold (so the page still scrolls) ----------
@@ -1223,7 +1244,12 @@
     }
     const wk = shownWeek(),
       k = isMgr() ? cost(wk, planned(), raise) : null,
-      diff = k ? k.total - cost(wk, P().sched()).total : 0;
+      diff = k ? k.total - cost(wk, P().sched()).total : 0,
+      // kinds2 (k07): $206 of planned shifts was called the week's full cost with 41 clocked hours ($638) beside it
+      worked =
+        k && window.SSShifts && SSShifts.weekHours
+          ? Math.round(Object.values(SSShifts.weekHours(S().site, wk)).reduce((a, m) => a + (+m || 0), 0) / 6) / 10
+          : 0;
     bar.append(
       h(
         'div',
@@ -1232,8 +1258,18 @@
         h(
           'span',
           { class: 'small' },
-          k ? 'full cost of this week' + (Math.abs(diff) >= 0.005 ? ', ' + signed(diff) : '') : '',
+          k
+            ? (worked ? 'planned shifts' : 'full cost of this week') +
+                (Math.abs(diff) >= 0.005 ? ', ' + signed(diff) : '')
+            : '',
         ),
+        worked
+          ? h(
+              'a',
+              { class: 'small pcworked', href: '#/timesheets/wk.' + wk },
+              'Clocked so far: ' + worked + ' h. See pay ›',
+            )
+          : null,
         h('span', { class: 'small pcif' }),
       ),
     );
@@ -1278,14 +1314,47 @@
   function costPanel() {
     const wk = shownWeek(),
       box = h('section', { class: 'card pccost', 'aria-label': 'What this week costs' });
+    // kinds3 (k02): 30% restocking, a guess, beside a store whose own December was 52%. Its own month wins; else it is named a guess.
+    const typedPct = cashBox().restockPct != null && cashBox().restockPct !== '';
+    let own = null;
+    if (!typedPct && !A.words().isBook && A.words().kind !== 'services' && A.daySales && A.daySales.monthFood)
+      A.daySales
+        .monthFood()
+        .then(x => {
+          if (!x || !(x.food > 0) || !(x.sales > x.food)) return;
+          own = { pct: Math.round((x.food / x.sales) * 100), name: x.name };
+          draw();
+        })
+        .catch(() => {});
+    // kinds3 (k11): "labor is 1% of sales" counted one planned shift in a week with 49 hours worked already
+    const clocked = () => {
+      const H = window.SSShifts;
+      if (!H || !H.weekPay) return 0;
+      try {
+        return H.weekPay(wk).reduce((a, x) => a + ((x.x && x.x.pay) || 0), 0) * (1 + (A.PAYROLL_TAX || 0.11));
+      } catch (e) {
+        return 0;
+      }
+    };
     const draw = () => {
       const k = cost(wk, planned(), raise),
         was = cost(wk, P().sched()),
         c = A.cashNumbers ? A.cashNumbers() : { sales: 0, restockPct: 55 },
         bills = gather(wk, addDays(wk, 7)).items.reduce((a, x) => a + (x.layer === 'bill' ? +x.amt || 0 : 0), 0),
         usual = c.sales * (1 + sales / 100),
-        need = PC.salesNeeded(k.total + bills, c.restockPct),
-        left = usual * (1 - c.restockPct / 100) - k.total - bills;
+        done = clocked(),
+        labor =
+          done > 0
+            ? done +
+              cost(
+                wk,
+                planned().filter(s => s.date > isoDay(new Date())),
+                raise,
+              ).total
+            : k.total,
+        rp = own ? own.pct : c.restockPct,
+        need = PC.salesNeeded(labor + bills, rp),
+        left = usual * (1 - rp / 100) - labor - bills;
       const line = (label, now, then, hint) =>
         h(
           'tr',
@@ -1324,7 +1393,15 @@
               ),
               line('Social Security and Medicare', k.fica, was.fica, 'your 7.65% on top of wages'),
               line('Unemployment taxes', k.unemployment, was.unemployment, 'highest early in the year'),
-              line("Workers' comp", k.wc, was.wc, 'about ' + money(compRate()) + ' per $100 of pay'),
+              line(
+                "Workers' comp",
+                k.wc,
+                was.wc,
+                (cashBox().compRate != null ? 'your ' : 'a guess: ') +
+                  money(compRate()) +
+                  ' per $100 of pay' +
+                  (cashBox().compRate != null ? '' : '. Type your policy’s rate under What if'),
+              ),
             ),
             h('tfoot', null, line('Full cost', k.total, was.total)),
           ),
@@ -1359,10 +1436,16 @@
                 'Sales needed to cover people' + (bills ? ', bills' : '') + ' and restocking: ',
                 h('b', null, money(need)),
                 '. A usual week brings in about ' + money(usual) + ', so labor is ',
-                h('b', null, Math.round((k.total / usual) * 100) + '%'),
-                ' of sales and ',
+                h('b', null, Math.round((labor / usual) * 100) + '%'),
+                (done > 0 ? ' of sales (hours worked so far and shifts still to come)' : ' of sales') + ' and ',
                 h('b', null, left >= 0 ? money(left) + ' is left' : 'you are ' + money(-left) + ' short'),
-                '.',
+                '.' +
+                  (A.words().isBook || !(rp > 0)
+                    ? ''
+                    : ' Restocking is taken as ' +
+                      rp +
+                      '% of sales' +
+                      (own ? ', what you spent in ' + own.name + '.' : typedPct ? ', your own figure.' : ', a guess.')),
               )
             : h(
                 'p',

@@ -178,6 +178,23 @@
   // Anchor 20 (a12): right after "Drawer started. It matches." the screen jumped to the empty count-out form. The
   // drawer just counted in keeps the count-out folded (30 minutes, or until this page is left) unless it is closing time.
   let inJust = null;
+  const offTry = {}, // the count already told once it is off, per drawer: leaving the screen no longer forgets it (kinds2, k03)
+    sameShift = {}; // kinds2 (k04): 'yes' = today's cash refund was for a sale from this same shift
+  // kinds2 (k12): following "leave $150 in the drawer" left a $100 bill as tomorrow's change
+  const bigLeft = o => {
+    const c = o.outCount;
+    if (!c || !(o.left > 0)) return '';
+    const small = r2(
+      DENOMS.filter(([k]) => k !== 'b100' && k !== 'b50').reduce((a, [k, v]) => a + (+c[k] || 0) * v, 0),
+    );
+    return o.left - small > 0.004
+      ? 'Only ' +
+          money(small) +
+          ' of the count is in small bills and coins. Swap the $50s and $100s for small bills from the safe, or tell ' +
+          (A.askWho ? A.askWho() : 'the manager') +
+          ' the drawer needs change for tomorrow.'
+      : '';
+  };
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
     ['b100', 100, '$100 bills'],
@@ -526,7 +543,11 @@
           money(o.outTotal) +
           ' at ' +
           A.fmtTime(o.recountOut.at) +
-          '. The owner sees both.',
+          (o.recountOut.salesWas != null
+            ? '. Cash sales changed from ' + money(o.recountOut.salesWas) + ' to ' + money(o.sales)
+            : '') +
+          '. The owner sees both.' +
+          salesAskText(o),
       );
     // Dec 27 (a10): the recount closes when the counter clocks out (the owner or a manager can still review the count)
     const gone = () => (window.SSShifts && SSShifts.outSince ? SSShifts.outSince(o.closedBy, o.closeAt) : '');
@@ -546,6 +567,14 @@
       inputmode: 'decimal',
       'aria-label': 'Recounted total, in dollars',
     });
+    const sbox = h('input', {
+      type: 'number',
+      min: '0',
+      step: '0.01',
+      inputmode: 'decimal',
+      name: 'resales',
+      value: o.sales != null ? String(o.sales) : '',
+    });
     return h(
       'details',
       { class: 'small recountout' },
@@ -556,17 +585,40 @@
         o.quick ? 'The envelope plus what stays in the drawer, together ($)' : 'What the drawer really holds ($)',
         box,
       ),
+      // kinds3 (k04): a mistyped cash sales figure could not be fixed after Finish
+      o.sales != null
+        ? h(
+            'button',
+            {
+              class: 'linkbtn small',
+              type: 'button',
+              onclick: e => {
+                e.currentTarget.replaceWith(
+                  h('label', { class: 'f' }, 'Cash sales, as the register shows them ($)', sbox),
+                );
+                sbox.focus();
+              },
+            },
+            'Cash sales typed wrong? Fix them too',
+          )
+        : null,
       h(
         'button',
         {
           class: 'btn sm',
           type: 'button',
           onclick: e => {
-            const v = r2(+box.value);
-            if (box.value.trim() === '' || !(v >= 0)) return box.focus();
+            const sv = o.sales != null && sbox.value.trim() !== '' ? r2(+sbox.value) : o.sales,
+              fixS = o.sales != null && Math.abs(sv - o.sales) > 0.004,
+              // security (Jan 1 2027): below store manager the server keeps the cash sales, so it goes as a request
+              askS = fixS && !canSet(),
+              v = box.value.trim() === '' && fixS ? o.outTotal : r2(+box.value);
+            if ((box.value.trim() === '' && !fixS) || !(v >= 0)) return box.focus();
+            if (!(sv >= 0) && o.sales != null) return sbox.focus();
+            const exp2 = fixS && !askS ? expected(Object.assign({}, o, { sales: sv })) : o.expected;
             // Dec 27 anchor 14 (a10): a big change asks first, and on the store tablet the recount needs the PIN of
             // the person who counted (or a manager's or the owner's) again, since anyone can walk up to it.
-            const nd = r2(v - o.expected),
+            const nd = r2(v - exp2),
               say = d => (Math.abs(d) < 0.005 ? 'balanced' : money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
             if (
               Math.abs(nd - (o.diff || 0)) > (st.allow || 0) + 0.004 &&
@@ -576,6 +628,12 @@
             const save = by => {
               o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
               o.recountOut.want = o.expected; // v396 security: the first over/short stays known (firstOff)
+              if (askS) o.recountOut.salesNew = sv;
+              else if (fixS) {
+                o.recountOut.salesWas = o.sales;
+                o.sales = sv;
+                o.expected = exp2;
+              }
               if (by && by !== actor().n) o.recountOut.pin = by;
               if (gone()) o.recountOut.afterOut = gone(); // a screen left open: the owner is told (toReview)
               o.outTotal = v;
@@ -583,7 +641,11 @@
               o.left = Math.min(v, st.float);
               o.toSafe = r2(v - o.left);
               A.save();
-              toast('Recount saved: ' + money(v) + '. The owner sees the first count too.');
+              toast(
+                askS
+                  ? 'Sent. Cash sales of ' + money(sv) + ' wait for the owner.'
+                  : 'Recount saved: ' + money(v) + '. The owner sees the first count too.',
+              );
               A.route();
             };
             if (!(A.clockShared && A.clockShared())) return save();
@@ -1106,7 +1168,7 @@
                     const t = S().till;
                     t.paperCloses = t.paperCloses || [];
                     t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site });
-                    if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                    if (A.drawerTick) A.drawerTick('close', me.n);
                     A.save();
                     e.target.disabled = true;
                     e.target.textContent =
@@ -1149,7 +1211,7 @@
                       const t = S().till;
                       t.paperCloses = t.paperCloses || [];
                       t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
-                      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                      if (A.drawerTick) A.drawerTick('close', me.n);
                       A.save();
                       e.target.disabled = true;
                       e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
@@ -1242,6 +1304,7 @@
             prev.toSafe > 0
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
+            bigLeft(prev) ? h('p', { class: 'msg small bigleft' }, bigLeft(prev)) : null,
             // fixw38 (anchor 26, a08): more than the safe-drop amount stays in the drawer: say so here
             st.cap > 0 && (prev.left || 0) > st.cap + 0.004
               ? h(
@@ -1573,7 +1636,7 @@
               inJust = { id: st.sessions[st.sessions.length - 1].id, at: Date.now() };
               outJumped = true;
               // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
-              if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
+              if (A.drawerTick) A.drawerTick('open', me.n);
               dropDraft(inDraft);
               A.save();
               toast(
@@ -1840,7 +1903,7 @@
         warned = false,
         dupWarned = -1,
         zeroWarned = false,
-        offWarned = -1; // the register's own cash figure, when Shopify is connected
+        offWarned = offTry[o.id] != null ? offTry[o.id] : -1; // the register's own cash figure, when Shopify is connected
       // a closing count (nobody counted in) takes the whole day's register cash, from midnight
       // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
       const cashFrom = o.closingIn
@@ -2071,8 +2134,9 @@
             }
             const over = Math.abs(tot - want) > Math.max(st.allow, 0.004);
             if (over && offWarned !== tot) {
-              offWarned = tot;
-              outNote.focus();
+              offTry[o.id] = offWarned = tot;
+              const noted = !!outNote.value.trim();
+              if (!noted) outNote.focus();
               return outSay(
                 'Counted ' +
                   money(tot) +
@@ -2083,7 +2147,10 @@
                   (tot > want ? ' over' : ' short') +
                   ' (more than the ' +
                   money(st.allow) +
-                  ' limit). Count again. Same number? Add a note, then tap Finish my drawer again.',
+                  ' limit). Not finished yet: count again. Same number? ' +
+                  (noted
+                    ? 'Your note is in. Tap Finish my drawer again.'
+                    : 'Add a note, then tap Finish my drawer again.'),
               );
             }
             // council r108: past the limit the store rule asks for a note, so it is needed before Finish ("Don't know" is fine)
@@ -2109,7 +2176,7 @@
             st.floatAt = o.closeAt; // everything was counted, the money left behind too
             dropDraft('ss-till-out-' + o.id);
             justFinished = o.id;
-            if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+            if (A.drawerTick) A.drawerTick('close', me.n);
             // leave the float for the next shift; the rest goes to the safe in a deposit envelope
             o.left = Math.min(tot, st.float);
             o.toSafe = r2(tot - o.left);
@@ -2225,8 +2292,75 @@
           : '';
       if (!cr.length && ngLine && !typed.has(refunds))
         refunds.closest('label').after(h('p', { class: 'small muted crfill crleft' }, ngLine.trim()));
-      if (cr.length && !typed.has(refunds) && amt(refunds) === 0) {
-        const n = r2(cr.reduce((a, x) => a + (+x.amt || 0), 0));
+      // kinds2 (k04): in a coffee shop nearly every refund is for a drink sold minutes before, so the register's cash
+      // sales already have it out. Filling the box too made a right drawer $5.27 "over". Food kinds are asked first.
+      const foodK = A.words && A.words().kind === 'food',
+        crSum = r2(cr.reduce((a, x) => a + (+x.amt || 0), 0));
+      if (foodK && cr.length && !typed.has(refunds) && amt(refunds) === 0) {
+        const put = (k, v) => {
+          sameShift[o.id] = k;
+          refunds.value = v;
+          refunds.dispatchEvent(new Event('input', { bubbles: true }));
+          draw();
+        };
+        const box = h('div', { class: 'small crfill crsame' });
+        const draw = () =>
+          box.replaceChildren(
+            h(
+              'p',
+              null,
+              money(crSum) +
+                ' cash refund' +
+                (cr.length > 1 ? 's' : '') +
+                ' today. Was it sold today, on this same shift?',
+            ),
+            h(
+              'div',
+              { class: 'row' },
+              h(
+                'button',
+                {
+                  class: 'btn sm ghost',
+                  type: 'button',
+                  'aria-pressed': String(!['no', 'line'].includes(sameShift[o.id])),
+                  onclick: () => put('yes', '0'),
+                },
+                'Yes: leave it out',
+              ),
+              h(
+                'button',
+                {
+                  class: 'btn sm ghost',
+                  type: 'button',
+                  'aria-pressed': String(sameShift[o.id] === 'no'),
+                  onclick: () => put('no', crSum.toFixed(2)),
+                },
+                'No, an earlier sale: count it here',
+              ),
+              // kinds3 (k04): a report with refunds on a line of their own gives cash sales before refunds
+              h(
+                'button',
+                {
+                  class: 'btn sm ghost',
+                  type: 'button',
+                  'aria-pressed': String(sameShift[o.id] === 'line'),
+                  onclick: () => put('line', crSum.toFixed(2)),
+                },
+                'My report has refunds on their own line: count it here',
+              ),
+            ),
+            h(
+              'p',
+              { class: 'muted' },
+              "A sale and its refund on the same shift cancel out in the register's cash sales.",
+              ngLine,
+            ),
+          );
+        if (['no', 'line'].includes(sameShift[o.id])) refunds.value = crSum.toFixed(2);
+        draw();
+        refunds.closest('label').after(box);
+      } else if (cr.length && !typed.has(refunds) && amt(refunds) === 0) {
+        const n = crSum;
         refunds.value = n.toFixed(2);
         crFilled = true;
         refunds
@@ -2417,6 +2551,7 @@
                       : null,
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
+                  salesAskBox(x),
                   // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
                   canSet() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
                   // fixw40 (r02): one review action. It saves the typed words (if any), marks it reviewed and says so.
@@ -2678,7 +2813,7 @@
       st.sessions.push(o);
       if (later.length) st.outLater = (st.outLater || []).filter(x => !later.includes(x));
       justFinished = o.id;
-      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+      if (A.drawerTick) A.drawerTick('close', me.n);
       A.save();
       A.route();
     });
@@ -3133,7 +3268,7 @@
       [
         'Start anyway and fix it at the end',
         'Note it in the app before your first sale',
-        'Add money from the tips jar',
+        'Add money of your own to match',
       ],
       1,
     ],
@@ -3160,7 +3295,7 @@
       [
         'Drop the extra large bills in a marked envelope, log it, put it in the safe',
         'Leave it until closing',
-        'Put the extra in your apron',
+        'Put the extra in your pocket for now',
       ],
       0,
     ],
@@ -3634,6 +3769,72 @@
   const recountLine = x =>
     firstOff(x) != null ? 'recounted from ' + offSay(firstOff(x)) + ' to ' + offSay(x.diff || 0) : '';
   const ownWait = () => h('p', { class: 'small muted ownwait' }, 'Waits for the owner (your own count)');
+  // Security (Jan 1 2027): cash sales typed wrong by staff are a request (recountOut.salesNew). The count keeps its
+  // figures until the owner, or a manager whose count it isn't, taps OK or No.
+  const salesAsked = x =>
+    !!x.recountOut && x.recountOut.salesNew != null && !x.recountOut.salesOk && !x.recountOut.salesNo;
+  const salesAskText = x => {
+    const r = x.recountOut || {};
+    if (r.salesNew == null) return '';
+    return (
+      ' Cash sales should be ' +
+      money(r.salesNew) +
+      (r.salesOk
+        ? ': OK by ' + r.salesOk.by + '.'
+        : r.salesNo
+          ? ': ' + r.salesNo.by + ' said no, so they stay ' + money(x.sales) + '.'
+          : ', not ' + money(x.sales) + ': waiting for the owner.')
+    );
+  };
+  function salesDecide(x, yes) {
+    const r = x.recountOut,
+      mark = { by: actor().n, at: new Date().toISOString() };
+    if (!canSet() || !salesAsked(x) || ownCount(countNames(x))) return;
+    if (!yes) r.salesNo = mark;
+    else {
+      const allow = T().allow || 0;
+      r.salesOk = mark;
+      r.salesWas = x.sales;
+      x.sales = r.salesNew;
+      x.expected = expected(x);
+      x.diff = r2(x.outTotal - x.expected);
+      // it balances now, and this person looked at it: nothing is left to review
+      if (Math.abs(x.diff) <= allow + 0.004 && !r.afterOut && !x.note) {
+        x.reviewed = Object.assign({ why: 'cash sales fixed' }, mark);
+        x.note = 'Reviewed by ' + mark.by + ': cash sales fixed';
+      }
+    }
+    A.save();
+    toast(yes ? 'Cash sales changed to ' + money(x.sales) + '. Now ' + offSay(x.diff) + '.' : 'Left as it was.');
+    A.route();
+  }
+  const salesAskBox = x =>
+    salesAsked(x) && isMgr()
+      ? h(
+          'div',
+          { class: 'msg warn small salesask' },
+          h(
+            'p',
+            null,
+            firstName(x.recountOut.by) +
+              ' says the cash sales were typed wrong: ' +
+              money(x.recountOut.salesNew) +
+              ', not ' +
+              money(x.sales) +
+              '. Check the register report, then choose.',
+          ),
+          !canSet() || ownCount(countNames(x))
+            ? ownCount(countNames(x))
+              ? ownWait()
+              : null
+            : h(
+                'div',
+                { class: 'row' },
+                h('button', { class: 'btn sm', type: 'button', onclick: () => salesDecide(x, true) }, 'OK, change it'),
+                h('button', { class: 'btn ghost sm', type: 'button', onclick: () => salesDecide(x, false) }, 'No'),
+              ),
+        )
+      : null;
   function addFix(x, field, now, why) {
     const was = field === 'in' ? x.inTotal : x.outTotal,
       own = ownOf([x.who, x.closedBy]);
@@ -4181,15 +4382,20 @@
                 money(x.recountOut.was) +
                 (recountLine(x) ? ' (' + recountLine(x) + ')' : '') +
                 '.' +
+                (x.recountOut.salesWas != null
+                  ? ' Cash sales were changed from ' + money(x.recountOut.salesWas) + ' to ' + money(x.sales) + '.'
+                  : '') +
                 (x.recountOut.afterOut
                   ? ' The recount came after ' +
                     firstName(x.closedBy) +
                     ' clocked out at ' +
                     A.fmtTime(x.recountOut.afterOut) +
                     '.'
-                  : ''),
+                  : '') +
+                (x.recountOut.salesNo ? salesAskText(x) : ''),
             )
           : null,
+        salesAskBox(x),
         fx.length
           ? h(
               'ul',
@@ -4961,12 +5167,13 @@
         }),
       ),
       outs = A.drawerOn() ? st.sessions.filter(x => toReview(x, st.allow)) : [],
+      asks = A.drawerOn() ? st.sessions.filter(salesAsked).length : 0,
       off = late.length + outs.length,
       short =
         off &&
         late.every(d => fixesFor(d).every(f => !(f.kind === 'late' && lateWant(d, f.amt, f).diff > 0))) &&
         outs.every(x => reviewDiff(x, st.allow) < 0);
-    if (!miss && !off) return null;
+    if (!miss && !off && !asks) return null;
     return {
       t:
         'Drawer: ' +
@@ -4983,6 +5190,7 @@
               ? miss + ' worked days not counted'
               : '',
           off ? off + ' count' + (off > 1 ? 's' : '') + (short ? ' short' : ' over or short') + ' past the limit' : '',
+          asks ? asks + ' cash sales fix' + (asks > 1 ? 'es' : '') + ' to OK' : '',
         ]
           .filter(Boolean)
           .join(', '),

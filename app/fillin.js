@@ -43,7 +43,7 @@
       if (r.error) x = {state:'missing', note:'Shopify isn\'t set up in the database yet. It is part of the merge-day setup.'};
       else { const st = r.data || {};
         x = st.connected ? {state:'ok', note:'Connected'+(st.shop ? ' to '+st.shop : '')+(st.orders_at ? ', sales checked '+A.fmtDate(st.orders_at) : '')+'.'}
-          : {state:'missing', note:'Not connected yet, so sales, orders and item costs stay at zero.'}; } }
+          : {state:'missing', note:A.ownStock && A.ownStock() ? 'Not connected. That is fine: sales and stock are the ones typed or rung up here.' : 'Not connected yet, so sales, orders and item costs stay at zero.'}; } }
     catch(e){ x = {state:'missing', note:'Couldn\'t check Shopify just now.'}; }
     shopCache = {at:Date.now(), x}; return x;
   }
@@ -146,7 +146,7 @@
     const ev = other ? sec.evOther : sec.ev; // wave 8 (zv315 #10): the bookstore study only for a bookstore
     const solo = !helpers().length; // wave 8 (zv315 #10): "running it yourself" lines only when nobody else is on the team
     const body = [
-      ...(solo && sec.shortSolo ? sec.shortSolo : typedReg && sec.shortOther ? sec.shortOther : sec.short).map(p => h('p',{class:'small'}, p)), // a07: the "alone" line only with no team
+      ...(solo && sec.shortSolo ? sec.shortSolo : typedReg && sec.shortOther ? sec.shortOther : sec.short).map(p => h('p',{class:'small'}, A.words && !A.words().isBook ? p.replace('46% margin is fine for books and thin for gifts.', 'A margin that is fine for one kind of business is thin for another.') : p)), // a07: the "alone" line only with no team
       good && good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
         h('table',{class:'tbl small'}, h('tbody',null, good.map(([k, v, alone]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null, alone && solo ? v+' '+alone : v)))))) : null,
       h('details',{class:'whydeep'}, h('summary',{class:'small'}, h('b',null,'Go deeper')),

@@ -79,7 +79,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/\$200\.00\s+\$50\.50\s+\$149\.50/.test(row22), '3. a day shows its cash and card (' + row22.replace(/\s+/g, ' ') + ')');
   await go('#/week/2026-12-20', 'owner'); await page.waitForTimeout(1500);
   const wk = await main();
-  ok(/How people paid this week: cash \$150\.50 · card \$349\.50 \(2 days with cash and card typed\)\./.test(wk), '3. the weekly summary says how people paid (' + ((wk.match(/How people paid[^\n]*/) || [''])[0]) + ')');
+  ok(/How people paid this week: cash \$150\.50 · card \$349\.50 \(2 days with cash or card typed\)\./.test(wk), '3. the weekly summary says how people paid (' + ((wk.match(/How people paid[^\n]*/) || [''])[0]) + ')');
 
   // ---------- 4 and 6. Time off: the note, and Undo ----------
   const tue = () => page.locator('.grid.g3 > .card').filter({ has: page.locator('h3', { hasText: /^Tue Dec 29/ }) });

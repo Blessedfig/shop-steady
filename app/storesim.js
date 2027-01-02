@@ -25,15 +25,20 @@
   };
   const NAMES = ['Doris', 'Mr. Patel', 'a dad with two kids', 'a teen in a hoodie', 'Lorraine', 'a trucker passing through', 'Pastor Jim', 'a college student', 'Mrs. Nguyen', 'a regular', 'Hank', 'a grandma'];
   const ITEMS = [['a manga volume', 11.99], ['a bookmark', 2.5], ['a used paperback', 4], ['a hardcover', 28.99], ['a puzzle', 19.99], ['a mug', 14.99], ['a card', 5.5], ['a box set', 64.99], ['a kids\' picture book', 9.99], ['a candle', 16]];
-  const TAX = 0.055;
+  // Jan 1 2027 (k09, k12): the basket is this shop's own kind of thing, and the tax is the store's own rate when it's set
+  const SHOPITEMS = [['a mug', 14.99], ['a card', 5.5], ['a candle', 16], ['a puzzle', 19.99], ['a gift bag', 3.5], ['a pair of socks', 12], ['a tote bag', 18.5], ['a small toy', 7.99]];
+  const GAMEITEMS = [['a pack of cards', 4.99], ['a set of dice', 9.99], ['a board game', 39.99], ['card sleeves', 6.5], ['a party game', 24.99], ['a pot of paint', 4.55], ['a playmat', 22], ['a puzzle', 19.99]];
+  const items = () => A.words().isBook ? ITEMS : A.suits({ only: ['games'] }) ? GAMEITEMS : SHOPITEMS;
+  const rate = () => { try { const r = A.words().isBook ? 0 : +((A.storeTax && A.storeTax()) || 0); return r > 0 && r < 20 ? r / 100 : 0.055; } catch (e) { return 0.055; } };
+  const say = t => A.words().isBook || typeof t !== 'string' ? t : A.ownWords(t.replace('a $30 art book', 'something for $30').replace('a $24 novel', 'a $24 item').replace('The spine is creased and it looks read.', 'The box is open and it looks used.').replace(/it looks read/g, 'it looks used').replace('read gets store credit', 'used gets store credit').replace('a read book', 'a used item').replace('A new publisher', 'A new vendor').replace('Skip the publisher', 'Skip the vendor').replace('you may want their books', 'you may want what they sell').replace('a complete S-211 form', 'a complete exemption form').replace(' (Wisconsin gives 90 days)', ''));
 
   // ---------- events ----------
   // A choice event: [text, points, effect on smiles, effect on money, why]. The first good answer follows the store rule.
-  const C = (id, ic, scene, opts, rule) => ({ kind: 'choice', id, ic, scene, opts, rule: rule || id });
+  const C = (id, ic, scene, opts, rule) => ({ kind: 'choice', id, ic, scene: say(scene), opts: opts.map(o => o.map(say)), rule: rule || id });
   const EVENTS = {
     sale: () => {
-      const n = 1 + Math.floor(Math.random() * 2), its = shuffle(ITEMS).slice(0, n);
-      const sub = its.reduce((s, x) => s + x[1], 0), total = cents(sub + cents(sub * TAX));
+      const n = 1 + Math.floor(Math.random() * 2), its = shuffle(items()).slice(0, n);
+      const sub = its.reduce((s, x) => s + x[1], 0), total = cents(sub + cents(sub * rate()));
       const bills = [5, 10, 20, 50, 100].filter(b => b > total);
       const given = bills.length ? pick(bills.slice(0, 2)) : Math.ceil(total);
       return { kind: 'sale', ic: '🧾', who: pick(NAMES), its, total, given };
@@ -93,6 +98,19 @@
       ['Photo the crushed box before opening, check the packing slip against what\'s inside, and note anything damaged (Report damage) so the store can claim it.', 10, 0, 0, 'Claims need photos and a slip check, and they have deadlines.'],
       ['Shelve everything quickly; the line is waiting.', 0, 0, -30, 'No count, no damage claim, and the stock numbers go wrong.'],
       ['Leave the boxes for the owner.', 5, 0, 0, 'OK if you\'re busy, but snap the crushed box now while it shows.']], 'damage'),
+    // k09, k12: a game shop's own moments (kept for that kind only, see LEVELS gev)
+    gamenight: () => C('gamenight', '🎲', 'Friday night: 24 seats, and player number 27 walks in with a friend for the tournament.', [
+      ['Say it kindly: the seats are full. Take their names for the waiting list, and show them an open table or a demo game.', 10, 5, 0, 'They stay, they play, and the seat count stays true.'],
+      ['Squeeze them in; more players is better.', 5, 2, 0, 'Kind, but rounds run late and the prizes were planned for 24.'],
+      ['"We\'re full." and back to the register.', 0, -8, 0, 'True, but they drove here. Offer the list or an open table.']], 'gamenight'),
+    openpack: () => C('openedpacks', '🃏', 'A parent brings back a box of card packs. Two packs are open. "My son already has this set."', [
+      ['Say once packs are open we can\'t take them back. Still-sealed packs: check the return rule.', 10, 2, 0, 'Nobody can tell what was in an opened pack.'],
+      ['Take it all back for a full refund.', 0, 5, -40, 'Opened packs can\'t be sold again.'],
+      ['Take it all back for store credit.', 5, 3, -20, 'Kinder than no, but the open packs are still a loss.']]),
+    sellcards: () => C('buycards', '💼', 'Someone puts a binder of cards on the counter: "What will you give me for these?"', [
+      ['Don\'t name a price. Take their name, number and photos of the best ones for the person who prices cards.', 10, 3, 0, 'The owner decides what we buy and what we pay.'],
+      ['Look one up on your phone and offer half.', 0, 2, -30, 'One wrong price on a good card costs more than a day of sales.'],
+      ['"We don\'t buy cards."', 0, -6, 0, 'The store might want them. Let the owner look.']]),
     registerdown: () => C('registerdown', '🖥️', 'The tablet freezes in the middle of a sale. A customer is waiting with cash.', [
       ['Check the plug, hold power to restart. Still down: take cash and write the sale on paper (title, price, time) to ring in later. Text the owner.', 10, 3, 0, 'Keep selling on paper; never write card numbers down.'],
       ['Close the store until it works.', 0, -10, -60, 'You lose every sale while it\'s down.'],
@@ -113,6 +131,7 @@
   };
   // Owner rules that aren't on Store rules (kept here, plain).
   const OWN = {
+    gamenight: 'Seats are limited, so the count stays true. Full? Take names for a waiting list and offer an open table.',
     bigbills: 'Mornings the drawer is short on change. Ask if they have smaller or a card, but try to make it work. Check $50s and $100s (feel, tilt, strip), and keep the bill on top until the change is counted back.',
     damage: 'Photo damage before you open the box, check the packing slip, and log it under Report damage. Claims have deadlines.',
     margin: 'Customer orders need at least 50% margin, and must be new copies (no used, overstock or remainders).',
@@ -120,15 +139,18 @@
     oddchange: 'Customers sometimes hand an odd amount (like $20.25 on a $15.25 total) so they get an even $5 or $10 back. Take it, and the register shows the even change. Odd change is OK sometimes, but keep the small bills the day needs.',
   };
   const ruleFor = id => { const r = ruleSay(id); return r.text ? r : { text: OWN[id] || '', own: false }; };
-  const AWAY = ['giftwrap', 'declined', 'holds', 'check', 'taxexempt', 'returns', 'upset', 'lostchild', 'special', 'registerdown', 'buyused'];
+  const AWAY = ['openedpacks', 'buycards', 'giftwrap', 'declined', 'holds', 'check', 'taxexempt', 'returns', 'upset', 'lostchild', 'special', 'registerdown', 'buyused'];
 
   const LEVELS = [
     { id: 1, t: 'A quiet Tuesday', ic: '☕', story: 'A slow morning to learn the counter. A few sales, a gift, a hold.', ev: ['sale', 'sale', 'giftwrap', 'hold', 'phone'] },
     { id: 2, t: 'Saturday rush', ic: '🛍️', story: 'Families, a line, and money trouble at the register.', ev: ['bigbill', 'sale', 'declined', 'odd', 'returns', 'sale', 'upset'] },
-    { id: 3, t: 'Holiday week', ic: '🎄', story: 'Teachers, gifts, a surprise delivery, and a check.', ev: ['sale', 'taxexempt', 'delivery', 'check', 'giftwrap', 'odd', 'phone', 'returns'] },
+    { id: 3, t: 'Holiday week', ic: '🎄', story: 'Teachers, gifts, a surprise delivery, and a check.', ev: ['sale', 'taxexempt', 'delivery', 'check', 'giftwrap', 'odd', 'phone', 'returns'], games: { t: 'Game night', ic: '🎲', story: 'A full tournament, a binder of cards, and a box of opened packs.', ev: ['sale', 'gamenight', 'sellcards', 'openpack', 'odd', 'bigbill', 'phone', 'sale'] } },
     { id: 4, t: 'The owner is away', ic: '🧭', story: 'You run it alone. Each call to the owner costs points, so lean on the store\'s rules.', ev: ['sale', 'registerdown', 'lostchild', 'buyused', 'declined', 'hold', 'odd', 'upset'], alone: true },
     { id: 5, t: 'Owner for a day', ic: '🗝️', story: 'Your turn to make the owner\'s calls: margins, vendors, and the counter still needs you.', ev: ['margin', 'vendor', 'sale', 'returns', 'check', 'delivery'] },
   ];
+  // a kind's own version of a day (k12: no game night in a game shop's pretend week)
+  LEVELS.forEach(L => { if (!L.games) return; const own = Object.assign({}, L); ['t', 'ic', 'story', 'ev'].forEach(k => Object.defineProperty(L, k, { enumerable: true, get: () => (A.suits({ only: ['games'] }) ? L.games[k] : own[k]) })); });
+  const evOf = L => (A.words().isBook ? L.ev : L.ev.filter(k => k !== 'buyused')); // buying used books is a bookstore's moment
   const stars = pct => pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
   const unlocked = (save, id) => id === 1 || ((save.best || {})[id - 1] || {}).stars >= 2;
 
@@ -150,7 +172,7 @@
   }
 
   function start(L) {
-    G = { L: L.id, i: 0, ev: L.ev.map(k => EVENTS[k]()), pts: 0, max: L.ev.length * 10, smiles: 60, money: 0, calls: 0, log: [], done: false, answered: false };
+    G = { L: L.id, i: 0, ev: evOf(L).map(k => EVENTS[k]()), pts: 0, max: evOf(L).length * 10, smiles: 60, money: 0, calls: 0, log: [], done: false, answered: false };
   }
 
   function play(v, L) {
@@ -180,7 +202,7 @@
       const sub = e.its.reduce((s, x) => s + x[1], 0), total = e.total;
       const right = A.changeFor ? A.changeFor(total, e.given) : { change: cents(e.given - total), parts: [], steps: [] };
       add(h('p', null, e.ic + ' ' + cap(e.who) + ' buys ' + e.its.map(x => x[0] + ' (' + money(x[1]) + ')').join(' and ') + '.'),
-        e.noTax ? null : h('p', { class: 'small muted' }, 'The register adds 5.5% tax: ' + money(sub) + ' + ' + money(cents(sub * TAX)) + '.'),
+        e.noTax ? null : h('p', { class: 'small muted' }, 'The register adds ' + cents(rate() * 100) + '% tax: ' + money(sub) + ' + ' + money(cents(sub * rate())) + '.'),
         h('p', null, 'Total ', h('b', null, money(total)), '. They hand you ', h('b', null, money(e.given)), '.' + (e.odd ? ' (Odd amount!)' : '')));
       const inp = h('input', { type: 'number', step: '0.01', min: '0', inputmode: 'decimal', 'aria-label': 'Change to give back', placeholder: '0.00' });
       add(h('label', null, 'How much change do you give back? ', inp),
@@ -249,5 +271,8 @@
   if (A.addScreenTips) A.addScreenTips({ sim: 'A pretend day at your store. Pick what you\'d do; each answer shows the store\'s rule. Made-up money: nothing real changes.' });
   if (window.SSWhy) Object.assign(SSWhy.screens, { sim: ['Practising the awkward moments on a pretend day means the real ones feel familiar, and the store\'s rules stick because you used them.', 'training'] });
   if (window.SSBasicsData) SSBasicsData.learnAt = Object.assign(SSBasicsData.learnAt || {}, { sim: ['skills'] });
+  // A pretend day behind a shop's counter: a food counter, a service or a crew on the road has another day, so it waits
+  // there unless the owner turns it on.
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.fam !== 'shop') t.hideViews = (t.hideViews || []).concat('sim'); });
   A.storeSim = { LEVELS, EVENTS, ruleFor, stars, cur: () => G };
 })();

@@ -2395,7 +2395,9 @@
       { class: 'small muted' },
       c.shopOn
         ? 'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, used instead of Synced. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'
-        : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your register or pad, for months with no days typed. It is used first.",
+        : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your " +
+            (A.noCounter && A.noCounter() ? 'invoices' : 'register') +
+            ' or pad, for months with no days typed. It is used first.',
     );
     const cd = h(
       'div',
@@ -2815,7 +2817,8 @@
           { class: 'small muted' },
           c.shopOn
             ? 'The app records the stock value from Shopify at the end of every month by itself. A physical count around Dec 31 is best: type its total at cost here and it is used instead.'
-            : 'With no Shopify, nothing records the stock by itself. 1. Count the shelves around Dec 31. 2. Add up the cost of what you counted. 3. Type that total here.',
+            : (A.noCounter && A.noCounter() ? 'Only if you keep things to sell. ' : '') +
+                'With no Shopify, nothing records the stock by itself. 1. Count the shelves around Dec 31. 2. Add up the cost of what you counted. 3. Type that total here.',
         ),
       ),
     );
@@ -4314,7 +4317,13 @@
             'label',
             { class: 'f' },
             'What it paid for (optional)',
-            h('input', { type: 'text', name: 'use', maxlength: '120', placeholder: 'Holiday stock, shelving, roof' }),
+            h('input', {
+              type: 'text',
+              name: 'use',
+              maxlength: '120',
+              placeholder:
+                A.noCounter && A.noCounter() ? 'A van, equipment, a slow month' : 'Holiday stock, shelving, roof',
+            }),
           ),
           h(
             'p',
@@ -4990,7 +4999,7 @@
               '.'
             : supSay() + '. Next estimated tax is due ' + when + '.'
         : amount == null
-          ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
+          ? 'Next estimated tax is due ' + when + '. Add your ' + c.y + ' sales to see how much.'
           : amount > 0 && !opened && askOpen.length
             ? gapSay +
               'Next payment: about ' +

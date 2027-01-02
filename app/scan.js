@@ -716,9 +716,11 @@
             'li',
             null,
             h('b', null, "Customer wants…, Special order, We're out of…: "),
-            'the scan fills in the title and ISBN.',
+            A.words().isBook ? 'the scan fills in the title and ISBN.' : 'the scan fills in what it is and its code.',
           ),
-          h('li', null, h('b', null, 'Title search: '), 'searches every vendor for that ISBN.'),
+          A.words().isBook
+            ? h('li', null, h('b', null, 'Title search: '), 'searches every vendor for that ISBN.')
+            : null,
           h(
             'li',
             null,
@@ -831,7 +833,9 @@
         h(
           'p',
           { class: 'small muted' },
-          'Any scanner with Bluetooth HID (keyboard) or USB keyboard mode works. Books need a 1D (linear) scanner at minimum; a 2D one also reads QR codes. These are known good:',
+          'Any scanner with Bluetooth HID (keyboard) or USB keyboard mode works. ' +
+            (A.words().isBook ? 'Books need' : 'Product barcodes need') +
+            ' a 1D (linear) scanner at minimum; a 2D one also reads QR codes. These are known good:',
         ),
         h(
           'div',

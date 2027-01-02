@@ -52,12 +52,14 @@
       return h('label',{class:'f'}, label, inp, hint ? h('span',{class:'small muted'}, hint) : null); };
     const out = h('div',{class:'sec-out', 'aria-live':'polite'});
     const v = k => +(m[k] != null ? m[k] : DEF[k]);
+    // k10 (Jan 2027): a made-up $150,000 read as this store's own loss. Until the numbers are the store's, it says example.
+    const ex = () => [['sales', 'sales'], ['gm', 'gross margin'], ['net', 'profit margin']].filter(([k]) => m[k] == null).map(x => x[1]);
     const DEF = {sales:150000, rate:1.5, gm:45, net:5};
     function draw(){
       const sales = v('sales'), rate = v('rate') / 100, gm = v('gm') / 100, net = v('net') / 100;
       const retail = sales * rate, cost = retail * (1 - gm), need = net > 0 ? cost / net : null;
       const w = E() && E().worth ? (E().worth(sales).find(x => x.m.id === 'shrink') || null) : null;
-      out.replaceChildren(
+      out.replaceChildren(ex().length ? h('p',{class:'msg warn secex'}, h('b',null, 'Example numbers. '), 'Not your store\'s yet: '+ex().join(', ')+'. Type yours above.') : '',
         h('div',{class:'sec-nums'},
           h('div',null, h('b',null, usd(retail)), h('span',{class:'small muted'}, ' missing a year, at shelf price')),
           h('div',null, h('b',null, usd(cost)), h('span',{class:'small muted'}, ' what you paid for it: straight out of profit')),
@@ -75,24 +77,30 @@
     draw();
     // Fill sales and margin from How you compare once, if the owner hasn't typed them.
     if (m.sales == null && A.compare && A.compare.gather){
-      A.compare.gather(new Date().getFullYear()).then(g => { if (!g || !g.sales || mine().sales != null) return;
-        m.sales = Math.round(g.sales); if (g.gm && m.gm == null) m.gm = Math.round(g.gm); m.salesFrom = g.sample ? 'Sample store numbers (demo).' : 'From How you compare (' + ((g.so.sales || {}).from || 'your sales') + ').';
+      // k10: early in the year "this year" is empty, so the last full year comes first until April
+      const d = new Date(), y = d.getFullYear(), years = d.getMonth() < 3 ? [y - 1, y] : [y, y - 1], g1 = yr => A.compare.gather(yr).catch(() => null);
+      g1(years[0]).then(g => g && g.sales ? g : g1(years[1])).then(g => { if (!g || !g.sales || mine().sales != null) return;
+        m.sales = Math.round(g.sales); if (g.gm && m.gm == null) m.gm = Math.round(g.gm); if (g.net > 0 && m.net == null) m.net = Math.round(g.net * 10) / 10; m.salesFrom = g.sample ? 'Sample store numbers (demo).' : 'From How you compare, '+(g.y || '')+' (' + ((g.so.sales || {}).from || 'your sales') + ').';
         A.save(true); if (location.hash === '#/security') A.route(); }).catch(() => {});
     }
-    return part('cost', '💸', 'What theft costs you', 'A missing book costs what you paid for it, and that comes straight out of profit. This shows how many extra sales it takes to earn it back.', box, {open:true});
+    return part('cost', '💸', 'What theft costs you', 'A missing '+(A.words().isBook ? 'book' : 'item')+' costs what you paid for it, and that comes straight out of profit. This shows how many extra sales it takes to earn it back.', box, {open:true});
   }
 
+  // What walks out of this kind of store, where the text names manga and art books (k10: singles and sealed boxes).
+  const HOT = {games:'single cards, sealed boxes, miniatures and paints. Lock the singles case and keep sealed boxes behind the counter.', food:'gift cards, bagged coffee, bottled drinks, the tip jar.', retail:'small costly things near the door, and gift cards.', services:'retail products by the desk, and gift cards.'};
+  const hot = () => HOT[A.site().type] || HOT[A.words().kind] || HOT.retail;
+  const hotSay = t => A.words().isBook ? t : String(t).replace(/Our read for a bookstore: .*$/, () => 'Our read for a store like yours: ' + hot()).replace(/^Manga sets, art books, gift cards: whatever your counts say goes missing\.$/, () => 'Likely ' + hot() + ' Go by what your counts say goes missing.');
   // ---------- 2. Your camera plan ----------
   function planCard(){
-    const m = mine(), done = D.places.filter(p => m.placed[p.id]).length;
-    const list = h('ul',{class:'sec-plan'}, D.places.map(p => {
+    const m = mine(), places = A.noCounter && A.noCounter() ? D.places.filter(p => !['register', 'blind', 'hot'].includes(p.id)) : D.places, done = places.filter(p => m.placed[p.id]).length; // round 3: no counter, no shelves
+    const list = h('ul',{class:'sec-plan'}, places.map(p => {
       const cb = h('input',{type:'checkbox', checked:!!m.placed[p.id], 'aria-label':p.t});
       cb.addEventListener('change', () => { m.placed[p.id] = cb.checked ? new Date().toISOString().slice(0, 10) : null; if (!cb.checked) delete m.placed[p.id]; A.save(true); A.route(); });
-      return h('li',null, h('label',null, cb, ' ', h('b',null, p.t)), expert() ? null : h('div',{class:'small muted'}, p.why, chips(p.ids)));
+      return h('li',null, h('label',null, cb, ' ', h('b',null, p.t)), expert() ? null : h('div',{class:'small muted'}, hotSay(p.why), chips(p.ids)));
     }));
     const never = h('div',{class:'sec-never'}, h('p',null, h('b',null,'🚫 Never point a camera at:')), h('ul',{class:'small'}, D.never.map(n => h('li',null,n))));
     return part('plan', '📹', 'Your camera plan', 'Tick each spot once a camera covers it. Door first; if you can afford only one camera, that\'s the one.',
-      [list, never, h('p',{class:'small'}, h('a',{href:'#/lesson/cameras'}, '🎓 Cameras that actually help'), ' (4 minutes)')], {open:true, sub:done + ' of ' + D.places.length + ' covered'});
+      [list, never, h('p',{class:'small'}, h('a',{href:'#/lesson/cameras'}, '🎓 Cameras that actually help'), ' (4 minutes)')], {open:true, sub:done + ' of ' + places.length + ' covered'});
   }
 
   // ---------- 3. Trends ----------
@@ -116,7 +124,7 @@
 
   // ---------- 5. What raises or lowers theft ----------
   function factorsCard(){
-    const col = dir => D.factors.filter(f => f.dir === dir).map(f => h('li',null, h('b',null, f.t), expert() ? chips(f.ids) : [h('br'), h('span',{class:'small'}, f.p), chips(f.ids)]));
+    const col = dir => D.factors.filter(f => f.dir === dir).map(f => h('li',null, h('b',null, f.t), expert() ? chips(f.ids) : [h('br'), h('span',{class:'small'}, hotSay(f.p)), chips(f.ids)]));
     return part('factors', '⚖️', 'What raises theft, and what lowers it', 'What a store sells and how it\'s laid out matter more than who walks in.',
       [h('div',{class:'sec-two'},
         h('div',null, h('p',null, h('b',null,'⬆️ Raises it')), h('ul',{class:'small'}, col('up'))),

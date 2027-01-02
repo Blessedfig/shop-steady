@@ -128,11 +128,14 @@
       'Not a discipline rule.'],
     // Dec 18 2026 (real counter mistake, no names): money taken for a book under a short name, never ordered, and a date promised.
     ['paidorder', 'Money', 'Taking money for a book we\'ll order: 1. Ring it up with the full title and ISBN, never a nickname or "custom sale" alone, and put their name and phone on the sale. If they say "two more" or "a book for dad", get the titles before they leave. 2. Before they leave, save it in the app (Order a book, with the amount in Deposit taken) so it shows as paid. 3. Don\'t promise a day until it\'s ordered. Say: "I\'ll text you the day it ships." 4. It gets ordered the same day, used copies above all: a used copy left in a basket or saved for later can sell to someone else overnight. 5. Check out one customer\'s books at a time, and clear the basket of anything else first, so nobody\'s order gets mixed in or left behind. A paid order that isn\'t ordered turns red on Are my orders all in?',
-    // Dec 22 2026 counter lesson: an ordered book arrived and nobody knew who it was for (rung up under a nickname), and
-    // another customer's delivered book couldn't be found in the store, so it had to be ordered again.
-    ['orderin', 'Money', 'A customer\'s ordered book came in: 1. Find who it\'s for: search the title in Are my orders all in? or Who\'s this?, never guess from the register. 2. Put it on the hold shelf behind the counter by last name, with a slip: name, phone, paid or still owes, today\'s date. 3. Mark it Arrived in the app and text them. 4. Can\'t tell who it\'s for? Hold shelf with a "Who is this for?" slip, and tell the owner today. A book that isn\'t on the hold shelf with a slip gets lost or sold.'],
       'You never have to remember it: the app does, and it nags until it\'s ordered.',
       'A paid order that never gets placed costs a customer\'s trust, often right before a holiday.',
+      'Not a discipline rule.'],
+    // Dec 22 2026 counter lesson: an ordered book arrived and nobody knew who it was for (rung up under a nickname), and
+    // another customer's delivered book couldn't be found in the store, so it had to be ordered again.
+    ['orderin', 'Money', 'A customer\'s ordered book came in: 1. Find who it\'s for: search the title in Are my orders all in? or Who\'s this?, never guess from the register. 2. Put it on the hold shelf behind the counter by last name, with a slip: name, phone, paid or still owes, today\'s date. 3. Mark it Arrived in the app and text them. 4. Can\'t tell who it\'s for? Hold shelf with a "Who is this for?" slip, and tell the owner today. A book that isn\'t on the hold shelf with a slip gets lost or sold.',
+      'The slip answers "whose is this?", so you never have to guess.',
+      'A book that came in and can\'t be found has to be bought twice.',
       'Not a discipline rule.'],
     ['giftcard', 'Money', 'A customer asks what\'s left on a gift card, or wants to use one: 1. Ask when they got it and how much it was for. 2. Look for that sale in the register\'s order history (search by date, amount or name). Gift cards may be rung up as a custom item there. 3. Found it and no later use: that\'s the amount. 4. Not sure what\'s left: don\'t guess. Take their name, number and the card\'s last 4 digits (if it has a number), and say: "I\'ll check with the owner and call you." Then tell the owner. 5. Using it today: write down the card, the amount used and the date, and tell the owner.',
       'Showing the screen answers it without any back and forth.',
@@ -269,6 +272,74 @@
 
   // What staff ask while the owner is away. kind: limit (owner sets a number), rule (a house rule answers it),
   // ask (goes to the person in charge), emergency (call order). lim: the limit key in away settings.
+  // Round k1 (Jan 2027, a coffee shop, a cleaning business and a game shop tried the app): starter answers for the moments a
+  // bookstore never has. Same shape as RULES, plus [6] who they suit (A.suits). Starters: the owner keeps, changes or
+  // drops each one in Store rules. 'nocounter' = the work is at the customer's place.
+  // Food facts checked Jan 1 2027. Cooler 41°F or below (3-501.16) and what a food worker reports (2-201.11: vomiting,
+  // diarrhea, jaundice, sore throat with fever, an open infected cut): FDA Food Code 2022, fda.gov/media/184685/download.
+  // Throw out after 4 hours above 40°F: fda.gov, Food and Water Safety During Power Outages and Floods. Home 48 hours
+  // after symptoms stop: CDC, Norovirus Facts for Food Workers. The nine big allergens: FDA, Food Allergies (FASTER Act).
+  const FOOD = {only:['cafe']}, OUT = {only:['nocounter']}, GAMES = {only:['games']};
+  // One rule for a cooler that is too warm: Need a decision? and the fridge step on the checklist (shifts.js) say the same.
+  const WARM = ['Shut the door. Check the cooler is on, and check again with a second thermometer.', 'Write down the time and the temperature.',
+    'Don\'t serve what is inside. Move it to a cooler that works, or onto ice.', 'Warm for 4 hours or more, or nobody knows how long? Throw it out. Never taste it to check.',
+    'Tell the manager or the owner now. Take a new reading once it is fixed.'];
+  const numbered = L => L.map((t, i) => (i + 1)+'. '+t).join(' ');
+  const SHOPS = {not:['bookstore']};
+  const KIND_RULES = [
+    ['latestaff', 'Hours', 'Someone on the team is late or didn\'t show: 1. Call them, then text. Are they OK? 2. Coming late? Get the time they will be here, and tell who is waiting to go home. 3. Not coming, or no answer after 15 minutes? See who could cover, and ask them. 4. Nobody can? Ask the manager or the owner about opening late or doing less.',
+      'You have one thing to do at a time, and it isn\'t yours to fix alone.', 'A call first finds the real problem. Most late people are on their way.', 'Late once with a call: nothing. Again and again: a coaching talk.', null, SHOPS],
+    // Jan 1 2027 (k07, k11): starters for the owner to confirm
+    ['cancelvisit', 'Customers', 'A customer cancels or skips a visit: 1. Say: "Thanks for telling me. No problem." Don\'t argue. 2. Ask one thing: "Would another day this week work?" Write down the new day. 3. They cancel for good? Ask what we could do better, and thank them. 4. Call or text the manager now, so nobody drives there. 5. A fee is the owner\'s call. Don\'t name one. 6. They paid ahead? Move it to the new day, or use A customer wants a refund.',
+      'You have the words, and you don\'t have to talk about money.', 'A kind answer keeps them as a customer. Most people who skip come back.', 'Not telling anyone about a cancelled visit: a reminder.', null, OUT],
+    ['cheating', 'Customers', 'Someone says a player cheats, or they argue about a rule: 1. Stop the game for a minute. "Cards down, please. Let me help." 2. Hear each player alone, away from the table. 3. A rules question? Read the card or the printed rules out loud. The person who runs the event decides, and that is final. 4. Can\'t prove it? Don\'t call anyone a cheater. Say you will watch the next game, and do it. 5. You saw it yourself? The person who runs the event decides if they are out for today. Say it quietly, not in front of everyone. 6. Write down who, what and when. Shouting, pushing or threats? Use Trouble between players at a table, or call 911.',
+      'You don\'t have to know every rule or decide who is lying.', 'Players come back when they see it was fair.', 'Not a discipline rule.', null, GAMES],
+    ['tabletrouble', 'Safety', 'Trouble between players at a table: 1. Someone is scared, grabbed or threatened? Call 911. 2. Go over and say: "Hey, we keep it friendly here. Please stop." 3. Ask the other player, away from the table: "Are you OK?" Offer another seat. 4. It keeps going? Say: "You need to leave for today." 5. They won\'t go, or you don\'t feel safe? Get the manager or the owner. 6. Write down what was said and who saw it.',
+      'You don\'t have to decide who is right. You only have to stop it.', 'One player who makes others uneasy empties a table. People come back where it feels safe.', 'Not a discipline rule.', null, GAMES],
+    ['openplay', 'Customers', 'Can they play here, and is there a table fee? 1. The owner sets this. Don\'t guess a price. 2. Ask who is in charge today, or tap I need the owner. 3. Say: "Let me check for you. We\'d love to have you play here." 4. Is an event on tonight? Its tables are for the people signed up.',
+      'You never have to make up a fee or a rule at the counter.', 'One clear answer keeps the tables fair for everyone.', 'Not a discipline rule.', null, GAMES],
+    ['allergy', 'Safety', 'An allergy question, never guess: 1. Say: "Let me check that for you." 2. Read the label or the recipe, every ingredient. The big nine: milk, eggs, fish, shellfish, tree nuts, peanuts, wheat, soy and sesame. 3. Tell them our tools and counters are shared, so a trace can get in. 4. Can\'t find it in writing? Say: "I can\'t be sure, so I wouldn\'t risk it." 5. Someone is reacting (swelling, hives, trouble breathing)? Call 911 now.',
+      'You never have to remember what is in everything. "I can\'t be sure" is a good answer.', 'A wrong guess can put someone in the hospital.', 'Guessing about an allergy: a talk the same day.', null, FOOD],
+    ['foodsick', 'Safety', 'Someone says our food or drink made them sick: 1. Very sick right now? Call 911. 2. Say: "I\'m so sorry. Thank you for telling me." Don\'t argue, and don\'t say what caused it. 3. On paper, write what they had, the day and time, and their name and number. 4. Stop selling that item. Keep what is left, covered and marked "do not use". 5. Tell the manager or the owner right away. They decide about calling the health department.',
+      'You have kind words ready and don\'t have to decide who is right.', 'Acting fast can stop the next person getting sick.', 'Not a discipline rule.', null, FOOD],
+    ['coolwarm', 'Safety', 'The cooler is above 41°F: '+numbered(WARM),
+      'You don\'t have to judge food by its look or smell.', 'Food that got too warm can make people sick and still look fine.', 'Hiding a warm cooler: a written warning. Reporting one: thank you.', null, FOOD],
+    ['wrongorder', 'Customers', 'A cold or wrong drink or plate: 1. Say: "I\'m sorry. I\'ll make you a new one right now." 2. Make it again, free, the way they asked. 3. They want their money back instead? Refund it the way they paid (A customer wants a refund shows your limit). 4. Throw the old one away. Never serve it again or put it back in stock.',
+      'You can fix it on the spot without asking.', 'A new drink costs little. A customer who doesn\'t come back costs a lot.', 'Not a discipline rule.', null, FOOD],
+    ['unsafe', 'Safety', 'You feel unsafe in a home or on a job: 1. Leave now. Leave the tools behind. You don\'t need a reason. 2. In danger, or someone won\'t let you go? Call 911. 3. Get to your car or a place with people, and lock the doors. 4. Call the manager or the owner. 5. Don\'t go back in, not even for the tools.',
+      'Your safety comes before any job. Nobody is in trouble for leaving.', 'Tools and jobs can be replaced.', 'Not a discipline rule.', null, OUT],
+    ['brokehome', 'Customers', 'We broke something at a customer\'s place: 1. Anyone hurt? Help them first. 2. Stop, and take a photo before you move anything. 3. Keep the pieces. Don\'t hide it. 4. Call the manager or the owner before you leave. 5. Tell the customer the same day: "I\'m sorry, this broke while we were working. The owner will call you today." Don\'t promise an amount or offer your own money.',
+      'Saying it right away keeps an accident an accident.', 'Customers forgive a broken vase. They don\'t forgive finding it later.', 'An accident you told us about: nothing happens. Hiding it: a written warning.', null, OUT],
+    ['lockedout', 'Customers', 'Nobody is home, or you can\'t get in: 1. Check the address, the day and the time. 2. Knock, then call and text the customer. 3. Tell the manager. 4. Wait 15 minutes where you can see the door. 5. Don\'t try windows or other doors. 6. Still nobody? Take a photo of the front door and ask the manager if you go to the next job.',
+      'You know how long to wait, and the visit is on record.', 'A photo and a text settle it if the customer says nobody came.', 'Not a discipline rule.', null, OUT],
+    ['runlate', 'Customers', 'Running late to a job: 1. Text the customer before the start time, not after. 2. Say: "Hi, we\'re running late today. We\'ll be there by ___. Is that still OK?" 3. It isn\'t OK? Offer another time. 4. Tell the manager. The next job today may need a text too.',
+      'A text first means no angry face at the door.', 'People plan around us. A heads-up keeps them.', 'Late with no text, again and again: a coaching talk.', null, OUT],
+    ['extrawork', 'Customers', 'The customer asks for extra work: 1. Say: "Happy to help. Let me check the time and the price." 2. Text the manager what they want. 3. Price and time agreed by text? Do it, and write it down. 4. No answer, or no time? Finish the work on the list. Say the manager will call about the rest.',
+      'You never have to make up a price or say no by yourself.', 'Extra work nobody priced is work nobody gets paid for.', 'A reminder the first time.', null, OUT],
+    ['missed', 'Customers', 'We missed something, or they aren\'t happy with the work: 1. Say: "I\'m sorry we missed that. We\'ll make it right." 2. Ask what was missed, and for a photo. 3. Still there? Fix it before you leave. 4. Already gone? Tell the manager, and offer the soonest time to come back. 5. No charge for fixing it. They want money back? Use A customer wants a refund.',
+      'You have a clear way to fix it, so it stays small.', 'Going back once is cheaper than losing a regular.', 'A miss you fix: nothing happens. The same miss again and again: a coaching talk.', null, OUT],
+    // Jan 1 2027 (k06): the keys people give us. Starter for the owner to confirm: safest default, no codes typed in the app.
+    ['homekeys', 'Safety', 'Customers\' house keys: 1. Every key has a number tag. Never a name or an address. 2. The list of which number is whose stays with the owner. 3. Write your name and the time when you take a key, and again when you bring it back the same day. 4. Keys stay on you or locked up, never in the car overnight. 5. Lost one? Call the owner now, not tonight. The owner calls the customer and pays for the lock if they want it changed.',
+      'If a key goes missing, the sheet shows you handed yours back.', 'A lost key with no address on it opens nothing.', 'A lost key you report right away: nothing happens. Hiding it: a written warning.', null, OUT],
+    ['openedpacks', 'Returns', 'Opened packs or boxes coming back: 1. Opened card packs, booster boxes and blind boxes don\'t come back. Nobody can tell what was inside. 2. Say: "I\'m sorry, once a pack is open we can\'t take it back." 3. Pieces missing, or damaged from the factory? Take a photo, their name and number. The owner asks the maker. 4. Still sealed? Use A customer wants a refund. 5. They push back? Tap I need the owner.',
+      'The same answer for everyone, so it isn\'t you against them.', 'An opened pack can\'t be sold again.', 'A reminder the first time.', null, GAMES],
+    ['buycards', 'Stock', 'Someone wants to sell or trade cards or games: 1. Don\'t name a price. The owner decides what we buy and what we pay. 2. Say: "Thanks for bringing these in. Let me get your number, and the person who prices them will call you." 3. Take their name, number and photos of the best ones. 4. Don\'t keep their cards, and don\'t pay from the drawer, unless the owner\'s rule says so.',
+      'You never have to guess what a card is worth.', 'One wrong price on a good card costs more than a day of sales.', 'Buying without an OK: a talk the same day.', null, GAMES],
+    ['deposit', 'Money', 'A deposit or a preorder: 1. Write down the item, their name and number, the price, what they paid and what is left. 2. It came in? Find the paper or the order first, then ring up only what is left. 3. Never promise a date. Release days move. 4. They want the deposit back? Ask the owner first.',
+      'The paper answers "what did I pay?", not your memory.', 'A deposit is the customer\'s money until they have the item.', 'A deposit not written down: a coaching talk.', null, GAMES]];
+  // The same rule in other words where the starter would be wrong for that kind.
+  const KIND_TEXT = [['returns', FOOD, 'Food and drinks don\'t come back. Cold, wrong or not good? Make it again, free, or give the money back the way they paid. Unopened beans, mugs or gift items: a full refund within 30 days. Never put food or drink back in stock.'], ['callin', FOOD, 'If you\'re sick, call or text the person in charge as early as you can, 2 hours before your shift if possible. Tell the manager, in private, if you have any of these: throwing up, diarrhea, yellow skin or eyes, a sore throat with a fever, or an open infected cut. You can\'t work around food with those. After throwing up or diarrhea, stay home until it has been gone for 48 hours. Anything else: no need to give a medical reason.']];
+  // k3 (k02, k04, k05): no wet books in a cafe, and a cleaning customer who pays by check is not at a counter
+  KIND_TEXT.push(['spill', FOOD, 'Something spilled (a drink, milk or water): 1. Hot drink? Check nobody is burned first (Someone got hurt). 2. Put the wet floor sign or a chair on the spot so nobody slips, or stand by it. 3. Broken cup or glass? Sweep it up with a broom and dustpan, never with your hands. 4. Wipe the floor until it is dry. Use the floor mop, not a counter cloth. 5. It touched food or clean cups? Throw the food out, and wash the cups. 6. A customer\'s drink? Be kind, and make a new one free. A leak from the ceiling or a pipe, or water near outlets or cords? Keep people away from it and call or text the owner now.'],
+    ['spill', GAMES, 'Something spilled (a drink or water) on a table, the floor or the games: 1. Hot drink? Check nobody is burned first (Someone got hurt). 2. Put a sign or a chair on the wet spot so nobody slips, or stand by it. 3. Lift dry cards and games away from it first. Ask before you touch a player\'s own cards. 4. Wipe the table and the floor dry. 5. Wet boxes or cards: blot with paper towels, don\'t rub. Don\'t put them back on the shelf. 6. A customer spilled it? Be kind, and don\'t charge them unless the owner\'s rule says so. 7. Write down what got wet. A leak from the ceiling or a pipe, or water near outlets or cords? Keep people away from it and call or text the owner now.'],
+    // a check for more than the bill, with "send me the rest back", is a known scam: consumer.ftc.gov/articles/how-spot-avoid-and-report-fake-check-scams
+    ['check', OUT, 'A customer pays by check: 1. It should say the business name, today\'s date, and the right amount in numbers and in words. And it is signed. 2. It is for more than the bill? Don\'t take it, and never give money back from it. That is a common trick. 3. Write the house or the invoice number on the back. 4. Put it in an envelope, not loose in the car. Say thank you, and that a receipt is coming. 5. Hand it to the owner the same day, or put it where the owner told you to.']);
+  // In a stranger's house "the back" is the wrong way to go (k08).
+  { const r = RULES.find(x => x[0] === 'rudeme'); KIND_TEXT.push(['rudeme', OUT, r[2].replace('Walk away to the back if you need to, and call', 'Go outside or to your car if you need to, then call')]); }
+  const fits = x => !x || !window.SSApp || !window.SSApp.suits || window.SSApp.suits(x);
+  // The rules that suit this kind of business. A bookstore gets exactly RULES.
+  const rulesNow = () => RULES.map(r => { const o = KIND_TEXT.find(x => x[0] === r[0] && window.SSApp && fits(x[1])); return o ? r.slice(0, 2).concat(o[2], r.slice(3)) : r; })
+    .concat(window.SSApp && window.SSApp.suits ? KIND_RULES.filter(r => fits(r[7])).map(r => r.slice(0, 6)) : []);
   const SITUATIONS = [
     ['refund', '🧾', 'A customer wants a refund or return', 'limit', 'refund', 'Refunds and returns up to (with or without a receipt)'],
     ['discount', '🏷️', 'A customer wants a discount', 'limit', 'discount', 'Discounts up to (%)'],
@@ -322,16 +393,51 @@
     ['pets', '🐕', 'A customer wants to bring a dog or pet in', 'rule', 'pets', ''],
     ['ownerphone', '📵', 'A customer wants the owner\'s cell number', 'rule', 'ownerphone', ''],
     ['online', '💬', 'A Facebook or website message (in stock? a hold?)', 'rule', 'online', ''],
+    // Round k1: one kind only ([6], A.suits)
+    ['allergy', '🥜', 'An allergy question', 'rule', 'allergy', '', FOOD],
+    ['foodsick', '🤢', 'Our food or drink made someone sick', 'rule', 'foodsick', '', FOOD],
+    ['coolwarm', '🌡️', 'The cooler is too warm (above 41°F)', 'rule', 'coolwarm', '', FOOD],
+    ['wrongorder', '🥤', 'A cold or wrong drink or plate', 'rule', 'wrongorder', '', FOOD],
+    ['unsafe', '🛑', 'I feel unsafe here', 'rule', 'unsafe', '', OUT],
+    ['brokehome', '🏺', 'We broke something at a customer\'s place', 'rule', 'brokehome', '', OUT],
+    ['lockedout', '🚪', 'Nobody is home, or I can\'t get in', 'rule', 'lockedout', '', OUT],
+    ['runlate', '⏰', 'We\'re running late to a job', 'rule', 'runlate', '', OUT],
+    ['extrawork', '➕', 'They asked for extra work', 'rule', 'extrawork', '', OUT],
+    ['missed', '🔁', 'We missed something, or they aren\'t happy', 'rule', 'missed', '', OUT],
+    ['openedpacks', '📦', 'Opened packs coming back', 'rule', 'openedpacks', '', GAMES],
+    ['buycards', '🃏', 'Someone wants to sell or trade cards', 'rule', 'buycards', '', GAMES],
+    ['deposit', '💵', 'A deposit or a preorder', 'rule', 'deposit', '', GAMES],
+    ['latestaff', '⏰', 'Someone is late or didn\'t show', 'rule', 'latestaff', '', SHOPS],
+    ['cancelvisit', '📅', 'A customer cancels or skips a visit', 'rule', 'cancelvisit', '', OUT],
+    ['cheating', '🃏', 'Cheating, or an argument about the rules', 'rule', 'cheating', '', GAMES],
+    ['tabletrouble', '🎲', 'Trouble between players at a table', 'rule', 'tabletrouble', '', GAMES],
+    ['openplay', '🪑', 'Can they play here? Is there a table fee?', 'rule', 'openplay', '', GAMES],
     ['other', '❓', 'Something else', 'other', '', '']];
+  // The same topic with this kind's own things in the title, and no stack of books on a muffin order.
+  const SIT_TEXT = [['supplies', FOOD, '🛒', 'We ran out of supplies (cups, lids, milk, sanitizer)'], ['supplies', OUT, '🛒', 'We ran out of supplies (cloths, bags, cleaner)'],
+    ['supplies', GAMES, '🛒', 'We ran out of supplies (bags, sleeves, receipt paper)'], ['special', SHOPS, '📦', null]];
+  const sitsNow = () => window.SSApp && window.SSApp.suits ? SITUATIONS.map(s => { const o = SIT_TEXT.find(x => x[0] === s[0] && fits(x[1])); return o ? [s[0], o[2], o[3] || s[2]].concat(s.slice(3)) : s; }) : SITUATIONS;
+  // Topics that don't fit a kind (the owner's own rule for one brings it back). Nothing here hides one from a bookstore.
+  const SIT_NOT = {not:['bookstore']}, SIT_HIDE = [
+    [SIT_NOT, ['buyused', 'paidorder', 'orderin', 'group', 'agecontent']],
+    [FOOD, ['bathroom', 'webreturn', 'special', 'holds', 'giftwrap', 'pricetag']],
+    [OUT, ['uncomfortable', 'broke', 'lockout', 'building', 'faint', 'special', 'whereorder', 'webreturn', 'pickupother', 'holds', 'bathroom', 'registerdown', 'pricetag', 'lowchange',
+      'wrongchange', 'money', 'giftwrap', 'giftcard', 'coupon', 'cod', 'theft', 'lostchild', 'pets', 'filming', 'favor', 'notours', 'spill', 'online', 'vendor', 'weather', 'taxexempt']]];
+  // The 8 a person reaches for most, first; the rest fold under "All the others" (a bookstore keeps its one list).
+  const SIT_TOP = [[FOOD, ['allergy', 'wrongorder', 'refund', 'foodsick', 'coolwarm', 'sick', 'upset', 'hurt']],
+    [OUT, ['unsafe', 'brokehome', 'lockedout', 'runlate', 'extrawork', 'missed', 'sick', 'hurt']],
+    [GAMES, ['refund', 'openedpacks', 'buycards', 'deposit', 'discount', 'upset', 'sick', 'hurt']],
+    [SIT_NOT, ['refund', 'discount', 'upset', 'rudeme', 'sick', 'registerdown', 'money', 'hurt']]];
   // Pay steps: what earns each step, from the app's own numbers. tasks = everyday tasks at "I can do it" (skills.js
   // level 3+), teach = tasks at "I can teach it" (level 4), ontime = % on time over 90 days, weeks = weeks on the team.
   // No dollar amounts here (staff read this); the owner keeps amounts on the Team pay screen.
   const PAY_STEPS = [
     {id:'s1', t:'Starting', tasks:0, teach:0, ontime:0, weeks:0, note:'Learning the basics with someone beside you.'},
-    {id:'s2', t:'Step 2', tasks:3, teach:0, ontime:90, weeks:8, note:'Opens or closes, counts the drawer and checks in a delivery alone.'},
+    {id:'s2', t:'Step 2', tasks:3, teach:0, ontime:90, weeks:8, NOTES:['Opens or closes, counts the drawer and checks in a delivery alone.', 'Does a normal job alone, start to finish, with nothing missed.'], get note(){ const A = window.SSApp; return this.NOTES[A && A.noCounter && A.noCounter() ? 1 : 0]; }},
     {id:'s3', t:'Step 3', tasks:5, teach:0, ontime:90, weeks:26, note:'Runs a shift alone, handles the odd cases.'},
     {id:'s4', t:'Lead', tasks:6, teach:2, ontime:95, weeks:40, note:'Trains others and is trusted to be in charge.'}];
   const LIMIT_DEFAULTS = {refund:25, discount:10, comp:15, special:40, supplies:40, early:'ask'};
 
-  window.SSReferee = {RULES, CALLS, FAIR, HR_GUIDE, SITUATIONS, LIMIT_DEFAULTS, PAY_STEPS};
+  // RULES is read fresh each time: it follows the kind of business (rulesNow).
+  window.SSReferee = {get RULES(){ return rulesNow(); }, get SITUATIONS(){ return sitsNow(); }, WARM, CALLS, FAIR, HR_GUIDE, SIT_HIDE, SIT_TOP, LIMIT_DEFAULTS, PAY_STEPS};
 })();

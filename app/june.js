@@ -62,7 +62,7 @@
     // fixw32 (a03): a guide made for some kinds (PRH, publishers: bookstores) shows only for those; a bookstore sees all (as on Guides)
     const G = window.SSGuideData && SSGuideData.guides; if (G && VI.guide) for (const id in G) if (kindOk(G[id])) add(G[id].name, G[id].what, '#/guide/'+id, 'Open the guide');
     // fixw32 (a03): a lesson that is also a tool (listorder) shows only while that tool is on for this kind of store
-    const lessonOk = id => !(A.D && A.D.MODULES && A.D.MODULES[id] && A.modOn) || A.modOn(id);
+    const lessonOk = id => !(A.lessonFits && !A.lessonFits(id)) && (!(A.D && A.D.MODULES && A.D.MODULES[id] && A.modOn) || A.modOn(id));
     const L = window.SSBasicsData && SSBasicsData.lessons; if (L && VI.lesson) for (const id in L) if (lessonOk(id)) add(L[id].t, L[id].now, '#/lesson/'+id, 'The '+(L[id].min || 5)+'-minute lesson', id);
     // training steps, with why they help the person doing it and the owner's own reason
     const TC = A.trainingCourse, TRN = S().training || {};
@@ -77,10 +77,12 @@
   // Dec 27 anchor 17 (a06): "hide my money stuff" got the active-shooter lesson from the one word "hide". Those answers
   // show only for clear emergency words (shooter, gun, robbery, fire...), never for a lone "hide".
   const SCARY = /\b(shoot\w*|gun|guns|weapon\w*|robb\w*|hold-?up|held up|bomb\w*|knife|stab\w*)\b/i;
+  const WEAKW = new Set('make makes making made use using charge card cards people person log keep keeps dial many need week checklist long much room nobody'.split(' '));
   function search(q){
     const qw = words(q); if (!qw.length) return [];
+    const firm = qw.filter(w => !WEAKW.has(w)); // k1: "log", "keep", "dial" alone found Mileage log, phone charging, Twilio
     const calm = !SCARY.test(q) && !/\b(fire|smoke|emergency|attack\w*|danger\w*|threat\w*|911)\b/i.test(q);
-    return corpus().filter(x => !calm || !SCARY.test(x.t)).map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
+    return corpus().filter(x => (!calm || !SCARY.test(x.t)) && (x.own || !firm.length || firm.some(w => x.tw.has(w) || x.w.has(w) || [...x.w].some(y => y.length > 3 && w.length > 3 && (y.startsWith(w) || w.startsWith(y)))))).map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
       .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
   }
   A.helpSearch = search; // Ask uses the same search when the store runs without AI (fact ai.help)
@@ -96,6 +98,7 @@
     const k = MONS.indexOf(x[2].slice(0, 3)) + 1, yr = x[3] ? +x[3] : k <= mo ? y : y - 1;
     return yr + '-' + String(k).padStart(2, '0');
   }
+  A.monthAsked = monthAsked;
   const monthName = mk => new Date(mk + '-15T12:00:00').toLocaleString('en-US', {month:'long'})+(mk.slice(0, 4) === A.isoDay(new Date()).slice(0, 4) ? '' : ' '+mk.slice(0, 4));
   const HOWTO = /\bhow (do|to|can|should) (i|we|you)\b|\bwhat do i do\b/;
   function evMonthSay(g, mk){
@@ -150,8 +153,9 @@
     const L = window.SSBasicsData && SSBasicsData.lessons, les = k === 'theft' && A.VIEWS.lesson && L && L.caught ? [['The '+(L.caught.min || 3)+'-minute lesson','#/lesson/caught']] : [];
     // the rest of the question ("…and wants a refund") keeps its own answer, one tap away
     const also = away && /\b(refund|return|exchange|money back)/i.test(q) ? A.situationInfo('refund') : null;
-    return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt ? '\n'+txt : ''),
-      acts:(away ? [['Open the full answer','#/away/'+sid]] : []).concat(les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
+    const stuck = k === 'creep' && /\blet(ting)? (me|us|her)\b|\bgrabb\w*|\bblock\w* the door|\btouch\w* (me|us)/i.test(q) ? 'They won\'t let you go, or they touched you? Call 911 now, and get to other people.\n' : ''; // k3 (k08)
+    return {t:stuck+sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+(A.starterSay ? A.starterSay() : A.STARTER_SAY) : '')+'\n'+body+(txt ? '\n'+txt : ''),
+      acts:(k === 'creep' && /\b(leave|go|out|touch\w*|grabb\w*|door|follow\w*|scared|afraid|unsafe)\b/i.test(q) ? [['Call 911','tel:911']] : []).concat(away ? [['Open the full answer','#/away/'+sid]] : [], les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
   }
   const INV_CUST = /\b(make|send|create|write|draw up|print|email|schools?|library|libraries|customers?|church|district|fair|club|teachers?|class|tax[- ]?exempt)\b/,
     INVOICE = { test: q => /\b(net[- ]?(10|15|30|45|60|90)( days?)?|(owes?|owed|owing) (us|the store)|accounts? receivable|bill (the|a|our) (school|library|customer|district))\b/.test(q)
@@ -169,11 +173,13 @@
       return {t:(L.length ? L.length+' online order'+(L.length === 1 ? '' : 's')+' in the last 7 days, '+A.money(sum)+' taken (with tax).' : 'No online orders in the last 7 days.')+' Pickup and delivery aren\'t told apart here: Shopify has that.', acts:A.viewOn('checkout') ? [['Checkout', '#/checkout']] : []};
     } catch(e){ return no; } }
   const ONLINE = /\b(online (orders?|store|shop|sales?|ordering)|orders? (placed |made )?online|(buy|order|ordering|shop|shopping|bought|ordered) online|pick ?-?ups? in[- ]store|in[- ]store pick ?-?ups?|curbside|local deliver(y|ies)|we deliver\b|deliver (books |orders |it |them )?to (customers|people|their homes?|homes?)|deliver(y|ies) (area|zone|radius|fee|charge)s?|(ship|shipping) (orders )?to customers|e-?commerce)\b/;
-  async function answer(q){
+  async function answer(q, noFirst){ // noFirst: away.js asked for this month's figures itself
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
+    const danger = A.dangerAct ? A.dangerAct() : []; // k3: every answer that found nothing ends with a way to help
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    { const u = !noFirst && A.firstAnswer && A.firstAnswer(q); if (u) return u.later ? u.later() : u; } // k1 (away.js): unsafe at a job, the kind's own topics, the owner's rules, profit, cover
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
     // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
@@ -218,7 +224,8 @@
       if (A.changeFor && am.length === 2 && /\b(change|cash|paid|pays|paying|gave|gives|hand(s|ed)?|bill|owe)\b/.test(s) && !/\b(refund\w*|discount|deposit|return\w*|off|percent|limit|split|half|each|invoic\w*)\b|\bnet[- ]?\d+\b|%/.test(s)){
         const g = Math.max(...am), t = Math.min(...am), r = A.changeFor(t, g); A.changePre = {t, g};
         const acts = A.viewOn('ringup') ? [['🧮 Open the change helper','#/ringup/change'], ['Other way round? (total '+A.money(g)+')', () => { A.changePre = {t:g, g:t}; location.hash = '#/ringup/change'; A.route(); }]] : [];
-        if (r && r.change != null) return {t:'Change: '+A.money(r.change)+'\n(Total '+A.money(t)+', they handed you '+A.money(g)+'.)'+(r.change ? '\nGive: '+r.parts.join(', ')+'.' : '\nIt\'s exact: no change.')
+        const big = !(A.words && A.words().isBook) && [50, 100].includes(g) ? 'Check the $'+g+' first: feel it, tilt it, and hold it to the light for the strip. Keep it on top of the drawer until the change is counted.\n' : ''; // k12
+        if (r && r.change != null) return {t:big+'Change: '+A.money(r.change)+'\n(Total '+A.money(t)+', they handed you '+A.money(g)+'.)'+(r.change ? '\nGive: '+r.parts.join(', ')+'.'+(big && /\$20/.test(r.parts.join()) ? ' Short on twenties? Use tens.' : '') : '\nIt\'s exact: no change.')
           +(r.steps.length ? '\nCount it back (say it, or show each piece): "'+A.money(t)+'... '+r.steps.join('... ')+'."' : ''), acts}; }
       if (A.changeFor && am.length === 1 && /\b(work out|give|make|count|what) (the )?change\b|\bchange (for|from)\b/.test(s))
         return {t:'I need two amounts: the total, and what they handed you. For example: "$18.25, they gave $50".', acts:A.viewOn('ringup') ? [['🧮 Open the change helper','#/ringup/change']] : []}; }
@@ -365,7 +372,7 @@
     // fixp10 (p24 #5): "December sales", "how much did we sell last month", "refunds in December": Money's own month
     // figures (A.daySales.month, the same sum as Money > Last month). Managers and the owner; staff are told where.
     const salesQ = /\b(sell|sold|sales|revenue|we made|(did|do) we make|take in|took in|brought in|spent|spend|profit|left over|refunds?|returns?|refunded)\b/.test(s) && !/\bsales tax\b|\bhow (do|to|can|should) (i|we|you)\b|\b(type|enter|record|log|add)\b|\bspen[dt] on\b|\b(gift ?cards?|store credits?|used[- ]?books?|events?|rules?|polic(y|ies))\b/.test(s);
-    if (salesQ && (mk || /\bhow much did we (sell|make|take in|spend)\b/.test(s))){
+    if ((salesQ || (noFirst && mk && S().tier === 'owner')) && (mk || /\bhow much did we (sell|make|take in|spend)\b/.test(s))){
       const m1 = mk || mkNow, nm = monthName(m1), retQ = /\b(refunds?|returns?|refunded)\b/.test(s) && !/\b(sell|sold|sales)\b/.test(s);
       if (!mgr2 || !A.daySales || !A.daySales.month) return {t:'Sales totals are for the owner and managers, on Money. Ask a manager.', acts:A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : []};
       if (m1 > mkNow) return {t:nm+' hasn\'t started yet.', acts:[['💵 Money','#/money']]};
@@ -428,7 +435,7 @@
     // Wave 6 (zv298 #3): a return with no receipt gets the short rule right here, and a button with "No receipt" picked.
     if (A.noReceipt && A.viewOn('away') && /\b(no|without( a| the)?|lost( the| their| her| his)?|forgot( the| their| her| his)?|didn'?t keep( the)?) receipts?\b/.test(s) && !/\b(we|you|the store|store) (buy|trade)\b/.test(s)){
       const r = A.noReceipt();
-      return {t:'↩️ A return with no receipt\n'+r.rule+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? ' ('+A.STARTER_SAY.replace(/^It's /, 'This is ')+')' : '')+'\n'+r.steps.map((x, k) => (k + 1)+'. '+x).join('\n'),
+      return {t:'↩️ A return with no receipt\n'+r.rule+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? ' ('+(A.starterSay ? A.starterSay() : A.STARTER_SAY).replace(/^It's /, 'This is ')+')' : '')+'\n'+r.steps.map((x, k) => (k + 1)+'. '+x).join('\n'),
         acts:[['Open it with "No receipt" picked', r.go]].concat(A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [])}; }
     if (A.VIEWS.rules && A.viewOn('rules') && (/\b(change|edit|write|add|update|set|make|fix|remove|delete)\b[^?.!]{0,30}\b(rules?|polic(y|ies))\b/.test(s) || /\b(store|shop) rules?\b|\b(where|find|see|read|list)\b[^?.!]{0,20}\brules\b/.test(s))){
       const mgr = A.RANK[S().tier] >= A.RANK.manager;
@@ -461,8 +468,8 @@
       // own list leads (by number; managers also by name), then the rule.
       const giftFirst = sit => sit.id === 'giftcard' && A.VIEWS.gift && A.viewOn('gift') ? 'This app keeps the store\'s gift cards and store credit. Look it up first: Gift card or store credit > Look up a card, by '+(A.RANK[S().tier] >= A.RANK.manager ? 'number or name' : 'number')+'. Not there? Then:\n' : '';
       const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t), gf = giftFirst(sit);
-        if (gf) return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+gf+(st.steps.length ? st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t), acts:[['Look up a card','#/gift'], ['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])};
-        return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
+        if (gf) return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+(A.starterSay ? A.starterSay() : A.STARTER_SAY) : '')+'\n'+gf+(st.steps.length ? st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t), acts:[['Look up a card','#/gift'], ['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])};
+        return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+(A.starterSay ? A.starterSay() : A.STARTER_SAY) : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
           acts:[['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])}; };
       const rr = sure && leadOwner(ruleReply(top), top);
       if (rr) return rr;
@@ -471,20 +478,20 @@
       const loc = !sure && A.askLocal && A.askLocal(q);
       // council r61: a "maybe" match is never the answer: say there's no rule yet, put it on the owner's list, offer it as related
       if (loc && loc.maybe){ if (A.knowAsk) A.knowAsk(q);
-        return {t:'Nothing is written about this yet, so don\'t guess. It\'s on the owner\'s list now. If a customer is waiting, say: '+(A.SAFE_SAY || '"Let me check with the owner and get back to you."'), acts:(toOwner.length ? toOwner : needLinks(q)).concat(loc.href ? [['Maybe related (not an answer): '+loc.t, loc.href]] : [])}; }
+        return {t:'Nothing is written about this yet, so don\'t guess. It\'s on the owner\'s list now. If a customer is waiting, say: '+(A.SAFE_SAY || '"Let me check with the owner and get back to you."'), acts:(toOwner.length ? toOwner : needLinks(q)).concat(loc.href ? [['Maybe related (not an answer): '+loc.t, loc.href]] : [], danger)}; }
       if (loc){ const m = /^#\/away\/(\w+)$/.exec(loc.href || ''), sit = m && A.situationInfo && A.situationInfo(m[1]);
         const viaRule = sit && sit.kind === 'rule' && ruleReply(sit);
         return viaRule || {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []}; }
       if (all.length && !sure){ const hits = search(q).slice(0, 3);
         // Only everyday words matched a situation ("small" in "grow or stay small"): the handbook answers instead.
-        if (!(top.strong >= 1) && hits.length) return {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
+        const COMMON = new Set('keep track find make take give need want know tell show help work much many like time today thing'.split(' ')), qw = wordsOf(q).filter(w => w.length > 3 && !COMMON.has(w)), rel = hits.filter(x => wordsOf(x.t).some(w => qw.includes(w)));
+        if (!(top.strong >= 1) && rel.length) return {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
         // Wave 5 (council r123 B12): a weak guess is never the answer. Say "not sure" and link the closest screens first.
         // Wave 6 (zv298 #2, council r124 B13): I need the owner comes first, and guides that share no real word with the
         // question (damaged shipment, keep in stock) are left out, so the way to the owner stays on the screen.
         const close = screenHits(q).concat(all.filter(fits).map(x => [x.ic+' '+x.t, '#/away/'+x.id])).slice(0, 3);
         const need = toOwner.length ? toOwner : A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [];
-        const COMMON = new Set('keep track find make take give need want know tell show help work much many like time today thing'.split(' ')), qw = wordsOf(q).filter(w => w.length > 3 && !COMMON.has(w)), rel = hits.filter(x => wordsOf(x.t).some(w => qw.includes(w)));
-        return {t:'Not sure. I don\'t want to guess.'+(need.length ? ' The owner can answer it.' : '')+(close.length ? ' Closest screens:' : ''), acts:need.concat(close).slice(0, 4), list:rel, actsFirst:true}; } // anchor 17 (a06): the screens right under "Closest screens:"
+        return {t:'Not sure. I don\'t want to guess.'+(need.length ? ' The owner can answer it.' : '')+(close.length ? ' Closest screens:' : ''), acts:need.concat(close).slice(0, 4).concat(danger), list:rel, actsFirst:true}; } // anchor 17 (a06): the screens right under "Closest screens:"
     }
     if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
     if (/^a customer (is asking|wants)/.test(s)) return customerReply();
@@ -495,8 +502,8 @@
       const les = hits.find(x => x.lesson), m = les && mentorFor(les.lesson); if (m) r.more = [m]; return r; }
     if (!A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready())) return askAI(q);
     return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
-      acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
-        : (toOwner.length ? toOwner : S().tier === 'owner' ? screenHits(q) : [['I need the owner','#/needowner']]).concat([['How this store runs','#/handbook']])};
+      acts:A.knowAsk && A.viewOn('knowhow') ? danger.concat([['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']])
+        : (toOwner.length ? toOwner : S().tier === 'owner' ? screenHits(q) : [['I need the owner','#/needowner']]).concat([['How this store runs','#/handbook']], danger)};
   }
   // fixw40 (r01, r06): the owner is never told to use "I need the owner". They get the screens that fit instead.
   const ownerLinks = q => { const hs = screenHits(q || ''); return hs.length ? hs : [['How this store runs','#/handbook']]; };
@@ -523,6 +530,12 @@
     return {t:lines.join('\n'), list:hits, acts:needLinks(rest)};
   }
   function customerReply(){
+    // k1: a cafe, a cleaning crew and a game shop get their own customers' questions
+    const suits = A.suits || (() => false), sit = (t, id) => [t, '#/away/'+id], ask = (t, d) => A.needOwnerDraft && S().tier !== 'owner' ? [[t, Object.assign(() => A.needOwnerDraft(d, true), {href:'#/needowner'})]] : A.viewOn('jot') ? [[t, '#/jot']] : [];
+    const mine = suits({only:['cafe']}) ? [sit('They have an allergy', 'allergy'), sit('Their drink or food is wrong', 'wrongorder')].concat(ask('They want a big order', 'A customer wants a big order: what / how many / day and time / name / phone'), [sit('They want their money back', 'refund')])
+      : suits({only:['cleaning']}) ? ask('They want a price', 'Someone wants a price: name / phone / address / rooms / how often').concat(ask('They want to move or skip a day', 'A customer wants to move or skip a day: name / which day / new day'), [sit('They aren\'t happy, or we missed something', 'missed'), sit('Something broke', 'brokehome'), sit('They want an extra room or job', 'extrawork')])
+      : suits({only:['games']}) ? [['Help them pick a game', {say:'Help a customer pick a game'}], sit('They want to sell or trade cards', 'buycards'), sit('A deposit or a preorder', 'deposit'), sit('They want to return something', 'refund'), ['They want a game we don\'t have', '#/jot']] : null;
+    if (mine) return {t:'Happy to help. What are they asking for?', acts:mine.filter(([, to]) => typeof to !== 'string' || A.viewOn(to.slice(2).split('/')[0]))};
     const acts = [['They want '+A.words().a+' we don\'t have','#/jot'], ['They\'re picking up an order','#/pickup'], ['They asked for something we don\'t carry','#/custvoice']];
     return {t:'Happy to help. What are they asking for?', acts:acts.filter(([, href]) => A.viewOn(href.slice(2)))};
   }

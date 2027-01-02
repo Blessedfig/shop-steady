@@ -29,7 +29,13 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const LV = ['Not started', 'Read it', 'Passed the check', 'Did it with help', 'Signed off'];
   const LV_IC = ['○', '👀', '✔️', '🤝', '✅'];
+  // Work done at the customer's place has no opening or closing of a store (k08)
   const WHEN = [['open','At opening'], ['during','During the day'], ['close','At closing'], ['weekly','Once a week'], ['asneeded','When it comes up']];
+  const WHEN_AWAY = {open:'Before the first job', during:'At the client\'s place', close:'End of the day'};
+  const whens = () => A.noCounter && A.noCounter() ? WHEN.map(([w, t]) => [w, WHEN_AWAY[w] || t]) : WHEN;
+  // the parts of the day and the places, in this kind's words (knowhow-data.js AREA_NAMES, PLACES_FOR)
+  const ofKind = m => (m || []).find(x => A.suits && A.suits(x)) || null;
+  const areas = () => { const n = (ofKind(KD().AREA_NAMES) || {}).names || {}; return KD().AREAS.map(a => n[a[0]] ? [a[0], n[a[0]][0], n[a[0]][1]] : a); };
   const AREA_WHEN = {open:'open', close:'close', back:'weekly', problems:'asneeded'};
 
   function KH(){ const s = S(); const k = s.knowhow = s.knowhow && typeof s.knowhow === 'object' ? s.knowhow : {};
@@ -50,12 +56,16 @@
   const byId = id => KH().items.find(x => x.id === id) || (/^r:/.test(id) ? routineItems().find(x => x.id === id) : null);
   const visibleTo = x => RANK[S().tier] >= RANK[x.for || 'staff'];
   // fixp13 (p27): "Between guests (rentals)" only for a rental or service place (or a lesson already filed there)
-  const areasFor = cur => KD().AREAS.filter(a => a[0] !== 'rental' || cur === 'rental' || btypeId() === 'services' || (A.viewOn && A.viewOn('turnover')));
-  const areaOf = id => (KD().AREAS.find(a => a[0] === id) || ['', '📝', 'Other']);
+  const areasFor = cur => areas().filter(a => a[0] !== 'rental' || cur === 'rental' || btypeId() === 'services' || (A.viewOn && A.viewOn('turnover')));
+  const areaOf = id => (areas().find(a => a[0] === id) || ['', '📝', 'Other']);
   const btypeId = () => (A.btype && A.btype().id) || '';
   const ALL = () => KD().STARTERS.concat(A.D.TYPE_JOBS || []);
-  const starters = () => ALL().filter(s => !s[7] || s[7].includes(btypeId())).filter(s => !(KH().skip[site()] || {})[s[0]]);
-  const starter = id => ALL().find(s => s[0] === id);
+  // Jan 1 2027 (k01-k12): jobs only a bookstore (or only a place with a counter) has are not asked elsewhere, and the
+  // rest are asked in this kind's words. Answers already saved keep their job.
+  const notAsked = id => !!A.suits && (KD().NOT_ASKED || []).some(([fits, ids]) => ids.includes(id) && A.suits(fits));
+  const inKind = s => { if (!s || !A.plainLine || A.words().isBook) return s; const o = ((KD().SAY_FOR || []).find(x => x[1] === s[0] && A.suits(x[0])) || [])[2] || []; return s.map((x, i) => i < 2 || i > 4 ? x : o[i - 2] || A.plainLine(x)); };
+  const starters = () => ALL().filter(s => !notAsked(s[0])).map(inKind).filter(s => !s[7] || s[7].includes(btypeId())).filter(s => !(KH().skip[site()] || {})[s[0]]);
+  const starter = id => inKind(ALL().find(s => s[0] === id));
   const me = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const now = () => new Date().toISOString();
 
@@ -64,7 +74,7 @@
     const fz = typeof A.floorZones === 'function' ? (() => { try { return A.floorZones() || []; } catch(e){ return []; } })() : [];
     if (fz.length) return fz.map(z => ({id:z.id, name:z.name + (z.room && z.room !== z.name ? ' ('+z.room+')' : ''), floor:true}));
     const own = KH().places[site()] || [];
-    return own.length ? own : KD().PLACES.map(([id, name]) => ({id, name}));
+    return own.length ? own : ((ofKind(KD().PLACES_FOR) || {}).places || KD().PLACES).map(([id, name]) => ({id, name}));
   }
   const placeName = w => { if (!w) return ''; const p = w.zone && places().find(x => x.id === w.zone); return [p ? p.name : '', w.text || ''].filter(Boolean).join(', '); };
 
@@ -164,7 +174,9 @@
   async function toFacts(x){ if (!factsOn() || !A.facts.saveRoutine || !isMgr() || x.status !== 'ready') return;
     const zone = roomOf(x.where && x.where.zone), where = {zone, text:(zone ? (x.where.text || '') : placeName(x.where)).slice(0, 200)};
     if (!x.rid){ x.rid = crypto.randomUUID ? crypto.randomUUID() : A.uid(); A.save(); }
-    try { const id = await A.facts.saveRoutine({id:x.rid, site:x.site, title:x.t, when:W2R[x.when] || x.when, role:x.for || 'staff', where, area:x.area, why:x.why,
+    // its place on the list: where it was, or last (it jumped to the top of the store's own steps)
+    const was = A.facts.routines({site:x.site, all:true}).find(r => r.id === x.rid);
+    try { const id = await A.facts.saveRoutine({sort:was ? was.sort : 900, id:x.rid, site:x.site, title:x.t, when:W2R[x.when] || x.when, role:x.for || 'staff', where, area:x.area, why:x.why,
       steps:(x.steps || []).map(text => ({text})), check:x.check, whatif:x.whatif, photo:x.photo, active:true, source:x.src || 'typed'});
       if (id && x.rid !== id){ x.rid = id; A.save(); } } catch(e){ console.error(e); toast('Saved here. The shared store record will catch up: '+e.message); } }
   async function dropFacts(x){ if (x.rid && factsOn() && A.facts.removeRoutine && isMgr()) try { await A.facts.removeRoutine(x.rid); } catch(e){ console.error(e); } }
@@ -193,13 +205,22 @@
   function lessonBody(x){
     const wp = placeName(x.where), a = areaOf(x.area);
     return h('div',{class:'grid knowlesson'},
-      h('p',{class:'small muted'}, a[1]+' '+a[2]+(AREA_WHEN[x.area] === x.when ? '' : ' · '+(WHEN.find(w => w[0] === x.when) || WHEN[1])[1])+(x.for && x.for !== 'staff' ? ' · '+A.tierName(x.for)+' and up' : '')),
+      h('p',{class:'small muted'}, a[1]+' '+a[2]+(AREA_WHEN[x.area] === x.when ? '' : ' · '+(whens().find(w => w[0] === x.when) || whens()[1])[1])+(x.for && x.for !== 'staff' ? ' · '+A.tierName(x.for)+' and up' : '')),
       wp || x.photo ? h('div',{class:'knowwhere'}, wp ? h('p',null, h('b',null,'📍 Where: '), wp) : null, x.photo ? h('img',{src:x.photo, alt:'Where: '+(wp || x.t), class:'knowphoto', loading:'lazy'}) : null) : null,
       h('ol',{class:'knowsteps'}, (x.steps || []).map(s => h('li',null, s))),
       x.why ? h('div',{class:'trwhy'}, h('p',{class:'small'}, h('b',null,'Why we do it this way: '), x.why)) : null,
       x.check ? h('p',{class:'small'}, h('b',null,'✔️ You know it\'s right when: '), x.check) : null,
       x.whatif ? h('p',{class:'small'}, h('b',null,'⚠️ If something goes wrong: '), x.whatif) : null);
   }
+
+  // Jan 1 2027 (k01, k02): a coffee shop starts with three short drink cards (knowhow-data.js DRINKS). They land as drafts,
+  // marked "Starter", and the team sees one only after a manager or the owner taps Ready on it.
+  const drinksLeft = () => A.suits && A.suits({only:['cafe']}) && ['cafe'].includes(btypeId()) && isMgr() ? (KD().DRINKS || []).filter(d => !all().some(x => x.task === d.task)) : [];
+  function drinkCard(){ const left = drinksLeft(); if (!left.length) return null;
+    return h('section',{class:'card grid drinkstart'}, h('h2',null,'☕ Start with '+(left.length === 1 ? 'a drink card' : left.length+' drink cards')),
+      h('p',null, left.map(d => d.t).join(', ')+'. Common starting points, not your recipe. Change the numbers to match your machine and your cups, then tap Ready.'),
+      h('button',{class:'btn',type:'button',onclick:() => { left.forEach(d => newItem({task:d.task, area:'counter', t:d.t, steps:d.steps.slice(), why:d.why, check:d.check, whatif:d.whatif})); A.save(); toast('Added as drafts. Your team sees each one after you tap Ready.'); if (/^#\/teach\b/.test(location.hash)) A.route(); else location.hash = '#/teach'; }},'Add them as drafts'),
+      h('p',{class:'small muted'},'Where the numbers come from: ', ...left.map((d, i) => [i ? ', ' : '', h('a',{href:d.src[1],target:'_blank',rel:'noopener'}, d.src[0])]).flat(), '. Your team doesn\'t see these until they are ready.')); }
 
   // ---------- How we do it here (everyone) ----------
   function list(v){
@@ -219,7 +240,7 @@
           h('p',null,'Tell it the way you\'d show a new hire, one job at a time. Talk or type; the app sorts it into steps, the why, and where things are, and you OK it before your team sees it.'),
           h('a',{class:'btn knowmic',href:'#/capture/talk/0'},'🎙️ Talk one job through'),
           h('div',{class:'row'}, h('a',{class:'btn ghost',href:'#/teach'},'Teach your store, one question at a time'),
-            drafts ? h('a',{class:'btn quiet',href:'#/teach'}, drafts+' draft'+(drafts > 1 ? 's' : '')+' waiting for your OK') : null))
+            drafts ? h('a',{class:'btn quiet',href:'#/teach'}, drafts+' draft'+(drafts > 1 ? 's' : '')+' waiting for your OK') : null), drinkCard())
         : h('div',{class:'card'}, h('h2',null,'Nothing written down yet'), h('p',null,'The owner is still writing these down. Ask above and your question goes on their list; the Training courses cover the basics meanwhile.'),
           A.VIEWS.training ? h('a',{class:'btn ghost',href:'#/training'},'Training courses') : null));
       return; }
@@ -228,7 +249,7 @@
     // next one to learn, then by part of the day
     const next = r.slice().sort((a, b) => dayOf(a) - dayOf(b)).find(x => lvl(n, x.id) < 2);
     if (next) v.append(h('a',{class:'card knownext',href:'#/know/'+next.id}, h('span',{class:'small muted'},'Learn next'), h('h2',null, areaOf(next.area)[1]+' '+next.t), h('span',{class:'small'}, (next.steps || []).length+' steps · about 2 minutes')));
-    KD().AREAS.forEach(([id, ic, t]) => { const xs = r.filter(x => x.area === id); if (!xs.length) return;
+    areas().forEach(([id, ic, t]) => { const xs = r.filter(x => x.area === id); if (!xs.length) return;
       v.append(h('section',{class:'card'}, h('h2',null, ic+' '+t), h('div',{class:'list'}, xs.map(x => { const l = lvl(n, x.id);
         return h('a',{class:'item',href:'#/know/'+x.id,style:'display:block;text-decoration:none;color:inherit'}, h('b',null, LV_IC[l]+' '+x.t), ' ', h('span',{class:'small muted'}, LV[l]), placeName(x.where) ? h('div',{class:'small muted'},'📍 '+placeName(x.where)) : null); })))); });
     const wh = places().map(p => [p, r.filter(x => x.where && x.where.zone === p.id)]).filter(([, xs]) => xs.length);
@@ -250,7 +271,7 @@
     const qs = quiz(x), card = h('div',{class:'card grid'}, h('h2',null,'Your progress'), h('p',{class:'small'}, [1,2,3,4].map(i => (lvl(n, x.id) >= i ? LV_IC[i] : '○')+' '+LV[i]).join('  ·  ')));
     if (lvl(n, x.id) < 2){
       if (qs.length){ const f = h('form',{class:'grid'}, h('h3',null,'Quick check'), qs.map(([q, opts], i) => h('fieldset',{class:'grid'}, h('legend',null, (i+1)+'. '+q),
-          opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true}), o)))), h('button',{class:'btn',type:'submit'},'Check my answers'));
+          opts.map((o, j) => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'q'+i,value:String(j),required:true,'data-need':'Answer question '+(i+1)+' first.'}), o)))), h('button',{class:'btn',type:'submit'},'Check my answers'));
         f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), wrong = qs.map(([,,a], i) => +d.get('q'+i) === a ? null : i+1).filter(Boolean);
           if (wrong.length) return toast('Not yet: look again at question'+(wrong.length > 1 ? 's ' : ' ')+wrong.join(', ')+'.'); setLvl(n, x.id, 2); toast('Nice! Next: do it once with someone beside you.'); A.route(); });
         card.append(f); }
@@ -309,13 +330,14 @@
     v.append(bar(r.length, Math.max(r.length, st.length), r.length+' ready for the team · day one: '+d1+' of '+day1.length));
     const c = askCard(); v.append(c || h('div',{class:'card'}, h('h2',null,'🎉 Everything on the list is answered'), h('p',{class:'small'},'Add anything else your store does with "Something not on the list".')));
     v.append(h('div',{class:'row'}, h('a',{class:'btn knowmic',href:'#/capture/talk/0'},'🎙️ Talk one job through'), h('a',{class:'btn ghost',href:'#/dump'},'📝 Today\'s work, as a list'), h('a',{class:'btn ghost',href:'#/capture/new/0'},'➕ Something not on the list'), h('a',{class:'btn quiet',href:'#/knowhow'},'See it as your team does')));
+    { const dc = drinkCard(); if (dc) v.append(dc); }
     v.append(importCard());
     // drafts
     const drafts = all().filter(x => x.status === 'draft');
     if (drafts.length) v.append(h('section',{class:'card'}, h('h2',null,'Almost ready ('+drafts.length+')'), h('p',{class:'small muted'},'Your team sees these once you tap Ready.'),
       h('div',{class:'list'}, drafts.map(x => h('a',{class:'item',href:'#/capture/'+x.id+'/'+(x.why ? 5 : 1),style:'display:block;text-decoration:none;color:inherit'}, h('b',null,x.t), ' ', h('span',{class:'small muted'}, x.why ? 'Check and finish' : 'Needs a why'))))));
     // by area: what's done and what's still to ask
-    KD().AREAS.forEach(([id, ic, t]) => { const xs = all().filter(x => x.area === id && x.status === 'ready'), todo = st.filter(s => s[1] === id && !have.has(s[0]));
+    areas().forEach(([id, ic, t]) => { const xs = all().filter(x => x.area === id && x.status === 'ready'), todo = st.filter(s => s[1] === id && !have.has(s[0]));
       if (!xs.length && !todo.length) return;
       v.append(h('details',{class:'card'}, h('summary',null, h('b',null, ic+' '+t), ' ', h('span',{class:'small muted'}, xs.length+' of '+(xs.length + todo.length))),
         h('div',{class:'list'}, xs.map(x => h('a',{class:'item',href:'#/know/'+x.id}, '✓ '+x.t)),
@@ -438,7 +460,7 @@
     const qs = quiz(x);
     if (qs.length) v.append(h('details',{class:'card'}, h('summary',null, h('b',null,'The quick check ('+qs.length+' question'+(qs.length > 1 ? 's' : '')+')')), h('p',{class:'small muted'},'Made from your own answers. It gets better as you teach more.'),
       h('ol',null, qs.map(([q, o, a]) => h('li',null, q, h('ul',null, o.map((y, j) => h('li',{class:j === a ? 'right' : 'muted'}, (j === a ? '✓ ' : '')+y))))))));
-    const when = h('select',{'aria-label':'When it happens'}, WHEN.map(([w, t]) => h('option',{value:w,selected:x.when === w}, t)));
+    const when = h('select',{'aria-label':'When it happens'}, whens().map(([w, t]) => h('option',{value:w,selected:x.when === w}, t)));
     const forSel = h('select',{'aria-label':'Who it\'s for'}, ['staff','lead','manager','owner'].map(t => h('option',{value:t,selected:(x.for || 'staff') === t}, A.tierName(t)+(t === 'staff' ? ' (everyone)' : ' and up'))));
     const f = h('form',{class:'card grid'}, h('label',{class:'f'},'When it happens', when), h('label',{class:'f'},'Who it\'s for', forSel),
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'}, x.status === 'ready' ? 'Save' : 'Ready for the team'),
@@ -446,7 +468,8 @@
         x.status !== 'ready' ? h('button',{class:'btn quiet',type:'button',onclick:() => { x.when = when.value; x.for = forSel.value; A.save(); toast('Kept as a draft'); A.go('teach'); }},'Keep as a draft') : null,
         h('button',{class:'btn quiet',type:'button',onclick:() => { if (!confirm('Delete "'+x.t+'"?')) return; KH().items = KH().items.filter(y => y.id !== x.id); A.save(); dropFacts(x); A.go('teach'); }},'Delete')));
     f.addEventListener('submit', e => { e.preventDefault(); const first = x.status !== 'ready'; Object.assign(x, {when:when.value, for:forSel.value, status:'ready', upd:now()}); A.save(); toFacts(x);
-      toast(first ? 'Ready. Your team can learn it now, and Ask a question knows it.' : 'Saved'); location.hash = first ? '#/teach' : '#/know/'+x.id; });
+      const tw = first && /^(open|close)$/.test(x.when) && A.stepTwin && A.stepTwin(x.when, x.t);
+      toast(tw ? 'Ready. It looks like a step you already have: "'+cut(tw, 60)+'". Open Checklists to join them.' : first ? 'Ready. Your team can learn it now, and Ask a question knows it.' : 'Saved'); location.hash = first ? '#/teach' : '#/know/'+x.id; });
     v.append(f);
     const cb = checklistBtn(Object.assign({}, x)); if (cb && x.status === 'ready') v.append(h('p',null, cb));
   }
@@ -455,7 +478,7 @@
   function dump(v){
     if (!isMgr()){ v.append(A.needLevel('manager','Teaching the store')); return; }
     v.append(h('a',{class:'small',href:'#/teach'},'← Teach your store'), head('Teach your store', 'Today\'s work, as a list', 'Everything you did today, one thing per line, in order. Don\'t explain yet: the app asks why one at a time, later.'));
-    const box = h('textarea',{rows:'10','aria-label':'What you did today, one thing per line',placeholder:'Unlocked, lights, sign\nCounted the drawer to $150\nChecked in the Faire box\nCalled Mrs. Olson about her order\nWatered the window plant'});
+    const box = h('textarea',{rows:'10','aria-label':'What you did today, one thing per line',placeholder:A.forKind({bookstore:'Unlocked, lights, sign\nCounted the drawer to $150\nChecked in the Faire box\nCalled Mrs. Olson about her order\nWatered the window plant', cafe:'Unlocked, lights, sign\nWrote the fridge temperatures\nDialed in the espresso\nCalled Mrs. Olson about her order\nCleaned the machine', nocounter:'Loaded the car\nTexted the first customer\nDid the kitchen and both bathrooms\nPut the key back\nWashed the cloths'}, 'Unlocked, lights, sign\nCounted the drawer to $150\nChecked in a delivery\nCalled Mrs. Olson about her order\nTidied the front')});
     const out = h('div',{class:'grid','aria-live':'polite'});
     const f = h('form',{class:'card grid'}, box, h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Turn it into lessons'), mic(box)), out);
     f.addEventListener('submit', e => { e.preventDefault(); const lines = box.value.split(/\n+/).map(x => x.replace(/^\s*(\d+[.)]|[-*•])\s*/,'').trim()).filter(x => x.length > 2).slice(0, 40);
@@ -517,11 +540,11 @@
   // Signed in and viewing below your own level ("View as"): what you send goes out under your own login.
   A.askTest = () => !!(A.myRole && RANK[A.myRole] > (RANK[S().tier] || 1));
   // For Today's checklist: the how-to behind a step with the same title.
-  A.knowFor = t => { const k = String(t || '').trim().toLowerCase(); const x = k && ready().find(y => y.t.toLowerCase() === k); return x ? '#/know/'+x.id : null; };
+  A.knowFor = t => { const k = String(t || '').trim().toLowerCase(); const x = k && (ready().find(y => String(y.step || '').trim().toLowerCase() === k) || ready().find(y => y.t.toLowerCase() === k)); return x ? '#/know/'+x.id : null; };
   // For "How this store runs": everything taught, by part of the day.
   A.knowSection = () => { const r = ready().filter(visibleTo); if (!r.length) return null;
     return h('section',{class:'card grid hbsec'}, h('h2',null, h('span',{'aria-hidden':'true'},'🏪 '),'How we do it here'),
-      ...WHEN.map(([w, t]) => { const xs = r.filter(x => x.when === w); return xs.length ? h('div',null, h('h3',null,t), h('ul',{class:'hblist'}, xs.map(x => h('li',null, h('a',{href:'#/know/'+x.id}, x.t), placeName(x.where) ? ' · '+placeName(x.where) : '')))) : null; })); };
+      ...whens().map(([w, t]) => { const xs = r.filter(x => x.when === w); return xs.length ? h('div',null, h('h3',null,t), h('ul',{class:'hblist'}, xs.map(x => h('li',null, h('a',{href:'#/know/'+x.id}, x.t), placeName(x.where) ? ' · '+placeName(x.where) : '')))) : null; })); };
 
   // ---------- Asked of you (wave 1: zv259; council r119 items 2 and 11) ----------
   // "I need the owner" said "the owner sees it on their list", but the list was one question at a time inside Teach

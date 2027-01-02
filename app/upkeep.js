@@ -25,8 +25,9 @@
     x.done = x.done || {}; x.hist = x.hist || {}; x.every = x.every || {}; x.off = x.off || {}; x.left = x.left || {}; return x; };
   const peek = () => ((S().upkeep || {})[S().site]) || {done:{}, hist:{}, every:{}, off:{}, left:{}};
   const WHO = {staff:'Anyone', lead:'Shift lead', manager:'Manager', owner:'Owner', pro:'Book a pro'};
-  const tasks = () => U.TASKS.filter(t => U.fits(t, kind()));
-  const guides = () => U.GUIDES.filter(g => U.fits(g, kind()));
+  const suits = x => !A.suits || A.suits({only:Array.isArray(x.only) ? x.only : null, not:x.not});
+  const tasks = () => U.TASKS.filter(t => U.fits(t, kind()) && suits(t));
+  const guides = () => U.GUIDES.filter(g => U.fits(g, kind()) && suits(g));
   const fmt = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch(e){ return d; } };
   const stat = (t, x) => U.status(t, ((x.done || {})[t.id] || {}).d || null, today(), (x.every || {})[t.id]);
   // due or late tasks this person can see, most late first
@@ -135,6 +136,9 @@
     const draw = () => {
       const x = peek(), out = [], MAX = 5, yours = mineMode ? dueList(x).filter(o => mineTo(o.t)) : [];
       const due = dueList(x).filter(o => !yours.includes(o));
+      if (A.noCounter && A.noCounter()) out.push(h('p', {class:'small muted'}, 'The building jobs are for your own office or supply room. No building? Take them off below, or skip them: they are never on the crew\'s checklist.'));
+      const how = () => out.push(h('h2', null, 'How to clean it'), h('p', {class:'small muted'}, 'The methods professional custodians use, a couple of minutes each. Tap one for the steps.'), h('div', {class:'grid g2 up-guides'}, guides().map(guideCard)));
+      const crew = !!(A.noCounter && A.noCounter()); if (crew) how(); // round 3: the crew came for the guides, under a page of building jobs
       out.push(h('h2', null, 'Due now'));
       out.push(due.length ? h('div', {class:'grid'}, due.slice(0, MAX).map(o => taskRow(o.t, x, redraw)))
         : h('p', {class:'msg small'}, '✓ Nothing due. The building\'s in good shape.'));
@@ -144,9 +148,7 @@
       if (fresh.length) out.push(h('details', {class:'card up-new'}, h('summary', null, h('b', null, 'Not started yet'), h('span', {class:'small muted'}, ' · ' + fresh.length)),
         h('p', {class:'small'}, 'Tap Done the next time each one gets done. From then on the app keeps the dates and tells you when it\'s due again.'),
         h('div', {class:'grid'}, fresh.map(t => taskRow(t, x, redraw, 'upn-')))));
-      out.push(h('h2', null, 'How to clean it'));
-      out.push(h('p', {class:'small muted'}, 'The methods professional custodians use, a couple of minutes each. Tap one for the steps.'));
-      out.push(h('div', {class:'grid g2 up-guides'}, guides().map(guideCard)));
+      if (!crew) how();
       out.push(h('h2', null, 'The schedule'));
       out.push(h('p', {class:'small muted'}, 'Everything the building needs and how often. Tap one to see how, log it, ' + (isMgr() ? 'or change how often it\'s done here.' : 'or find the steps.')));
       const all = tasks().filter(t => !(x.off || {})[t.id]);
@@ -171,9 +173,59 @@
   // "how?" next to a checklist step that matches a cleaning guide, when the store hasn't written its own how-to
   const MATCH = [[/\bsweep/i, 'sweep'], [/\bmop/i, 'mop'], [/\bdust/i, 'dust'], [/glass|window|front door/i, 'glass'], [/restroom|bathroom|toilet/i, 'restroom'],
     [/kids|play ?(forest|area)|toys/i, 'kidswipe'], [/vacuum/i, 'vacuum'], [/\bmats?\b/i, 'mats'], [/snow|salt|ice\b|shovel/i, 'winter']];
-  A.upkeepFor = task => { const m = MATCH.find(([re]) => re.test(String(task || ''))); return m ? '#/lesson/' + m[1] : null; };
+  // k08 (round 2): "Load the car: … mops" and "Wash the cloths and mop heads" opened the mopping lesson
+  const NOTHOW = /^\s*(load|pack)\b|\b(wash|launder|dry)\b[^.;]*\b(cloths?|mop heads?|rags?)\b/i;
+  A.upkeepFor = task => { if (NOTHOW.test(String(task || ''))) return null; const m = MATCH.find(([re]) => re.test(String(task || ''))); return m ? '#/lesson/' + m[1] : null; };
   const own = A.knowFor;
   A.knowFor = task => (own && own(task)) || A.upkeepFor(task);
+
+  // k04 (round 2): "How" on the coffee steps a first-timer can't do (upkeep-data.js HOWS), folded under the step
+  A.stepHow = task => { if (!suits({only:['cafe']}) || (own && own(task))) return null; const m = U.HOWS.find(x => x[0].test(String(task || ''))); if (!m) return null; const src = U.SRC[m[2]];
+    return h('details', {class:'small cl-how'}, h('summary', {'aria-label':'How: ' + task}, 'How'), h('ol', null, m[1].map(x => h('li', null, x))),
+      src ? h('p', {class:'muted'}, 'From: ', h('a', {href:src[2], target:'_blank', rel:'noopener'}, src[1])) : null); };
+
+  // k02, k04 (round 2): "log the waste" had nowhere to log it. A small form under that step; managers and the owner see
+  // the week's total on Checklists. upkeep[site].waste = [{id, d, at, by, item, n, why, cost}], the newest 400.
+  // Security (Jan 1 2027): an entry is never deleted, only marked gone {by, at, back: how many went back on the stock list}.
+  const WHY = ['Past its date', 'Too warm or left out', 'Dropped or spilled', 'Made wrong', 'Made too much', 'Something else'];
+  const WASTE_STEP = /\blog\b[^.]*\bwaste\b|\bwaste (log|sheet)\b/i;
+  const wasteOf = from => (peek().waste || []).filter(w => w && !w.gone && w.d >= from);
+  const wasteGone = w => { const r = findW(w.id); if (!r || r.gone) return; const c = r.off && isMgr() && stockFor(r.item); if (c) c.have = (+c.have || 0) + r.off;
+    r.gone = Object.assign({by:A.me(), at:new Date().toISOString()}, c ? {back:r.off} : {}); if (c) delete r.off; A.save(true); };
+  // once it came off the stock list, only a manager or the owner takes it back
+  const canDrop = w => isMgr() || (!w.off && A.samePerson && A.samePerson(w.by, A.me()));
+  const wasteLine = w => w.item + (w.n ? ', ' + w.n : '') + ' · ' + w.why + (w.cost ? ' · about $' + w.cost.toFixed(2) : '');
+  // Round 3: what was thrown out comes off the app's own stock list. Managers and the owner take it off (with Undo); what
+  // staff log waits for them in the week's list, because staff don't change counts.
+  const stockFor = t => { if (!(A.ownStock && A.ownStock())) return null; const k = String(t || '').trim().toLowerCase(), L = ((S().inv || {})[S().site] || []).filter(x => x && x.t && x.src !== 'consign'), nm = x => String(x.t).trim().toLowerCase(); if (k.length < 3) return null;
+    const hit = L.filter(x => nm(x) === k); if (hit.length === 1) return hit[0]; const near = L.filter(x => nm(x).split(',')[0].trim() === k || nm(x).startsWith(k + ' ') || nm(x).startsWith(k + ',')); return near.length === 1 ? near[0] : null; };
+  const wasteQty = n => { const m = /^\s*(\d+(?:\.\d+)?)/.exec(String(n || '')); return m && +m[1] >= 1 ? Math.floor(+m[1]) : 0; };
+  const canTake = w => { if (!isMgr() || w.off) return null; const it = stockFor(w.item), q = wasteQty(w.n); return it && q && +it.have > 0 ? {it, q:Math.min(q, +it.have)} : null; };
+  const findW = id => (X().waste || []).find(y => y.id === id);
+  function takeOff(w, after){ const c = canTake(w); if (!c) return; const key = c.it.sku || c.it.t, cur = () => ((S().inv || {})[S().site] || []).find(x => (x.sku || x.t) === key); c.it.have = +c.it.have - c.q; const r = findW(w.id); if (r) r.off = c.q; A.save(); after();
+    A.undoToast(c.q + ' ' + c.it.t + ' taken off. ' + c.it.have + ' left.', () => { const i = cur(), y = findW(w.id); if (i) i.have = (+i.have || 0) + c.q; if (y) delete y.off; A.save(); after(); }, 12000); }
+  const offBtn = (w, after) => { const c = canTake(w); return c ? h('button', {type:'button', class:'linkbtn small', 'aria-label':'Take ' + c.q + ' ' + c.it.t + ' off Inventory', onclick:() => takeOff(w, after)}, 'Take ' + c.q + ' off Inventory (' + c.it.have + ' there)') : w.off ? h('span', {class:'small muted'}, w.off + ' off Inventory') : null; };
+  const wasteKind = () => suits({only:['cafe']});
+  A.wasteStock = () => { if (!wasteKind()) return null; return [h('div', {class:'card up-wastelog'}, A.wasteBox('log waste', {stock:true})), A.wasteCard()].filter(Boolean); };
+  A.wasteBox = (task, o) => { if (!WASTE_STEP.test(String(task || ''))) return null;
+    const item = h('input', {type:'text', maxlength:'80', placeholder:'e.g. whole milk'}), n = h('input', {type:'text', maxlength:'30', placeholder:'e.g. 2 gallons'}), why = h('select', null, WHY.map(x => h('option', {value:x}, x))),
+      cost = h('input', {type:'number', min:'0', max:'9999', step:'0.01', inputmode:'decimal'}), list = h('ul'), sum = h('summary', null, '');
+    const draw = () => { const L = wasteOf(today()); sum.textContent = 'Log waste' + (L.length ? ' · ' + L.length + ' today' : '');
+      list.replaceChildren(...L.map(w => h('li', null, wasteLine(w) + ' ', canDrop(w) ? h('button', {type:'button', class:'linkbtn small', 'aria-label':'Remove from the list: ' + w.item, onclick:() => { if (!canDrop(findW(w.id) || w)) toast('It is already off the stock list. Ask a manager.'); else wasteGone(w); draw(); }}, 'Remove') : null, ' ', offBtn(w, draw)))); };
+    const save = () => { const t = item.value.trim(), c = cost.value.trim() === '' ? null : +cost.value; if (!t){ item.focus(); return toast('Type what you threw out.'); }
+      if (c != null && !(c >= 0 && c < 10000)){ cost.focus(); return toast('Check the cost.'); }
+      const x = X(), L = x.waste = x.waste || []; L.push({id:A.uid(), d:today(), at:new Date().toISOString(), by:A.me(), item:t, n:n.value.trim(), why:why.value, cost:c});
+      if (L.length > 400) L.splice(0, L.length - 400); A.save(true); item.value = n.value = cost.value = ''; draw(); toast(o && o.stock ? 'Logged.' : 'Logged. Tick the step when you are done.'); item.focus(); };
+    draw(); return h('details', {class:'cl-waste'}, sum, h('label', {class:'f small'}, 'What', item), h('label', {class:'f small'}, 'How many or how much', n), h('label', {class:'f small'}, 'Why', why),
+      h('label', {class:'f small'}, 'What it cost, in $ (leave it empty if you don\'t know)', cost), h('button', {type:'button', class:'btn sm', onclick:save}, 'Save'), list); };
+  A.wasteCard = () => { if (!isMgr()) return null; const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() - 6);
+    const L = wasteOf(isoDay(d)).slice().reverse(), out = (peek().waste || []).filter(w => w && w.gone && w.d >= isoDay(d)).reverse(); if (!L.length && !out.length) return null; const c = L.filter(w => w.cost), by = {};
+    L.forEach(w => { const k = w.item.toLowerCase(), b = by[k] = by[k] || {t:w.item, n:0, c:0}; b.n++; b.c += w.cost || 0; });
+    return h('details', {class:'card up-waste'}, h('summary', null, h('b', null, '🗑️ Thrown out, last 7 days'), h('span', {class:'small muted'}, ' · ' + L.length + (L.length > 1 ? ' entries' : ' entry') + (c.length ? ' · about $' + c.reduce((a, w) => a + w.cost, 0).toFixed(2) : ''))),
+      c.length < L.length ? h('p', {class:'small muted'}, (L.length - c.length) + ' of ' + L.length + ' had no cost typed, so the real number is higher.') : null,
+      !L.length ? null : h('p', {class:'small'}, h('b', null, 'Most often: '), Object.values(by).sort((a, b) => b.c - a.c || b.n - a.n).slice(0, 3).map(b => b.t + ' (' + b.n + (b.n > 1 ? ' times' : ' time') + ')').join(', ')),
+      h('ul', {class:'small'}, L.slice(0, 40).map(w => h('li', null, fmt(w.d) + ' · ' + wasteLine(w) + ' · ' + who(w.by) + ' ', offBtn(w, () => A.route())))),
+      out.length ? h('details', {class:'small up-wastegone'}, h('summary', null, 'Removed from the list: ' + out.length), h('ul', null, out.slice(0, 40).map(w => h('li', null, fmt(w.d) + ' · ' + wasteLine(w) + ' · ' + who(w.by) + (w.gone.by ? ' · removed by ' + who(w.gone.by) + (w.gone.back ? ', ' + w.gone.back + ' put back in stock' : '') : ''))))) : null); };
 
   // Today's checklist: one line when upkeep is due (shifts.js shows it under the steps)
   // Round 56 (zv261, council r119 #13): a first-week closer read smoke alarms and extinguishers (shift lead and owner
@@ -248,7 +300,9 @@
   const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (!old) return;
     const hs = {}; old.querySelectorAll('[data-task]').forEach(r => { hs[r.dataset.task] = Math.max(r.offsetHeight, parseFloat(r.style.minHeight) || 0); });
     old.replaceWith(nb || ''); if (nb) nb.querySelectorAll('[data-task]').forEach(r => { const hh = hs[r.dataset.task]; if (hh && r.offsetHeight < hh) r.style.minHeight = hh + 'px'; }); };
-  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null;
+  // Work done at the client's place (cleaning, lawn): the crew's closing list had smoke alarms, exits and extinguishers of a
+  // building nobody closes (k05-k08). The schedule stays on #/upkeep for a company with its own shop or office.
+  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep') || (A.noCounter && A.noCounter())) return null;
     // Dec 27 anchor 11 (a10): a safety check due tonight is in the safety box only, not counted again below it
     const inBox = t => part === 'close' && t.area === 'safety', all = dueList().filter(o => !(inBox(o.t) && tonight(o)));
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
@@ -261,7 +315,7 @@
     const safe = part === 'close' ? safetyBox(dueList(), !higherOn()) : null;
     if (!n && !rest) return safe ? h('div', {class:'small up-dueline'}, safe) : null;
     const s = k => k + ' thing' + (k > 1 ? 's' : ''), above = rank() >= RANK.lead ? 'the owner' : 'the shift lead or owner';
-    const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
+    const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:n === 1 && isMgr() ? '#/upkeep/' + all[0].t.id : rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + (n === 1 ? ': ' + (isMgr() ? all[0] : all.find(o => mineTo(o.t))).t.t : '') + ' →')
       : '🧹 Cleaning and upkeep: ' + s(rest) + ' for ' + above + '.');
     if (safe) line.firstChild.after(safe);
     if (!rest) return line;
@@ -300,7 +354,7 @@
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };
 
-  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('upkeep')) return [];
+  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || (A.noCounter && A.noCounter()) || !A.viewOn || !A.viewOn('upkeep')) return [];
     const safety = dueList().filter(o => o.t.area === 'safety' && o.s.late > 7);
     return safety.length ? [{t:safety.length + ' safety check' + (safety.length > 1 ? 's' : '') + ' overdue (alarms, extinguishers, exits)', href:'#/upkeep', area:'home'}] : []; });
 

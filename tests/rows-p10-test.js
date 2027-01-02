@@ -120,7 +120,7 @@ const done = () => {
     ok(!/555-0123/.test(t), 'A. View as Front desk: no phone number');
     ok(/Tom Example · phone on file/.test(t), 'A. View as Front desk: "phone on file"');
     ok(!/Text or email them/.test(t) && (await page.locator('main form.evadd input[name=c]').count()) === 0, 'A. no reminders and no phone box below manager');
-    ok(/A manager adds their phone or email later/.test(t) && !/only managers and the owner see them/.test(t), 'A. the line under the form is the front desk one');
+    ok(/Want a reminder\? Write their number on/.test(t) && !/only managers and the owner see them/.test(t), 'A. the line under the form is the front desk one');
     ok(!/555-0123/.test(await page.locator('main').evaluate(m => m.innerHTML)), 'A. the number is not in the page at all');
     await shot('rows-p10-2-frontdesk');
     // the read-out line is cleared on the next screen

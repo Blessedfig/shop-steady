@@ -404,12 +404,104 @@
   }
 
   // ---------- screens ----------
-  function keepView(v) {
+  // Round 2 (k01, k03): a café was asked "how many of each series". With its own stock list, the number is each item's own.
+  function ownKeep(v) {
+    const s = S(),
+      inv = (s.inv = s.inv || {}),
+      L = (inv[site()] = inv[site()] || []),
+      food = A.words().kind === 'food';
     v.append(
       head(
         'Stock · ' + A.site().name,
         'Keep in stock',
-        'How many of each series to keep on the shelf. Reorder suggestions use these numbers and warn you before you go past them.',
+        'The least you want on hand of each item. At or below it, the item shows as running low and Inventory says what to order.',
+      ),
+    );
+    if (!can()) return void v.append(h('div', { class: 'card' }, 'A shift lead, manager or owner sets these numbers.'));
+    const box = it =>
+      h('input', {
+        type: 'number',
+        min: '0',
+        max: '999',
+        inputmode: 'numeric',
+        value: String(+it.min || 0),
+        style: 'width:5em',
+        'aria-label': 'Keep at least, ' + it.t,
+        onchange: e => {
+          it.min = Math.max(0, Math.min(999, Math.round(+e.target.value) || 0));
+          A.save();
+          toast('Saved');
+        },
+      });
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        L.length
+          ? h(
+              'ul',
+              { class: 'list' },
+              L.map(it =>
+                h(
+                  'li',
+                  { class: 'row' },
+                  h('span', { style: 'flex:1' }, it.t + ' · ' + (+it.have || 0) + ' on hand'),
+                  h('label', null, 'Keep at least ', box(it)),
+                ),
+              ),
+            )
+          : h('p', null, 'Nothing on your stock list yet.' + (food ? ' Most places like yours start with these:' : '')),
+        food && L.length < 4
+          ? h(
+              'div',
+              { class: 'row' },
+              ['Milk', 'Coffee beans', 'Cups', 'Lids']
+                .filter(t => !L.some(it => it.t === t))
+                .map(t =>
+                  h(
+                    'button',
+                    {
+                      class: 'btn ghost sm',
+                      type: 'button',
+                      onclick: () => {
+                        L.push({
+                          sku: 'P' + Date.now().toString(36).toUpperCase(),
+                          t,
+                          cat: '',
+                          have: 0,
+                          min: 1,
+                          sold30: 0,
+                          cost: null,
+                          price: 0,
+                          vendor: '',
+                          lead: 0,
+                          src: 'stock',
+                        });
+                        A.save();
+                        A.route();
+                      },
+                    },
+                    '+ ' + t,
+                  ),
+                ),
+            )
+          : null,
+        h(
+          'p',
+          null,
+          h('a', { href: '#/inventory/add' }, A.site().type === 'games' ? 'Add a game or item ›' : 'Add an item ›'),
+        ),
+      ),
+    );
+  }
+  function keepView(v) {
+    if (A.ownStock && A.ownStock()) return ownKeep(v);
+    v.append(
+      head(
+        'Stock · ' + A.site().name,
+        'Keep in stock',
+        (A.words().isBook ? 'How many of each series' : 'How many of each item') +
+          ' to keep on the shelf. Reorder suggestions use these numbers and warn you before you go past them.',
       ),
     );
     if (!can()) {
@@ -850,7 +942,10 @@
   });
   if (A.addScreenTips)
     A.addScreenTips({
-      keepstock: 'Set how many of each series to keep. Reorders use these numbers.',
+      keepstock: () =>
+        A.words().isBook
+          ? 'Set how many of each series to keep. Reorders use these numbers.'
+          : 'Set how many of each item to keep. Reorders use these numbers.',
       orderlog: "Every order from every vendor. Open Faire orders whose full list isn't known are at the top.",
     });
   window.SSKeep = {

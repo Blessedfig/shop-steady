@@ -10,6 +10,8 @@
 (function () {
   const W = window;
   const DAY = 864e5;
+  // k04: food is made here, not ordered in from a seller (the tests and the alert run this part with no app: false)
+  const food = () => !!(W.SSApp && W.SSApp.words && W.SSApp.words().kind === 'food');
   const cents = n => Math.round((+n || 0) * 100);
   const isDay = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
   const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
@@ -239,9 +241,11 @@
 
   // ---------- what we send them ----------
   const first = n =>
-    String(n || '')
-      .trim()
-      .split(/\s+/)[0] || 'there';
+    A && A.hiName
+      ? A.hiName(n)
+      : String(n || '')
+          .trim()
+          .split(/\s+/)[0] || 'there'; // k05: "Hi St"
   const list = xs => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
   const what = o =>
     String(o.item || '')
@@ -279,7 +283,7 @@
           ) +
           ' with tax. '
         : paid
-          ? 'Deposit paid ' + usd(paid / 100) + '. '
+          ? 'Deposit paid ' + usd(paid / 100) + '. ' + leftSay(orders, taxPct, paid)
           : 'Nothing paid yet. ') +
       (need
         ? 'You need ' +
@@ -290,7 +294,24 @@
         : '') +
       "We'll text you when " +
       (orders.length > 1 ? 'they are' : 'it is') +
-      ' in.'
+      (food() ? ' ready.' : ' in.')
+    );
+  }
+  // k02, k10: a deposit text left out the tax, the total and what is still due
+  function leftSay(orders, taxPct, paid) {
+    const t = checkCharge(
+      orders.map(o => o.price),
+      taxPct,
+      0,
+    );
+    if (!orders.every(o => cents(o.price) > 0) || cents(t.due) <= paid) return '';
+    return (
+      'The total is ' +
+      usd(t.due) +
+      (t.tax ? ' with tax' : '') +
+      ', so ' +
+      usd(t.due - paid / 100) +
+      ' is due at pickup. '
     );
   }
   function hereText(store, c, here, coming) {
@@ -303,7 +324,8 @@
       '. ' +
       list(here.map(what)) +
       (here.length > 1 ? ' are' : ' is') +
-      ' in and waiting for you at the counter. ' +
+      (food() ? ' ready' : ' in') +
+      ' and waiting for you at the counter. ' +
       (due
         ? 'The balance is ' + usd(due / 100) + ' plus tax. '
         : here.every(o => cents(o.paid) && cents(o.price))
@@ -1302,12 +1324,12 @@
             'p',
             null,
             h('b', null, 'Next: '),
-            'order ' + (orders.length > 1 ? 'them' : 'it') + '. ',
+            (food() ? 'make ' : 'order ') + (orders.length > 1 ? 'them' : 'it') + '. ',
             h('a', { href: '#/trace' }, 'Go to the list'),
           ),
         ),
       );
-      if (W.SSSellers) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
+      if (W.SSSellers && !food()) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
     }
     if (A.salesTax() == null)
       v.append(

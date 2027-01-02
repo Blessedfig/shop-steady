@@ -46,7 +46,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(), P = SSApp.peopleData ? SSApp.peopleData() : S.people;
     const c = (P.customers[S.site] || []).find(x => x.n === 'Marge Testcarry'); c.orders.find(y => /Fourth Wing/.test(y.item)).price = 28; SSApp.save(true); SSApp.route(); });
   await page.fill('input[aria-label="Customer name or phone"]', 'Testcarry'); await page.waitForTimeout(300);
-  ok(/Collect \$18\.00 \+ tax · they paid a \$10\.00 deposit, total \$28\.00/.test(await text()), 'price set later: collect $18.00');
+  ok(/Collect \$19\.54 \(tax included\) · they paid a \$10\.00 deposit, total \$28\.00/.test(await text()), 'price set later: collect $19.54');
   // deposit larger than the price
   await page.evaluate(() => { const S = SSApp.state(), P = SSApp.peopleData ? SSApp.peopleData() : S.people;
     const c = (P.customers[S.site] || []).find(x => x.n === 'Marge Testcarry'); c.orders.find(y => /Fourth Wing/.test(y.item)).price = 8; SSApp.save(true); SSApp.route(); });

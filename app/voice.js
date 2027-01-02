@@ -25,7 +25,7 @@
     v.append(head('Voice · '+A.site().name, 'What customers tell us', 'Log it in a few taps when a customer asks for something, passes on something, or tells you what they think. It adds up into what to stock and change.'));
     const f = h('form',{class:'card grid'},
       h('label',{class:'f'},'What happened', h('select',{name:'kind'}, Object.entries(CUST).map(([k,t]) => h('option',{value:k},t)))),
-      h('label',{class:'f'},'Details', h('input',{type:'text',name:'what',maxlength:'160',required:true,placeholder:'Title, product or what they said'})),
+      h('label',{class:'f'},'Details', h('input',{type:'text',name:'what',maxlength:'160',required:true,placeholder:A.words().isBook ? 'Title, product or what they said' : 'What they asked for or said'})),
       h('label',{class:'f'},'Section or category (optional)', h('input',{type:'text',name:'cat',maxlength:'40'})),
       h('p',{class:'small muted'},'Don\'t write customer names or contact details here. Use a customer\'s account for special orders.'),
       h('button',{class:'btn',type:'submit'},'Log it'));
@@ -69,5 +69,5 @@
   A.register({id:'voice', name:'Customer and team voice', what:'Log what customers ask for or pass on, hear staff out (rants, ideas, worries, weekly check-ins, name optional), answer each one with a reason, and see what keeps coming up.', tiers:['staff','lead','manager','owner'],
     views:{custvoice:{t:'Customer notes', ic:'🗣️', render:customers}, teamvoice:{t:'Team voice', ic:'💬', render:v => A.heard.render(v)}, voicesum:{t:'Voice summary', ic:'📊', render:summary, min:'manager'}}});
   A.ownerHooks.push(v => { const open = here(V().staff).filter(x => x.status==='open').length + A.heard.current().filter(x => x.status==='open').length, asked = here(V().cust).filter(x => x.kind==='asked' && x.at >= addDays(isoDay(new Date()),-7)).length;
-    v.append(h('div',{class:'card'}, h('h2',null,'Voice this week'), h('p',null, asked+' customer requests for things we don\'t carry · '+open+' team posts waiting for an answer'), h('a',{href:'#/voicesum'},'See the summary'))); });
+    v.append(h('div',{class:'card'}, h('h2',null,'Voice this week'), h('p',null, asked+' customer requests for things we don\'t '+(A.noCounter() ? 'offer' : 'carry')+' · '+open+' team posts waiting for an answer'), h('a',{href:'#/voicesum'},'See the summary'))); });
 })();

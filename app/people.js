@@ -8,6 +8,15 @@
   const MGR = ['lead','manager','owner'];
   const canEdit = () => MGR.includes(S().tier);
   const isMgr = () => ['manager','owner'].includes(S().tier); // customer notes: store manager and owner only (custmem.js keeps them private)
+  // Security (Jan 1 2027): every staff login receives 'people', so where a customer lives is in the private customer
+  // memory (custmem[site].addr[customer id]), which only manager and owner logins receive. An address saved in 'people'
+  // before moves there when a manager or the owner opens Customers (not until this device knows that area is shared).
+  const canAddr = () => isMgr() && !(A.lowLogin && A.lowLogin());
+  const addrs = () => { const s = S(), c = s.custmem = s.custmem || {}, m = c[s.site] = c[s.site] || {}; return m.addr = m.addr || {}; };
+  const addrOf = c => canAddr() ? (((S().custmem || {})[S().site] || {}).addr || {})[c.id] || c.addr || '' : '';
+  const setAddr = (c, t) => { if (t) addrs()[c.id] = t; else delete addrs()[c.id]; delete c.addr; };
+  const moveAddrs = list => { if (!canAddr() || !(A.demo || !A.sb || A.custmemShared)) return; const L = list.filter(c => 'addr' in c); if (!L.length) return;
+    L.forEach(c => setAddr(c, addrs()[c.id] || c.addr)); A.save(); };
   const STATUS = ['Active','Applying','Approved, not ordering yet','Paused','Not using'];
 
   // Common bookstore and gift vendors (public facts, Nov 2026). Each store edits its own copy.
@@ -25,12 +34,33 @@
     {name:'Amazon Business', covers:'Supplies and fill-in products', how:'Amazon Business account', terms:'Pay at order', lead:2}
   ];
 
+  // Kinds round 1 (k01, k02, k09): a new coffee shop opened with nine vendors it never added, book publishers among them,
+  // all "Applying" (the list was filled before the owner picked a kind). Only a bookstore starts with these. Any other
+  // kind starts empty with suggestions, and the built-in lines nobody touched leave its list. vseed: 'wait' = no kind
+  // picked yet, 'out' = the built-ins were taken out (they come back if the store turns out to be a bookstore).
+  const BUILT = BOOK_VENDORS.concat(GENERAL_VENDORS);
+  const fresh = v => Object.assign({id:uid(), status:'Applying', contact:'', email:'', phone:'', min:'', notes:''}, v);
+  const untouched = x => { const b = BUILT.find(v => v.name === x.name);
+    return !!b && x.status === 'Applying' && !x.contact && !x.email && !x.phone && !x.min && !x.notes && !x.local && !x.orderDay && ['covers', 'how', 'terms'].every(k => (x[k] || '') === (b[k] || '')) && (+x.lead || 0) === b.lead; };
+  function seedVendors(s, site){
+    const picked = A.demo || (s.setup && s.setup[site] && s.setup[site].type), book = A.site().type === 'bookstore', V = s.people.vendors, mark = s.people.vseed = s.people.vseed || {};
+    if (!V[site]){ V[site] = picked && book ? BUILT.map(fresh) : []; if (!picked) mark[site] = 'wait'; else if (!book) mark[site] = 'out'; return; }
+    if (!picked) return;
+    if (book){ if (mark[site]){ BUILT.forEach(v => { if (!V[site].some(x => x.name === v.name)) V[site].push(fresh(v)); }); delete mark[site]; } return; }
+    if (mark[site] !== 'out'){ for (let i = V[site].length - 1; i >= 0; i--) if (untouched(V[site][i])) V[site].splice(i, 1); mark[site] = 'out'; }
+  }
+  // who this kind usually buys from (biztypes-data.js plan.vendors), and two that suit most shops
+  function suggested(list){
+    const plan = (A.btype().plan || {}).vendors || [], has = n => list.some(x => x.name.toLowerCase() === n.toLowerCase());
+    const more = GENERAL_VENDORS.filter(v => !has(v.name) && (v.name !== 'Faire' || A.suits({only:['retail', 'bookstore']})) && !plan.some(([w]) => w.includes(v.name)));
+    return plan.map(([who, what]) => ({who, what})).concat(more.map(v => ({who:v.name, what:v.covers, v})));
+  }
+
   function P(){ const s = S(); s.people = s.people || {};
     s.people.vendors = s.people.vendors || {}; s.people.customers = s.people.customers || {};
     if (!s.people.margin || !s.people.margin.tiers) s.people.margin = Object.assign({tiers:[[50,0.45],[200,0.35],[500,0.28],[1e9,0.22]], ship:0}, s.people.margin); // partial saved data (a synced copy without one of them)
     const site = S().site;
-    if (!s.people.vendors[site]){ const list = (A.site().type === 'bookstore' ? BOOK_VENDORS : []).concat(GENERAL_VENDORS);
-      s.people.vendors[site] = list.map(v => Object.assign({id:uid(), status:'Applying', contact:'', email:'', phone:'', min:'', notes:''}, v)); }
+    seedVendors(s, site);
     if (!s.people.customers[site] && !A.demo){ s.people.customers[site] = []; }
     if (!s.people.customers[site]){ const d = isoDay(new Date());
       s.people.customers[site] = [
@@ -57,7 +87,11 @@
 
   function vendorsView(v){
     v.append(head('Buying · '+A.site().name, 'Vendors', 'Who you buy from, how to order, terms and lead times. Keep account numbers and passwords out of here: use your password manager.'));
-    const list = vendors();
+    const list = vendors(), book = A.words().isBook;
+    // round 2 (k10): "No vendors yet" while Inventory orders from two of them
+    { const s0 = S(), have = new Set(list.map(x => String(x.name || '').trim().toLowerCase())), used = book || A.demo ? [] : [...new Set((((s0.inv || {})[s0.site]) || []).map(i => String(i.vendor || '').trim()).filter(Boolean))].filter(n => !have.has(n.toLowerCase()));
+      if (used.length) v.append(h('div',{class:'card soft stockvendors'}, h('p',null, h('b',null, 'Your stock list orders from: '), used.slice(0, 8).join(', ') + '. Add ' + (used.length === 1 ? 'it' : 'them') + ' below so how to order and how long it takes are written down.'))); }
+    if (!list.length) v.append(h('div',{class:'card soft novendors'}, h('p',null, 'No vendors yet. Add the places you buy from below: who they are, how you order and how long it takes.')));
     list.forEach(x => {
       const card = h('div',{class:'card'}, h('div',{class:'row'}, h('h2',null,x.name), h('span',{class:'chip '+(x.status==='Active'?'calm':x.status==='Not using'?'grey':'amber')}, x.status)),
         h('p',{class:'small'}, x.covers), x.terms ? h('p',{class:'small muted'}, 'Terms: '+x.terms) : null,
@@ -92,6 +126,12 @@
         h('button',{class:'btn',type:'submit'},'Add vendor'));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
         list.push({id:uid(), name:String(d.get('name')).trim(), covers:String(d.get('covers')||''), how:String(d.get('how')||''), terms:'', lead:0, status:'Active', contact:'', email:'', phone:'', min:'', notes:''}); A.save(); toast('Added'); A.route(); });
+      const sug = book ? [] : suggested(list);
+      if (sug.length) v.append(h('div',{class:'card venideas'}, h('h2',null, 'Who '+(A.aKind ? A.aKind(A.site().type) : 'a store like yours')+' often buys from'),
+        h('ul',{class:'setuplist'}, sug.map(x => h('li',null, h('b',null, x.who), ': '+x.what+' ', h('button',{class:'linkbtn',type:'button','aria-label':'Add '+x.who,onclick:() => {
+          const set = (k, t) => { f.querySelector('[name='+k+']').value = t; };
+          set('name', x.v ? x.who : ''); set('covers', x.v ? x.what : x.who.replace(/^An? /, '')+': '+x.what); set('how', x.v ? x.v.how : '');
+          f.scrollIntoView({block:'center'}); f.querySelector('[name='+(x.v ? 'how' : 'name')+']').focus(); toast(x.v ? 'Filled in. Tap Add vendor.' : 'Type the name of yours, then tap Add vendor.'); }}, 'Add'))))));
       v.append(f);
     }
   }
@@ -112,59 +152,76 @@
         h('a',{href:'https://lens.google.com/',target:'_blank',rel:'noopener'},'Google Lens'), ' or ', h('a',{href:'https://www.bing.com/visualsearch',target:'_blank',rel:'noopener'},'Bing Visual Search'),
         ', upload the picture, and copy the title and author it finds into Item. The picture stays between you and that site; the app does not send it anywhere.'));
   }
+  function custForm(list, away){
+    const nf = h('form',{class:'card grid'}, h('h2',null,'Add a customer'),
+      h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',required:true,maxlength:'60'})),
+      h('label',{class:'f'},'Email or phone', h('input',{type:'text',name:'contact',maxlength:'80'})),
+      !away ? null : canAddr() ? h('label',{class:'f'},'Address (managers and the owner see it)', h('input',{type:'text',name:'addr',maxlength:'160',autocomplete:'off'})) : h('p',{class:'small muted'},'A manager adds the address. It stays private.'),
+      h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'consent'}), 'They said yes to offers and news by email'),
+      h('button',{class:'btn',type:'submit'},'Add customer'));
+    nf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(nf), ct = String(d.get('contact')||'').trim();
+      const c = {id:uid(), n:String(d.get('n')).trim(), email:/@/.test(ct)?ct:'', phone:/@/.test(ct)?'':ct, bday:'', likes:'', consent:!!d.get('consent'), consentAt:d.get('consent') ? isoDay(new Date()) : '', notes:'', orders:[], since:isoDay(new Date())}, at = String(d.get('addr') || '').trim(); list.push(c); if (at && canAddr()) setAddr(c, at); A.save(); toast('Added'); A.route(); });
+    return nf;
+  }
   function customersView(v){
-    v.append(head('Customers · '+A.site().name, 'Customers and special orders', 'Regulars, what they like, birthdays, and special orders priced with your margin rules.'));
-    if (A.guide) v.append(A.guide('orderin', 'How ordering a book in works'));
-    if (A.VIEWS.neworder && A.viewOn('neworder')) v.append(h('p',null, h('a',{class:'btn',href:'#/neworder'},'+ Take a customer order'), ' ', h('a',{class:'btn ghost',href:'#/trace'},'Every order and its next step')));
+    const W = A.words(), book = W.isBook, away = A.noCounter(); // away: work at the customer's place, nothing to order in or hold
+    v.append(head('Customers · '+A.site().name, away ? 'Customers' : book ? 'Customers and special orders' : 'Customers and their orders', away ? 'Who you work for: how to reach them, where they live and what to know before you go.'
+      : 'Regulars, what they like, birthdays, and '+(book ? 'special' : 'customer')+' orders priced with your margin rules.'));
+    if (A.guide && book) v.append(A.guide('orderin', 'How ordering a book in works'));
+    if (!away && A.VIEWS.neworder && A.viewOn('neworder')) v.append(h('p',null, h('a',{class:'btn',href:'#/neworder'},'+ Take a customer order'), ' ', h('a',{class:'btn ghost',href:'#/trace'},'Every order and its next step')));
     if (A.VIEWS.listorder && A.viewOn('listorder')) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/listorder'},'🎁 A whole list? Order a customer\'s list')));
-    const list = customers();
+    const list = customers(); moveAddrs(list);
     // a scan (scanner anywhere on this screen, or the camera) fills in the item; cost comes from the last delivery if there was one
     const soCam = h('div',{class:'camwrap'});
     async function soScan(code){ const r = await A.scanner.lookup(code), it = qf.querySelector('[name=item]'), cost = qf.querySelector('[name=cost]'), k = r.isbn || r.code, seen = (S().costs || {})[k];
       it.value = ((r.title ? A.scanner.label(r) : '')+' '+k).trim().slice(0, 120); if (seen && !cost.value){ cost.value = (+seen.cost).toFixed(2); qf.dispatchEvent(new Event('input')); }
       toast(r.title ? 'Item filled in: '+r.title : 'Code filled in. Add the title.'); it.focus(); }
     // special order quote
-    const qf = h('form',{class:'card grid'}, h('h2',null,'Special order'),
+    const qf = h('form',{class:'card grid'}, h('h2',null, book ? 'Special order' : 'Order for a customer'),
       h('label',{class:'f'},'Customer', h('select',{name:'c'}, list.map(c => h('option',{value:c.id},c.n)))),
-      h('label',{class:'f'},'Item (title, ISBN or product)', h('input',{type:'text',name:'item',required:true,maxlength:'120'})),
-      h('div',{class:'row'}, A.scanner.camButton(code => soScan(code), soCam, {once:true, camText:'📷 Scan the book'}), h('span',{class:'small muted'},'or scan it with the barcode scanner')), soCam,
-      findRow(() => qf.querySelector('[name=item]').value),
-      h('label',{class:'f'},'Bought from', h('select',{name:'ven'}, vendors().filter(x => x.status !== 'Not using').map(x => x.name).concat(SHOPS.filter(n => !vendors().some(x => x.name.toLowerCase() === n.toLowerCase()))).map(n => h('option',null,n)))),
+      h('label',{class:'f'},book ? 'Item (title, ISBN or product)' : 'Item (name or barcode)', h('input',{type:'text',name:'item',required:true,maxlength:'120'})),
+      h('div',{class:'row'}, A.scanner.camButton(code => soScan(code), soCam, {once:true, camText:'📷 Scan the '+(book ? 'book' : 'item')}), h('span',{class:'small muted'},'or scan it with the barcode scanner')), soCam,
+      book ? findRow(() => qf.querySelector('[name=item]').value) : null,
+      h('label',{class:'f'},'Bought from', h('select',{name:'ven'}, vendors().filter(x => x.status !== 'Not using').map(x => x.name).concat((book ? SHOPS : ['Somewhere else']).filter(n => !vendors().some(x => x.name.toLowerCase() === n.toLowerCase()))).map(n => h('option',null,n)))),
       h('label',{class:'f'},'Their order number (optional; from the order email, so the app can follow it to your door)', h('input',{type:'text',name:'oref',maxlength:'40',placeholder:'e.g. 111-2223334-5556667'})),
       h('label',{class:'f'},'Your cost ($)', h('input',{type:'number',name:'cost',step:'0.01',min:'0',required:true})),
       h('label',{class:'f'},'Shipping for this item ($)', h('input',{type:'number',name:'ship',step:'0.01',min:'0',value:'0'})),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'noret'}), 'The vendor won\'t take it back (non-returnable or short discount)'),
       h('label',{class:'f'},'Paid now ($, deposit or in full)', h('input',{type:'number',name:'paid',step:'0.01',min:'0',value:'0'})),
       h('p',{class:'msg',id:'quoteOut','aria-live':'polite'},'Type the cost to see the price.'),
-      h('button',{class:'btn',type:'submit'},'Save special order'));
+      h('button',{class:'btn',type:'submit'}, book ? 'Save special order' : 'Save order'));
     const out = () => qf.querySelector('#quoteOut');
     qf.addEventListener('input', () => { const d = new FormData(qf), cost = +d.get('cost'); if (!(cost > 0)) return;
       const q = quote(cost, +d.get('ship')||0); out().textContent = 'Charge '+money(q.price)+' · margin '+Math.round(q.m*100)+'% · you make '+money(q.profit)+' · '+depositTip(q.price, !!d.get('noret')); });
     qf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(qf), c = list.find(x => x.id === d.get('c')), q = quote(+d.get('cost'), +d.get('ship')||0);
       if (!c) return toast('Add the customer first (bottom of this page)');
       c.orders.push({id:uid(), at:isoDay(new Date()), item:String(d.get('item')).trim(), ven:d.get('ven'), cost:+d.get('cost'), ship:+d.get('ship')||0, price:q.price, status:'To order',
-        noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); A.save(); toast('Special order saved for '+c.n); A.route(); });
-    v.append(waitingCard(list), qf);
-    A.scanner.listen(qf, soScan); { const carried = A.scanner.take(); if (carried) soScan(carried); }
+        noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); A.save(); toast((book ? 'Special order' : 'Order')+' saved for '+c.n); A.route(); });
+    const addCust = custForm(list, away);
+    if (away){ v.append(addCust); if (list.some(c => c.orders.length)) v.append(waitingCard(list)); }
+    else { v.append(waitingCard(list), qf);
+      A.scanner.listen(qf, soScan); { const carried = A.scanner.take(); if (carried) soScan(carried); } }
     // customer cards
     const soon = c => { if (!c.bday) return false; const d = isoDay(new Date()).slice(5), e = addDays(isoDay(new Date()),14).slice(5); return d <= e ? (c.bday >= d && c.bday <= e) : (c.bday >= d || c.bday <= e); };
     list.forEach(c => {
       const card = h('div',{class:'card'}, h('div',{class:'row'}, h('h2',null,c.n), soon(c) ? h('span',{class:'chip calm'},'Birthday soon') : null, c.consent ? h('span',{class:'chip'},'OK to email offers'+(c.consentAt ? ' since '+A.fmtDate(c.consentAt) : '')) : null),
-        c.likes ? h('p',{class:'small'},'Likes: '+c.likes) : null, c.notes && isMgr() ? h('p',{class:'small muted'}, c.notes) : null, A.custLink ? A.custLink(c) : null,
+        addrOf(c) ? h('p',{class:'small custaddr'}, '📍 '+addrOf(c)+' ', h('a',{href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addrOf(c)),target:'_blank',rel:'noopener'}, 'Map')) : null,
+        c.likes ? h('p',{class:'small'},(away ? 'Good to know: ' : 'Likes: ')+c.likes) : null, c.notes && isMgr() ? h('p',{class:'small muted'}, c.notes) : null, A.custLink ? A.custLink(c) : null,
         c.orders.length ? h('div',{class:'list'}, c.orders.map(o => orderItem(c, o))) : null);
       if (canEdit()){
         const cn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, c.notes);
         const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',value:c.email,maxlength:'80'})),
           h('label',{class:'f'},'Phone', h('input',{type:'tel',name:'phone',value:c.phone,maxlength:'30'})),
+          away && canAddr() ? h('label',{class:'f'},'Address (managers and the owner see it)', h('input',{type:'text',name:'addr',value:addrOf(c),maxlength:'160',autocomplete:'off'})) : null,
           h('label',{class:'f'},'Birthday (month and day)', h('input',{type:'text',name:'bday',value:c.bday,placeholder:'MM-DD',pattern:'\\d{2}-\\d{2}',maxlength:'5'})),
-          h('label',{class:'f'},'Likes', h('input',{type:'text',name:'likes',value:c.likes,maxlength:'160'})),
+          h('label',{class:'f'}, away ? 'Good to know (pets, parking; never a door code)' : 'Likes', h('input',{type:'text',name:'likes',value:c.likes,maxlength:'160'})),
           isMgr() && !A.custLink ? [h('label',{class:'f'},'Notes', cn), A.polishButton ? A.polishButton(cn, {kind:'customer', about:c.n}) : null] : null,
           h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'updates',checked:c.updates !== false}), 'OK to message them about their orders'),
           h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'consent',checked:c.consent}), 'They said yes to offers and news by email'),
           h('p',{class:'small muted'},'Texts with offers need their written OK first (federal TCPA), so keep offers to email unless they signed up for texts, and honor a "stop" within 10 business days. Order-ready messages are separate.'),
           h('button',{class:'btn sm',type:'submit'},'Save'));
-        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['email','phone','bday','likes'].concat(d.has('notes') ? ['notes'] : []).forEach(k => c[k] = String(d.get(k)||'').trim());
+        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['email','phone','bday','likes'].concat(d.has('notes') ? ['notes'] : []).forEach(k => c[k] = String(d.get(k)||'').trim()); if (d.has('addr') && canAddr()) setAddr(c, String(d.get('addr') || '').trim());
           const was = !!c.consent; c.consent = !!d.get('consent'); c.updates = !!d.get('updates');
           if (was !== c.consent){ c.consentAt = isoDay(new Date()); (c.consentLog = c.consentLog || []).push({id:uid(), at:new Date().toISOString(), yes:c.consent, by:A.me()}); }
           A.save(); toast('Saved'); A.route(); });
@@ -172,15 +229,8 @@
       }
       v.append(card);
     });
-    const nf = h('form',{class:'card grid'}, h('h2',null,'Add a customer'),
-      h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',required:true,maxlength:'60'})),
-      h('label',{class:'f'},'Email or phone', h('input',{type:'text',name:'contact',maxlength:'80'})),
-      h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'consent'}), 'They said yes to offers and news by email'),
-      h('button',{class:'btn',type:'submit'},'Add customer'));
-    nf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(nf), ct = String(d.get('contact')||'').trim();
-      list.push({id:uid(), n:String(d.get('n')).trim(), email:/@/.test(ct)?ct:'', phone:/@/.test(ct)?'':ct, bday:'', likes:'', consent:!!d.get('consent'), consentAt:d.get('consent') ? isoDay(new Date()) : '', notes:'', orders:[], since:isoDay(new Date())}); A.save(); toast('Added'); A.route(); });
-    v.append(nf);
-    if (canEdit()) v.append(h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('special-orders-'+isoDay(new Date())+'.csv','text/csv',
+    if (!away) v.append(addCust);
+    if (canEdit() && !away) v.append(h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('special-orders-'+isoDay(new Date())+'.csv','text/csv',
       toCsv([['Customer','Item','Vendor','Cost','Shipping','Price','Paid','Status','Date','Days waiting'], ...list.flatMap(c => c.orders.map(o => [c.n,o.item,o.ven,o.cost.toFixed(2),o.ship.toFixed(2),o.price.toFixed(2),(o.paid||0).toFixed(2),o.status,o.at,waited(o)]))]))},'Download special orders (.csv)'));
   }
 
@@ -211,7 +261,7 @@
   function depositTip(price, noret){ const d = depositFor(price, noret); return d.full ? 'Take full payment now (they can\'t send it back)' : d.amount ? 'Suggested deposit '+money(d.amount) : 'No deposit needed'; }
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
-    return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
+    return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+(A.hiName ? A.hiName(c.n) : c.n.split(' ')[0]))+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
       (due > 0 ? 'The balance is '+money(due)+(A.salesTax() === 0 ? '. ' : ' plus tax. ') : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
   }
   function contactRow(c, o){
@@ -270,7 +320,7 @@
       h('label',{class:'f'},'No deposit for orders under ($)', h('input',{type:'number',name:'depUnder',min:'0',step:'1',value:String(r.under)})),
       h('label',{class:'f'},'Sales tax (%)', h('input',{type:'number',name:'taxPct',min:'0',max:'20',step:'0.01',value:A.salesTax() == null ? '' : String(A.salesTax())})),
       h('label',{class:'f'},'Deposit on everything else (%)', h('input',{type:'number',name:'depPct',min:'0',max:'100',step:'5',value:String(Math.round(r.pct * 100))})),
-      h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". Books the vendor won\'t take back are always paid in full.'),
+      h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". '+(A.words().isBook ? 'Books' : 'Items')+' the vendor won\'t take back are always paid in full.'),
       h('button',{class:'btn',type:'submit'},'Save pricing'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100)));
       P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); if (A.setStoreTax) A.setStoreTax(d.get('taxPct') === '' ? null : Math.min(20, Math.max(0, +d.get('taxPct') || 0))); else P().margin.taxPct = Math.min(20, Math.max(0, +d.get('taxPct') || 0)); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });

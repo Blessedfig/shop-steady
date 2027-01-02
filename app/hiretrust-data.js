@@ -124,7 +124,7 @@
   const INSURANCE = [
     ['General liability', 608, 'Someone else\'s injury or property you damage (a broken lamp, a slip on a wet floor).', 'Your own employees\' injuries, and theft by your employees.'],
     ['Janitorial bond', 112, 'Pays the client back when an employee steals from them.', 'The catch: the bond company expects you to pay it back. It protects the client and your name, not your wallet. Ask what proof it needs before it pays.'],
-    ['Workers\' comp', 1204, 'Your employee\'s work injury: medical bills and lost wages.', 'Required in Wisconsin once you have employees (some exceptions). Price depends on payroll and job type.'],
+    ['Workers\' comp', 1204, 'Your employee\'s work injury: medical bills and lost wages.', 'Required in Wisconsin once you have 3 or more employees, or pay $500 or more in wages in a calendar quarter. Price depends on payroll and job type.'],
     ['Commercial auto', 3218, 'Vehicles the business owns or uses for work.', 'A worker\'s own car on their own policy may not cover driving between clients. Ask.'],
     ['Umbrella', 859, 'Extra on top of the others for a big claim.', 'Only kicks in after the others pay their limit.']
   ];
@@ -166,7 +166,7 @@
   // For a shop: the policies an agent usually talks through, with no house-cleaning prices (yours depend on your building, sales and payroll).
   const INSURANCE_RETAIL = [
     ['General liability (often in a business owner\'s policy, BOP)', 'Someone else\'s injury in the store (a slip on a wet floor) or property you damage.', 'Your own employees\' injuries, and theft by your employees.'],
-    ['Workers\' comp', 'Your employee\'s work injury: medical bills and lost wages.', 'Required in Wisconsin once you have employees (some exceptions). Price depends on payroll and job type.'],
+    ['Workers\' comp', 'Your employee\'s work injury: medical bills and lost wages.', 'Required in Wisconsin once you have 3 or more employees, or pay $500 or more in wages in a calendar quarter. Price depends on payroll and job type.'],
     ['Employee theft (crime cover)', 'Pays you back when an employee takes cash or stock.', 'Most want proof first, often a police report. Ask what it needs before it pays.'],
     ['Umbrella', 'Extra on top of the others for a big claim.', 'Only kicks in after the others pay their limit.']
   ];

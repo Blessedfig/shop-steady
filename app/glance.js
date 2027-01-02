@@ -25,7 +25,7 @@
   const today = () => isoDay(new Date());
   const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00')) / 864e5);
   const whole = n => '$' + (+n || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
-  const first = n => String(n || '').trim().split(/\s+/)[0] || 'them';
+  const first = n => n ? A.hiName(n) : 'them';
   const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
 
@@ -201,10 +201,10 @@
     return [
       ['Vendor emails: ship notices, cancellations, declined cards', ...mail],
       // Wave 5 (zv294, council 11): only a store with rentals (Rental money on) reads Airbnb emails
-      A.VIEWS.stays && A.viewOn('stays') ? ['Room bookings from Airbnb emails', mail[0] === 'On' ? 'On' : mail[0], mail[0] === 'On' ? 'Same inbox reader as vendor emails' : mail[1], mail[2]] : null,
+      A.VIEWS.stays && A.viewOn('stays') && !(A.noCounter() && A.hasRental && !A.hasRental()) ? ['Room bookings from Airbnb emails', mail[0] === 'On' ? 'On' : mail[0], mail[0] === 'On' ? 'Same inbox reader as vendor emails' : mail[1], mail[2]] : null,
       ['Bill due dates and reminders', accts ? 'On' : 'Nothing to watch yet', accts ? accts+' account'+(accts > 1 ? 's' : '')+' with a due date' : 'Add a card or vendor on Bills', '#/bills'],
-      ['Which box is whose', A.viewOn('allin') ? 'On' : 'Off', 'Matches each box to waiting special orders', '#/allin'],
-      ['Shopify counts', 'Your tap', 'Changes only when you press "Add to Shopify" on a counted box', '#/allin']
+      A.noCounter() ? null : ['Which box is whose', A.viewOn('allin') ? 'On' : 'Off', 'Matches each box to waiting special orders', '#/allin'],
+      A.noCounter() || (A.ownStock && A.ownStock()) ? null : ['Shopify counts', 'Your tap', 'Changes only when you press "Add to Shopify" on a counted box', '#/allin']
     ];
   }
 
@@ -233,7 +233,7 @@
     v.append(h('p',{class:'glsum'}, quiet ? 'All clear for today. Nothing needs you right now.'
       : [by.now.length ? by.now.length+' need'+(by.now.length === 1 ? 's' : '')+' you now' : '', by.today.length ? by.today.length+' for today' : '', by.week.length ? by.week.length+' this week' : ''].filter(Boolean).join(' · ')+'.'));
     if (S().tier === 'owner' && A.viewOn('moneyweek')){ const n = mwNew(); v.append(h('p',{class:'small glmw'}, h('a',{href:'#/moneyweek'}, 'Money this week'+(n ? ': '+n+' new to look over' : '')+' ›'))); }
-    if (by.now.length) v.append(section('Needs you now', 'Money or books at risk, soonest first.', by.now, ''));
+    if (by.now.length) v.append(section('Needs you now', A.words().isBook ? 'Money or books at risk, soonest first.' : 'Money or orders at risk, soonest first.', by.now, ''));
     v.append(section('Today', null, by.today, 'Nothing else for today.'));
     v.append(section('This week', null, by.week, 'A quiet week so far.'));
 
@@ -359,7 +359,7 @@
   const mwNew = () => { if (S().tier !== 'owner') return 0; const r = revd(); return moves(addDays(wkStart(today()), -7)).filter(x => !r[x.id] && !x.me).length; }; // your own expenses aren't "new" to you
   A.moneyWeekNew = mwNew;
   function mwView(v){
-    v.append(head('Money · '+A.site().name, 'Money this week', 'Every refund decision, store credit, gift card, paid-out, used-book buy and expense (yours too). Look them over, tick Reviewed.'));
+    v.append(head('Money · '+A.site().name, 'Money this week', 'Every refund decision, store credit, gift card, paid-out'+(A.words().isBook ? ', used-book buy' : '')+' and expense (yours too). Look them over, tick Reviewed.'));
     if (S().tier !== 'owner'){ v.append(A.needLevel('owner', 'Money this week')); return; }
     // fixp10 (p24): "Whole month" for last month too (closing the month), so the list reaches back to its 1st
     const t0 = today(), w0 = wkStart(t0), lw = addDays(w0, -7), m1 = addDays(t0.slice(0, 8)+'01', -1).slice(0, 8)+'01', m0 = t0.slice(0, 8)+'01',

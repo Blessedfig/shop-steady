@@ -130,6 +130,12 @@
       .sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.title).localeCompare(b.title)); }
   // Opening and closing checklists are the routines marked open / close, in order. Before facts.sql, the old list.
   const hasChecklist = () => ready() && store().routines.some(x => x.site === site0() && (x.when === 'open' || x.when === 'close'));
+  // k (Jan 1 2027, blocker): a how-to marked "Ready for the team" is a routine too (knowhow.js), and that one row hid the
+  // whole built-in list. A how-to is told apart by its link from Teach your store, or by its own steps. ownSteps: the store
+  // has written this list itself (a step taken off counts). If not, shifts.js shows the built-in steps plus the how-tos,
+  // so a store this already happened to gets its list back with nothing to repair.
+  const isHowTo = x => (x.steps || []).length > 0 || ((S().knowhow || {}).items || []).some(k => k && k.rid === x.id);
+  const ownSteps = part => ready() && store().routines.some(x => x.site === site0() && x.when === part && !isHowTo(x));
   function checklist(part){
     if (hasChecklist()) return routines({when:part}).map(x => x.title);
     const l = legacyChecklist(); return l ? (l[part] || []).slice() : null;
@@ -143,6 +149,9 @@
       if (old){ used.add(old.id); return old.active !== false && old.sort === i ? null : saveRoutine(Object.assign({}, old, {active:true, sort:i})); }
       return saveRoutine({site:site0(), title:t, when:part, role:'staff', sort:i, source:'typed'}); });
     all.filter(x => !used.has(x.id) && x.active !== false).forEach(x => jobs.push(saveRoutine(Object.assign({}, x, {active:false}))));
+    // none of the store's own steps left: the saved list says so for everyone (staff never receive switched-off rows), or
+    // the built-in steps would come back
+    if (titles.every(t => all.some(x => isHowTo(x) && norm(x.title) === norm(t)))){ const sh = S().shifts || (S().shifts = {}); sh.lists = sh.lists || {}; sh.lists[site0()] = Object.assign({}, sh.lists[site0()], {[part]:[]}); A.save(); }
     await Promise.all(jobs.filter(Boolean));
   }
 
@@ -333,6 +342,14 @@
     return (m.r == null ? m.label + '\'s minimum wage goes to ' + nx + '. Your city may be higher.'
       : m.label + '\'s minimum wage is ' + f(m.r) + (nx ? ' (' + nx + ')' : '') + '. Your city may be higher.') +
       (m.label === 'Ohio' ? ' A store grossing under $419,000 a year may pay the federal $7.25.' : ''); };
+  // kinds2 (k05, k01): what a state's own tax site says about a kind's sales, only where it was read (Jan 1, 2027).
+  // Any other state or kind: null, and the screens say to check with the state.
+  const SALE_NOTES = {
+    TX:{cleaning:{t:'Texas taxes house cleaning done by a cleaning business.', taxed:true, url:'https://comptroller.texas.gov/taxes/publications/94-111.php'}},
+    // Ohio R.C. 5739.02(B)(2); soft drinks are always taxed (a sweetened drink with no milk in it can count as one)
+    OH:{food:{t:'Ohio does not tax food taken to go. Food eaten here, and soft drinks either way, are taxed. Ask "for here or to go?"', togo:true, url:'https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/communications/information_releases/restinforelease8-14.pdf'}}};
+  A.serviceTaxNote = code => { const n = SALE_NOTES[String(code || taxState().code || '').toUpperCase()] || {}; return n[(A.site() || {}).type] || null; };
+  A.foodTaxNote = code => (SALE_NOTES[String(code || taxState().code || '').toUpperCase()] || {}).food || null;
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));
@@ -691,7 +708,7 @@
     v.append(h('div',{class:'card factsum'}, h('div',{class:'row'},
       h('div',null, h('span',{class:'small muted'},'Whole building'), h('b',{class:'big'}, show('building.total_sqft', tot.val))),
       h('div',null, h('span',{class:'small muted'},'Selling floor'), h('b',{class:'big'}, show('building.sales_floor_sqft', sales.val))),
-      h('div',null, h('span',{class:'small muted'},'Feet of shelf'), h('b',{class:'big'}, shelf.val != null ? Math.round(shelf.val) + ' ft' : '—'))),
+      A.noCounter && A.noCounter() ? null : h('div',null, h('span',{class:'small muted'},'Feet of shelf'), h('b',{class:'big'}, shelf.val != null ? Math.round(shelf.val) + ' ft' : '—'))),
       get('building.sqft_by_use') ? h('p',{class:'small'}, show('building.sqft_by_use', get('building.sqft_by_use'))) : null,
       canSee('building.sqft_by_tax_use') && get('building.sqft_by_tax_use') ? h('p',{class:'small'}, h('b',null,'For the tax split: '), show('building.sqft_by_tax_use', get('building.sqft_by_tax_use')), h('span',{class:'muted'},' (ask your tax preparer before you rely on it)')) : null,
       usedLine('building.sales_floor_sqft', 'facts')));
@@ -837,7 +854,7 @@
     if (!ar && fee == null && !who) return '';
     return 'Our local delivery: ' + [ar, fee == null ? '' : +fee === 0 ? 'free' : A.money(+fee) + ' fee', who].filter(Boolean).join(' · ') + '. Orders and the fee go through Shopify.'; };
   A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, closedKeys, closedDay, setClosedDays, weekFor, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
-    routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
+    routines, saveRoutine, removeRoutine, checklist, ownSteps, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
   A.floorZones = floorZones;
   A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],
     views:{facts:{t:'Store facts', ic:'🧱', render:view, min:'lead', area:'settings', group:'This store'}}});

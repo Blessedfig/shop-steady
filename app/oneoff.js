@@ -144,7 +144,10 @@
   const hint = t => newMode() ? h('p',{class:'small muted'}, t) : '';
   const live = () => !A.demo && !!A.sb;
   const U = () => window.SSUsed; // stickers + barcodes (usedin.js)
-  function M(){ const s = S(); s.oneoff = s.oneoff || {}; const m = s.oneoff[s.site] = s.oneoff[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); if (!Array.isArray(m.set.cats) || !m.set.cats.length) m.set.cats = DEF_SET.cats.slice(); m.lines = m.lines || []; return m; }
+  // k09 (Jan 1 2027): a game shop's kinds were Antique and Vintage. Its own list until the owner changes it.
+  const KIND_CATS = {games:['New game', 'Used game', 'Cards', 'Miniatures', 'Accessory', 'Collectible', 'Other'], food:['Gift', 'Mug', 'Local maker', 'Bagged coffee', 'Other'], retail:null, services:['Product', 'Gift', 'Other']};
+  const catsNow = () => { const w = A.words ? A.words() : {isBook:true}; return (!w.isBook && (KIND_CATS[A.site().type] || KIND_CATS[w.kind])) || DEF_SET.cats; };
+  function M(){ const s = S(); s.oneoff = s.oneoff || {}; const m = s.oneoff[s.site] = s.oneoff[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); if (Array.isArray(m.set.cats) && m.set.cats.join() === DEF_SET.cats.join()) m.set.cats = catsNow().slice(); if (!Array.isArray(m.set.cats) || !m.set.cats.length) m.set.cats = DEF_SET.cats.slice(); m.lines = m.lines || []; return m; }
   const photoKey = id => 'oneoff:' + id;
   const store = () => A.site().name;
   let draft = null;
@@ -253,14 +256,15 @@
   async function add(withTag){
     const d = draft, m = M(), why = problem(d);
     if (why){ toast(why, {mood:'thinking'}); return; }
+    if (d.cost !== '' && d.cost != null && +d.cost > +d.price && isMgr() && d.lossOk !== d.cost + '|' + d.price){ d.lossOk = d.cost + '|' + d.price; toast('You\'d lose ' + money(d.cost - d.price) + ' on each one. Check the two numbers. Right as they are? Tap Add again.', {mood:'worried'}); return; }
     const l = makeLine(d, freshCode(m.lines), A.me());
     if (d.photo && A.photos){ try { await A.photos.put(photoKey(l.id), d.photo); } catch(e){ l.photo = false; } }
     m.lines.unshift(l); m.set.lastCat = d.cat || ''; A.save();
     draft = blankDraft();
     // print first, while the tap still counts as the person's own (tablets block a print started later)
     if (withTag) printTags([l]);
-    if (isMgr() && live()) await send([l]);
-    else { toast(withTag ? 'Tag printing. ' + (isMgr() ? 'Shopify isn\'t connected, so it waits in today\'s batch.' : 'A manager sends it to Shopify.') : 'Added to today\'s batch.', {mood:'happy'}); A.route(); }
+    if (isMgr() && live() && !noShop()) await send([l]);
+    else { toast(withTag ? 'Tag printing. ' + (noShop() ? 'It is on your stock list.' : isMgr() ? 'Shopify isn\'t connected, so it waits in today\'s batch.' : 'A manager sends it to Shopify.') : 'Added to today\'s batch.', {mood:'happy'}); A.route(); }
     setTimeout(() => { const f = document.querySelector('#oo-what'); if (f) f.focus(); }, 80);
   }
 
@@ -281,7 +285,7 @@
   const variantsOf = t => String(t || '').split(/\n|;/).map(x => x.trim()).filter(Boolean).map(x => {
     const m = x.match(/^(.*?\S)(?:\s+[x×*]\s*|\s*[×*,:]\s*|\s+)(\d{1,3})$/i), f = !m && x.match(/^(\d{1,3})\s*(?:[x×*]\s*)?\s(?!(?:oz|ml|in|inch|lb|g|pack|pk|ct)\b)(\S.*)$/i);
     return m ? {n:m[1].trim(), q:+m[2]} : f ? {n:f[2].trim(), q:+f[1]} : {n:x, q:0}; }).filter(v => v.n);
-  const noShop = () => !!(A.registerPicked && A.registerPicked() && A.usesShopify && !A.usesShopify());
+  const noShop = () => !!(A.ownStock && A.ownStock()) || !!(A.registerPicked && A.registerPicked() && A.usesShopify && !A.usesShopify());
   let gl = null; // the gift line being typed (per person: cleared on ss-lock)
   document.addEventListener('ss-lock', () => { gl = null; });
   function giftLineCard(m){
@@ -336,15 +340,17 @@
     // fixp13 (p27): the gift line has its own title (not "Antiques, used goods")
     const gline = A.param() === 'line' && isMgr();
     v.append(gline ? head('Stock · ' + store(), 'New gift line', 'A case of candles, cards or snacks: type what the case cost and the margin you want. The app works out the shelf price, one item per scent.')
-      : head('Stock · ' + store(), 'Add a one-off item', 'Antiques, used goods, single gifts: photo, a few words, price, done. The tag prints and it goes into ' + (noShop() ? 'today\'s batch for your register.' : 'Shopify.')));
+      : head('Stock · ' + store(), 'Add a one-off item', (A.site().type === 'games' ? 'Used games, singles and anything there is only one of' : A.words().kind === 'food' ? 'Mugs, local makers and anything there is only one of' : 'Antiques, used goods, single gifts') + ': photo, a few words, price, done. The tag prints and it goes into ' + (noShop() ? 'today\'s batch for your register.' : 'Shopify.')));
     if (newMode() && !gline) v.append(h('div',{class:'card soft'}, h('b',null,'How it works'), h('ol',{class:'small'},
       h('li',null,'Take a photo. The app fills in what it is, the kind, details and a weight guess. Check them and type the price.'),
       h('li',null,'Tap what kind it is. It stays picked for the next one.'),
       h('li',null,'Press Add and print tag. Stick the tag on the item, or tie it on.'),
-      h('li',null,'At the register, scan the tag. ' + (isMgr() ? 'It is already in Shopify.' : 'A manager sends today\'s batch to Shopify first.')))));
+      h('li',null,'At the register, scan the tag. ' + (noShop() ? 'Add it to your register first.' : isMgr() ? 'It is already in Shopify.' : 'A manager sends today\'s batch to Shopify first.')))));
+    // round 2 (k09): regular stock typed here one by one; the form that feeds the reorder sums is on Inventory
+    if (!gline && A.ownStock && A.ownStock() && A.viewOn('inventory') && isMgr()) v.append(h('p',{class:'small stocklink'}, 'Something you will reorder? ', h('a',{href:'#/inventory/add'}, (A.site().type === 'games' ? 'Add a game or item' : 'Add an item') + ' to your stock list ›')));
     // fixp12 (p27): #/oneoff/line opens the gift line form first; otherwise a link to it
     if (gline) v.append(giftLineCard(m));
-    else if (isMgr()) v.append(h('p',{class:'small giftlink'}, 'A case of candles, cards or snacks? ', h('a',{href:'#/oneoff/line'}, 'New gift line: price it from the case cost ›')));
+    else if (isMgr() && A.suits({not:['games', 'cafe']})) v.append(h('p',{class:'small giftlink'}, 'A case of candles, cards or snacks? ', h('a',{href:'#/oneoff/line'}, 'New gift line: price it from the case cost ›')));
     v.append(formCard(m));
     v.append(batchCard(m));
     v.append(paperCard(m));
@@ -375,25 +381,27 @@
     drawChips();
     const cost = h('input',{type:'number', step:'0.01', min:'0', inputmode:'decimal', value:d.cost, placeholder:'optional', 'aria-label':'What we paid', style:'max-width:7em'});
     const mg = h('span',{class:'small muted'});
-    const showMargin = () => { const x = +d.cost >= 0 && d.cost !== '' && +d.price > 0 ? Math.round((d.price - d.cost) / d.price * 100) : null; mg.textContent = x == null ? (+d.cost > 0 && !(+d.price > 0) ? 'Keystone price (50% margin): ' + money(Math.round(d.cost * 200) / 100) : '') : 'Margin ' + x + '%' + (x < 50 ? ' (under 50%)' : ''); };
+    const ownMoney = isMgr() && A.ownStock && A.ownStock(); // cost shown beside the price (k09 never found it under More)
+    const showMargin = () => { const x = +d.cost >= 0 && d.cost !== '' && +d.price > 0 ? Math.round((d.price - d.cost) / d.price * 100) : null; mg.textContent = x == null ? (+d.cost > 0 && !(+d.price > 0) ? 'Keystone price (50% margin): ' + money(Math.round(d.cost * 200) / 100) : '') : x < 0 ? '⚠️ You\'d lose ' + money(d.cost - d.price) + ' on each one.' : 'Margin ' + x + '%' + (x < 50 && !ownMoney ? ' (under 50%)' : ''); };
     cost.addEventListener('input', () => { d.cost = cost.value; showMargin(); }); price.addEventListener('input', showMargin); showMargin();
     const details = h('textarea',{rows:2, maxlength:'1000', 'aria-label':'Details', placeholder:'Condition, maker, age, size… (goes on the Shopify listing)'}, d.details);
     details.addEventListener('input', () => { d.details = details.value; });
     const weight = h('input',{type:'number', step:'0.1', min:'0', inputmode:'decimal', value:d.weight, placeholder:'optional', 'aria-label':'Weight in pounds', style:'max-width:6em'});
     weight.addEventListener('input', () => { d.weight = weight.value; });
     const online = h('input',{type:'checkbox', checked:d.online}); online.addEventListener('change', () => { d.online = online.checked; });
-    const more = h('details',{class:'small', open:d.cost !== '' || d.details || d.weight !== '' ? '' : null}, h('summary',null,'More (what we paid, details, weight, sell online)'),
-      h('div',{class:'grid small'}, h('label',null,'We paid $ ', cost, ' ', mg), h('label',null,'Details ', details), h('label',null,'Weight (lb) ', weight)),
+    const more = h('details',{class:'small', open:(d.cost !== '' && !ownMoney) || d.details || d.weight !== '' ? '' : null}, h('summary',null,ownMoney ? 'More (details, weight, sell online)' : 'More (what we paid, details, weight, sell online)'),
+      h('div',{class:'grid small'}, ownMoney ? '' : h('label',null,'We paid, each $ ', cost, ' ', mg), h('label',null,'Details ', details), h('label',null,'Weight (lb) ', weight)),
       h('label',{style:'display:block;margin-top:.4rem'}, online, ' Also sell it on the website (best with a photo)'));
     const enterAdds = e => { if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA'){ e.preventDefault(); add(true); } };
     [what, price, qty].forEach(x => x.addEventListener('keydown', enterAdds));
     box.append(h('h2',null,'New item'), ph, fillCard(d),
       h('label',{class:'small', style:'display:block'}, 'What is it? ', what),
       h('div',{class:'row'}, h('label',null,'Price $ ', price), h('label',null,'How many ', qty)),
+      ownMoney ? h('div',{class:'row'}, h('label',null,'We paid, each $ ', cost), mg) : '',
       h('h3',null,'Kind'), chips, more,
       h('div',{class:'row'}, h('button',{class:'btn', type:'button', onclick:() => add(true)}, '🏷️ Add and print tag'),
         h('button',{class:'btn quiet', type:'button', onclick:() => add(false)}, 'Add, print later')),
-      hint(isMgr() ? (live() ? 'One press makes the Shopify item (Point of Sale, count set, photo attached) and prints the tag.' : 'Shopify isn\'t connected here, so items wait in today\'s batch. You can download a Shopify import file below.') :
+      hint(isMgr() ? (noShop() ? 'It counts on Inventory and the Stock tile right away.' : live() ? 'One press makes the Shopify item (Point of Sale, count set, photo attached) and prints the tag.' : 'Shopify isn\'t connected here, so items wait in today\'s batch. You can download a Shopify import file below.') :
         'The tag prints now. A manager or the owner sends today\'s batch to Shopify; the code on the tag stays the same.'));
     return box;
   }
@@ -406,7 +414,7 @@
     L.forEach(l => box.append(h('div',{class:'item'},
       l.thumb ? h('img',{src:l.thumb, alt:'', style:'width:48px;height:48px;object-fit:cover;border-radius:6px;float:left;margin-right:.5rem'}) : '',
       h('b',null, (l.qty > 1 ? l.qty + ' × ' : '') + l.title),
-      h('span',{class:'small'}, [l.cat, money(l.price), l.code, l.status === 'sent' ? '✓ in Shopify' : l.status === 'failed' ? '⚠️ not in Shopify' : 'waiting for Shopify', l.printed ? 'tag printed' : 'no tag yet'].filter(Boolean).join(' · ')),
+      h('span',{class:'small'}, [l.cat, money(l.price), l.code, l.status === 'sent' ? '✓ in Shopify' : l.status === 'failed' ? '⚠️ not in Shopify' : noShop() ? 'on your stock list' : 'waiting for Shopify', l.printed ? 'tag printed' : 'no tag yet'].filter(Boolean).join(' · ')),
       l.note && l.status !== 'sent' ? h('p',{class:'small'}, l.note) : '',
       h('div',{class:'row small'},
         h('button',{class:'linkbtn small', type:'button', onclick:() => printTags([l])}, 'Print tag'),
@@ -420,7 +428,7 @@
         h('button',{class:'btn sm', type:'button', onclick:() => printTags(notPrinted.length ? notPrinted : L, +skip.value || 0)}, notPrinted.length ? 'Print ' + notPrinted.length + ' tag' + (notPrinted.length === 1 ? '' : 's') + ' not printed yet' : 'Print all tags again'),
         h('button',{class:'btn ghost sm', type:'button', onclick:() => { const s = batchSheet(L, store(), c => U() ? U().barsSvg(c, {h:40}) : ''); printHtml(s.css, s.html); }}, '📄 Print the batch list')),
       hint('The batch list is a paper record of what came in today: photo, price, what you paid, and the tag code. Good for the binder or the books.'));
-    if (isMgr()){
+    if (isMgr() && !(A.ownStock && A.ownStock() && !L.some(l => l.status === 'sent'))){
       box.append(h('h3',null,'Shopify'));
       const row = h('div',{class:'row'});
       if (waiting.length && live()) row.append(h('button',{class:'btn', type:'button', onclick:e => send(waiting, e.target)}, 'Send ' + waiting.length + ' to Shopify'));
@@ -429,7 +437,7 @@
       if (sent.length) row.append(h('button',{class:'btn ghost sm', type:'button', onclick:() => { m.lines = L.filter(l => l.status !== 'sent'); A.save(); toast('Cleared ' + sent.length + ' from the list. They stay in Shopify.'); A.route(); }}, 'Clear ' + sent.length + ' sent'));
       box.append(row, hint(waiting.length ? (live() ? 'Each item becomes one Shopify product at Point of Sale, with its count and photo. Pressing twice never adds twice.' :
         'In Shopify: Products › Import, pick this file. Photos aren\'t in the file; add them in Shopify if you want them online.') : 'Everything here is in Shopify.'));
-    } else if (waiting.length) box.append(h('p',{class:'small'}, waiting.length + ' waiting for a manager or the owner to send to Shopify. The tags can go on now.'));
+    } else if (waiting.length && !noShop()) box.append(h('p',{class:'small'}, waiting.length + ' waiting for a manager or the owner to send to Shopify. The tags can go on now.'));
     return box;
   }
 
@@ -455,6 +463,7 @@
   A.register({id:'oneoff', name:'Add a one-off item', what:'Antiques, used goods and single gifts into Shopify in seconds: photo, a few words, price, how many. Prints a barcode price tag, a paper batch list, or a blank intake sheet.', tiers:['staff','lead','manager','owner'],
     views:{oneoff:{t:'Add a one-off item', ic:'🏺', render:view, area:'stock', group:'Shelves'}}});
   if (A.addScreenTips) A.addScreenTips({oneoff:'Photo, a few words, price, kind. Add and print tag. A manager\'s press also puts it into Shopify.'});
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = M().lines.filter(l => l.status !== 'sent').length;
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isMgr() || noShop()) return []; // k09: nothing to send with no Shopify
+    const n = M().lines.filter(l => l.status !== 'sent').length;
     return n ? [{t:n + ' one-off item' + (n === 1 ? '' : 's') + ' not in Shopify yet', href:'#/oneoff', area:'stock'}] : []; });
 })();

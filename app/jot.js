@@ -34,6 +34,8 @@
       localStorage.setItem(FIRST, on ? 'on' : 'off');
     } catch (e) {}
   };
+  // where saved requests wait, by the name that screen has for this kind of business
+  const PK = () => (A.noCounter() ? 'Customer requests' : 'Customer pickup');
   const kiosk = () => document.body.classList.contains('kiosk');
 
   // "Abby wants I Have No Mouth by Harlan Ellison 715-555-0100" -> name, what, contact. Anything it can't split stays in the note.
@@ -165,6 +167,9 @@
     }
     // Round 39 (zv187, council r81): "Lady wants The Book of Hope" lost "The Book". Only a lowercase lead-in goes.
     t = t.replace(/^(?:[Tt]he book|[Aa] book called|book)\s+/, '').replace(/[\s,.;-]+$/, '');
+    // round 3 (k09, k12): "the game Harbor Lights" is filed under H, not "the game"; "The Game of Life" stays whole
+    if (A.suits && A.suits({ only: ['games'] }))
+      t = t.replace(/^(?:the|a) (?:(?:board|card) )?game (?:called )?(?!of\b)(?=\S)/, '');
     return { text: t, name: n, contact: c, ...(guess ? { guess } : {}), ...(ask ? { ask } : {}) };
   }
 
@@ -248,7 +253,9 @@
             Math.max(1, Math.round((Date.now() - new Date(dup.at)) / 6e4)) +
             ' min ago with the same $' +
             (+dup.paid).toFixed(2) +
-            ' deposit. Find it under Customer pickup and fix it there. Really a second one?',
+            ' deposit. Find it under ' +
+            PK() +
+            ' and fix it there. Really a second one?',
           () => {
             if (add(text, name, contact, { ...extra, again: true })) A.route();
           },
@@ -259,6 +266,8 @@
       }
     }
     A.timing && A.timing.unit(1);
+    // k12 (Jan 1 2027): "Harvest Valley board game by Saturday" kept the day in the item though it is its own date now
+    if (extra && extra.needBy && !extra.hold && !A.words().isBook) s.text = dayOff(s.text);
     W().unshift({
       id: uid(),
       site: S().site,
@@ -332,7 +341,12 @@
         (s.name ? ' · for ' + s.name : '') +
         (s.contact ? ' · ' + s.contact : '') +
         (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
-        (extra ? (extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : ' · no deposit') : '') +
+        soonSay(extra) +
+        (extra && !A.noCounter()
+          ? extra.paid
+            ? ' · $' + (+extra.paid).toFixed(2) + ' deposit'
+            : ' · no deposit'
+          : '') +
         // Only requests with a name or phone are listed on Customer pickup (round 20, zv111 looked there and found nothing).
         // Dec 27 anchor 14 (a12): the toast's own end names Customer pickup, so it is said once, there.
         (s.name || s.contact ? '.' : ". No name or phone, so it goes on the owner's list.") +
@@ -347,6 +361,8 @@
         (/already has/.test(dup) ? '' : dup),
     );
     nameFix(id, s, shown);
+    const tell = A.soonTell && shown && shown.append && A.soonTell(W()[0]);
+    if (tell) shown.append(' ', tell);
     return s;
   }
   // council r97: a name read from lowercase words can be taken back in one tap, and a maybe-name is asked, never guessed.
@@ -549,7 +565,7 @@
     const undo = () => {
       const L = W(),
         i = L.findIndex(x => x.id === id && x.status === 'new');
-      if (i < 0) return toast('Already picked up by someone: find it under Customer pickup.');
+      if (i < 0) return toast('Already picked up by someone: find it under ' + PK() + '.');
       const gone = L[i],
         out = [];
       // council r84: a hold and the order typed with it go back together
@@ -594,7 +610,7 @@
         const req = !kiosk() && x0 && (x0.name || x0.contact || +x0.paid > 0 || x0.hold);
         t.insertBefore(
           req
-            ? h('a', { class: 'linkbtn mysavedlink', href: '#/pickup' }, 'Customer pickup (Saved requests)')
+            ? h('a', { class: 'linkbtn mysavedlink', href: '#/pickup' }, PK() + ' (Saved requests)')
             : h('a', { class: 'linkbtn mysavedlink', href: '#/jot/mine' }, 'Saved by you today'),
           t.querySelector('button'),
         );
@@ -969,7 +985,9 @@
     const m = v.match(/\bin (\d+) (days?|weeks?)\b/i),
       // fixp1 (p02): "pick up Tuesday" was not read, so the hold got the 3-day date while the words said Tuesday
       wd = v.match(
-        /\b(?:by|next|until|till|on|(?:pick(?:s|ing)?[\s-]?up|come(?:s|ing)? (?:in|back))(?: on| by| next)?) (mon|tues|wednes|thurs|fri|satur|sun)day\b/i,
+        A.words().isBook
+          ? /\b(?:by|next|until|till|on|(?:pick(?:s|ing)?[\s-]?up|come(?:s|ing)? (?:in|back))(?: on| by| next)?) (mon|tues|wednes|thurs|fri|satur|sun)day\b/i
+          : /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b(?!s)/i,
       ),
       md = v.match(
         /\b(?:by|until|till|on|for)?\s?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\b|\b(?:by|until|till|on) (\d{1,2})\/(\d{1,2})\b/i,
@@ -1072,6 +1090,34 @@
     };
   }
   A.orderFrom = orderFrom;
+  // k04, k12: "two dozen scones Saturday" was saved with no day. A book title can hold a day ("Saturday"), so a
+  // bookstore is still asked first; anyone else gets the day as needed-by, said back in the saved line.
+  const dayOff = t =>
+    String(t || '')
+      .replace(
+        /,?\s*(?:(?:needs?|needed)\s+)?(?:it\s+)?(?:for|by|on|this|next)\s+(?:this\s+|next\s+)?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)\b(?!\s+(?:night|morning|evening|afternoon|magic|club|draft|league))/i,
+        '',
+      )
+      .replace(/,?\s*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)$/i, '')
+      .trim() || String(t || '');
+  // k04, k12: an ask for tomorrow was only "needed soon", and the day was promised with nothing ordered or made
+  const soonSay = x => {
+    if (!x || !x.needBy || x.hold || A.words().isBook || A.noCounter() || !A.addDays) return '';
+    const d =
+      x.needBy === A.isoDay(new Date()) ? 'today' : x.needBy === A.addDays(A.isoDay(new Date()), 1) ? 'tomorrow' : '';
+    return d
+      ? '. That is ' +
+          d +
+          (A.words().kind === 'food'
+            ? ': tell whoever makes it now, and ask about allergies and the time'
+            : ": don't promise it until a manager says we can get it")
+      : '';
+  };
+  const dayOf = (text, name, contact) => {
+    if (A.words().isBook) return undefined;
+    const d = orderFrom(text, name, contact).needBy;
+    return d ? { needBy: d } : undefined;
+  };
   // The one-line box at the top of Today (areas.js): type and Enter, or open the full screen to talk or scan.
   // fixw37 (anchor 25, a11): the saves made on this store tablet today (ids only, on this device)
   const TABKEY = 'ss-jot-tabsaves';
@@ -1414,7 +1460,7 @@
             s =>
               (MD.test(typed) ? 'Saved as a plain note: no deposit and no date kept.' : 'Saved as a note.') +
               (s.name || s.contact
-                ? ' Find it under Customer pickup (Saved requests).'
+                ? ' Find it under ' + PK() + ' (Saved requests).'
                 : " It waits on the owner's list to sort."),
           );
         if (s) {
@@ -1424,7 +1470,7 @@
         }
         return;
       }
-      if (add(box.value)) {
+      if (add(box.value, undefined, undefined, dayOf(box.value))) {
         box.value = '';
         hDrop();
         A.route();
@@ -1505,7 +1551,7 @@
     return h(
       'div',
       { class: 'card soft jotcard' },
-      h('b', { class: 'jothead' }, 'A customer wants…'),
+      h('b', { class: 'jothead' }, A.noCounter() ? A.VIEWS.jot.t + '…' : 'A customer wants…'),
       unfinished,
       ...left,
       hNote,
@@ -1514,7 +1560,7 @@
         { class: 'quickjot' },
         box,
         h('button', { class: 'btn sm', type: 'button', onclick: go }, 'Save'),
-        A.scanner ? A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan' }) : null,
+        A.scanner && !A.noCounter() ? A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan' }) : null,
       ),
       // council r94: as they type "Heartstopper 5 for Robin 715-…", say if Robin already has it, before Save
       A.dupHint
@@ -1532,12 +1578,19 @@
       h(
         'p',
         { class: 'small muted' },
-        h('a', { href: '#/jot' }, 'More room: name, phone, or talk'),
+        h(
+          'a',
+          { href: '#/jot' },
+          A.noCounter() ? 'More room: name, phone, address, how often' : 'More room: name, phone, or talk',
+        ),
         ' · ',
         kiosk()
           ? ''
-          : [h('a', { href: '#/jot/mine', class: 'mysavedlink' + (mine ? '' : ' muted') }, savedLabel()), ' · '],
-        h('a', { href: '#/cwant', class: 'havelink' }, '🔎 Do we have it?'),
+          : [
+              h('a', { href: '#/jot/mine', class: 'mysavedlink' + (mine ? '' : ' muted') }, savedLabel()),
+              A.noCounter() ? '' : ' · ',
+            ],
+        A.noCounter() ? '' : h('a', { href: '#/cwant', class: 'havelink' }, '🔎 Do we have it?'),
         n && A.viewOn('wants') ? [' · ', h('a', { href: '#/wants' }, n + ' waiting to sort')] : null,
       ),
     );
@@ -1547,7 +1600,7 @@
     v.append(
       head(
         'Quick note · ' + A.site().name,
-        holdMode ? 'Hold something we have' : 'A customer wants…',
+        holdMode ? 'Hold something we have' : A.noCounter() ? A.VIEWS.jot.t + '…' : 'A customer wants…',
         holdMode
           ? 'What it is, their name and phone, and when they will pick it up. It goes behind the counter with a slip.'
           : 'Type or talk. ' + A.words().caught + ' The rest can wait.',
@@ -1588,6 +1641,9 @@
       placeholder: 'Phone or email (optional)',
       'aria-label': 'Phone or email (optional)',
     });
+    // Round 3: "We don't have it: take a request" on Customer wants (frontdesk.js) brings what was searched
+    if (A.jotPre && Date.now() - A.jotPre.at < 6e4) what.value = String(A.jotPre.t || '').slice(0, 400);
+    A.jotPre = null;
     // Round 45 (zv213, council r93): a half-typed request was lost on leaving this page (Home, Back). It is kept per
     // person for 8 hours and comes back with a note and a Clear; a save, a hold or the order form clears it.
     const pgKey = 'ss-jot-page-' + A.me();
@@ -1757,7 +1813,7 @@
       }
       plainOk = false;
       ask.hidden = true;
-      const s = add(what.value, name.value, contact.value);
+      const s = add(what.value, name.value, contact.value, jobExtra() || dayOf(what.value, name.value, contact.value));
       if (!s) {
         toast('Type what they want first');
         what.focus();
@@ -1819,6 +1875,38 @@
           '🎙️ Talk',
         )
       : null;
+    // k08: a cleaning needs an address and how often, kept with the request (same place as the name and phone)
+    const job =
+      A.noCounter() && !holdMode && !kiosk()
+        ? {
+            where: h('input', { type: 'text', maxlength: '120', autocomplete: 'off', placeholder: 'Street and town' }),
+            often: h(
+              'select',
+              null,
+              ['', 'One time', 'Every week', 'Every 2 weeks', 'Every month'].map(t =>
+                h('option', { value: t }, t || 'Not sure yet'),
+              ),
+            ),
+            notes: h('input', {
+              type: 'text',
+              maxlength: '160',
+              autocomplete: 'off',
+              placeholder: 'Pets, parking, rooms. No door codes here.',
+            }),
+          }
+        : null;
+    const jobExtra = () => {
+      if (!job) return undefined;
+      const more = [
+        job.where.value.trim() && 'Address: ' + job.where.value.trim(),
+        job.often.value && 'How often: ' + job.often.value.toLowerCase(),
+        job.notes.value.trim() && 'Notes: ' + job.notes.value.trim(),
+      ].filter(Boolean);
+      const t = split(what.value, name.value, contact.value).text;
+      return more.length && t
+        ? { ...dayOf(what.value, name.value, contact.value), text: [t, ...more].join(' · ') }
+        : undefined;
+    };
     // a scanned book (scanner anywhere on this screen, or the camera) goes into the box as its title and ISBN
     const scanned = async code => {
       const r = await A.scanner.lookup(code);
@@ -1836,6 +1924,15 @@
         pgNote,
         what,
         h('div', { class: 'grid g2' }, name, contact),
+        job
+          ? h(
+              'div',
+              { class: 'grid g2 jobask' },
+              h('label', { class: 'f' }, 'Address', job.where),
+              h('label', { class: 'f' }, 'How often', job.often),
+              h('label', { class: 'f' }, 'Notes', job.notes),
+            )
+          : '',
         until0Box,
         // council r94: the same customer's same book, named before saving
         A.dupHint
@@ -1862,7 +1959,9 @@
             'Save',
           ),
           mic,
-          A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the ' + A.words().thing }),
+          A.noCounter()
+            ? ''
+            : A.scanner.camButton(scanned, camBox, { once: true, camText: '📷 Scan the ' + A.words().thing }),
         ),
         ask,
         askHold,
@@ -1896,7 +1995,11 @@
           'div',
           { class: 'card soft mysaved' },
           h('h2', null, 'Saved by you today (' + mineToday.length + ')'),
-          h('p', { class: 'small muted' }, 'Saved one by mistake? Remove it here until someone picks it up.'),
+          h(
+            'p',
+            { class: 'small muted' },
+            'Saved one by mistake? Remove it here' + (A.noCounter() ? '.' : ' until someone picks it up.'),
+          ),
           h(
             'ul',
             { class: 'list' },
@@ -1917,7 +2020,7 @@
                       (A.offline && A.offline.notSent('wants', x.id) // pass 3 (p05)
                         ? ' · saved on ' + A.offline.where() + ', not sent yet'
                         : isReq(x)
-                          ? ' · in Customer pickup'
+                          ? ' · in ' + PK()
                           : " · on the owner's list to sort (you can still see it here)"),
                   ),
                 ),
@@ -1949,7 +2052,7 @@
                     onclick: () => {
                       const L = W(),
                         i = L.findIndex(y => y.id === x.id && y.status === 'new');
-                      if (i < 0) return toast('Someone already picked it up: find it under Customer pickup.');
+                      if (i < 0) return toast('Someone already picked it up: find it under ' + PK() + '.');
                       const [gone] = L.splice(i, 1);
                       A.save();
                       A.route();
@@ -2008,7 +2111,7 @@
                       ? h(
                           'span',
                           { class: 'small muted' },
-                          open ? ' Tap in to change it.' : ' A hold or deposit: change it on Customer pickup.',
+                          open ? ' Tap in to change it.' : ' A hold or deposit: change it on ' + PK() + '.',
                         )
                       : h(
                           'button',
@@ -2166,9 +2269,20 @@
         h(
           'p',
           { class: 'card soft small savedwhere' },
-          h('b', null, reqs.length + (reqs.length === 1 ? ' order or hold saved. ' : ' orders and holds saved. ')),
+          h(
+            'b',
+            null,
+            reqs.length +
+              (A.noCounter()
+                ? reqs.length === 1
+                  ? ' request saved. '
+                  : ' requests saved. '
+                : reqs.length === 1
+                  ? ' order or hold saved. '
+                  : ' orders and holds saved. '),
+          ),
           'Nothing more to do here: they wait under ',
-          h('a', { href: '#/pickup' }, 'Customer pickup › Saved requests'),
+          h('a', { href: '#/pickup' }, PK() + ' › Saved requests'),
           '.',
         ),
       );
@@ -2212,7 +2326,9 @@
                 toast(e.target.checked ? 'The app will open here on this device' : 'The app opens on Home');
               },
             }),
-            'Open the app on this screen on this device (for a phone kept at the counter).',
+            'Open the app on this screen on this device (for a phone ' +
+              (A.noCounter() ? 'the team shares' : 'kept at the counter') +
+              ').',
           ),
           h('a', { class: 'small tapa', href: '#/home' }, 'Go to Home'),
         ),
@@ -2314,7 +2430,7 @@
           'div',
           { class: 'msg', role: 'note' },
           h('b', null, lost + (lost > 1 ? ' have' : ' has') + ' money or a hold but no name or phone. '),
-          'Add who it is for on each one below (or on Customer pickup), so the deposit can be given back.',
+          'Add who it is for on each one below (or on ' + PK() + '), so the deposit can be given back.',
         ),
       );
     const vens = ((people() && people().vendors[S().site]) || [])

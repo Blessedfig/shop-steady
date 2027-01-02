@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // (b) over the limit: exact numbers, then a note is needed
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.fill('input[name="b5"]', '1'); await page.fill('input[name="b1"]', '1');
   await fin();
-  ok(/Counted \$156\.00, expected \$150\.00: \$6\.00 over \(more than the \$5\.00 limit\)\. Count again\. Same number\? Add a note/.test(await tray()), 'over the limit says counted, expected and the limit exactly');
+  ok(/Counted \$156\.00, expected \$150\.00: \$6\.00 over \(more than the \$5\.00 limit\)\. Not finished yet: count again\. Same number\? Add a note/.test(await tray()), 'over the limit says counted, expected and the limit exactly');
   await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await fin();
   o = await sess();
@@ -64,6 +64,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   o = await sess();
   ok(o.outTotal === 151 && o.recountOut && o.recountOut.was === 156 && o.recountOut.wasAt && o.diff === 1 && o.left === 150 && o.toSafe === 1, 'the recount replaces the total, keeps the first with its time: ' + JSON.stringify([o.outTotal, o.recountOut, o.diff, o.left, o.toSafe]));
   ok(/Recounted: first count \$156\.00 at .*, recount \$151\.00 at .*The owner sees both\./.test(await page.locator('main .tillresult').innerText()) && await page.locator('main details.recountout').count() === 0, 'it says both counts and offers no second recount');
+  // kinds3 (k04): cash sales typed wrong can be fixed alone; the count stays and the owner sees both figures
+  await page.evaluate(() => { const S = SSApp.state(), o = S.till.sites[S.site].sessions.slice(-1)[0]; delete o.recountOut; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(300);
+  await rc.locator('summary').click(); await rc.locator('button', { hasText: 'Cash sales typed wrong' }).click(); await rc.locator('input[name=resales]').fill('1');
+  await rc.locator('button', { hasText: 'Save the recount' }).click(); await page.waitForTimeout(400); o = await sess();
+  ok(o.outTotal === 151 && o.sales === 1 && o.expected === 151 && o.diff === 0 && o.recountOut.salesWas === 0, 'only the cash sales are changed: ' + JSON.stringify([o.outTotal, o.sales, o.expected, o.diff, o.recountOut]));
+  ok(/Cash sales changed from \$0\.00 to \$1\.00/.test(await page.locator('main .tillresult').innerText()), 'and it says so');
   // past 15 minutes: no recount
   await page.evaluate(() => { const S = SSApp.state(), o = S.till.sites[S.site].sessions.slice(-1)[0]; delete o.recountOut; o.closeAt = new Date(Date.now() - 16 * 60000).toISOString(); SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(300);
   ok(await page.locator('main details.recountout').count() === 0, 'after 15 minutes there is no recount');

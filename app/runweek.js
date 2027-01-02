@@ -62,70 +62,86 @@
   // skills: the "What I can do" tasks to sign off at "I can do it" once the day passes.
   // say: one mentor line that sets up the day's job (purpose rule: it points at the task, nothing else).
   const DR = () => A.drawerOn(); // a store that doesn't count a drawer isn't graded on one
-  const numbersTask = () => { const t = T('wnum', 'Read today\'s numbers', '', '#/till', 5), why = 'Today\'s cash sales are on Cash drawer: count out first (it fills them in from the register). Last week\'s same day: ask a manager (they see it on Today). No manager around? Leave that box empty. Then tap "Pass on today\'s numbers" under the count-out: the owner and the next shift see them on Today, and this job ticks itself.';
+  const numbersTask = () => { const t = T('wnum', 'Read today\'s numbers', '', '#/till', 5, SHOP), why = 'Today\'s cash sales are on Cash drawer: count out first (it fills them in from the register). Last week\'s same day: ask a manager (they see it on Today). No manager around? Leave that box empty. Then tap "Pass on today\'s numbers" under the count-out: the owner and the next shift see them on Today, and this job ticks itself.';
     return Object.defineProperties(t, {
       why: { get: () => DR() ? why : 'Ask a manager for today\'s sales (they see them on Today), and last week\'s same day. Then say it in one sentence, or put it in the note for the next shift.', enumerable: true, configurable: true },
       href: { get: () => DR() ? '#/till' : '#/handoff', enumerable: true, configurable: true } }); };
+  // Jan 1 2027 (k08: a cleaner's first day read "Counter and cash"): work done at the customer's place has its own seven
+  // days. Each one below carries an away:{...} with its words, and its jobs say not / only (ramp.js drops what doesn't fit).
+  const AWAY = { only: ['nocounter'] }, SHOP = { not: ['nocounter'] };
+  // k08: opening the screen said "Day 3 done" before anything was typed; now it ticks once this person saved one
+  const outSaved = c => (Array.isArray(S().requests) ? S().requests : []).some(x => x.site === S().site && x.by && A.samePerson(x.by, c.who) && String(x.at || '').slice(0, 10) >= c.plan.start);
   const DAYS = [
-    { t: 'Counter and cash', say: ['june', 'Every sale is a few taps. Do five with me beside you, then five on your own. Count the drawer the same way every time and it can never be blamed on you.'],
+    { t: 'Counter and cash', away: { t: 'Your first job', say: ['june', 'Watch one job from start to finish. Then do the next one with someone beside you. Ask why, every time.'], pass: 'Did one full job with no help, and the walk-through at the end found nothing missed.', count: 'Jobs done alone', skills: ['job'] }, say: ['june', 'Every sale is a few taps. Do five with me beside you, then five on your own. Count the drawer the same way every time and it can never be blamed on you.'],
       get pass() { return !DR() ? 'Rang 5 sales with no help, with the right change every time.' : 'Rang 5 sales with no help, and counted a drawer out within the store\'s limit, or (up to 4 times the limit) wrote down honestly why it was off (shown on Cash drawer).'; }, count: 'Sales rung alone', get skills() { return DR() ? ['drawer'] : null; },
       tasks: [
+        T('wjob0', 'Do one job with someone beside you', 'Then one on your own, with the walk-through together at the end.', '#/turnover', 60, { ...AWAY, only: ['cleaning'] }),
+        T('wjob1', 'Do one job with someone beside you', 'Then one on your own, with the walk-through together at the end.', '', 60, { ...AWAY, not: ['cleaning'] }),
         T('wfd', 'Front desk basics', 'The everyday counter jobs, in 5 minutes.', '#/course/frontdesk', 5, { auto: trained('frontdesk') }),
         T('wpos', 'The register', 'Ringing up cash and card sales on the register.', '#/course/pos', 3, { auto: trained('pos') }),
         T('wcash', 'Cash training', 'Pass it and the cash drawer opens for you.', '#/cashtrain', 5, { auto: cashOk }),
-        T('wroom0', 'Practice room: First sale', 'Ring up, make change and count it back, on made-up numbers.', '#/room/sale', 10, { auto: roomDone('sale') }),
-        T('wtill', 'Count a drawer in and out', 'With someone watching the first time.', '#/till', 10, { auto: drawerDone }),
-        T('wsell', 'Ring 5 sales with someone beside you', 'Then 5 alone. Not sure? Ask the person beside you: say it, or type or write it. That\'s how it sticks.', '', 30),
+        T('wroom0', 'Practice room: First sale', 'Ring up, make change and count it back, on made-up numbers.', '#/room/sale', 10, { ...SHOP, auto: roomDone('sale') }),
+        T('wtill', 'Count a drawer in and out', 'With someone watching the first time.', '#/till', 10, { ...SHOP, auto: drawerDone }),
+        T('wsell', 'Ring 5 sales with someone beside you', 'Then 5 alone. Not sure? Ask the person beside you: say it, or type or write it. That\'s how it sticks.', '', 30, SHOP),
       ] },
-    { t: 'Opening and closing', say: ['roscoe', 'Close in this order: money, doors, alarm. Do it backwards once and you\'ll find out why the hard way. Don\'t.'],
+    { t: 'Opening and closing', away: { t: 'Start and finish the day', say: ['roscoe', 'The day is won in the driveway. Load the car from the list, not from memory.'], pass: 'Started and finished the day with the checklist: car loaded, every address checked in and out, keys back where they belong.', skills: ['job'] }, say: ['roscoe', 'Close in this order: money, doors, alarm. Do it backwards once and you\'ll find out why the hard way. Don\'t.'],
       pass: 'Opened and closed with the checklist, in order: money, then doors, then alarm.', skills: ['opening', 'closing'],
       tasks: [
         T('woc', 'Opening and closing', 'The order matters at close.', '#/course/openclose', 3, { auto: trained('openclose') }),
-        T('wopen', 'Open the store with someone', 'Tap each step on the checklist as you go.', '#/checklists', 15, { auto: checklist('open') }),
-        T('wclose', 'Close the store with the checklist', 'Someone watches; you do every step.', '#/checklists', 15, { auto: checklist('close') }),
-        T('wroom1', 'Practice room: Closing Time', 'Five locks between you and lights out. Made-up numbers, so mistakes cost nothing.', '#/room/closing', 15, { auto: roomDone('closing') }),
+        T('wopen0', 'Start the day with someone', 'Tap each step on the checklist as you go.', '#/checklists', 15, { ...AWAY, auto: checklist('open') }),
+        T('wclose0', 'Finish the day with the checklist', 'Someone watches; you do every step.', '#/checklists', 15, { ...AWAY, auto: checklist('close') }),
+        T('wopen', 'Open the store with someone', 'Tap each step on the checklist as you go.', '#/checklists', 15, { ...SHOP, auto: checklist('open') }),
+        T('wclose', 'Close the store with the checklist', 'Someone watches; you do every step.', '#/checklists', 15, { ...SHOP, auto: checklist('close') }),
+        T('wroom1', 'Practice room: Closing Time', 'Five locks between you and lights out. Made-up numbers, so mistakes cost nothing.', '#/room/closing', 15, { ...SHOP, auto: roomDone('closing') }),
       ] },
-    { t: 'Stock and receiving', say: ['augustus', 'A box you didn\'t check is a box you might pay for twice. Count it against the slip before anybody signs anything.'],
+    { t: 'Stock and receiving', away: { t: 'Supplies and gear', say: ['augustus', 'The last bottle is not the time to say we\'re out of it. Say it when you open it.'], pass: 'Checked the supplies at the end of a day and wrote down what was running low before it ran out.', skills: null }, say: ['augustus', 'A box you didn\'t check is a box you might pay for twice. Count it against the slip before anybody signs anything.'],
       pass: 'Checked in a delivery against the slip with nothing missed, and shelved it in the right sections.', skills: ['receiving'],
       tasks: [
-        T('wcheckin', 'Check in a delivery', 'Count the boxes against the slip and tap what came.', '#/checkin', 10, { visit: true }),
-        T('wshelve', 'Shelve it where it goes', 'Ask where a section is once; after that it\'s yours.', '', 20),
-        T('wcount', 'Count one section', 'Scan everything on one shelf. You\'ll learn the stock faster than any tour.', '#/count', 20, { visit: true }),
+        T('wsup', 'Write down one thing that is running low', 'The person who orders sees the list.', '#/out', 5, { ...AWAY, auto: outSaved }),
+        T('wcheckin', 'Check in a delivery', 'Count the boxes against the slip and tap what came.', '#/checkin', 10, { ...SHOP, visit: true }),
+        T('wshelve', 'Shelve it where it goes', 'Ask where a section is once; after that it\'s yours.', '', 20, SHOP),
+        T('wcount', 'Count one section', 'Scan everything on one shelf. You\'ll learn the stock faster than any tour.', '#/count', 20, { ...SHOP, visit: true }),
       ] },
-    { t: 'Customers and special orders', say: ['augustus', 'People forget what you sold them. They remember that you found it. Ask when they need it before you say a word about price.'],
+    { t: 'Customers and special orders', away: { t: 'Your clients', say: ['augustus', 'Ask what matters most to them before you start. Then do that first.'], pass: 'Finished 3 jobs where the client had nothing to ask you to redo.', count: 'Jobs with nothing to redo', skills: ['clientcare'] }, say: ['augustus', 'People forget what you sold them. They remember that you found it. Ask when they need it before you say a word about price.'],
       pass: 'Took 3 customer orders with everything right: the exact item, the needed-by date and the deposit.', count: 'Customer orders right', skills: ['specialorders', 'returns'],
       tasks: [
         T('wsvc', 'Customer service', 'How we greet, help and say no kindly.', '#/course/service', 4, { auto: trained('service') }),
         T('wso', 'Special orders and pickups', 'Ordering something in for someone, and handing it over.', '#/course/specialorders', 4, { auto: trained('specialorders') }),
-        T('wwant', 'Take an order for a customer', 'Needed-by date first, then the fast way and the good-deal way. This ticks when you save the order.', '#/wantbook', 10, { auto: orderSaved, autoSay: orderSay }),
-        T('whelp', 'Help 10 customers find something', 'Tap "Helped a customer" each time on the challenge page.', '', 0, { auto: c => helpedTotal(c.plan) >= 10 }),
+        // the order screen this kind has: a bookstore's own, else Take a customer order (a food counter or a salon has both off)
+        Object.defineProperty(T('wwant', 'Take an order for a customer', 'Needed-by date first, then the fast way and the good-deal way. This ticks when you save the order.', '', 10, { ...SHOP, auto: orderSaved, autoSay: orderSay }),
+          'href', { get: () => A.viewOn('wantbook') ? '#/wantbook' : '#/neworder', enumerable: true, configurable: true }),
+        T('whelp', 'Help 10 customers find something', 'Tap "Helped a customer" each time on the challenge page.', '', 0, { not: ['nocounter', 'cafe'], auto: c => helpedTotal(c.plan) >= 10 }),
       ] },
-    { t: 'Money and reorders', say: ['margot', 'One sentence: what came in, what went out, and whether today beat last week. That\'s the whole daily money job. The rest is detail.'],
+    { t: 'Money and reorders', away: { t: 'Hours and receipts', say: ['margot', 'Your hours and your receipts, written down the day they happen. That\'s the whole daily money job.'], pass: 'Clocked every job in and out for a day, and logged a receipt with a photo.', skills: null }, say: ['margot', 'One sentence: what came in, what went out, and whether today beat last week. That\'s the whole daily money job. The rest is detail.'],
       pass: 'Shared today\'s numbers in one sentence (said, signed or written): cash sales, plus last week\'s same day if a manager can tell you. And built a reorder that keeps the store\'s margin.', skills: ['ordering'],
       tasks: [
         T('wpol', 'Store policies', 'Returns, holds and discounts, the way this store does them.', '#/course/policies', 3, { auto: trained('policies') }),
         T('wexp', 'Log a receipt', 'Snap it as proof, check the form, then save.', '#/expenses', 5, { visit: true }),
-        T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/inventory', 15, { visit: true }),
+        T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/inventory', 15, { ...SHOP, visit: true }),
         // Round 16 (zv96, zv97 BLOCKER, council r14): staff don't see sales on Today; cash sales are on the drawer count-out.
         numbersTask(),
       ] },
-    { t: 'When things go wrong', say: ['roscoe', 'Things go wrong. Most of the answers were decided before you walked in. Your job is knowing where they are, not making them up.'],
+    { t: 'When things go wrong', away: { t: 'When things go wrong', pass: 'Can say what to do in an unsafe home and when something breaks, and knows where "Need a decision?" is.', auto: null }, say: ['roscoe', 'Things go wrong. Most of the answers were decided before you walked in. Your job is knowing where they are, not making them up.'],
       pass: 'Got 4 of 5 right in the What-ifs room, and knows where "Need a decision?" is.', auto: p => ((p.wk.rooms || {}).whatifs || {}).best >= 4,
       tasks: [
         T('wsafe', 'Safety', 'What to do if something goes wrong.', '#/course/safety', 3, { auto: trained('safety') }),
         T('waway', 'Open "Need a decision?"', 'Tap each situation once so you know what the owner already decided.', '#/away', 5, { visit: true }),
-        T('wroom2', 'Practice room: What-ifs', 'Five things go wrong. Pick what you\'d do; each answer says why.', '#/room/whatifs', 10, { auto: roomDone('whatifs') }),
+        T('wroom2', 'Practice room: What-ifs', 'Five things go wrong. Pick what you\'d do; each answer says why.', '#/room/whatifs', 10, { ...SHOP, auto: roomDone('whatifs') }),
       ] },
-    { t: 'Run the day alone', say: ['walt', 'I\'m on the phone if you need me. I\'d rather you didn\'t. You\'ve got this.'],
+    { t: 'Run the day alone', away: { t: 'Run the day alone', pass: 'Ran a whole day alone: every address on time, checked in and out, owner calls within the limit, nobody put at risk.', skills: ['job', 'clientcare'] }, say: ['walt', 'I\'m on the phone if you need me. I\'d rather you didn\'t. You\'ve got this.'],
       get pass() { return 'Ran the whole day alone: opened, closed, ' + (DR() ? 'drawer within the limit, ' : '') + 'owner calls within the limit, nobody put at risk.'; }, solo: true, get skills() { return DR() ? ['opening', 'closing', 'drawer'] : ['opening', 'closing']; },
       tasks: [
-        T('wopen7', 'Open alone', 'Checklist in hand. The owner is reachable, not here.', '#/checklists', 15),
-        T('wtill7', 'Count the drawer in and out', 'The count-out is the grade that matters most today.', '#/till', 10),
-        T('wclose7', 'Close alone', 'Money, then doors, then alarm.', '#/checklists', 15),
+        T('wday7', 'Do the whole day alone', 'Checklist in hand. The owner is reachable, not here.', '#/checklists', 15, AWAY),
+        T('wopen7', 'Open alone', 'Checklist in hand. The owner is reachable, not here.', '#/checklists', 15, SHOP),
+        T('wtill7', 'Count the drawer in and out', 'The count-out is the grade that matters most today.', '#/till', 10, SHOP),
+        T('wclose7', 'Close alone', 'Money, then doors, then alarm.', '#/checklists', 15, SHOP),
         T('wsolo', 'The owner looks over the day', 'On the challenge page. That\'s the finish line.', '', 5, { auto: c => !!(c.plan.wk && c.plan.wk.solo && c.plan.wk.solo.ok) }),
       ] },
   ];
-  R.TRACKS.week = { t: 'Run the store in a week', unit: 'Day', days: DAYS.map(d => ({ t: d.t, get intro() { return d.pass ? 'To pass: ' + d.pass : ''; }, tasks: d.tasks })) };
+  // The day's words for this kind of business: the away ones when there is no counter, else the ones written above.
+  DAYS.forEach(d => ['t', 'say', 'pass', 'count', 'skills', 'auto'].forEach(k => { const own = Object.getOwnPropertyDescriptor(d, k), val = () => own ? (own.get ? own.get.call(d) : own.value) : undefined;
+    Object.defineProperty(d, k, { get: () => A.noCounter() && d.away && (k in d.away || k === 'count') ? d.away[k] : val(), enumerable: true, configurable: true }); }));
+  R.TRACKS.week = { t: 'Run the store in a week', unit: 'Day', days: DAYS.map(d => ({ get t() { return d.t; }, get intro() { return d.pass ? 'To pass: ' + d.pass : ''; }, tasks: d.tasks })) };
   const WHO = { june: 'June', roscoe: 'Roscoe', augustus: 'Augustus', margot: 'Veronica', walt: 'Walt', sam: 'Sam' };
 
   // ---------- plan data ----------
@@ -174,7 +190,7 @@
     const told = x => Math.abs(x.diff || 0) > allow && Math.abs(x.diff || 0) <= allow * 4 && String(x.note || x.outNote || x.staffNote || '').trim().length >= 15; // round 49 (zv230, council r104): the drawer saves outNote / staffNote
     return { n: mine.length, told: mine.filter(told).length, ok: mine.filter(x => Math.abs(x.diff || 0) <= allow).length, worst: mine.reduce((m, x) => Math.max(m, Math.abs(x.diff || 0)), 0), allow };
   }
-  const COURSES = ['frontdesk', 'pos', 'service', 'specialorders', 'openclose', 'safety', 'policies'];
+  const COURSES = () => ['frontdesk', 'pos', 'service', 'specialorders', 'openclose', 'safety', 'policies'].filter(c => !A.courseName || A.courseName(c)); // only the ones this kind has
   function score(p) {
     const w = wk(p), st = R.status(p), ctx = { who: p.who, plan: p };
     const rows = [];
@@ -191,7 +207,7 @@
     const fixes = w.asks.filter(a => a.timefix).length, asks = w.asks.filter(a => !a.timefix), calls = asks.length, gaps = asks.filter(a => a.gap).length, late = asks.filter(a => a.day >= DAYS.length - 2 && !a.gap && !a.must).length, must = asks.filter(a => a.day >= DAYS.length - 2 && a.must).length;
     rows.push({ k: 'calls', t: 'Questions you asked', v: calls + ' in all (asking on days 1 to 5 is how you learn) · ' + late + ' judgment calls on days 6 and 7' + (must ? ' · ' + must + ' about money or safety (always right to ask, not counted)' : '') + (gaps ? ' · ' + gaps + ' the app had no answer for (not counted)' : '') + (fixes ? ' · ' + fixes + ' time fix' + (fixes === 1 ? '' : 'es') + ' sent (not counted)' : ''), pct: late || st.cur >= DAYS.length - 2 || st.finished ? Math.max(0, 1 - Math.max(0, late - w.lim.calls) * 0.2) : null,
       note: 'Ask as much as you like on days 1 to 5: that is how anyone learns, and every question shows the owner what to write down. Only days 6 and 7 are scored, to show how much less the owner is needed by the end.' });
-    const lessons = COURSES.filter(c => trained(c)(ctx)).length + (DR() && cashOk(ctx) ? 1 : 0), all = COURSES.length + (DR() ? 1 : 0);
+    const lessons = COURSES().filter(c => trained(c)(ctx)).length + (DR() && cashOk(ctx) ? 1 : 0), all = COURSES().length + (DR() ? 1 : 0);
     rows.push({ k: 'lessons', t: 'Lesson checks passed', v: lessons + ' of ' + all, pct: lessons / all });
     const rc = w.rooms.closing || {}, rw = w.rooms.whatifs || {};
     const rp = [rc.best != null ? rc.best / 5 : null, rw.best != null ? rw.best / 5 : null].filter(x => x != null);
@@ -211,7 +227,7 @@
   function view(v) {
     const list = weekPlans(), pick = A.param() && list.find(p => p.id === A.param());
     const p = pick || myWeek();
-    v.append(head('Training', 'Run the store in a week', 'One part of the store a day, a check to pass each day, and on day 7 you run it alone. Pass it and anyone you hand the store to can do the same.'));
+    v.append(head('Training', A.VIEWS.runweek.t, 'One part of the store a day, a check to pass each day, and on day 7 you run it alone. Pass it and anyone you hand the store to can do the same.'));
     if (p) v.append(leftCard(p));
     v.append(h('div', { class: 'card rw-test' }, h('b', null, 'The test: '), 'if someone coming in with no experience can run the store with this app, the store no longer depends on one person.'));
     if (p) planCard(v, p);
@@ -261,7 +277,7 @@
         h('a', { class: 'btn', href: '#/ramp/' + p.id }, 'Today\'s jobs'),
         h('button', { class: 'btn ghost', type: 'button', onclick: e => askBox(v, p, e.currentTarget) }, '🙋 I had to ask the owner'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { helped(p); toast('Helped ' + helpedTotal(p) + ' so far'); A.route(); } }, '🤝 Helped a customer (' + helpedTotal(p) + ')'))));
-    v.append(rooms(p));
+    if (!A.noCounter()) v.append(rooms(p)); // the practice rooms are a shop's: a sale, a drawer, closing up
     v.append(daysCard(p));
     if (isMgr()) v.append(soloCard(p));
     v.append(scoreCard(p));
@@ -368,7 +384,7 @@
       h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/room/sale' }, '🧾 First sale' + (w && w.rooms.sale && w.rooms.sale.best != null ? ' · best ' + w.rooms.sale.best + '★' : '')),
         h('a', { class: 'btn ghost', href: '#/room/closing' }, '🌙 Closing Time' + (rc && rc.best != null ? ' · best ' + rc.best + '★' : '')),
         h('a', { class: 'btn ghost', href: '#/room/whatifs' }, '⚡ What-ifs' + (rw && rw.best != null ? ' · best ' + rw.best + ' of 5' : '')),
-        h('a', { class: 'btn ghost', href: '#/sim' }, '🎮 Store Sim: play a pretend day')));
+        A.viewOn('sim') ? h('a', { class: 'btn ghost', href: '#/sim' }, '🎮 Store Sim: play a pretend day') : null));
   }
 
   // ---------- practice rooms ----------
@@ -550,7 +566,7 @@
   // ---------- results card and certificate ----------
   function findPlan() { const id = A.param(); return weekPlans().concat(R.plans().filter(p => p.track === 'week')).find(p => p.id === id) || myWeek(); }
   function cardView(v) {
-    const p = findPlan(); if (!p) { v.append(head('Training', 'Results card', 'Start a week first.'), h('a', { class: 'btn', href: '#/runweek' }, 'Run the store in a week')); return; }
+    const p = findPlan(); if (!p) { v.append(head('Training', 'Results card', 'Start a week first.'), h('a', { class: 'btn', href: '#/runweek' }, A.VIEWS.runweek.t)); return; }
     const sc = score(p), store = A.site().name;
     v.append(head('Training', 'Results card', 'For sharing. ' + (wk(p).share.name ? 'Shows ' + p.who + '\'s name (they said yes).' : 'No name on it unless they say yes on the challenge page.')));
     const card = h('div', { class: 'card rw-card' }, h('span', { class: 'eyebrow' }, 'Run the store in a week · ' + store), h('h2', null, shownName(p)),
@@ -589,7 +605,7 @@
   // Today needs nothing extra: "Do this next" already shows the week's next job (Day N of 7) from the First days track.
 
   A.register({ id: 'handover', views: {
-    runweek: { t: 'Run the store in a week', ic: '🏁', render: view, area: 'people', group: 'Training and files' },
+    runweek: { get t() { return A.noCounter && A.noCounter() ? 'Run a day alone in a week' : 'Run the store in a week'; }, ic: '🏁', render: view, area: 'people', group: 'Training and files' },
     room: { t: 'Practice room', ic: '🌙', render: roomView, hidden: true },
     weekcard: { t: 'Results card', ic: '🏁', render: cardView, hidden: true },
     weekcert: { t: 'Certificate', ic: '🏁', render: certView, hidden: true },

@@ -51,10 +51,10 @@
   const paidStaff = () => { const pp = ((S().pay || {}).people) || {};
     return (((S().shifts || {}).team || {})[S().site] || []).filter(p => p.tier !== 'owner' && !p.left && +((pp[p.id] || {}).rate != null ? pp[p.id].rate : p.rate) > 0).length; };
   function ctx(){
-    const a = ST().a, g = ((S().govpath || {}).a) || {}, st = (S().stays || {})[S().site], units = ((S().upkeep || {})[S().site] || {}).units;
+    const a = ST().a, g = ((S().govpath || {}).a) || {}, st = (S().stays || {})[S().site], units = (((S().upkeep || {})[S().site] || {}).units || []).filter(u => !(A.isHome && A.isHome(u)));
     const pay = (S().payroll || {}).settings || {}, type = (A.site && A.site().type) || '';
     const yes = (k, dflt) => (a[k] || dflt) === 'yes';
-    const rentalsGuess = (st && (st.inc || []).length) || (units && units.length) || g.type === 'stays' ? 'yes' : 'no';
+    const rentalsGuess = (st && (st.inc || []).length) || (units && units.length && !(A.noCounter && A.noCounter() && A.hasRental && !A.hasRental())) || g.type === 'stays' ? 'yes' : 'no';
     // Wave 10 (zv334 #5; council r127 A): an entity nobody gave (not here, not on Start a business) is a guess. Until
     // it is confirmed, LLC, partnership and S-corp duties stay out, so a guess never sets a date.
     const given = a.entity || (g.entity === 'sole' ? 'sole' : g.entity === 'llc' || g.entity === 'have' ? 'llc' : ''),

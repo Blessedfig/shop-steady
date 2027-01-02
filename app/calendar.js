@@ -22,6 +22,10 @@
     deadline: ['⏰', 'Deadline'],
     other: ['📌', 'Other'],
   };
+  // k07 (Jan 1 2027): a business that works at the customer's place puts its visits here, and they can repeat
+  const jobKind = () => (A.suits({ only: ['cleaning'] }) ? ['🧹', 'Cleaning visit'] : ['🏠', "Job at a customer's"]);
+  const kindOf = k => (k === 'job' ? jobKind() : KINDS[k] || KINDS.other);
+  const kindList = now => (A.noCounter() || now === 'job' ? [['job', jobKind()]] : []).concat(Object.entries(KINDS));
   // Calendar kinds that can become a logged event (and which Events kind they become)
   const TO_EVENT = { event: 'other', visit: 'school' };
   Object.values(A.D.BUSINESS_TYPES).forEach(t => {
@@ -124,11 +128,14 @@
   let showPast = false,
     editing = null;
   function form(x) {
-    x = x || { date: today(), kind: 'event' };
+    // "Booked" on a customer request (frontdesk.js) fills this in
+    const pre = !x && A.calPre && Date.now() - A.calPre.at < 30 * 6e4 ? A.calPre : null;
+    x = x || Object.assign({ date: today(), kind: A.noCounter() ? 'job' : 'event' }, pre || {});
+    if (pre && !pre.date) x.date = '';
     const f = h(
       'form',
       { class: 'card grid g2' },
-      h('h2', null, x.id ? 'Change it' : 'Add to the calendar'),
+      h('h2', null, x.id ? 'Change it' : pre ? 'Pick the day for ' + pre.t : 'Add to the calendar'),
       h('label', { class: 'f' }, 'Date', h('input', { type: 'date', name: 'date', value: x.date, required: true })),
       h(
         'label',
@@ -146,7 +153,11 @@
           value: x.t || '',
           required: true,
           maxlength: '120',
-          placeholder: 'Story time with the preschool',
+          placeholder: A.words().isBook
+            ? 'Story time with the preschool'
+            : A.noCounter()
+              ? 'Smith house, cleaning'
+              : 'What is happening',
         }),
       ),
       h(
@@ -156,9 +167,36 @@
         h(
           'select',
           { name: 'kind' },
-          Object.entries(KINDS).map(([k, [ic, t]]) => h('option', { value: k, selected: x.kind === k }, ic + ' ' + t)),
+          kindList(x.kind).map(([k, [ic, t]]) => h('option', { value: k, selected: x.kind === k }, ic + ' ' + t)),
         ),
       ),
+      !x.id && A.noCounter()
+        ? h(
+            'div',
+            { class: 'row calrep' },
+            h(
+              'label',
+              { class: 'f' },
+              'Repeats',
+              h(
+                'select',
+                { name: 'rep' },
+                [
+                  ['', 'No, just once'],
+                  ['1', 'Every week'],
+                  ['2', 'Every 2 weeks'],
+                  ['4', 'Every 4 weeks'],
+                ].map(([k, t]) => h('option', { value: k, selected: k === (x.rep || '') }, t)),
+              ),
+            ),
+            h(
+              'label',
+              { class: 'f' },
+              'How many visits to add (up to 26)',
+              h('input', { type: 'number', name: 'reps', min: '1', max: '26', step: '1', value: '12' }),
+            ),
+          )
+        : null,
       h(
         'label',
         { class: 'f' },
@@ -174,7 +212,9 @@
           name: 'note',
           value: x.note || '',
           maxlength: '300',
-          placeholder: 'Who, where, what to set up',
+          placeholder: A.noCounter()
+            ? 'Address, how to get in, what to bring (no door codes)'
+            : 'Who, where, what to set up',
         }),
       ),
       h(
@@ -186,7 +226,9 @@
         'label',
         { class: 'checkrow' },
         h('input', { type: 'checkbox', name: 'promote', checked: !!x.promote }),
-        'Ask the team to post about it (shows as a quest the week before)',
+        A.noCounter()
+          ? 'Remind the team to post about it the week before'
+          : 'Ask the team to post about it (shows as a quest the week before)',
       ),
       h(
         'div',
@@ -224,8 +266,26 @@
         Object.assign(C().find(y => y.id === x.id) || {}, rec);
         toast('Saved');
       } else {
-        C().push({ id: uid(), site: S().site, by: A.me(), ...rec });
-        toast('On the calendar');
+        const n = d.get('rep') ? Math.min(26, Math.max(1, parseInt(d.get('reps'), 10) || 1)) : 1,
+          rep = n > 1 ? uid() : '';
+        for (let i = 0; i < n; i++)
+          C().push({
+            id: uid(),
+            site: S().site,
+            by: A.me(),
+            ...rec,
+            date: addDays(rec.date, i * 7 * (+d.get('rep') || 0)),
+            ...(rep ? { rep } : {}),
+          });
+        A.calPre = null;
+        toast(
+          n > 1
+            ? n +
+                ' visits on the calendar, the last on ' +
+                dayName(addDays(rec.date, (n - 1) * 7 * +d.get('rep'))) +
+                '.'
+            : 'On the calendar',
+        );
       }
       editing = null;
       A.save();
@@ -306,7 +366,7 @@
     );
   }
   function row(x) {
-    const [ic, kt] = KINDS[x.kind] || KINDS.other,
+    const [ic, kt] = kindOf(x.kind),
       past = x.date < today();
     return h(
       'div',
@@ -370,8 +430,54 @@
               'Remove',
             )
           : null,
+        // a customer who stops: this visit and the later ones of the same repeat
+        can() && x.rep && C().some(y => y.rep === x.rep && y.date > x.date)
+          ? h(
+              'button',
+              {
+                class: 'linkbtn',
+                type: 'button',
+                onclick: () => {
+                  const L = C().filter(y => y.rep === x.rep && y.date >= x.date);
+                  if (
+                    !confirm('Take "' + x.t + '" off the calendar on this day and ' + (L.length - 1) + ' later ones?')
+                  )
+                    return;
+                  S().cal = C().filter(y => !L.includes(y));
+                  A.save();
+                  A.route();
+                  A.undoToast('Took ' + L.length + ' visits off.', () => {
+                    S().cal = C().concat(L);
+                    A.save();
+                    A.route();
+                  });
+                },
+              },
+              'Remove this and later ones',
+            )
+          : null,
       ),
     );
+  }
+  // Round 3 (k07): a house booked every 2 weeks gave no sign of when its visits run out
+  function goesOn(t) {
+    const last = {};
+    here().forEach(x => {
+      if (x.rep && x.date >= t && !(last[x.rep] && last[x.rep].date >= x.date)) last[x.rep] = x;
+    });
+    const L = Object.values(last).sort((a, b) => a.date.localeCompare(b.date));
+    return L.length
+      ? h(
+          'details',
+          { class: 'small calgoes', open: L.length < 4 ? true : null },
+          h('summary', null, h('b', null, 'Repeating visits')),
+          h(
+            'ul',
+            null,
+            L.map(x => h('li', null, x.t + ': visits go on to ' + dayName(x.date) + '. Add more below before then.')),
+          ),
+        )
+      : null;
   }
   function byDay(list) {
     const wrap = h('div', { class: 'list calendar' });
@@ -391,8 +497,10 @@
     v.append(
       head(
         'Today · ' + A.site().name,
-        'Store calendar',
-        "What's coming up at the store: events, visits, deliveries, closed days and meetings.",
+        A.noCounter() ? 'Calendar' : 'Store calendar',
+        A.noCounter()
+          ? "What's coming up: customer visits, closed days, meetings and deadlines."
+          : "What's coming up at the store: events, visits, deliveries, closed days and meetings.",
       ),
     );
     if (editing) {
@@ -411,12 +519,22 @@
         { class: 'card' },
         h('h2', null, 'Coming up'),
         ahead.length
-          ? byDay(ahead)
+          ? [goesOn(t), byDay(ahead)]
           : h(
               'p',
               { class: 'muted' },
               can()
-                ? 'Nothing on the calendar yet. Add the next story time, a school visit or a delivery day below.'
+                ? 'Nothing on the calendar yet. Add ' +
+                    A.forKind(
+                      {
+                        bookstore: 'the next story time, a school visit or a delivery day',
+                        games: 'the next game night, a release day or a delivery day',
+                        cafe: 'the next big order, a music night or a delivery day',
+                        nocounter: 'the next visit, a day off or a supply run',
+                      },
+                      'the next event, a visit or a delivery day',
+                    ) +
+                    ' below.'
                 : 'Nothing on the calendar yet.',
             ),
         ahead.length
@@ -433,7 +551,16 @@
       ),
     );
     if (can()) {
-      v.append(form());
+      const fm = form();
+      if (A.calPre) {
+        v.insertBefore(fm, v.lastChild);
+        setTimeout(() => {
+          if (A.calPre && !A.calPre.seen) {
+            A.calPre.seen = true;
+            fm.scrollIntoView({ block: 'start' });
+          }
+        }, 60);
+      } else v.append(fm);
       v.append(importBox());
     }
     const past = items(addDays(t, -60), t).reverse();
@@ -491,7 +618,7 @@
                 h(
                   'a',
                   { href: '#/calendar' },
-                  h('span', null, (KINDS[x.kind] || KINDS.other)[0] + ' ' + x.t),
+                  h('span', null, kindOf(x.kind)[0] + ' ' + x.t),
                   h(
                     'span',
                     { class: 'chip grey' },
@@ -513,7 +640,7 @@
         .slice(0, 2)
         .map(x => (x.time ? fmtTime(x.time) + ' ' : '') + x.t)
         .join(', ');
-    return [mine, on ? 'Today at the store: ' + on : ''].filter(Boolean).join(' · ');
+    return [mine, on ? (A.noCounter() ? 'Today: ' : 'Today at the store: ') + on : ''].filter(Boolean).join(' · ');
   };
-  window.SSCalendar = { items, parseIcs, KINDS, fmtTime, when };
+  window.SSCalendar = { items, parseIcs, KINDS, kindOf, fmtTime, when };
 })();

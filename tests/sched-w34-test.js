@@ -17,7 +17,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 (async () => {
   // 8 (code): the first register answer redraws Today/Money when it says "no register"
   const ds = fs.readFileSync(path.join(ROOT, 'app/daysales.js'), 'utf8');
-  ok(/shopAsk = shopOn\(\)\.then\(v => \{\s*if \(v === false[^}]*workedNoSales\(\)\.length\) \{\s*A\.keepTyped = true;\s*A\.route\(\);/.test(ds), '8. noSync redraws once when the first register answer is "none" and a worked day has no sales');
+  ok(/shopAsk = shopOn\(\)\.then\(v => \{[^{}]*if \(\s*v === false[^}]*workedNoSales\(\)\.length\)+\s*\)?\s*\{\s*A\.keepTyped = true;\s*A\.route\(\);/.test(ds), '8. noSync redraws once when the first register answer is "none" and a worked day has no sales');
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
   const b = await chromium.launch();

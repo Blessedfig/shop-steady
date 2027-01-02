@@ -22,6 +22,8 @@
       : String(c || '')
           .replace(/[\s-]/g, '')
           .toUpperCase();
+  const say = s => (A.stockWords ? A.stockWords(s) : s); // k11: items, not books and copies, in a café or a game shop
+  const book = () => !A.words || A.words().isBook;
   function R() {
     const s = S();
     s.receiving = s.receiving || [];
@@ -348,7 +350,7 @@
           h(
             'p',
             { class: 'small muted' },
-            'Start from the order: its books fill in, so each one checks in against it.',
+            say('Start from the order: its books fill in, so each one checks in against it.'),
           ),
           h(
             'div',
@@ -363,7 +365,7 @@
                   { class: 'small muted' },
                   (o.date ? 'Placed ' + A.fmtDate(o.date) + ' · ' : '') +
                     books(o) +
-                    (books(o) === 1 ? ' book: ' : ' books: ') +
+                    (books(o) === 1 ? say(' book: ') : say(' books: ')) +
                     o.lines
                       .slice(0, 2)
                       .map(l => l.t || l.code)
@@ -394,7 +396,9 @@
           list: 'rcvVen',
           required: true,
           maxlength: '80',
-          placeholder: 'Penguin Random House, Faire: maker name, Amazon…',
+          placeholder: book()
+            ? 'Penguin Random House, Faire: maker name, Amazon…'
+            : 'Who sent it: supplier or store name',
         }),
       ),
       h(
@@ -435,7 +439,7 @@
       h(
         'div',
         { class: 'row' },
-        h('a', { class: 'btn ghost sm', href: '#/damage' }, '🩹 Books came in damaged or missing? Report it'),
+        h('a', { class: 'btn ghost sm', href: '#/damage' }, say('🩹 Books came in damaged or missing? Report it')),
       ),
     );
     const rows = here().slice(0, 60);
@@ -482,13 +486,17 @@
           h(
             'li',
             null,
-            'Penguin Random House and other publishers: save the invoice or packing slip PDF from the email or portal and add it to the shipment. A phone photo of the paper slip works too.',
+            !book()
+              ? 'From a supplier: save the invoice or packing slip PDF from the email or their website and add it to the shipment. A phone photo of the paper slip works too.'
+              : 'Penguin Random House and other publishers: save the invoice or packing slip PDF from the email or portal and add it to the shipment. A phone photo of the paper slip works too.',
           ),
-          h(
-            'li',
-            null,
-            'Faire: open the order and download its invoice or packing slip, or export orders as CSV, then add the file.',
-          ),
+          A.suits && !A.suits({ only: ['bookstore', 'retail'] })
+            ? null
+            : h(
+                'li',
+                null,
+                'Faire: open the order and download its invoice or packing slip, or export orders as CSV, then add the file.',
+              ),
           h('li', null, 'Amazon Business: download the order report (CSV) or the invoice PDF and add it.'),
           h('li', null, 'No paperwork? Start the shipment and scan the items as you unpack.'),
         ),
@@ -545,6 +553,66 @@
       if (r.why) msg.append(h('p', { class: 'small muted' }, r.why));
     };
     sayRead();
+    // round 2 (k11): with no paperwork and the photo reader off, a line could only be made by typing a barcode
+    const handLine = () => {
+      const inp = (lab, o) => h('input', Object.assign({ 'aria-label': lab }, o)),
+        num = { type: 'number', min: '0', step: '1', inputmode: 'numeric', style: 'width:5em' },
+        t = inp('Name of the item', { type: 'text', maxlength: '120', autocomplete: 'off' }),
+        q = inp('How many were ordered', num),
+        g = inp('How many came', num),
+        c = inp(
+          'What each one costs',
+          Object.assign({}, num, { step: '0.01', inputmode: 'decimal', style: 'width:6em' }),
+        );
+      return h(
+        'details',
+        { class: 'card handline' },
+        h('summary', null, h('b', null, '+ Add a line by hand')),
+        h(
+          'form',
+          {
+            class: 'grid',
+            onsubmit: e => {
+              e.preventDefault();
+              if (!t.value.trim()) {
+                t.focus();
+                return toast('Type its name.');
+              }
+              fresh();
+              x.lines.push({
+                id: uid(),
+                code: '',
+                t: t.value.trim(),
+                a: '',
+                qty: Math.round(+q.value) || 0,
+                cost: showCost && c.value !== '' ? +c.value : null,
+                price: null,
+                got: Math.round(+g.value) || 0,
+                bad: 0,
+                quote: '',
+                check: +q.value > 0 ? '' : NOT_ON,
+              });
+              if (+g.value > 0 && x.status === 'ordered') {
+                x.status = 'arrived';
+                x.arrivedAt = x.arrivedAt || isoDay(new Date());
+              }
+              A.save();
+              toast(t.value.trim() + ' added');
+              A.route();
+            },
+          },
+          h('label', { class: 'f' }, 'Name', t),
+          h(
+            'div',
+            { class: 'row' },
+            h('label', null, 'Ordered ', q),
+            h('label', null, 'Came ', g),
+            showCost ? h('label', null, 'Cost each $ ', c) : null,
+          ),
+          h('button', { class: 'btn sm', type: 'submit' }, 'Add this line'),
+        ),
+      );
+    };
     const readFile = async file => {
       if (!file) return;
       const id = x.id;
@@ -654,6 +722,7 @@
           ),
         ),
       );
+    if (x.status !== 'done') v.append(handLine());
     // check in by scanning
     const cat = await (A.countCatalog ? A.countCatalog().catch(() => null) : null);
     const titleOf = code => {
@@ -880,6 +949,7 @@
           });
         paint();
         const named = l.t || typedT(l.code);
+        let nm = null;
         tb.append(
           h(
             'tr',
@@ -887,7 +957,7 @@
             h(
               'td',
               null,
-              h(
+              (nm = h(
                 'div',
                 null,
                 named ||
@@ -897,8 +967,16 @@
                         looking.has(norm(l.code)) ? ' (looking up the title…)' : ' (' + noTitleWhy(l.code) + ')',
                       ]
                     : h('i', null, 'No title or code yet')),
-              ),
-              !named && l.code && (x.status !== 'done' || can(MGR)) ? titleIn(x, l) : null,
+              )),
+              // k11: "(no title yet: type it)" stayed after the title was typed
+              !named && l.code && (x.status !== 'done' || can(MGR))
+                ? titleIn(x, l, () => {
+                    fresh();
+                    const t = lineOf(l).t;
+                    if (t) nm.textContent = t;
+                    redraw();
+                  })
+                : null,
               h('div', { class: 'small muted' }, [named ? l.code : '', l.a].filter(Boolean).join(' · ')),
               chk,
               l.quote ? h('div', { class: 'small muted' }, '“' + l.quote + '”') : null,
@@ -942,12 +1020,17 @@
         got = x.lines.reduce((a, l) => a + (l.got || 0), 0),
         bad = x.lines.reduce((a, l) => a + (l.bad || 0), 0),
         cost = x.lines.reduce((a, l) => a + (l.qty || l.got || 0) * (l.cost || 0), 0),
+        gotCost = x.lines.reduce((a, l) => a + (l.got || 0) * (l.cost || 0), 0),
         extra = x.charges.reduce((a, c) => a + (c.amount || 0), 0);
       // fixp2 (p07): "7 of 0 received" when nothing was ordered
       return (
         (exp ? got + ' of ' + exp + ' received' : got ? got + ' received (not on an order)' : 'Nothing received yet') +
         (bad ? ' · ' + bad + ' damaged' : '') +
-        (showCost && cost ? ' · goods ' + money(cost) + (extra ? ' + ' + money(extra) + ' shipping and fees' : '') : '')
+        (showCost && cost
+          ? (!book() && exp && gotCost !== cost
+              ? ' · billed ' + money(cost) + ', received ' + money(gotCost)
+              : ' · goods ' + money(cost)) + (extra ? ' + ' + money(extra) + ' shipping and fees' : '')
+          : '')
       );
     };
     const tot = h('p', { class: 'small' }, '');
@@ -1013,10 +1096,10 @@
             'p',
             { class: 'small muted' },
             'Short or damaged items: ' +
-              ruleFor(x.ven).name +
-              ' gives you ' +
-              ruleFor(x.ven).days +
-              " days from delivery to report them, so the app sets a claim date. Keep the box and take photos. Damaged stock you can't get credit for can be logged under Tax records as a write-off.",
+              (ruleFor(x.ven).name === 'the vendor'
+                ? 'many vendors want to know within about ' + ruleFor(x.ven).days + ' days of delivery. Check yours.'
+                : ruleFor(x.ven).name + ' gives you ' + ruleFor(x.ven).days + ' days from delivery to report them.') +
+              " The app sets a claim date. Keep the box and take photos. Damaged stock you can't get credit for can be logged under Tax records as a write-off.",
           ),
           h('a', { class: 'btn ghost sm', href: '#/damage/' + x.id }, 'Report damage now'),
           h(
@@ -1053,7 +1136,7 @@
       );
     }
     if (x.status === 'done' && x.claimBy) v.append(claimCard(x));
-    if (x.status === 'done')
+    if (x.status === 'done' && (!A.usesShopify || (A.usesShopify() && !(A.ownStock && A.ownStock())) || book()))
       v.append(
         h(
           'div',
@@ -1062,7 +1145,9 @@
           h(
             'p',
             { class: 'small muted teach' }, // fixp3: Expert tucks the how-to behind its ?
-            'Download a file that adds the good copies to your Shopify counts. It uses the inventory export loaded under Stock count, so load a fresh one first if it is old.',
+            say(
+              'Download a file that adds the good copies to your Shopify counts. It uses the inventory export loaded under Stock count, so load a fresh one first if it is old.',
+            ),
           ),
           h(
             'div',
@@ -1263,7 +1348,7 @@
           { class: 'row' },
           [
             ['credited', 'Credit came'],
-            ['replaced', 'New copies came'],
+            ['replaced', say('New copies came')],
             ['denied', 'Vendor said no'],
           ].map(([k, t]) =>
             h(
@@ -1450,7 +1535,7 @@
       A.ownerAsk(
         'FYI: ' +
           n +
-          ' of the books checked in' +
+          say(' of the books checked in') +
           (x.ven ? ' from ' + x.ven : '') +
           ' are held for customers (series holds). A manager: put them on the hold shelf and text them. Open the shipment under Receiving to see who.',
         false,
@@ -1470,7 +1555,7 @@
       h(
         'div',
         { class: 'card rcvdone' },
-        h('p', null, h('b', null, '✓ Done: ' + c + (c === 1 ? ' good copy' : ' good copies') + ' checked in.')),
+        h('p', null, h('b', null, '✓ Done: ' + c + say(c === 1 ? ' good copy' : ' good copies') + ' checked in.')),
         n
           ? h(
               'p',
@@ -1481,13 +1566,153 @@
                 ' aside for the hold shelf.',
             )
           : !card && today
-            ? h('p', { class: 'small muted' }, 'No series hold or "tell me when it\'s in" matches these.')
+            ? h(
+                'p',
+                { class: 'small muted' },
+                book()
+                  ? 'No series hold or "tell me when it\'s in" matches these.'
+                  : 'No customer order or "tell me when it\'s in" matches these.',
+              )
             : null,
       ),
       card,
+      stockCard(x),
     ].filter(Boolean);
   }
+  // k11 (Jan 1 2027): "Done" said nothing about the stock list. With no Shopify, Inventory is the count the register
+  // takes sales off, so what came in goes on with one tap, and an item that matched nothing says so, with Add it.
+  const stockItem = l => {
+    const inv = (S().inv || {})[S().site] || [],
+      c = norm(l.code),
+      t = String(l.t || '')
+        .trim()
+        .toLowerCase();
+    return inv.find(
+      i =>
+        (c && [i.isbn, i.sku, i.barcode].some(k => k && norm(k) === c)) ||
+        (t &&
+          String(i.t || '')
+            .trim()
+            .toLowerCase() === t),
+    );
+  };
+  function stockCard(x) {
+    if (
+      !A.usesShopify ||
+      (A.usesShopify() && !(A.ownStock && A.ownStock())) ||
+      !A.VIEWS.inventory ||
+      !A.viewOn('inventory')
+    )
+      return null;
+    const good = l => Math.max(0, (l.got || 0) - (l.bad || 0)),
+      left = x.lines.filter(l => good(l) > 0 && !l.stocked),
+      known = left.filter(stockItem),
+      unknown = left.filter(l => !stockItem(l)),
+      n = known.reduce((a, l) => a + good(l), 0),
+      put = (l, it) => {
+        it.have = Math.max(0, +it.have || 0) + good(l);
+        if (l.cost != null) it.cost = l.cost;
+        l.stocked = isoDay(new Date());
+      };
+    if (!left.length)
+      return x.lines.some(l => l.stocked)
+        ? h(
+            'p',
+            { class: 'small stockadded' },
+            '✓ In your stock list. ',
+            h('a', { href: '#/inventory' }, 'See Inventory ›'),
+          )
+        : null;
+    return h(
+      'div',
+      { class: 'card stockin' },
+      h('h2', null, 'Your stock list'),
+      h('p', null, h('b', null, 'Inventory hasn’t changed yet.'), ' Add what came in:'),
+      n
+        ? h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                onclick: () => {
+                  known.forEach(l => put(l, stockItem(l)));
+                  A.save();
+                  toast(n + ' added to your stock counts');
+                  A.route();
+                },
+              },
+              'Add ' + n + ' to your stock counts',
+            ),
+          )
+        : null,
+      unknown.length
+        ? h(
+            'div',
+            null,
+            h('p', null, h('b', null, 'Not in your stock list: '), 'add it so it can be counted and reordered.'),
+            h(
+              'ul',
+              { class: 'list' },
+              unknown.map(l => {
+                const pr = h('input', {
+                  type: 'number',
+                  min: '0',
+                  step: '0.01',
+                  inputmode: 'decimal',
+                  value: l.price == null ? '' : l.price,
+                  style: 'width:6em',
+                  'aria-label': 'Price of ' + (l.t || l.code),
+                });
+                return h(
+                  'li',
+                  { class: 'row' },
+                  h('span', null, (l.t || l.code || 'No name') + ' · ' + good(l)),
+                  h('label', { class: 'small' }, 'Price $ ', pr),
+                  h(
+                    'button',
+                    {
+                      class: 'btn ghost sm',
+                      type: 'button',
+                      'aria-label': 'Add ' + (l.t || l.code) + ' to your stock list',
+                      onclick: () => {
+                        const s = S(),
+                          typed = !l.code || /^t:/i.test(l.code),
+                          it = {
+                            sku: typed ? 'P' + Date.now().toString(36).toUpperCase() : l.code,
+                            t: String(l.t || l.code).slice(0, 120),
+                            cat: '',
+                            have: 0,
+                            min: 0,
+                            sold30: 0,
+                            cost: null,
+                            price: Math.max(0, +pr.value || 0),
+                            vendor: x.ven || '',
+                            lead: 0,
+                            src: 'stock',
+                          };
+                        s.inv = s.inv || {};
+                        (s.inv[s.site] = s.inv[s.site] || []).push(it);
+                        put(l, it);
+                        A.save();
+                        toast('Added to your stock list');
+                        A.route();
+                      },
+                    },
+                    'Add it',
+                  ),
+                );
+              }),
+            ),
+          )
+        : null,
+    );
+  }
   function finish(x, toExp) {
+    // a missing item was noted on a box with no slip: everything else that came was expected, not extra
+    if (x.missNoted) x.lines.forEach(l => (l.qty = l.qty || l.got || 0));
     x.lines = x.lines.filter(l => l.got || l.qty || l.bad || l.cost > 0); // fixp3 (p07): 0-copy lines not on the order go
     x.status = 'done';
     x.doneAt = new Date().toISOString();
@@ -1716,7 +1941,9 @@
       head(
         'Stock · Receiving',
         'Report a damaged shipment',
-        "Books came in dirty, bent, wet or missing? Find the order, take photos, and send the claim before the vendor's window closes.",
+        say(
+          "Books came in dirty, bent, wet or missing? Find the order, take photos, and send the claim before the vendor's window closes.",
+        ),
       ),
     );
     v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
@@ -1725,7 +1952,7 @@
         h(
           'div',
           { class: 'card' },
-          'Set the copies aside with the box and tell a shift lead or the owner. They report it from here.',
+          say('Set the copies aside with the box and tell a shift lead or the owner. They report it from here.'),
         ),
       );
       return;
@@ -1785,7 +2012,7 @@
         sf.input.value = raw;
         search(raw);
       },
-      { placeholder: 'Scan the book, or type its title or the order number' },
+      { placeholder: say('Scan the book, or type its title or the order number') },
     );
     sf.input.addEventListener('input', () => search(sf.input.value));
     v.append(
@@ -1800,7 +2027,10 @@
         h(
           'p',
           { class: 'small muted teach' },
-          'Tip: the shipping label often names the real sender and the order number (PO). A box "From HarperCollins" can still be a Faire order: the PO matches the Faire order.',
+          'Tip: the shipping label often names the real sender and the order number (PO).' +
+            (A.words().isBook
+              ? ' A box "From HarperCollins" can still be a Faire order: the PO matches the Faire order.'
+              : ' The name on the box can differ from the site you ordered on: match the PO.'),
         ),
       ),
     );
@@ -1887,7 +2117,11 @@
   }
   function ruleCard(x) {
     const r = ruleFor(x && x.ven);
-    const list = x ? [r] : CLAIM_RULES.concat(FALLBACK);
+    const list = x
+      ? [r]
+      : CLAIM_RULES.filter(c =>
+          c.id === 'prh' ? book() : c.id !== 'faire' || !A.suits || A.suits({ only: ['bookstore', 'retail'] }),
+        ).concat(FALLBACK);
     return h(
       'div',
       { class: 'card soft' },
@@ -1906,13 +2140,29 @@
             ? h(
                 'ol',
                 { class: 'small' },
-                r.how.map(t => h('li', null, t)),
+                r.how.map(t => h('li', null, say(t))),
               )
             : null,
           x
-            ? h('p', { class: 'small' }, h('b', null, 'They need: '), r.need, ' ', h('b', null, 'Keep: '), r.keep)
+            ? h(
+                'p',
+                { class: 'small' },
+                h('b', null, 'They need: '),
+                say(r.need),
+                ' ',
+                h('b', null, 'Keep: '),
+                say(r.keep),
+              )
             : null,
-          r.unsure ? h('p', { class: 'small muted teach' }, r.unsure) : null,
+          r.unsure
+            ? h(
+                'p',
+                { class: 'small muted teach' },
+                r.id === 'other' && !book()
+                  ? say(r.unsure).replace('; publishers often allow more', '; some allow more')
+                  : r.unsure,
+              )
+            : null,
           h(
             'p',
             { class: 'small muted' },
@@ -1928,26 +2178,33 @@
     return (
       c.n +
       ' ' +
-      (c.n === 1 ? 'copy' : 'copies') +
+      (c.n === 1 ? say('copy') : say('copies')) +
       ' of ' +
       (claimT(c) || 'this item') +
       (c.code ? ' (' + c.code + ')' : '') +
       ' ' +
-      (c.why === 'missing' ? 'were missing from' : 'arrived ' + (WHY[c.why] || 'damaged') + ' in') +
+      (c.why === 'missing'
+        ? (c.n === 1 ? 'was' : 'were') + ' missing from'
+        : 'arrived ' + (WHY[c.why] || 'damaged') + ' in') +
       ' the shipment delivered ' +
       A.fmtDate(deliveredOn(x)) +
-      (x.ref ? ', order ' + x.ref : '') +
+      (x.ref ? ', order ' + x.ref : book() ? '' : ', order number ________') +
       (c.box ? ' (' + c.box + ')' : '') +
       '. ' +
-      (c.why === 'missing' ? '' : "They can't be sold as new. ") +
+      (c.why === 'missing'
+        ? ''
+        : (c.n === 1 ? "It can't" : "They can't") +
+          (A.suits({ only: ['cafe'] }) ? ' be used or sold. ' : ' be sold as new. ')) +
       (c.note ? c.note.replace(/\.?$/, '. ') : '') +
       (c.photos && c.photos.length ? 'Photos attached. ' : '') +
       (c.want === 'refund'
         ? 'Please credit ' + (c.n === 1 ? 'it' : 'them') + '.'
-        : 'Please send ' + c.n + ' replacement ' + (c.n === 1 ? 'copy' : 'copies') + '.') +
+        : 'Please send ' + c.n + ' replacement ' + (c.n === 1 ? say('copy') : say('copies')) + '.') +
       (c.why === 'missing'
         ? ''
-        : " We're keeping the damaged " + (c.n === 1 ? 'copy' : 'copies') + ' and the box in case you need them.') +
+        : " We're keeping the damaged " +
+          (c.n === 1 ? say('copy') : say('copies')) +
+          ' and the box in case you need them.') +
       (r.id === 'faire' ? '' : '\n\n' + A.site().name)
     );
   }
@@ -1981,7 +2238,7 @@
       .concat(countRows(x).map(c => Object.assign(c, { want: x.claimWant || 'replace', fromCount: true })));
   function shipText(x, rows) {
     if (rows.length === 1) return claimText(x, rows[0]);
-    const cp = n => n + ' ' + (n === 1 ? 'copy' : 'copies'),
+    const cp = n => n + ' ' + (n === 1 ? say('copy') : say('copies')),
       wants = [...new Set(rows.map(c => (c.want === 'refund' ? 'refund' : 'replace')))],
       mixed = wants.length > 1;
     return (
@@ -2006,8 +2263,12 @@
         .join('\n') +
       '\n\n' +
       (rows.some(c => (c.photos || []).length) ? 'Photos attached. ' : '') +
-      (mixed ? '' : wants[0] === 'refund' ? 'Please credit these copies.' : 'Please send replacement copies.') +
-      (rows.some(c => !isMiss(c)) ? " We're keeping the damaged copies and the box in case you need them." : '') +
+      (mixed
+        ? ''
+        : wants[0] === 'refund'
+          ? say('Please credit these copies.')
+          : say('Please send replacement copies.')) +
+      (rows.some(c => !isMiss(c)) ? say(" We're keeping the damaged copies and the box in case you need them.") : '') +
       (ruleFor(x.ven).id === 'faire' ? '' : '\n\n' + A.site().name)
     );
   }
@@ -2028,7 +2289,7 @@
           A.route();
         },
       },
-      h('option', { value: 'replace' }, 'New copies (replacement)'),
+      h('option', { value: 'replace' }, say('New copies (replacement)')),
       h('option', { value: 'refund' }, 'Money back or off the invoice'),
     );
     pickWant.value = want;
@@ -2076,9 +2337,28 @@
       h(
         'ol',
         { class: 'small' },
-        r.how.map(t => h('li', null, t)),
+        r.how.map(t => h('li', null, say(t))),
       ),
-      h('p', { class: 'small' }, r.wants[want]),
+      h('p', { class: 'small' }, say(r.wants[want])),
+      // k11: the steps ask for the order number and the text had none
+      !x.ref && !book()
+        ? h(
+            'form',
+            {
+              class: 'row claimref',
+              onsubmit: e => {
+                e.preventDefault();
+                const n = String(new FormData(e.target).get('ref') || '').trim();
+                if (!n) return toast('Type the number from the slip or invoice.');
+                x.ref = n;
+                A.save();
+                A.route();
+              },
+            },
+            h('label', null, 'Order or invoice number ', h('input', { type: 'text', name: 'ref', maxlength: '60' })),
+            h('button', { class: 'btn ghost sm', type: 'submit' }, 'Put it in the claim'),
+          )
+        : null,
       h('pre', { class: 'small', style: 'white-space:pre-wrap' }, text),
       h(
         'div',
@@ -2162,7 +2442,9 @@
       ),
     );
     if (!can(LEAD)) {
-      v.append(h('div', { class: 'card' }, 'Set the copies aside with the box and tell a shift lead or the owner.'));
+      v.append(
+        h('div', { class: 'card' }, say('Set the copies aside with the box and tell a shift lead or the owner.')),
+      );
       return;
     }
     // delivered date (the window counts from here)
@@ -2223,14 +2505,14 @@
     };
     pick.addEventListener('change', follow);
     follow();
-    const other = h('input', { type: 'text', name: 't', maxlength: '120', placeholder: 'Title or ISBN' });
+    const other = h('input', { type: 'text', name: 't', maxlength: '120', placeholder: say('Title or ISBN') });
     const f = h(
       'form',
       { class: 'card grid' },
       h('h2', null, rows.length ? 'Something else wrong?' : x.claims.length ? 'Another item' : '2. What came in wrong'),
       lines.length ? h('label', { class: 'f' }, 'Which item', pick) : null,
-      h('label', { class: 'f' }, 'Not on the list? Title or ISBN', other),
-      h('label', { class: 'f' }, 'How many copies', nIn),
+      h('label', { class: 'f' }, say('Not on the list? Title or ISBN'), other),
+      h('label', { class: 'f' }, say('How many copies'), nIn),
       h('label', { class: 'f' }, "What's wrong", whyIn),
       h(
         'label',
@@ -2239,7 +2521,7 @@
         h(
           'select',
           { name: 'want' },
-          h('option', { value: 'replace' }, 'New copies (replacement)'),
+          h('option', { value: 'replace' }, say('New copies (replacement)')),
           h('option', { value: 'refund' }, 'Money back or off the invoice'),
         ),
       ),
@@ -2329,7 +2611,9 @@
         'p',
         { class: 'small' },
         h('b', null, 'Photos: '),
-        'one of each damaged copy with the title showing, one close-up of the damage, and one of the box and label. ' +
+        say(
+          'one of each damaged copy with the title showing, one close-up of the damage, and one of the box and label. ',
+        ) +
           (c.photos || []).length +
           ' so far.',
       ),
@@ -2355,11 +2639,13 @@
       ? h(
           'p',
           { class: 'small muted' },
-          'No credit coming: log the copies under Tax records as damaged stock so the loss is a write-off, or sell them marked down as "hurt books".',
+          say(
+            'No credit coming: log the copies under Tax records as damaged stock so the loss is a write-off, or sell them marked down as "hurt books".',
+          ),
         )
       : '',
     cs.some(c => c.outcome && c.outcome.k === 'replaced')
-      ? h('p', { class: 'small muted' }, 'Check the new copies in like any delivery, so your counts go up.')
+      ? h('p', { class: 'small muted' }, say('Check the new copies in like any delivery, so your counts go up.'))
       : '',
   ];
   // a claim started here and not sent yet: its photos; the claim text and "I sent it" are one for the shipment (sendCard)
@@ -2373,7 +2659,7 @@
         { class: 'small muted' },
         (WHY[c.why] || 'damaged') +
           ' · wants ' +
-          (c.want === 'refund' ? 'money back' : 'new copies') +
+          (c.want === 'refund' ? 'money back' : say('new copies')) +
           ' · started ' +
           A.fmtDate(c.at.slice(0, 10)) +
           ' by ' +

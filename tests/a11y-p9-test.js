@@ -160,7 +160,8 @@ const done = () => {
     const q = page.locator('main input[type=search]').first();
     await q.fill('GC-9009');
     await page.locator('main .gclook button', { hasText: 'Find' }).click();
-    await page.waitForTimeout(300);
+    // a slow machine needs longer than 300 ms to read it out (site check, Jan 1): look again for up to 5 seconds
+    for (let i = 0; i < 50 && (await sr()) !== 'Found 1 card: GC-9009, $20.00.'; i++) await page.waitForTimeout(100);
     ok((await sr()) === 'Found 1 card: GC-9009, $20.00.', 'E. Find is read out (' + (await sr()) + ')');
     ok((await page.locator('main .gcfound').getAttribute('aria-live')) === null, 'E. the list itself is not read out whole');
     await q.fill('NOPE-1');

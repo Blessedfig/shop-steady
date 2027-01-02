@@ -18,7 +18,9 @@
   const S = () => A.state();
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager && (A.demo || !A.myRole || A.RANK[A.myRole] >= A.RANK.manager);
   const today = () => isoDay(new Date());
-  const HB = () => { const s = S(); s.handbook = s.handbook || {}; const x = s.handbook[s.site] = s.handbook[s.site] || {}; x.rules = Array.isArray(x.rules) ? x.rules : []; x.rulesSkip = x.rulesSkip || {}; return x; };
+  const HB = () => { const s = S(); s.handbook = s.handbook || {}; const x = s.handbook[s.site] = s.handbook[s.site] || {}; x.rules = Array.isArray(x.rules) ? x.rules : [];
+    // a starter rule once had another rule inside it: a store that kept it shows its own three reasons again
+    x.rules.forEach(r => { if (r && Array.isArray(r.you)){ r.you = String(r.store || ''); r.store = String(r.broken || ''); r.broken = 'Not a discipline rule.'; } }); x.rulesSkip = x.rulesSkip || {}; return x; };
   const rules = () => HB().rules;
   const HR = () => { const s = S(); s.hr = s.hr && typeof s.hr === 'object' ? s.hr : {}; s.hr.people = s.hr.people || {}; s.hr.calls = Array.isArray(s.hr.calls) ? s.hr.calls : []; return s.hr; };
   // fixp13: reading a file doesn't make one (a manager's copy has no owner's file and no checks about themselves; an empty
@@ -84,7 +86,9 @@
   // ---------- pay steps: raises follow the work ----------
   // Raises given before the work can feel random. Each step says what earns
   // it, read from the app's own numbers; the owner keeps the dollar amounts on the Team pay screen.
-  const steps = () => { const x = HB(); if (!Array.isArray(x.paySteps) || !x.paySteps.length) x.paySteps = R.PAY_STEPS.map(s => Object.assign({}, s)); return x.paySteps; };
+  const steps = () => { const x = HB(); if (!Array.isArray(x.paySteps) || !x.paySteps.length) x.paySteps = R.PAY_STEPS.map(s => Object.assign({}, s));
+    const s2 = x.paySteps.find(s => s.id === 's2'), own = R.PAY_STEPS[1]; if (s2 && own.NOTES.includes(s2.note)) s2.note = own.note; // still the starter's words: this kind's version
+    return x.paySteps; };
   function stepCheck(n, s){ // [{t, ok}] for one step's needs, from numbers()
     const out = [];
     if (s.tasks) out.push({t:s.tasks+' tasks they can do alone (has '+n.skills+')', ok:n.skills >= s.tasks});
@@ -183,9 +187,26 @@
   }
   // Wave 8 (zv316, zv318): starter rules in this store's words. Rules about books only, or Wisconsin's forms, are
   // "off kind" for other stores. Rules an owner already kept are never touched.
-  const BOOK_RULES = ['agecontent', 'buyused', 'paidorder', 'group', 'online', 'spill'];
+  const BOOK_RULES = ['agecontent', 'buyused', 'paidorder', 'orderin', 'group', 'online', 'spill'];
+  // Jan 1 2027 (k01-k12): rules about the register, the drawer and the sales floor don't fit work done at the client's place
+  const COUNTER_RULES = ['drawer', 'bathroom', 'wrongchange', 'lostchild', 'theft', 'registerdown', 'pickupother', 'webreturn', 'declined', 'lowchange', 'holds', 'giftwrap', 'pricetag', 'giftcard', 'coupon', 'cod', 'favor', 'notours', 'pets', 'filming', 'returns', 'whereorder', 'broke', 'building', 'lockout', 'weather', 'taxexempt'];
+  const noCounter = () => !!(A.noCounter && A.noCounter());
+  // Starters that say something else at a client's place. Checks are how many cleaning clients pay, so "staff don't take a
+  // check" is turned around; "stay behind the counter" is no help alone in someone's house. The owner decides on each.
+  const AWAY = {
+    check:['check', 'Money', 'A client pays by check: you can take it. 1. It is made out to the company, never to you. 2. The date and amount are filled in and it is signed. 3. Write the client\'s name and the amount in the app, or text the owner, before you leave. 4. Give the check to the owner the same day. Anything looks off? Say "Let me check with the owner," and call.',
+      'Following the same four steps every time means a missing check is never on you.', 'The owner deposits it right away and knows who has paid.', 'Not a discipline rule.'],
+    upset:['upset', 'Customers', 'If a customer is upset: 1. Let them finish. 2. Say "I\'m sorry that happened. Let me see what I can do." 3. Something missed? Offer to fix it now, before you leave. 4. Anything more, like money back: promise a call by a set time and tell the manager. If they\'re rude or threatening, step outside and call the person in charge.',
+      'You\'re never expected to take abuse to keep a job.', 'Most upset customers stay if they feel heard quickly.', 'Not a discipline rule. Write down what happened so the owner can follow up.'],
+    phone:['phone', 'At the job', 'Phones stay put away while you work in a client\'s home, unless you\'re using one for work or an emergency. Never photograph a client\'s things except for the job.',
+      'The client sees someone they can trust in their home.', 'People hire a company again when they trust the person it sends.', 'A reminder in private. If it keeps happening: a coaching talk.'],
+    uncomfortable:['uncomfortable', 'Safety', 'Someone at a client\'s place makes you uncomfortable (personal comments, asks where you live, stands too close): you can leave at any time. 1. Say "I have to step out." 2. Go outside or to your car. 3. Call or text the owner or manager. 4. Feel unsafe? Call 911 first. Leave the work and the supplies; you are never in trouble for leaving.',
+      'Your safety comes before any job.', 'The owner can only protect you, and the next person, if they know.', 'Not a discipline rule.']};
   const isBook = () => !A.words || A.words().isBook;
   const offKind = r => !isBook() && BOOK_RULES.includes(r[0]);
+  const FOOD_OFF = ['giftwrap', 'webreturn', 'pricetag', 'holds'];
+  // not offered at all: counter rules with no counter, book rules in a food business or with no counter
+  const notHere = r => noCounter() && COUNTER_RULES.includes(r[0]) || !isBook() && BOOK_RULES.includes(r[0]) && !!A.suits && A.suits({only:['cafe', 'nocounter', 'games']}) || FOOD_OFF.includes(r[0]) && !!A.suits && A.suits({only:['cafe']}); // k01, k10: gift wrap and price tags are not a cafe's
   // w35 (a01): Wisconsin rules are not offered at all to a store in another state
   // fixw40 (r03): rules about returns are filed under Returns (a new rule with no area gets it; old ones show there)
   const RET_TEXT = /\b(returns?|returned|refunds?|refunded|final sale|exchanges?)\b/i;
@@ -195,8 +216,8 @@
     : /\bused books?\b|\bbuy(ing)? (used )?books\b/i.test(t || '') ? 'Used books' : RET_TEXT.test(t || '') ? 'Returns' : '';
   const areaOf = r => r.area || guessArea(r.rule);
   const offState = r => !!(A.taxState && !A.taxState().wi && /Wisconsin/.test(r.slice(2).join(' ')));
-  const fitRule = r => isBook() || BOOK_RULES.includes(r[0]) ? r : r.map((t, i) => i < 2 || typeof t !== 'string' ? t : A.ownWords(t.replace(/^A book is/, 'Stock is').replace(/looks read/g, 'looks used')));
-  let editing = null;
+  const fitRule = r => noCounter() && AWAY[r[0]] ? AWAY[r[0]] : isBook() || BOOK_RULES.includes(r[0]) ? r : r.map((t, i) => i < 2 || typeof t !== 'string' ? t : A.ownWords(t.replace(/^A book is/, 'Stock is').replace(/looks read/g, 'looks used')));
+  let editing = null, drafting = null; // drafting: a starter rule being reworded, not the store's until Save rule (Cancel used to keep it)
   // fixp7 (p17): a new rule's typing is kept on this device for the person who typed it (this tab, gone on a lock) until
   // it is saved, and the new-rule form has its Save right under the rule box.
   const RDK = 'ss-ruledraft', rdKey = () => RDK+':'+S().site+':'+(A.personKey ? A.personKey(A.me()) : A.me());
@@ -208,7 +229,7 @@
     const v0 = r || rdGet();
     const ruleBox = h('label',{class:'f'},'The rule, in one or two sentences', h('textarea',{name:'rule',rows:'2',maxlength:'400',required:true}, v0.rule || ''));
     // fixp8 (p17): a new rule picks its area by Save (the guess from its words preselected, until a pick)
-    const AREAS = ['Returns','Gift cards','Money','Time','Floor','Customers'].concat(isBook() ? ['Used books'] : [], rules().map(x => x.area).filter(Boolean)).filter((x, i, L) => x !== 'Other' && L.indexOf(x) === i);
+    const AREAS = (noCounter() ? ['Money','Time','At the job','Customers','Safety'] : ['Returns','Gift cards','Money','Time','Floor','Customers']).concat(isBook() ? ['Used books'] : [], rules().map(x => x.area).filter(Boolean)).filter((x, i, L) => x !== 'Other' && L.indexOf(x) === i);
     let picked = !!(v0.area);
     const areaSel = r ? null : h('select',{name:'area',class:'ruleareasel',onchange:() => { picked = true; }}, AREAS.concat(v0.area && !AREAS.includes(v0.area) && v0.area !== 'Other' ? [v0.area] : []).map(a => h('option',{value:a}, a)), h('option',{value:'Other'},'Other'));
     const areaGuess = () => { if (!areaSel || picked) return; const g = guessArea(f.querySelector('textarea[name="rule"]').value); areaSel.value = g || 'Other'; };
@@ -245,13 +266,13 @@
   function rulesView(v){
     v.append(head('How this store runs', 'Store rules, with the why', 'The rules everyone works by, each with the reason. When a rule has to be enforced, show the rule, not your mood.'));
     const mgr = isMgr(), mine = rules().filter(r => mgr || !r.mgr);
-    if (editing){ const r = mine.find(x => x.id === editing); v.append(ruleForm(r)); return; }
+    if (editing){ const r = mine.find(x => x.id === editing) || (drafting && drafting.id === editing ? drafting : null); v.append(ruleForm(r)); return; }
     // Wave 5 (zv294, council r123 B14): #/rules/<starter id> opens that rule ready to write (from Ask or Need a decision?)
     const sr = mgr && A.param() && R.RULES.filter(x => x[0] === A.param()).map(fitRule)[0];
     if (sr){ const [sid, area, rule, you, store, broken] = sr, r = mine.find(x => x.sid === sid);
       v.append(ruleForm(r || {draft:true, id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}, true)); return; }
     // w36 (a01): "Write a rule" and the topic buttons come first, above the search and the money limits
-    const left = mgr ? R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]] && !offState(r)).map(fitRule) : [];
+    const left = mgr ? R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]] && !offState(r) && !notHere(r)).map(fitRule) : [];
     const fits = left.filter(r => !offKind(r)), far = left.filter(offKind);
     const topics = {}; fits.forEach(r => (topics[r[1] || 'Other'] = topics[r[1] || 'Other'] || []).push(r));
     // fixw38 (a01): "Write a rule" is open on top; the suggestions fold into one "Ideas (N)" row right under it
@@ -278,7 +299,7 @@
     // Wave 8 (zv316, zv318): book-only rules wait in a closed box for other stores (still one tap away)
     const suggest = (box, list) => list.forEach(([sid, area, rule, you, store, broken]) => box.append(h('div',{class:'item'}, h('b',null, rule), h('p',{class:'small'}, 'Why it helps them: '+you),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button','aria-label':'Keep rule: '+rule,onclick:() => { rules().push({id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}); A.save(); A.route(); }},'Keep'),
-          h('button',{class:'btn ghost sm',type:'button','aria-label':'Change the words of rule: '+rule,onclick:() => { const o = {id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}; rules().push(o); editing = o.id; A.save(); A.route(); }},'Change the words'),
+          h('button',{class:'btn ghost sm',type:'button','aria-label':'Change the words of rule: '+rule,onclick:() => { drafting = {draft:true, id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}; editing = drafting.id; A.route(); }},'Change the words'),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Skip rule: '+rule,onclick:() => { HB().rulesSkip[sid] = true; A.save(); A.route(); }},'Skip')))));
     if (left.length && ideas){
       const box = ideas;

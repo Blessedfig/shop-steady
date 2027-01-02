@@ -33,7 +33,11 @@
   // Tools that only make sense for books (ISBN search, edition picker, manga test buys, spine reading, book mix).
   const BOOKISH = ['listorder', 'wantbook', 'testbuys', 'trends', 'shelfcount', 'bookmix', 'usedbooks', 'intake', 'stackprice'];
   // Screens inside shared tools that are about books (ISBN title search, publisher catalog imports); Vendor setup stays.
-  const BOOK_VIEWS = ['titles', 'catalogs'];
+  // Series on the shelf (k01-k12: a café and a game shop were asked about "regulars who collect") is for book series too.
+  const BOOK_VIEWS = ['titles', 'catalogs', 'series'];
+  // Work done at the customer's place (cleaning, lawn, contractor): nothing on shelves and no boxes to check in, so Stock
+  // starts with Vendors and cameras only. Any of these opens by link, and the owner can turn it on there.
+  const SHELF_VIEWS = ['count', 'shelf', 'keepstock', 'receiving', 'damage', 'checkin', 'allin', 'orders', 'orderlog', 'restock', 'pricing', 'oneoff', 'productfix', 'onlinestore', 'buybudget', 'reinvest', 'firststock', 'changeline', 'neworder', 'fast', 'tobuy', 'trace', 'inventory', 'pricecheck', 'desk', 'stuckmap'];
   // Shelf tools a business without a shop floor doesn't need on day one.
   const NO_SHELF = ['count', 'keepstock', 'receiving'];
   const NO_COUNTER = ['till', 'register', 'shopify'];
@@ -41,6 +45,9 @@
   // (wave 8, zv316), until the store has a unit or a stay in; Modules can turn them on. "Another kind of service" keeps
   // them (a second location with rentals starts as that kind).
   const NO_RENT = ['staymoney', 'units', 'turnover'];
+  // Work done at the customer's place (k08): no basement of their own, and plain names for
+  // the two lists a crew does use. The owner can turn a screen back on from the link.
+  const AWAY_OFF = ['downstairs'], AWAY_TITLES = {pickup:'Customer requests', out:'Supplies are low', incidents:'Incidents'};
   // Tools that only work with Shopify POS (live sync, the Shopify POS guide).
   const SHOPIFY_ONLY = ['shopify', 'posguide'];
   const TOAST = 'https://pos.toasttab.com/blog/on-the-line/how-much-do-coffee-shops-make';
@@ -91,23 +98,23 @@
   cleaning: {ic:'🧽', name:'Home or office cleaning', fam:'away', base:'services', depth:'full', gov:'cleaning',
     tiers:{staff:'Cleaner', lead:'Crew lead', manager:'Manager', owner:'Owner'},
     words:{thing:'cleaning', things:'cleanings', place:'business', ready:'we\'re all done at your place', job:'job'},
-    hide:BOOKISH.concat(NO_SHELF, NO_COUNTER), titles:{jot:'Someone wants a cleaning'},
+    hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, 'staymoney'), titles:Object.assign({units:'Houses you clean', turnover:'Clean a house'}, AWAY_TITLES, {jot:'Someone wants a cleaning'}), hideViews:AWAY_OFF,
     checklists:{
       open:['Check today\'s jobs: address, time, crew and any notes from the customer', 'Load the car: vacuums, mops, cloths, the right products for each house', 'Keys and entry codes for today\'s houses', 'Text the first customer you\'re on the way'],
       close:['Take done photos of each room before you leave a house', 'Lock up and put the key back where the customer said', 'Wash the cloths and mop heads; restock the caddies', 'Write down any damage, breakage or customer request the same day', 'Note supplies that are running low']},
     plan:{line:'Cleaning homes or offices on a schedule, with a crew you can trust in someone else\'s house.',
       day:['Morning: load supplies, check today\'s houses, keys and notes.', 'Two or three jobs a crew, each with its own house checklist.', 'Done photos and a text to the customer before you leave.', 'Evening: laundry the cloths, restock, plan tomorrow\'s route.'],
-      open:['General liability insurance (it pays if you break something or someone gets hurt).', 'A janitorial bond (pays the customer back if an employee steals; you repay the bond company).', 'Workers\' compensation once you hire in Wisconsin (required for most employers).', 'A price per visit you can defend, a house checklist and a way to hold keys safely.'],
+      open:['General liability insurance (it pays if you break something or someone gets hurt).', 'A janitorial bond (pays the customer back if an employee steals; you repay the bond company).', 'Workers\' compensation once you hire: required in Wisconsin with 3 or more employees, or once you pay $500 or more in wages in a calendar quarter.', 'A price per visit you can defend, a house checklist and a way to hold keys safely.'],
       money:[['Profit after all costs', 'a healthy business makes about 20-40% (no study behind the range)', 'Jobber (software company) guide', JOBBER, 'rough'],
         ['House cleaner pay', 'about $17 an hour on average, top earners about $23', 'ZipRecruiter, cited by Jobber', JOBBER, 'rough'],
         ['General liability insurance', 'about $48 a month on average', 'Insureon (insurance broker), its own customers', INSUREON, 'solid'],
         ['Janitorial bond', 'about $11 a month; most pay $100-150 a year', 'Insureon, its own customers', INSUREON, 'solid'],
         ['Workers\' comp', 'about $136 a month on average', 'Insureon, its own customers', INSUREON, 'solid']],
-      vendors:[['A janitorial supply house', 'concentrates, microfiber, mop heads at better than store prices'], ['Big-box or farm stores (Fleet Farm, Menards)', 'fill-ins between orders'], ['An insurance agent who writes cleaning policies', 'liability, bond, workers\' comp in one place']],
+      vendors:[['A janitorial supply house', 'concentrates, microfiber, mop heads at better than store prices'], ['Big-box, farm or home stores', 'fill-ins between orders'], ['An insurance agent who writes cleaning policies', 'liability, bond, workers\' comp in one place']],
       hire:'Careful, steady people you can trust alone in a house; one crew lead who checks the work and talks to customers.',
       hard:['Pricing by the hour you hope it takes, not the hour it really takes.', 'Keys and entry codes kept loose.', 'One unhappy customer with no done photos to show what was cleaned.', 'Driving time between houses that nobody counts.'],
       checked:CHECKED},
-    jobs:[['housekeys', 'open', 'Keys and entry codes', 'How are customers\' keys and codes kept, and who can take them?', 'Keys on numbered tags in the lock box, never the address on the tag. Codes live in the app, crew lead only.', 1, 'staff'],
+    jobs:[['housekeys', 'open', 'Keys and entry codes', 'How are customers\' keys and codes kept, and who can take them?', 'Keys on numbered tags in the lock box, never the address on the tag. Codes are never written down in the app; the owner gives them out for the day.', 1, 'staff'],
       ['housecheck', 'floor', 'The house checklist', 'What gets cleaned in every house, in what order?', 'Top to bottom, dry to wet: dust high, then surfaces, then floors last. Kitchen and baths every visit; extras only if on the job card.', 1, 'staff'],
       ['donephotos', 'close', 'Done photos', 'Which photos do you take before leaving a house, and why?', 'Kitchen, each bathroom, main floor, from the doorway. If a customer says something was missed, the photos show what we did.', 1, 'staff'],
       ['breakage', 'problems', 'If something breaks', 'You knock over a lamp at a customer\'s house. What happens next?', 'Stop, take a photo, tell the crew lead right away, and leave a note for the customer. Never hide it; the insurance only works if we report it.', 1, 'staff']]},
@@ -163,9 +170,9 @@
     plan:{line:'Cars in bays, parts ordered same day, and estimates customers trust.', hard:['Estimates that grow after the car is apart.', 'Parts markup and comebacks.'], vendors:[['Local parts stores and warehouses', 'same-day parts deliveries']]}},
   daycare: {ic:'🧸', name:'Child care center', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Teacher', lead:'Lead teacher', manager:'Director', owner:'Owner'}, words:{thing:'child', things:'children', place:'center', ready:'see you at pickup', job:'day'}, hide:BOOKISH.concat(NO_SHELF, ['shopify'], NO_RENT),
     plan:{line:'Children, ratios, a state license and parents who need you every weekday.', hard:['Staff-to-child ratios on every shift.', 'Licensing paperwork and inspections.'], vendors:[]}},
-  lawn: {ic:'🌱', name:'Lawn and landscaping', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Crew member', lead:'Crew lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done at your place', job:'job'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:{jot:'Someone wants a job done'},
+  lawn: {ic:'🌱', name:'Lawn and landscaping', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Crew member', lead:'Crew lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done at your place', job:'job'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:Object.assign({}, AWAY_TITLES, {jot:'Someone wants a job done'}), hideViews:AWAY_OFF,
     plan:{line:'Seasonal crews, trucks and equipment, and a route of yards.', hard:['Winter, when the money stops (plowing fills the gap for some).', 'Equipment breakdowns mid-season.'], vendors:[['A landscape supply yard', 'mulch, stone, plants'], ['An equipment dealer', 'mowers and repairs']]}},
-  contractor: {ic:'🔨', name:'Contractor or handyman', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Helper', lead:'Lead carpenter', manager:'Project manager', owner:'Owner'}, words:{thing:'project', things:'projects', place:'business', ready:'your project is done', job:'project'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:{jot:'Someone wants a project done'},
+  contractor: {ic:'🔨', name:'Contractor or handyman', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Helper', lead:'Lead carpenter', manager:'Project manager', owner:'Owner'}, words:{thing:'project', things:'projects', place:'business', ready:'your project is done', job:'project'}, hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, NO_RENT), titles:Object.assign({}, AWAY_TITLES, {jot:'Someone wants a project done'}), hideViews:AWAY_OFF,
     plan:{line:'Bids, materials, permits and crews on job sites.', hard:['Bids that miss the real cost.', 'Getting paid on time.'], vendors:[['A lumber yard with a contractor account', 'materials on account, delivered']]}},
   services: {ic:'🧰', name:'Another kind of service', fam:'away', base:'services', depth:'starter', gov:null, tiers:{staff:'Front desk', lead:'Lead', manager:'Manager', owner:'Owner'}, words:{thing:'job', things:'jobs', place:'business', ready:'we\'re all done', job:'job'}, hide:BOOKISH,
     plan:{line:'Any business that sells work and time instead of goods.', hard:['Pricing your time high enough.'], vendors:[]}},
@@ -184,7 +191,7 @@
   const out = {};
   ORDER.forEach(id => { const k = K[id], b = base[k.base] || base.retail;
     out[id] = Object.assign({}, b, k, {id, name:k.name || (base[id] && base[id].name) || id, tiers:k.tiers || b.tiers,
-      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:(id === 'bookstore' ? [] : BOOK_VIEWS).concat(k.hideViews || []), titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
+      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:(id === 'bookstore' ? [] : BOOK_VIEWS).concat(k.fam === 'away' && (k.hide || []).includes('till') ? SHELF_VIEWS : [], k.hideViews || []), titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
   Object.keys(BT).forEach(id => delete BT[id]);
   ORDER.forEach(id => { BT[id] = out[id]; });
 
