@@ -214,7 +214,7 @@
     const warn = isMgr() && window.SSKeep ? SSKeep.partialBanner() : null; if (warn) box.prepend(warn);
     if (isMgr()) box.append(pasteCard(), restockCard());
     syncReceiving(orders);
-    if (!orders.length) box.append(h('div',{class:'card'}, h('p',null,'No orders yet. Find a title in '), h('a',{href:'#/titles'},'Title search'), h('p',{class:'small muted'},' and press Add to order next to the vendor you want.')));
+    if (!orders.length && !v.querySelector('.openorders')) box.append(h('div',{class:'card'}, h('p',null,'No orders yet. Find a title in '), h('a',{href:'#/titles'},'Title search'), h('p',{class:'small muted'},' and press Add to order next to the vendor you want.')));
     if (isMgr()) box.append(await reorderCard());
     const drafts = orders.filter(o => o.status === 'draft'), rest = orders.filter(o => o.status !== 'draft' && o.lines.length);
     if (drafts.length) box.append(h('h2',null,'Open orders'), ...drafts.map(orderCard));

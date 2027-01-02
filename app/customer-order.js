@@ -573,6 +573,9 @@
       row.push(btn('Wrong one: swap it', () => open(swapForm(c, [o])), 'quiet sm'));
     if (it.stage === 'asked' || it.stage === 'ordered')
       row.push(btn('Can’t get it', () => open(cantForm(o)), 'quiet sm'));
+    // round 4 (lena 058): the register in this app, with the right amount, for a store that has no other
+    const ring = it.stage !== 'done' && A.orderRing && A.orderRing(c, o);
+    if (ring) row.unshift(ring);
     return row.length ? h('div', { class: 'grid' }, h('div', { class: 'row' }, row), box) : null;
   }
 

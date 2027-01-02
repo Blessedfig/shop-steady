@@ -470,8 +470,10 @@
   const spentAll = m => m.spent + m.pay + (m.old ? m.old.cost : 0);
   // The item costs of sales with no stock bought: the store's own departments, else the usual margin for its kind. One
   // rule for Money's month and the year's income tax (books.js costGuess).
-  const itemGuess = (from, to, site, sales) =>
-    deptGuess(from, to, site, sales) || (A.cogsGuess ? A.cogsGuess(sales) : null);
+  const itemGuess = (from, to, site, all) => {
+    const sales = r2(all - (A.registerDeposits ? A.registerDeposits(from, to, site) : 0)); // a deposit: nothing sold yet
+    return sales > 0 ? deptGuess(from, to, site, sales) || (A.cogsGuess ? A.cogsGuess(sales) : null) : null;
+  };
   const srcLine = m =>
     m.src === 'shopify'
       ? 'Sales from Shopify.'

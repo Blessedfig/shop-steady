@@ -1773,3 +1773,5 @@ a.tapa{display:inline-flex;align-items:center;min-height:44px}
 .owedlist li{padding:.5rem 0;border-bottom:1px solid var(--line, #ddd)}
 .owedlate{color:var(--amber);font-weight:600}
 .owedinv{white-space:pre-wrap;font-family:inherit;font-size:1rem;margin:0}
+/* round 4 (lena 023): on a phone the Received and Cost boxes ran off the card; each box now sits under its word */
+@media (max-width:600px){table.rcvtable tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}table.rcvtable td{flex-direction:column;justify-content:flex-start;gap:.1rem;min-width:0}table.rcvtable td input[type=number]{width:100%!important;max-width:100%;box-sizing:border-box}table.rcvtable td:last-child{flex-direction:row;grid-column:1/-1}}

@@ -85,7 +85,7 @@
       ...String(c.likes||'').split(/[,;]/).map(x => ['likes', x.trim()]), ...(k.likes||[]).map(x => ['likes', x.t]),
       ...(k.traits||[]).map(t => ['trait', (TRAITS[t] || {}).t || t]), ...(k.notes||[]).map(x => ['note', x.t]), c.notes ? ['note', c.notes] : null,
       ...(k.watch||[]).filter(x => x.status !== 'done').map(x => ['notify', x.t]), ...(c.orders||[]).map(o => ['order', o.item]),
-      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...((k.prof||{}).collects||[]).map(x => ['likes', x.s]), ...((k.prof||{}).gifts||[]).map(x => ['note', 'buys for '+x.who]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
+      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...((k.prof||{}).collects||[]).map(x => ['likes', x.s]), ...holdsOf(c.id).map(x => ['likes', x.series]), ...((k.prof||{}).gifts||[]).map(x => ['note', 'buys for '+x.who]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
     return out.filter(f => f && f[1]).map(([f, t]) => ({f, t:String(t), w:norm(t).split(' ').filter(Boolean)}));
   }
   function search(q){
@@ -187,7 +187,34 @@
   function holdStop(x){ x.off = today(); (x.log = x.log || []).push({s:'off', at:today(), by:A.me()}); mirror(); A.save(); }
   // "has" moves up when they are told a volume is in; the profile's "Collects (has 1-12)" follows when it is a plain number or range
   // fixp12 (p26): It's in / Picked up on a watch item moves the hold on too (s: 'in' | 'picked'), without a Told date
-  function holdTold(x, v, s){
+  // Round 4 (sky 039): Ana was told her comic was in, and Customer pickup had nothing under "Ana". A hold that came in
+  // becomes a customer order like any other, so whoever is at the counter can find it, see the price, and mark it picked up.
+  // Only that one item is shared; what they collect stays in here.
+  function holdOrder(x, v, st, m){
+    const c = byId(x.cust); if (!c) return; c.orders = c.orders || [];
+    let o = c.orders.find(y => y.hold === x.id && y.vol === v);
+    if (!o){ if (st === 'Picked up') return;
+      const t = (m && m.t) || x.series+' '+v, it = ((S().inv || {})[site()] || []).find(y => norm(y.t) === norm(t));
+      o = {id:uid(), item:t, ven:'', cost:0, ship:0, price:+(m && m.l && m.l.price) || +(it && it.price) || 0, paid:0, status:'', at:today(), when:{}, contacts:[], orderRef:'', hold:x.id, vol:v}; c.orders.push(o); }
+    const RANKS = ['', 'Arrived', 'Customer told', 'Picked up']; if (RANKS.indexOf(st) <= RANKS.indexOf(o.status)) return;
+    o.status = st; (o.when = o.when || {})[st] = today(); if (st === 'Customer told'){ o.toldAt = new Date().toISOString(); o.toldBy = A.me(); }
+  }
+  // told or handed over from Customer pickup: the hold in here moves on too
+  function holdsCatchUp(){
+    let n = 0; custs().forEach(c => (c.orders || []).forEach(o => { if (!o.hold || !['Customer told', 'Arrived, customer told', 'Picked up'].includes(o.status)) return;
+      const x = holds().find(y => y.id === o.hold); if (!x || x.off || (+x.has || 0) >= o.vol) return; holdTold(x, o.vol, o.status === 'Picked up' ? 'picked' : 'told'); n++; }));
+    if (n) A.save();
+  }
+  // "Told Ana and Bo, Jan 2": who in this box already knows. The same names the counter sees on Customer pickup.
+  function toldIn(lines){
+    const K = KS(), L = []; (lines || []).forEach(l => { const t = titleOf(l), v = K && t ? K.volOf(t) : null; if (!t) return;
+      custs().forEach(c => (c.orders || []).forEach(o => { if (!o.hold || !['Customer told', 'Arrived, customer told', 'Picked up'].includes(o.status)) return;
+        if (norm(o.item) === norm(t) || (v != null && o.vol === v && K.seriesMatch(o.item, t))) L.push({n:first(c.n), on:(o.when || {})['Customer told'] || today()}); })); });
+    if (!L.length) return ''; const ns = [...new Set(L.map(x => x.n))], on = L.map(x => x.on).sort().pop();
+    return 'Told '+(ns.length < 2 ? ns[0] : ns.slice(0, -1).join(', ')+' and '+ns[ns.length - 1])+', '+A.fmtDate(on)+'.';
+  }
+  function holdTold(x, v, s, m){
+    holdOrder(x, v, s === 'in' ? 'Arrived' : s === 'picked' ? 'Picked up' : 'Customer told', m);
     if (!s || s === 'told'){ x.told = x.told || {}; x.told[v] = today(); }
     x.has = Math.max(+x.has || 0, v); (x.log = x.log || []).push({s:s || 'told', v, at:today(), by:A.me()});
     const p = (peek(x.cust).prof || {}), e = (p.collects || []).find(y => norm(y.s) === norm(x.series) || (KS() && KS().seriesMatch(y.s, x.series)));
@@ -215,10 +242,11 @@
   function holdFor(c, w){ const K = KS(), v = K ? K.volOf(w.t) : null; if (v == null) return null;
     const x = holdsOf(c.id).find(y => v > (+y.has || 0) && K.seriesMatch(y.series, w.t)); return x ? {x, v} : null; }
   function arrivals(lines){
+    holdsCatchUp();
     const K = KS(), out = [], seen = new Set(), push = o => { const k = o.kind+'|'+o.x.id+'|'+o.v; if (!seen.has(k)){ seen.add(k); out.push(o); } };
     (lines || []).filter(l => (l.got || 0) > Math.min(l.bad || 0, l.got || 0)).forEach(l => {
       const t = titleOf(l), v = K && t ? K.volOf(t) : null;
-      if (v != null) holds().forEach(x => { if (x.off || v <= (+x.has || 0) || (x.told || {})[v] || !K.seriesMatch(x.series, t)) return; const c = byId(x.cust); if (c) push({c, kind:'hold', x, v, t}); });
+      if (v != null) holds().forEach(x => { if (x.off || v <= (+x.has || 0) || (x.told || {})[v] || !K.seriesMatch(x.series, t)) return; const c = byId(x.cust); if (c) push({c, kind:'hold', x, v, t, l}); });
       custs().forEach(c => (peek(c.id).watch || []).forEach(w => { if ((w.status === 'waiting' || w.status === 'in') && watchHit(w.t, t, l.code)) push({c, kind:'watch', x:w, v, t:t || w.t}); }));
     });
     return out;
@@ -233,8 +261,8 @@
     return n;
   }
   // the told step for a match (a hold moves up, a watch item records it)
-  const toldFor = m => () => { if (m.kind === 'hold') holdTold(m.x, m.v); else { m.x.status = 'told'; m.x.told = today(); m.x.toldBy = A.me(); logStep(m.x, 'told'); } };
-  function arrivalCard(lines){
+  const toldFor = m => () => { if (m.kind === 'hold') holdTold(m.x, m.v, '', m); else { m.x.status = 'told'; m.x.told = today(); m.x.toldBy = A.me(); logStep(m.x, 'told'); } };
+  function arrivalCard(lines, ship){
     if (!isMgr()) return null;
     const L = arrivals(lines); if (!L.length) return null;
     const who = [...new Set(L.map(m => m.c.id))], nm = who.length === 1 ? L[0].c.n : who.length+' customers';
@@ -242,12 +270,12 @@
       // one text per customer, naming every book of theirs in this box
       h('div',{class:'list'}, who.map(id => { const M = L.filter(m => m.c.id === id), c = M[0].c;
         return h('div',{class:'item'}, h('b',null, c.n), M.map(m => h('span',{class:'small',style:'display:block'}, m.t+(m.kind === 'hold' ? ' (series hold)' : ' (asked to hear)'))),
-          tellRow(c, M[0].x, M.map(m => m.t).join(' and '), () => M.forEach(m => toldFor(m)()), M.length > 1), h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Their card ›')); })),
+          tellRow(c, M[0].x, M.map(m => m.t).join(' and '), () => { M.forEach(m => toldFor(m)()); if (ship && A.knowSeen && !arrivals(lines).length) A.knowSeen(a => a.ship === ship); }, M.length > 1), h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Their card ›')); })),
       h('p',{class:'small muted'},'You send it from the store\'s phone. Told them marks it, with the date.'));
   }
   // Done checking in (a manager or the owner): watch items that came in are marked In
   function arrivedIn(lines, from){ if (!isMgr()) return 0; const L = arrivals(lines);
-    L.forEach(m => { if (m.kind === 'watch' && m.x.status === 'waiting'){ watchStep(m.x, 'in'); if (from) m.x.log[m.x.log.length - 1].from = from; } });
+    L.forEach(m => { if (m.kind === 'watch' && m.x.status === 'waiting'){ watchStep(m.x, 'in'); if (from) m.x.log[m.x.log.length - 1].from = from; } if (m.kind === 'hold') holdOrder(m.x, m.v, 'Arrived', m); });
     if (L.length) A.save(); return L.length; }
 
   // ---------- reading profile + keeping in touch (Christian, Dec 24 2026: "we should do it to a degree") ----------
@@ -807,7 +835,7 @@
   A.custWatchMatch = title => isMgr() ? watchMatch(title) : [];
   A.custTellRow = tellRow;
   // fixp11 (p26): series holds and arrivals (names only for a manager or the owner; heldIn is a count from Keep in stock)
-  A.custArrivalCard = arrivalCard; A.custArrivedIn = arrivedIn; A.custHeldIn = heldIn;
+  A.custArrivalCard = arrivalCard; A.custArrivedIn = arrivedIn; A.custHeldIn = heldIn; A.custToldIn = toldIn;
   A.custHolds = {holds:() => isMgr() ? holds() : [], add:holdAdd, stop:holdStop, due:holdsDue, told:holdTold, mirror, byId};
   A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
   window.SSCustMem = {profileAdd, profOk, profText, forget, checkins, checkText, mailList, vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};

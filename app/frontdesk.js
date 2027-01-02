@@ -25,6 +25,9 @@
   const tip = t => h('p',{class:'small muted teach'}, t); // p2: Expert tucks it behind a "?" (expert.js)
   // fixp3 (p07): a manager or owner checking in a box is not at the front desk: the heading and slip line say so
   const bossTier = () => ['manager','owner'].includes(S().tier), deskWord = () => bossTier() ? 'Receiving' : 'Front desk';
+  // Round 4 (sky 037): "a manager will text them" in a store with no manager. The owner then, by name when it is known.
+  A.whoTexts = () => { const T = A.teamNow ? A.teamNow() : []; if (T.some(p => p.tier === 'manager')) return 'a manager';
+    const o = (A.ownerNames ? A.ownerNames() : []).map(n => String(n).split(' ')[0]); return o.length === 1 ? o[0]+' (the owner)' : 'the owner'; };
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : (A.scanner && A.scanner.typedTitle ? A.scanner.typedTitle(c) : ''); }; // fixp2: or a title typed on an earlier delivery
 
   // ---------- customer pickup ----------
@@ -62,17 +65,17 @@
       const reqCard = [held.length ? h('div',{class:'card soft','aria-label':'On hold behind the counter'}, h('h2',{class:'hb'},'On hold behind the counter'), reqLines(held, act)) : null,
         notHeld.length ? h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('h2',{class:'hb'},'Saved requests (not ordered yet)'), reqLines(notHeld, act)) : null].filter(Boolean);
       // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
-      const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
+      const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), (done.o && A.orderRing && A.orderRing(done.c, done.o, draw)) || h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
       out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => OPEN.includes(o.status));
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
-          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
+          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : o.make ? 'Making it here' : 'Not ordered yet'),
             o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
             o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
             o.note ? h('div',{class:'small muted'}, 'Staff note: '+o.note) : null,
-            h('div',{class:'row'},
+            h('div',{class:'row'}, A.orderRing && A.orderRing(c, o, draw),
               !TOLD(o) ? named(big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet'), ': '+o.item+', for '+c.n) : null,
-              named(big('Picked up', () => { o.status = 'Picked up'; (o.when = o.when || {})['Picked up'] = isoDay(new Date()); o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
+              named(big('Picked up', () => { o.status = 'Picked up'; (o.when = o.when || {})['Picked up'] = isoDay(new Date()); o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null, c, o};
                 toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }), ': '+o.item+', for '+c.n))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
       }) : t && !reqs.length && !done ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
@@ -342,8 +345,8 @@
       // else gets a count (no names) and the managers get a note once.
       const mgrNow = ['manager','owner'].includes(S().tier), forCust = mgrNow ? (A.custArrivedIn ? A.custArrivedIn(x.lines, x.ven) : 0) : (A.custHeldIn ? A.custHeldIn(x.lines) : 0);
       if (forCust && !mgrNow && !x.heldNote && A.ownerAsk){ x.heldNote = forCust; A.save();
-        A.ownerAsk('FYI: '+forCust+' of the books checked in'+(x.ven ? ' from '+x.ven : '')+' are held for customers (series holds). A manager: put them on the hold shelf and text them. Open the delivery under Check in a delivery to see who.', false, false, {fyi:true, quiet:true}); }
-      const heldSay = forCust ? (mgrNow ? forCust+' for customers: see below. ' : (forCust === 1 ? '1 is held for a customer' : forCust+' are held for customers')+': a manager will text them. ') : '';
+        A.ownerAsk('FYI: '+forCust+' of the books checked in'+(x.ven ? ' from '+x.ven : '')+' are held for customers (series holds). Put them on the hold shelf and text them. Open the delivery under Receiving to see who.', false, false, {fyi:true, quiet:true, ship:x.id}); }
+      const heldSay = forCust ? (mgrNow ? forCust+' for customers: see below. ' : (forCust === 1 ? '1 is held for a customer' : forCust+' are held for customers')+': '+A.whoTexts()+' will text them. ') : '';
       toast(x.surprise ? 'Checked in '+c+' item'+(c === 1 ? '' : 's')+from+'. '+(bad ? bad+' damaged, set aside. ' : '')+heldSay+(bossTier() ? 'Keep the packing slip with the invoice.' : 'Set the packing slip aside for the owner.')
         : 'Thanks! Checked in: '+cp(c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+heldSay+(isLead ? 'Finish it below.' : 'A manager will finish it.'));
       if (isLead){ draw(); return (holdSlot.firstChild ? holdSlot : doneBox).scrollIntoView({block:'nearest'}); }
@@ -359,9 +362,10 @@
         h('div',{class:'row'}, big('Finish this delivery', () => { fresh(); if (!A.shipFinish) return toast('Still loading. Try again in a moment.'); A.shipFinish(x, mgr && costs && toExp.checked); toast('Finished'); location.hash = '#/shipment/'+x.id; }))); };
     // fixp11 (p26): who these are for (manager or owner), or how many are held (anyone else, no names)
     const holdSlot = h('div',{class:'ciholds'}); // above the sticky Done bar, so a long list never covers the screen
-    const holdBit = () => { if (['manager','owner'].includes(S().tier)) return (A.custArrivalCard && A.custArrivalCard(x.lines)) || '';
+    const toldBit = () => { const t = A.custToldIn ? A.custToldIn(x.lines) : ''; return t ? h('p',{class:'msg small citold'}, t) : ''; };
+    const holdBit = () => { if (['manager','owner'].includes(S().tier)) return (A.custArrivalCard && A.custArrivalCard(x.lines, x.id)) || toldBit();
       const n = A.custHeldIn ? A.custHeldIn(x.lines) : 0;
-      return n ? h('p',{class:'msg small cihold',role:'status'}, (n === 1 ? '1 is held for a customer' : n+' are held for customers')+': a manager will text them. Set '+(n === 1 ? 'it' : 'them')+' aside for the hold shelf.') : ''; };
+      return n ? h('p',{class:'msg small cihold',role:'status'}, (n === 1 ? '1 is held for a customer' : n+' are held for customers')+'. Put '+(n === 1 ? 'it' : 'them')+' in a pile of '+(n === 1 ? 'its' : 'their')+' own: '+A.whoTexts()+' will text them.') : toldBit(); };
     // Dec 27 (a12): a long list has Done checking in at the top too
     const topDone = h('div',{class:'cidonetop'});
     function drawDone(ask){ const t = totals(); if (ask === undefined) ask = pend; holdSlot.replaceChildren(x.desk && !editing ? holdBit() : '');
@@ -417,7 +421,7 @@
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); const was = counts(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); logFix(was); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, sofar, box),
       holdSlot, doneBox,
-      tip(x.surprise ? (isLead ? 'A box nobody expected: keep the packing slip with it. Damaged items go in the back.' : 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.')
+      tip(x.surprise ? (isLead ? 'A box nobody expected: keep the packing slip with it. Damaged items go in the back.' : 'A box nobody expected: keep it together with the packing slip until '+A.whoTexts()+' matches it to an order. Damaged items go in the back.')
         : 'Shelve what came in. Damaged items go in the back for the manager to send back.'));
     // a redraw while a title is typed puts the person back in that box (shell.js): the scan box doesn't take it away
     setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches('main input[data-lk]'))) scan.focus(); }, 50);
@@ -504,9 +508,10 @@
     const look = async () => { const t = q.value.trim(), my = ++seq; if (!t){ said.textContent = ''; return out.replaceChildren(); }
       const live = await A.haveLive(t); if (my !== seq) return;
       const r = live && live.length ? live : A.haveIt(t), any = (live && live.length) || ((S().inv || {})[S().site] || []).length || live;
+      const own = !!(A.ownCounts && A.ownCounts()); // no Shopify: the app keeps the count, nothing to turn on (round 4)
       const src = live && live.length ? 'From the register\'s stock count'+A.haveAsOf(live) : 'From the store\'s stock list';
-      out.replaceChildren(!any ? h('div',null, h('p',{class:'small'},'The app can\'t see how many we have yet (the owner can turn that on). Check on '+(A.regSay ? A.regSay() : 'the register')+' instead:'),
-          h('ol',{class:'small'}, h('li',null, A.REG_LOOKUP), h('li',null,'Walk to the section and check the shelf.'), h('li',null,'Not there? ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : 'Take their name and number', '.')))
+      out.replaceChildren(!any ? h('div',null, h('p',{class:'small'}, own ? 'Nothing is on the stock list (Inventory) yet, so the app can\'t say. Instead:' : 'The app can\'t see how many we have yet (the owner can turn that on). Check on '+(A.regSay ? A.regSay() : 'the register')+' instead:'),
+          h('ol',{class:'small'}, own ? null : h('li',null, A.REG_LOOKUP), h('li',null,'Walk to the section and check the shelf.'), h('li',null,'Not there? ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : 'Take their name and number', '.')))
         : r.length ? h('div',null, h('ul',{class:'list'}, r.map(it => h('li',null, h('b',null,it.t), h('span',{class:'small'}, A.haveLine(it).slice(it.t.length))))),
             h('p',{class:'small muted'}, src+', not a live count: it can be a few copies off. Walk to the section and check the shelf.'+(r.length > 1 ? ' More than one match: ask which edition or volume.' : '')))
         : h('div',null, h('p',{class:'small'},'Not in our stock list. Check the shelf once, then: ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : 'take their name and number', '.'),
@@ -939,9 +944,10 @@
         h('details',{class:'stuckmore'}, h('summary',null,'More'), h('p',{class:'small'}, A.ownWords(t)))); })); }
   function ringup(v){
     const RING = ring(), shop = shopifyReg(), regName = A.registerKind && A.registerKind() === 'square' ? 'Square' : 'your register';
-    v.append(head('Front desk', 'Ring up a sale', shop ? 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.' : 'On '+regName+', step by step. This app doesn\'t take the payment; the register does.'));
+    const here = !!(A.registerKind && A.registerKind() === 'none' && A.viewOn('sell')); // this app is the register (round 4, lena 047)
+    v.append(head('Front desk', 'Ring up a sale', here ? 'This store rings up sales in this app.' : shop ? 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.' : 'On '+regName+', step by step. This app doesn\'t take the payment; the register does.'));
     // A store with no register rings up in this app (register.js); links to these steps still land somewhere useful.
-    if (A.registerKind && A.registerKind() === 'none' && A.viewOn('sell')) v.append(h('p',{class:'msg'}, h('b',null,'This store rings up sales in this app. '), h('a',{href:'#/sell'},'Ring up a sale here ›')));
+    if (here) v.append(h('div',{class:'row'}, h('a',{class:'btn',href:'#/sell',style:'min-height:3rem;font-size:1.05rem'},'🧾 Ring up a sale')));
     // Round 34 (zv169, zv165, zv164; council r74): returns, gift cards and deposits were far down or behind "Stuck?".
     // One compact row of shortcuts; the sale itself is on the register, so leaving this page loses nothing (Back returns).
     // Dec 27 anchor 12 (a11): a slow reader with a customer waiting looked for their step. One small chooser on top,
@@ -963,15 +969,16 @@
     const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : k === 'twocards' ? '💳+💳 Two cards (each pays a part)' : k === 'credit' ? '🎫 Gift card or store credit' : '💳 Paying by card'), list(k === 'credit' && A.giftRegStep && A.giftRegStep() ? RING[k].map(t => /^Take the card's part/.test(t) ? A.giftRegStep() : t) : RING[k]) /* fixp5: the owner's pick (gift.js) */, k === 'credit' && A.viewOn('gift') ? h('p',null, h('a',{class:'btn ghost sm',href:'#/gift'},'Look up the card ›')) : null)); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
     const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both'],['twocards','💳+💳 Two cards'],['credit','🎫 Gift card or credit']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1 1 40%',onclick:()=>pick(k)}, t));
     // fixp12 (p27): snacks, candy and gift cards are taxed differently; one fold under the steps (daysales.js A.taxDiffer)
-    v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start),
+    if (!here) v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start),
         A.taxDiffer ? h('details',{class:'small taxfold'}, h('summary',null,'Food, candy or a gift card? Taxed differently'), A.taxDiffer({own:true}), h('p',{class:'small'},'If the register rings the tax wrong on an item, tell a manager: the tax setting on that product needs fixing.')) : null),
-      h('div',{class:'card'}, h('h2',{id:'ringpayq'},'2. How are they paying?'), h('div',{class:'row',role:'group','aria-labelledby':'ringpayq'}, tabs)), how,
-      changeHelper(),
+      h('div',{class:'card'}, h('h2',{id:'ringpayq'},'2. How are they paying?'), h('div',{class:'row',role:'group','aria-labelledby':'ringpayq'}, tabs)), how);
+    v.append(changeHelper(),
       h('details',{class:'card ringdeposit',id:'deposit',open:A.param() === 'deposit'}, h('summary',null, h('b',null,'Take a deposit ('+A.words().so+')')),
+        ...(here ? [list(['Save the order first, with the deposit they pay today: Customer wants.', 'Find the order on Customer pickup by their name.', 'Tap Ring up the deposit, and take the payment.', 'When they pick it up, tap Ring up the rest on the same order.']), h('p',null, h('a',{class:'btn ghost sm',href:'#/pickup'},'Customer pickup ›'))] : [
         starterP(),
         h('h3',null,'Taking the deposit'), list(RING.deposit),
         h('h3',null,'When they pick it up'), list(RING.depositPickup),
-        h('p',{class:'small muted'}, RING.depositSetup)),
+        h('p',{class:'small muted'}, RING.depositSetup)])),
       h('details',{class:'card ringgift',id:'giftcard',open:A.param() === 'giftcard' || null}, h('summary',null, h('b',null,'🎫 Sell a gift card')),
         starterP(),
         list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),

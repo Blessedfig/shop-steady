@@ -702,6 +702,43 @@
   // managers and the owner the regulars' series holds too (customer memory, which staff phones never get).
   const WHOFOR =
     /\bwho(?:'s| is| all| else)?(?: that)? (?:wants?|waiting (?:for|on)|asked (?:for|about)|ordered|reserved|collects?|gets|getting|needs?) (?:a |an |the |our |copy of )*(?!to\b)(.+)|\bwho (?:has|have|had) (?:the |a )?(.+?) (?:on hold|held|reserved|on order|put aside)\b|\b(?:is |are )?(?:any ?one|any ?body|some ?one) (?:waiting (?:for|on)|wants?|wanting) (?:a |an |the )*(?!to\b)(.+)|\bwho(?:'s| is)? (?:the |this )?(.+?) (?:on hold|held) for\b/;
+  // Round 4 (sky 076): "is there anything held for Ana": what Customer pickup shows under that name, to the same people.
+  const HELD =
+    /\b(?:anything|something|any (?:books?|comics?|orders?|items?)|an? (?:books?|comics?|orders?|items?|hold)|what(?:'s| is| do we have))\b[^?]{0,20}?\b(?:held|on hold|here|waiting|set aside|put aside|put away|in|ready)?\s*for ([a-z][a-z'. -]{1,40}?)(?: here| today| to pick up| at the counter)?$/;
+  function heldFor(q) {
+    const t = low(q).replace(/[?.!\s]+$/, ''),
+      m = /\b(held|hold|here|waiting|aside|put away|ready|pick ?up|in)\b/.test(t) && HELD.exec(t);
+    if (!m || (A.sharedTablet && A.sharedTablet() && !A.whoNow())) return null;
+    const ws = m[1].split(/[^a-z']+/).filter(Boolean),
+      fits = n => {
+        const nw = low(n).split(/[^a-z']+/);
+        return ws.every(w => nw.includes(w));
+      },
+      mine = (((S().people || {}).customers || {})[S().site] || []).filter(c => fits(c.n)),
+      reqs = ((S().wants || {}).list || []).filter(
+        x => x.site === S().site && x.status === 'new' && x.name && fits(x.name),
+      );
+    if (!mine.length && !reqs.length) return null;
+    const HERE = ['Arrived', 'Customer told', 'Arrived, customer told'],
+      hits = [];
+    mine.forEach(c =>
+      (c.orders || []).forEach(o => {
+        if (HERE.includes(o.status) || ['To order', 'Ordered'].includes(o.status))
+          hits.push(
+            c.n +
+              ': ' +
+              o.item +
+              (+o.price > 0 ? ', ' + A.money(+o.price) : '') +
+              (HERE.includes(o.status) ? ' (here)' : o.make ? ' (making it here)' : ' (not here yet)'),
+          );
+      }),
+    );
+    reqs.forEach(x => hits.push(x.name + ': ' + (x.title || x.text) + (x.hold ? ' (on hold)' : ' (not ordered yet)')));
+    return {
+      t: hits.length ? hits.map(x => '• ' + x).join('\n') : 'Nothing is waiting for ' + mine[0].n + ' right now.',
+      acts: link('📦 Customer pickup', '#/pickup'),
+    };
+  }
   function whoFor(q) {
     const m = WHOFOR.exec(low(q).replace(/[?.!]+$/, ''));
     if (!m) return null;
