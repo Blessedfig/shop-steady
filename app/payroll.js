@@ -1363,7 +1363,12 @@
         { class: 'small muted' },
         'Overtime here is 1.5 times the rate after 40 hours in a Sunday to Saturday workweek, the ' +
           (A.taxState().wi ? 'federal and Wisconsin rule' : "federal rule (check your state's rule)") +
-          '. Some states, such as California, also owe overtime by the day: if yours does, this pay run is too low, so have your payroll service work out overtime. Breaks under 30 minutes are paid. Take-home pay is gross pay minus ' +
+          '. ' +
+          (A.dayOvertime && A.dayOvertime()
+            ? A.dayOvertimeSay() +
+              ': if anyone worked that long, this pay run is too low, so have your payroll service work out overtime.'
+            : 'Some states, such as California, also owe overtime by the day: if yours does, this pay run is too low, so have your payroll service work out overtime.') +
+          ' Breaks under 30 minutes are paid. Take-home pay is gross pay minus ' +
           (A.taxState().wi
             ? "federal and Wisconsin income tax (from each person's W-4 and WT-4)"
             : "federal and state income tax (from each person's W-4 and your state's form)") +

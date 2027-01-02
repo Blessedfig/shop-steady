@@ -182,7 +182,7 @@
   const ringsHere = () => !!A.registerKind && A.registerKind() === 'none';
   const appRet = (lead, credit) => h('p',{class:'small regsteps ownret'}, h('b',null, lead+' '),
     A.RANK[S().tier] >= A.RANK.manager ? [h('a',{href:'#/receipts'},'Sales and returns'), ': open the receipt, pick what comes back'+(credit ? ', set "Refund to" to Store credit' : '')+' and tap Record the return. ']
-      : 'Ask a manager or the owner to open the receipt in this app (Sales and returns) and record the return. ',
+      : 'Write what came back in the note. The owner or a manager records the return on its receipt here later (Sales and returns), so the customer doesn\'t wait for that. ',
     credit && appCr() ? 'No receipt to find? Put the item back in stock. Then make the store credit in this app.' : 'No receipt to find? Put the item back in stock and write why in the note.');
   const crReg = v => appCr() ? 'store credit (no sale to find? Just put the item back in stock). Then tap Make the store credit below: no gift card on the register' : 'store credit or a gift card (no sale to find? '+giftSay(v)+')';
   const retNow = x => h('p',{class:'small regsteps retnow'}, h('b',null,'Now in '+(A.regApp ? A.regApp() : 'your register')+': '),
@@ -640,7 +640,7 @@
       box.append(h('p',null, h('b',null,'If anyone could get hurt, or there\'s fire, gas, a break-in or a threat: call 911 first.'), ' Can\'t call? Text 911 where your county takes texts, or ask anyone nearby to call for you. Then text the owner.'),
         h('ol',null, h('li',null,'911'), awayNow() && a.reach !== 'none' ? h('li',null, owner()+(a.phone ? ' · '+a.phone : '')+' (emergencies always reach them)') : null,
           h('li',null, inCharge()), calls.map(c => h('li',null, c.role+': '+c.name+(c.phone ? ' · '+c.phone : '')))),
-        A.VIEWS.handbook ? h('a',{class:'btn ghost sm',href:'#/handbook'},'Who to call for what') : '', noteForm(log, 'What happened (after everyone is safe)'));
+        A.VIEWS.handbook ? h('a',{class:'btn ghost sm',href:'#/handbook'},'Who to call for what') : '', noteForm(log, 'What happened (after everyone is safe)', 'hurt'));
     } else if (kind === 'ask'){
       box.append(h('p',null,'Vendors and deliveries wait for '+inCharge()+' or the owner. Be friendly, take the rep\'s card or photo the packing slip, and don\'t sign for anything damaged without writing "damaged" on it.'),
         A.VIEWS.checkin && A.viewOn('checkin') ? h('a',{class:'btn ghost sm',href:'#/checkin'},'Check in a delivery') : '', noteForm(log, 'Who came, or what was wrong'));
@@ -740,11 +740,13 @@
     const n = noted[nk] && Date.now() - noted[nk].at < 2 * 36e5 ? noted[nk] : null, done = rough ? 'Sent ✓' : 'Written ✓';
     // w28 (a12): who reads it was said only after saving. Now before typing, with the private place next to it.
     const pre = rough ? h('p',{class:'small roughwho'}, h('b',null,'The owner and managers will read this.'),
-      A.VIEWS.teamvoice ? h('span',null,' Something private about a coworker or you? Use ', h('a',{href:'#/teamvoice'},'Let it out ›')) : '') : null;
+      A.VIEWS.teamvoice && rough !== 'hurt' ? h('span',null,' Something private about a coworker or you? Use ', h('a',{href:'#/teamvoice'},'Let it out ›')) : '') : null;
     return h('div',null, pre, fair ? h('p',{class:'small fairhint'}, 'What you saw: item, time, what they looked like, which way they went, what you did. Don\'t guess names or write "stole".') : null,
       h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); if (fairAsk(e.currentTarget)) return; log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = done;
       // fixw37 (anchor 25, a12): "Sent to the owner ✓" was said twice (a message and the line below). The line says it once.
-      if (rough && A.ownerAsk) A.ownerAsk('Rough moment with a customer: '+log.last, false, true, {rough:true, quiet:true}); // gap: not a call to the owner on the first-week score
+      // Round 4 (sky): a customer's hurt knee was only under Need a decision?, below a full sink. It goes to the owner as needed today, first.
+      if (rough === 'hurt'){ if (A.ownerAsk) A.ownerAsk('Safety: '+log.last, true, true, {hurt:true, quiet:true}); }
+      else if (rough && A.ownerAsk) A.ownerAsk('Rough moment with a customer: '+log.last, false, true, {rough:true, quiet:true}); // gap: not a call to the owner on the first-week score
       const b = e.currentTarget; if (!b.parentNode.parentNode.querySelector('.notewhere')) (fairBox || b.parentNode).after(where(log.last)); }}, n ? done : rough ? 'Send to the owner and managers' : 'Save note')), fairBox, n ? where(n.said) : null);
   }
 

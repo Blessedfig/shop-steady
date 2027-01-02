@@ -2368,7 +2368,7 @@
         p.leaving ? goneShifts(p) : null,
         p.band === '16-17' && p.tier !== 'owner' ? h('p',{class:'small teenband'}, h('span',{class:'chip calm'},'Age 16 or 17'), ' '+TEENNOTE(), A.teenLink ? [' ', A.teenLink()] : null) : null,
         p.start && p.start > today() ? h('span',{class:'chip calm'},'First day '+fmtDay(p.start)) : null,
-        p.tier !== 'owner' ? loginLine(p, logins) : null,
+        p.tier !== 'owner' ? loginLine(p, logins) : null, recapOneLink(p),
         // Wave 3 (zv271): Set a PIN used a browser pop-up, and the list never said who has one. Same PIN box as Add someone.
         h('div',{class:'row'},
           hasPin(p, pins) === false ? h('span',{class:'chip amber nopin'},'No PIN yet') : hasPin(p, pins) ? h('span',{class:'chip calm pinset'},'PIN set ✓') : null,
@@ -3729,7 +3729,7 @@
 
   // ---------- timesheets (managers): hours, overtime, pay estimate, payroll CSV ----------
   function timesheets(v){
-    v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week (some states, like California, also owe overtime after 8 hours in a day: check yours before you pay), and a pay estimate before taxes.'));
+    v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week ('+A.dayOvertimeSay()+'), and a pay estimate before taxes.'));
     v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
     if (!isMgr()){ v.append(A.needLevel('manager','Timesheets')); return; }
     if (A.backupNote) A.backupNote(v, 'the hours (download the timesheet each pay period)');
@@ -3987,7 +3987,30 @@
     days.forEach(x => { const done = X().checks[S().site+':'+x] || {}; ['open', 'close'].forEach(part => { if (x === today() && part === 'close') return;
       const L = lists()[part] || [], all = L.map((t, i) => [t, i]).filter(([t]) => !stepOff(t) && !ownStep(t)), left = all.filter(([, i]) => !tickId(done, part, i)).map(([t]) => t);
       if (left.length) missed.push({d:x, part, done:all.length - left.length, total:all.length, left}); }); });
-    return {days, hours:[...by].map(([n, min]) => ({n, min})), missed, reports:(X().reports || []).filter(r => r.site === S().site && r.at && dayOf(r.at) >= d && dayOf(r.at) <= e)}; };
+    // Round 4 (omar): the page said it shows what was missed and left out a clock-out nobody made and a shift nobody clocked in for
+    const gaps = pu.filter(p => missedOut(p)).map(p => ({d:dayOf(p.in), n:bareN(whoOf(S().site, p)), at:p.in}));
+    const noIn = sched().filter(s => s.who && s.date >= d && s.date <= e && s.date < today() && (person(s.who) || {}).tier !== 'owner' && !awayOf(person(s.who)).some(r => r.date === s.date) && !punches().some(p => p.in && dayOf(p.in) === s.date && A.samePerson(whoOf(S().site, p), s.who)))
+      .map(s => ({d:s.date, n:bareN(s.who), s:spanSay(s)})).sort((a, b) => a.d.localeCompare(b.d));
+    return {days, gaps, noIn, hours:[...by].map(([n, min]) => ({n, min})), missed, reports:(X().reports || []).filter(r => r.site === S().site && r.at && dayOf(r.at) >= d && dayOf(r.at) <= e)}; };
+  // One person's days for "How did Sky do?" (handoff.js): clock in and out beside the plan, and the list steps they ticked and
+  // the ones left. No pay, and nothing the managers' own screens don't show. null: not someone on this team, or an owner.
+  A.recapOne = (id, d, e) => { if (!isMgr() || !ready2()) return null; const p = team().find(x => x.id === id); if (!p || p.tier === 'owner') return null;
+    const pu = punches().filter(q => q.in && mine(q, p) && !notOff(q) && dayOf(q.in) >= d && dayOf(q.in) <= e).sort((a, b) => a.in.localeCompare(b.in)), days = [...new Set(pu.map(q => dayOf(q.in)))],
+      plan = x => sched().filter(s => s.date === x && s.who && A.samePerson(s.who, p.n)).map(spanSay).join(' and ');
+    const clock = pu.map(q => { const x = dayOf(q.in), on = !q.out && !staleOpen(q), no = missedOut(q); return {d:x, t:clockT(q.in)+(on ? ', still clocked in' : no ? ', no clock-out written yet' : ' to '+clockT(q.out)+' ('+A.fmtHrs(minutesOf(q))+')')+(plan(x) ? '. Planned '+plan(x) : '')+(q.added ? '. Added afterward' : (q.edits || []).length ? '. Time fixed afterward' : '')}; });
+    sched().filter(s => s.who && A.samePerson(s.who, p.n) && s.date >= d && s.date <= e && s.date < today() && !days.includes(s.date) && !awayOf(p).some(r => r.date === s.date)).forEach(s => clock.push({d:s.date, t:'planned '+spanSay(s)+', no clock-in'}));
+    const steps = days.flatMap(x => { const done = X().checks[S().site+':'+x] || {}, others = punches().some(q => q.in && dayOf(q.in) === x && !notOff(q) && !mine(q, p));
+      return ['open', 'close'].map(part => { if (x === today() && part === 'close' && pu.some(q => !q.out)) return null;
+        const all = (lists()[part] || []).map((t, i) => [t, i]).filter(([t]) => !stepOff(t) && !ownStep(t)), tk = all.map(([t, i]) => [t, done[tickId(done, part, i)]]), by = tk.filter(([, k]) => k && A.samePerson(k.by || '', p.n)).map(([t]) => t), left = tk.filter(([, k]) => !k).map(([t]) => t);
+        return !all.length || (!by.length && others) ? null : {d:x, part, by, left, total:all.length, others}; }).filter(Boolean); });
+    return {id, n:bareN(p.n), days, clock:clock.sort((a, b) => a.d.localeCompare(b.d)), steps, mins:pu.reduce((a, q) => a + minutesOf(q), 0)}; };
+  // The owner's Today, the day after (or once everyone has clocked out): a link to each person's page, for a manager too.
+  A.recapPeople = () => { if (!isMgr() || !ready2() || !A.VIEWS.recap) return null; const on = punches().some(q => !q.out && !staleOpen(q)), worked = x => active().filter(p => p.tier !== 'owner' && !(mePerson() && mePerson().id === p.id) && punches().some(q => q.in && !notOff(q) && mine(q, p) && dayOf(q.in) === x));
+    const t = today(), d = !on && worked(t).length ? t : addDays(t, -1), L = worked(d); if (!L.length) return null;
+    return h('p',{class:'small recappeople'}, d === t ? 'Today, on one page: ' : 'Yesterday, on one page: ', L.map((p, i) => [i ? ' · ' : '', h('a',{href:'#/recap/'+d+'.'+d+'.'+p.id}, 'How did '+bareN(p.n)+' do? ›')])); };
+  // On their card on Team: the last day they worked, in the last two weeks.
+  const recapOneLink = p => { if (!A.VIEWS.recap || p.tier === 'owner') return null; const d = punches().filter(q => q.in && !notOff(q) && mine(q, p)).map(q => dayOf(q.in)).sort().pop();
+    return d && d >= addDays(today(), -14) ? h('p',{class:'small recapone'}, h('a',{href:'#/recap/'+d+'.'+d+'.'+p.id}, 'How did '+bareN(p.n)+' do on '+tellDay(d)+'? ›')) : null; };
   // Dec 26 anchor 3 (a10): someone already clocked out today (and not back in): the time they left, else ''.
   const outAtToday = name => { const L = punches().filter(p => dayOf(p.in) === today() && A.samePerson(whoOf(S().site, p), name));
     if (!L.length || L.some(p => !p.out)) return ''; return clockT(L.map(p => p.out).sort().slice(-1)[0]); };

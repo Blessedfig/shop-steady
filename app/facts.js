@@ -377,6 +377,14 @@
     VT:'It is for employers of 2 or more.', WV:'It is for employers of 6 or more at one place.'};
   A.minWageNote = code => MW_NOTE[String(code || taxState().code || '').toUpperCase()] || '';
   A.minWageSrc = () => MW_SRC;
+  // Round 4 (Jan 2, 2027): overtime owed by the day, only for states read on their own labor site. Colorado: after 12 hours in
+  // a workday or 12 in a row (cdle.colorado.gov/dlss-home-page/wage-and-hour-law/compensatory-comp-time); California: after 8 in
+  // a workday (www.dir.ca.gov/dlse/faq_overtime.htm). {nm, day} or null. The app adds only the weekly overtime.
+  const OT_DAY = {CO:'after 12 hours in a day, or 12 hours in a row', CA:'after 8 hours in a day'};
+  A.dayOvertime = () => { const ts = taxState(), t = ts.picked && OT_DAY[ts.code]; return t ? {nm:US[ts.code], day:t} : null; };
+  A.dayOvertimeSay = () => { const o = A.dayOvertime(), ts = taxState();
+    return o ? o.nm+' also owes overtime '+o.day+', and the app does not add that' : ts.wi || !ts.picked ? 'some states, like California, also owe overtime after 8 hours in a day: check yours before you pay'
+      : 'some states also owe overtime by the day: check '+(US[ts.code] || 'your state')+'\'s rule before you pay'; };
   // Each state's labor office: name and site as the US Labor Department lists them (dol.gov/agencies/whd/state/contacts,
   // read Jan 1, 2027)
   const LABOR = {AL:['Department of Labor','www.labor.alabama.gov'],AK:['Department of Labor and Workforce Development','www.labor.state.ak.us'],AZ:['Industrial Commission of Arizona','www.azica.gov'],

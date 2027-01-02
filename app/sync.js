@@ -420,6 +420,7 @@
   // Who this person is and which areas their login may send. Asked once the connection works; if the app opened
   // offline (a reload with no wifi), it asks again before the first save goes out, so nothing waits for a reload.
   let ready = false;
+  let unsureView = false;
   const ROLEKEY = 'shop-steady-role'; // last level the database gave this device's person, for opening offline
   async function init(){
     let r; try { r = await sb.rpc('my_role'); } catch(e){ r = {error:e}; }
@@ -427,6 +428,7 @@
       // offline: keep the level the database gave this person last time on this device, else staff screens
       let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)){ last = x.role; if (x.id && !A.myPay) A.myPay = {id:x.id}; if (x.name && !A.myName) A.myName = x.name; } } catch(e){} // pass 2 (p05): who this login is (id and name only, never the pay), so Home keeps their clock card
       A.myRole = last || 'staff';
+      if (!last && A.state().tier !== 'staff') unsureView = true;
       if (!last) toast('Could not check your access level yet. Showing staff screens until it connects.');
       applyRole(); throw r.error;
     }
@@ -437,7 +439,9 @@
     try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role})); } catch(e){}
     // nothing private stays on a staff phone (only when the database really says staff, not on a network error)
     // moved up (an owner again): the screen stayed on the old level's view, with no way to tell
-    if (before && (RANK[role] || 1) > (RANK[before] || 1) && A.state().tier === before && !A.state().tapId) A.state().tier = role;
+    // (the same after a slow first check of the level, which shows staff screens until it is known)
+    if ((unsureView && A.state().tier === 'staff' || before && (RANK[role] || 1) > (RANK[before] || 1) && A.state().tier === before) && !A.state().tapId) A.state().tier = role;
+    unsureView = false;
     const S = A.state(), off = role === 'owner' ? [] : role === 'manager' ? OWNER_ONLY.slice() : PRIVATE.concat(OWNER_ONLY);
     // Moved to a lower level since last time: also what this level reads without costs or other people's hours (it loads
     // again, masked), unless a change of their own is still waiting in it; and the facts, sales and photos kept here.

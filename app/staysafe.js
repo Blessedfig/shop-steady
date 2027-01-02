@@ -206,7 +206,7 @@
   }
 
   // ---------- Incident and trespass log ----------
-  const KINDS = {minor:'Under 18 in the 18+ area', smoke:'Smoking or drugs inside', unruly:'Unruly or threatening', theft:'Theft or suspected theft',
+  const KINDS = {minor:'Under 18 in the 18+ area', smoke:'Smoking or drugs inside', unruly:'Unruly or threatening', hurt:'Someone was hurt', theft:'Theft or suspected theft',
     trespass:'Came back after being told not to', pushback:'Harassment, vandalism or threats against the store', other:'Something else'};
 
   function incView(v){
@@ -291,7 +291,7 @@
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (Array.isArray(t.modules) && !t.modules.includes('staysafe')) t.modules.push('staysafe'); });
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return [];
     const x = X(), out = [];
-    if (x.reports.length) out.push({t:x.reports.length + ' incident report' + (x.reports.length > 1 ? 's' : '') + ' from the team', href:'#/incidents', area:'home'});
+    if (x.reports.length) out.push({t:x.reports.length + ' incident report' + (x.reports.length > 1 ? 's' : '') + ' from the team'+(x.reports.some(r => r.kind === 'hurt') ? ': someone was hurt' : ''), href:'#/incidents', area:'home', first:true});
     if (isOwner() && !x.plan.reviewed) out.push({t:'Make your store safety plan (5 minutes)', href:'#/safetyplan/edit', area:'settings'});
     return out; });
   tick(); window.addEventListener('load', tick); window.addEventListener('hashchange', tick);

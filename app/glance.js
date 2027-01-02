@@ -158,8 +158,8 @@
       if (ev.length) add({kind:'info', due:ev[0].date, from:'Events', href:ev.length === 1 ? '#/events/'+ev[0].id : '#/events', t:'Events this week: '+ev.length,
         sub:ev.slice(0, 4).map(x => x.title+', '+A.fmtDate(x.date).replace(/, \d{4}$/, '')).join(' · ')+(ev.length > 4 ? ' and more' : '')}); }
     // Wave 1 (zv259): questions from I need the owner said "All clear" here; each one waiting counts (knowhow.js)
-    if (A.askedOpen) A.askedOpen().forEach(a => add({kind:/^TODAY: /.test(a.q) ? 'problem' : 'do', due:/^TODAY: /.test(a.q) ? '' : t0, from:'Asked of you', href:'#/asked',
-      t:'“'+String(a.q).replace(/^TODAY: /, '').slice(0, 90)+'”', sub:(a.by || 'Someone').replace(' (sample)', '')+' asked '+A.fmtTime(a.at)+'. Reply or mark it done.'}));
+    if (A.askedOpen) A.askedOpen().forEach(a => add({kind:/^TODAY: /.test(a.q) ? 'problem' : 'do', due:a.hurt ? '0' : /^TODAY: /.test(a.q) ? '' : t0, from:'Asked of you', href:'#/asked',
+      t:'“'+String(a.q).replace(/^TODAY: /, '').slice(0, a.hurt ? 200 : 90)+'”', sub:(a.by || 'Someone').replace(' (sample)', '')+' asked '+A.fmtTime(a.at)+'. Reply or mark it done.'}));
     // the owner's duties and to-dos: missed, today and this week (duties.js)
     if (window.SSDuties) try { SSDuties.forGlance().forEach(add); } catch(e){ console.error(e); }
     // everything else on Today's "When you have a minute" list
