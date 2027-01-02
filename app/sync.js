@@ -344,7 +344,10 @@
   // roles
   function applyRole(){
     const S = A.state(), mine = RANK[A.myRole] || 1, own = A.loginRole || A.myRole;
-    if ((RANK[S.tier] || 1) > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
+    // Jan 2 2027: on a slow start the last files were in before the server had said who this is, and the owner's own
+    // level was wiped: Today read "You are viewing as Front desk". Not known yet: wait for init(). A wiped one comes back.
+    if (!own) return;
+    if (!RANK[S.tier] || RANK[S.tier] > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
     const ts = document.getElementById('tierSel'); if (!ts) return;
     [...ts.options].forEach(o => { if ((RANK[o.value] || 1) > mine) o.remove(); }); // anchor 10: not offered at all
   }

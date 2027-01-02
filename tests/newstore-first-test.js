@@ -43,6 +43,20 @@ const OUT = process.argv[2] || '',
       body: r.request().method() === 'OPTIONS' ? '' : JSON.stringify([{ store_name: 'Zed Books' }]),
     }),
   );
+  // A slow start: the app is on the screen while its last files still load, and the server says who this is only after
+  // them. That wiped the owner's own level, and Today read "You are viewing as Front desk".
+  const until = async fn => {
+    for (let i = 0; i < 100 && !(await p.evaluate(fn).catch(() => 0)); i++) await new Promise(z => setTimeout(z, 100));
+  };
+  await x.ctx.route(/\/app\/knowhow\.js/, async r => {
+    await until(() => !document.getElementById('app').hidden);
+    await r.fallback();
+  });
+  await x.ctx.route(/\/rpc\/my_role$/, async r => {
+    await until(() => window.SSApp && SSApp.allLoaded());
+    await new Promise(z => setTimeout(z, 300));
+    await r.fallback();
+  });
   const main = () => p.locator('main').innerText();
   const go = async hash => {
     await p.evaluate(hh => {
