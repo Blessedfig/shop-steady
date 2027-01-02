@@ -6575,7 +6575,7 @@
     };
   }
   const taxNeeds = () => {
-    if (!isOwner()) return [];
+    if (!isOwner() || !A.bizDay) return []; // no bizDay yet: duties.js is still loading, Today redraws after it
     const t = isoDay(new Date()),
       n = nextTaxDate(t),
       d = dueMemo.d && dueMemo.d.date === n.date ? dueMemo.d : null;

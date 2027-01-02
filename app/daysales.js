@@ -6244,7 +6244,7 @@
   }
   // Today, owner: the sales tax due date in Needs you once it is 10 days away or less.
   A.salesTaxNeeds = () => {
-    if (!isOwner()) return [];
+    if (!isOwner() || !A.bizDay) return []; // no bizDay yet: duties.js is still loading, Today redraws after it
     const st = salesTaxHeld(),
       ask = stUnsure(),
       un = stUnpaid().filter(p => !ask.some(u => u.from === p.from)),
