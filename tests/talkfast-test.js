@@ -75,6 +75,8 @@ const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DA
       window.SpeechRecognition = class { start() { window.__rec = this; } stop() { if (this.onend) this.onend(); } };
       window.__say = lines => window.__rec.onresult({ results: lines.map(x => Object.assign([{ transcript: x }], { isFinal: true })) });
     });
+    // "by january 15" is the same number of days away whenever this runs
+    await page.clock.setFixedTime(new Date('2026-12-28T12:00:00'));
     page.on('pageerror', e => errs.push(e.message));
     await page.goto('https://shop.test/shop-steady/app/?demo#/home');
     await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
