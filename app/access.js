@@ -574,8 +574,8 @@
       const dev = L.steps.findIndex(s => s.id === 'dev');
       L.steps.splice(dev < 0 ? 0 : dev, 0, step);
     } else if (!yes && at >= 0 && !done[step.id]) L.steps.splice(at, 1);
-    // the plain question about codes is answered now
-    if (!done.code) L.steps = L.steps.filter(s => s.id !== 'code');
+    // the plain question about codes is answered once the door code (not only the key) has its Yes or No
+    if (k === 'code' && !done.code) L.steps = L.steps.filter(s => s.id !== 'code');
     A.save(true);
   }
   const openHas = new Set(); // a box you opened stays open while you answer
@@ -646,8 +646,8 @@
           L.who +
           ' · ' +
           (until ? 'Leaving ' + fmtDay(until) : L.why === LEFT ? 'Left' : WHY[L.why] || '') +
-          ' · started ' +
-          L.started,
+          ' · list started ' +
+          A.fmtDate(L.started),
       ),
       L.why === 'fired'
         ? h(

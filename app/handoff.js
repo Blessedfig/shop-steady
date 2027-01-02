@@ -547,7 +547,7 @@
                       ' · ' +
                       A.fmtTime(n.at) +
                       ' · ' +
-                      (seenBy(n).length ? 'seen by ' + seenBy(n).join(', ') : 'waiting for the next shift'),
+                      (seenBy(n).length ? 'seen by ' + seenBy(n).join(', ') : Date.now() - new Date(n.at) < 3 * 864e5 ? 'waiting for the next shift' : 'nobody tapped Got it'),
                   ),
                   noteBody(n),
                 ),

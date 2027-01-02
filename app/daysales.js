@@ -251,7 +251,17 @@
     const out = { cost: 0, est: 0, plan: 0, estWho: [], noPay: [], runs: 0, gaps: [] },
       ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date <= end && x.cat === 'Payroll');
     if (ex.some(x => !/^payroll:/.test(x.src || '')) || !A.laborDetail || site !== S().site) return out;
-    const runs = ((S().payroll || {}).runs || [])
+    // The year run: a manager has no pay runs on their device (owner only), so the days a paid run covers were estimated
+    // again next to the run's own expense ("-$3,097 short", really about -$870). The expense says its days.
+    const known = (S().payroll || {}).runs || [],
+      fromExp = (S().exp || [])
+        .filter(x => x.site === site && x.cat === 'Payroll' && /^payroll:/.test(x.src || ''))
+        .filter(x => !known.some(r => 'payroll:' + r.id === x.src))
+        .map(x => /^Payroll (\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)/.exec(x.note || ''))
+        .filter(Boolean)
+        .map(m => ({ site, status: 'paid', start: m[1], end: m[2] }));
+    const runs = known
+      .concat(fromExp)
       .filter(r => r.site === site && r.status === 'paid' && r.start <= end && r.end >= from)
       .sort((a, b) => (a.start < b.start ? -1 : 1));
     let d = from;
@@ -5926,7 +5936,11 @@
           st.unknown ? '' : h('p', { class: 'small' }, rateAsk(rate)),
         );
         // fixw38 (a05, a06): one boxed line to act on, "Move $X to taxes this week"; how it adds up is folded under it
-        const mv = r2(o.left + pt.amt),
+        // The year run: in July this box said "Move $13,085 to taxes this week" with the whole year's income tax in it,
+        // next to "Pay about $5,903 by Sep 15". What to move now is up to the next payment; the rest of the year is said.
+        const nextInc = d.amount > 0 ? Math.min(o.incLeft, d.amount) : o.incLeft,
+          laterInc = r2(Math.max(0, o.incLeft - nextInc)),
+          mv = r2(o.left - laterInc + pt.amt),
           pm =
             !lead &&
             known &&
@@ -5948,7 +5962,7 @@
           );
           fold.addEventListener('toggle', () => (saFoldOpen = fold.open));
           // fixp4 (p09): what the one figure holds, in the box ("sales tax $1,657 + income tax $1,618")
-          const inc = r2(o.left - o.sales),
+          const inc = r2(o.left - laterInc - o.sales),
             has = [
               o.sales >= 1 && 'sales tax ' + whole(o.sales),
               inc >= 1 && 'income tax ' + whole(inc),
@@ -5960,6 +5974,17 @@
               { class: 'msg samove' },
               h('strong', null, 'Move ' + whole(mv) + ' to taxes this week'),
               has.length > 1 ? h('span', { class: 'small', style: 'display:block' }, '= ' + has.join(' + ')) : '',
+              laterInc >= 1 && d.date
+                ? h(
+                    'span',
+                    { class: 'small muted salater', style: 'display:block' },
+                    'Enough for the payment due ' +
+                      A.fmtDate(d.date) +
+                      '. About ' +
+                      whole(laterInc) +
+                      ' more income tax comes due later this tax year.',
+                  )
+                : '',
             ),
             fold,
           );

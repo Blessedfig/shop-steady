@@ -1024,8 +1024,36 @@
         +(pu.out ? ', out '+clockT(pu.out)+' · '+A.fmtHrs(minutesOf(pu)) : staleOpen(pu) ? ', no clock-out (0 h until it is fixed)' : ', still clocked in')
         +(unpaidMin(pu) ? ' (after a '+unpaidMin(pu)+' min unpaid break)' : '')))));
   }
+  // The year run: a clerk leaving in May could only add up their year a week at a time (19 taps), and nothing could be
+  // kept. Their own hours and pay by pay period (by month with no pay schedule), the year's total, and a copy to keep.
+  function myPast(me){
+    if (!me || me.tier === 'owner') return '';
+    const L = punches().filter(pu => mine(pu, me) && pu.out).map(pu => dayOf(pu.in)).sort(); if (!L.length || weekStart(L[0]) >= addDays(weekStart(today()), -7)) return '';
+    const P = A.payPeriods, set = P && P.isSet && P.isSet(), rows = []; let d = L[0];
+    for (let n = 0; d <= today() && n < 200; n++){ const per = set ? P.periodOf(d) : {start:d.slice(0, 8)+'01', end:addDays(addDays(d.slice(0, 8)+'28', 4).slice(0, 8)+'01', -1)};
+      const days = (rangeMins(S().site, per.start, per.end) || {})[keyOf(me)], x = rangePay(me, days || {});
+      if (x.reg + x.ot > 0) rows.push({from:per.start, to:per.end, pd:set ? P.payday(per) : '', m:x.reg + x.ot, ot:x.ot, pay:x.pay, now:per.end >= today()});
+      d = addDays(per.end, 1); }
+    if (!rows.length) return '';
+    const sd = x => A.fmtDate(x).replace(/, \d{4}$/, ''), yr = r => (r.pd || r.to).slice(0, 4), ys = [...new Set(rows.map(yr))].sort().reverse();
+    const sum = (l, k) => l.reduce((a, r) => a + r[k], 0), past = rows.slice().reverse();
+    const csv = () => A.download('my-hours-and-pay-'+today()+'.csv', 'text/csv', [['From', 'To', 'Payday', 'Hours', 'Overtime hours', 'Pay before taxes']].concat(rows.map(r => [r.from, r.to, r.pd, (r.m/60).toFixed(2), (r.ot/60).toFixed(2), r.pay.toFixed(2)]))
+      .concat(ys.map(y => { const l = rows.filter(r => yr(r) === y); return ['Total paid in '+y, '', '', (sum(l, 'm')/60).toFixed(2), (sum(l, 'ot')/60).toFixed(2), sum(l, 'pay').toFixed(2)]; })).map(r => r.join(',')).join('\n'));
+    const y0 = ys[0];
+    return h('details',{class:'card mypast'}, h('summary',null, h('b',null, set ? 'Every pay period' : 'Every month'), h('span',{class:'small muted'}, ' · '+y0+' so far: '+A.fmtHrs(sum(rows.filter(r => yr(r) === y0), 'm'))+', about '+money(sum(rows.filter(r => yr(r) === y0), 'pay')))),
+      h('p',{class:'small'}, 'From your clock-ins and pay rate, before taxes. Your pay stub is the final word.'),
+      h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null, set ? 'Worked' : 'Month'), set ? h('th',null,'Payday') : null, h('th',null,'Hours'), h('th',null,'Before taxes'))),
+        h('tbody',null, ys.map(y => [past.filter(r => yr(r) === y).map(r => h('tr',null, h('td',null, sd(r.from)+' to '+sd(r.to)+(r.now ? ' (so far)' : '')), set ? h('td',null, sd(r.pd)) : null, h('td',null, A.fmtHrs(r.m)), h('td',null, money(r.pay)))),
+          h('tr',null, h('th',{scope:'row'}, 'Paid in '+y), set ? h('td') : null, h('td',null, h('b',null, A.fmtHrs(sum(past.filter(r => yr(r) === y), 'm')))), h('td',null, h('b',null, money(sum(past.filter(r => yr(r) === y), 'pay')))))])))),
+      h('div',{class:'row noprint'}, h('button',{class:'btn ghost sm',type:'button',onclick:csv},'Keep a copy (spreadsheet)')),
+      h('p',{class:'small muted'}, 'Your tax form (W-2) for the year comes from the owner by the end of January, even after you leave. Moved, or leaving? Give them your mailing address.')); }
+  // A shift still to come: later than today, or today's until its end (at 8:40 PM it said "Your next shift: Today, 3pm to 8pm")
+  const toCome = s => s.date > today() || (s.date === today() && String(s.end || '24:00') > new Date().toTimeString().slice(0, 5));
+  // The year run: a week across two pay periods named both paydays though every hour was in one ("Mon, Mar 1 and Mon,
+  // Mar 15" for Mar 4 and 6): only the days worked or on the schedule count
+  const payDaysOf = (me, wk) => [...new Set(punches().filter(pu => mine(pu, me)).map(pu => dayOf(pu.in)).concat(sched().filter(s => s.who === me.n && s.date >= today()).map(s => s.date)))].filter(d => d >= wk && d <= addDays(wk, 6)).sort();
   function payLine(me, wk){ const P = A.payPeriods; if (!me || me.tier === 'owner') return '';
-    const pd = P && P.isSet && P.isSet() ? [...new Set([wk, addDays(wk, 6)].map(d => P.payday(P.periodOf(d))))] : [];
+    const pd = P && P.isSet && P.isSet() ? [...new Set((d => d.length ? d : [wk, addDays(wk, 6)])(payDaysOf(me, wk)).map(d => P.payday(P.periodOf(d))))].sort() : [];
     const first = punches().filter(pu => mine(pu, me)).map(pu => pu.in).sort()[0], isNew = first && Date.now() - new Date(first) < 35*864e5;
     const st = A.taxState ? A.taxState() : {wi:true, noIncome:false};
     return h('div',{class:'small payline'}, pd.length || wk === weekStart(today()) ? h('p',null, pd.length ? 'Payday for these hours: '+pd.map(d => DOW[new Date(d+'T12:00:00').getDay()]+' '+A.fmtDate(d).replace(/, \d{4}$/,'')).join(' and ')+'.' : A.RANK[S().tier] >= A.RANK.manager ? 'Payday: no pay schedule in the app yet.' : 'Payday: ask the owner.') : null,
@@ -1073,12 +1101,13 @@
       const wait = okWaiting().filter(o => o.pid ? o.pid === me.id : o.who === me.n);
       const sw = stopWaitSay(me); // fixw34 (anchor 22, a11)
       if (wait.length || sw) v.append(h('div',{class:'card okcard'}, h('h2',null,'Times waiting for an OK'), h('p',{class:'small muted'},'These are not in your hours yet.'), h('ul',null, wait.map(okRow), sw ? sw.split(' · ').map(t => h('li',{class:'stopwait'}, t)) : null)));
-      const up = sched().filter(s => s.who === me.n && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start)).slice(0, 5);
+      const up = sched().filter(s => s.who === me.n && toCome(s)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start)).slice(0, 5);
       v.append(h('div',{class:'card myshifts'}, h('h2',null,'Your next shifts'),
         up.length ? h('ul',null, up.map(s => h('li',null, noteText(s)))) : h('p',{class:'muted'},'Nothing scheduled yet. Your manager adds shifts.')));
       // Wave 7 (zv307 #1): on the shared tablet both boxes start folded; pay shows after "Show my pay".
       [[wk, 'This week'], [addDays(wk, -7), 'Last week']].forEach(([w, t]) => { const c = myWeek(w, w === wk ? 'this' : 'last'), h2 = c.querySelector('h2');
         if (h2) h2.textContent = t+': hours and pay'; v.append(c); });
+      if (!sharedDevice()) A.add(v, myPast(me));
       A.add(v, A.teenCard && A.teenCard(bandOf(me))); // fixp18 (p41): their own age band only
       if (sharedDevice()) v.append(h('div',{class:'row'}, h('button',{class:'btn ghost',type:'button',onclick:() => A.lockNow()},'Done: lock the tablet')));
     });
@@ -1712,7 +1741,7 @@
         setTimeout(() => { if (!cc.isConnected) return; cc.scrollIntoView({block:'start'}); const b = cc.querySelector('.sickpick button, .list button'); (b || cc).focus({preventScroll:true}); }, 0); }
       if (mine){ // staff: the next shift first, then only the days they work
         { const tc = myTellCard(); if (tc) v.append(tc); } // Dec 27 (a09): a change the manager told them about
-        const up = sched().filter(s => s.who === mine && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
+        const up = sched().filter(s => s.who === mine && toCome(s)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
         v.append(h('div',{class:'card nextshift'}, h('h2',null,'Your next shift'),
           up.length ? h('p',{style:'font-size:1.25rem;font-weight:700;margin:.2rem 0'}, shiftText(up[0])) : h('p',null,'Nothing scheduled yet. Your manager adds shifts here.'),
           up.length && dayNote(up[0].date) ? h('p',{class:'daynote'}, h('b',null,'Note: '), dayNote(up[0].date)) : null, // fixw42 (b04)
@@ -3909,7 +3938,7 @@
     // Dec 27 anchor 11 (a12): closing steps already ticked show as closing progress
     return partNow() === 'open' && cl.total && cl.done < cl.total ? {t:cl.done ? 'Opening done ✓ · Closing: '+cl.done+' of '+cl.total : 'Opening done ✓ · closing later'} : {t:'All done ✓'}; };
   A.badges.schedule = () => { if (!ready2()) return null; const me = meName();
-    const nx = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start))[0];
+    const nx = sched().filter(s => s.who === me && toCome(s)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start))[0];
     return nx ? {t:dayName(nx.date)+' '+tShort(nx.start)} : null; };
   A.badges.clock = () => { if (!ready2()) return null;
     if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:staleOpen(o) ? 'Clock-out missing' : 'You: in since '+sinceText(o)} : startSent(mePerson()) ? {t:'Time sent to the owner ✓'} : {t:'Tap to clock in', hot:true}; }
@@ -3984,7 +4013,7 @@
   A.myShiftsText = () => { if (!ready2()) return null;
     if (sharedDevice() && !activeP()) return 'Your shifts and hours open with your PIN on this tablet. Tap My hours and pay, then your PIN.';
     const me = meName(); if (!me) return null;
-    const up = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start)).slice(0, 3);
+    const up = sched().filter(s => s.who === me && toCome(s)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start)).slice(0, 3);
     return (up.length ? 'Your next shifts: '+up.map(noteText).join(' · ')+'.' : 'No shifts for you on the schedule yet. Your manager adds them.')
       +'\nYou worked '+hm(hoursOf(weekHours(S().site, weekStart(today())), activeP() || (A.myRole && A.myPay && team().find(p => p.id === A.myPay.id)) || {n:me}))+' this week so far.'; };
   // ---------- fixp13 (p29): a short-staffed day, for whoever runs it ----------

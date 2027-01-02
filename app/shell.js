@@ -1091,6 +1091,9 @@
   function reopen(main, keep){ if (!keep.size) return; const seen = {};
     main.querySelectorAll('details').forEach(d => { if (keep.has(partKey(d, seen)) && !d.open) d.open = true; }); }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) route(); });
+  // "Skip to main content" is a link to #main, and the router read that as an unknown screen and opened Today
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a.skip'); if (!a) return; e.preventDefault();
+    const m = document.querySelector('main'); if (m){ m.setAttribute('tabindex', '-1'); m.focus(); m.scrollIntoView({block:'start'}); } });
   // A mouse wheel over a focused number box steps its value (Chromium): 21.49 became 21.48 while scrolling a count-out
   // (round 10). Blur it so the page scrolls and the number stays as typed. Council check Dec 13 (run-2026-12-12-loop).
   document.addEventListener('wheel', e => { const el = document.activeElement;

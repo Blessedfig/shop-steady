@@ -273,16 +273,19 @@
     );
     // profit (Schedule C line 31, from Tax year) and profit share
     const prof$ = salesSoFar > 0 ? cur.profit : null;
+    // the finished months' profit, stretched the same way as sales, so the share of sales is one number everywhere
+    const profFull = partYear && prof$ != null ? prof$ - (going ? going.profit : 0) : prof$,
+      profYear = partYear && prof$ != null && fullN && fullSales > 0 ? (profFull * salesYear) / fullSales : null;
     set(
       'profit',
-      prof$ == null ? null : !partYear ? prof$ : fullN ? ((prof$ - (going ? going.profit : 0)) / fullN) * 12 : null,
+      prof$ == null ? null : !partYear ? prof$ : profYear,
       partYear ? 'est' : 'real',
-      'Tax year: sales minus cost of goods and every logged expense' + (partYear ? ', the finished months scaled to 12' : ''),
+      'Tax year: sales minus cost of goods and every logged expense' + (partYear ? ', the finished months stretched to the year' : ''),
       ['Log expenses and import statements', '#/expenses'],
     );
     set(
       'net',
-      salesSoFar > 0 ? (prof$ / salesSoFar) * 100 : null,
+      partYear && fullSales > 0 ? (profFull / fullSales) * 100 : salesSoFar > 0 ? (prof$ / salesSoFar) * 100 : null,
       partYear ? 'est' : 'real',
       'Profit divided by sales on Tax year',
     );
@@ -1359,7 +1362,7 @@
       ),
       high: path(
         t => (t === 1 ? Math.max(g0, typ) : typ + (Math.max(g0, typ) - typ) * Math.pow(0.5, t - 1)),
-        t => (gmB ? Math.min(gmB, me.gm + t) : me.gm),
+        t => (gmB ? Math.max(me.gm, Math.min(gmB, me.gm + t)) : me.gm), // a margin already over the typical one holds
       ),
       fixed,
       rentNet,

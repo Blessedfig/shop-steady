@@ -2887,6 +2887,7 @@
       waiting: Math.max(0, safeBalance(st, sf, drops).bal),
       unchecked: drops.filter(d => !sf.checked[d.id]).length,
       last: deposits.sort().slice(-1)[0] || '',
+      first: drops.map(d => d.at || '').filter(Boolean).sort()[0] || '', // the oldest envelope
       float: st.float,
     };
   };
@@ -4053,8 +4054,7 @@
       who = A.param() && people.includes(A.param()) ? A.param() : '',
       // Dec 27 (a06): a person's counts are the shifts they worked and the counts they made (counted out, late count)
       list = all
-        .filter(x => !who || oneName(x.who) === who || (x.closedBy && oneName(x.closedBy) === who))
-        .slice(0, 60),
+        .filter(x => !who || oneName(x.who) === who || (x.closedBy && oneName(x.closedBy) === who)),
       lateList = lates.filter(f => !who || dayOwners(f.d, f.by).includes(who) || oneName(f.by) === who);
     const pick = h(
       'select',
@@ -4276,11 +4276,64 @@
     const miss = missedCard(who);
     if (miss) v.append(miss);
     if (!who) v.append(weekCard());
-    const older = boxOf(
-      list.filter(x => !recent(x)),
-      lateList.filter(f => f.d < wk),
-      first ? 'Earlier counts' : '',
-    );
+    // The year run: Today said 9 counts past the limit and this list, cut at 60 shifts, showed 2. The ones still to look
+    // at come first whatever their age, one tap clears the old ones, and the rest opens 60 at a time.
+    const look = list.filter(x => !recent(x) && toReview(x, st.allow)),
+      mineToClear = look.filter(x => !ownCount(countNames(x)));
+    if (look.length) {
+      const b = boxOf(look, [], 'Past the limit, not looked at yet (' + look.length + ')');
+      if (mineToClear.length)
+        b.querySelector('h2').after(
+          h(
+            'p',
+            { class: 'small' },
+            'Too long ago to ask? ',
+            h(
+              'button',
+              {
+                class: 'btn ghost sm reviewall',
+                type: 'button',
+                onclick: () => {
+                  const was = mineToClear.map(x => [x, x.note]);
+                  mineToClear.forEach(x => {
+                    x.note = 'Reviewed by ' + actor().n + ' (several at once)';
+                  });
+                  A.save();
+                  A.route();
+                  A.undoToast(mineToClear.length + (mineToClear.length > 1 ? ' counts' : ' count') + ' marked reviewed.', () => {
+                    was.forEach(([x, n]) => (n == null ? delete x.note : (x.note = n)));
+                    A.save();
+                    A.route();
+                  });
+                },
+              },
+              mineToClear.length > 1 ? 'Mark these ' + mineToClear.length + ' reviewed' : 'Mark it reviewed',
+            ),
+          ),
+        );
+      v.append(b);
+    }
+    const rest = list.filter(x => !recent(x) && !look.includes(x)),
+      oldLate = lateList.filter(f => f.d < wk),
+      oldBox = n => {
+        const part = rest.slice(0, n),
+          from = rest.length > n ? A.dayOf(part[part.length - 1].closeAt) : '',
+          b = boxOf(
+            part,
+            oldLate.filter(f => f.d >= from),
+            first || look.length ? 'Earlier counts' : '',
+          );
+        if (b && rest.length > n)
+          b.append(
+            h(
+              'button',
+              { class: 'btn ghost sm', type: 'button', onclick: () => b.replaceWith(oldBox(n + 60)) },
+              'Show older (' + (rest.length - n) + ' more)',
+            ),
+          );
+        return b;
+      },
+      older = oldBox(60);
     if (older) v.append(older);
     v.append(
       h(

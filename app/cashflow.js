@@ -104,6 +104,14 @@
     out.by = Object.values(by);
     return out;
   }
+  // The days from `from` to `to` in weeks (Sunday to Saturday) with nobody on the schedule yet
+  function emptyDays(from, to) {
+    const week = d => addDays(d, -new Date(d + 'T12:00:00').getDay()),
+      on = new Set((((S().shifts || {}).sched || {})[S().site] || []).filter(s => s.who && s.date).map(s => week(s.date)));
+    let n = 0;
+    for (let d = from; d <= to; d = addDays(d, 1)) if (!on.has(week(d))) n++;
+    return n;
+  }
   // Hours already worked from `from` to `to` (time clock, the pay run's rule: SSShifts.rangeMins/rangePay): {pay, by}
   function worked(from, to) {
     const sh = window.SSShifts,
@@ -469,13 +477,10 @@
       const s0 = x.from > t0 ? x.from : t0,
         sp = s0 <= x.to ? schedPay(s0, addDays(x.to, 1)) : { pay: 0, by: [], last: '' },
         wk = x.from < t0 ? worked(x.from, x.to < t0 ? x.to : addDays(t0, -1)) : { pay: 0, by: [] },
-        // the schedule is planned to the end of the week of its last shift; a day in it with no shift is not worked
-        upTo = sp.last ? addDays(sp.last, 6 - new Date(sp.last + 'T12:00:00').getDay()) : '',
-        after = upTo && upTo >= s0 ? addDays(upTo, 1) : s0,
-        gone =
-          s0 > x.to || (upTo && upTo >= x.to)
-            ? 0
-            : Math.round((new Date(addDays(x.to, 1) + 'T12:00:00') - new Date(after + 'T12:00:00')) / 864e5),
+        // a week with any shift in it is planned, and a day in it with no shift is not worked. A week with none is not
+        // planned yet and counts at a usual week. The year run: four shifts typed for a week in August counted every
+        // empty week before it as no pay, and the lowest point rose by $3,600.
+        gone = emptyDays(s0, x.to),
         rest = (o.payroll / 7) * gone,
         tax = (sp.pay + wk.pay) * A.PAYROLL_TAX,
         amt = Math.round(sp.pay + wk.pay + tax + rest);

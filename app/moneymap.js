@@ -328,6 +328,10 @@
   }
   // What the register took in cash since a day: [total, complete]. Orders are read a page at a time (the owner may).
   async function registerCash(from) {
+    // The year run: a store that types its sales each evening read "the register took $0.00 in cash" with $22,201 counted
+    const D = A.daySales,
+      days = D && D.typed ? D.typed(from, addDays(today(), 1), S().site).filter(x => +x.cash > 0) : [];
+    if (days.length && !(A.usesShopify && A.usesShopify() && A.sb && (await D.shopOn().catch(() => false)))) return total(days.map(x => ({ amt: +x.cash || 0 })));
     if (A.registerKind && A.registerKind() === 'none')
       return A.registerCash(from + 'T00:00:00', new Date().toISOString()).sales;
     if (A.demo || !A.sb || !A.usesShopify || !A.usesShopify()) return null;
@@ -805,7 +809,7 @@
   function cashCard() {
     const c = cashOnHand(),
       banks = M().accts.filter(a => a.use === 'spend'),
-      since = c.last ? A.dayOf(c.last) : '';
+      since = c.last ? A.dayOf(c.last) : c.first ? A.dayOf(c.first) : '';
     const amt = h('input', {
         type: 'number',
         name: 'amt',
@@ -890,6 +894,15 @@
       'div',
       { class: 'card', id: 'mm-cash' },
       h('h2', null, 'Cash not in the bank yet: ' + usd(c.waiting)),
+      !c.last && c.first && c.waiting > 0 && Date.now() - new Date(c.first) > 21 * 864e5
+        ? h(
+            'p',
+            { class: 'msg small warn nodeposit' },
+            'No trip to the bank is written down, so this adds every envelope since ' +
+              fmtDate(A.dayOf(c.first)) +
+              '. Already took some? Type what you deposited below and it comes off.',
+          )
+        : null,
       h(
         'p',
         null,
@@ -897,7 +910,7 @@
           ? 'From the drawer closes and the Safe log. ' +
               (c.float ? usd(c.float) + ' stays in the drawer for change and is not counted here. ' : '')
           : 'No drawer counts are kept at this store, so type what is waiting. ',
-        since ? 'Last deposit: ' + fmtDate(since) + '. ' : '',
+        c.last ? 'Last deposit: ' + fmtDate(since) + '. ' : '',
         c.counted ? h('a', { href: '#/safe' }, 'Envelopes in the Safe log ›') : null,
       ),
       c.counted
