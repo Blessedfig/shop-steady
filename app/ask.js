@@ -1357,7 +1357,7 @@
       who = null;
     for (const p of team) {
       const n = low(firstName(p.n)).replace(/[^a-z'-]/g, '');
-      if (n.length < 2 || n === mine) continue;
+      if (n.length < 2 || n === mine || /^(owner|manager|staff|boss|clerk|team)$/.test(n)) continue;
       const re = new RegExp('\\b' + n.replace(/[-]/g, '\\-') + "(?:'?s)?(?![a-z'-])"),
         m = re.exec(s);
       if (!m) continue;
@@ -1684,7 +1684,11 @@
               ? 'Say you are sorry it happened. Don’t say whose fault it was. Your insurance agent is the next call.'
               : 'Write down their name, number, the time and what happened. Don’t say whose fault it was.',
           ]),
-        acts: [['Call 911', 'tel:911']].concat(telActs(), link('A small injury: the steps', '#/away/firstaid'), book),
+        acts: [['Call 911', 'tel:911']].concat(
+          telActs(),
+          link('A small injury: the steps', '#/away/firstaid'),
+          link('What to do next', '#/away/hurt'),
+        ),
       };
     },
     // ----- the app itself: cancel, trial, price, a person to reach -----
@@ -2713,7 +2717,7 @@
         return isMgr() || /\b(i|we)\b/.test(s)
           ? ownerOnly('Taxes are the owner’s job. I won’t guess a number.', 'A question about taxes: ')
           : null;
-      if (/\bsales tax\b/.test(s) && !/\b(and|other|all|still)\b/.test(s)) {
+      if (/\bsales tax\b/.test(s) && !/\b(other|payroll|income|all|still|everything)\b/.test(s)) {
         const o = await A.daySales.taxOwed().catch(() => null),
           S0 = stateOffice();
         if (A.noSalesTax && A.noSalesTax()) return { t: A.noSalesTaxSay(), acts: S0.act };
@@ -2749,7 +2753,7 @@
                 ' due day. It is in your sales tax account and on the state’s site.') +
             '\nYour permit letter says how often you file.' +
             (/our guess/.test(st.join()) ? ' Pick that on Money, and the guess goes away.' : ''),
-          acts: link('💵 Money', '#/money').concat(
+          acts: (st.length ? [['How we got this ›', '#/money/setaside']] : link('💵 Money', '#/money')).concat(
             S0.x.dueUrl ? site(S0.name + ': due dates', S0.x.dueUrl) : S0.act,
             link('🧮 Tax year', '#/books'),
           ),
@@ -2874,6 +2878,12 @@
         spanOf(s) ||
         (/\b(we|i|store|shop|total)\b/.test(s) ? { from: t.slice(0, 8) + '01', to: t, label: 'this month' } : null);
       if (!sp) return null;
+      // today's sales, said that way: june.js knows if the register sends them
+      if (
+        sp.label === 'today' &&
+        /\b(sales|sold|made|taken|took in|brought in) (so far )?(for )?today\b|\btoday's sales\b/.test(s)
+      )
+        return null;
       // a whole month asked as sales: june.js has Money's own line for it, with spent and left
       if (sp.mk && /\b(sell|sold|sales|make|take in|took in|brought in)\b/.test(s)) return null;
       const L = D.typed(sp.from, A.addDays(sp.to, 1), S().site),
