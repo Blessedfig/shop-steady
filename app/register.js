@@ -186,9 +186,12 @@
   // Anchor 19 (a11): "the register" meant nothing to a new clerk. Named when it is Shopify POS; otherwise "your register".
   // fixw36 (anchor 24, a06, a08): picked by the owner (here or in Quick start). Until then no screen names Shopify POS.
   A.registerPicked = () => !!KINDS[R().set.kind];
-  A.regSay = () => (kind() === 'none' ? 'this app\'s own sales screens' : !A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
+  A.regSay = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
   // fixw34 (anchor 22, a11): where a refund is done, with the app named first: Shopify only for Shopify stores
   A.regApp = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the Shopify POS app (the register)' : 'your register');
+  // no register at all: sales and returns are in this app
+  const regWord = A.regSay;
+  A.regSay = () => (kind() === 'none' ? 'this app\'s own sales screens' : regWord());
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
   const store = () => A.site().name;
   const who = () => { const k = A.whoNow(); return k ? k.n : A.me(); };

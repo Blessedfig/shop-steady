@@ -2066,13 +2066,6 @@
         { class: 'card grid' },
         h('h2', null, 'Count the drawer out'),
         h('label', { class: 'f' }, salesWord, sales),
-        h(
-          'p',
-          { class: 'small muted depositcash' },
-          own
-            ? 'A cash deposit from a customer is in here once it is rung up in this app. Only written on their order? Ring it up first.'
-            : 'A cash deposit from a customer is in here once it is rung up. Only written on their order? Ring it up first.',
-        ),
         whereCash(own ? 'own' : regKind, [
           h(
             'p',
@@ -2090,6 +2083,13 @@
           ),
           h('p', null, 'Paid-outs and drops you logged above are taken off the cash the drawer should hold.'),
         ]),
+        h(
+          'p',
+          { class: 'small muted depositcash' },
+          own
+            ? 'A cash deposit from a customer is in here once it is rung up in this app. Only written on their order? Ring it up first.'
+            : 'A cash deposit from a customer is in here once it is rung up. Only written on their order? Ring it up first.',
+        ),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
       );
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
