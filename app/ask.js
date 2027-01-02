@@ -1525,8 +1525,8 @@
         'Sales tax: ' +
           (st.length
             ? st.join(' · ')
-            : !o || (o.st && o.st.unknown)
-              ? 'not known yet. Set your tax rate on Money first'
+            : !o || (o.st && o.st.unknown) || !(A.taxState && A.taxState().picked)
+              ? 'not known yet. Pick your state in Setup and set your tax rate first'
               : 'nothing to send right now') +
           '.',
       );
