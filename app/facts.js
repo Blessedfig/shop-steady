@@ -550,7 +550,8 @@
       const n = wiUndo.length; fix(l); if (wiUndo.length === n || l.ownState) continue;
       put(l, 'ownState', true);
       put(l, 'unsure', (l.unsure || []).concat((nmOf() || 'Your state') + ' has its own rules here. Ask ' + lab().name + ' about pay and hiring, and your state\'s tax department about taxes.')); }
-    for (const n of WI_IN){ const root = window[n]; if (root && typeof root === 'object') fix(root); }
+    // the graded research rows (rows, SRC) stay whole: evidence-data.js reads them by position, backing.js leaves Wisconsin's out
+    for (const n of WI_IN){ const root = window[n]; if (!root || typeof root !== 'object') continue; [root.rows, root.SRC].forEach(t => t && seen.add(t)); fix(root); }
     const P = ((window.SSGuideData || {}).guides || {}).permit;
     if (P && !P.ownState){ const x = A.stateTaxHelp(ts.code), nm = ts.picked && x.label ? x.label : '';
       const set = o => Object.keys(o).forEach(k => put(P, k, o[k])); put(P, 'ownState', true);
@@ -564,7 +565,7 @@
   const layer = () => { try { stateLayer(); } catch(e){ console.error(e); } };
   document.addEventListener('ss-facts', layer);
   // the content files arrive after this one: each is read once it is in (later.js adds them as scripts)
-  document.addEventListener('load', e => { if (e.target && e.target.tagName === 'SCRIPT' && /(-data|\/sitcom-[a-z-]+)\.js/.test(e.target.src || '')){ clearTimeout(layerT); layerT = setTimeout(layer, 30); } }, true);
+  document.addEventListener('load', e => { if (e.target && e.target.tagName === 'SCRIPT' && /(-data|\/sitcom-[a-z-]+)\.js/.test(e.target.src || '')){ if (!layerT) layerT = setTimeout(() => { layerT = 0; layer(); }, 0); } }, true);
 
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {

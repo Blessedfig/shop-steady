@@ -51,7 +51,7 @@
   // the day a payment is due). state: a state's own date: DC's Emancipation Day is the IRS's alone, and not every state
   // keeps Columbus Day or Juneteenth, so those don't move it (the earlier day is the safe one to show).
   A.bizDay = (iso, state) => { if (!state) return bizDay(iso); let d = iso;
-    const feds = x => { const y = +x.slice(0,4); return isHol(x) && ![ymd(y,4,16), ymd(y,6,19)].map(observed).concat(nth(y,10,1,2)).includes(x); };
+    const feds = x => { const y = +x.slice(0,4); return isHol(x) && x.slice(5) !== '12-31' && ![ymd(y,4,16), ymd(y,6,19)].map(observed).concat(nth(y,10,1,2)).includes(x); };
     for (let i = 0; i < 10; i++){ const w = wdOf(d); if (w !== 0 && w !== 6 && !feds(d)) return d; d = addDays(d, 1); } return d; };
 
   // ---------- what applies ----------
@@ -97,7 +97,7 @@
         const last = new Date(y, m, 0).getDate(), t = ymd(y, m, md === 'last' ? last : Math.min(+md || 1, last)); if (t >= from && t <= to) out.push(t); }
       return out; }
     if (x.ownDate || x.every === 'years' || x.custom && x.every === 'year'){ const t = d.dates[x.id]; if (t && t <= to) out.push(t); return out; } // one at a time: ticking it rolls the date on
-    if (x.dates){ for (let y = +from.slice(0,4) - 1; y <= +to.slice(0,4) + 1; y++) (x.dates(y, c) || []).forEach(t => { const b = bizDay(t); if (b >= from && b <= to) out.push(b); }); }
+    if (x.dates){ for (let y = +from.slice(0,4) - 1; y <= +to.slice(0,4) + 1; y++) (x.dates(y, c) || []).forEach(t => { const b = /^salestax|^estwi$/.test(x.id) ? A.bizDay(t, true) : bizDay(t); if (b >= from && b <= to) out.push(b); }); }
     return out.sort();
   }
 

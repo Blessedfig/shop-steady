@@ -32,7 +32,7 @@ async function store(state, now, more) {
   await x.p.evaluate(s => localStorage.setItem('stube-store', JSON.stringify(s)), STORE);
   await x.p.goto(x.APP);
   await x.wait('in');
-  await x.p.waitForFunction(() => window.SSApp && SSApp.VIEWS.taxlog && SSApp.VIEWS.lesson && SSApp.bizDay && SSApp.taxState().picked && window.SSGuideData && window.SSStaySafe && window.SSStepPics, null, { timeout: 60000 });
+  await x.p.waitForFunction(() => window.SSApp && SSApp.VIEWS.taxlog && SSApp.VIEWS.lesson && SSApp.bizDay && SSApp.taxState().picked && window.SSGuideData && window.SSStaySafe && window.SSStepPics && window.SSSecurityData && SSApp.VIEWS.security && SSApp.VIEWS.papers && SSApp.VIEWS.teamvoice, null, { timeout: 60000 });
   await x.p.waitForTimeout(400);
   x.go = async h => {
     await x.p.evaluate(h => { if (location.hash === h) SSApp.route(); else location.hash = h; }, h);
