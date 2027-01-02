@@ -148,6 +148,24 @@ const done = async d => {
   d = await as(db, 'dot');
   await go(d, '#/asked');
   ok(/Omar added Kit at \$15\.75\/h\. Send the invite\?/.test(await text(d, '.loginask')), '2. the owner gets one row');
+  const rowSays = await text(d, '.loginask');
+  ok(/kit@canyon\.test/.test(rowSays) && /as Front desk/.test(rowSays), '2. it names the email and the level: ' + rowSays);
+  // the email changes after the owner read the row: nothing is made, the row is shown again
+  const PG = d.page || d.p || d;
+  await PG.evaluate(() => {
+    const A = SSApp,
+      o = A.state().pay.teamOK[A.state().site].find(x => x.kind === 'login');
+    window.wasEm = o.em;
+    o.em = 'other@canyon.test';
+  });
+  await tap(d, '.loginask button', 'Send the invite', 1000);
+  ok(!db.made.length, '2. a changed email is read again before anything is made');
+  await PG.evaluate(() => {
+    const A = SSApp;
+    A.state().pay.teamOK[A.state().site].find(x => x.kind === 'login').em = window.wasEm;
+    A.route();
+  });
+  await PG.waitForTimeout(300);
   ok(await tap(d, '.loginask button', 'Send the invite', 2000), '2. one tap');
   ok(db.made[0] === 'kit@canyon.test' && db.roles['kit@canyon.test'] === 'staff', '2. a front desk login and an invite');
   await tap(d, '.teamok button', 'OK it', 1500);

@@ -3514,10 +3514,13 @@
   const loginState = p => { const o = loginAsks(p)[0]; return !o ? '' : !o.done ? 'wait' : o.done === 'no' ? 'no' : ''; };
   const askLogin = (p, em, added) => { teamAsks().forEach(o => { if (o.kind === 'login' && o.pid === p.id && !o.done) Object.assign(o, {done:'old', told:true}); });
     teamNote(bareN((A.me && A.me()) || 'A manager')+(added ? ' added ' : ' asks for a login for ')+bareN(p.n)+(added && rateOf(p) ? ' at '+money(rateOf(p))+'/h' : '')+'. Send the invite?', {kind:'login', pid:p.id, em}); };
-  const loginRow = o => { const p = active().find(x => x.id === o.pid); if (!p) return null; const nm = bareN(p.n);
+  // What the owner read is what is made: if the level or the email changed since this row was drawn, it is shown again first.
+  const loginRow = o => { const p = active().find(x => x.id === o.pid); if (!p || p.tier === 'owner') return null; const nm = bareN(p.n), lvl = p.tier, em = o.em;
     return h('li',{class:'okrow teamok loginask'}, h('span',{class:'small muted'}, bareN(o.by)+' · '+A.fmtTime(o.at)),
       h('p',null, o.t), h('p',{class:'small'}, 'It makes '+possess(nm)+' login as '+A.tierName(p.tier)+' and emails the invite to '+o.em+'.'),
-      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:e => { e.currentTarget.disabled = true; teamDecide(o, true); }},'Send the invite'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:e => { const pn = active().find(x => x.id === o.pid), on = teamAsks().find(x => x.id === o.id) || o;
+          if (!pn || pn.tier !== lvl || on.em !== em){ A.route(); return toast('This changed since you opened it. Read it again, then tap.'); }
+          e.currentTarget.disabled = true; teamDecide(on, true); }},'Send the invite'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, false)},'Not now'))); };
   async function loginDecide(o, yes){
     const p = active().find(x => x.id === o.pid), end = d => { Object.assign(o, {done:d, doneAt:new Date().toISOString()}); A.save(); A.route(); };
