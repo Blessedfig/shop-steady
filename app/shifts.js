@@ -3487,7 +3487,7 @@
   const teamRow = o => h('li',{class:'okrow teamok'}, h('span',{class:'small muted'}, String(o.by || '').replace(/ \(sample\)$/, '')+' · '+A.fmtTime(o.at)),
     h('p',null, o.t),
     o.kind === 'add' ? h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => teamDecide(o, true)},'OK it'),
-        !MGR.includes(o.np.tier) && o.rate > topRate() ? h('button',{class:'btn ghost sm okhire',type:'button',onclick:() => { if (S().tier === 'owner') setHireTop(o.rate); teamDecide(o, true); }},'OK it, and anyone up to '+money(o.rate)+'/h from now on') : null,
+        !MGR.includes(o.np.tier) && o.rate > topRate() ? h('button',{class:'btn ghost sm okhire',type:'button',onclick:() => { if (S().tier === 'owner') setHireTop(o.rate); teamDecide(o, true); }},'Yes, and anyone up to '+money(o.rate)+'/h from now on') : null,
         h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, false)},'Turn down'))
       : h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => teamDecide(o, true)},'Seen'), h('a',{class:'small',href:'#/team'},'Team ›')));
   // For Asked of you (knowhow.js): the owner's team changes to OK or see.
